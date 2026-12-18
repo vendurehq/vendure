@@ -2,8 +2,8 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { Column, Entity } from 'typeorm';
 
-import { VendureEntity } from '..';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
+import { VendureEntity } from '../base/base.entity';
 import { CustomGlobalSettingsFields } from '../custom-entity-fields';
 
 /**
@@ -18,31 +18,38 @@ export class GlobalSettings extends VendureEntity implements HasCustomFields {
     }
 
     /**
-     * @deprecated use `Channel.availableLanguageCodes`
+     * @description
+     * The languages which are available in this Vendure instance. A Store's
+     * `defaultLanguageCode` must be one of them. Each Store selects the languages it offers in
+     * `Market.availableLanguageCodes`.
      */
     @Column('simple-array')
     availableLanguages: LanguageCode[];
 
     /**
-     * @description
-     * Specifies the default value for inventory tracking for ProductVariants.
-     * Can be overridden per ProductVariant, but this value determines the default
-     * if not otherwise specified.
+     * The pre-v4 `GlobalSettings.trackInventory` value, kept in its original column until
+     * `migrateTrackInventoryToChannels()` has copied it to every Store and set it to `null`. It is
+     * not exposed in the API and nothing else reads it: from v4.0, `Store.trackInventory` is the
+     * default. Keeping the column on the entity stops `synchronize` and generated migrations from
+     * dropping the value before it has been copied.
      *
-     * @deprecated use `Channel.trackInventory`
+     * @internal
      */
-    @Column({ default: true })
-    trackInventory: boolean;
+    @Column({ name: 'trackInventory', type: Boolean, nullable: true, default: null, select: false })
+    legacyTrackInventory: boolean | null;
 
     /**
-     * @description
-     * Specifies the value of stockOnHand at which a given ProductVariant is considered
-     * out of stock.
+     * The pre-v4 `GlobalSettings.outOfStockThreshold` value, kept in its original column until
+     * `migrateOutOfStockThresholdToChannels()` has copied it to every Store and set it to `null`.
+     * It is not exposed in the API and nothing else reads it: from v4.0, `Store.outOfStockThreshold`
+     * is used by every ProductVariant with `useGlobalOutOfStockThreshold`. Keeping the column on the
+     * entity stops `synchronize` and generated migrations from dropping the value before it has
+     * been copied.
      *
-     * @deprecated use `Channel.outOfStockThreshold`
+     * @internal
      */
-    @Column({ default: 0 })
-    outOfStockThreshold: number;
+    @Column({ name: 'outOfStockThreshold', type: Number, nullable: true, default: null, select: false })
+    legacyOutOfStockThreshold: number | null;
 
     @Column(type => CustomGlobalSettingsFields)
     customFields: CustomGlobalSettingsFields;

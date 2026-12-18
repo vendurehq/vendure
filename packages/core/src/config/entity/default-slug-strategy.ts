@@ -1,6 +1,25 @@
 import { RequestContext } from '../../api/common/request-context';
 
-import { SlugGenerateParams, SlugStrategy } from './slug-strategy';
+import { SlugGenerateParams, SlugStrategy, SlugUniquenessScope } from './slug-strategy';
+
+/**
+ * @description
+ * Options for the {@link DefaultSlugStrategy}.
+ *
+ * @docsCategory configuration
+ * @docsPage DefaultSlugStrategy
+ * @since 4.0.0
+ */
+export interface DefaultSlugStrategyOptions {
+    /**
+     * @description
+     * The scope within which Product and Collection slugs must be unique. Use `'global'` when a
+     * single storefront shows the products of several Stores.
+     *
+     * @default 'store'
+     */
+    uniqueness?: SlugUniquenessScope;
+}
 
 /**
  * @description
@@ -19,10 +38,24 @@ import { SlugGenerateParams, SlugStrategy } from './slug-strategy';
  * strategy.generate(ctx, { value: "100% Natural" }); // "100-natural"
  * ```
  *
+ * Slugs are unique per Store by default. To make them unique across all Stores:
+ *
+ * ```ts
+ * entityOptions: {
+ *   slugStrategy: new DefaultSlugStrategy({ uniqueness: 'global' }),
+ * },
+ * ```
+ *
  * @docsCategory configuration
  * @since 3.5.0
  */
 export class DefaultSlugStrategy implements SlugStrategy {
+    constructor(private readonly options: DefaultSlugStrategyOptions = {}) {}
+
+    getUniquenessScope(): SlugUniquenessScope {
+        return this.options.uniqueness ?? 'store';
+    }
+
     generate(ctx: RequestContext, params: SlugGenerateParams): string {
         const { value } = params;
         if (!value) {

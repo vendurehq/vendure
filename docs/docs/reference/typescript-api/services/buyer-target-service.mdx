@@ -1,0 +1,45 @@
+---
+title: "BuyerTargetService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-target.service.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+
+The registry of buyer targets: the public, and the types of the configured
+[BuyerTargetStrategy](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)s.
+
+```ts title="Signature"
+class BuyerTargetService {
+    constructor(configService: ConfigService, requestCache: RequestContextCacheService)
+    getTargetTypes() => string[];
+    hasEntityIds(type: string) => boolean;
+    getTargetKeys(ctx: RequestContext, buyer: Buyer) => Promise<BuyerTargetKey[]>;
+    hasTarget(ctx: RequestContext, key: BuyerTargetKey, scope: BuyerTargetScope) => Promise<boolean>;
+}
+```
+
+<div className="members-wrapper">
+
+### getTargetTypes
+
+<MemberInfo kind="method" type={`() => string[]`}   />
+
+The registered target types, the public included.
+### hasEntityIds
+
+<MemberInfo kind="method" type={`(type: string) => boolean`}   />
+
+Whether the IDs of this type are entity IDs. See `BuyerTargetStrategy.entityIds`.
+### getTargetKeys
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, buyer: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>) => Promise<<a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetkey'>BuyerTargetKey</a>[]>`}   />
+
+The keys which the buyer matches, the public included. They are resolved once for each
+request, Customer and Company.
+### hasTarget
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, key: <a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetkey'>BuyerTargetKey</a>, scope: <a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetscope'>BuyerTargetScope</a>) => Promise<boolean>`}   />
+
+Whether the target exists and is within reach of the owner. `false` for an unregistered type.
+
+
+</div>

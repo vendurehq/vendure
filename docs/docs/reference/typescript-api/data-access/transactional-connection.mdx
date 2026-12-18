@@ -2,7 +2,7 @@
 title: "TransactionalConnection"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="75" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="165" packageName="@vendure/core" />
 
 The TransactionalConnection is a wrapper around the TypeORM `Connection` object which works in conjunction
 with the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator to implement per-request transactions. All services which access the
@@ -14,24 +14,30 @@ API by the use of the `Transaction` decorator.
 
 ```ts title="Signature"
 class TransactionalConnection {
-    constructor(dataSource: DataSource, transactionWrapper: TransactionWrapper, configService: ConfigService)
+    constructor(dataSource: DataSource, transactionWrapper: TransactionWrapper, configService: ConfigService, transactionStorage: TransactionStorage)
     rawConnection: DataSource
-    getRepository(target: ObjectType<Entity> | EntitySchema<Entity> | string) => Repository<Entity>;
     getRepository(ctx: RequestContext | undefined, target: ObjectType<Entity> | EntitySchema<Entity> | string, options?: {
-            replicationMode?: ReplicationMode;
-        }) => Repository<Entity>;
-    getRepository(ctxOrTarget: RequestContext | ObjectType<Entity> | EntitySchema<Entity> | string | undefined, maybeTarget?: ObjectType<Entity> | EntitySchema<Entity> | string, options?: {
             replicationMode?: ReplicationMode;
         }) => Repository<Entity>;
     withTransaction(work: (ctx: RequestContext) => Promise<T>) => Promise<T>;
     withTransaction(ctx: RequestContext, work: (ctx: RequestContext) => Promise<T>) => Promise<T>;
     withTransaction(ctxOrWork: RequestContext | ((ctx: RequestContext) => Promise<T>), maybeWork?: (ctx: RequestContext) => Promise<T>) => Promise<T>;
+    getDefaultIsolationLevel() => TransactionIsolationLevel | undefined;
+    withRawTransaction(work: (manager: EntityManager) => Promise<T>) => Promise<T>;
     startTransaction(ctx: RequestContext, isolationLevel?: TransactionIsolationLevel) => ;
     commitOpenTransaction(ctx: RequestContext) => ;
     rollBackTransaction(ctx: RequestContext) => ;
+    lockRow(ctx: RequestContext, entityType: ObjectType<T>, id: ID, options?: LockRowOptions) => Promise<void>;
+    lockRows(ctx: RequestContext, entityType: ObjectType<T>, where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>, options?: LockRowOptions) => Promise<T[]>;
+    preventTransactionRetry(ctx: RequestContext) => void;
     getEntityOrThrow(ctx: RequestContext, entityType: Type<T>, id: ID, options: GetEntityOrThrowOptions<T> = {}) => Promise<T>;
-    findOneInChannel(ctx: RequestContext, entity: Type<T>, id: ID, channelId: ID, options: VendureFindOneOptions<T> = {}) => ;
-    findByIdsInChannel(ctx: RequestContext, entity: Type<T>, ids: ID[], channelId: ID, options: VendureFindManyOptions<T>) => ;
+    findOneInStore(ctx: RequestContext, entity: Type<T>, id: ID, storeId: ID | undefined, options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
+    findInStore(ctx: RequestContext, entity: Type<T>, storeId: ID | undefined, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
+    findByIdsInStore(ctx: RequestContext, entity: Type<T>, ids: ID[], storeId: ID | undefined, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
+    findOneInPool(ctx: RequestContext, entity: Type<T>, id: ID, options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
+    findInPool(ctx: RequestContext, entity: Type<T>, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
+    findOneOwnedBy(ctx: RequestContext, entity: Type<T>, id: ID, owners: readonly EntityOwner[], options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
+    findOwnedBy(ctx: RequestContext, entity: Type<T>, owners: readonly EntityOwner[], options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
 }
 ```
 
@@ -46,13 +52,6 @@ performed with this connection will not be performed within any outer
 transactions.
 ### getRepository
 
-<MemberInfo kind="method" type={`(target: ObjectType<Entity> | EntitySchema<Entity> | string) => Repository<Entity>`}   />
-
-Returns a TypeORM repository. Note that when no RequestContext is supplied, the repository will not
-be aware of any existing transaction. Therefore, calling this method without supplying a RequestContext
-is discouraged without a deliberate reason.
-### getRepository
-
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a> | undefined, target: ObjectType<Entity> | EntitySchema<Entity> | string, options?: {             replicationMode?: ReplicationMode;         }) => Repository<Entity>`}   />
 
 Returns a TypeORM repository which is bound to any existing transactions. It is recommended to _always_ pass
@@ -61,13 +60,10 @@ ongoing transactions which have been started by the [Transaction](/reference/typ
 
 The `options` parameter allows specifying additional configurations, such as the `replicationMode`,
 which determines whether the repository should interact with the master or replica database.
-### getRepository
 
-<MemberInfo kind="method" type={`(ctxOrTarget: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a> | ObjectType<Entity> | EntitySchema<Entity> | string | undefined, maybeTarget?: ObjectType<Entity> | EntitySchema<Entity> | string, options?: {             replicationMode?: ReplicationMode;         }) => Repository<Entity>`}   />
-
-Returns a TypeORM repository. Depending on the parameters passed, it will either be transaction-aware
-or not. If `RequestContext` is provided, the repository is bound to any ongoing transactions. The
-`options` parameter allows further customization, such as selecting the replication mode (e.g., 'master').
+In a transaction, when an [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor#entityinterceptor) lists the entity, `update()`, `updateAll()`,
+`delete()`, `deleteAll()`, `softDelete()`, `increment()` and `decrement()` of the repository
+load the rows which match and run its interceptors.
 ### withTransaction
 
 <MemberInfo kind="method" type={`(work: (ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<T>) => Promise<T>`}  since="1.3.0"  />
@@ -119,12 +115,39 @@ private async transferCredit(outerCtx: RequestContext, fromId: ID, toId: ID, amo
 <MemberInfo kind="method" type={`(ctxOrWork: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a> | ((ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<T>), maybeWork?: (ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<T>) => Promise<T>`}   />
 
 
+### getDefaultIsolationLevel
+
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/request/transaction-decorator#transactionisolationlevel'>TransactionIsolationLevel</a> | undefined`}  since="4.0.0"  />
+
+The isolation level Vendure starts transactions at when none is asked for: the configured
+`entityOptions.transactionIsolationLevel`, then (with TypeORM v1) an `isolationLevel` set in
+`dbConnectionOptions`, otherwise `READ COMMITTED` on MySQL and MariaDB, otherwise `undefined`,
+meaning the database default. To run a TypeORM transaction of your own at this level, use
+[TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.withRawTransaction()`.
+### withRawTransaction
+
+<MemberInfo kind="method" type={`(work: (manager: EntityManager) => Promise<T>) => Promise<T>`}  since="4.0.0"  />
+
+Runs `work` in a TypeORM transaction of its own, on a connection of its own, at the isolation
+level of [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.getDefaultIsolationLevel()`. Unlike
+`withTransaction()`, it does not join the transaction of a RequestContext and is never
+retried, so it suits background work such as job queue and scheduler bookkeeping.
+
+*Example*
+
+```ts
+await this.connection.withRawTransaction(async manager => {
+    const record = await manager.getRepository(MyRecord).findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+    // ...
+});
+```
 ### startTransaction
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, isolationLevel?: <a href='/reference/typescript-api/request/transaction-decorator#transactionisolationlevel'>TransactionIsolationLevel</a>) => `}   />
 
 Manually start a transaction if one is not already in progress. This method should be used in
-conjunction with the `'manual'` mode of the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator.
+conjunction with the `'manual'` mode of the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator. Without an
+`isolationLevel`, it starts at [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.getDefaultIsolationLevel()`.
 ### commitOpenTransaction
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
@@ -133,6 +156,9 @@ Manually commits any open transaction. Should be very rarely needed, since the [
 and the internal TransactionInterceptor take care of this automatically. Use-cases include situations
 in which the worker thread needs to access changes made in the current transaction, or when using the
 Transaction decorator in manual mode.
+
+It throws the [EntityInterceptorRejection](/reference/typescript-api/errors/error-types#entityinterceptorrejection) instead of committing when an
+[EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor#entityinterceptor) rejected a write of the transaction.
 ### rollBackTransaction
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
@@ -140,24 +166,141 @@ Transaction decorator in manual mode.
 Manually rolls back any open transaction. Should be very rarely needed, since the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator
 and the internal TransactionInterceptor take care of this automatically. Use-cases include when using the
 Transaction decorator in manual mode.
+### lockRow
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: ObjectType<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: <a href='/reference/typescript-api/data-access/lock-row-options#lockrowoptions'>LockRowOptions</a>) => Promise<void>`}  since="4.0.0"  />
+
+Takes a write lock on a single row, so that concurrent requests which want to modify the
+same row are serialized rather than overwriting each other. The lock is held until the
+surrounding transaction commits or rolls back.
+
+The lock is a standalone `SELECT ... FOR UPDATE` by primary key (`FOR NO KEY UPDATE` on
+Postgres, which does not block inserts of rows referencing this one). It deliberately does not
+load relations: locking a query which left-joins is rejected by Postgres, and making the
+join inner to satisfy it would silently change which rows the query returns.
+
+Two conditions have to hold, and the call is a no-op otherwise:
+
+* The database must support row locking. SQLite and sql.js do not, but they are also
+  single-connection, so the race a lock would prevent cannot occur on them.
+* The context must already be inside a transaction. A lock taken in autocommit is released
+  by the next statement and protects nothing, and this is what keeps read-only requests,
+  which are not wrapped by the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator, from taking locks at all.
+
+When several rows are locked in one request, always lock them in the same order across the
+whole codebase, or two requests can deadlock by taking the same pair in opposite orders.
+The lock order Vendure uses is:
+
+1. Session
+2. User
+3. Order, several of them in ascending id order
+4. the rows an order operation goes on to lock: the Promotion of a coupon code, then StockLevels
+   in ascending ProductVariant id order
+5. PriceListEntries, which a save of price list entry changes locks with `lockRows()`
+
+Reads which follow the lock only see what the previous lock holder committed under
+`READ COMMITTED`. Under `REPEATABLE READ` they keep reading the transaction's first
+snapshot. See `entityOptions.transactionIsolationLevel` and [LockRowOptions](/reference/typescript-api/data-access/lock-row-options#lockrowoptions).
+### lockRows
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: ObjectType<T>, where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>, options?: <a href='/reference/typescript-api/data-access/lock-row-options#lockrowoptions'>LockRowOptions</a>) => Promise<T[]>`}  since="4.0.0"  />
+
+Reads the rows which match `where` and locks them as [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.lockRow()`
+locks one row: with the same lock, on the same databases, only inside a transaction, and
+with the same [LockRowOptions](/reference/typescript-api/data-access/lock-row-options#lockrowoptions). Where it takes no lock, it reads the rows without one.
+
+The rows are read by the locking statement itself, in ascending id order, and without
+relations. A locking read returns the latest committed version of a row at any isolation
+level on MySQL and MariaDB. On Postgres, under `REPEATABLE READ`, it fails with a
+serialization error if another transaction changed the row since the snapshot, and Vendure
+retries the transaction. The reads which follow the lock are subject to the caveat of
+`lockRow()`, which is what `requireReadCommitted` is for.
+
+`where` takes conditions on the entity's own columns. Several conditions match the rows which
+match any of them, and an empty list matches no rows.
+
+Postgres locks the rows in id order. MySQL and MariaDB lock them in the order the query plan
+reads them. Calls with the same conditions therefore lock rows they share in the same order.
+### preventTransactionRetry
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => void`}  since="4.0.0"  />
+
+Marks the current attempt of the transaction as not safe to retry.
+
+When the database rejects a transaction with a deadlock or a serialization failure,
+Vendure rolls it back and runs the whole unit of work again. That is safe for database
+writes, which the rollback discards, but not for work outside the database. Call this
+before such work, for example a call to a payment provider, and a failure after it is
+thrown instead of being retried. Vendure does this before calling the methods of a
+[PaymentMethodHandler](/reference/typescript-api/payment/payment-method-handler#paymentmethodhandler), and a [FulfillmentHandler](/reference/typescript-api/fulfillment/fulfillment-handler#fulfillmenthandler)'s `createFulfillment()` and
+`onFulfillmentTransition()`. Other code, such as an [AuthenticationStrategy](/reference/typescript-api/auth/authentication-strategy#authenticationstrategy)'s
+`authenticate()`, runs again on a retry unless it calls this.
+
+A no-op outside a transaction.
 ### getEntityOrThrow
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/data-access/get-entity-or-throw-options#getentityorthrowoptions'>GetEntityOrThrowOptions</a><T> = {}) => Promise<T>`}   />
 
 Finds an entity of the given type by ID, or throws an `EntityNotFoundError` if none
 is found.
-### findOneInChannel
+### findOneInStore
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined, options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => Promise<T | undefined>`}  since="4.0.0"  />
 
-Like the TypeOrm `Repository.findOne()` method, but limits the results to
-the given Channel.
-### findByIdsInChannel
+Like the TypeOrm `Repository.findOne()` method, but limits the result to an entity in the
+given Store: a [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entity assigned to it, or a [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) which
+belongs to it. A Product, Collection or ProductVariant is found if it is in the Store's
+catalog, with or without an assignment row (a ProductVariant through its Listings). Throws
+an error for an entity which is not scoped to Stores.
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T>) => `}   />
+To scope a read to the active Store, pass `ctx.storeId`, which throws in a global context
+without a Store.
+### findInStore
 
-Like the TypeOrm `Repository.findByIds()` method, but limits the results to
-the given Channel.
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />
+
+Like the TypeOrm `Repository.find()` method, but limits the results to entities in the given
+Store, as [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findOneInStore()` does.
+### findByIdsInStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />
+
+Like [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findInStore()`, limited to the entities with the given ids.
+### findOneInPool
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => Promise<T | undefined>`}  since="4.0.0"  />
+
+Like the TypeOrm `Repository.findOne()` method, but limits the result to a [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped)
+entity, such as a Customer or a CustomerGroup, in the pool the context reads: the pool of
+its Store, or every pool in a global context outside the Shop API. Throws an error for an
+entity which is not pool-scoped.
+
+It limits by pool only. For an entity with Store links, a Store's administrators should also
+see only the linked rows: use [restrictToVisibleInStore](/reference/typescript-api/data-access/store-links#restricttovisibleinstore).
+
+*Example*
+
+```ts
+const account = await this.connection.findOneInPool(ctx, BuyerAccount, id);
+```
+### findInPool
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />
+
+Like the TypeOrm `Repository.find()` method, but limits the results to [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped)
+entities in the pool the context reads, as [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findOneInPool()`
+does.
+### findOneOwnedBy
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, owners: readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[], options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => Promise<T | undefined>`}  since="4.0.0"  />
+
+Like the TypeOrm `Repository.findOne()` method, but limits the result to an [Owned](/reference/typescript-api/entities/interfaces#owned)entity with one of the given owners. For example, the owners a Store admin may edit could be
+`[{ kind: 'global' }, { kind: 'store', storeId }]`. No owners find nothing.
+### findOwnedBy
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, owners: readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[], options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />
+
+Like the TypeOrm `Repository.find()` method, but limits the results to [Owned](/reference/typescript-api/entities/interfaces#owned)entities with any of the given owners. No owners find nothing.
 
 
 </div>

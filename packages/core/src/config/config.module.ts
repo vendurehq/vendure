@@ -4,12 +4,16 @@ import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-cons
 import { ConfigArgType } from '@vendure/common/lib/shared-types';
 
 import { ConfigArgDef, ConfigurableOperationDef } from '../common/configurable-operation';
+import { CORE_STARTUP_ERROR_CODES } from '../common/error/core-startup-error-codes';
+import { VendureStartupError } from '../common/error/vendure-startup-error';
 import { Injector } from '../common/injector';
 import { InjectableStrategy } from '../common/types/injectable-strategy';
 
+import { PUBLIC_BUYER_TARGET_TYPE } from './catalog/buyer-target-strategy';
 import { resetConfig } from './config-helpers';
 import { ConfigService } from './config.service';
 import { ConfigDefType, getConfigurableOperationDefinitions } from './configurable-operation-registry';
+import { assertNoOrderTaxCalculationStrategy } from './tax/assert-no-order-tax-calculation-strategy';
 
 @Module({
     providers: [ConfigService],
@@ -23,6 +27,9 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
 
     async onApplicationBootstrap() {
         this.validateRefundDestinations();
+        this.validateBuyerTargetStrategies();
+        this.validateBuyerVisibilityStrategies();
+        assertNoOrderTaxCalculationStrategy(this.configService.taxOptions);
         await this.initInjectableStrategies();
         await this.initConfigurableOperations();
         this.assertSecretConfigArgsAreValid();
@@ -40,16 +47,26 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
                     continue;
                 }
                 if (argDef.type !== 'string') {
-                    throw new Error(
-                        `ERROR: The "${operation.code}" config arg "${name}" has "secret: true", ` +
+                    throw new VendureStartupError({
+                        code: CORE_STARTUP_ERROR_CODES.invalidSecretConfigArg,
+                        message:
+                            `ERROR: The "${operation.code}" config arg "${name}" has "secret: true", ` +
                             'which is only supported on "string" args.',
-                    );
+                        fix: [
+                            {
+                                description: `Remove "secret: true" from "${name}", or make it a "string" arg`,
+                            },
+                        ],
+                    });
                 }
                 if (argDef.list === true) {
-                    throw new Error(
-                        `ERROR: The "${operation.code}" config arg "${name}" cannot combine ` +
+                    throw new VendureStartupError({
+                        code: CORE_STARTUP_ERROR_CODES.secretListConfigArg,
+                        message:
+                            `ERROR: The "${operation.code}" config arg "${name}" cannot combine ` +
                             '"secret: true" with "list: true".',
-                    );
+                        fix: [{ description: `Remove either "secret: true" or "list: true" from "${name}"` }],
+                    });
                 }
             }
         }
@@ -72,8 +89,10 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             Object.values<ConfigArgDef<ConfigArgType>>(op.args).some(arg => arg.secret === true),
         );
         if (hasSecretCustomField || hasSecretConfigArg) {
-            throw new Error(
-                '[Vendure] A `secret` custom field or config arg is configured, but no EncryptionStrategy ' +
+            throw new VendureStartupError({
+                code: CORE_STARTUP_ERROR_CODES.missingEncryptionStrategy,
+                message:
+                    '[Vendure] A `secret` custom field or config arg is configured, but no EncryptionStrategy ' +
                     'with a usable key is available. Configure one in your VendureConfig:\n\n' +
                     "  import { DefaultEncryptionStrategy } from '@vendure/core';\n\n" +
                     '  systemOptions: {\n' +
@@ -83,7 +102,14 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
                     '  }\n\n' +
                     'and set the VENDURE_ENCRYPTION_KEY environment variable to a stable, secret value. It ' +
                     'must not change once secret data has been written, or that data can no longer be decrypted.',
-            );
+                fix: [
+                    {
+                        description:
+                            'Set systemOptions.encryptionStrategy to a DefaultEncryptionStrategy, and set the ' +
+                            'VENDURE_ENCRYPTION_KEY environment variable to a stable secret value',
+                    },
+                ],
+            });
         }
     }
 
@@ -100,20 +126,76 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         resetConfig();
     }
 
+    private validateBuyerTargetStrategies() {
+        const seen = new Set<string>([PUBLIC_BUYER_TARGET_TYPE]);
+        for (const { type } of this.configService.catalogOptions.buyerTargetStrategies ?? []) {
+            if (!/^[\w-]{1,64}$/.test(type) || seen.has(type)) {
+                throw new VendureStartupError({
+                    code: CORE_STARTUP_ERROR_CODES.invalidBuyerTargetType,
+                    message:
+                        `Invalid BuyerTargetStrategy type "${type}". A type must be unique, not ` +
+                        `"${PUBLIC_BUYER_TARGET_TYPE}", and at most 64 letters, digits, "-" or "_".`,
+                    fix: [
+                        {
+                            description:
+                                'Give each strategy in catalogOptions.buyerTargetStrategies a valid, unique type',
+                        },
+                    ],
+                });
+            }
+            seen.add(type);
+        }
+    }
+
+    private validateBuyerVisibilityStrategies() {
+        const seen = new Set<string>();
+        for (const { code } of this.configService.catalogOptions.buyerVisibilityStrategies ?? []) {
+            if (!/^[\w-]{1,64}$/.test(code) || seen.has(code)) {
+                throw new VendureStartupError({
+                    code: CORE_STARTUP_ERROR_CODES.invalidBuyerVisibilityCode,
+                    message:
+                        `Invalid BuyerVisibilityStrategy code "${code}". A code must be unique, and at most ` +
+                        '64 letters, digits, "-" or "_".',
+                    fix: [
+                        {
+                            description:
+                                'Give each strategy in catalogOptions.buyerVisibilityStrategies a valid, unique code',
+                        },
+                    ],
+                });
+            }
+            seen.add(code);
+        }
+    }
+
     private validateRefundDestinations() {
         const refundDestinations = this.configService.paymentOptions.refundDestinations ?? [];
         const seen = new Set<string>();
         for (const strategy of refundDestinations) {
             if (strategy.code === DEFAULT_REFUND_DESTINATION_CODE) {
-                throw new Error(
-                    `RefundDestinationStrategy code "${DEFAULT_REFUND_DESTINATION_CODE}" is reserved ` +
+                throw new VendureStartupError({
+                    code: CORE_STARTUP_ERROR_CODES.reservedRefundDestinationCode,
+                    message:
+                        `RefundDestinationStrategy code "${DEFAULT_REFUND_DESTINATION_CODE}" is reserved ` +
                         `for the built-in default destination. Please use a different code for your strategy.`,
-                );
+                    fix: [
+                        {
+                            description:
+                                'Give the RefundDestinationStrategy in paymentOptions.refundDestinations a different code',
+                        },
+                    ],
+                });
             }
             if (seen.has(strategy.code)) {
-                throw new Error(
-                    `Duplicate RefundDestinationStrategy code "${strategy.code}". Each strategy must have a unique code.`,
-                );
+                throw new VendureStartupError({
+                    code: CORE_STARTUP_ERROR_CODES.duplicateRefundDestinationCode,
+                    message: `Duplicate RefundDestinationStrategy code "${strategy.code}". Each strategy must have a unique code.`,
+                    fix: [
+                        {
+                            description: `Give each RefundDestinationStrategy in paymentOptions.refundDestinations a unique code, instead of two with "${strategy.code}"`,
+                        },
+                    ],
+                });
             }
             seen.add(strategy.code);
         }
@@ -162,9 +244,13 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             this.configService.assetOptions;
         const {
             productVariantPriceCalculationStrategy,
-            productVariantPriceSelectionStrategy,
-            productVariantPriceUpdateStrategy,
+            productVariantBuyerPriceStrategy,
+            offerSelectionStrategy,
+            listingApprovalStrategy,
+            buyerTargetStrategies,
+            buyerVisibilityStrategies,
             stockDisplayStrategy,
+            variantComponentStrategy,
             stockLocationStrategy,
         } = this.configService.catalogOptions;
         const {
@@ -177,20 +263,22 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             adminApiKeyStrategy,
             shopApiKeyStrategy,
             entityAccessControlStrategy,
-            customerChannelAssignmentStrategy,
+            customerStoreLinkStrategy,
+            customerImpersonation,
         } = this.configService.authOptions;
-        const { taxZoneStrategy, taxLineCalculationStrategy, orderTaxCalculationStrategy } =
-            this.configService.taxOptions;
+        const { taxZoneStrategy, taxLineCalculationStrategy } = this.configService.taxOptions;
         const { jobQueueStrategy, jobBufferStorageStrategy } = this.configService.jobQueueOptions;
         const { schedulerStrategy } = this.configService.schedulerOptions;
         const {
             mergeStrategy,
             checkoutMergeStrategy,
             orderItemPriceCalculationStrategy,
+            orderPricingStrategy,
             process: orderProcess,
             orderCodeStrategy,
             orderByCodeAccessStrategy,
             stockAllocationStrategy,
+            stockReservationStrategy,
             activeOrderStrategy,
             changedPriceHandlingStrategy,
             orderLineDiscountDistributionStrategy,
@@ -199,29 +287,19 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             orderInterceptors,
             orderRecalculationStrategy,
             orderPlacedStrategy,
+            promotionFreezeStrategy,
         } = this.configService.orderOptions;
-        const {
-            customFulfillmentProcess,
-            process: fulfillmentProcess,
-            shippingLineAssignmentStrategy,
-        } = this.configService.shippingOptions;
-        const {
-            customPaymentProcess,
-            process: paymentProcess,
-            refundDestinations,
-        } = this.configService.paymentOptions;
-        const { entityIdStrategy: entityIdStrategyDeprecated } = this.configService;
-        const {
-            entityIdStrategy: entityIdStrategyCurrent,
-            moneyStrategy,
-            slugStrategy,
-        } = this.configService.entityOptions;
-        const { healthChecks, errorHandlers } = this.configService.systemOptions;
+        const { process: fulfillmentProcess, shippingLineAssignmentStrategy } =
+            this.configService.shippingOptions;
+        const { process: paymentProcess, refundDestinations } = this.configService.paymentOptions;
+        const { entityIdStrategy, moneyStrategy, slugStrategy, entityInterceptors } =
+            this.configService.entityOptions;
+        const { marketResolutionStrategy } = this.configService.apiOptions;
+        const { errorHandlers } = this.configService.systemOptions;
         const { assetImportStrategy } = this.configService.importExportOptions;
         const { refundProcess: refundProcess } = this.configService.paymentOptions;
         const { cacheStrategy, instrumentationStrategy, encryptionStrategy, secretAccessStrategy } =
             this.configService.systemOptions;
-        const entityIdStrategy = entityIdStrategyCurrent ?? entityIdStrategyDeprecated;
         return [
             ...adminAuthenticationStrategy,
             ...shopAuthenticationStrategy,
@@ -234,7 +312,6 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             assetStorageStrategy,
             taxZoneStrategy,
             taxLineCalculationStrategy,
-            orderTaxCalculationStrategy,
             jobQueueStrategy,
             jobBufferStorageStrategy,
             mergeStrategy,
@@ -243,26 +320,31 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             orderByCodeAccessStrategy,
             entityIdStrategy,
             productVariantPriceCalculationStrategy,
-            productVariantPriceUpdateStrategy,
+            productVariantBuyerPriceStrategy,
+            offerSelectionStrategy,
+            listingApprovalStrategy,
+            ...(buyerTargetStrategies ?? []),
+            ...(buyerVisibilityStrategies ?? []),
             orderItemPriceCalculationStrategy,
+            orderPricingStrategy,
             ...orderProcess,
-            ...customFulfillmentProcess,
             ...fulfillmentProcess,
-            ...customPaymentProcess,
             ...paymentProcess,
             stockAllocationStrategy,
+            stockReservationStrategy,
             stockDisplayStrategy,
-            ...healthChecks,
+            variantComponentStrategy,
             ...errorHandlers,
             assetImportStrategy,
             changedPriceHandlingStrategy,
             ...(orderRecalculationStrategy ? [orderRecalculationStrategy] : []),
+            promotionFreezeStrategy,
             orderLineDiscountDistributionStrategy,
             ...(Array.isArray(activeOrderStrategy) ? activeOrderStrategy : [activeOrderStrategy]),
             orderSellerStrategy,
             shippingLineAssignmentStrategy,
             stockLocationStrategy,
-            productVariantPriceSelectionStrategy,
+            marketResolutionStrategy,
             guestCheckoutStrategy,
             ...refundProcess,
             ...(refundDestinations ?? []),
@@ -271,11 +353,15 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             ...(encryptionStrategy ? [encryptionStrategy] : []),
             ...(secretAccessStrategy ? [secretAccessStrategy] : []),
             ...orderInterceptors,
+            ...entityInterceptors,
             schedulerStrategy,
             adminApiKeyStrategy,
             shopApiKeyStrategy,
             entityAccessControlStrategy,
-            customerChannelAssignmentStrategy,
+            customerStoreLinkStrategy,
+            ...(customerImpersonation.impersonationStrategy
+                ? [customerImpersonation.impersonationStrategy]
+                : []),
             orderPlacedStrategy,
             moneyStrategy,
             slugStrategy,

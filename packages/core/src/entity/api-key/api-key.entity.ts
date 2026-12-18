@@ -1,9 +1,8 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 
-import { Channel } from '..';
 import { ApiType } from '../../api/common/get-api-type';
-import { ChannelAware, LocaleString, SoftDeletable, Translatable, Translation } from '../../common';
+import { LocaleString, SoftDeletable, Translatable, Translation } from '../../common';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomApiKeyFields } from '../custom-entity-fields';
@@ -21,16 +20,16 @@ import { ApiKeyTranslation } from './api-key-translation.entity';
  * Similar to how passwords are handled, only a hash of the API key is stored in the database
  * meaning, generated API-Keys are not viewable after creation, Users are responsible for storing them.
  *
+ * An ApiKey belongs to no Store: its scope comes only from the role assignments of its User, which
+ * may be global, in a Store or for a Seller. A key may hold a global role, but never SuperAdmin.
+ *
  * Hence, if a User forgets their ApiKey, the old one must be deleted and a new one created.
  * This is called "rotating" an ApiKey.
  *
  * @docsCategory entities
  */
 @Entity()
-export class ApiKey
-    extends VendureEntity
-    implements HasCustomFields, ChannelAware, Translatable, SoftDeletable
-{
+export class ApiKey extends VendureEntity implements HasCustomFields, Translatable, SoftDeletable {
     constructor(input?: DeepPartial<ApiKey>) {
         super(input);
     }
@@ -83,10 +82,6 @@ export class ApiKey
 
     @EntityId()
     userId: ID;
-
-    @ManyToMany(() => Channel)
-    @JoinTable()
-    channels: Channel[];
 
     @OneToMany(() => ApiKeyTranslation, t => t.base, { eager: true })
     translations: Array<Translation<ApiKey>>;

@@ -1,5 +1,5 @@
-import { CliCommandDefinition } from '../../shared/cli-command-definition';
-import { runCliCommand } from '../../shared/cli-command-exit';
+import { CliCommandDefinition } from '../../shared/cli-command-definition.js';
+import { runCliCommand } from '../../shared/cli-command-exit.js';
 
 export const buildCommandDef: CliCommandDefinition = {
     name: 'build',
@@ -35,7 +35,7 @@ export const buildCommandDef: CliCommandDefinition = {
         {
             long: '--experimental-tsgo',
             description:
-                'Use the experimental native TypeScript compiler for server and worker builds (default: use tsc)',
+                "Deprecated: has no effect. The build runs your project's own tsc (the native compiler from TypeScript 7)",
             required: false,
         },
         {
@@ -62,7 +62,7 @@ export const buildCommandDef: CliCommandDefinition = {
     ],
     action: async (target, options) => {
         return runCliCommand(async () => {
-            const { buildCommand } = await import('./build');
+            const { buildCommand } = await import('./build.js');
             return buildCommand(target, options);
         });
     },

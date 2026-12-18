@@ -3,9 +3,13 @@ import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { VariablesOf } from 'gql.tada';
 import { FormEvent, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
-import { useChannel } from '../../hooks/use-channel.js';
+
+import { useDefaultLanguageCode } from '../../hooks/use-default-language-code.js';
+import { useScope } from '../../hooks/use-scope.js';
 import { useServerConfig } from '../../hooks/use-server-config.js';
+import { isWithoutStore } from '../../utils/scope.js';
 import { getOperationVariablesFields } from '../document-introspection/get-document-structure.js';
+
 import {
     applyNullableSelectCustomFieldDefaults,
     createFormSchemaFromFields,
@@ -16,6 +20,7 @@ import {
     getChangedTopLevelFields,
     mergeStartingValues,
     removeEmptyIdFields,
+    removeStoreScopedCustomFields,
     stripNullNullableFields,
     stripUntouchedTranslations,
     transformRelationFields,
@@ -175,8 +180,8 @@ export function useGeneratedForm<
         customFieldConfig,
         extendSchema,
     } = options;
-    const { activeChannel } = useChannel();
     const serverConfig = useServerConfig();
+    const withoutStore = isWithoutStore(useScope());
 
     // Callers typically pass `setValues` as an inline arrow function, which
     // would change identity every render. Hold it in a ref so the values
@@ -225,12 +230,23 @@ export function useGeneratedForm<
     // resolver is replaced and the form re-validates everything; when
     // defaultValues changes identity it can also reset uncontrolled inputs.
     const schema = useMemo(() => {
-        const generated = createFormSchemaFromFields(updateFields, customFieldConfig, false, isCreateForm);
+        // Without a Store, a Store-scoped custom field has no value and can't be filled in, so a
+        // `nullable: false` one must not make the form invalid
+        const validatedCustomFields = withoutStore
+            ? customFieldConfig?.filter(field => field.scope !== 'store')
+            : customFieldConfig;
+        const generated = createFormSchemaFromFields(
+            updateFields,
+            validatedCustomFields,
+            false,
+            isCreateForm,
+        );
         return extendSchemaRef.current?.(generated) ?? generated;
-    }, [updateFields, customFieldConfig, isCreateForm]);
+    }, [updateFields, customFieldConfig, isCreateForm, withoutStore]);
+    const defaultLanguageCode = useDefaultLanguageCode();
     const defaultValues = useMemo(
-        () => getDefaultValuesFromFields(updateFields, activeChannel?.defaultLanguageCode, customFieldConfig),
-        [updateFields, activeChannel?.defaultLanguageCode, customFieldConfig],
+        () => getDefaultValuesFromFields(updateFields, defaultLanguageCode, customFieldConfig),
+        [updateFields, defaultLanguageCode, customFieldConfig],
     );
     const processedEntity = useMemo(
         () => ensureTranslationsForAllLanguages(entity, availableLanguages, defaultValues),
@@ -250,10 +266,13 @@ export function useGeneratedForm<
         return applyNullableSelectCustomFieldDefaults(raw, customFieldConfig);
     }, [processedEntity, processedDefaultValues, updateFields, customFieldConfig]);
 
+    // react-hook-form renders `defaultValues` first and applies `values` one render later. With a
+    // loaded entity, start from its values so the first render already shows them; otherwise a
+    // switch renders off and then slides on.
     const form = useForm({
         resolver: zodResolver(schema),
         mode: 'onChange',
-        defaultValues: processedDefaultValues,
+        defaultValues: entity ? values : processedDefaultValues,
         values,
     });
     // Read `dirtyFields` here, during render, so react-hook-form's lazily-tracked `formState`
@@ -301,7 +320,10 @@ export function useGeneratedForm<
                 return;
             }
 
-            const onSubmitWrapper = (rawValues: any) => {
+            const withoutUnsendableFields = (formValues: any) =>
+                withoutStore ? removeStoreScopedCustomFields(formValues, customFieldConfig) : formValues;
+            const onSubmitWrapper = (formValues: any) => {
+                const rawValues = withoutUnsendableFields(formValues);
                 let processed = convertEmptyStringsToNull(
                     removeEmptyIdFields(rawValues, updateFields),
                     updateFields,
@@ -320,7 +342,7 @@ export function useGeneratedForm<
                 // meaningful for updates (an existing entity provides the baseline).
                 const meta: GeneratedFormSubmitMeta = {
                     changedFields: entity
-                        ? getChangedTopLevelFields(rawValues, values, updateFields)
+                        ? getChangedTopLevelFields(rawValues, withoutUnsendableFields(values), updateFields)
                         : undefined,
                 };
                 // Dev-time guard for the invariant `changedFields` depends on: it is computed on the

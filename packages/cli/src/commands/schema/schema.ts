@@ -1,8 +1,8 @@
 import { cancel, intro, isCancel, log, outro, select, text } from '@clack/prompts';
 import pc from 'picocolors';
 
-import { exitCliCommand, rethrowCliCommandExit } from '../../shared/cli-command-exit';
-import { abortIfNonInteractive, withInteractiveTimeout } from '../../utilities/utils';
+import { exitCliCommand, rethrowCliCommandExit } from '../../shared/cli-command-exit.js';
+import { abortIfNonInteractive, withInteractiveTimeout } from '../../utilities/utils.js';
 
 const cancelledMessage = 'Schema generation cancelled.';
 const schemaExamples = ['vendure schema --api admin', 'vendure schema --api shop --format json'];
@@ -18,6 +18,11 @@ export interface SchemaOptions {
     outputDir?: string;
     /** Specify the path to a custom Vendure config file */
     config?: string;
+    /**
+     * The directory of the Vendure project, for a monorepo with several. Defaults to the project
+     * of `config`, or else the project at the working directory.
+     */
+    project?: string;
 }
 
 /**
@@ -33,13 +38,13 @@ export async function schemaCommand(options?: SchemaOptions) {
     }
 
     // Interactive mode (original behavior)
-    await handleInteractiveMode(options?.config);
+    await handleInteractiveMode(options);
 }
 
 async function handleNonInteractiveMode(options: SchemaOptions) {
     try {
         process.env.VENDURE_RUNNING_IN_CLI = 'true';
-        const { generateSchema } = await import('./generate-schema/generate-schema');
+        const { generateSchema } = await import('./generate-schema/generate-schema.js');
         await generateSchema(options);
     } catch (e: unknown) {
         rethrowCliCommandExit(e);
@@ -50,7 +55,7 @@ async function handleNonInteractiveMode(options: SchemaOptions) {
     }
 }
 
-async function handleInteractiveMode(configFile?: string) {
+async function handleInteractiveMode(options?: SchemaOptions) {
     if (abortIfNonInteractive('vendure schema', schemaExamples)) {
         return;
     }
@@ -113,13 +118,14 @@ async function handleInteractiveMode(configFile?: string) {
     }
     try {
         process.env.VENDURE_RUNNING_IN_CLI = 'true';
-        const { generateSchema } = await import('./generate-schema/generate-schema');
+        const { generateSchema } = await import('./generate-schema/generate-schema.js');
         await generateSchema({
             api: apiType,
             format,
             fileName,
             outputDir,
-            config: configFile,
+            config: options?.config,
+            project: options?.project,
         });
         outro('✅ Done!');
     } catch (e: unknown) {

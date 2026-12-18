@@ -243,7 +243,7 @@ const activeTaxZone = await this.requestContextCache.get(
     ctx,
     'activeTaxZone',
     () => taxZoneStrategy
-        .determineTaxZone(ctx, zones, ctx.channel, order),
+        .determineTaxZone(ctx, zones, ctx.requireMarket(), order),
 );
 ```
 
@@ -269,55 +269,58 @@ It is created using the [createSelfRefreshingCache](/reference/typescript-api/ca
 name of the cache, the time-to-live (TTL) for the cache entries, and a refresh function that will be called to update the value when it is stale.
 
 ```ts title="SelfRefreshingCache Example"
+import { Injectable } from '@nestjs/common';
 import {
-  Channel,
   createSelfRefreshingCache,
   EventBus,
   InitializerEvent,
   InternalServerError,
   Logger,
-  RequestContext
+  RequestContext,
   SelfRefreshingCache,
+  Store,
   TransactionalConnection,
 } from '@vendure/core';
 
+const PUBLIC_STORE_CODE = 'public';
+
 @Injectable()
-export class PublicChannelService {
-  private publicChannel: SelfRefreshingCache<Channel, [RequestContext]>; // [!code highlight]
-  private readonly logCtx = 'PublicChannelService';
+export class PublicStoreService {
+  private publicStore: SelfRefreshingCache<Store, [RequestContext]>; // [!code highlight]
+  private readonly logCtx = 'PublicStoreService';
 
   constructor(
     private connection: TransactionalConnection,
     private eventBus: EventBus,
   ) {
     this.eventBus.ofType(InitializerEvent).subscribe(async () => {
-      this.publicChannel = await createSelfRefreshingCache({ // [!code highlight]
-        name: 'PublicChannelService.publicChannel', // [!code highlight]
+      this.publicStore = await createSelfRefreshingCache({ // [!code highlight]
+        name: 'PublicStoreService.publicStore', // [!code highlight]
         ttl: 1000 * 60 * 5, // 5min // [!code highlight]
-        refresh: { fn: ctx => this.findPublicChannel(ctx), defaultArgs: [RequestContext.empty()] }, // [!code highlight]
+        refresh: { fn: ctx => this.findPublicStore(ctx), defaultArgs: [RequestContext.empty()] }, // [!code highlight]
       }); // [!code highlight]
     });
   }
 
-  async getPublicChannel(): Promise<Channel> {
-    const publicChannel = await this.publicChannel.value(); // [!code highlight]
-    if (!publicChannel) {
-      throw new InternalServerError(`error.public-channel-not-found`);
+  async getPublicStore(): Promise<Store> {
+    const publicStore = await this.publicStore.value(); // [!code highlight]
+    if (!publicStore) {
+      throw new InternalServerError(`error.public-store-not-found`);
     }
-    return publicChannel;
+    return publicStore;
   }
 
-  private async findPublicChannel(ctx: RequestContext): Promise<Channel> {
-    const publicChannel = await this.connection.getRepository(ctx, Channel).findOne({
-      where: { code: DEFAULT_PUBLIC_CHANNEL_CODE },
-      relations: ['defaultShippingZone', 'defaultTaxZone'],
+  private async findPublicStore(ctx: RequestContext): Promise<Store> {
+    const publicStore = await this.connection.getRepository(ctx, Store).findOne({
+      where: { code: PUBLIC_STORE_CODE },
+      relations: ['defaultMarket'],
     });
 
-    if (!publicChannel) {
-      Logger.error('Could not find public channel!', this.logCtx);
-      throw new InternalServerError(`error.public-channel-not-found`);
+    if (!publicStore) {
+      Logger.error('Could not find public store!', this.logCtx);
+      throw new InternalServerError(`error.public-store-not-found`);
     }
-    return publicChannel;
+    return publicStore;
   }
 }
 ```

@@ -1,0 +1,26 @@
+---
+title: "PermissionAppliesAt"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="63" packageName="@vendure/dashboard" since="4.0.0" />
+
+True if the permission grants anything at that kind of scope. Every permission applies
+globally. A permission the server did not describe is taken to apply everywhere.
+
+```ts title="Signature"
+function permissionAppliesAt(permission: string, kind: PermissionScopeKind, scopesByName: PermissionScopesByName): boolean
+```
+Parameters
+
+### permission
+
+<MemberInfo kind="parameter" type={`string`} />
+
+### kind
+
+<MemberInfo kind="parameter" type={`PermissionScopeKind`} />
+
+### scopesByName
+
+<MemberInfo kind="parameter" type={`PermissionScopesByName`} />
+

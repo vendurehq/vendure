@@ -1,11 +1,15 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import type { RequestContext } from '../../api/common/request-context';
+import { SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
+import {
+    ChannelCustomFieldsOptions,
+    readChannelCustomFields,
+} from '../channel-assignment/channel-custom-fields';
 import { CustomProductOptionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
@@ -20,10 +24,7 @@ import { ProductOptionTranslation } from './product-option-translation.entity';
  * @docsCategory entities
  */
 @Entity()
-export class ProductOption
-    extends VendureEntity
-    implements Translatable, HasCustomFields, SoftDeletable, ChannelAware
-{
+export class ProductOption extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductOption>) {
         super(input);
     }
@@ -51,10 +52,22 @@ export class ProductOption
     })
     productVariants: ProductVariant[];
 
-    @ManyToMany(type => Channel, channel => channel.productOptions)
-    @JoinTable()
-    channels: Channel[];
-
     @Column(type => CustomProductOptionFields)
     customFields: CustomProductOptionFields;
+
+    /**
+     * @description
+     * Returns the values of the ProductOption's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A ProductOption loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * for when to use this method, and its options.
+     *
+     * @since 4.0.0
+     */
+    getChannelCustomFields(
+        ctx: RequestContext,
+        options?: ChannelCustomFieldsOptions<CustomProductOptionFields>,
+    ): Promise<Partial<CustomProductOptionFields> | undefined> {
+        return readChannelCustomFields(ctx, ProductOption, this, options);
+    }
 }

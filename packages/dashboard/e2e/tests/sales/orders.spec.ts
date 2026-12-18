@@ -1,8 +1,28 @@
 import { type Page, type Response, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
+import { E2E_KIT } from '../../fixtures/kit-strategy.js';
+import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { expectNoOverlap, serveSettingsStore, type SettingsStore } from '../../utils/saved-views.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
+
+/**
+ * Resolves with the response of the named mutation. Start it before the action: a wait that starts
+ * after the click misses a response that came back first, and then waits for the test's timeout.
+ */
+function mutationResponse(page: Page, name: string) {
+    return page.waitForResponse(
+        resp =>
+            resp.url().includes('/admin-api') &&
+            resp.status() === 200 &&
+            (resp.request().postData() ?? '').includes(`mutation ${name}(`),
+    );
+}
 
 // Orders use a multi-step draft flow rather than a single CRUD form.
 // Each action (set customer, add line, set address, set shipping) is an
@@ -12,13 +32,16 @@ import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 test.describe('Orders', () => {
     test.describe.configure({ mode: 'serial' });
 
-    const listPage = (page: Page) =>
+    const listPage = (page: Page, path = '/orders') =>
         new BaseListPage(page, {
-            path: '/orders',
+            path,
             title: 'Orders',
             newButtonLabel: 'Draft order',
             newButtonRole: 'button',
         });
+
+    /** The orders of the default Store. "Draft order" creates the order in it, without asking for a Store. */
+    const defaultStoreListPage = (page: Page) => listPage(page, `/orders?store=${DEFAULT_STORE_ID}`);
 
     test('should display the orders list page', async ({ page }) => {
         const lp = listPage(page);
@@ -28,7 +51,7 @@ test.describe('Orders', () => {
 
     // #2850 — order list can show the customer's email address
     test('should show the customer email address column in the orders list', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const orderId = await createPaidOrder(client);
         const { order } = await client.gql(
@@ -63,7 +86,7 @@ test.describe('Orders', () => {
     // and actually filter server-side (core maps every enum column to StringOperators,
     // so `eq` is valid — this is the same path a custom-entity enum field uses).
     test('should allow filtering the orders list by the enum "type" column', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         await createPaidOrder(client); // a Regular-type order so the list is non-empty
 
@@ -132,7 +155,7 @@ test.describe('Orders', () => {
         test.setTimeout(60_000); // Draft order flow involves multiple mutations
 
         // Step 1: Create a draft order from the list page
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -144,9 +167,9 @@ test.describe('Orders', () => {
         // The list shows recent customers until the search results arrive, so pick by name.
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
+        const setCustomer = mutationResponse(page, 'SetCustomerForDraftOrder');
         await haydenOption.first().click();
-        // Wait for the set-customer mutation to complete and re-render
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await setCustomer;
 
         // Step 3: Add a product variant — ProductVariantSelector uses Command/Popover
         // The button has role="combobox" but no aria-label, so we match by role + text content
@@ -155,20 +178,20 @@ test.describe('Orders', () => {
         await addItemButton.click();
         await page.getByPlaceholder('Add item to order...').fill('laptop');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
+        const addItem = mutationResponse(page, 'AddItemToDraftOrder');
         await page.getByRole('option').first().click();
-        // Wait for add-line mutation — the combobox should close
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await addItem;
 
-        // Step 4: Set shipping address — CustomerAddressSelector uses Popover with Card elements
+        // Step 4: Set shipping address — CustomerAddressSelector lists saved addresses as radio choice cards in a Popover
         // There are two "Select address" buttons (shipping + billing); target the first one
         await page
             .getByRole('button', { name: /Select address/i })
             .first()
             .click();
-        // Address cards are plain divs in the popover — click the first one
-        await page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click();
-        // Wait for set-address mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        // Click the first saved address
+        const setAddress = mutationResponse(page, 'SetDraftOrderShippingAddress');
+        await page.locator('[data-slot="popover-content"]').getByRole('radio').first().click();
+        await setAddress;
 
         // Step 5: Select a shipping method — inline cards (not a popover)
         // Shipping methods appear after address is set; wait for them
@@ -176,9 +199,9 @@ test.describe('Orders', () => {
         const shippingLabel = page.getByText('Standard Shipping', { exact: true });
         await shippingLabel.scrollIntoViewIfNeeded();
         await expect(shippingLabel).toBeVisible({ timeout: 5_000 });
+        const setShippingMethod = mutationResponse(page, 'SetDraftOrderShippingMethod');
         await shippingLabel.click();
-        // Wait for set-shipping-method mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await setShippingMethod;
 
         // Step 6: Complete the draft order
         const completeDraftButton = page.getByRole('button', { name: /Complete draft/i });
@@ -190,6 +213,55 @@ test.describe('Orders', () => {
         await expect(page).not.toHaveURL(/\/draft\//);
     });
 
+    // #5696 — a relation custom field must be sent by its input name when adjusting a draft order line
+    test('should adjust a draft order line quantity when the line has a relation custom field', async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
+        const orderId: string = createDraftOrder.id;
+        const { productVariants } = await client.gql(
+            `query { productVariants(options: { take: 1 }) { items { id } } }`,
+        );
+        const { customers } = await client.gql(`query { customers(options: { take: 1 }) { items { id } } }`);
+        const customerId: string = customers.items[0].id;
+        await client.gql(
+            `
+            mutation ($orderId: ID!, $variantId: ID!, $customerId: ID!) {
+                addItemToDraftOrder(orderId: $orderId, input: {
+                    productVariantId: $variantId, quantity: 1, customFields: { giftFromId: $customerId }
+                }) { ... on Order { id } ... on ErrorResult { errorCode message } }
+            }
+        `,
+            { orderId, variantId: productVariants.items[0].id, customerId },
+        );
+
+        await page.goto(`/orders/draft/${orderId}`);
+        const quantityInput = page.getByTestId('order-line-quantity').first();
+        await expect(quantityInput).toBeVisible({ timeout: 10_000 });
+
+        const adjustResponse = page.waitForResponse(
+            resp => resp.request().postData()?.includes('mutation AdjustDraftOrderLine(') ?? false,
+        );
+        await quantityInput.fill('2');
+        await quantityInput.press('Enter');
+
+        const body = await (await adjustResponse).json();
+        expect(body.errors).toBeUndefined();
+        expect(body.data.adjustDraftOrderLine.__typename).toBe('Order');
+
+        // The relation must survive the quantity change rather than being cleared
+        const { order } = await client.gql(
+            `query ($id: ID!) { order(id: $id) { lines { quantity customFields { giftFrom { id } } } } }`,
+            { id: orderId },
+        );
+        expect(order.lines[0].quantity).toBe(2);
+        expect(order.lines[0].customFields.giftFrom?.id).toBe(customerId);
+    });
+
     // #5253 — eligible shipping methods must refresh after a line is added, without
     // a page reload.
     test('should refresh eligible shipping methods after adding a line to an existing draft order', async ({
@@ -197,7 +269,7 @@ test.describe('Orders', () => {
     }) => {
         test.setTimeout(60_000); // Draft order flow involves multiple mutations
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const { countries } = await client.gql(
             `query { countries(options: { take: 1 }) { items { code } } }`,
@@ -266,7 +338,7 @@ test.describe('Orders', () => {
 
         let draftCreated = false;
         try {
-            const lp = listPage(page);
+            const lp = defaultStoreListPage(page);
             await lp.goto();
             await lp.expectLoaded();
             await lp.newButton.click();
@@ -315,6 +387,96 @@ test.describe('Orders', () => {
         }
     });
 
+    // #2649 — a shipping method whose calculator returns several priced options lets the
+    // admin choose one of them on a draft order
+    test('should set one of the options of a shipping method on a draft order', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        const suffix = Date.now();
+        const methodName = `Carrier Rates ${suffix}`;
+        const { createShippingMethod } = await client.gql(
+            `mutation ($input: CreateShippingMethodInput!) {
+                createShippingMethod(input: $input) { id }
+            }`,
+            {
+                input: {
+                    code: `carrier-rates-${suffix}`,
+                    fulfillmentHandler: 'manual-fulfillment',
+                    checker: {
+                        code: 'default-shipping-eligibility-checker',
+                        arguments: [{ name: 'orderMinimum', value: '0' }],
+                    },
+                    calculator: { code: 'e2e-carrier-rates', arguments: [] },
+                    translations: [{ languageCode: 'en', name: methodName, description: '' }],
+                },
+            },
+        );
+        const orderId = await createDraftOrderWithAddress(client);
+        try {
+            await page.goto(`/orders/draft/${orderId}`);
+            await expect(page.getByText(methodName, { exact: true })).toBeVisible({ timeout: 10_000 });
+
+            const nextDay = page.getByRole('radio', { name: /Next day/ });
+            await expect(nextDay).not.toBeChecked();
+            const setShippingResponse = page.waitForResponse(
+                response =>
+                    response.url().includes('/admin-api') &&
+                    (response.request().postData() ?? '').includes('SetDraftOrderShippingMethod'),
+            );
+            await nextDay.click();
+            await setShippingResponse;
+
+            await expect(nextDay).toBeChecked();
+            await expect(page.getByText(`${methodName}: Next day`)).toBeVisible();
+
+            // Clicking the selected method's card must not reset the option to the cheapest one
+            let shippingMutations = 0;
+            page.on('request', request => {
+                if ((request.postData() ?? '').includes('SetDraftOrderShippingMethod')) {
+                    shippingMutations++;
+                }
+            });
+            await page.getByText(methodName, { exact: true }).click();
+            await page.waitForLoadState('networkidle');
+            expect(shippingMutations).toBe(0);
+            await expect(nextDay).toBeChecked();
+            const { order } = await client.gql(
+                `query ($id: ID!) {
+                    order(id: $id) {
+                        shippingLines {
+                            priceWithTax
+                            shippingOptionCode
+                            shippingOptionName
+                            shippingMethod { id }
+                        }
+                    }
+                }`,
+                { id: orderId },
+            );
+            expect(order.shippingLines).toEqual([
+                {
+                    priceWithTax: 4000,
+                    shippingOptionCode: 'next-day',
+                    shippingOptionName: 'Next day',
+                    shippingMethod: { id: createShippingMethod.id },
+                },
+            ]);
+        } finally {
+            try {
+                await client.gql(
+                    `mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`,
+                    { orderId },
+                );
+            } finally {
+                await client.gql(`mutation ($id: ID!) { deleteShippingMethod(id: $id) { result message } }`, {
+                    id: createShippingMethod.id,
+                });
+            }
+        }
+    });
+
     test('should show the completed order in the list', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();
@@ -329,7 +491,7 @@ test.describe('Orders', () => {
     // `Cannot read properties of undefined (reading 'toLowerCase')` in
     // OrderStateCell and tripped the router error boundary.
     test('should not crash when toggling the State column off and on', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         await createPaidOrder(client);
 
@@ -364,7 +526,7 @@ test.describe('Orders', () => {
 
     test('should create and delete a draft order', async ({ page }) => {
         // Create a new draft
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -380,7 +542,7 @@ test.describe('Orders', () => {
     test('should populate default addresses when selecting a customer', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         // Create a customer whose address is flagged as default shipping & billing.
@@ -419,7 +581,7 @@ test.describe('Orders', () => {
         );
 
         // Create a draft order and select the customer
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -449,16 +611,110 @@ test.describe('Orders', () => {
         await expect(page.getByRole('button', { name: /Select address/i })).toHaveCount(2);
     });
 
+    // #3439 — the custom fields of the customer's default address must be kept on the draft order
+    test('should keep address custom fields when setting draft order addresses', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+
+        const { createCustomer } = await client.gql(
+            `mutation ($input: CreateCustomerInput!) {
+                createCustomer(input: $input) {
+                    ... on Customer { id }
+                    ... on ErrorResult { errorCode message }
+                }
+            }`,
+            {
+                input: {
+                    firstName: 'Cora',
+                    lastName: 'Customfields',
+                    emailAddress: `cora.customfields.${Date.now()}@test.com`,
+                },
+            },
+        );
+        await client.gql(
+            `mutation ($customerId: ID!, $input: CreateAddressInput!) {
+                createCustomerAddress(customerId: $customerId, input: $input) { id }
+            }`,
+            {
+                customerId: createCustomer.id,
+                input: {
+                    fullName: 'Cora Customfields',
+                    streetLine1: '7 Custom Close',
+                    city: 'Fieldton',
+                    postalCode: 'C7 7CF',
+                    countryCode: 'GB',
+                    defaultShippingAddress: true,
+                    defaultBillingAddress: true,
+                    customFields: { deliveryNote: 'Leave at the side door' },
+                },
+            },
+        );
+
+        const lp = defaultStoreListPage(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.newButton.click();
+        await expect(page).toHaveURL(/\/orders\/draft\//, { timeout: 10_000 });
+        const orderId = page.url().split('/').pop();
+
+        await page.getByRole('button', { name: /Select customer/i }).click();
+        await page.getByPlaceholder('Search customers...').fill('cora');
+        const coraOption = page.getByRole('option').filter({ hasText: 'Cora Customfields' });
+        await expect(coraOption.first()).toBeVisible({ timeout: 5_000 });
+        await coraOption.first().click();
+        await expect(page.getByText('7 Custom Close')).toHaveCount(2, { timeout: 10_000 });
+
+        const getOrderAddresses = async () => {
+            const { order } = await client.gql(
+                `query ($id: ID!) {
+                    order(id: $id) {
+                        shippingAddress { streetLine1 customFields { deliveryNote } }
+                        billingAddress { streetLine1 customFields { deliveryNote } }
+                    }
+                }`,
+                { id: orderId },
+            );
+            return order;
+        };
+
+        // The default addresses are copied with their custom fields
+        await expect
+            .poll(async () => (await getOrderAddresses()).billingAddress.customFields?.deliveryNote, {
+                timeout: 10_000,
+            })
+            .toBe('Leave at the side door');
+        expect((await getOrderAddresses()).shippingAddress.customFields?.deliveryNote).toBe(
+            'Leave at the side door',
+        );
+
+        // Editing the shipping address keeps the custom field rather than clearing it
+        await page
+            .getByRole('button', { name: /Select address/i })
+            .first()
+            .click();
+        await page.getByRole('tab', { name: /New address/i }).click();
+        await page.getByLabel('Street Address').fill('8 Custom Close');
+        await page.getByRole('button', { name: /^Okay$/ }).click();
+        await expect
+            .poll(async () => (await getOrderAddresses()).shippingAddress.streetLine1, { timeout: 10_000 })
+            .toBe('8 Custom Close');
+        expect((await getOrderAddresses()).shippingAddress.customFields?.deliveryNote).toBe(
+            'Leave at the side door',
+        );
+    });
+
     // #4951 — parity with the Angular admin-ui: a draft order should allow creating a
     // new customer inline (not just selecting an existing one).
     test('should create a new customer inline on a draft order', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         // Create a draft order
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -476,9 +732,8 @@ test.describe('Orders', () => {
         await customerPopover.getByLabel('Email address').fill(email);
         await customerPopover.getByRole('button', { name: /Create customer/i }).click();
 
-        // The mutation runs and the customer becomes set on the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
-        await expect(page.getByRole('button', { name: /Inline Customer/i })).toBeVisible({
+        // The mutation runs and the customer becomes set on the order: its name links to the customer
+        await expect(page.getByRole('link', { name: /Inline Customer/i })).toBeVisible({
             timeout: 10_000,
         });
     });
@@ -488,11 +743,11 @@ test.describe('Orders', () => {
     test('should enter a new shipping address inline on a draft order', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         // Create a draft order with a customer already set
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -503,8 +758,10 @@ test.describe('Orders', () => {
         await customerPopover.getByPlaceholder('Search customers...').fill('hayden');
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        await haydenOption.first().click();
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            haydenOption.first().click(),
+        ]);
 
         // Open the shipping address selector and switch to the "New address" tab
         await page
@@ -525,18 +782,99 @@ test.describe('Orders', () => {
         // Country is a Select — open and pick the first available country
         await popover.getByRole('combobox').click();
         await page.getByRole('option').first().click();
-        await popover.getByRole('button', { name: /Okay/i }).click();
-
         // The new address is applied to the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            popover.getByRole('button', { name: /Okay/i }).click(),
+        ]);
         await expect(page.getByText('99 Inline Road')).toBeVisible({ timeout: 10_000 });
+    });
+
+    // #3439 — picking one of the customer's saved addresses must keep its custom fields
+    test('should keep address custom fields when selecting a saved customer address', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+
+        // The address is not a default, so it is only set when picked in the selector
+        const { createCustomer } = await client.gql(
+            `mutation ($input: CreateCustomerInput!) {
+                createCustomer(input: $input) {
+                    ... on Customer { id }
+                    ... on ErrorResult { errorCode message }
+                }
+            }`,
+            {
+                input: {
+                    firstName: 'Sasha',
+                    lastName: 'Saved',
+                    emailAddress: `sasha.saved.${Date.now()}@test.com`,
+                },
+            },
+        );
+        await client.gql(
+            `mutation ($customerId: ID!, $input: CreateAddressInput!) {
+                createCustomerAddress(customerId: $customerId, input: $input) { id }
+            }`,
+            {
+                customerId: createCustomer.id,
+                input: {
+                    fullName: 'Sasha Saved',
+                    streetLine1: '3 Saved Street',
+                    city: 'Savedham',
+                    postalCode: 'S3 3SS',
+                    countryCode: 'GB',
+                    customFields: { deliveryNote: 'Ring the bell twice' },
+                },
+            },
+        );
+
+        const lp = defaultStoreListPage(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.newButton.click();
+        await expect(page).toHaveURL(/\/orders\/draft\//, { timeout: 10_000 });
+        const orderId = page.url().split('/').pop();
+
+        await page.getByRole('button', { name: /Select customer/i }).click();
+        await page.getByPlaceholder('Search customers...').fill('sasha');
+        const sashaOption = page.getByRole('option').filter({ hasText: 'Sasha Saved' });
+        await expect(sashaOption.first()).toBeVisible({ timeout: 5_000 });
+        await sashaOption.first().click();
+
+        await page
+            .getByRole('button', { name: /Select address/i })
+            .first()
+            .click();
+        await page.getByText('3 Saved Street').click();
+
+        await expect
+            .poll(
+                async () => {
+                    const { order } = await client.gql(
+                        `query ($id: ID!) {
+                            order(id: $id) {
+                                shippingAddress { streetLine1 customFields { deliveryNote } }
+                            }
+                        }`,
+                        { id: orderId },
+                    );
+                    return order.shippingAddress;
+                },
+                { timeout: 10_000 },
+            )
+            .toEqual({
+                streetLine1: '3 Saved Street',
+                customFields: { deliveryNote: 'Ring the bell twice' },
+            });
     });
 
     // #4393 — custom order history entry types should be displayed with key-value data
     test('should display custom order history entry types', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const orderId = await createPaidOrder(client);
 
@@ -576,8 +914,9 @@ test.describe('Orders', () => {
         await expect(page.getByText('123 Main St')).toBeVisible();
         await expect(page.getByText('London')).toBeVisible();
 
-        // Click the Edit button for the shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click the Edit button for the shipping address. Exact: the order line's
+        // "Edit custom fields" button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address should still be visible after clicking Edit
@@ -600,8 +939,9 @@ test.describe('Orders', () => {
         await page.goto(`/orders/${orderId}/modify`);
         await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
 
-        // Click "Edit" on shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click "Edit" on shipping address. Exact: the order line's "Edit custom fields"
+        // button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address selector popover opens — switch to the "New address" tab
@@ -660,6 +1000,139 @@ test.describe('Orders', () => {
         await expect(recalculateCheckbox).not.toBeChecked();
         await recalculateCheckbox.click();
         await expect(recalculateCheckbox).toBeChecked();
+    });
+
+    // #5696 — a relation custom field must be sent by its input name when previewing a modification
+    test('should preview a quantity change on a line with a relation custom field', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await createModifyingOrder(page);
+
+        await page.goto(`/orders/${orderId}/modify`);
+        await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+
+        const quantityInput = page.getByTestId('order-line-quantity').first();
+        await quantityInput.fill('2');
+        await quantityInput.press('Enter');
+
+        const previewResponse = page.waitForResponse(
+            resp => resp.request().postData()?.includes('mutation ModifyOrder(') ?? false,
+        );
+        await page.getByRole('button', { name: /Preview/i }).click();
+
+        const body = await (await previewResponse).json();
+        expect(body.errors).toBeUndefined();
+        expect(body.data.modifyOrder.__typename).toBe('Order');
+    });
+
+    // #5356 — when re-applying the promotions would change the discounts of a paid order, the
+    // modification preview asks which discounts to keep
+    test('should ask which discounts to keep when a modification would change them', async ({ page }) => {
+        test.setTimeout(90_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        const { createPromotion } = await client.gql(`
+            mutation {
+                createPromotion(input: {
+                    enabled: true
+                    conditions: [{
+                        code: "minimum_order_amount"
+                        arguments: [{ name: "amount", value: "1" }, { name: "taxInclusive", value: "true" }]
+                    }]
+                    actions: [{ code: "order_percentage_discount", arguments: [{ name: "discount", value: "10" }] }]
+                    translations: [{ languageCode: en, name: "E2E 10% off paid orders" }]
+                }) { ... on Promotion { id } }
+            }
+        `);
+        const promotionId = createPromotion.id as string;
+        try {
+            const orderId = await createModifyingOrder(page);
+            // The Promotion stays enabled, but the modified order no longer meets its condition
+            await client.gql(
+                `
+                mutation ($id: ID!) {
+                    updatePromotion(input: {
+                        id: $id
+                        conditions: [{
+                            code: "minimum_order_amount"
+                            arguments: [{ name: "amount", value: "100000000" }, { name: "taxInclusive", value: "true" }]
+                        }]
+                    }) { ... on Promotion { id } }
+                }
+            `,
+                { id: promotionId },
+            );
+
+            await page.goto(`/orders/${orderId}/modify`);
+            await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({
+                timeout: 10_000,
+            });
+            const quantityInput = page.getByTestId('order-line-quantity').first();
+            await quantityInput.fill('2');
+            await quantityInput.press('Enter');
+            await page.getByRole('button', { name: /Preview/i }).click();
+
+            const dialog = page.getByRole('dialog');
+            const choice = dialog.getByTestId('promotion-freeze-choice');
+            await expect(choice).toBeVisible({ timeout: 10_000 });
+            await expect(choice.getByText('E2E 10% off paid orders')).toBeVisible();
+            const confirmButton = dialog.getByRole('button', { name: 'Confirm' });
+            await expect(confirmButton).toBeDisabled();
+
+            await choice.getByText('Keep the discounts the order was paid with').click();
+            await expect(confirmButton).toBeEnabled();
+
+            const confirmRequest = page.waitForRequest(
+                req =>
+                    (req.postData()?.includes('mutation ModifyOrder(') ?? false) &&
+                    (req.postData()?.includes('"dryRun":false') ?? false),
+            );
+            await confirmButton.click();
+            const body = JSON.parse((await confirmRequest).postData() ?? '{}');
+            expect(body.variables.input.options.freezePromotions).toBe(true);
+        } finally {
+            await client.gql(`mutation ($id: ID!) { deletePromotion(id: $id) { result } }`, {
+                id: promotionId,
+            });
+        }
+    });
+
+    test('should show the error and keep the preview open when confirming a modification fails', async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await confirmQuantityChangeAnsweredWith(page, {
+            data: null,
+            errors: [{ message: 'ERP unavailable' }],
+        });
+
+        await expect(page.getByText('Failed to modify order')).toBeVisible({ timeout: 5_000 });
+        await expect(page.getByText('ERP unavailable')).toBeVisible();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/orders/${orderId}/modify`));
+    });
+
+    test('should show the error and keep the preview open when confirming a modification returns an error result', async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await confirmQuantityChangeAnsweredWith(page, {
+            data: {
+                modifyOrder: {
+                    __typename: 'NoChangesSpecifiedError',
+                    errorCode: 'NO_CHANGES_SPECIFIED_ERROR',
+                    message: 'No changes were specified',
+                },
+            },
+        });
+
+        await expect(page.getByText('Failed to modify order')).toBeVisible({ timeout: 5_000 });
+        await expect(page.getByText('No changes were specified')).toBeVisible();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/orders/${orderId}/modify`));
     });
 
     // #3389 — existing tax descriptions should be available when adding a surcharge
@@ -751,11 +1224,645 @@ test.describe('Orders', () => {
         await expect(suggestions).toBeHidden();
     });
 
+    // OSS-1837 — the surcharges follow the sub total, with their total, and the timeline entry of
+    // the modification shows the old and new totals
+    test('should show the surcharge total and the totals of a modification', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await createModifyingOrder(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        const { order: before } = await client.gql(
+            `query ($id: ID!) { order(id: $id) { totalWithTax currencyCode } }`,
+            { id: orderId },
+        );
+        const formatMoney = (amount: number) =>
+            new Intl.NumberFormat('en', { style: 'currency', currency: before.currencyCode }).format(
+                amount / 100,
+            );
+        const surcharge = (description: string, price: number) => ({
+            description,
+            sku: description.toLowerCase().replace(/ /g, '-'),
+            price,
+            priceIncludesTax: false,
+            taxRate: 0,
+        });
+        const { modifyOrder } = await client.gql(
+            `mutation ($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    ... on Order { id }
+                    ... on ErrorResult { errorCode message }
+                }
+            }`,
+            {
+                input: {
+                    dryRun: false,
+                    orderId,
+                    surcharges: [surcharge('Handling fee', 1000), surcharge('Gift wrap', 500)],
+                },
+            },
+        );
+        expect(modifyOrder.errorCode).toBeUndefined();
+        // The surcharges raised the total, so the order waits for the difference to be paid
+        const { transitionOrderToState } = await client.gql(
+            `mutation ($id: ID!) {
+                transitionOrderToState(id: $id, state: "ArrangingAdditionalPayment") {
+                    ... on Order { state }
+                    ... on OrderStateTransitionError { errorCode transitionError }
+                }
+            }`,
+            { id: orderId },
+        );
+        expect(transitionOrderToState.state).toBe('ArrangingAdditionalPayment');
+
+        await page.goto(`/orders/${orderId}`);
+        await expect(page.getByText('Surcharge: Handling fee')).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByText('Surcharge: Gift wrap')).toBeVisible();
+        const surchargeTotal = page.getByTestId('order-surcharge-total');
+        await expect(surchargeTotal).toContainText('Surcharges total');
+        await expect(surchargeTotal).toContainText('15.00');
+
+        const historyTitle = page.locator('[data-slot="card-title"]').filter({ hasText: 'Order history' });
+        await historyTitle.scrollIntoViewIfNeeded();
+        // The untaxed surcharges add 15.00 to the total
+        await expect(page.getByTestId('order-modified-totals')).toHaveText(
+            `Total changed from ${formatMoney(before.totalWithTax)} to ${formatMoney(before.totalWithTax + 1500)}`,
+        );
+    });
+
+    // OSS-1837 — an imported order has a ShippingLine without a ShippingMethod
+    test('should show an order whose shipping line has no shipping method', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        const orderId = await createPaidOrder(client);
+        await client.gql(`mutation ($orderId: ID!) { e2eRemoveShippingMethod(orderId: $orderId) }`, {
+            orderId,
+        });
+
+        await page.goto(`/orders/${orderId}`);
+        await expect(page.getByText('No shipping method')).toBeVisible({ timeout: 10_000 });
+    });
+
+    // OSS-1837 — an order priced as an estimate warns about it
+    test('should warn when the prices of an order are an estimate', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        // The pricing test plugin can't price this variant, so the order is an estimate
+        const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.estimate, {
+            complete: true,
+        });
+        try {
+            await page.goto(`/orders/draft/${orderId}`);
+            const status = page.getByTestId('order-pricing-status');
+            await expect(status).toContainText('The prices are an estimate', { timeout: 10_000 });
+            await expect(status).toContainText('the price service is unavailable');
+            // The default order process refuses to move an estimate to payment
+            await expect(page.getByText("Order draft isn't ready to be completed")).toBeVisible();
+            await expect(
+                page.getByText("The order can't be completed while its prices are an estimate"),
+            ).toBeVisible();
+            await expect(page.getByRole('button', { name: /Complete draft/i })).toBeDisabled();
+        } finally {
+            await deleteDraftOrder(client, orderId);
+        }
+    });
+
+    // OSS-1837 — a modification that would make a placed order an estimate lists the problems
+    test('should list the pricing problems when a modification would be an estimate', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await createModifyingOrder(page);
+        await page.goto(`/orders/${orderId}/modify`);
+        await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+
+        // The pricing test plugin prices an order with the Orchid as an estimate
+        const addItemButton = page.locator('[role="combobox"]').filter({ hasText: 'Add item to order' });
+        await addItemButton.scrollIntoViewIfNeeded();
+        await addItemButton.click();
+        await page.getByPlaceholder('Add item to order...').fill('orchid');
+        await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
+        await page.getByRole('option').first().click();
+
+        await page.getByRole('button', { name: /Preview/i }).click();
+        const error = page.getByRole('dialog').getByTestId('order-modification-error');
+        await expect(error).toContainText('could only be priced as an estimate', { timeout: 10_000 });
+        // The problems of the estimate, not only the error message
+        await expect(error.getByRole('listitem')).toHaveText('The price of this item is on request');
+    });
+
+    // OSS-1837 — a line shows the charges the pricing strategy put on it
+    test('should show the charges of an order line', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        // The pricing test plugin adds a 5.00 deposit to this variant's lines
+        const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.charge);
+        try {
+            await page.goto(`/orders/draft/${orderId}`);
+            await expect(page.getByTestId('order-charges')).toContainText(
+                /Charge: Tripod deposit \(.?5\.00\)/,
+                {
+                    timeout: 10_000,
+                },
+            );
+            await expect(page.getByTestId('order-pricing-status')).toHaveCount(0);
+        } finally {
+            await deleteDraftOrder(client, orderId);
+        }
+    });
+
+    test.describe('Kits', () => {
+        // A kit is an OrderLineGroup with one OrderLine for each component. The order tables show
+        // the kit as a header row with its components below it.
+        test('should show a kit as a group and set the number of kits on a draft order', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku);
+
+            await page.goto(`/orders/draft/${orderId}`);
+            const kitRow = page.getByTestId('order-kit-row');
+            await expect(kitRow).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            const kitLines = page.getByTestId('order-kit-line');
+            await expect(kitLines).toHaveCount(2);
+            await expect(kitLines.filter({ hasText: 'USB Cable' })).toContainText('2 per kit');
+            // The components of a kit change only with the kit: the only quantity input is the kit's
+            const kitQuantity = page.getByTestId('order-kit-quantity').getByTestId('order-line-quantity');
+            await expect(page.getByTestId('order-line-quantity')).toHaveCount(1);
+            await expect(kitQuantity).toHaveCount(1);
+
+            const adjustResponse = page.waitForResponse(
+                resp => resp.request().postData()?.includes('mutation AdjustDraftOrderLineGroup(') ?? false,
+            );
+            await kitQuantity.fill('2');
+            await kitQuantity.press('Enter');
+            const body = await (await adjustResponse).json();
+            expect(body.errors).toBeUndefined();
+            expect(body.data.adjustDraftOrderLineGroup.__typename).toBe('Order');
+
+            const { order } = await client.gql(
+                `query ($id: ID!) {
+                    order(id: $id) { lineGroups { quantity } lines { quantity productVariant { sku } } }
+                }`,
+                { id: orderId },
+            );
+            expect(order.lineGroups).toEqual([{ quantity: 2 }]);
+            const quantityBySku = Object.fromEntries(
+                order.lines.map((l: { quantity: number; productVariant: { sku: string } }) => [
+                    l.productVariant.sku,
+                    l.quantity,
+                ]),
+            );
+            expect(quantityBySku).toEqual(
+                Object.fromEntries(E2E_KIT.components.map(c => [c.sku, 2 * c.quantity])),
+            );
+
+            await deleteDraftOrder(client, orderId);
+        });
+
+        test('should fulfill and cancel a kit by the number of kits', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createPaidKitOrder(client);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            // The order table has no SKU column, so the kit row shows the SKU
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.sku);
+            await expect(page.getByTestId('order-kit-line')).toHaveCount(2);
+
+            // Fulfill: the kit input fills the quantity of each component
+            await page.getByRole('button', { name: /Fulfill order/i }).click();
+            const fulfillDialog = page.locator('[role="dialog"]');
+            await expect(fulfillDialog.getByTestId('fulfill-kit-quantity')).toHaveValue('1');
+            await expect(fulfillDialog).toContainText('1 of 1 kits available to fulfill');
+            await fulfillDialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(fulfillDialog).toBeHidden();
+
+            // Refund and cancel one kit
+            await openRefundDialog(page);
+            const dialog = page.locator('[role="dialog"]');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await dialog.getByTestId('refund-kit-quantity').fill('1');
+            await dialog.getByRole('combobox').click();
+            await page.getByRole('option').first().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+            await expect(dialog).toBeHidden({ timeout: 10_000 });
+
+            const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { quantity } } }`, {
+                id: orderId,
+            });
+            expect(order.lines.map((l: { quantity: number }) => l.quantity)).toEqual([0, 0]);
+
+            // The history names each cancelled component with its kit
+            await page.reload();
+            const cancelledLines = page.getByTestId('order-cancellation-lines');
+            await expect(cancelledLines).toContainText(`USB Cable (${E2E_KIT.name}) × 2`, {
+                timeout: 10_000,
+            });
+            await expect(cancelledLines).toContainText(`Camera Lens (${E2E_KIT.name}) × 1`);
+        });
+    });
+
+    // Saved views: the user can save changes to an applied view with "Update view".
+    // The e2e server does not load the DashboardPlugin, which registers the settings-store
+    // fields for saved views and the permission for global views. These tests therefore
+    // use an in-memory settings store and add the permission to the current user.
+    test.describe('Saved views', () => {
+        const viewsTabs = (page: Page) => page.getByTestId('dt-views-tabs');
+
+        async function saveCurrentView(page: Page, name: string, scope: 'user' | 'global' = 'user') {
+            await viewsTabs(page).getByRole('button', { name: 'Save', exact: true }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.getByLabel('View Name').fill(name);
+            if (scope === 'global') {
+                await dialog.getByRole('radio', { name: 'Global View (visible to all users)' }).click();
+            }
+            await dialog.getByRole('button', { name: 'Save View' }).click();
+            await expect(viewsTabs(page).getByRole('tab', { name })).toBeVisible();
+        }
+
+        async function applyViewFromSheet(page: Page, name: string) {
+            await viewsTabs(page).getByRole('button', { name: 'View options' }).click();
+            await page.getByRole('menuitem', { name: 'Manage my views' }).click();
+            const row = page.getByRole('dialog').locator('div').filter({ hasText: name }).last();
+            await row.getByRole('button', { name: 'Apply' }).click();
+            await page.keyboard.press('Escape');
+        }
+
+        function seededView(
+            id: string,
+            name: string,
+            columnVisibility: Record<string, boolean>,
+            overrides: Record<string, unknown> = {},
+        ) {
+            const now = new Date().toISOString();
+            return {
+                id,
+                name,
+                scope: 'user',
+                filters: [],
+                searchTerm: 'saved-view-a',
+                columnConfig: { columnOrder: [], columnVisibility },
+                createdAt: now,
+                updatedAt: now,
+                ...overrides,
+            };
+        }
+
+        test('should update an applied personal view', async ({ page }) => {
+            const store = await mockSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Personal view');
+            const [savedView] = savedViews(store, 'user');
+
+            // No "Update view" while the state matches the applied view.
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            // Apply the view from the "Manage my views" sheet, then change the search term.
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await applyViewFromSheet(page, 'Personal view');
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            await lp.searchInput.fill('saved-view-b');
+            await expect(viewsTabs(page).getByText('Unsaved changes')).toBeVisible();
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Personal view" updated');
+
+            // The view keeps its ID and name, and no second view is created.
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            const views = savedViews(store, 'user');
+            expect(views).toHaveLength(1);
+            expect(views[0]).toMatchObject({
+                id: savedView.id,
+                name: 'Personal view',
+                searchTerm: 'saved-view-b',
+            });
+        });
+
+        // OSS-1955. At 768px with the sidebar open, the views and the search need two lines.
+        test('should keep "Update view" and "Save" clear of the search input at 768px', async ({ page }) => {
+            await page.setViewportSize({ width: 768, height: 900 });
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('narrow-view', 'Narrow view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+
+            await viewsTabs(page).getByRole('tab', { name: 'Narrow view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+            const update = viewsTabs(page).getByRole('button', { name: 'Update view' });
+            const save = viewsTabs(page).getByRole('button', { name: 'Save', exact: true });
+            await expect(update).toBeVisible();
+
+            for (const control of [viewsTabs(page).getByRole('tab', { name: 'Narrow view' }), update, save]) {
+                await expectNoOverlap(control, lp.searchInput);
+            }
+
+            await save.click({ trial: true });
+            await update.click();
+            await lp.expectSuccessToast('View "Narrow view" updated');
+            expect(savedViews(store, 'user')[0]).toMatchObject({ searchTerm: 'saved-view-b' });
+        });
+
+        // OSS-1955. At 390px, four views make the tabs wider than the toolbar.
+        test('should show the focused view tab when the tabs are wider than the toolbar', async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width: 390, height: 900 });
+            await mockSettingsStore(page, {
+                userViews: ['Wholesale', 'Subscriptions', 'Marketplace', 'Click and collect'].map(
+                    (name, index) => seededView(`view-${index}`, name, {}, { searchTerm: `term-${index}` }),
+                ),
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            const lastTab = viewsTabs(page).getByRole('tab', { name: 'Click and collect' });
+            await expect(lastTab).not.toBeInViewport({ ratio: 0.5 });
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).focus();
+            for (let i = 0; i < 4; i++) {
+                await page.keyboard.press('ArrowRight');
+            }
+            await expect(lastTab).toBeFocused();
+            await expect(lastTab).toBeInViewport({ ratio: 0.95 });
+            await lp.searchInput.click();
+            await expect(lp.searchInput).toBeFocused();
+        });
+
+        test('should save a column change to an applied view', async ({ page }) => {
+            const store = await mockSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Column view');
+            const customerHeader = lp.dataTable.locator('thead th').filter({ hasText: /^customer$/i });
+            await expect(customerHeader).toBeVisible();
+
+            await lp.openColumnSettings();
+            await page.getByRole('menuitemcheckbox', { name: /^customer$/i }).click();
+            await page.keyboard.press('Escape');
+            await expect(customerHeader).toBeHidden();
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Column view" updated');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            // Show the column again, then re-apply the view: the column is hidden again.
+            await lp.openColumnSettings();
+            await page.getByRole('menuitemcheckbox', { name: /^customer$/i }).click();
+            await page.keyboard.press('Escape');
+            await expect(customerHeader).toBeVisible();
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await viewsTabs(page).getByRole('tab', { name: 'Column view' }).click();
+            await expect(customerHeader).toBeHidden();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            expect(savedViews(store, 'user')).toHaveLength(1);
+        });
+
+        // A view saved before a column existed does not store the visibility of that column.
+        test('should not offer "Update view" after applying a view that stores only some columns', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [seededView('partial-view', 'Partial view', { id: false, type: false })],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Partial view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Partial view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
+        // Two views with the same filters: the update goes to the view that the user applied.
+        test('should update the view applied from the sheet when another view has the same filters', async ({
+            page,
+        }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [
+                    seededView('original-view', 'Original view', {}),
+                    seededView('copied-view', 'Copied view', {}),
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await applyViewFromSheet(page, 'Copied view');
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Copied view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Copied view" updated');
+
+            const views = savedViews(store, 'user');
+            expect(views.find(v => v.id === 'original-view')).toMatchObject({ searchTerm: 'saved-view-a' });
+            expect(views.find(v => v.id === 'copied-view')).toMatchObject({ searchTerm: 'saved-view-b' });
+        });
+
+        // Clearing the search before typing a new term keeps the applied view.
+        test('should update the applied view after its search term is cleared and replaced', async ({
+            page,
+        }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('search-view', 'Search view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Search view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Search view" updated');
+
+            expect(savedViews(store, 'user')).toMatchObject([
+                { id: 'search-view', searchTerm: 'saved-view-b' },
+            ]);
+        });
+
+        // "All" clears the applied view also when it is already selected because the search is empty.
+        test('should not offer "Update view" after "All" is clicked with an empty search', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [seededView('search-view', 'Search view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Search view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'All' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await lp.searchInput.fill('saved-view-b');
+
+            await expect(viewsTabs(page).getByText('Unsaved view')).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
+        // A view without a search term clears the current search when it is applied from the sheet.
+        test('should clear the search when a view without a search term is applied from the sheet', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [
+                    seededView(
+                        'filter-view',
+                        'Filter view',
+                        {},
+                        {
+                            filters: [{ id: 'code', value: { contains: 'saved-view' } }],
+                            searchTerm: undefined,
+                        },
+                    ),
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('stale search');
+            await applyViewFromSheet(page, 'Filter view');
+            await expect(lp.searchInput).toHaveValue('');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Filter view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
+        test('should show an error when the server does not save the update', async ({ page }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('failing-view', 'Failing view', {})],
+                failSavedViewWrites: true,
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Failing view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+
+            await expect(
+                page
+                    .locator('[data-sonner-toast]')
+                    .filter({ hasText: 'Failed to update view "Failing view"' }),
+            ).toBeVisible();
+            await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'updated' })).toHaveCount(0);
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toBeVisible();
+            expect(savedViews(store, 'user')).toMatchObject([
+                { id: 'failing-view', searchTerm: 'saved-view-a' },
+            ]);
+        });
+
+        test('should update an applied global view with the permission', async ({ page }) => {
+            const store = await mockSettingsStore(page, { canManageGlobalViews: true });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Global view', 'global');
+            const [savedView] = savedViews(store, 'global');
+
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Global view" updated');
+
+            const views = savedViews(store, 'global');
+            expect(views).toHaveLength(1);
+            expect(views[0]).toMatchObject({
+                id: savedView.id,
+                name: 'Global view',
+                searchTerm: 'saved-view-b',
+            });
+            expect(savedViews(store, 'user')).toHaveLength(0);
+        });
+
+        test('should not offer "Update view" for a global view without the permission', async ({ page }) => {
+            const now = new Date().toISOString();
+            await mockSettingsStore(page, {
+                globalViews: [
+                    {
+                        id: 'global-view-1',
+                        name: 'Read-only view',
+                        scope: 'global',
+                        filters: [],
+                        searchTerm: 'saved-view-a',
+                        columnConfig: { columnOrder: [], columnVisibility: {} },
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Read-only view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+
+            // The user can still save the state as a new view.
+            await expect(viewsTabs(page).getByText('Unsaved view')).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+    });
+
     test.describe('Order lifecycle', () => {
         test('should fulfill an order', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -786,7 +1893,9 @@ test.describe('Orders', () => {
         test('should transition fulfillment and update order state', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createFulfilledOrder(client);
 
@@ -816,7 +1925,9 @@ test.describe('Orders', () => {
         test('should transition order state after adding payment', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createNewOrder(client);
 
@@ -829,14 +1940,15 @@ test.describe('Orders', () => {
             await expect(dialog.getByText(/Add payment/i).first()).toBeVisible();
 
             // the payment method options should open
-            const selectPaymentMethod = dialog.getByRole('button', { name: /Select item/ });
+            const selectPaymentMethod = dialog.getByRole('combobox', { name: /Select item/ });
             await expect(selectPaymentMethod).toBeVisible({ timeout: 10_000 });
             await selectPaymentMethod.click();
 
             // Options are labelled `${name} (${code})`. Match `test-payment` (created by
             // `createNewOrder`) exactly: `payment-methods.spec.ts` creates "E2E Test Payment",
             // and a substring match resolves to both until that spec renames or deletes it.
-            const standardPayment = dialog.getByRole('option', {
+            // The options list renders in a portal, outside the dialog.
+            const standardPayment = page.getByRole('option', {
                 name: 'Test Payment (test-payment)',
                 exact: true,
             });
@@ -857,7 +1969,9 @@ test.describe('Orders', () => {
         test('should open refund dialog and show order lines', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -904,7 +2018,9 @@ test.describe('Orders', () => {
         }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createOrderWithIncreasedLineQuantity(client);
 
@@ -945,7 +2061,9 @@ test.describe('Orders', () => {
         test('should preserve refund allocations when destinations finish loading', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             // The default selection is the first payment, so the test needs a second payment to allocate to.
             const orderId = await createOrderWithIncreasedLineQuantity(client);
@@ -1014,9 +2132,12 @@ test.describe('Orders', () => {
                 .getByRole('button', { name: /Refund/i })
                 .last()
                 .click();
+            // The test payment handler has no `createRefund`, so the Refund stays in the 'Pending' state.
             await expect(
-                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund processed successfully' }),
-            ).toBeVisible({ timeout: 10_000 });
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund pending' }),
+            ).toBeVisible({
+                timeout: 10_000,
+            });
             await expect(dialog).toBeHidden();
             await orderRefetched;
 
@@ -1035,7 +2156,9 @@ test.describe('Orders', () => {
         test('should keep typed refund amounts when the order is refetched', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
             const { order } = await client.gql(
@@ -1116,7 +2239,9 @@ test.describe('Orders', () => {
         test('should process a refund', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1167,7 +2292,9 @@ test.describe('Orders', () => {
         test('should process a refund to a custom destination', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1224,7 +2351,9 @@ test.describe('Orders', () => {
         test('should display custom refund destinations in dialog', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1257,7 +2386,9 @@ test.describe('Orders', () => {
         }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1285,7 +2416,11 @@ test.describe('Orders', () => {
             await dialog.getByRole('combobox').click();
             await page.getByRole('option').first().click();
 
-            await dialog.getByTestId(/^refund-target-payment-/).getByRole('checkbox').first().uncheck();
+            await dialog
+                .getByTestId(/^refund-target-payment-/)
+                .getByRole('checkbox')
+                .first()
+                .uncheck();
             await storeCreditRow.getByRole('checkbox').first().check();
 
             const expiryInput = dialog.getByTestId('store-credit-expiry-input');
@@ -1305,7 +2440,9 @@ test.describe('Orders', () => {
         test('should show validation error when allocation does not match total', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1343,7 +2480,9 @@ test.describe('Orders', () => {
         test('should process a split refund across payment and destination', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1396,7 +2535,9 @@ test.describe('Orders', () => {
         test('should report a partially completed split refund', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1428,7 +2569,10 @@ test.describe('Orders', () => {
                 .getByTestId('refund-target-amount')
                 .fill(remainingAmount);
 
-            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
 
             const toast = page
                 .locator('[data-sonner-toast]')
@@ -1447,11 +2591,74 @@ test.describe('Orders', () => {
             expect(refunds[0].destination).toBeNull();
         });
 
+        // #5803 — Refund & Cancel must not cancel the order items when the refund fails
+        test('should not cancel the order items when the refund fails', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createPaidOrder(client);
+            const linesBefore = await getOrderLineQuantities(client, orderId);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByRole('button', { name: /Fulfill order/i })).toBeVisible({
+                timeout: 10_000,
+            });
+
+            const dialog = await allocateWholeRefundToDestination(page, 'failing-voucher');
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Voucher service unavailable' }),
+            ).toBeVisible({ timeout: 10_000 });
+
+            expect(await getOrderLineQuantities(client, orderId)).toEqual(linesBefore);
+        });
+
+        // #5803 — a refund declined by the payment provider is not a success, and cancels nothing
+        test('should report a declined refund and not cancel the order items', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createPaidOrder(client);
+            const linesBefore = await getOrderLineQuantities(client, orderId);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByRole('button', { name: /Fulfill order/i })).toBeVisible({
+                timeout: 10_000,
+            });
+
+            const dialog = await allocateWholeRefundToDestination(page, 'declining-voucher');
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Voucher refund declined' }),
+            ).toBeVisible({ timeout: 10_000 });
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund processed successfully' }),
+            ).toHaveCount(0);
+
+            expect(await getOrderLineQuantities(client, orderId)).toEqual(linesBefore);
+        });
+
         // #4563 — refund with manual total override
         test('should allow manual refund total override', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1489,7 +2696,9 @@ test.describe('Orders', () => {
         test('should show order history entries for lifecycle events', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1507,6 +2716,421 @@ test.describe('Orders', () => {
 
             // The history should contain payment-related entries
             await expect(page.getByText(/Payment/i).first()).toBeVisible();
+        });
+
+        test('should cancel an order whose only payment is authorized', async ({ page }) => {
+            test.setTimeout(90_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createAuthorizedOrder(page, client);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByTestId('order-state-control')).toContainText(/Payment authorized/i, {
+                timeout: 10_000,
+            });
+
+            await cancelOrderFromActionBar(page);
+
+            await expect(page.getByTestId('order-state-control')).toContainText(/Cancelled/i, {
+                timeout: 10_000,
+            });
+            const { order } = await client.gql(
+                `query ($id: ID!) { order(id: $id) { state totalWithTax payments { state } } }`,
+                { id: orderId },
+            );
+            expect(order.state).toBe('Cancelled');
+            expect(order.totalWithTax).toBe(0);
+            expect(order.payments.map((p: { state: string }) => p.state)).toEqual(['Authorized']);
+            // The action bar no longer offers to cancel the order. Its menu still holds the entity info.
+            await page.getByTestId('action-bar-dropdown-trigger').click();
+            const menu = page.locator('[data-slot="dropdown-menu-content"]');
+            await expect(menu.getByTestId('entity-info')).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
+        });
+
+        test('should cancel an order awaiting an additional payment when only an authorized payment exists', async ({
+            page,
+        }) => {
+            test.setTimeout(90_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createAuthorizedOrder(page, client, { awaitAdditionalPayment: true });
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByTestId('order-state-control')).toContainText(
+                /Arranging additional payment/i,
+                { timeout: 10_000 },
+            );
+
+            await cancelOrderFromActionBar(page);
+
+            await expect(page.getByTestId('order-state-control')).toContainText(/Cancelled/i, {
+                timeout: 10_000,
+            });
+            const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { state } }`, {
+                id: orderId,
+            });
+            expect(order.state).toBe('Cancelled');
+        });
+
+        test('should cancel an order with an authorized payment on a mobile viewport', async ({ page }) => {
+            test.setTimeout(90_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createAuthorizedOrder(page, client);
+
+            await page.setViewportSize({ width: 600, height: 900 });
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByTestId('order-state-control')).toContainText(/Payment authorized/i, {
+                timeout: 10_000,
+            });
+
+            await cancelOrderFromActionBar(page);
+
+            await expect(page.getByTestId('order-state-control')).toContainText(/Cancelled/i, {
+                timeout: 10_000,
+            });
+        });
+
+        // #6037 — "Refund & Cancel" must open the refund dialog on a mobile viewport
+        test('should open the refund dialog from the action bar menu on a mobile viewport', async ({
+            page,
+        }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createPaidOrder(client);
+
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(`/orders/${orderId}`);
+            await openRefundDialog(page);
+
+            const dialog = page.getByRole('dialog');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await expect(dialog.getByTestId('refund-quantity').first()).toBeVisible();
+        });
+
+        test('should offer refund and cancel rather than cancel when a payment is settled', async ({
+            page,
+        }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            const orderId = await createPaidOrder(client);
+
+            await page.goto(`/orders/${orderId}`);
+            const actionBarEllipsis = page.getByTestId('action-bar-dropdown-trigger');
+            await expect(actionBarEllipsis).toBeVisible({ timeout: 10_000 });
+            await actionBarEllipsis.click();
+
+            const menu = page.locator('[data-slot="dropdown-menu-content"]');
+            await expect(menu.getByRole('menuitem', { name: /Refund/i })).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
+        });
+    });
+
+    // OSS-2005 — the order list works in the Store picked or in All Stores, and a draft order is
+    // created in the Store chosen
+    test.describe('Stores', () => {
+        // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
+        test('lists the orders of the Store picked, and creates a draft order in the Store chosen', async ({
+            browser,
+        }) => {
+            await withOwnSession(browser, async page => {
+                test.setTimeout(60_000);
+                const fixtures = await ScopeFixtures.open(browser);
+                const storeCode = 'e2e-order-list-store';
+                const drafts: Array<{ id: string; token: string }> = [];
+                const createDraft = async (token: string) => {
+                    const { createDraftOrder } = await fixtures.gql(
+                        `mutation { createDraftOrder { id code } }`,
+                        undefined,
+                        token,
+                    );
+                    drafts.push({ id: createDraftOrder.id, token });
+                    return createDraftOrder as { id: string; code: string };
+                };
+                try {
+                    const storeId = await fixtures.createStore(storeCode);
+                    const storeOrder = await createDraft(storeCode);
+                    const defaultStoreOrder = await createDraft(DEFAULT_STORE_SALES_CHANNEL_TOKEN);
+                    const lp = listPage(page);
+                    const storeRow = lp.getRows().filter({ hasText: storeOrder.code });
+                    const defaultStoreRow = lp.getRows().filter({ hasText: defaultStoreOrder.code });
+
+                    await test.step('All Stores lists the orders of every Store, with their Store', async () => {
+                        await page.goto('/orders?store=all');
+                        await lp.expectLoaded();
+                        await expect(page.getByTestId('store-picker')).toContainText('All Stores');
+                        await expect(storeRow).toContainText(storeCode, { timeout: 15_000 });
+                        await expect(defaultStoreRow).toBeVisible();
+                    });
+
+                    await test.step('Picking a Store lists its orders only, and keeps it in the URL', async () => {
+                        await page.getByTestId('store-picker').click();
+                        await page.getByRole('option', { name: storeCode }).click();
+                        await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                        await expect(page.getByTestId('store-picker')).toContainText(storeCode);
+                        await expect(storeRow).toBeVisible({ timeout: 15_000 });
+                        await expect(defaultStoreRow).toBeHidden();
+                        // An order opens in its own Store
+                        await expect(
+                            storeRow.getByRole('link', { name: `Order ${storeOrder.code}` }),
+                        ).toHaveAttribute('href', new RegExp(`/orders/${storeOrder.id}\\?store=${storeId}$`));
+                    });
+
+                    await test.step('A new draft order in All Stores asks for its Store', async () => {
+                        await page.goto('/orders?store=all');
+                        await lp.expectLoaded();
+                        await lp.newButton.click();
+                        const dialog = page.getByTestId('store-picker-dialog');
+                        await expect(dialog).toBeVisible();
+                        await expect(page.getByTestId('store-picker-confirm')).toBeDisabled();
+                        await page.getByTestId(`store-picker-option-${storeCode}`).click();
+                        await page.getByTestId('store-picker-confirm').click();
+                        await expect(page).toHaveURL(new RegExp(`/orders/draft/[^/?]+\\?store=${storeId}$`), {
+                            timeout: 15_000,
+                        });
+                        await deleteCurrentDraft(page);
+                    });
+                } finally {
+                    for (const draft of drafts) {
+                        await fixtures.gql(
+                            `mutation ($id: ID!) { deleteDraftOrder(orderId: $id) { result } }`,
+                            { id: draft.id },
+                            draft.token,
+                        );
+                    }
+                    await fixtures.cleanUp();
+                }
+            });
+        });
+
+        test('offers no "All Stores" to an administrator of several Stores', async ({ browser }) => {
+            const fixtures = await ScopeFixtures.open(browser);
+            try {
+                const firstStoreId = await fixtures.createStore('e2e-order-list-first');
+                const secondStoreId = await fixtures.createStore('e2e-order-list-second');
+                const roleId = await fixtures.createRole({
+                    code: 'e2e-order-list-role',
+                    description: 'Order list',
+                    permissions: ['ReadOrder', 'CreateOrder'],
+                });
+                await fixtures.createAdministrator('e2e-order-list-admin', [
+                    { roleId, scope: { kind: 'STORE', storeId: firstStoreId } },
+                    { roleId, scope: { kind: 'STORE', storeId: secondStoreId } },
+                ]);
+                const { page, close } = await fixtures.signIn(browser, 'e2e-order-list-admin@test.com');
+                try {
+                    await page.goto('/orders');
+                    await expect(page.getByTestId('store-picker')).toBeVisible({ timeout: 15_000 });
+                    await page.getByTestId('store-picker').click();
+                    await expect(page.getByRole('option', { name: 'e2e-order-list-second' })).toBeVisible();
+                    await expect(page.getByRole('option', { name: 'All Stores' })).toHaveCount(0);
+                } finally {
+                    await close();
+                }
+            } finally {
+                await fixtures.cleanUp();
+            }
+        });
+    });
+
+    test.describe('Seller orders', () => {
+        test('a two-seller order shows two seller orders named by Seller, opens the seller order page, and filters by Seller on the order list', async ({
+            browser,
+            page,
+        }) => {
+            const fixtures = await ScopeFixtures.open(browser);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
+            await client.login();
+            try {
+                const acmeSellerId = await fixtures.createSeller('Acme Goods');
+                const boltSellerId = await fixtures.createSeller('Bolt Supplies');
+
+                const aggregateOrderId = await createPaidOrder(client);
+                const acmeOrderId = await createPaidOrder(client);
+                const boltOrderId = await createPaidOrder(client);
+
+                for (const [orderId, sellerId] of [
+                    [acmeOrderId, acmeSellerId],
+                    [boltOrderId, boltSellerId],
+                ] as const) {
+                    await client.gql(
+                        `mutation ($orderId: ID!, $aggregateOrderId: ID!, $sellerId: ID!) {
+                            e2eLinkSellerOrder(
+                                orderId: $orderId
+                                aggregateOrderId: $aggregateOrderId
+                                sellerId: $sellerId
+                            ) { id }
+                        }`,
+                        { orderId, aggregateOrderId, sellerId },
+                    );
+                }
+
+                const { order: acmeOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: acmeOrderId,
+                    },
+                );
+                const { order: boltOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: boltOrderId,
+                    },
+                );
+
+                await test.step('Aggregate order detail shows both seller orders named by Seller', async () => {
+                    await page.goto(`/orders/${aggregateOrderId}`);
+                    await expect(page.getByText('Seller orders')).toBeVisible({ timeout: 15_000 });
+                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                    await expect(page.getByText('Bolt Supplies')).toBeVisible();
+                    await expect(page.getByRole('link', { name: acmeOrder.code })).toBeVisible();
+                    await expect(page.getByRole('link', { name: boltOrder.code })).toBeVisible();
+
+                    await saveScreenshot(page, 'b3-seller-orders-card');
+                });
+
+                await test.step('Seller order page opens and names its Seller', async () => {
+                    await page.getByRole('link', { name: acmeOrder.code }).click();
+                    await expect(page).toHaveURL(
+                        new RegExp(`/orders/${aggregateOrderId}/seller-orders/${acmeOrderId}`),
+                        { timeout: 15_000 },
+                    );
+                    // The page title is for screen readers: it names the seller order and its Seller
+                    const title = page.getByRole('heading', { level: 1 });
+                    await expect(title).toContainText('Seller order', { timeout: 15_000 });
+                    await expect(title).toContainText('Acme Goods');
+                });
+
+                await test.step('Orders list shows the Seller column and filters by Seller', async () => {
+                    const lp = new BaseListPage(page, {
+                        path: '/orders',
+                        title: 'Orders',
+                        newButtonLabel: 'Draft order',
+                        newButtonRole: 'button',
+                    });
+                    await lp.goto();
+                    await lp.expectLoaded();
+
+                    await expect(
+                        lp.dataTable.locator('thead th').filter({ hasText: /^Seller$/ }),
+                    ).toBeVisible();
+                    const acmeRow = lp.getRows().filter({ hasText: acmeOrder.code });
+                    const boltRow = lp.getRows().filter({ hasText: boltOrder.code });
+                    await expect(acmeRow).toContainText('Acme Goods');
+                    await expect(boltRow).toContainText('Bolt Supplies');
+
+                    await saveScreenshot(page, 'b3-order-list-seller-column');
+
+                    await lp.openAddFilterMenu();
+                    await page.getByRole('menuitem', { name: /^Seller$/i }).click();
+                    await page.getByRole('option', { name: 'Acme Goods' }).click();
+                    await page.keyboard.press('Escape');
+
+                    await expect(acmeRow).toBeVisible({ timeout: 15_000 });
+                    await expect(boltRow).toBeHidden({ timeout: 15_000 });
+                });
+            } finally {
+                await fixtures.cleanUp();
+            }
+        });
+    });
+
+    // OSS-2005 — the customer of an order opens in the order's Store, which reads the customer in
+    // the customer pool of that Store
+    test.describe('Customer pools', () => {
+        test("opens the customer of an order in the order's Store", async ({ browser }) => {
+            test.setTimeout(60_000);
+            const fixtures = await ScopeFixtures.open(browser);
+            const suffix = Date.now().toString(36);
+            const storeCode = `e2e-pool-orders-${suffix}`;
+            const customerName = `Pool Customer${suffix}`;
+            let draftId: string | undefined;
+            let customerId: string | undefined;
+            try {
+                const poolId = await fixtures.createCustomerPool(`e2e-pool-orders-${suffix}`);
+                const storeId = await fixtures.createStore(storeCode, { poolId });
+                const defaultStoreId = await fixtures.defaultStoreId();
+                const { createDraftOrder } = await fixtures.gql(
+                    `mutation { createDraftOrder { id } }`,
+                    undefined,
+                    storeCode,
+                );
+                draftId = createDraftOrder.id as string;
+                const { setCustomerForDraftOrder } = await fixtures.gql(
+                    `mutation ($orderId: ID!, $input: CreateCustomerInput!) {
+                        setCustomerForDraftOrder(orderId: $orderId, input: $input) {
+                            ... on Order { customer { id } }
+                            ... on ErrorResult { message }
+                        }
+                    }`,
+                    {
+                        orderId: draftId,
+                        input: {
+                            firstName: 'Pool',
+                            lastName: `Customer${suffix}`,
+                            emailAddress: `pool-orders-${suffix}@test.com`,
+                        },
+                    },
+                    storeCode,
+                );
+                customerId = setCustomerForDraftOrder.customer.id as string;
+                // An administrator of both Stores works in the default Store, whose pool is another
+                const roleId = await fixtures.createRole({
+                    code: `e2e-pool-orders-${suffix}`,
+                    description: 'Orders and customers',
+                    permissions: ['ReadOrder', 'UpdateOrder', 'ReadCustomer'],
+                });
+                await fixtures.createAdministrator(`e2e-pool-orders-${suffix}`, [
+                    { roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+                    { roleId, scope: { kind: 'STORE', storeId } },
+                ]);
+                const { page, close } = await fixtures.signIn(browser, `e2e-pool-orders-${suffix}@test.com`);
+                try {
+                    await page.goto(`/orders/draft/${draftId}?store=${storeId}`);
+                    await page.getByRole('link', { name: customerName }).click();
+
+                    await expect(page).toHaveURL(new RegExp(`/customers/${customerId}\\?store=`));
+                    await expect(page.getByRole('heading', { name: customerName })).toBeVisible();
+                } finally {
+                    await close();
+                }
+            } finally {
+                if (draftId) {
+                    await fixtures.gql(
+                        `mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`,
+                        { orderId: draftId },
+                        storeCode,
+                    );
+                }
+                if (customerId) {
+                    await fixtures.gql(
+                        `mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`,
+                        { id: customerId },
+                        storeCode,
+                    );
+                }
+                await fixtures.cleanUp();
+            }
         });
     });
 });
@@ -1568,10 +3192,133 @@ async function deleteCurrentDraft(page: Page) {
 }
 
 /**
- * Creates a payment method (idempotent), builds an order via the
- * Admin API, and returns the order ID.
+ * Creates a draft order with a customer, one line and a shipping address, but no
+ * shipping method, and returns its ID.
  */
-async function createNewOrder(client: VendureAdminClient) {
+async function createDraftOrderWithAddress(client: VendureAdminClient): Promise<string> {
+    const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
+    const orderId: string = createDraftOrder.id;
+    const { customers } = await client.gql(`query { customers(options: { take: 1 }) { items { id } } }`);
+    await client.gql(
+        `mutation ($orderId: ID!, $customerId: ID!) {
+            setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { orderId, customerId: customers.items[0].id },
+    );
+    const { productVariants } = await client.gql(
+        `query { productVariants(options: { take: 1 }) { items { id } } }`,
+    );
+    await client.gql(
+        `mutation ($orderId: ID!, $variantId: ID!) {
+            addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $variantId, quantity: 1 }) {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { orderId, variantId: productVariants.items[0].id },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            setDraftOrderShippingAddress(orderId: $orderId, input: {
+                fullName: "Test User", streetLine1: "123 Main St", city: "London", countryCode: "GB"
+            }) { id }
+        }`,
+        { orderId },
+    );
+    return orderId;
+}
+
+/**
+ * Creates a draft order with one unit of the variant with the given SKU. With `complete`, it also
+ * sets a customer, a shipping address and a shipping method, so only the prices can stop it from
+ * being completed.
+ */
+async function createDraftOrderWithVariant(
+    client: VendureAdminClient,
+    sku: string,
+    options: { complete?: boolean } = {},
+): Promise<string> {
+    const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
+    const orderId: string = createDraftOrder.id;
+    const { productVariants } = await client.gql(
+        `query ($sku: String!) { productVariants(options: { filter: { sku: { eq: $sku } } }) { items { id } } }`,
+        { sku },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!, $variantId: ID!) {
+            addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $variantId, quantity: 1 }) {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { orderId, variantId: productVariants.items[0].id },
+    );
+    if (options.complete) {
+        const { customers } = await client.gql(`query { customers(options: { take: 1 }) { items { id } } }`);
+        await client.gql(
+            `mutation ($orderId: ID!, $customerId: ID!) {
+                setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) {
+                    ... on Order { id } ... on ErrorResult { errorCode message }
+                }
+            }`,
+            { orderId, customerId: customers.items[0].id },
+        );
+        await client.gql(
+            `mutation ($orderId: ID!) {
+                setDraftOrderShippingAddress(orderId: $orderId, input: {
+                    fullName: "Test User", streetLine1: "123 Main St", city: "London", countryCode: "GB"
+                }) { id }
+            }`,
+            { orderId },
+        );
+        const { eligibleShippingMethodsForDraftOrder: methods } = await client.gql(
+            `query ($orderId: ID!) { eligibleShippingMethodsForDraftOrder(orderId: $orderId) { id } }`,
+            { orderId },
+        );
+        await client.gql(
+            `mutation ($orderId: ID!, $methodId: ID!) {
+                setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $methodId) {
+                    ... on Order { id } ... on ErrorResult { errorCode message }
+                }
+            }`,
+            { orderId, methodId: methods[0].id },
+        );
+    }
+    return orderId;
+}
+
+/**
+ * Creates a paid order with one `E2E_KIT` and returns its id.
+ */
+async function createPaidKitOrder(client: VendureAdminClient): Promise<string> {
+    await ensureTestPaymentMethod(client);
+    const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku, { complete: true });
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            transitionOrderToState(id: $orderId, state: "ArrangingPayment") {
+                ... on Order { id } ... on OrderStateTransitionError { errorCode message transitionError }
+            }
+        }`,
+        { orderId },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            addManualPaymentToOrder(input: {
+                orderId: $orderId, method: "test-payment", transactionId: "e2e-kit-tx-${orderId}", metadata: {}
+            }) { ... on Order { id } ... on ErrorResult { errorCode message } }
+        }`,
+        { orderId },
+    );
+    return orderId;
+}
+
+async function deleteDraftOrder(client: VendureAdminClient, orderId: string) {
+    await client.gql(`mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`, {
+        orderId,
+    });
+}
+
+async function ensureTestPaymentMethod(client: VendureAdminClient) {
     // Ensure `test-payment` exists. Filter by code rather than checking for an empty
     // list: `payment-methods.spec.ts` creates its own method, and specs run in parallel,
     // so an unfiltered list can be non-empty without `test-payment` in it.
@@ -1592,6 +3339,45 @@ async function createNewOrder(client: VendureAdminClient) {
                 }) { id }
             }
         `);
+    }
+}
+
+/**
+ * Creates a payment method (idempotent), builds an order via the
+ * Admin API, and returns the order ID.
+ */
+async function createNewOrder(client: VendureAdminClient) {
+    await ensureTestPaymentMethod(client);
+
+    // Ensure `test-shipping` exists, for the same reason: `shipping-methods.spec.ts` creates
+    // and deletes methods in parallel, so the seeded methods are not reliable here.
+    const { shippingMethods } = await client.gql(
+        `query { shippingMethods(options: { filter: { code: { eq: "test-shipping" } } }) { items { id } } }`,
+    );
+    let shippingMethodId: string | undefined = shippingMethods.items[0]?.id;
+    if (!shippingMethodId) {
+        const { createShippingMethod } = await client.gql(`
+            mutation {
+                createShippingMethod(input: {
+                    code: "test-shipping"
+                    fulfillmentHandler: "manual-fulfillment"
+                    checker: {
+                        code: "default-shipping-eligibility-checker",
+                        arguments: [{ name: "orderMinimum", value: "0" }]
+                    }
+                    calculator: {
+                        code: "default-shipping-calculator",
+                        arguments: [
+                            { name: "rate", value: "500" }
+                            { name: "taxRate", value: "0" }
+                            { name: "includesTax", value: "auto" }
+                        ]
+                    }
+                    translations: [{ languageCode: en, name: "Order Spec Shipping", description: "" }]
+                }) { id }
+            }
+        `);
+        shippingMethodId = createShippingMethod.id;
     }
 
     const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
@@ -1643,6 +3429,11 @@ async function createNewOrder(client: VendureAdminClient) {
     `,
         { orderId },
     );
+    if (!methods.some((method: { id: string }) => method.id === shippingMethodId)) {
+        throw new Error(
+            `The test-shipping method (${shippingMethodId}) is not eligible for draft order ${orderId}.`,
+        );
+    }
     await client.gql(
         `
         mutation ($orderId: ID!, $methodId: ID!) {
@@ -1651,7 +3442,7 @@ async function createNewOrder(client: VendureAdminClient) {
             }
         }
     `,
-        { orderId, methodId: methods[0].id },
+        { orderId, methodId: shippingMethodId },
     );
 
     await client.gql(
@@ -1777,7 +3568,7 @@ async function createOrderWithIncreasedLineQuantity(client: VendureAdminClient):
  * Creates a fully-paid order and transitions it to the "Modifying" state.
  */
 async function createModifyingOrder(page: Page): Promise<string> {
-    const client = new VendureAdminClient(page);
+    const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
     await client.login();
     const orderId = await createPaidOrder(client);
 
@@ -1796,11 +3587,243 @@ async function createModifyingOrder(page: Page): Promise<string> {
     return orderId;
 }
 
+async function confirmQuantityChangeAnsweredWith(page: Page, confirmResponse: object): Promise<string> {
+    const orderId = await createModifyingOrder(page);
+
+    await page.route('**/admin-api**', async route => {
+        const postData = route.request().postData() ?? '';
+        if (postData.includes('mutation ModifyOrder(') && postData.includes('"dryRun":false')) {
+            await route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify(confirmResponse),
+            });
+            return;
+        }
+        await route.fallback();
+    });
+
+    await page.goto(`/orders/${orderId}/modify`);
+    await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+
+    const quantityInput = page.getByTestId('order-line-quantity').first();
+    await quantityInput.fill('2');
+    await quantityInput.press('Enter');
+    await page.getByRole('button', { name: /Preview/i }).click();
+
+    const confirmButton = page.getByRole('dialog').getByRole('button', { name: 'Confirm' });
+    await expect(confirmButton).toBeEnabled({ timeout: 10_000 });
+    await confirmButton.click();
+
+    return orderId;
+}
+
+async function createAuthorizedOrder(
+    page: Page,
+    client: VendureAdminClient,
+    options: { awaitAdditionalPayment?: boolean } = {},
+): Promise<string> {
+    const methodCode = 'test-authorize-payment';
+    const { paymentMethods } = await client.gql(
+        `query ($code: String!) { paymentMethods(options: { filter: { code: { eq: $code } } }) { items { id } } }`,
+        { code: methodCode },
+    );
+    if (paymentMethods.items.length === 0) {
+        await client.gql(
+            `
+            mutation ($code: String!) {
+                createPaymentMethod(input: {
+                    code: $code
+                    enabled: true
+                    handler: {
+                        code: "dummy-payment-handler",
+                        arguments: [{ name: "automaticSettle", value: "false" }]
+                    }
+                    translations: [{ languageCode: en, name: "Test Authorize Payment", description: "" }]
+                }) { id }
+            }
+        `,
+            { code: methodCode },
+        );
+    }
+
+    const { productVariants } = await client.gql(
+        `query { productVariants(options: { take: 1, filter: { enabled: { eq: true } } }) { items { id } } }`,
+    );
+
+    let shopToken: string | null = null;
+    const shopGql = async (query: string, variables?: Record<string, unknown>) => {
+        const response = await page.request.post(`http://localhost:${VENDURE_PORT}/shop-api`, {
+            // Other tests add Stores, so the request names the default SalesChannel (the default
+            // Channel token of the e2e config)
+            headers: {
+                'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+                ...(shopToken ? { Authorization: `Bearer ${shopToken}` } : {}),
+            },
+            data: { query, variables },
+        });
+        shopToken = response.headers()['vendure-auth-token'] ?? shopToken;
+        const json = await response.json();
+        if (json.errors?.length) {
+            throw new Error(`Shop API error: ${String(json.errors[0].message)}`);
+        }
+        const failure = Object.values<{ errorCode?: string; message?: string }>(json.data).find(
+            result => result?.errorCode,
+        );
+        if (failure) {
+            throw new Error(`Shop API ${String(failure.errorCode)}: ${String(failure.message)}`);
+        }
+        return json.data;
+    };
+
+    await shopGql(
+        `mutation ($id: ID!) {
+            addItemToOrder(productVariantId: $id, quantity: 1) {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { id: productVariants.items[0].id },
+    );
+    await shopGql(
+        `mutation {
+            setCustomerForOrder(input: {
+                emailAddress: "authorized-order@example.com", firstName: "Authorized", lastName: "Order"
+            }) { ... on Order { id } ... on ErrorResult { errorCode message } }
+        }`,
+    );
+    await shopGql(
+        `mutation {
+            setOrderShippingAddress(input: {
+                fullName: "Test User", streetLine1: "123 Main St", city: "London", countryCode: "GB"
+            }) { ... on Order { id } ... on ErrorResult { errorCode message } }
+        }`,
+    );
+    const { eligibleShippingMethods } = await shopGql(`query { eligibleShippingMethods { id } }`);
+    await shopGql(
+        `mutation ($ids: [ID!]!) {
+            setOrderShippingMethod(shippingMethodId: $ids) {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { ids: [eligibleShippingMethods[0].id] },
+    );
+    await shopGql(
+        `mutation {
+            transitionOrderToState(state: "ArrangingPayment") {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+    );
+    const { addPaymentToOrder } = await shopGql(
+        `mutation ($method: String!) {
+            addPaymentToOrder(input: { method: $method, metadata: {} }) {
+                ... on Order { id state } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { method: methodCode },
+    );
+    const orderId: string = addPaymentToOrder.id;
+
+    if (options.awaitAdditionalPayment) {
+        const transition = async (state: string) => {
+            const { transitionOrderToState } = await client.gql(
+                `
+                mutation ($id: ID!, $state: String!) {
+                    transitionOrderToState(id: $id, state: $state) {
+                        ... on Order { id state }
+                        ... on OrderStateTransitionError { errorCode message transitionError }
+                    }
+                }
+            `,
+                { id: orderId, state },
+            );
+            if (transitionOrderToState?.errorCode) {
+                throw new Error(
+                    `transition to ${state} failed: ${String(transitionOrderToState.errorCode)} ${String(transitionOrderToState.message)}`,
+                );
+            }
+        };
+        await transition('Modifying');
+        const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { id } } }`, {
+            id: orderId,
+        });
+        const { modifyOrder } = await client.gql(
+            `
+            mutation ($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    ... on Order { id }
+                    ... on ErrorResult { errorCode message }
+                }
+            }
+        `,
+            {
+                input: {
+                    dryRun: false,
+                    orderId,
+                    adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity: 2 }],
+                },
+            },
+        );
+        if (modifyOrder.errorCode) {
+            throw new Error(
+                `modifyOrder failed: ${String(modifyOrder.errorCode)} ${String(modifyOrder.message)}`,
+            );
+        }
+        await transition('ArrangingAdditionalPayment');
+    }
+
+    return orderId;
+}
+
+async function cancelOrderFromActionBar(page: Page) {
+    const actionBarEllipsis = page.getByTestId('action-bar-dropdown-trigger');
+    await expect(actionBarEllipsis).toBeVisible({ timeout: 10_000 });
+    await actionBarEllipsis.click();
+
+    const menu = page.locator('[data-slot="dropdown-menu-content"]');
+    await expect(menu.getByRole('menuitem', { name: /Refund/i })).toHaveCount(0);
+    await menu.getByRole('menuitem', { name: /^Cancel order$/i }).click();
+
+    const dialog = page.locator('[role="alertdialog"]');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: /^Cancel order$/i }).click();
+}
+
 /**
  * Matches the response to the order detail page's `GetOrder` query.
  */
 function isOrderDetailResponse(response: Response) {
     return response.request().postData()?.includes('query GetOrder(') ?? false;
+}
+
+async function getOrderLineQuantities(client: VendureAdminClient, orderId: string) {
+    const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { id quantity } } }`, {
+        id: orderId,
+    });
+    return order.lines as Array<{ id: string; quantity: number }>;
+}
+
+/**
+ * Opens the refund dialog, refunds one unit of the first line with "cancel" left checked, and moves
+ * the whole refund from the original payment to the given destination.
+ */
+async function allocateWholeRefundToDestination(page: Page, destinationCode: string) {
+    await openRefundDialog(page);
+    const dialog = page.locator('[role="dialog"]');
+    await expect(dialog).toBeVisible({ timeout: 5_000 });
+
+    await dialog.getByTestId('refund-quantity').first().fill('1');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option').first().click();
+
+    const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
+    const fullAmount = await paymentRow.getByTestId('refund-target-amount').inputValue();
+    await paymentRow.getByRole('checkbox').uncheck();
+    await dialog
+        .getByTestId(`refund-target-${destinationCode}`)
+        .getByTestId('refund-target-amount')
+        .fill(fullAmount);
+    await expect(dialog.getByText(/Allocated refund amounts must equal refund total/i)).toHaveCount(0);
+    return dialog;
 }
 
 /**
@@ -1816,4 +3839,64 @@ async function openRefundDialog(page: Page) {
         .getByText(/Refund/i)
         .first()
         .click();
+}
+
+const SAVED_VIEWS_KEYS = {
+    user: 'vendure.dashboard.userSavedViews',
+    global: 'vendure.dashboard.globalSavedViews',
+};
+
+/**
+ * Serves the settings-store queries from an in-memory store. With `canManageGlobalViews`,
+ * the current user also gets the permission to manage global views. With
+ * `failSavedViewWrites`, writes of saved views fail as the server reports them.
+ */
+async function mockSettingsStore(
+    page: Page,
+    options: {
+        userViews?: unknown[];
+        globalViews?: unknown[];
+        canManageGlobalViews?: boolean;
+        failSavedViewWrites?: boolean;
+    } = {},
+): Promise<SettingsStore> {
+    const store: SettingsStore = {};
+    if (options.userViews) {
+        store[SAVED_VIEWS_KEYS.user] = { 'order-list': { 'list-table': options.userViews } };
+    }
+    if (options.globalViews) {
+        store[SAVED_VIEWS_KEYS.global] = { 'order-list': { 'list-table': options.globalViews } };
+    }
+    await serveSettingsStore(page, store, {
+        rejectWrite: key => !!options.failSavedViewWrites && Object.values(SAVED_VIEWS_KEYS).includes(key),
+    });
+    if (!options.canManageGlobalViews) {
+        return store;
+    }
+    await page.route('**/admin-api**', async route => {
+        const request = route.request();
+        const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
+        const query: string = body?.query ?? '';
+        if (query.includes('CurrentUserInformation')) {
+            const response = await route.fetch();
+            const json = await response.json();
+            const scopes = json.data?.me?.scopes;
+            if (Array.isArray(scopes?.global)) {
+                scopes.global.push('WriteDashboardGlobalViews');
+            }
+            for (const storeScope of scopes?.stores ?? []) {
+                storeScope.permissions.push('WriteDashboardGlobalViews');
+            }
+            return route.fulfill({ response, json });
+        }
+        return route.fallback();
+    });
+    return store;
+}
+
+function savedViews(store: SettingsStore, scope: 'user' | 'global'): Array<Record<string, unknown>> {
+    const views = store[SAVED_VIEWS_KEYS[scope]] as
+        | Record<string, Record<string, Array<Record<string, unknown>>>>
+        | undefined;
+    return views?.['order-list']?.['list-table'] ?? [];
 }

@@ -1,0 +1,29 @@
+---
+title: "SaveSurchargePrices"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/save-surcharge-prices.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+
+Saves the Surcharges of a priced Order, which are not saved together with the Order: the
+stored prices of the saved ones, a new row for each one without an ID (a Surcharge that was
+priced before it was saved, or a new part of the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)), and the
+deletion of the strategy's surcharges that the run removed. An Order loaded without its
+Surcharges is left as it is.
+
+```ts title="Signature"
+function saveSurchargePrices(ctx: RequestContext, connection: TransactionalConnection, order: Order): void
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### connection
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/data-access/transactional-connection#transactionalconnection'>TransactionalConnection</a>`} />
+
+### order
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>`} />
+

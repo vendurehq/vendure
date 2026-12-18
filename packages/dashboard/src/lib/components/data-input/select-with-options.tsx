@@ -16,6 +16,7 @@ import {
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
+
 import { MultiSelect } from '../shared/multi-select.js';
 
 export interface SelectWithOptionsProps extends Omit<DashboardFormComponentProps, 'fieldDef'> {
@@ -77,7 +78,7 @@ export function SelectWithOptions({
                 value={value || []}
                 onChange={onChange}
                 items={multiSelectItems}
-                placeholder={placeholder ? String(placeholder) : 'Select options'}
+                placeholder={placeholder ? String(placeholder) : undefined}
                 className={readOnly ? 'opacity-50 pointer-events-none' : ''}
             />
         );

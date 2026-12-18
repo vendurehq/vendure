@@ -5,10 +5,13 @@ import { DataSourceOptions, getMetadataArgsStorage } from 'typeorm';
 import {
     CustomFieldConfig,
     CustomFields,
+    getStoreScopedCustomFields,
     isLocalizedCustomFieldType,
+    isStoreScopedCustomField,
 } from '../config/custom-field/custom-field-types';
 
 import { VendureEntity } from './base/base.entity';
+import { getChannelAssignmentEntities } from './channel-assignment/channel-assignment-registry';
 
 function validateCustomFieldsForEntity(
     entity: Type<VendureEntity>,
@@ -21,9 +24,87 @@ function validateCustomFieldsForEntity(
         ...assertNoDuplicatedCustomFieldNames(entity.name, customFields),
         ...assertNoRelationIdNameConflicts(entity.name, customFields),
         ...assetNonNullablesHaveDefaults(entity.name, customFields),
+        ...assertNoEagerSelfRelations(entity.name, customFields),
         ...assertValidIndexConfiguration(entity.name, customFields, dbEngine),
         ...(isTranslatable(entity) ? [] : assertNoLocalizedFields(entity.name, customFields)),
+        ...assertValidScopes(entity.name, customFields),
+        ...assertValidStoreScopedFields(entity, customFields),
     ];
+}
+
+/**
+ * Assert that every `scope` is `'global'` or `'store'`. Another value would read as `'global'`,
+ * moving the column and losing the per-Store values, and `'channel'` is the old name of `'store'`.
+ */
+function assertValidScopes(entityName: string, customFields: CustomFieldConfig[]): string[] {
+    const errors: string[] = [];
+    for (const field of customFields) {
+        const scope: unknown = field.scope;
+        if (scope === undefined || scope === 'global' || scope === 'store') {
+            continue;
+        }
+        const prefix = `${entityName} entity custom field "${field.name}" has scope ${JSON.stringify(scope)}`;
+        errors.push(
+            scope === 'channel'
+                ? `${prefix}, which has been renamed to "store"`
+                : `${prefix}, but the scope must be "global" or "store"`,
+        );
+    }
+    return errors;
+}
+
+/**
+ * Assert that Store-scoped custom fields are only declared on entities with a channel assignment
+ * entity, and only with the field types and options which are supported there.
+ */
+function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFieldConfig[]): string[] {
+    const storeScoped = customFields.filter(isStoreScopedCustomField);
+    if (!storeScoped.length) {
+        return [];
+    }
+    const hasAssignmentEntity = Array.from(getChannelAssignmentEntities().values()).some(
+        options => options.entity() === entity,
+    );
+    if (!hasAssignmentEntity) {
+        const names = storeScoped.map(f => JSON.stringify(f.name)).join(', ');
+        return [
+            `${entity.name} entity custom field(s) ${names} ` +
+                'have scope "store", but the entity has no Store assignment entity (declared with @StoreAssignmentEntity)',
+        ];
+    }
+    const errors: string[] = [];
+    for (const field of storeScoped) {
+        const prefix = `${entity.name} entity custom field "${field.name}" has scope "store"`;
+        if (isLocalizedCustomFieldType(field.type)) {
+            errors.push(`${prefix}, which does not support type "${field.type}"`);
+        }
+        // A channel assignment row is created with only its key columns, and the values are written
+        // later, so a NOT NULL column needs a database default. Lists (on MySQL) and relations have
+        // none.
+        if (field.nullable === false && (field.list || field.type === 'relation')) {
+            errors.push(
+                `${prefix}, which does not support "nullable: false" on a list or relation field, because ` +
+                    'its value is set after the entity is assigned to a Channel',
+            );
+        }
+        // The foreign key actions of a Store-scoped relation apply to the channel assignment row,
+        // not to the entity.
+        if (field.type === 'relation') {
+            if (field.list && field.onDelete && field.onDelete !== 'CASCADE') {
+                errors.push(
+                    `${prefix}, which only supports "onDelete: 'CASCADE'" on a list relation, so that the ` +
+                        'entity can be removed from a Channel',
+                );
+            }
+            if (!field.list && field.onDelete === 'CASCADE') {
+                errors.push(
+                    `${prefix}, which does not support "onDelete: 'CASCADE'": deleting the related entity ` +
+                        'would remove the entity from the Channel',
+                );
+            }
+        }
+    }
+    return errors;
 }
 
 /**
@@ -153,12 +234,29 @@ function assertNoLocalizedFields(entityName: string, customFields: CustomFieldCo
 }
 
 /**
+ * Assert that no eager relation custom field points at the entity it is defined on. TypeORM would
+ * follow such a relation without end, and loading the entity would fail with
+ * "Maximum call stack size exceeded".
+ */
+function assertNoEagerSelfRelations(entityName: string, customFields: CustomFieldConfig[]): string[] {
+    return customFields
+        .filter(f => f.type === 'relation' && f.eager === true && f.entity?.name === entityName)
+        .map(
+            f =>
+                `${entityName} entity custom field "${f.name}" is an eager relation to ${entityName} itself, ` +
+                'which TypeORM cannot load. Remove "eager: true".',
+        );
+}
+
+/**
  * Assert that any non-nullable field must have a defaultValue specified.
  */
 function assetNonNullablesHaveDefaults(entityName: string, customFields: CustomFieldConfig[]): string[] {
     const errors: string[] = [];
     for (const field of customFields) {
-        if (field.nullable === false && field.defaultValue === undefined) {
+        // A relation has no column default. A non-nullable relation must be given a value instead,
+        // which the GraphQL APIs check on create (see CustomFieldProcessingInterceptor).
+        if (field.nullable === false && field.defaultValue === undefined && field.type !== 'relation') {
             errors.push(
                 `${entityName} entity custom field "${field.name}" is non-nullable and must have a defaultValue`,
             );
@@ -193,6 +291,14 @@ function getAllColumnNames(entity: Type<any>): string[] {
 }
 
 /**
+ * Custom field keys of entities which v4.0 replaced, and the key that replaces each. A base price
+ * is a PriceListEntry, and the Admin API's ProductVariantPrice type shows its custom fields.
+ */
+const MOVED_CUSTOM_FIELD_KEYS: Record<string, string> = {
+    ProductVariantPrice: 'PriceListEntry',
+};
+
+/**
  * Validates the custom fields config, e.g. by ensuring that there are no naming conflicts with the built-in fields
  * of each entity.
  */
@@ -203,6 +309,14 @@ export function validateCustomFieldsConfig(
 ): { valid: boolean; errors: string[] } {
     let errors: string[] = [];
     getMetadataArgsStorage();
+    for (const [oldKey, newKey] of Object.entries(MOVED_CUSTOM_FIELD_KEYS)) {
+        if ((customFieldConfig as Record<string, unknown[] | undefined>)[oldKey]?.length) {
+            errors.push(
+                `The custom fields of ${oldKey} have moved to ${newKey}: rename the key "${oldKey}" ` +
+                    `to "${newKey}" in the customFields config`,
+            );
+        }
+    }
     for (const key of Object.keys(customFieldConfig)) {
         const entityName = key as keyof CustomFields;
         const customEntityFields = customFieldConfig[entityName] || [];
@@ -211,8 +325,34 @@ export function validateCustomFieldsConfig(
             errors = errors.concat(validateCustomFieldsForEntity(entity, customEntityFields, dbEngine));
         }
     }
+    errors = errors.concat(validateListingCustomFields(customFieldConfig));
     return {
         valid: errors.length === 0,
         errors,
     };
+}
+
+/**
+ * A Listing's own custom fields share the `customFields` embedded of the Listing table with the
+ * ProductVariant's Store-scoped custom fields, which the shop's Listing holds. So their names can't
+ * overlap.
+ */
+function validateListingCustomFields(customFieldConfig: CustomFields): string[] {
+    const listingFields = customFieldConfig.Listing ?? [];
+    if (!listingFields.length) {
+        return [];
+    }
+    const errors: string[] = [];
+    const variantNames = new Set(
+        getStoreScopedCustomFields(customFieldConfig, 'ProductVariant').map(field => field.name),
+    );
+    for (const field of listingFields) {
+        if (variantNames.has(field.name)) {
+            errors.push(
+                `The Listing custom field "${field.name}" has the name of a Store-scoped custom field of ` +
+                    'ProductVariant, whose values the Listing table holds too. Rename one of them',
+            );
+        }
+    }
+    return errors;
 }

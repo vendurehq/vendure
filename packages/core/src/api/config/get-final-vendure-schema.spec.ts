@@ -55,7 +55,7 @@ class GrandparentPlugin {}
  */
 async function generateAdminSchema(plugins: Array<Type<any> | DynamicModule>): Promise<string> {
     await setConfig({ plugins });
-    const config = await runPluginConfigurations(getConfig() as any);
+    const config = await runPluginConfigurations(getConfig());
     return getFinalVendureSchema({
         config,
         typePaths: VENDURE_ADMIN_API_TYPE_PATHS,
@@ -91,5 +91,19 @@ describe('getFinalVendureSchema() with composed plugins', () => {
         const fromFlattened = await generateAdminSchema(flattenPlugins([ParentPlugin]));
 
         expect(fromFlattened).toEqual(fromRaw);
+    });
+});
+
+describe('getFinalVendureSchema() SDL output', () => {
+    afterEach(() => {
+        resetConfig();
+    });
+
+    // #5080 — the Dashboard reads `@nonBlank` from the printed schema
+    it('keeps the @nonBlank directive on input fields', async () => {
+        const schema = await generateAdminSchema([ParentPlugin]);
+
+        expect(schema).toContain('directive @nonBlank on INPUT_FIELD_DEFINITION');
+        expect(schema).toMatch(/input ProductTranslationInput \{[^}]*name: String @nonBlank/);
     });
 });

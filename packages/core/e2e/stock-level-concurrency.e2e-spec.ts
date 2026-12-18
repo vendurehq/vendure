@@ -1,8 +1,12 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import {
+    ConfigService,
     ID,
     idsAreEqual,
     mergeConfig,
+    NoStockReservationStrategy,
     Order,
     OrderService,
     OrderState,
@@ -21,9 +25,6 @@ import {
 import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql, ResultOf } from './graphql/graphql-shop';
@@ -124,6 +125,8 @@ describe('StockLevelService concurrency', () => {
             },
             orderOptions: {
                 stockAllocationStrategy: new AllocateOnCheckoutStrategy(),
+                // These tests check the stock behaviour without stock reservations
+                stockReservationStrategy: new NoStockReservationStrategy(),
             },
         }),
     );
@@ -379,7 +382,7 @@ describe('StockLevelService concurrency', () => {
 
             const config = testConfig();
             // Only the URL is taken from this config; the running server is the one built above.
-            const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(
+            const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(
                 config.apiOptions.shopApiPath,
             )}`;
             const clients: SimpleGraphQLClient[] = [];
@@ -483,7 +486,7 @@ describe('StockLevelService concurrency', () => {
 
             const config = testConfig();
             // Only the URL is taken from this config; the running server is the one built above.
-            const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(
+            const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(
                 config.apiOptions.shopApiPath,
             )}`;
             const rawOrderIds: number[] = [];
@@ -529,11 +532,11 @@ describe('StockLevelService concurrency', () => {
             const firstTransaction = connection.withTransaction(
                 await requestContextService.create({ apiType: 'admin' }),
                 async txCtx => {
-                    firstResult = await orderService.modifyOrder(txCtx, {
+                    firstResult = (await orderService.modifyOrder(txCtx, {
                         dryRun: false,
                         orderId: rawOrderIds[0],
                         adjustOrderLines: [{ orderLineId: orderLineIds[0], quantity: 2 }],
-                    });
+                    })) as typeof firstResult;
                     firstModified.resolve();
                     await firstMayCommit.promise;
                 },
@@ -544,11 +547,11 @@ describe('StockLevelService concurrency', () => {
             let secondError: Error | undefined;
             const secondTransaction = connection
                 .withTransaction(await requestContextService.create({ apiType: 'admin' }), async txCtx => {
-                    secondResult = await orderService.modifyOrder(txCtx, {
+                    secondResult = (await orderService.modifyOrder(txCtx, {
                         dryRun: false,
                         orderId: rawOrderIds[1],
                         adjustOrderLines: [{ orderLineId: orderLineIds[1], quantity: 2 }],
-                    });
+                    })) as typeof secondResult;
                 })
                 .catch((e: Error) => {
                     secondError = e;
@@ -749,7 +752,7 @@ describe('StockLevelService concurrency', () => {
 
                 const config = testConfig();
                 // Only the URL is taken from this config; the running server is the one built above.
-                const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(
+                const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(
                     config.apiOptions.shopApiPath,
                 )}`;
                 const client = new SimpleGraphQLClient(config, shopApiUrl);

@@ -8,6 +8,7 @@ import { VendureImage } from '@/vdb/components/shared/vendure-image.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
     Page,
@@ -16,14 +17,16 @@ import {
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { FocusIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { assetDetailDocument, assetUpdateDocument } from './assets.graphql.js';
 import { AssetTagsEditor } from './components/asset-tags-editor.js';
 
@@ -45,6 +48,19 @@ function hasConflictingExtension(name: string | null | undefined, sourceExtensio
 
 export const Route = createFileRoute('/_authenticated/_assets/assets_/$id')({
     component: AssetDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'asset-name', translated: true },
+                { column: 'main', blockId: 'asset-preview', content: 'media' },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Asset' },
+                { column: 'side', blockId: 'asset-properties', content: 'list', rows: 5 },
+                { column: 'side', blockId: 'asset-size', content: 'list', rows: 2 },
+                { column: 'side', blockId: 'asset-tags', content: 'list', rows: 3 },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: assetDetailDocument,
@@ -71,6 +87,7 @@ function AssetDetailPage() {
         pageId,
         queryDocument: assetDetailDocument,
         updateDocument: assetUpdateDocument,
+        transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         setValuesForUpdate: entity => {
             // Handle legacy assets without translations
             const translations =
@@ -150,13 +167,26 @@ function AssetDetailPage() {
                 <Trans>Edit asset</Trans>
             </PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="save-button" requiresPermission={['UpdateChannel']}>
+                <ActionBarItem itemId="save-button" requiresPermission={['UpdateCatalog', 'UpdateAsset']}>
                     <Button type="submit" disabled={!form.formState.isDirty || isPending}>
                         <Trans>Update</Trans>
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                <PageBlock column="main" blockId="asset-name">
+                    <TranslatableFormFieldWrapper
+                        control={form.control}
+                        name="name"
+                        label={<Trans>Display name</Trans>}
+                        description={
+                            <Trans>
+                                The source file remains unchanged. Keep the original extension or omit it.
+                            </Trans>
+                        }
+                        render={({ field }) => <Input {...field} />}
+                    />
+                </PageBlock>
                 <PageBlock column="main" blockId="asset-preview">
                     <div className="relative flex items-center justify-center bg-muted/30 rounded-lg min-h-[300px] overflow-auto resize-y">
                         <AssetFocalPointEditor
@@ -185,19 +215,6 @@ function AssetDetailPage() {
                     </div>
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType={'Asset'} control={form.control} />
-                <PageBlock column="side" blockId="asset-name">
-                    <TranslatableFormFieldWrapper
-                        control={form.control}
-                        name="name"
-                        label={<Trans>Display name</Trans>}
-                        description={
-                            <Trans>
-                                The source file remains unchanged. Keep the original extension or omit it.
-                            </Trans>
-                        }
-                        render={({ field }) => <Input {...field} />}
-                    />
-                </PageBlock>
                 <PageBlock column="side" blockId="asset-properties">
                     <AssetProperties asset={entity} />
                 </PageBlock>
@@ -210,6 +227,7 @@ function AssetDetailPage() {
                                 variant="outline"
                                 size="icon"
                                 onClick={() => setSettingFocalPoint(true)}
+                                aria-label={t`Edit focal point`}
                             >
                                 <FocusIcon className="h-4 w-4" />
                             </Button>

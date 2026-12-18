@@ -26,5 +26,5 @@ export function getDatabaseType(source: DataSource | DataSourceOptions): Vendure
     // an `options` property of their own. Checked structurally rather than with `instanceof`,
     // so that a DataSource created by a second copy of TypeORM is still recognised.
     const options = 'type' in source ? source : source.options;
-    return options.type as VendureDatabaseType;
+    return options.type;
 }

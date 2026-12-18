@@ -2,14 +2,18 @@
 title: "Customer"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/customer/customer.entity.ts" sourceLine="22" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/customer/customer.entity.ts" sourceLine="33" packageName="@vendure/core" />
 
 This entity represents a customer of the store, typically an individual person. A Customer can be
 a guest, in which case it has no associated [User](/reference/typescript-api/entities/user#user). Customers with registered account will
 have an associated User entity.
 
+A Customer belongs to one [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool), the pool of the Store it was created in. An
+email address identifies at most one Customer, and at most one customer User, within a pool.
+The same email address in two pools is two Customers with separate logins.
+
 ```ts title="Signature"
-class Customer extends VendureEntity implements ChannelAware, HasCustomFields, SoftDeletable {
+class Customer extends VendureEntity implements PoolScoped, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<Customer>)
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
@@ -21,6 +25,8 @@ class Customer extends VendureEntity implements ChannelAware, HasCustomFields, S
     phoneNumber: string;
     @Column()
     emailAddress: string;
+    poolId: ID;
+    pool?: CustomerPool;
     @ManyToMany(type => CustomerGroup, group => group.customers)
     @JoinTable()
     groups: CustomerGroup[];
@@ -33,15 +39,13 @@ class Customer extends VendureEntity implements ChannelAware, HasCustomFields, S
     user?: User;
     @Column(type => CustomCustomerFields)
     customFields: CustomCustomerFields;
-    @ManyToMany(type => Channel, channel => channel.customers)
-    @JoinTable()
-    channels: Channel[];
+    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomCustomerFields>) => Promise<Partial<CustomCustomerFields> | undefined>;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable)
+* Implements: [`PoolScoped`](/reference/typescript-api/entities/interfaces#poolscoped), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable)
 
 
 
@@ -77,6 +81,16 @@ class Customer extends VendureEntity implements ChannelAware, HasCustomFields, S
 <MemberInfo kind="property" type={`string`}   />
 
 
+### poolId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of the [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) this Customer belongs to.
+### pool
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>`}  since="4.0.0"  />
+
+
 ### groups
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer-group#customergroup'>CustomerGroup</a>[]`}   />
@@ -102,11 +116,13 @@ class Customer extends VendureEntity implements ChannelAware, HasCustomFields, S
 <MemberInfo kind="property" type={`CustomCustomerFields`}   />
 
 
-### channels
+### getChannelCustomFields
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomCustomerFields>) => Promise<Partial<CustomCustomerFields> | undefined>`}  since="4.0.0"  />
 
-
+Returns the values of the Customer's Store-scoped custom fields in a Store, or `undefined` if
+it is not linked to that Store (see [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore)). A Customer loaded with a
+RequestContext already has the values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 
 
 </div>

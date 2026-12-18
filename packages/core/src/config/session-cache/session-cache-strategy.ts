@@ -6,22 +6,54 @@ import { InjectableStrategy } from '../../common/types/injectable-strategy';
 
 /**
  * @description
- * The permissions of a user on a specific Channel.
+ * The permissions which a user's Store-scope role assignments grant in one Store. Permissions
+ * which apply only at the global scope are left out, because they grant nothing in a Store.
  *
  * @docsCategory auth
  * @docsPage SessionCacheStrategy
+ * @since 4.0.0
  */
-export interface UserChannelPermissions {
-    id: ID;
-    token: string;
-    code: string;
+export interface UserStorePermissions {
+    storeId: ID;
     permissions: Permission[];
 }
 
 /**
  * @description
+ * The permissions which a user's Seller-scope role assignments grant for one Seller. Permissions
+ * which do not apply at the Seller scope are left out.
+ *
+ * @docsCategory auth
+ * @docsPage SessionCacheStrategy
+ * @since 4.0.0
+ */
+export interface UserSellerPermissions {
+    sellerId: ID;
+    permissions: Permission[];
+}
+
+/**
+ * @description
+ * The version of the {@link CachedSessionUser} shape. A cached session whose user has another
+ * `shapeVersion`, or none, was cached by an earlier version of Vendure, and is treated as stale:
+ * the session is read from the database again.
+ *
+ * @docsCategory auth
+ * @docsPage SessionCacheStrategy
+ * @since 4.0.0
+ */
+export const CACHED_SESSION_USER_SHAPE_VERSION = 2;
+
+/**
+ * @description
  * A simplified representation of the User associated with the
  * current Session.
+ *
+ * The permissions are stored per scope, as the user's role assignments grant them: the global
+ * permissions apply in every Store and for every Seller, including those created after the
+ * session was cached, and the Store and Seller entries apply in their Store or for their Seller
+ * only. A permission check combines the entries which cover its target, see
+ * `RequestContext.userHasPermissions()`.
  *
  * @docsCategory auth
  * @docsPage SessionCacheStrategy
@@ -30,16 +62,46 @@ export type CachedSessionUser = {
     id: ID;
     identifier: string;
     verified: boolean;
-    channelPermissions: UserChannelPermissions[];
     /**
      * @description
-     * Permissions the user holds on every Channel, including Channels created after this
-     * session was cached. Populated for SuperAdmin users, whose effective permissions are
-     * derived at check time rather than fanned out per Channel.
+     * The version of this shape, see {@link CACHED_SESSION_USER_SHAPE_VERSION}.
      *
      * @since 4.0.0
      */
-    globalPermissions?: Permission[];
+    shapeVersion: number;
+    /**
+     * @description
+     * The permissions the user holds globally, in every Store and for every Seller: the
+     * permissions of the user's global role assignments, and every assignable permission for a
+     * SuperAdmin.
+     *
+     * @since 4.0.0
+     */
+    globalPermissions: Permission[];
+    /**
+     * @description
+     * The permissions the user holds in single Stores, one entry per Store.
+     *
+     * @since 4.0.0
+     */
+    storePermissions: UserStorePermissions[];
+    /**
+     * @description
+     * The permissions the user holds for single Sellers, one entry per Seller.
+     *
+     * @since 4.0.0
+     */
+    sellerPermissions: UserSellerPermissions[];
+    /**
+     * @description
+     * The id of the {@link CustomerPool} of the User's Customer, or `null` if the User has no
+     * Customer. In a Store of another pool the session is treated as anonymous: the same email
+     * address may be a different Customer there. Missing only on entries cached before the field
+     * existed, whose pool is then looked up.
+     *
+     * @since 4.0.0
+     */
+    customerPoolId?: ID | null;
 };
 
 /**
@@ -64,7 +126,33 @@ export type CachedSession = {
     activeOrderId?: ID;
     authenticationStrategy?: string;
     user?: CachedSessionUser;
+    /**
+     * @deprecated Not set since 4.0.0. Use `activeStoreId`, `activeMarketId` and
+     * `activeSalesChannelId`.
+     */
     activeChannelId?: ID;
+    /**
+     * @description
+     * The Store, Market and SalesChannel of the last request made with this session. See
+     * {@link Session}.
+     *
+     * @since 4.0.0
+     */
+    activeStoreId?: ID;
+    /**
+     * @description
+     * See `activeStoreId`.
+     *
+     * @since 4.0.0
+     */
+    activeMarketId?: ID;
+    /**
+     * @description
+     * See `activeStoreId`.
+     *
+     * @since 4.0.0
+     */
+    activeSalesChannelId?: ID;
     /**
      * @description
      * The API on which this session was created. Used by the AuthGuard to reject a session which is
@@ -74,6 +162,23 @@ export type CachedSession = {
      * @since 3.8.0
      */
     apiType?: ApiType;
+    /**
+     * @description
+     * The id of the {@link Administrator} who logged in as the session's User, if the session is
+     * an impersonation session.
+     *
+     * @since 4.0.0
+     */
+    impersonatingAdministratorId?: ID;
+    /**
+     * @description
+     * The id of the {@link Store} to which an impersonation session is bound. Not set for other
+     * sessions, and for an impersonation session which is valid in every Store of the
+     * Customer's pool.
+     *
+     * @since 4.0.0
+     */
+    impersonationStoreId?: ID;
 };
 
 /**

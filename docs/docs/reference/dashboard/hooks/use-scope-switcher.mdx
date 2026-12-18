@@ -1,0 +1,111 @@
+---
+title: "UseScopeSwitcher"
+generated: true
+---
+## ScopeSwitcherOption
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scope-switcher.ts" sourceLine="33" packageName="@vendure/dashboard" since="4.0.0" />
+
+A scope the scope switcher offers.
+
+```ts title="Signature"
+interface ScopeSwitcherOption {
+    key: string;
+    scope: DashboardScope;
+    label: string;
+    storeId?: string;
+    isActive: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### key
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### scope
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a>`}   />
+
+
+### label
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### isActive
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>
+## ScopeSwitcherGroup
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scope-switcher.ts" sourceLine="50" packageName="@vendure/dashboard" since="4.0.0" />
+
+A group of the scope switcher, which loads one page at a time.
+
+```ts title="Signature"
+interface ScopeSwitcherGroup {
+    options: ScopeSwitcherOption[];
+    totalItems: number;
+    hasNextPage: boolean;
+    loadMore: () => void;
+    isLoading: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### options
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope-switcher#scopeswitcheroption'>ScopeSwitcherOption</a>[]`}   />
+
+
+### totalItems
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### hasNextPage
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### loadMore
+
+<MemberInfo kind="property" type={`() => void`}   />
+
+
+### isLoading
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>
+## useScopeSwitcher
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scope-switcher.ts" sourceLine="72" packageName="@vendure/dashboard" since="4.0.0" />
+
+The data and actions of the scope switcher, without rendering: "All Stores" for an
+administrator with a global role assignment, the Stores and the Sellers they cover in two paged
+groups, one search term for both, and the label of the active scope. `isHidden` is true when the
+administrator reaches one scope only, so there is nothing to switch to.
+
+The groups are lists of their own, so a search doesn't filter the scope state's lists. The
+search is sent to the server once the term has not changed for 250ms.
+
+```ts title="Signature"
+function useScopeSwitcher(): void
+```

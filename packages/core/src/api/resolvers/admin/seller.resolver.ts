@@ -29,7 +29,7 @@ export class SellerResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QuerySellersArgs,
     ): Promise<PaginatedList<Translated<Seller>>> {
-        return this.sellerService.findAll(ctx, args.options);
+        return this.sellerService.findAllVisible(ctx, args.options || undefined, [Permission.ReadSeller]);
     }
 
     @Query()
@@ -38,7 +38,7 @@ export class SellerResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QuerySellerArgs,
     ): Promise<Translated<Seller> | undefined> {
-        return this.sellerService.findOne(ctx, args.id);
+        return this.sellerService.findOne(ctx, args.id, { permissions: [Permission.ReadSeller] });
     }
 
     @Transaction()

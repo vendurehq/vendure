@@ -1,4 +1,6 @@
 import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
 import {
@@ -20,11 +22,9 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { globalScope } from './utils/role-scope';
 
 const GET_PRODUCT = gql`
     query GetProductSecret($id: ID!) {
@@ -159,7 +159,9 @@ describe('secret custom fields', () => {
                 firstName: 'CF',
                 lastName: 'Manager',
                 password: manager.password,
-                roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                // Global: the Products of the default Channel are global, and editing them needs a
+                // global assignment
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             },
         });
         managerAdminId = createAdministrator.id;

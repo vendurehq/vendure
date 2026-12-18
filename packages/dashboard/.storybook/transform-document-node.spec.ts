@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
+
 import { transformDocumentNodeInSource } from './transform-document-node.js';
 
 describe('transformDocumentNodeInSource', () => {

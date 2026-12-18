@@ -7,10 +7,10 @@ import { AccordionContent, AccordionItem, AccordionTrigger } from '@/vdb/compone
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { LS_KEY_SHIPPING_TEST_ORDER } from '@/vdb/constants.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { Plural, Trans } from '@lingui/react/macro';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { getShippingTestOrderStorageKey } from '@/vdb/storage-keys.js';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {
     ColumnDef,
     flexRender,
@@ -35,11 +35,17 @@ interface TestOrderBuilderProps {
 }
 
 export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuilderProps>) {
+    const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
+    // The panel mounts this once its Store and Market are known, and again when they change, so
+    // the key is read once
+    const [storageKey] = useState(() =>
+        getShippingTestOrderStorageKey({ storeId: store?.id, marketCode: market?.code }),
+    );
     const [lines, setLines] = useState<TestOrderLine[]>(() => {
         try {
-            const stored = localStorage.getItem(LS_KEY_SHIPPING_TEST_ORDER);
+            const stored = localStorage.getItem(storageKey);
             return stored ? JSON.parse(stored) : [];
         } catch {
             return [];
@@ -47,17 +53,17 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
     });
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const subTotal = lines.reduce((sum, l) => sum + l.unitPriceWithTax * l.quantity, 0);
 
     useEffect(() => {
         try {
-            localStorage.setItem(LS_KEY_SHIPPING_TEST_ORDER, JSON.stringify(lines));
+            localStorage.setItem(storageKey, JSON.stringify(lines));
         } catch {
             // Ignore localStorage errors
         }
         onOrderLinesChange(lines);
-    }, [lines, onOrderLinesChange]);
+    }, [storageKey, lines, onOrderLinesChange]);
 
     const addProduct = (product: Parameters<ProductVariantSelectorProps['onProductVariantSelect']>[0]) => {
         if (!lines.find(l => l.id === product.productVariantId)) {
@@ -119,7 +125,9 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
                             type="number"
                             min="1"
                             value={row.original.quantity}
-                            onChange={e => updateQuantity(row.original.id, Number.parseInt(e.target.value) || 1)}
+                            onChange={e =>
+                                updateQuantity(row.original.id, Number.parseInt(e.target.value) || 1)
+                            }
                             className="w-16"
                         />
                         <Button
@@ -127,7 +135,7 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
                             type="button"
                             size="icon"
                             onClick={() => removeLine(row.original.id)}
-                            className="h-8 w-8"
+                            aria-label={t`Remove ${row.original.name}`}
                         >
                             <Trash2 className="h-4 w-4" />
                         </Button>
@@ -171,7 +179,7 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
                     )}
                 </div>
             </AccordionTrigger>
-            <AccordionContent className="space-y-4 px-2">
+            <AccordionContent className="space-y-4">
                 {lines.length > 0 ? (
                     <div className="w-full">
                         <Table>
@@ -204,7 +212,7 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
                                     </TableRow>
                                 ))}
                                 <TableRow>
-                                    <TableCell colSpan={columns.length} className="h-12">
+                                    <TableCell colSpan={columns.length}>
                                         <div className="my-4 flex justify-center">
                                             <div className="max-w-lg">
                                                 <ProductVariantSelector onProductVariantSelect={addProduct} />

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import {
     Pagination,
     PaginationContent,
@@ -32,7 +33,7 @@ export const Playground: Story = {
                     <PaginationLink href="#">1</PaginationLink>
                 </PaginationItem>
                 <PaginationItem>
-                    <PaginationLink href="#" isActive>
+                    <PaginationLink href="#" active>
                         2
                     </PaginationLink>
                 </PaginationItem>

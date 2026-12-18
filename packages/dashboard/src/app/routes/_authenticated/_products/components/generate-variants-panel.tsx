@@ -2,23 +2,28 @@ import { ConfirmationDialog } from '@/vdb/components/shared/confirmation-dialog.
 import { Button } from '@/vdb/components/ui/button.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
 import { Form } from '@/vdb/components/ui/form.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { Save, Search } from 'lucide-react';
+import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { createProductVariantsDocument } from '../products.graphql.js';
+
 import { generateVariantCombinations, OptionGroup } from '../utils/variant-combinations.js';
+
 import {
     buildCreateVariantInput,
+    formatVariantOptionNames,
+    useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantDraftReset,
+    VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
 } from './variant-generation-fields.js';
@@ -40,7 +45,8 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
-    const { activeChannel } = useChannel();
+    const queryClient = useQueryClient();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults(productId);
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
 
@@ -64,19 +70,19 @@ export function GenerateVariantsPanel({
     });
 
     const createVariantsMutation = useMutation({
-        mutationFn: api.mutate(createProductVariantsDocument),
+        mutationFn: pricing.createVariants,
     });
 
     const handleCreateVariants = form.handleSubmit(async formValues => {
-        if (!activeChannel?.defaultLanguageCode) return;
-
+        if (!pricing.canCreate || createVariantsMutation.isPending) return;
         const variantsToCreate = variants
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
                 buildCreateVariantInput(formValues.variants[v.id], v, {
                     productId,
                     productName,
-                    languageCode: activeChannel.defaultLanguageCode,
+                    languageCode: defaultLanguageCode,
+                    pricing,
                 }),
             );
 
@@ -84,11 +90,13 @@ export function GenerateVariantsPanel({
 
         try {
             await createVariantsMutation.mutateAsync({ input: variantsToCreate });
+            void queryClient.invalidateQueries({ queryKey: ['productStoreListings', productId] });
             toast.success(t`Successfully created variants`);
             onSuccess?.();
         } catch (error) {
             toast.error(t`Failed to create variants`, {
-                description: error instanceof Error ? error.message : t`Unknown error`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });
@@ -100,8 +108,7 @@ export function GenerateVariantsPanel({
     const debouncedFilter = useDebounce(filter, 300);
     const filteredVariants = useMemo(() => {
         if (!debouncedFilter) return variants;
-        // Rows render `optionNames.join(' / ')`, so accept that exact shape
-        // ("Red / M") as well as the space-joined source name.
+        // Match both the displayed options ("Red / M") and the space-joined source name.
         const normalize = (s: string) =>
             s
                 .toLowerCase()
@@ -131,6 +138,7 @@ export function GenerateVariantsPanel({
     };
 
     const showVariantTools = variants.length > 1;
+    const columnCount = (showVariantTools ? 4 : 2) + (pricing.sendsStock ? 1 : 0);
     const isFiltered = debouncedFilter.length > 0;
 
     return (
@@ -138,16 +146,17 @@ export function GenerateVariantsPanel({
             <div className="space-y-4">
                 {showVariantTools && (
                     <div className="flex items-center gap-3">
-                        <div className="relative w-full max-w-sm">
-                            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
+                        <InputGroup className="max-w-sm">
+                            <InputGroupAddon>
+                                <Search />
+                            </InputGroupAddon>
+                            <InputGroupInput
                                 value={filter}
                                 onChange={e => setFilter(e.target.value)}
                                 placeholder={t`Filter variants...`}
-                                className="pl-8"
                                 data-testid="variant-filter-input"
                             />
-                        </div>
+                        </InputGroup>
                         <div className="text-sm text-muted-foreground">
                             {(() => {
                                 // Hoist locals so Lingui extracts named placeholders
@@ -169,6 +178,7 @@ export function GenerateVariantsPanel({
                         </div>
                     </div>
                 )}
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -195,52 +205,59 @@ export function GenerateVariantsPanel({
                             <TableHead>
                                 <Trans>Price</Trans>
                             </TableHead>
-                            <TableHead>
-                                <Trans>Stock on Hand</Trans>
-                            </TableHead>
+                            {pricing.sendsStock && (
+                                <TableHead>
+                                    <Trans>Stock on Hand</Trans>
+                                </TableHead>
+                            )}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {filteredVariants.length === 0 && (
                             <TableRow>
-                                <TableCell
-                                    colSpan={showVariantTools ? 5 : 3}
-                                    className="text-center text-muted-foreground py-8"
-                                >
-                                    <Trans>No variants match the current filter.</Trans>
+                                <TableCell colSpan={columnCount}>
+                                    <EmptyState
+                                        size="sm"
+                                        icon={<SearchX />}
+                                        title={<Trans>No variants match the current filter.</Trans>}
+                                    />
                                 </TableCell>
                             </TableRow>
                         )}
-                        {filteredVariants.map(variant => (
-                            <TableRow key={variant.id}>
-                                {showVariantTools && (
-                                    <TableCell>
-                                        <Controller
-                                            control={form.control}
-                                            name={`variants.${variant.id}.enabled`}
-                                            render={({ field }) => (
-                                                <Checkbox
-                                                    checked={field.value}
-                                                    onCheckedChange={field.onChange}
-                                                />
-                                            )}
-                                        />
-                                    </TableCell>
-                                )}
+                        {filteredVariants.map(variant => {
+                            const variantName = formatVariantOptionNames(variant);
+                            return (
+                                <TableRow key={variant.id}>
+                                    {showVariantTools && (
+                                        <TableCell>
+                                            <Controller
+                                                control={form.control}
+                                                name={`variants.${variant.id}.enabled`}
+                                                render={({ field }) => (
+                                                    <Checkbox
+                                                        aria-label={variantName}
+                                                        checked={field.value}
+                                                        onCheckedChange={field.onChange}
+                                                    />
+                                                )}
+                                            />
+                                        </TableCell>
+                                    )}
 
-                                {showVariantTools && (
-                                    <TableCell className="font-medium">
-                                        {variant.optionNames.join(' / ')}
-                                    </TableCell>
-                                )}
+                                    {showVariantTools && (
+                                        <TableCell className="font-medium">{variantName}</TableCell>
+                                    )}
 
-                                <VariantGenerationFieldCells
-                                    control={form.control}
-                                    variantId={variant.id}
-                                    currency={activeChannel?.defaultCurrencyCode}
-                                />
-                            </TableRow>
-                        ))}
+                                    <VariantGenerationFieldCells
+                                        control={form.control}
+                                        variantId={variant.id}
+                                        variantName={variantName}
+                                        currency={currencyCode}
+                                        showStock={pricing.sendsStock}
+                                    />
+                                </TableRow>
+                            );
+                        })}
                     </TableBody>
                 </Table>
 
@@ -253,27 +270,24 @@ export function GenerateVariantsPanel({
                                     description={onBack.confirmation.description}
                                     onConfirm={onBack.handler}
                                 >
-                                    <button
-                                        type="button"
-                                        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                                    >
-                                        ← <Trans>Back</Trans>
-                                    </button>
+                                    <Button type="button" variant="outline">
+                                        <ChevronLeft data-icon="inline-start" />
+                                        <Trans>Back</Trans>
+                                    </Button>
                                 </ConfirmationDialog>
                             ) : (
-                                <button
-                                    type="button"
-                                    onClick={onBack.handler}
-                                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                                >
-                                    ← <Trans>Back</Trans>
-                                </button>
+                                <Button type="button" variant="outline" onClick={onBack.handler}>
+                                    <ChevronLeft data-icon="inline-start" />
+                                    <Trans>Back</Trans>
+                                </Button>
                             ))}
                     </div>
                     <Button
                         type="button"
                         onClick={handleCreateVariants}
-                        disabled={createVariantsMutation.isPending || enabledCount === 0}
+                        disabled={
+                            createVariantsMutation.isPending || enabledCount === 0 || !pricing.canCreate
+                        }
                     >
                         <Save className="mr-2 h-4 w-4" />
                         {createVariantsMutation.isPending && <Trans>Creating...</Trans>}
@@ -286,6 +300,7 @@ export function GenerateVariantsPanel({
                     </Button>
                 </div>
             </div>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

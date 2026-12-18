@@ -12,6 +12,7 @@ import {
 } from '@vendure/core';
 
 import { McpOauthGrant } from '../entities/mcp-oauth-grant.entity';
+import { McpGrantUserType } from '../types';
 
 import { deleteCachedVendureSession } from './oauth-utils';
 
@@ -67,7 +68,7 @@ export class McpGrantSessionService {
                 // The lapsed session row may still be in the table, because Vendure clears
                 // expired sessions with a background job rather than on read.
                 staleSessionToken = await this.deleteVendureSessionRow(txCtx, staleSessionId);
-                const created = await this.createVendureSession(txCtx, user);
+                const created = await this.createVendureSession(txCtx, user, grant.actorType);
                 createdSessionToken = created.token;
                 const claim = await this.connection
                     .getRepository(txCtx, McpOauthGrant)
@@ -86,9 +87,7 @@ export class McpGrantSessionService {
             if (!(e instanceof GrantSessionAlreadyReplaced)) {
                 throw e;
             }
-            // The session row we created was rolled back with the rest of the transaction, but
-            // Core had already written it to the session cache, so that entry has to go by hand.
-            await deleteCachedVendureSession(this.configService, createdSessionToken);
+            // The rolled-back session was never cached.
             return this.loadSessionOfReplacedGrant(ctx, grant);
         }
 
@@ -129,9 +128,22 @@ export class McpGrantSessionService {
         return session;
     }
 
-    /** No token is supplied, so the session's identifier can't be derived from the OAuth tokens that reach it. */
-    createVendureSession(ctx: RequestContext, user: User): Promise<AuthenticatedSession> {
-        return this.sessionService.createNewAuthenticatedSession(ctx, user, MCP_SESSION_STRATEGY);
+    /**
+     * No token is supplied, so the session's identifier can't be derived from the OAuth tokens that reach it.
+     * The API is taken from the grant's actor type because every caller runs in an admin context, whatever the grant is for.
+     */
+    createVendureSession(
+        ctx: RequestContext,
+        user: User,
+        actorType: McpGrantUserType,
+    ): Promise<AuthenticatedSession> {
+        return this.sessionService.createNewAuthenticatedSession(
+            ctx,
+            user,
+            MCP_SESSION_STRATEGY,
+            undefined,
+            actorType === 'admin' ? 'admin' : 'shop',
+        );
     }
 
     /** Returns the deleted session's token too, since a cached session keeps serving until its entry ages out even after the row is gone. */

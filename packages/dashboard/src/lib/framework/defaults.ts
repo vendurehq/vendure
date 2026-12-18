@@ -1,5 +1,3 @@
-import { registerAlert } from '@/vdb/framework/alert/alert-extensions.js';
-import { searchIndexBufferAlert } from '@/vdb/framework/alert/search-index-buffer-alert/search-index-buffer-alert.js';
 import { setNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { BUILT_IN_NAV_ITEM_IDS, BUILT_IN_NAV_SECTION_IDS } from '@/vdb/framework/nav-menu/nav-menu-ids.js';
 import { ChartLine, Percent, Settings2, ShoppingBag, Tags, Terminal, Users } from 'lucide-react';
@@ -17,7 +15,7 @@ export function registerDefaults() {
         sections: [
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Insights,
-                title: /* i18n*/ 'Insights',
+                title: /* i18n*/ 'Home',
                 placement: 'top',
                 icon: ChartLine,
                 url: '/',
@@ -26,10 +24,10 @@ export function registerDefaults() {
             },
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Catalog,
-                title: /* i18n*/ 'Catalog',
+                title: /* i18n*/ 'Products',
                 icon: Tags,
                 placement: 'top',
-                order: 200,
+                order: 400,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Products,
@@ -68,6 +66,20 @@ export function registerDefaults() {
                         requiresPermission: ['ReadCollection', 'ReadCatalog'],
                     },
                     {
+                        id: BUILT_IN_NAV_ITEM_IDS.PriceLists,
+                        title: /* i18n*/ 'Price lists',
+                        url: '/price-lists',
+                        order: 450,
+                        requiresPermission: ['ReadPriceList', 'ReadCatalog'],
+                    },
+                    {
+                        id: BUILT_IN_NAV_ITEM_IDS.Listings,
+                        title: /* i18n*/ 'Listings',
+                        url: '/listings',
+                        order: 475,
+                        requiresPermission: ['ReadProduct', 'ReadCatalog'],
+                    },
+                    {
                         id: BUILT_IN_NAV_ITEM_IDS.Assets,
                         title: /* i18n*/ 'Assets',
                         url: '/assets',
@@ -79,10 +91,10 @@ export function registerDefaults() {
             },
             {
                 id: BUILT_IN_NAV_SECTION_IDS.Sales,
-                title: /* i18n*/ 'Sales',
+                title: /* i18n*/ 'Orders',
                 icon: ShoppingBag,
                 placement: 'top',
-                order: 300,
+                order: 200,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Orders,
@@ -99,7 +111,7 @@ export function registerDefaults() {
                 title: /* i18n*/ 'Customers',
                 icon: Users,
                 placement: 'top',
-                order: 400,
+                order: 300,
                 items: [
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.Customers,
@@ -115,6 +127,13 @@ export function registerDefaults() {
                         url: '/customer-groups',
                         order: 200,
                         requiresPermission: ['ReadCustomerGroup'],
+                    },
+                    {
+                        id: BUILT_IN_NAV_ITEM_IDS.CustomerImpersonationSessions,
+                        title: /* i18n*/ 'Impersonation sessions',
+                        url: '/customer-impersonation-sessions',
+                        order: 300,
+                        requiresPermission: ['ImpersonateCustomer'],
                     },
                 ],
             },
@@ -187,11 +206,32 @@ export function registerDefaults() {
                         requiresPermission: ['ReadSeller'],
                     },
                     {
-                        id: BUILT_IN_NAV_ITEM_IDS.Channels,
-                        title: /* i18n*/ 'Channels',
-                        url: '/channels',
+                        id: BUILT_IN_NAV_ITEM_IDS.Stores,
+                        title: /* i18n*/ 'Stores',
+                        url: '/stores',
                         order: 200,
-                        requiresPermission: ['ReadChannel'],
+                        requiresPermission: ['ReadStore'],
+                    },
+                    {
+                        id: BUILT_IN_NAV_ITEM_IDS.Markets,
+                        title: /* i18n*/ 'Markets',
+                        url: '/markets',
+                        order: 210,
+                        requiresPermission: ['ReadSettings', 'ReadMarket'],
+                    },
+                    {
+                        id: BUILT_IN_NAV_ITEM_IDS.SalesChannels,
+                        title: /* i18n*/ 'Sales channels',
+                        url: '/sales-channels',
+                        order: 220,
+                        requiresPermission: ['ReadSettings', 'ReadSalesChannel'],
+                    },
+                    {
+                        id: BUILT_IN_NAV_ITEM_IDS.CustomerPools,
+                        title: /* i18n*/ 'Customer pools',
+                        url: '/customer-pools',
+                        order: 230,
+                        requiresPermission: ['ReadCustomerPool'],
                     },
                     {
                         id: BUILT_IN_NAV_ITEM_IDS.StockLocations,
@@ -326,6 +366,4 @@ export function registerDefaults() {
         minSize: { w: 3, h: 4 },
         requiresPermissions: ['ReadCustomer'],
     });
-
-    registerAlert(searchIndexBufferAlert);
 }

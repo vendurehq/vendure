@@ -7,6 +7,7 @@ import {
     CurrentUser,
     MutationAuthenticateArgs,
     MutationLoginArgs,
+    Permission,
     Success,
 } from '@vendure/common/lib/generated-types';
 import { Request, Response } from 'express';
@@ -20,6 +21,10 @@ import {
 import { NATIVE_AUTH_STRATEGY_NAME } from '../../../config/auth/native-authentication-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { LogLevel } from '../../../config/logger/vendure-logger';
+import {
+    UserSellerPermissions,
+    UserStorePermissions,
+} from '../../../config/session-cache/session-cache-strategy';
 import { User } from '../../../entity/user/user.entity';
 import { RolePermissionResolver } from '../../../service/helpers/role-permission-resolver/role-permission-resolver';
 import { AdministratorService } from '../../../service/services/administrator.service';
@@ -30,6 +35,17 @@ import { extractSessionToken } from '../../common/extract-session-token';
 import { ApiType } from '../../common/get-api-type';
 import { RequestContext } from '../../common/request-context';
 import { setSessionToken } from '../../common/set-session-token';
+
+/**
+ * The `CurrentUser` which `me` and the login mutations return.
+ */
+export type CurrentUserWithScopes = Pick<CurrentUser, 'id' | 'identifier'> & {
+    scopes: {
+        global: Permission[];
+        stores: UserStorePermissions[];
+        sellers: UserSellerPermissions[];
+    };
+};
 
 export class BaseAuthResolver {
     constructor(
@@ -50,7 +66,9 @@ export class BaseAuthResolver {
         ctx: RequestContext,
         req: Request,
         res: Response,
-    ): Promise<AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError> {
+    ): Promise<
+        AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError | CurrentUserWithScopes
+    > {
         return await this.authenticateAndCreateSession(
             ctx,
             {
@@ -113,8 +131,14 @@ export class BaseAuthResolver {
         args: MutationAuthenticateArgs,
         req: Request,
         res: Response,
-    ): Promise<AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError> {
-        const [method, data] = Object.entries(args.input)[0];
+    ): Promise<
+        AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError | CurrentUserWithScopes
+    > {
+        // Every field of AuthenticationInput is optional, so `{}` and `{ <strategy>: null }` pass validation.
+        const [method, data] = Object.entries(args.input)[0] ?? [];
+        if (!method || data == null) {
+            return new InvalidCredentialsError({ authenticationError: '' });
+        }
         const { apiType } = ctx;
         const session = await this.authService.authenticate(ctx, apiType, method, data);
         if (isGraphQlErrorResult(session)) {
@@ -152,19 +176,21 @@ export class BaseAuthResolver {
     }
 
     /**
-     * Exposes a subset of the User properties which we want to expose to the public API.
-     * `channels` lists every Channel the user holds permissions on, so a SuperAdmin's
-     * global permissions are expanded across all Channels here. They are read within the
-     * request's transaction, so that a Customer created by this request (e.g. on a first login
-     * through an external authentication strategy) is listed on its Channels.
+     * Exposes a subset of the User properties which we want to expose to the public API. The
+     * permissions are read within the request's transaction, so that a Customer created by this
+     * request (e.g. on a first login through an external authentication strategy) is listed in its
+     * Stores.
      */
-    protected async publiclyAccessibleUser(ctx: RequestContext, user: User): Promise<CurrentUser> {
+    protected async publiclyAccessibleUser(ctx: RequestContext, user: User): Promise<CurrentUserWithScopes> {
         const resolved = await this.rolePermissionResolver.resolvePermissions(user.id, ctx);
-        const channels = await this.rolePermissionResolver.expandGlobalPermissions(resolved, ctx);
         return {
             id: user.id,
             identifier: user.identifier,
-            channels,
+            scopes: {
+                global: resolved.globalPermissions,
+                stores: resolved.storePermissions,
+                sellers: resolved.sellerPermissions,
+            },
         };
     }
 }

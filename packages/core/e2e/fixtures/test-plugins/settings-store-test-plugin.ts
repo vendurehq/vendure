@@ -18,12 +18,12 @@ import { Permission, SettingsStoreScopes, VendurePlugin } from '@vendure/core';
                     scope: SettingsStoreScopes.user,
                 },
                 {
-                    name: 'channelSetting',
-                    scope: SettingsStoreScopes.channel,
+                    name: 'storeSetting',
+                    scope: SettingsStoreScopes.store,
                 },
                 {
-                    name: 'userAndChannelSetting',
-                    scope: SettingsStoreScopes.userAndChannel,
+                    name: 'userAndStoreSetting',
+                    scope: SettingsStoreScopes.userAndStore,
                 },
                 {
                     name: 'readonlyField',

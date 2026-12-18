@@ -1,5 +1,3 @@
-import { Folder, Forward, MoreHorizontal, Trash2, type LucideIcon } from 'lucide-react';
-
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -16,6 +14,8 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/vdb/components/ui/sidebar.js';
+import { Trans } from '@lingui/react/macro';
+import { Folder, Forward, MoreHorizontal, Trash2, type LucideIcon } from 'lucide-react';
 
 export function NavProjects({
     projects,
@@ -30,36 +30,46 @@ export function NavProjects({
 
     return (
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-            <SidebarGroupLabel>Projects</SidebarGroupLabel>
+            <SidebarGroupLabel>
+                <Trans>Projects</Trans>
+            </SidebarGroupLabel>
             <SidebarMenu>
                 {projects.map(item => (
                     <SidebarMenuItem key={item.name}>
                         <SidebarMenuButton render={<a href={item.url} aria-label={item.name} />}>
-                                <item.icon />
-                                <span>{item.name}</span>
+                            <item.icon />
+                            <span>{item.name}</span>
                         </SidebarMenuButton>
                         <DropdownMenu>
                             <DropdownMenuTrigger render={<SidebarMenuAction showOnHover />}>
-                                    <MoreHorizontal />
-                                    <span className="sr-only">More</span>
+                                <MoreHorizontal />
+                                <span className="sr-only">
+                                    <Trans>More</Trans>
+                                </span>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent
-                                className="w-48 rounded-lg"
+                                className="w-48"
                                 side={isMobile ? 'bottom' : 'right'}
                                 align={isMobile ? 'end' : 'start'}
                             >
                                 <DropdownMenuItem>
                                     <Folder className="text-muted-foreground" />
-                                    <span>View Project</span>
+                                    <span>
+                                        <Trans>View Project</Trans>
+                                    </span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem>
                                     <Forward className="text-muted-foreground" />
-                                    <span>Share Project</span>
+                                    <span>
+                                        <Trans>Share Project</Trans>
+                                    </span>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem>
                                     <Trash2 className="text-muted-foreground" />
-                                    <span>Delete Project</span>
+                                    <span>
+                                        <Trans>Delete Project</Trans>
+                                    </span>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -68,7 +78,9 @@ export function NavProjects({
                 <SidebarMenuItem>
                     <SidebarMenuButton className="text-sidebar-foreground/70">
                         <MoreHorizontal className="text-sidebar-foreground/70" />
-                        <span>More</span>
+                        <span>
+                            <Trans>More</Trans>
+                        </span>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>

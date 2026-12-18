@@ -1,28 +1,37 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
+    EventBus,
     mergeConfig,
     Order,
     OrderInterceptor,
     OrderLine,
+    OrderLineEvent,
     RequestContext,
     WillAddItemToOrderInput,
     WillAdjustOrderLineInput,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createMarket,
+    createTestEnvironment,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
-import { FragmentOf } from './graphql/graphql-shop';
+import { ResultOf, graphql as shopGraphql } from './graphql/graphql-shop';
+import { updateProductVariantsDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
     getActiveOrderDocument,
     removeAllOrderLinesDocument,
     removeItemFromOrderDocument,
-    testOrderFragment,
+    setOrderMarketDocument,
 } from './graphql/shop-definitions';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 class Interceptor1 implements OrderInterceptor {
     willAddItemToOrderSpy = vi.fn();
@@ -85,8 +94,38 @@ class Interceptor2 implements OrderInterceptor {
     }
 }
 
-type TestOrderFragmentType = FragmentOf<typeof testOrderFragment>;
-type OrderSuccessResult = TestOrderFragmentType;
+type SuccessOf<R> = Exclude<R, { errorCode: string }>;
+type AddItemSuccessResult = SuccessOf<ResultOf<typeof addItemToOrderDocument>['addItemToOrder']>;
+type OrderSuccessResult = SuccessOf<ResultOf<typeof adjustItemQuantityDocument>['adjustOrderLine']>;
+type InterceptorErrorResult = { interceptorError: string };
+const addItemsToOrderDocument = shopGraphql(`
+    mutation AddItemsToOrderForInterceptor($inputs: [AddItemInput!]!) {
+        addItemsToOrder(inputs: $inputs) {
+            order {
+                lines {
+                    quantity
+                    productVariant {
+                        id
+                    }
+                }
+            }
+            errorResults {
+                ... on ErrorResult {
+                    errorCode
+                    message
+                }
+                ... on VariantNotPurchasableError {
+                    productVariantId
+                    reason
+                }
+            }
+        }
+    }
+`);
+
+const addItemResultGuard: ErrorResultGuard<AddItemSuccessResult> = createErrorResultGuard(
+    input => !!input.lines,
+);
 const orderResultGuard: ErrorResultGuard<OrderSuccessResult> = createErrorResultGuard(input => !!input.lines);
 
 describe('Order interceptor', () => {
@@ -197,9 +236,11 @@ describe('Order interceptor', () => {
             quantity: 1,
         });
 
-        orderResultGuard.assertErrorResult(addItemToOrder);
+        addItemResultGuard.assertErrorResult(addItemToOrder);
         expect(addItemToOrder.message).toBe('An error occurred when attempting to modify the Order');
-        expect(addItemToOrder.interceptorError).toBe('Quantity must be at least 2');
+        expect((addItemToOrder as InterceptorErrorResult).interceptorError).toBe(
+            'Quantity must be at least 2',
+        );
     });
 
     it('item was not added to order', async () => {
@@ -228,7 +269,9 @@ describe('Order interceptor', () => {
         orderResultGuard.assertErrorResult(adjustOrderLine);
 
         expect(adjustOrderLine.message).toBe('An error occurred when attempting to modify the Order');
-        expect(adjustOrderLine.interceptorError).toBe('Quantity must be at least 2');
+        expect((adjustOrderLine as InterceptorErrorResult).interceptorError).toBe(
+            'Quantity must be at least 2',
+        );
     });
 
     it('item was not adjusted', async () => {
@@ -258,7 +301,7 @@ describe('Order interceptor', () => {
         orderResultGuard.assertErrorResult(removeOrderLine);
 
         expect(removeOrderLine.message).toBe('An error occurred when attempting to modify the Order');
-        expect(removeOrderLine.interceptorError).toBe('Cannot remove this item');
+        expect((removeOrderLine as InterceptorErrorResult).interceptorError).toBe('Cannot remove this item');
     });
 
     it('item was not removed', async () => {
@@ -289,5 +332,126 @@ describe('Order interceptor', () => {
 
         orderResultGuard.assertSuccess(activeOrder);
         expect(activeOrder.lines.length).toBe(0);
+    });
+
+    // A variant that cannot be bought is rejected before the Order is written to
+    it('addItemsToOrder runs no interceptor and publishes no OrderLineEvent for an item that cannot be bought', async () => {
+        await adminClient.asSuperAdmin();
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.GBP),
+            currencyCode: CurrencyCode.GBP,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
+        });
+        // T_3 gets a GBP price; T_1 has a USD price only
+        await adminClient.query(updateProductVariantsDocument, {
+            input: [{ id: 'T_3', prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }] }],
+        });
+        const events: OrderLineEvent[] = [];
+        const subscription = server.app
+            .get(EventBus)
+            .ofType(OrderLineEvent)
+            .subscribe(event => events.push(event));
+        interceptor1.willAddItemToOrderSpy.mockClear();
+        try {
+            await shopClient.asAnonymousUser();
+            const { addItemsToOrder } = await shopClient.query(
+                addItemsToOrderDocument,
+                {
+                    inputs: [
+                        { productVariantId: 'T_1', quantity: 1 },
+                        { productVariantId: 'T_3', quantity: 1 },
+                    ],
+                },
+                inCurrencyMarket(CurrencyCode.GBP),
+            );
+
+            expect(addItemsToOrder.order.lines.map(l => [l.productVariant.id, l.quantity])).toEqual([
+                ['T_3', 1],
+            ]);
+            expect(addItemsToOrder.errorResults).toEqual([
+                {
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    message: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    productVariantId: 'T_1',
+                    reason: 'UNAVAILABLE',
+                },
+            ]);
+            await vi.waitFor(() => expect(events.length).toBeGreaterThan(0));
+            // Events published by the request would have arrived with the first one
+            await new Promise(resolve => setTimeout(resolve, 200));
+            // The line of T_3 is created and then given its quantity; T_1 gets no line
+            expect(events.map(e => [e.type, e.orderLine.productVariant.id])).toEqual([
+                ['created', 3],
+                ['updated', 3],
+            ]);
+            expect(
+                interceptor1.willAddItemToOrderSpy.mock.calls.map(call => call[2].productVariant.id),
+            ).toEqual([3]);
+        } finally {
+            subscription.unsubscribe();
+            // GBP stays: its Market has Orders now, so it can't be deleted
+        }
+    });
+
+    it('a Market change that leaves a line without a price publishes no OrderLineEvent and writes nothing', async () => {
+        // The GBP Market was created by the test above
+        const events: OrderLineEvent[] = [];
+        const subscription = server.app
+            .get(EventBus)
+            .ofType(OrderLineEvent)
+            .subscribe(event => events.push(event));
+        try {
+            await shopClient.asAnonymousUser();
+            // T_1 has no GBP price
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await vi.waitFor(() => expect(events.length).toBeGreaterThan(0));
+            await new Promise(resolve => setTimeout(resolve, 200));
+            events.length = 0;
+            interceptor1.willAdjustOrderLineSpy.mockClear();
+
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: currencyMarketCode(CurrencyCode.GBP),
+            });
+
+            expect(setOrderMarket).toEqual(
+                expect.objectContaining({
+                    errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                    lines: [expect.objectContaining({ productVariantId: 'T_1', reason: 'UNAVAILABLE' })],
+                }),
+            );
+            await new Promise(resolve => setTimeout(resolve, 200));
+            expect(events).toEqual([]);
+            expect(interceptor1.willAdjustOrderLineSpy).not.toHaveBeenCalled();
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            expect(activeOrder?.currencyCode).toBe('USD');
+            expect(activeOrder?.history.items.filter(i => i.type === 'ORDER_CURRENCY_UPDATED')).toEqual([]);
+        } finally {
+            subscription.unsubscribe();
+            // GBP stays: its Market has Orders now, so it can't be deleted
+        }
+    });
+    // The lines which removeUnpurchasable removes go through willRemoveItemFromOrder too
+    it('a Market change which would remove a line runs willRemoveItemFromOrder, which can refuse it', async () => {
+        await shopClient.asAnonymousUser();
+        // Interceptor2 refuses to remove T_2, which has no GBP price
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_2', quantity: 2 });
+
+        const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+            marketCode: currencyMarketCode(CurrencyCode.GBP),
+            removeUnpurchasable: true,
+        });
+        expect(setOrderMarket).toEqual(expect.objectContaining({ errorCode: 'ORDER_INTERCEPTOR_ERROR' }));
+        const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+        expect(activeOrder?.currencyCode).toBe('USD');
+        expect(activeOrder?.lines.map(l => l.productVariant.id)).toEqual(['T_2']);
+
+        const { setOrderMarket: moved } = await shopClient.query(
+            setOrderMarketDocument,
+            { marketCode: currencyMarketCode(CurrencyCode.GBP), removeUnpurchasable: true },
+            { overridden: 1 },
+        );
+        expect(moved).toEqual(expect.objectContaining({ currencyCode: 'GBP', lines: [] }));
     });
 });

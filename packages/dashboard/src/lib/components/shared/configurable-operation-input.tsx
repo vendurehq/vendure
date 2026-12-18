@@ -1,12 +1,15 @@
 import { ConfigurableOperationDefFragment } from '@/vdb/graphql/fragments.js';
+import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react/macro';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
 import { ChevronDown, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+
 import { Button } from '../ui/button.js';
 import { Card, CardContent, CardHeader } from '../ui/card.js';
 import { Field, FieldLabel } from '../ui/field.js';
+
 import { ConfigurableOperationArgInput } from './configurable-operation-arg-input.js';
 import { OperationSentence } from './configurable-operation-sentence.js';
 
@@ -46,6 +49,7 @@ export function ConfigurableOperationInput({
     onValidityChange,
 }: Readonly<ConfigurableOperationInputProps>) {
     const { t } = useLingui();
+    const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const [expanded, setExpanded] = useState(false);
     // Check validity of required fields and notify parent.
     // List args are exempt from required validation (matching legacy Angular admin-ui behavior)
@@ -98,9 +102,8 @@ export function ConfigurableOperationInput({
                         <div className="flex items-center shrink-0">
                             <Button
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
                                 onClick={() => setExpanded(!expanded)}
-                                className="h-8 w-8 p-0 text-muted-foreground"
                                 aria-label={t`Edit as form`}
                                 aria-expanded={expanded}
                             >
@@ -114,12 +117,11 @@ export function ConfigurableOperationInput({
                             {removable !== false && (
                                 <Button
                                     variant="ghost"
-                                    size="sm"
+                                    size="icon-sm"
                                     onClick={onRemove}
-                                    className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive"
                                     aria-label={t`Remove`}
                                 >
-                                    <X className="h-3.5 w-3.5" />
+                                    <X />
                                 </Button>
                             )}
                         </div>
@@ -150,7 +152,7 @@ export function ConfigurableOperationInput({
                         <div className="flex-1 min-w-0">
                             {!hideDescription && (
                                 <div className="font-medium text-sm text-foreground leading-relaxed">
-                                    {interpolateDescription(operationDefinition, value.arguments)}
+                                    {interpolateDescription(operationDefinition, value.arguments, precision)}
                                 </div>
                             )}
 
@@ -164,12 +166,12 @@ export function ConfigurableOperationInput({
                         {removable !== false && (
                             <Button
                                 variant="ghost"
-                                size="sm"
+                                size="icon-sm"
                                 onClick={onRemove}
-                                className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive"
                                 disabled={readonly}
+                                aria-label={t`Remove`}
                             >
-                                <X className="h-3.5 w-3.5" />
+                                <X />
                             </Button>
                         )}
                     </div>
@@ -210,7 +212,7 @@ function ArgsFormGrid({ operationDefinition, value, readonly, onArgChange }: Rea
                     const argValue = value.arguments.find(a => a.name === arg.name)?.value || '';
                     return (
                         <Field key={arg.name} className="gap-2">
-                            <FieldLabel className="text-sm font-medium text-foreground">
+                            <FieldLabel>
                                 {arg.label || arg.name}
                                 {arg.required && !arg.list && (
                                     <span className="text-destructive ml-1">*</span>

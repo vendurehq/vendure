@@ -13,23 +13,38 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
-import { api } from '@/vdb/graphql/api.js';
+import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { ResultOf, VariablesOf } from 'gql.tada';
 import { CheckIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { modifyOrderDocument, orderDetailDocument } from '../orders.graphql.js';
+import {
+    compareModificationDiscounts,
+    couponCodesChanged,
+    toModifyOrderInput,
+} from '../utils/order-utils.js';
 
+import { PricingProblemList } from './order-pricing-status.js';
 import { OrderTable } from './order-table.js';
+import { PromotionFreezeChoice, PromotionFreezeChoiceValue } from './promotion-freeze-choice.js';
 
 export type OrderFragment = NonNullable<ResultOf<typeof orderDetailDocument>['order']>;
 export type ModifyOrderInput = VariablesOf<typeof modifyOrderDocument>['input'];
+type ModifyOrderErrorResult = Exclude<
+    ResultOf<typeof modifyOrderDocument>['modifyOrder'],
+    { __typename: 'Order' }
+>;
+type ModifiedOrder = Extract<ResultOf<typeof modifyOrderDocument>['modifyOrder'], { __typename: 'Order' }>;
 
 interface OrderModificationPreviewDialogProps {
     open: boolean;
@@ -37,10 +52,22 @@ interface OrderModificationPreviewDialogProps {
     orderSnapshot: OrderFragment;
     modifyOrderInput: ModifyOrderInput;
     /**
-     * The price difference between the order snapshot and the preview order.
-     * If the dialog is cancelled, this will be undefined.
+     * Called with the saved modification when the server saved it, and without one when the dialog
+     * is cancelled.
      */
-    onResolve: (priceDifference?: number) => void;
+    onResolve: (saved?: SavedModification) => void;
+    /**
+     * Called with true when Confirm sends the modification, and with false when it is not saved. The
+     * dialog cannot be dismissed meanwhile, so the page keeps it open.
+     */
+    onConfirmingChange?: (confirming: boolean) => void;
+}
+
+export interface SavedModification {
+    /** The modification as given in `modifyOrderInput` when it was confirmed */
+    input: ModifyOrderInput;
+    /** The order as the server returned it with the modification saved */
+    order: ModifiedOrder;
 }
 
 interface PaymentRefundForm {
@@ -54,16 +81,35 @@ export function OrderModificationPreviewDialog({
     orderSnapshot,
     modifyOrderInput,
     onResolve,
+    onConfirmingChange,
 }: Readonly<OrderModificationPreviewDialogProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
-    // Use a ref to track the last input sent to avoid duplicate calls
-    const lastInputRef = useRef<ModifyOrderInput | null>(null);
-    const previewMutation = useMutation({
-        mutationFn: api.mutate(
-            addCustomFields(modifyOrderDocument, { includeNestedFragments: ['OrderLine', 'Fulfillment'] }),
-        ),
+    const orderLineCustomFields = useCustomFieldConfig('OrderLine');
+    // The previews sent last, so they are sent again only when they change
+    const lastRequestsRef = useRef<string | null>(null);
+    const scrollRegionRef = useRef<HTMLDivElement>(null);
+    const rejectionRef = useRef<HTMLDivElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const confirmButtonRef = useRef<HTMLButtonElement>(null);
+    const modifyOrderWithCustomFields = addCustomFields(modifyOrderDocument, {
+        includeNestedFragments: ['OrderLine', 'Fulfillment'],
     });
+    // The modification is previewed twice: re-applying the promotions, and keeping the discounts
+    // the order was paid with. When the two differ, the administrator chooses.
+    const previewMutation = useMutation({ mutationFn: scopedApi.mutate(modifyOrderWithCustomFields) });
+    const keptDiscountsPreviewMutation = useMutation({
+        mutationFn: scopedApi.mutate(modifyOrderWithCustomFields),
+    });
+    const [promotionChoice, setPromotionChoice] = useState<PromotionFreezeChoiceValue | null>(null);
+    // Set while a confirmation is sent, and after it saved the modification, so a second activation
+    // before the next render sends nothing
+    const confirmingRef = useRef(false);
+    // The same from the activation for the render, before the request shows as pending
+    const [sending, setSending] = useState(false);
+    // The server rejects a coupon code change while the promotions are frozen
+    const changesCouponCodes = couponCodesChanged(orderSnapshot.couponCodes, modifyOrderInput.couponCodes);
 
     // Create form with dynamic fields for each payment
     const refundForm = useForm<PaymentRefundForm>({
@@ -82,35 +128,130 @@ export function OrderModificationPreviewDialog({
 
     const confirmMutation = useMutation({
         mutationFn: (input: ModifyOrderInput) =>
-            api.mutate(
+            scopedApi.mutate(
                 addCustomFields(modifyOrderDocument, {
                     includeNestedFragments: ['OrderLine', 'Fulfillment'],
                 }),
             )({ input }),
     });
 
-    // Trigger preview when dialog opens or input changes (while open)
-    useEffect(() => {
-        if (open) {
-            // Only trigger if input actually changed
-            if (
-                !lastInputRef.current ||
-                JSON.stringify(lastInputRef.current) !== JSON.stringify(modifyOrderInput)
-            ) {
-                const input = { ...modifyOrderInput, dryRun: true };
-                previewMutation.mutate({ input });
-                lastInputRef.current = modifyOrderInput;
-            }
-        }
-    }, [open, modifyOrderInput]);
+    // The previews of the current modification. The kept discounts are not previewed when the
+    // coupon codes change.
+    const dryRunInput = { ...toModifyOrderInput(modifyOrderInput, orderLineCustomFields), dryRun: true };
+    const previewVariables = { input: withFreezePromotions(dryRunInput, false) };
+    const keptDiscountsPreviewVariables = changesCouponCodes
+        ? undefined
+        : { input: withFreezePromotions(dryRunInput, true) };
+    const previewRequests = JSON.stringify([previewVariables, keptDiscountsPreviewVariables ?? null]);
 
-    const previewOrder =
-        previewMutation.data?.modifyOrder?.__typename === 'Order' ? previewMutation.data.modifyOrder : null;
-    const error =
-        previewMutation.data && previewMutation.data.modifyOrder?.__typename !== 'Order'
-            ? previewMutation.data.modifyOrder?.message || t`Unknown error`
-            : previewMutation.error?.message || null;
-    const loading = previewMutation.isPending;
+    // Send the previews when the dialog opens, or when they change while it is open. Not while the
+    // modification is confirmed, or after, until the dialog closes: the order is refetched then,
+    // which can change them. When the confirmation fails or returns an error result, the previews
+    // are sent if they changed.
+    const confirmed = confirmMutation.data?.modifyOrder.__typename === 'Order';
+    // While the modification is sent, and after it is saved until the dialog closes. The approved
+    // choices and refunds cannot change then.
+    const locked = sending || confirmed;
+    useEffect(() => {
+        if (!open) {
+            // A saved modification spends its previews, so the next changes are previewed afresh,
+            // also when they are the same
+            if (confirmed) {
+                previewMutation.reset();
+                keptDiscountsPreviewMutation.reset();
+                lastRequestsRef.current = null;
+                confirmingRef.current = false;
+                setSending(false);
+            }
+            // The result of a confirmation, or the error result which rejected it
+            if (confirmMutation.data) confirmMutation.reset();
+            return;
+        }
+        if (previewRequests === lastRequestsRef.current || confirmMutation.isPending || confirmed) {
+            return;
+        }
+        // An error result answers the changes before these previews
+        if (confirmMutation.data) confirmMutation.reset();
+        previewMutation.mutate(previewVariables);
+        if (keptDiscountsPreviewVariables) {
+            keptDiscountsPreviewMutation.mutate(keptDiscountsPreviewVariables);
+        } else {
+            keptDiscountsPreviewMutation.reset();
+        }
+        // The discount choice and the refunds belong to the preview they were made for
+        setPromotionChoice(null);
+        refundForm.reset();
+        lastRequestsRef.current = previewRequests;
+    }, [open, previewRequests, confirmMutation.status]);
+
+    // A result counts only for the request it answers. When a refetch of the order changes the
+    // previews, the results on screen belong to the previews before it until the new ones return.
+    const answers = (mutation: typeof previewMutation, variables: typeof previewVariables) =>
+        JSON.stringify(mutation.variables) === JSON.stringify(variables);
+    const previewIsCurrent =
+        answers(previewMutation, previewVariables) &&
+        (!keptDiscountsPreviewVariables ||
+            answers(keptDiscountsPreviewMutation, keptDiscountsPreviewVariables));
+
+    // What an error result of the preview or the confirmation tells the administrator
+    const describeError = (result: ModifyOrderErrorResult) => ({
+        // The server message for it says that items were added, but nothing was saved
+        message:
+            result.__typename === 'InsufficientStockError'
+                ? t`There is not enough stock for the requested quantity.`
+                : result.message || t`Unknown error`,
+        // The lines and shipping lines the change could not price
+        problems: result.__typename === 'OrderPricingEstimateError' ? result.problems : [],
+    });
+
+    const previewResult = (mutation: typeof previewMutation | undefined) => {
+        const result = previewIsCurrent ? mutation?.data?.modifyOrder : undefined;
+        const failure = result && result.__typename !== 'Order' ? describeError(result) : null;
+        return {
+            order: result?.__typename === 'Order' ? result : null,
+            error: failure?.message ?? ((previewIsCurrent && mutation?.error?.message) || null),
+            problems: failure?.problems ?? [],
+        };
+    };
+    const keptDiscountsPreview = keptDiscountsPreviewVariables ? keptDiscountsPreviewMutation : undefined;
+    const reapplied = previewResult(previewMutation);
+    const kept = previewResult(keptDiscountsPreview);
+    const error = reapplied.error ?? kept.error;
+    const errorProblems = reapplied.error ? reapplied.problems : kept.problems;
+    const loading = !previewIsCurrent || previewMutation.isPending || !!keptDiscountsPreview?.isPending;
+    // The error result of the last confirmation. The server saved nothing, so the preview and the
+    // choices made for it stay, and Confirm sends the same modification again.
+    const confirmResult = previewIsCurrent ? confirmMutation.data?.modifyOrder : undefined;
+    const rejection =
+        confirmResult && confirmResult.__typename !== 'Order' ? describeError(confirmResult) : null;
+
+    // Confirm is at the foot of the dialog and the error at the top of its scroll region. Each error
+    // result scrolls the region to it. The page does not move, and the focus stays where it is.
+    useEffect(() => {
+        const region = scrollRegionRef.current;
+        const alert = rejectionRef.current;
+        if (!region || !alert) return;
+        region.scrollTop += alert.getBoundingClientRect().top - region.getBoundingClientRect().top;
+    }, [confirmResult]);
+
+    // A refetch which changes the modification while it is confirmed replaces the preview. Confirm
+    // then waits for the new preview, and leaves the tab order when the confirmation ends. If it
+    // has the focus, the focus moves once to the title, before Confirm loses it to the page.
+    const previewReplacedWhileConfirming = confirmMutation.isPending && !previewIsCurrent;
+    useLayoutEffect(() => {
+        if (previewReplacedWhileConfirming && document.activeElement === confirmButtonRef.current) {
+            titleRef.current?.focus({ preventScroll: true });
+        }
+    }, [previewReplacedWhileConfirming]);
+    const discountComparison =
+        reapplied.order && kept.order ? compareModificationDiscounts(kept.order, reapplied.order) : [];
+    const needsPromotionChoice = discountComparison.length > 0;
+    const previewOrder = choosePreviewOrder(
+        reapplied.order,
+        kept.order,
+        needsPromotionChoice,
+        promotionChoice,
+    );
 
     // Price difference
     const priceDifference = previewOrder ? previewOrder.totalWithTax - orderSnapshot.totalWithTax : 0;
@@ -131,8 +272,17 @@ export function OrderModificationPreviewDialog({
 
     // Confirm handler
     const handleConfirm = async () => {
-        if (!previewOrder) return;
-        const input: ModifyOrderInput = { ...modifyOrderInput, dryRun: false };
+        if (!previewOrder || loading || confirmingRef.current) return;
+        // The modification this preview shows, as the page gave it
+        const previewed = modifyOrderInput;
+        const modification: ModifyOrderInput = {
+            ...toModifyOrderInput(modifyOrderInput, orderLineCustomFields),
+            dryRun: false,
+        };
+        // Send the flag of the preview that was shown, so the result is the one the admin approved.
+        // Unless the admin chose to keep the discounts, that is the preview which re-applied them.
+        const freezePromotions = needsPromotionChoice && promotionChoice === 'keep';
+        const input = withFreezePromotions(modification, freezePromotions);
         if (priceDifference < 0) {
             // Create refunds array from form data
             const { note, payments } = refundForm.getValues();
@@ -146,35 +296,107 @@ export function OrderModificationPreviewDialog({
 
             input.refunds = refunds;
         }
-        await confirmMutation.mutateAsync(input);
-        onResolve(priceDifference);
+        confirmingRef.current = true;
+        setSending(true);
+        onConfirmingChange?.(true);
+        const notSaved = () => {
+            confirmingRef.current = false;
+            setSending(false);
+            onConfirmingChange?.(false);
+        };
+        let result: Awaited<ReturnType<typeof confirmMutation.mutateAsync>>;
+        try {
+            result = await confirmMutation.mutateAsync(input);
+        } catch (err) {
+            notSaved();
+            toast.error(t`Failed to modify order`, {
+                description: err instanceof Error ? err.message : t`Unknown error`,
+            });
+            throw err;
+        }
+        // Only a modified order moves the order on. An error result is shown in the dialog, and a
+        // failed request keeps the preview, so either can be confirmed again.
+        if (result.modifyOrder.__typename === 'Order') {
+            onResolve({ input: previewed, order: result.modifyOrder });
+        } else {
+            notSaved();
+        }
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="min-w-[80vw] max-h-[90vh] p-8 overflow-hidden flex flex-col">
+        <Dialog
+            open={open}
+            onOpenChange={next => {
+                // Not from Confirm until the modification is rejected, or the page closes the dialog
+                if (next || !confirmingRef.current) {
+                    onOpenChange(next);
+                    return;
+                }
+                // A press on the backdrop leaves the focus on the page behind the dialog, where the
+                // keyboard could reach the order. The focus returns to the title once the press ends.
+                setTimeout(() => {
+                    const title = titleRef.current;
+                    if (title && !title.closest('[role="dialog"]')?.contains(document.activeElement)) {
+                        title.focus({ preventScroll: true });
+                    }
+                });
+            }}
+        >
+            <DialogContent
+                size="full"
+                className="max-h-[90vh] [--dialog-padding:--spacing(8)] overflow-hidden flex flex-col"
+            >
                 <DialogHeader>
-                    <DialogTitle>
+                    <DialogTitle ref={titleRef} tabIndex={-1}>
                         <Trans>Preview order modifications</Trans>
                     </DialogTitle>
                     <DialogDescription>
                         <Trans>Review the changes before applying them to the order.</Trans>
                     </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 flex-1 overflow-y-auto">
-                    {loading && (
-                        <div className="text-center py-8">
-                            <Trans>Loading preview…</Trans>
+                <div ref={scrollRegionRef} className="space-y-4 flex-1 overflow-y-auto">
+                    {loading && <LoadingState variant="spinner" label={<Trans>Loading preview…</Trans>} />}
+                    {error && (
+                        <Alert tone="critical" data-testid="order-modification-error">
+                            <AlertDescription>
+                                {error}
+                                <PricingProblemList order={orderSnapshot} problems={errorProblems} />
+                            </AlertDescription>
+                        </Alert>
+                    )}
+                    {rejection && (
+                        <div ref={rejectionRef}>
+                            <Alert tone="critical" data-testid="order-modification-confirm-error">
+                                <AlertTitle>
+                                    <Trans>Failed to modify order</Trans>
+                                </AlertTitle>
+                                <AlertDescription>
+                                    {rejection.message}
+                                    <PricingProblemList order={orderSnapshot} problems={rejection.problems} />
+                                </AlertDescription>
+                            </Alert>
                         </div>
                     )}
-                    {error && <div className="text-destructive py-2">{error}</div>}
+                    {needsPromotionChoice && !loading && !error && kept.order && reapplied.order && (
+                        <PromotionFreezeChoice
+                            rows={discountComparison}
+                            keptTotalWithTax={kept.order.totalWithTax}
+                            reappliedTotalWithTax={reapplied.order.totalWithTax}
+                            currencyCode={orderSnapshot.currencyCode}
+                            value={promotionChoice}
+                            onChange={choice => {
+                                if (!confirmingRef.current) setPromotionChoice(choice);
+                            }}
+                            disabled={locked}
+                        />
+                    )}
                     {previewOrder && !loading && !error && (
                         <>
                             <OrderTable pageId="order-modification-preview" order={previewOrder} />
                             {/* Refund/payment UI using Alert */}
                             {priceDifference < 0 && (
                                 <>
-                                    <Alert variant="destructive">
+                                    <Alert tone="critical">
                                         <AlertTitle>
                                             <Trans>Refund required</Trans>
                                         </AlertTitle>
@@ -204,6 +426,7 @@ export function OrderModificationPreviewDialog({
                                                                     size="sm"
                                                                     variant="outline"
                                                                     className=""
+                                                                    disabled={locked}
                                                                     onClick={() => {
                                                                         const currentRefundAmount =
                                                                             refundForm.getValues(
@@ -259,6 +482,7 @@ export function OrderModificationPreviewDialog({
                                                                                     currency={
                                                                                         orderSnapshot.currencyCode
                                                                                     }
+                                                                                    disabled={locked}
                                                                                 />
                                                                             )}
                                                                         />
@@ -307,6 +531,7 @@ export function OrderModificationPreviewDialog({
                                                                 {...field}
                                                                 className="bg-background"
                                                                 placeholder={t`Enter refund note`}
+                                                                disabled={locked}
                                                             />
                                                         )}
                                                     />
@@ -317,9 +542,9 @@ export function OrderModificationPreviewDialog({
                                 </>
                             )}
                             <div className="w-full flex justify-end">
-                                <div className="max-w-l mb-2">
+                                <div className="w-full max-w-lg mb-2">
                                     {priceDifference > 0 && (
-                                        <Alert variant="destructive">
+                                        <Alert tone="critical">
                                             <AlertTitle>
                                                 <Trans>Additional payment required</Trans>
                                             </AlertTitle>
@@ -331,7 +556,7 @@ export function OrderModificationPreviewDialog({
                                         </Alert>
                                     )}
                                     {priceDifference === 0 && (
-                                        <Alert variant="default">
+                                        <Alert>
                                             <AlertTitle>
                                                 <Trans>No payment or refund required</Trans>
                                             </AlertTitle>
@@ -349,15 +574,32 @@ export function OrderModificationPreviewDialog({
                 </div>
                 <DialogFooter>
                     <DialogClose
-                        render={<Button type="button" variant="secondary" onClick={() => onResolve()} />}
+                        render={
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => {
+                                    if (!confirmingRef.current) onResolve();
+                                }}
+                                // While the modification is sent, and after it is saved, Cancel keeps the
+                                // focus but ignores clicks and keys, as Confirm does
+                                focusableWhenDisabled={locked}
+                                disabled={locked}
+                            />
+                        }
                     >
                         <Trans>Cancel</Trans>
                     </DialogClose>
                     <Button
+                        ref={confirmButtonRef}
                         type="button"
                         variant="default"
                         onClick={handleConfirm}
-                        disabled={loading || !!error || confirmMutation.isPending || !isRefundComplete}
+                        // While the modification is sent, and after it is saved, Confirm keeps the focus but
+                        // ignores clicks and keys, so the keyboard can confirm again after an error
+                        // result. When it is disabled for another reason, it leaves the tab order as before.
+                        focusableWhenDisabled={locked}
+                        disabled={loading || !!error || !previewOrder || locked || !isRefundComplete}
                     >
                         <Trans>Confirm</Trans>
                     </Button>
@@ -365,4 +607,24 @@ export function OrderModificationPreviewDialog({
             </DialogContent>
         </Dialog>
     );
+}
+
+/**
+ * The preview to show and confirm. When the two previews give different discounts, it is the one
+ * the administrator chose, and none until they choose.
+ */
+function choosePreviewOrder<T>(
+    reapplied: T | null,
+    kept: T | null,
+    needsChoice: boolean,
+    choice: PromotionFreezeChoiceValue | null,
+): T | null {
+    if (!needsChoice) return reapplied;
+    if (choice === 'keep') return kept;
+    if (choice === 'reapply') return reapplied;
+    return null;
+}
+
+function withFreezePromotions(input: ModifyOrderInput, freezePromotions: boolean): ModifyOrderInput {
+    return { ...input, options: { ...input.options, freezePromotions } };
 }

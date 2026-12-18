@@ -1,6 +1,6 @@
 import { log } from '@clack/prompts';
 
-import { CliCommandExit, exitCliCommand } from '../shared/cli-command-exit';
+import { CliCommandExit, exitCliCommand } from '../shared/cli-command-exit.js';
 
 interface TtyLike {
     isTTY?: boolean;
@@ -26,11 +26,6 @@ interface InteractiveTimeoutOptions {
  */
 export async function pauseForPromptDisplay() {
     await new Promise(resolve => setTimeout(resolve, 100));
-}
-
-export function isRunningInTsNode(): boolean {
-    // @ts-ignore
-    return process[Symbol.for('ts-node.register.instance')] != null;
 }
 
 export function isTruthyEnvVar(value: string | undefined): boolean {

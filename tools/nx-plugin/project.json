@@ -17,7 +17,7 @@
         "lint": {
             "executor": "nx:run-commands",
             "options": {
-                "command": "eslint --fix .",
+                "command": "oxlint --fix .",
                 "cwd": "{projectRoot}"
             }
         },

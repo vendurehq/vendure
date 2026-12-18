@@ -119,6 +119,30 @@ export const updateAdministratorDocument = graphql(
     [administratorFragment],
 );
 
+export const setAdministratorEnabledDocument = graphql(`
+    mutation SetAdministratorEnabled($id: ID!, $enabled: Boolean!) {
+        updateAdministrator(input: { id: $id, enabled: $enabled }) {
+            id
+            user {
+                id
+                enabled
+            }
+        }
+    }
+`);
+
+export const getAdministratorEnabledDocument = graphql(`
+    query GetAdministratorEnabled($id: ID!) {
+        administrator(id: $id) {
+            id
+            user {
+                id
+                enabled
+            }
+        }
+    }
+`);
+
 export const updateActiveAdministratorDocument = graphql(
     `
         mutation UpdateActiveAdministrator($input: UpdateActiveAdministratorInput!) {
@@ -757,90 +781,11 @@ export const assignProductToChannelDocument = graphql(
     [productWithVariantsFragment],
 );
 
-export const removeProductFromChannelDocument = graphql(
-    `
-        mutation RemoveProductsFromChannel($input: RemoveProductsFromChannelInput!) {
-            removeProductsFromChannel(input: $input) {
-                ...ProductWithVariants
-            }
-        }
-    `,
-    [productWithVariantsFragment],
-);
-
-export const assignProductVariantToChannelDocument = graphql(
-    `
-        mutation AssignProductVariantsToChannel($input: AssignProductVariantsToChannelInput!) {
-            assignProductVariantsToChannel(input: $input) {
-                ...ProductVariant
-            }
-        }
-    `,
-    [productVariantFragment],
-);
-
-export const removeProductVariantFromChannelDocument = graphql(
-    `
-        mutation RemoveProductVariantsFromChannel($input: RemoveProductVariantsFromChannelInput!) {
-            removeProductVariantsFromChannel(input: $input) {
-                ...ProductVariant
-            }
-        }
-    `,
-    [productVariantFragment],
-);
-
 export const assignFacetsToChannelDocument = graphql(`
     mutation AssignFacetsToChannel($input: AssignFacetsToChannelInput!) {
         assignFacetsToChannel(input: $input) {
             id
             name
-        }
-    }
-`);
-
-export const removeFacetsFromChannelDocument = graphql(`
-    mutation RemoveFacetsFromChannel($input: RemoveFacetsFromChannelInput!) {
-        removeFacetsFromChannel(input: $input) {
-            ... on Facet {
-                id
-                name
-            }
-            ... on FacetInUseError {
-                errorCode
-                message
-                productCount
-                variantCount
-            }
-        }
-    }
-`);
-
-export const assignProductOptionGroupsToChannelDocument = graphql(`
-    mutation AssignProductOptionGroupsToChannel($input: AssignProductOptionGroupsToChannelInput!) {
-        assignProductOptionGroupsToChannel(input: $input) {
-            id
-            code
-            name
-        }
-    }
-`);
-
-export const removeProductOptionGroupsFromChannelDocument = graphql(`
-    mutation RemoveProductOptionGroupsFromChannel($input: RemoveProductOptionGroupsFromChannelInput!) {
-        removeProductOptionGroupsFromChannel(input: $input) {
-            ... on ProductOptionGroup {
-                id
-                code
-                name
-            }
-            ... on ProductOptionGroupInUseError {
-                errorCode
-                message
-                optionGroupCode
-                productCount
-                variantCount
-            }
         }
     }
 `);
@@ -1056,7 +1001,7 @@ export const getOrderFulfillmentsDocument = graphql(`
                 state
                 nextStates
                 method
-                summary {
+                lines {
                     orderLine {
                         id
                     }
@@ -1555,15 +1500,6 @@ export const deleteShippingMethodDocument = graphql(`
 export const assignPromotionsToChannelDocument = graphql(`
     mutation AssignPromotionToChannel($input: AssignPromotionsToChannelInput!) {
         assignPromotionsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
-export const removePromotionsFromChannelDocument = graphql(`
-    mutation RemovePromotionFromChannel($input: RemovePromotionsFromChannelInput!) {
-        removePromotionsFromChannel(input: $input) {
             id
             name
         }
@@ -2165,20 +2101,6 @@ export const getZoneDocument = graphql(
     [zoneFragment],
 );
 
-export const getActiveChannelWithZoneMembersDocument = graphql(`
-    query GetActiveChannelWithZoneMembers {
-        activeChannel {
-            id
-            defaultShippingZone {
-                id
-                members {
-                    name
-                }
-            }
-        }
-    }
-`);
-
 export const createZoneDocument = graphql(
     `
         mutation CreateZone($input: CreateZoneInput!) {
@@ -2410,7 +2332,11 @@ export const assignRolesToUserDocument = graphql(`
             id
             roleAssignments {
                 roleId
-                channelId
+                scope {
+                    kind
+                    storeId
+                    sellerId
+                }
                 role {
                     code
                 }
@@ -2425,8 +2351,28 @@ export const removeRolesFromUserDocument = graphql(`
             id
             roleAssignments {
                 roleId
-                channelId
+                scope {
+                    kind
+                    storeId
+                    sellerId
+                }
                 role {
+                    code
+                }
+            }
+        }
+    }
+`);
+
+export const getOrderLinePriceListsDocument = graphql(`
+    query GetOrderLinePriceLists($id: ID!) {
+        order(id: $id) {
+            id
+            lines {
+                id
+                unitPrice
+                appliedPriceList {
+                    id
                     code
                 }
             }

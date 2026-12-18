@@ -1,0 +1,3 @@
+name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets,product:keywords
+Wool Jumper,,,,material:Cashmere,size,S,JUMPER-S,40,standard,5,false,,material:Merino,
+,,,,,,XL,JUMPER-XL,45,standard,5,false,,,

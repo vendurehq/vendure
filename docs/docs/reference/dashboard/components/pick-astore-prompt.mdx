@@ -1,0 +1,49 @@
+---
+title: "PickAStorePrompt"
+generated: true
+---
+## PickAStorePromptProps
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/pick-a-store-prompt.tsx" sourceLine="21" packageName="@vendure/dashboard" since="4.0.0" />
+
+The props of [PickAStorePrompt](/reference/dashboard/components/pick-astore-prompt#pickastoreprompt).
+
+```ts title="Signature"
+interface PickAStorePromptProps {
+    variant?: 'inline' | 'page';
+    message?: React.ReactNode;
+}
+```
+
+<div className="members-wrapper">
+
+### variant
+
+<MemberInfo kind="property" type={`'inline' | '<a href='/reference/mcp-sdk/page#page'>page</a>'`}   />
+
+
+### message
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+
+
+</div>
+## PickAStorePrompt
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/pick-a-store-prompt.tsx" sourceLine="41" packageName="@vendure/dashboard" since="4.0.0" />
+
+Asks the administrator to pick a Store, where a value only exists per Store: prices, stock and
+whether a variant can be bought, in the global scope. Picking a Store makes it the active scope.
+It lists the Stores which [useScope](/reference/dashboard/hooks/use-scope#usescope) has loaded, with "Load more" for the next page.
+
+```ts title="Signature"
+function PickAStorePrompt(props: Readonly<PickAStorePromptProps>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/components/pick-astore-prompt#pickastorepromptprops'>PickAStorePromptProps</a>>`} />
+

@@ -1,8 +1,8 @@
-import type { EncryptionStrategy } from '../config/system/encryption-strategy';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
 import { ValueTransformer } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
+import type { EncryptionStrategy } from '../config/system/encryption-strategy';
 
 /**
  * Decimal types are returned as strings (e.g. "20.00") by some DBs, e.g. MySQL & Postgres
@@ -14,6 +14,19 @@ export class DecimalTransformer implements ValueTransformer {
 
     from(value: any): any {
         return Number.parseFloat(value);
+    }
+}
+
+/**
+ * Like {@link DecimalTransformer}, for a nullable column: `null` stays `null`.
+ */
+export class NullableDecimalTransformer implements ValueTransformer {
+    to(value: any): any {
+        return value;
+    }
+
+    from(value: any): any {
+        return value == null ? null : Number.parseFloat(value);
     }
 }
 

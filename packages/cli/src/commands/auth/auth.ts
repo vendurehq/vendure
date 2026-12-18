@@ -1,196 +1,118 @@
-import { confirm, isCancel, log } from '@clack/prompts';
+import { CommandContext, ErrorResult, fail } from '@vendure/common/lib/command';
 
-import {
-    AuthStatus,
-    DeviceLoginOptions,
-    LogoutResult,
-    loginWithDevice,
-    logout,
-    readAuthStatus,
-} from '../../auth';
-import { AuthOptions, resolveConsoleApiUrl } from '../../auth/auth-options';
-import { hasLoginForOtherConsole } from '../../auth/auth-session';
-import { StoredOrganization } from '../../auth/auth-store';
-import { isNonInteractiveEnvironment, withInteractiveTimeout } from '../../utilities/utils';
-import { openConsoleBrowser } from '../console/authentication';
+import { DeviceLoginDeniedError, DeviceLoginExpiredError } from '../../auth/auth-errors.js';
+import { AuthOptions, resolveConsoleApiUrl } from '../../auth/auth-options.js';
+import { AuthStatus, RenewalError } from '../../auth/auth-session.js';
+import { StoredOrganization } from '../../auth/auth-store.js';
+import { AuthOrganization } from '../../auth/console-api.js';
+import { NoPendingLoginError } from '../../auth/pending-login.js';
+import { TOKEN_TOO_BIG, TOKEN_TOO_BIG_ADVICE } from '../../auth/workos-client.js';
+import { hostErrors } from '../../command-host/host-errors.js';
 
-export interface AuthCommandReporter {
-    error(message: string): void;
-    info(message: string): void;
-    success(message: string): void;
-    warn(message: string): void;
-}
+import { authErrors } from './auth.errors.js';
+import { LoggedInOutput } from './auth.schema.js';
 
+export const ORGANIZATION_LOGIN_COMMAND = 'vendure auth login --organization <Account identifier or name>';
+
+/** Seams for the `vendure auth` commands. Every field defaults to the real process. */
 export interface AuthCommandDependencies extends AuthOptions {
-    reporter: AuthCommandReporter;
-    /** Resolves `undefined` when the prompt was cancelled. */
-    confirm(message: string): Promise<boolean | undefined>;
-    isNonInteractive(): boolean;
-    openUrl(url: string): Promise<void>;
-    writeStdout(value: string): void;
+    openUrl?: (url: string) => Promise<void>;
 }
 
-function createDefaultDependencies(): AuthCommandDependencies {
-    return {
-        reporter: {
-            error: message => log.error(message),
-            info: message => log.info(message),
-            success: message => log.success(message),
-            warn: message => log.warn(message),
-        },
-        confirm: async message => {
-            const result = await withInteractiveTimeout(() => confirm({ message, initialValue: false }), {
-                examples: ['vendure auth logout', 'vendure auth login'],
-                helpCommands: ['vendure auth --help'],
-            });
-            return isCancel(result) ? undefined : result;
-        },
-        isNonInteractive: () => isNonInteractiveEnvironment(),
-        openUrl: openConsoleBrowser,
-        writeStdout: value => process.stdout.write(value),
-    };
-}
-
-function resolveDependencies(dependencies: Partial<AuthCommandDependencies>): AuthCommandDependencies {
-    return { ...createDefaultDependencies(), ...dependencies };
-}
-
-export async function authLoginCommand(
-    options: { organization?: string } = {},
-    dependencies: Partial<AuthCommandDependencies> = {},
-): Promise<number> {
-    const deps = resolveDependencies(dependencies);
-    const organization = options.organization?.trim() || undefined;
-    if (!hasValidEnvironment(deps)) {
-        return 1;
+/** The organization prompt was cancelled. */
+export class LoginCancelledError extends Error {
+    constructor() {
+        super('Login cancelled.');
+        this.name = 'LoginCancelledError';
     }
-    const existing = readAuthStatus(deps);
-    if (existing.loggedIn && !deps.isNonInteractive()) {
-        const replace = await deps.confirm(
-            `Already logged in as ${existing.user?.email ?? 'an unknown user'}. Sign in again?`,
-        );
-        if (!replace) {
-            deps.reporter.info('Login cancelled.');
-            return 0;
-        }
-    }
+}
 
-    const abortController = new AbortController();
-    const onSignal = () => abortController.abort();
-    process.once('SIGINT', onSignal);
-    process.once('SIGTERM', onSignal);
-    const loginOptions: DeviceLoginOptions = {
-        ...deps,
-        signal: abortController.signal,
-        organization,
-        onDeviceAuthorization: async device => {
-            deps.reporter.info(
-                `Confirm this code in your browser: ${device.userCode}\n` +
-                    `If the browser does not open, visit ${device.verificationUriComplete}`,
-            );
-            try {
-                await deps.openUrl(device.verificationUriComplete);
-            } catch {
-                // The URL is already on screen.
-            }
-            deps.reporter.info('Waiting for approval...');
-        },
-    };
+/** A misconfigured `VENDURE_CONSOLE_API_URL` as a coded error, or `undefined` when it is valid. */
+export function invalidConsoleApi(options: AuthOptions): ErrorResult | undefined {
     try {
-        const status = await loginWithDevice(loginOptions);
-        const scope = status.organization ? ` to ${describeOrganization(status.organization)}` : '';
-        deps.reporter.success(`Logged in as ${describeLogin(status)}${scope}.`);
-        return 0;
+        resolveConsoleApiUrl(options);
+        return undefined;
     } catch (error) {
-        if (abortController.signal.aborted) {
-            deps.reporter.warn('Login interrupted.');
-            return 130;
-        }
-        deps.reporter.error(error instanceof Error ? error.message : 'The login failed.');
-        return 1;
-    } finally {
-        process.removeListener('SIGINT', onSignal);
-        process.removeListener('SIGTERM', onSignal);
+        return fail(authErrors.consoleApiInvalid, { message: errorMessage(error) });
     }
 }
 
-export function authStatusCommand(
-    options: { json?: boolean } = {},
-    dependencies: Partial<AuthCommandDependencies> = {},
-): number {
-    const deps = resolveDependencies(dependencies);
-    if (!hasValidEnvironment(deps)) {
-        return 1;
+/** A failed login as the coded error that says what to do next. */
+export function loginError(error: unknown): ErrorResult {
+    if (error instanceof LoginCancelledError) {
+        return fail(hostErrors.cancelled, {});
     }
-    const status = readAuthStatus(deps);
-    if (options.json) {
-        deps.writeStdout(`${JSON.stringify(status)}\n`);
-        return status.loggedIn ? 0 : 1;
+    if (error instanceof DeviceLoginDeniedError) {
+        return fail(authErrors.loginDenied, {});
     }
-    if (!status.loggedIn) {
-        deps.reporter.warn('Not logged in. Run `vendure auth login` to sign in.');
-        if (hasLoginForOtherConsole(deps)) {
-            deps.reporter.info(
-                `A login for another Vendure Console is stored in ${status.path}. ` +
-                    'Check VENDURE_CONSOLE_API_URL, or sign in again to replace it.',
-            );
+    if (error instanceof DeviceLoginExpiredError) {
+        return fail(authErrors.loginExpired, {});
+    }
+    if (error instanceof NoPendingLoginError) {
+        return fail(authErrors.noPendingLogin, { reason: error.reason });
+    }
+    return fail(authErrors.loginFailed, { message: errorMessage(error, 'The login failed.') });
+}
+
+/**
+ * Chooses the organization after sign-in when the user has more than one. A person is asked,
+ * with the browser's choice first so Enter keeps it. Without one, the browser's choice stands
+ * and a notice says how to pick another.
+ */
+export function organizationChooser(ctx: CommandContext, onKept: () => void) {
+    return async (
+        organizations: AuthOrganization[],
+        current: AuthOrganization | undefined,
+    ): Promise<AuthOrganization | undefined> => {
+        if (!ctx.ask) {
+            onKept();
+            return undefined;
         }
-        return 1;
-    }
-    const lines = [`Logged in as ${describeLogin(status)}`];
-    if (status.organization) {
-        lines.push(`Organization: ${describeOrganization(status.organization)}`);
-    }
-    if (status.accessTokenExpiresAt !== undefined) {
-        lines.push(
-            `Access token expires: ${new Date(status.accessTokenExpiresAt).toISOString()} (renewed automatically)`,
+        const isCurrent = (org: AuthOrganization) =>
+            org.workosOrganizationId === current?.workosOrganizationId;
+        const ordered = [...organizations.filter(isCurrent), ...organizations.filter(org => !isCurrent(org))];
+        const chosen = await ctx.ask.select(
+            'Which Vendure Console account do you want to use?',
+            ordered.map(org => ({
+                value: org.workosOrganizationId,
+                label: `${org.name} (${org.customerAccountId})`,
+            })),
         );
-    }
-    lines.push(
-        `Vendure Console: ${status.consoleApiUrl}`,
-        `WorkOS client: ${status.clientId ?? 'unknown'}`,
-        `Stored in: ${status.path}`,
+        const organization = ordered.find(org => org.workosOrganizationId === chosen);
+        if (!organization) {
+            throw new LoginCancelledError();
+        }
+        return organization;
+    };
+}
+
+/** The notice for a login that kept the browser's organization because nobody could be asked. */
+export function keptBrowserChoiceNotice(status: AuthStatus): string {
+    const used = status.organization ? describeOrganization(status.organization) : 'none of them';
+    return (
+        `You belong to more than one organization, and this login uses ${used}. ` +
+        `To use another, run \`${ORGANIZATION_LOGIN_COMMAND}\`.`
     );
-    deps.reporter.info(lines.join('\n'));
-    return 0;
 }
 
-export async function authLogoutCommand(
-    dependencies: Partial<AuthCommandDependencies> = {},
-): Promise<number> {
-    const deps = resolveDependencies(dependencies);
-    let result: LogoutResult;
-    try {
-        result = await logout(deps);
-    } catch (error) {
-        deps.reporter.error(error instanceof Error ? error.message : 'The logout failed.');
-        return 1;
+export function toLoggedIn(status: AuthStatus): LoggedInOutput {
+    if (!status.loggedIn || !status.user) {
+        throw new Error('The login was not stored.');
     }
-    if (!result.removed) {
-        deps.reporter.info('Not logged in.');
-    } else if (result.sessionEnded) {
-        deps.reporter.success('Logged out. The session was ended and the login removed from this machine.');
-    } else {
-        deps.reporter.success('Logged out. The login was removed from this machine.');
-        deps.reporter.warn(
-            'Vendure Console could not end the session, so a copy of this login keeps working until it expires.',
-        );
-    }
-    return 0;
+    return {
+        loggedIn: true,
+        consoleApiUrl: status.consoleApiUrl,
+        user: status.user,
+        organization: status.organization ?? null,
+    };
 }
 
-/** Reports a misconfigured Console API rather than throwing it. */
-function hasValidEnvironment(deps: AuthCommandDependencies): boolean {
-    try {
-        resolveConsoleApiUrl(deps);
-        return true;
-    } catch (error) {
-        deps.reporter.error(error instanceof Error ? error.message : String(error));
-        return false;
-    }
+export function describeLoggedIn(output: LoggedInOutput): string {
+    const scope = output.organization ? ` to ${describeOrganization(output.organization)}` : '';
+    return `Logged in as ${describeUser(output.user)}${scope}.`;
 }
 
-function describeOrganization(organization: StoredOrganization): string {
+export function describeOrganization(organization: StoredOrganization): string {
     const { name, customerAccountId, workosOrganizationId } = organization;
     if (name && customerAccountId) {
         return `${name} (Account identifier ${customerAccountId})`;
@@ -198,8 +120,40 @@ function describeOrganization(organization: StoredOrganization): string {
     return workosOrganizationId;
 }
 
-function describeLogin(status: AuthStatus): string {
-    const name = [status.user?.firstName, status.user?.lastName].filter(Boolean).join(' ');
-    const email = status.user?.email ?? 'an unknown user';
+export function describeLogin(status: Pick<AuthStatus, 'user'>): string {
+    return describeUser(status.user);
+}
+
+function describeUser(user: AuthStatus['user']): string {
+    const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+    const email = user?.email || 'an unknown user';
     return name ? `${name} <${email}>` : email;
+}
+
+export function describeEmail(status: Pick<AuthStatus, 'user'>): string {
+    return status.user?.email ?? 'an unknown user';
+}
+
+export function describeRefusal(status: AuthStatus, nextStep: string): string {
+    const error = status.renewalError;
+    const advice = error?.code === TOKEN_TOO_BIG ? ` ${TOKEN_TOO_BIG_ADVICE}` : '';
+    return (
+        `The stored login for ${describeEmail(status)} can no longer be renewed` +
+        `${describeAnswer(error)}.${advice} ${nextStep}`
+    );
+}
+
+/** The authentication service's answer, such as ` (invalid_grant, HTTP 400)`, or nothing without one. */
+function describeAnswer(error: RenewalError | undefined): string {
+    const parts = [error?.code, error?.status === undefined ? undefined : `HTTP ${error.status}`].filter(
+        Boolean,
+    );
+    return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+export function errorMessage(error: unknown, fallback?: string): string {
+    if (error instanceof Error) {
+        return error.message;
+    }
+    return fallback ?? String(error);
 }

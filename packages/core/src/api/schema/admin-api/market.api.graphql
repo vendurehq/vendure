@@ -1,0 +1,101 @@
+type Query {
+    """
+    Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
+    Store.
+
+    With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
+    has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+    them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
+    only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
+    pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
+    """
+    markets(
+        "The Store whose Markets are listed. With a sellerId, it narrows the Seller's Markets to that Store."
+        storeId: ID
+        """
+        The Seller whose Markets are listed. In a Seller context it must be the context's own Seller,
+        and the Store header does not narrow its Markets: only the storeId argument does.
+        """
+        sellerId: ID
+        options: MarketListOptions
+    ): MarketList!
+    """
+    The distinct currencies of the current Store's Markets, in ascending code order. In a global
+    context this includes all Stores the administrator covers. A Seller context returns an empty
+    list. Since 4.0.0
+    """
+    marketCurrencyCodes: [CurrencyCode!]!
+    "Since 4.0.0"
+    market(id: ID!): Market
+}
+
+type Mutation {
+    """
+    Create a Market in a Store: the given Store in a global context, and otherwise the context's
+    Store. Since 4.0.0
+    """
+    createMarket(input: CreateMarketInput!): Market!
+    """
+    Update a Market. The code of a Store's default Market can't be changed. Since 4.0.0
+    """
+    updateMarket(input: UpdateMarketInput!): Market!
+    "Delete a Market. A Store's default Market can't be deleted. Since 4.0.0"
+    deleteMarket(id: ID!): DeletionResponse!
+    "Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0"
+    addMarketExclusions(input: MarketExclusionsInput!): Market!
+    "Sell excluded Products and ProductVariants in a Market again. Since 4.0.0"
+    removeMarketExclusions(input: MarketExclusionsInput!): Market!
+}
+
+extend type Market {
+    "The stock locations the Market is narrowed to. Empty means all of the Store's"
+    stockLocations: [StockLocation!]!
+    "The Products which are not sold in the Market, with all their variants"
+    excludedProductIds: [ID!]!
+    "The ProductVariants which are not sold in the Market"
+    excludedVariantIds: [ID!]!
+}
+
+type MarketList implements PaginatedList {
+    items: [Market!]!
+    totalItems: Int!
+}
+
+input MarketListOptions
+
+input CreateMarketInput {
+    "The Store of the Market, in a global context. Defaults to the context's Store"
+    storeId: ID
+    code: String! @nonBlank
+    currencyCode: CurrencyCode!
+    defaultLanguageCode: LanguageCode!
+    availableLanguageCodes: [LanguageCode!]
+    pricesIncludeTax: Boolean!
+    taxCountryCode: String
+    defaultTaxZoneId: ID
+    defaultShippingZoneId: ID
+    countryIds: [ID!]
+    stockLocationIds: [ID!]
+}
+
+input UpdateMarketInput {
+    id: ID!
+    code: String @nonBlank
+    currencyCode: CurrencyCode
+    defaultLanguageCode: LanguageCode
+    availableLanguageCodes: [LanguageCode!]
+    pricesIncludeTax: Boolean
+    "An empty string clears the tax country"
+    taxCountryCode: String
+    defaultTaxZoneId: ID
+    defaultShippingZoneId: ID
+    countryIds: [ID!]
+    stockLocationIds: [ID!]
+}
+
+input MarketExclusionsInput {
+    marketId: ID!
+    "Products of the Store's catalog, with all their variants"
+    productIds: [ID!]
+    productVariantIds: [ID!]
+}

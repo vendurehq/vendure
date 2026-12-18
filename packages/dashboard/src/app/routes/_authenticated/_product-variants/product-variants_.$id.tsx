@@ -1,18 +1,25 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
-import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { DetailPageSkeleton } from '@/vdb/components/layout/route-pending.js';
+import { applyControlProps } from '@/vdb/components/shared/apply-control-props.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confirmation.js';
+import { ProductVariantStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
@@ -26,47 +33,104 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import type { DetailPageSkeletonLayout } from '@/vdb/framework/page/detail-page-skeleton.js';
+import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { VariablesOf } from 'gql.tada';
 import { Settings2, Trash } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Controller } from 'react-hook-form';
+import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
+import { useVariantPricesSettled } from '../_price-lists/hooks/use-variant-price-lists.js';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
+import { usePricesRevision } from './components/use-prices-revision.js';
+import { useVariantPriceEditor } from './components/use-variant-price-editor.js';
+import {
+    VARIANT_PRICES_ANCHOR,
+    VARIANT_STOCK_ANCHOR,
+    VARIANT_STORES_ANCHOR,
+    VariantAvailability,
+} from './components/variant-availability.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
 import { VariantPriceDetail } from './components/variant-price-detail.js';
+import { VariantPriceLists, VariantPriceListsAnchor } from './components/variant-price-lists.js';
 import {
     createProductOptionDocument,
     createProductVariantDocument,
     productOptionSlugForEntityDocument,
     productVariantDetailDocument,
-    productVariantGlobalSettingsDocument,
     stockLocationsQueryDocument,
     updateProductVariantDocument,
 } from './product-variants.graphql.js';
 import { findConflictingVariant } from './utils/combination-validation.js';
 import { getChangedStockLevels, StockLevelInput } from './utils/stock-levels.js';
-import { resolveEffectiveStockSettings } from './utils/stock-settings.js';
+import { getSaleableStock, resolveEffectiveStockSettings } from './utils/stock-settings.js';
+import { savePricesThenVariant } from './utils/variant-price-save.js';
 
 const pageId = 'product-variant-detail';
 
+const pendingSkeleton: DetailPageSkeletonLayout = {
+    pageId,
+    blocks: [
+        { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
+        // The assets are in the main-form card, under the name and SKU.
+        { column: 'main', blockId: 'main-form', media: true, translated: true },
+        {
+            column: 'main',
+            blockId: 'custom-fields',
+            content: 'custom-fields',
+            entityType: 'ProductVariant',
+        },
+        { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
+        { column: 'main', blockId: 'stock', rows: 4, title: true },
+        { column: 'main', blockId: 'variant-stores', content: 'list', rows: 2, title: true },
+        { column: 'main', blockId: 'variant-availability', content: 'list', rows: 2, title: true },
+        { column: 'side', blockId: 'facet-values', content: 'field', title: true },
+    ],
+};
+
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants_/$id')({
-    component: ProductVariantDetailPage,
+    component: ProductVariantDetailRoute,
+    staticData: {
+        // OSS-1725: the trail while the variant loads. The breadcrumb of the loader fills in
+        // the product and the variant.
+        pendingBreadcrumb: {
+            leading: [{ path: '/products', label: <Trans>Products</Trans> }],
+            entityCrumbs: 2,
+        },
+        pendingSkeleton,
+    },
+    // The Store of the page's picker, or of a link from a list of another Store
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: () =>
             addCustomFields(productVariantDetailDocument, {
                 includeNestedFragments: ['ProductVariantPrice'],
             }),
-        breadcrumb(isNew, entity) {
+        breadcrumb(isNew, entity, location) {
             // A new variant has no parent entity yet, so fall back to the variants list.
             if (isNew) {
                 return [
@@ -78,7 +142,11 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
             // entry point (?from=product or the standalone variants list).
             return [
                 { path: '/products', label: <Trans>Products</Trans> },
-                { path: `/products/${entity?.product.id}`, label: entity?.product.name ?? '' },
+                {
+                    path: `/products/${entity?.product.id}`,
+                    label: entity?.product.name ?? '',
+                    search: getLocationStoreSearch(location),
+                },
                 entity?.name,
             ];
         },
@@ -86,27 +154,58 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/**
+ * The variant page runs in the Store of its `store` search param, which its Store picker sets: the
+ * prices, stock, Store listings and availability are that Store's. Without one, the page works in
+ * the Dashboard's scope.
+ */
+function ProductVariantDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <ProductVariantDetailPage />
+        </StoreSearchScope>
+    );
+}
+
 type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['input']['prices']>[number];
 
 function ProductVariantDetailPage() {
+    const { id } = Route.useParams();
+    const { store } = Route.useSearch();
+    // The price editor is in the Price and tax card, and its height depends on the prices.
+    // Keep the skeleton until they load, so the cards below do not move when they arrive.
+    // Once drawn, the page stays: a later reload of the prices shows in the editor.
+    const pricesSettled = useVariantPricesSettled(id === NEW_ENTITY_PATH ? undefined : id);
+    const [drawn, setDrawn] = useState<string>();
+    if (pricesSettled && drawn !== id) {
+        setDrawn(id);
+    }
+    if (!pricesSettled && drawn !== id) {
+        return <DetailPageSkeleton layout={pendingSkeleton} />;
+    }
+    // Another Store is another form: its prices, stock and drafts
+    return <ProductVariantForm key={`${id}:${store ?? ''}`} />;
+}
+
+function ProductVariantForm() {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { activeChannel } = useChannel();
+    const { isGlobal, store, market, isLoading: isScopeLoading } = useScope();
+    const { markets } = useMarketPicker();
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
     // server-side — gate the create-new path so it fails with a clear message, not a toast.
+    const canUpdateVariant = hasPermissions(['UpdateProduct', 'UpdateCatalog']);
     const canCreateOptions = hasPermissions(['CreateProduct', 'CreateCatalog']);
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
+    const storeSearch = useLocalStoreSearch();
 
     const { data: stockLocationsData } = useQuery({
-        queryKey: ['stockLocations'],
-        queryFn: () => api.query(stockLocationsQueryDocument, {}),
-    });
-
-    const { data: globalSettingsData } = useQuery({
-        queryKey: ['productVariantGlobalStockSettings'],
-        queryFn: () => api.query(productVariantGlobalSettingsDocument, {}),
+        queryKey: ['stockLocations', localQueryKey],
+        queryFn: () => scopedApi.query(stockLocationsQueryDocument, {}),
     });
 
     // Free-text value per option group (the source of truth for the option comboboxes).
@@ -120,11 +219,13 @@ function ProductVariantDetailPage() {
     // tell which ones the admin actually edited (see #4803).
     const originalStockLevelsRef = useRef<StockLevelInput[] | undefined>(undefined);
 
-    const { form, submitHandler, entity, isPending, resetForm } = useDetailPage({
+    const pricesSaved = useRef(false);
+    const saving = useRef(false);
+    // Counts the saves of the variant, so the availability card checks it again. Saved prices
+    // count through `pricesRevision`.
+    const [savedRevision, setSavedRevision] = useState(0);
+    const { form, submitHandler, entity, isPending, resetForm, refreshEntity } = useDetailPage({
         pageId,
-        // OSS-567: the ProductVariant update mutation is patch-style, so send only the fields the
-        // user changed and never clobber a concurrent edit to an untouched field.
-        sendOnlyChangedFields: true,
         queryDocument: addCustomFields(productVariantDetailDocument, {
             includeNestedFragments: ['ProductVariantPrice'],
         }),
@@ -140,7 +241,7 @@ function ProductVariantDetailPage() {
                 assetIds: entity.assets.map(asset => asset.id),
                 facetValueIds: entity.facetValues.map(facetValue => facetValue.id),
                 taxCategoryId: entity.taxCategory.id,
-                price: entity.price,
+                price: entity.price ?? undefined,
                 prices: entity.prices,
                 trackInventory: entity.trackInventory,
                 outOfStockThreshold: entity.outOfStockThreshold,
@@ -148,6 +249,7 @@ function ProductVariantDetailPage() {
                 stockLevels: entity.stockLevels.map(stockLevel => ({
                     stockOnHand: stockLevel.stockOnHand,
                     stockLocationId: stockLevel.stockLocation.id,
+                    trackInventory: stockLevel.trackInventory,
                 })),
                 translations: entity.translations.map(translation => ({
                     id: translation.id,
@@ -158,19 +260,25 @@ function ProductVariantDetailPage() {
                 customFields: entity.customFields,
             };
         },
-        transformUpdateInput: input => {
-            // Only send stock levels the admin actually edited — see getChangedStockLevels
-            // and #4803 for why resending unchanged stock is destructive.
-            const changedStockLevels = getChangedStockLevels(
-                input.stockLevels,
-                originalStockLevelsRef.current,
-            );
-            if (changedStockLevels.length === 0) {
-                const { stockLevels: _omittedStockLevels, ...rest } = input;
-                return rest;
-            }
-            return { ...input, stockLevels: changedStockLevels };
-        },
+        transformUpdateInput: dropUnchangedTranslationRows(
+            (): UseFormReturn<any> => form,
+            (input: VariablesOf<typeof updateProductVariantDocument>['input']) => {
+                // The price editor writes to explicit lists. The detail form retains
+                // the scoped values for extensions but must never write them again.
+                const { price: _price, prices: _prices, ...variant } = input;
+                // Only send stock levels the admin actually edited — see getChangedStockLevels
+                // and #4803 for why resending unchanged stock is destructive.
+                const changedStockLevels = getChangedStockLevels(
+                    input.stockLevels,
+                    originalStockLevelsRef.current,
+                );
+                if (changedStockLevels.length === 0) {
+                    const { stockLevels: _omittedStockLevels, ...rest } = variant;
+                    return rest;
+                }
+                return { ...variant, stockLevels: changedStockLevels };
+            },
+        ),
         params: { id: params.id },
         onSuccess: data => {
             toast.success(
@@ -178,51 +286,96 @@ function ProductVariantDetailPage() {
                     ? t`Successfully created product variant`
                     : t`Successfully updated product variant`,
             );
+            pricesSaved.current = false;
+            setSavedRevision(revision => revision + 1);
             resetForm();
             if (creatingNewEntity) {
-                navigate({ to: `../${(data as any)?.[0]?.id}`, from: Route.id });
+                navigate({
+                    to: `../${(data as any)?.[0]?.id}`,
+                    from: Route.id,
+                    // The new variant opens in the Store it was created in
+                    search: storeSearch ?? {},
+                });
             }
         },
         onError: err => {
             toast.error(
-                creatingNewEntity ? t`Failed to create product variant` : t`Failed to update product variant`,
+                creatingNewEntity
+                    ? t`Failed to create product variant`
+                    : pricesSaved.current
+                      ? t`Prices saved. Other variant changes are unsaved.`
+                      : t`Failed to update product variant`,
                 {
-                    description: err instanceof Error ? err.message : 'Unknown error',
+                    description: err instanceof Error ? err.message : t`Unknown error`,
                 },
             );
         },
     });
+    const [showPriceLists, setShowPriceLists] = useState(false);
+    // A variant is owned by its Product. Others may set its per-Store values: prices and stock.
+    const { isReadOnly: baseReadOnly, owner } = useEditableBaseData(entity?.product.owner, [
+        'UpdateCatalog',
+        'UpdateProduct',
+    ]);
+
+    const isReadOnly = baseReadOnly || (!creatingNewEntity && !canUpdateVariant);
 
     useEffect(() => {
         originalStockLevelsRef.current = entity?.stockLevels.map(stockLevel => ({
             stockLocationId: stockLevel.stockLocation.id,
             stockOnHand: stockLevel.stockOnHand,
+            trackInventory: stockLevel.trackInventory,
         }));
     }, [entity]);
 
-    const availableCurrencies = activeChannel?.availableCurrencyCodes ?? [];
-    const [prices, taxCategoryId, stockLevels, trackInventory, useGlobalOutOfStockThreshold] = form.watch([
+    const availableCurrencies = useMemo(() => {
+        const codes = markets.map(m => m.currencyCode);
+        if (market?.currencyCode && !codes.includes(market.currencyCode)) {
+            codes.push(market.currencyCode);
+        }
+        return Array.from(new Set(codes));
+    }, [markets, market?.currencyCode]);
+    const defaultLanguageCode = useDefaultLanguageCode();
+    const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
+    const [
+        prices,
+        taxCategoryId,
+        stockLevels,
+        trackInventory,
+        useGlobalOutOfStockThreshold,
+        outOfStockThreshold,
+    ] = form.watch([
         'prices',
         'taxCategoryId',
         'stockLevels',
         'trackInventory',
         'useGlobalOutOfStockThreshold',
+        'outOfStockThreshold',
     ]);
 
+    const priceEditor = useVariantPriceEditor(
+        creatingNewEntity ? undefined : params.id,
+        entity?.product.owner,
+        {
+            prices: entity?.prices,
+            taxCategoryId,
+        },
+    );
+    const pricesRevision = usePricesRevision(priceEditor.context.entries);
     const optionGroups = entity?.product.optionGroups ?? [];
 
     // Seed the per-group free-text values from the variant's currently assigned options
-    // whenever the entity (re)loads.
-    useEffect(() => {
-        if (!entity) {
-            return;
-        }
+    // whenever the entity (re)loads. This happens during render, not in an effect, so the
+    // first paint shows the options and not empty, invalid inputs.
+    const [seededEntity, setSeededEntity] = useState<typeof entity>(undefined);
+    if (entity && entity !== seededEntity) {
+        setSeededEntity(entity);
         const initial: Record<string, string> = {};
         for (const group of entity.product.optionGroups) {
             initial[group.id] = entity.options.find(o => o.group.id === group.id)?.name ?? '';
         }
         setOptionTextByGroup(initial);
-    }, [entity]);
+    }
 
     // Resolves a group's free text to an existing option, a to-be-created new option, or empty.
     const resolveGroupOption = (
@@ -271,28 +424,33 @@ function ProductVariantDetailPage() {
             : null;
 
     const createProductOptionMutation = useMutation({
-        mutationFn: api.mutate(createProductOptionDocument),
+        mutationFn: scopedApi.mutate(createProductOptionDocument),
     });
 
     const createOption = async (group: (typeof optionGroups)[number], name: string) => {
         try {
             // Generate the option code with the server's canonical, uniqueness-checked
             // normalization instead of an ad-hoc slug that ignores punctuation/accents.
-            const slugResult = await api.query(productOptionSlugForEntityDocument, {
+            const slugResult = await scopedApi.query(productOptionSlugForEntityDocument, {
                 input: { entityName: 'ProductOption', fieldName: 'code', inputValue: name },
             });
             const result = await createProductOptionMutation.mutateAsync({
                 input: {
                     productOptionGroupId: group.id,
                     code: slugResult.slugForEntity,
-                    translations: [{ languageCode: activeChannel?.defaultLanguageCode ?? 'en', name }],
+                    translations: [{ languageCode: defaultLanguageCode, name }],
                 },
             });
             return result?.createProductOption ?? null;
         } catch (err) {
-            toast.error(t`Failed to create option in group "${group.name}"`, {
-                description: err instanceof Error ? err.message : t`Unknown error`,
-            });
+            toast.error(
+                pricesSaved.current
+                    ? t`Prices saved. Failed to create an option in group "${group.name}". Other variant changes are unsaved.`
+                    : t`Failed to create option in group "${group.name}"`,
+                {
+                    description: err instanceof Error ? err.message : t`Unknown error`,
+                },
+            );
             return null;
         }
     };
@@ -338,6 +496,20 @@ function ProductVariantDetailPage() {
         );
     }, [optionTextByGroup, optionsDirty, siblingVariants, entity, t]);
 
+    const { isDirty, isValid } = form.formState;
+    const variantDirty = isDirty || optionsDirty;
+    const canSubmit =
+        (variantDirty || priceEditor.isDirty) &&
+        isValid &&
+        priceEditor.valid &&
+        (!variantDirty || canUpdateVariant) &&
+        !(optionsDirty && anyOptionEmpty) &&
+        !duplicateOptionsError &&
+        !optionCreatePermissionError &&
+        !isPending &&
+        !isSavingOptions &&
+        !priceEditor.saving;
+
     // Single save path shared by the Update button and the form's native submit (Enter),
     // so Enter can never persist a state the Update button would refuse. Resolves each
     // option group to an id (creating any new options) after guarding against empty and
@@ -349,22 +521,18 @@ function ProductVariantDetailPage() {
             submitHandler(event);
             return;
         }
-        if (!entity) {
+        if (!entity || entity.id !== params.id || !canSubmit) {
             return;
         }
-        // Nothing to resolve when no option was edited. Leaving `optionIds` out of the
-        // submission stops an unrelated edit, such as a price change, from reassigning
-        // the variant's options. A failed earlier save can leave other ids in the form, so
-        // restore the held ones.
-        if (!optionsDirty) {
-            form.setValue('optionIds', entity.options.map(option => option.id));
-            submitHandler(event);
+        if (saving.current) {
             return;
         }
-        const resolutions = optionGroups.map(group => ({
-            group,
-            resolution: resolveGroupOption(group, optionTextByGroup[group.id] ?? ''),
-        }));
+        const resolutions = optionsDirty
+            ? optionGroups.map(group => ({
+                  group,
+                  resolution: resolveGroupOption(group, optionTextByGroup[group.id] ?? ''),
+              }))
+            : [];
         // Enforce the same guards as the disabled Update button. Recomputed here (not read
         // from state) so a submit fired before the validation effect settles is still safe.
         if (resolutions.some(r => r.resolution.kind === 'empty')) {
@@ -382,40 +550,116 @@ function ProductVariantDetailPage() {
                 return;
             }
         }
-        setIsSavingOptions(true);
-        try {
-            const finalOptionIds: string[] = [];
-            for (const { group, resolution } of resolutions) {
-                if (resolution.kind === 'existing') {
-                    finalOptionIds.push(resolution.id);
-                } else if (resolution.kind === 'new') {
-                    const created = await createOption(group, resolution.name);
-                    if (!created) {
-                        return;
+        // No option was edited. Submit the held options, so that an unrelated edit, such as
+        // a price change, cannot reassign them. A failed earlier save can leave other ids in
+        // the form.
+        const saveFields = () => {
+            form.setValue(
+                'optionIds',
+                entity.options.map(option => option.id),
+            );
+            return submitHandler(event);
+        };
+        const saveWithOptions = async () => {
+            setIsSavingOptions(true);
+            try {
+                const finalOptionIds: string[] = [];
+                for (const { group, resolution } of resolutions) {
+                    if (resolution.kind === 'existing') {
+                        finalOptionIds.push(resolution.id);
+                    } else if (resolution.kind === 'new') {
+                        const created = await createOption(group, resolution.name);
+                        if (!created) {
+                            return;
+                        }
+                        finalOptionIds.push(created.id);
                     }
-                    finalOptionIds.push(created.id);
                 }
+                form.setValue('optionIds', finalOptionIds, { shouldDirty: true, shouldValidate: true });
+                await submitHandler(event);
+            } finally {
+                setIsSavingOptions(false);
             }
-            form.setValue('optionIds', finalOptionIds, { shouldDirty: true, shouldValidate: true });
-            await submitHandler(event);
+        };
+        saving.current = true;
+        try {
+            await savePricesThenVariant({
+                prices: priceEditor,
+                variantDirty,
+                validate: () => form.trigger(),
+                pricesSaved,
+                onPricesSaved: () => {
+                    toast.success(t`Successfully updated product variant`);
+                    void refreshEntity();
+                },
+                saveVariant: optionsDirty ? saveWithOptions : saveFields,
+            });
         } finally {
-            setIsSavingOptions(false);
+            saving.current = false;
         }
     };
 
     const effectiveStock = resolveEffectiveStockSettings({
         trackInventory: (trackInventory ?? 'INHERIT') as 'INHERIT' | 'TRUE' | 'FALSE',
         useGlobalOutOfStockThreshold: useGlobalOutOfStockThreshold ?? false,
-        outOfStockThreshold: form.getValues('outOfStockThreshold'),
-        globalSettings: globalSettingsData?.globalSettings,
+        outOfStockThreshold,
+        storeTrackInventory: store?.trackInventory,
+        storeOutOfStockThreshold: store?.outOfStockThreshold,
     });
 
+    // Until the scope's Store loads, an inherited value shows as a skeleton in its place,
+    // not as a shorter label that then grows.
+    const withPendingStoreValue = (label: string) =>
+        isScopeLoading ? (
+            <>
+                {label} <Skeleton className="inline-block h-[0.8lh] w-24 align-middle" aria-hidden="true" />
+                <span className="sr-only">{t`Loading…`}</span>
+            </>
+        ) : (
+            label
+        );
+
     const inheritTrackInventoryLabel =
-        effectiveStock.globalTrackInventory === undefined
-            ? t`Inherit from global settings`
-            : effectiveStock.globalTrackInventory
-              ? t`Inherit from global settings (Track)`
-              : t`Inherit from global settings (Do not track)`;
+        effectiveStock.inheritedTrackInventory === undefined
+            ? withPendingStoreValue(t`Inherit from Store`)
+            : effectiveStock.inheritedTrackInventory
+              ? t`Inherit from Store (Track)`
+              : t`Inherit from Store (Do not track)`;
+
+    // A stock level set to "inherit" takes the variant's setting, which may itself come from the
+    // Store.
+    const inheritStockLevelLabel =
+        effectiveStock.effectiveTrackInventory === undefined
+            ? withPendingStoreValue(t`Inherit from variant`)
+            : effectiveStock.effectiveTrackInventory
+              ? t`Inherit from variant (Track)`
+              : t`Inherit from variant (Do not track)`;
+
+    // Until the scope's Store loads, the inherited threshold is unknown: the label shows a
+    // skeleton in its place, as the tracking select does.
+    const storeOutOfStockThreshold = store?.outOfStockThreshold;
+    const storeThresholdLabel =
+        storeOutOfStockThreshold == null
+            ? withPendingStoreValue(t`Store default`)
+            : t`Store default (${storeOutOfStockThreshold})`;
+
+    const pricesIncludeTax = market?.pricesIncludeTax ?? store?.defaultMarket?.pricesIncludeTax;
+    // The variant's prices are the base prices of the scope, one per currency: the Store's base
+    // lists in a Store scope, the global default lists in a global one.
+    const basePriceLabel = isGlobal ? <Trans>Default price</Trans> : <Trans>Base price</Trans>;
+
+    const taxCategoryField = (
+        <FormFieldWrapper
+            control={form.control}
+            name="taxCategoryId"
+            label={<Trans>Tax category</Trans>}
+            render={({ field }) => (
+                <fieldset disabled={isReadOnly} className="contents">
+                    <TaxCategorySelector value={field.value} onChange={field.onChange} />
+                </fieldset>
+            )}
+        />
+    );
 
     // Filter out deleted prices for display
     const activePrices = prices?.filter(p => !p.delete) ?? [];
@@ -425,7 +669,9 @@ function ProductVariantDetailPage() {
     const unusedCurrencies = availableCurrencies.filter(c => !usedCurrencies.includes(c));
 
     // Get used stock location IDs
+    const stockLocations = stockLocationsData?.stockLocations.items ?? [];
     const usedStockLocationIds = stockLevels?.map(sl => sl.stockLocationId) ?? [];
+    const hasUnusedStockLocations = stockLocations.some(sl => !usedStockLocationIds.includes(sl.id));
 
     const handleAddCurrency = (currencyCode: string) => {
         const currentPrices = form.getValues('prices') || [];
@@ -477,6 +723,7 @@ function ProductVariantDetailPage() {
         const newStockLevel = {
             stockLocationId,
             stockOnHand: 0,
+            trackInventory: 'INHERIT' as const,
         };
         form.setValue('stockLevels', [...currentStockLevels, newStockLevel], {
             shouldDirty: true,
@@ -490,43 +737,45 @@ function ProductVariantDetailPage() {
                 {creatingNewEntity ? <Trans>New product variant</Trans> : (entity?.name ?? '')}
             </PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker />
+                </ActionBarItem>
+                <ActionBarItem
+                    itemId="save-button"
+                    requiresPermission={
+                        creatingNewEntity
+                            ? ['UpdateProduct', 'UpdateCatalog']
+                            : ['UpdateProduct', 'UpdateCatalog', 'UpdatePriceList']
+                    }
+                >
                     <div className="flex items-center gap-4">
                         <Controller
                             control={form.control}
                             name="enabled"
                             render={({ field }) => (
-                                <div
-                                    className="flex items-center gap-2"
-                                    title={t`When enabled, this variant is available in the shop`}
-                                    data-testid="variant-enabled-switch"
-                                >
-                                    <label
-                                        htmlFor="variant-enabled-switch-input"
-                                        className="text-sm font-medium"
-                                    >
+                                <div className="flex items-center gap-2" data-testid="variant-enabled-switch">
+                                    <Label htmlFor="variant-enabled-switch-input">
                                         <Trans>Enabled</Trans>
-                                    </label>
-                                    <Switch
-                                        id="variant-enabled-switch-input"
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                    />
+                                    </Label>
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <Switch
+                                                    id="variant-enabled-switch-input"
+                                                    disabled={isReadOnly}
+                                                    checked={field.value ?? false}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            }
+                                        />
+                                        <TooltipContent>
+                                            {t`When enabled, this variant is available in every Store where it is listed`}
+                                        </TooltipContent>
+                                    </Tooltip>
                                 </div>
                             )}
                         />
-                        <Button
-                            type="submit"
-                            disabled={
-                                !(form.formState.isDirty || optionsDirty) ||
-                                !form.formState.isValid ||
-                                (optionsDirty && anyOptionEmpty) ||
-                                !!duplicateOptionsError ||
-                                !!optionCreatePermissionError ||
-                                isPending ||
-                                isSavingOptions
-                            }
-                        >
+                        <Button type="submit" disabled={!canSubmit}>
                             {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                         </Button>
                     </div>
@@ -548,6 +797,7 @@ function ProductVariantDetailPage() {
                                             setGroupText(group, option.name);
                                         }
                                     }}
+                                    disabled={isReadOnly}
                                     invalid={
                                         !(optionTextByGroup[group.id] ?? '').trim() ||
                                         (!canCreateOptions &&
@@ -556,14 +806,13 @@ function ProductVariantDetailPage() {
                                     }
                                 />
                             ))}
-                            {duplicateOptionsError && (
-                                <p className="text-sm text-destructive">{duplicateOptionsError}</p>
-                            )}
+                            {duplicateOptionsError && <FieldError>{duplicateOptionsError}</FieldError>}
                             {optionCreatePermissionError && (
-                                <p className="text-sm text-destructive">{optionCreatePermissionError}</p>
+                                <FieldError>{optionCreatePermissionError}</FieldError>
                             )}
                             <Link
                                 to={`/products/${entity.product.id}/variants`}
+                                search={storeSearch ?? {}}
                                 className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                             >
                                 <Settings2 className="h-3.5 w-3.5" />
@@ -573,103 +822,148 @@ function ProductVariantDetailPage() {
                     </PageBlock>
                 )}
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Variant name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
 
                         <FormFieldWrapper
                             control={form.control}
                             name="sku"
                             label={<Trans>SKU</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                     </DetailFormGrid>
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                        updatePermissions={!isReadOnly}
+                    />
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="ProductVariant" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="ProductVariant"
+                    control={form.control}
+                    baseDataReadOnly={isReadOnly}
+                />
 
                 <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
-                    <DetailFormGrid>
-                        <FormFieldWrapper
-                            control={form.control}
-                            name="taxCategoryId"
-                            label={<Trans>Tax category</Trans>}
-                            render={({ field }) => (
-                                <TaxCategorySelector value={field.value} onChange={field.onChange} />
-                            )}
-                        />
-                    </DetailFormGrid>
-                    {activePrices.map((price, displayIndex) => {
-                        // Find the actual index in the full prices array
-                        const actualIndex = prices?.indexOf(price) ?? displayIndex;
-
-                        const currencyCodeLabel = (
-                            <div className="uppercase text-muted-foreground">{price.currencyCode}</div>
-                        );
-                        const priceLabel = (
-                            <div className="flex gap-1 items-center justify-between">
-                                <Trans>Price</Trans> {activePrices.length > 1 ? currencyCodeLabel : null}
-                            </div>
-                        );
-                        return (
-                            <div key={price.currencyCode} className="space-y-6">
-                                {displayIndex > 0 && <Separator className="my-4" />}
-                                <DetailFormGrid key={price.currencyCode}>
-                                    <div className="flex gap-1 items-end">
-                                        <FormFieldWrapper
+                    <PageAnchor id={VARIANT_PRICES_ANCHOR} />
+                    {creatingNewEntity ? (
+                        <div>
+                            {activePrices.map((price, displayIndex) => {
+                                // Find the actual index in the full prices array
+                                const actualIndex = prices?.indexOf(price) ?? displayIndex;
+                                const priceName = `prices.${actualIndex}.price` as const;
+                                return (
+                                    <div key={price.currencyCode}>
+                                        <DetailFormGrid>
+                                            <FormFieldWrapper
+                                                control={form.control}
+                                                name={priceName}
+                                                label={
+                                                    <>
+                                                        {basePriceLabel}{' '}
+                                                        <span className="uppercase text-muted-foreground">
+                                                            {price.currencyCode}
+                                                        </span>
+                                                    </>
+                                                }
+                                                description={
+                                                    <VariantPriceDetail
+                                                        priceIncludesTax={pricesIncludeTax}
+                                                        price={price.price}
+                                                        currencyCode={
+                                                            price.currencyCode ?? defaultCurrencyCode
+                                                        }
+                                                        taxCategoryId={taxCategoryId}
+                                                    />
+                                                }
+                                                renderFormControl={false}
+                                                render={({ field }) => (
+                                                    <div className="flex items-center gap-1">
+                                                        <div className="min-w-0 flex-1">
+                                                            {/* The id links the input to the label, as FormFieldWrapper does for a bare control. */}
+                                                            {applyControlProps(
+                                                                <MoneyInput
+                                                                    {...field}
+                                                                    currency={price.currencyCode}
+                                                                    suffix={
+                                                                        pricesIncludeTax == null
+                                                                            ? t`Tax basis unknown`
+                                                                            : pricesIncludeTax
+                                                                              ? t`incl. tax`
+                                                                              : t`excl. tax`
+                                                                    }
+                                                                />,
+                                                                { id: `field-${priceName}` },
+                                                            )}
+                                                        </div>
+                                                        {activePrices.length > 1 && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                onClick={() =>
+                                                                    handleRemoveCurrency(actualIndex)
+                                                                }
+                                                                aria-label={t`Remove ${price.currencyCode} price`}
+                                                            >
+                                                                <Trash />
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            />
+                                            {/* The tax category is per variant, so it shows once, beside the first price. */}
+                                            {displayIndex === 0 && taxCategoryField}
+                                        </DetailFormGrid>
+                                        {/* Custom fields for ProductVariantPrice */}
+                                        <CustomFieldsForm
+                                            entityType="ProductVariantPrice"
                                             control={form.control}
-                                            name={`prices.${actualIndex}.price`}
-                                            label={priceLabel}
-                                            render={({ field }) => (
-                                                <MoneyInput {...field} currency={price.currencyCode} />
-                                            )}
+                                            formPathPrefix={`prices.${actualIndex}`}
                                         />
-                                        {activePrices.length > 1 && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => handleRemoveCurrency(actualIndex)}
-                                                className="h-6 w-6 p-0 mb-2 hover:text-destructive hover:bg-destructive-100"
-                                            >
-                                                <Trash className="size-4" />
-                                            </Button>
-                                        )}
                                     </div>
-                                    <VariantPriceDetail
-                                        priceIncludesTax={activeChannel?.pricesIncludeTax ?? false}
-                                        price={price.price}
-                                        currencyCode={
-                                            price.currencyCode ?? activeChannel?.defaultCurrencyCode ?? ''
-                                        }
-                                        taxCategoryId={taxCategoryId}
-                                    />
-                                </DetailFormGrid>
-                                {/* Custom fields for ProductVariantPrice */}
-                                <CustomFieldsForm
-                                    entityType="ProductVariantPrice"
-                                    control={form.control}
-                                    formPathPrefix={`prices.${actualIndex}`}
+                                );
+                            })}
+                            {activePrices.length === 0 && <DetailFormGrid>{taxCategoryField}</DetailFormGrid>}
+                            {unusedCurrencies.length ? (
+                                <AddCurrencyDropdown
+                                    onCurrencySelect={handleAddCurrency}
+                                    unusedCurrencies={unusedCurrencies}
                                 />
-                            </div>
-                        );
-                    })}
-                    {unusedCurrencies.length ? (
-                        <AddCurrencyDropdown
-                            onCurrencySelect={handleAddCurrency}
-                            unusedCurrencies={unusedCurrencies}
-                        />
-                    ) : null}
+                            ) : null}
+                        </div>
+                    ) : (
+                        <div className="grid items-start gap-6 @lg:grid-cols-2">
+                            {!form.formState.isDirty && priceEditor.isDirty && (
+                                <NavigationConfirmation form={priceEditor.form} />
+                            )}
+                            {showPriceLists && <VariantPriceLists editor={priceEditor} />}
+                            {taxCategoryField}
+                        </div>
+                    )}
                 </PageBlock>
+                {entity && (
+                    <VariantPriceListsAnchor
+                        column="main"
+                        blockId="variant-price-lists"
+                        onVisibilityChange={setShowPriceLists}
+                    />
+                )}
                 <PageBlock column="main" blockId="stock" title={<Trans>Stock</Trans>}>
+                    <PageAnchor id={VARIANT_STOCK_ANCHOR} />
                     <DetailFormGrid>
                         <FormFieldWrapper
                             control={form.control}
                             name="trackInventory"
-                            label={<Trans>Stock levels</Trans>}
+                            label={<Trans>Track inventory</Trans>}
                             renderFormControl={false}
                             render={({ field }) => (
                                 <Select
@@ -684,9 +978,10 @@ function ProductVariantDetailPage() {
                                         }
                                     }}
                                     value={field.value}
+                                    disabled={isReadOnly}
                                 >
-                                    <SelectTrigger className="">
-                                        <SelectValue placeholder="Track inventory" />
+                                    <SelectTrigger id="field-trackInventory">
+                                        <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="INHERIT">{inheritTrackInventoryLabel}</SelectItem>
@@ -700,118 +995,308 @@ function ProductVariantDetailPage() {
                                 </Select>
                             )}
                         />
+                        {/* One field for the threshold: the select chooses the Store's value or the
+                            variant's own (useGlobalOutOfStockThreshold), and "Custom" shows the
+                            variant's own value (outOfStockThreshold) beside it. */}
                         <FormFieldWrapper
                             control={form.control}
                             name="useGlobalOutOfStockThreshold"
-                            label={<Trans>Use global out-of-stock threshold</Trans>}
-                            description={
-                                <Trans>
-                                    When enabled, this variant uses the global out-of-stock threshold
-                                    configured in Settings instead of its own value.
-                                </Trans>
-                            }
-                            render={({ field }) => (
-                                <Switch checked={field.value} onCheckedChange={field.onChange} />
-                            )}
-                        />
-                        <FormFieldWrapper
-                            control={form.control}
-                            name="outOfStockThreshold"
                             label={<Trans>Out-of-stock threshold</Trans>}
-                            description={
-                                <Trans>
-                                    Sets the stock level at which this variant is considered to be out of
-                                    stock. Using a negative value enables backorder support.
-                                </Trans>
-                            }
+                            description={<Trans>Negative values allow backorders.</Trans>}
+                            renderFormControl={false}
                             render={({ field }) => (
-                                <Input
-                                    type="number"
-                                    disabled={effectiveStock.thresholdDisabled}
-                                    value={
-                                        effectiveStock.thresholdDisabled
-                                            ? effectiveStock.displayedThreshold
-                                            : field.value
-                                    }
-                                    onChange={e => field.onChange(e.target.valueAsNumber)}
-                                />
+                                <div className="flex gap-2">
+                                    <Select
+                                        items={{
+                                            STORE: storeThresholdLabel,
+                                            CUSTOM: t`Custom`,
+                                        }}
+                                        onValueChange={val => {
+                                            if (val) {
+                                                field.onChange(val === 'STORE');
+                                            }
+                                        }}
+                                        value={field.value ? 'STORE' : 'CUSTOM'}
+                                        disabled={isReadOnly}
+                                    >
+                                        <SelectTrigger
+                                            id="field-useGlobalOutOfStockThreshold"
+                                            className="min-w-0 flex-1"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="STORE">{storeThresholdLabel}</SelectItem>
+                                            <SelectItem value="CUSTOM">
+                                                <Trans>Custom</Trans>
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {!field.value && (
+                                        <div className="w-28 shrink-0">
+                                            <FormFieldWrapper
+                                                control={form.control}
+                                                name="outOfStockThreshold"
+                                                render={({ field: thresholdField }) => (
+                                                    <Input
+                                                        type="number"
+                                                        aria-label={t`Custom out-of-stock threshold`}
+                                                        disabled={isReadOnly}
+                                                        name={thresholdField.name}
+                                                        ref={thresholdField.ref}
+                                                        onBlur={thresholdField.onBlur}
+                                                        value={thresholdField.value ?? ''}
+                                                        onChange={e =>
+                                                            thresholdField.onChange(
+                                                                Number.isNaN(e.target.valueAsNumber)
+                                                                    ? null
+                                                                    : e.target.valueAsNumber,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
                             )}
                         />
                     </DetailFormGrid>
-                    {stockLevels?.map((stockLevel, index) => {
-                        const stockAllocated =
-                            entity?.stockLevels.find(sl => sl.stockLocation.id === stockLevel.stockLocationId)
-                                ?.stockAllocated ?? 0;
-                        const stockLocationName = stockLocationsData?.stockLocations.items?.find(
-                            sl => sl.id === stockLevel.stockLocationId,
-                        )?.name;
-                        const stockLocationNameLabel =
-                            stockLevels.length > 1 ? (
-                                <div className="text-muted-foreground">{stockLocationName}</div>
-                            ) : null;
-                        const stockLabel = (
-                            <>
-                                <Trans>Stock level</Trans>
-                                {stockLocationNameLabel}
-                            </>
-                        );
-                        return (
-                            <DetailFormGrid key={stockLevel.stockLocationId}>
-                                <FormFieldWrapper
-                                    control={form.control}
-                                    name={`stockLevels.${index}.stockOnHand`}
-                                    label={stockLabel}
-                                    render={({ field }) => <NumberInput {...field} value={field.value} />}
+                    {stockLevels?.length || hasUnusedStockLocations ? (
+                        <>
+                            <Separator className="my-6" />
+                            <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
+                                <h3 className="text-style-card-title">
+                                    <Trans>Stock by location</Trans>
+                                </h3>
+                                <AddStockLocationDropdown
+                                    availableStockLocations={stockLocations}
+                                    usedStockLocationIds={usedStockLocationIds}
+                                    onStockLocationSelect={handleAddStockLocation}
                                 />
-                                <div>
-                                    <Field>
-                                        <FieldLabel>
-                                            <Trans>Allocated</Trans>
-                                        </FieldLabel>
-                                        <div className="text-sm pt-1.5">{stockAllocated}</div>
-                                    </Field>
-                                </div>
-                            </DetailFormGrid>
-                        );
-                    })}
-                    <AddStockLocationDropdown
-                        availableStockLocations={stockLocationsData?.stockLocations.items ?? []}
-                        usedStockLocationIds={usedStockLocationIds}
-                        onStockLocationSelect={handleAddStockLocation}
-                    />
+                            </div>
+                            {stockLevels?.length ? (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>
+                                                <Trans>Location</Trans>
+                                            </TableHead>
+                                            <TableHead className="w-28 text-end">
+                                                <Trans>On hand</Trans>
+                                            </TableHead>
+                                            <TableHead className="w-24 text-end">
+                                                <Trans>Allocated</Trans>
+                                            </TableHead>
+                                            <TableHead className="w-24 text-end">
+                                                <Trans>Saleable</Trans>
+                                            </TableHead>
+                                            <TableHead>
+                                                <Trans>Tracking</Trans>
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {stockLevels.map((stockLevel, index) => {
+                                            const savedStockLevel = entity?.stockLevels.find(
+                                                sl => sl.stockLocation.id === stockLevel.stockLocationId,
+                                            );
+                                            const stockAllocated = savedStockLevel?.stockAllocated ?? 0;
+                                            // The saved row carries its location name, so the column does not
+                                            // change width when the stock locations load. A row added on this
+                                            // page is not saved yet and takes the name from that list.
+                                            const stockLocationName =
+                                                savedStockLevel?.stockLocation.name ??
+                                                stockLocations.find(
+                                                    sl => sl.id === stockLevel.stockLocationId,
+                                                )?.name ??
+                                                '';
+                                            const tracked =
+                                                (stockLevel.trackInventory ?? 'INHERIT') === 'INHERIT'
+                                                    ? effectiveStock.effectiveTrackInventory
+                                                    : stockLevel.trackInventory === 'TRUE';
+                                            const saleable = getSaleableStock({
+                                                stockOnHand: stockLevel.stockOnHand,
+                                                stockAllocated,
+                                                threshold: effectiveStock.effectiveThreshold,
+                                                tracked,
+                                            });
+                                            return (
+                                                <TableRow key={stockLevel.stockLocationId}>
+                                                    <TableCell className="font-medium">
+                                                        {stockLocationName}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormFieldWrapper
+                                                            control={form.control}
+                                                            name={`stockLevels.${index}.stockOnHand`}
+                                                            render={({ field }) => (
+                                                                <Input
+                                                                    type="number"
+                                                                    className="text-end tabular-nums"
+                                                                    aria-label={t`On hand at ${stockLocationName}`}
+                                                                    name={field.name}
+                                                                    ref={field.ref}
+                                                                    onBlur={field.onBlur}
+                                                                    value={field.value ?? ''}
+                                                                    onChange={e =>
+                                                                        field.onChange(
+                                                                            Number.isNaN(
+                                                                                e.target.valueAsNumber,
+                                                                            )
+                                                                                ? null
+                                                                                : e.target.valueAsNumber,
+                                                                        )
+                                                                    }
+                                                                />
+                                                            )}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="text-end tabular-nums">
+                                                        {stockAllocated}
+                                                    </TableCell>
+                                                    <TableCell className="text-end tabular-nums">
+                                                        {/* Without a Store in scope, an inherited setting stays unknown: it shows as not known, not as loading. */}
+                                                        {saleable === undefined && isScopeLoading ? (
+                                                            <>
+                                                                <Skeleton
+                                                                    className="ms-auto h-[0.8lh] w-8"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span className="sr-only">{t`Loading…`}</span>
+                                                            </>
+                                                        ) : saleable === undefined ? (
+                                                            <>
+                                                                <span aria-hidden="true">—</span>
+                                                                <span className="sr-only">{t`Unknown`}</span>
+                                                            </>
+                                                        ) : saleable === null ? (
+                                                            <>
+                                                                <span aria-hidden="true">—</span>
+                                                                <span className="sr-only">{t`Not tracked`}</span>
+                                                            </>
+                                                        ) : (
+                                                            saleable
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormFieldWrapper
+                                                            control={form.control}
+                                                            name={`stockLevels.${index}.trackInventory`}
+                                                            renderFormControl={false}
+                                                            render={({ field }) => (
+                                                                // A fixed width, so the columns do not move when the inherited value
+                                                                // loads. The wrapper keeps the Field from stretching the select.
+                                                                <div>
+                                                                    <Select
+                                                                        items={{
+                                                                            INHERIT: inheritStockLevelLabel,
+                                                                            TRUE: t`Track`,
+                                                                            FALSE: t`Do not track`,
+                                                                        }}
+                                                                        onValueChange={val => {
+                                                                            if (val) {
+                                                                                field.onChange(val);
+                                                                            }
+                                                                        }}
+                                                                        value={field.value ?? 'INHERIT'}
+                                                                    >
+                                                                        <SelectTrigger
+                                                                            className="w-56"
+                                                                            aria-label={t`Tracking at ${stockLocationName}`}
+                                                                        >
+                                                                            <SelectValue />
+                                                                        </SelectTrigger>
+                                                                        <SelectContent>
+                                                                            <SelectItem value="INHERIT">
+                                                                                {inheritStockLevelLabel}
+                                                                            </SelectItem>
+                                                                            <SelectItem value="TRUE">
+                                                                                <Trans>Track</Trans>
+                                                                            </SelectItem>
+                                                                            <SelectItem value="FALSE">
+                                                                                <Trans>Do not track</Trans>
+                                                                            </SelectItem>
+                                                                        </SelectContent>
+                                                                    </Select>
+                                                                </div>
+                                                            )}
+                                                        />
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            ) : null}
+                        </>
+                    ) : null}
+                    <DetailFormGrid>
+                        <Field>
+                            <FieldLabel>
+                                <Trans>Reserved</Trans>
+                            </FieldLabel>
+                            <div className="text-sm pt-1.5">{entity?.stockReserved ?? 0}</div>
+                            <FieldDescription>
+                                <Trans>
+                                    Units which carts and other holds reserve until they expire, at no
+                                    particular stock location.
+                                </Trans>
+                            </FieldDescription>
+                        </Field>
+                    </DetailFormGrid>
                 </PageBlock>
+                {entity && (
+                    <PageBlock column="main" blockId="variant-stores" title={<Trans>Stores</Trans>}>
+                        <PageAnchor id={VARIANT_STORES_ANCHOR} />
+                        <ProductVariantStoreListingsBlock
+                            productVariantId={entity.id}
+                            isSellerOwned={entity.product.owner?.kind === 'SELLER'}
+                        />
+                    </PageBlock>
+                )}
 
-                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
+                {entity && (
+                    <PageBlock
+                        column="main"
+                        blockId="variant-availability"
+                        title={<Trans>Availability</Trans>}
+                        description={
+                            <Trans>
+                                Whether a guest can buy this variant in each Market, and what to fix.
+                            </Trans>
+                        }
+                    >
+                        <VariantAvailability
+                            variantId={entity.id}
+                            productId={entity.product.id}
+                            revision={[savedRevision, pricesRevision]}
+                            unsaved={variantDirty || priceEditor.isDirty}
+                            purchasable={entity.purchasable}
+                        />
+                    </PageBlock>
+                )}
+                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
                         render={({ field }) => (
-                            <AssignedFacetValues facetValues={entity?.facetValues ?? []} {...field} />
+                            <AssignedFacetValues
+                                facetValues={entity?.facetValues ?? []}
+                                canUpdate={!isReadOnly}
+                                {...field}
+                            />
                         )}
                     />
                 </PageBlock>
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );
+}
+
+// Where a fix link on the availability card lands. It clears the sticky action bar.
+function PageAnchor({ id }: Readonly<{ id: string }>) {
+    return <div id={id} className="scroll-mt-28" />;
 }

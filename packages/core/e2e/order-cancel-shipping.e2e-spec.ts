@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { failsToSettlePaymentMethod } from './fixtures/test-payment-methods';
 import { canceledOrderFragment } from './graphql/fragments-admin';
@@ -15,9 +15,10 @@ import {
     cancelOrderDocument,
     getCustomerListDocument,
     getOrderDocument,
-    updateChannelDocument,
+    updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, testOrderFragment, updatedOrderFragment } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 // #4348 — cancelOrder with cancelShipping left residual shipping cost when pricesIncludeTax=true
@@ -69,7 +70,7 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
         await server.destroy();
     });
 
-    // Each describe below explicitly sets `channel.pricesIncludeTax` because state leaks
+    // Each describe below explicitly sets the default Market's `pricesIncludeTax` because state leaks
     // across blocks within the same file – mirrors the existing order-taxes.e2e-spec pattern.
     async function createPaymentAuthorizedOrder() {
         await shopClient.asUserWithCredentials(customerEmail, password);
@@ -88,11 +89,9 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
         return order;
     }
 
-    describe('channel.pricesIncludeTax = true (the buggy branch)', () => {
+    describe('market.pricesIncludeTax = true (the buggy branch)', () => {
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', pricesIncludeTax: true },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
         });
 
         it('cancelShipping zeroes both shipping and shippingWithTax', async () => {
@@ -123,11 +122,9 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
         });
     });
 
-    describe('channel.pricesIncludeTax = false (regression protection)', () => {
+    describe('market.pricesIncludeTax = false (regression protection)', () => {
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', pricesIncludeTax: false },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: false });
         });
 
         it('cancelShipping zeroes both shipping and shippingWithTax', async () => {
@@ -152,6 +149,37 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
             expect(cancelledOrder!.shippingWithTax).toBe(0);
             expect(cancelledOrder!.total).toBe(0);
             expect(cancelledOrder!.totalWithTax).toBe(0);
+        });
+    });
+
+    // OSS-1836: a tool that reads the orders priced since a point in time relies on the order's
+    // updatedAt moving whenever a line changes, even when the totals don't.
+    describe('cancelling units of a free line', () => {
+        const updatedAtOf = async (id: string) =>
+            (await adminClient.query(getOrderDocument, { id })).order!.updatedAt;
+        beforeAll(async () => {
+            await adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_2', price: 0 }] });
+        });
+
+        it('moves updatedAt', async () => {
+            await shopClient.asUserWithCredentials(customerEmail, password);
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_2', quantity: 2 });
+            await proceedToArrangingPayment(shopClient, 0);
+            const order = await addPaymentToOrder(shopClient, failsToSettlePaymentMethod);
+            shopOrderGuard.assertSuccess(order);
+            const freeLine = order.lines.find(l => l.productVariant.id === 'T_2')!;
+            const before = await updatedAtOf(order.id);
+            await new Promise(resolve => setTimeout(resolve, 1100));
+
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: { orderId: order.id, lines: [{ orderLineId: freeLine.id, quantity: 1 }] },
+            });
+            canceledOrderGuard.assertSuccess(cancelOrder);
+            expect(cancelOrder.state).toBe('PaymentAuthorized');
+
+            const after = await updatedAtOf(order.id);
+            expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
         });
     });
 });

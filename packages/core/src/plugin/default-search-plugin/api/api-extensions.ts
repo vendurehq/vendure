@@ -1,9 +1,9 @@
-import { DocumentNode } from 'graphql';
 import gql from 'graphql-tag';
 
 export const stockStatusExtension = gql`
     extend type SearchResult {
-        inStock: Boolean!
+        "Whether the default offer has saleable stock in the Market. Null without a Market."
+        inStock: Boolean
     }
 
     extend input SearchInput {

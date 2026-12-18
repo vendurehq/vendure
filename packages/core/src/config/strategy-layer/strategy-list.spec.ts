@@ -9,16 +9,16 @@ import { addStrategyToList, removeStrategyFromList } from './strategy-list';
 import { RemovedStrategyListEntry, sortStrategyList } from './strategy-list-entries';
 
 class FirstStrategy implements ActiveOrderStrategy {
-    readonly name = 'first';
+    readonly name: string = 'first';
     determineActiveOrder() {
         return Promise.resolve(undefined);
     }
 }
 class SecondStrategy extends FirstStrategy {
-    readonly name = 'second';
+    readonly name: string = 'second';
 }
 class ThirdStrategy extends FirstStrategy {
-    readonly name = 'third';
+    readonly name: string = 'third';
 }
 
 const names = (list: ActiveOrderStrategy[]) =>
@@ -80,19 +80,22 @@ describe('sortStrategyList()', () => {
         expect(names(sortStrategyList(list))).toEqual(['third', 'first', 'second']);
     });
 
-    it('applies a removal to an entry that is added later, and keeps the removal record', () => {
+    it('applies a removal to an entry that is added later, and keeps the removal outside the list', () => {
         let list = removeStrategyFromList([new FirstStrategy()], SecondStrategy);
         list = addStrategyToList(list, new SecondStrategy(), { priority: -10 });
         const sorted = sortStrategyList(list);
-        expect(names(sorted)).toEqual(['first']);
+        // The sorted list has no removal record, which code that reads the option would run
+        expect(sorted.map(e => e.name)).toEqual(['first']);
+        // A second run of the configuration functions gives the same list
         expect(names(sortStrategyList(addStrategyToList(sorted, new SecondStrategy())))).toEqual(['first']);
+        expect(removeStrategyFromList(sorted, SecondStrategy)).toBe(sorted);
     });
 });
 
 describe('removeStrategyFromList()', () => {
     it('adds a removal record that is a valid entry and finds no order', async () => {
         const list = removeStrategyFromList(new FirstStrategy(), FirstStrategy);
-        const marker = list[1];
+        const marker: ActiveOrderStrategy<any> = list[1];
         expect(marker).toBeInstanceOf(RemovedStrategyListEntry);
         await expect(marker.determineActiveOrder(RequestContext.empty(), {})).resolves.toBeUndefined();
         expect(marker.createActiveOrder).toBeUndefined();

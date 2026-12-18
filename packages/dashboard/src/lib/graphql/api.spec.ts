@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { parseUploadResponse } from './api.js';
 
 describe('parseUploadResponse', () => {
@@ -21,7 +22,10 @@ describe('parseUploadResponse', () => {
     });
 
     it('returns a SERVER_ERROR failure when the response has a top-level GraphQL error', () => {
-        const xhr = { status: 200, responseText: JSON.stringify({ errors: [{ message: 'Something went wrong' }] }) };
+        const xhr = {
+            status: 200,
+            responseText: JSON.stringify({ errors: [{ message: 'Something went wrong' }] }),
+        };
 
         expect(parseUploadResponse(xhr)).toEqual({
             success: false,

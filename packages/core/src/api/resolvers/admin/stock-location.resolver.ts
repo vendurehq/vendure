@@ -1,10 +1,8 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
-    MutationAssignStockLocationsToChannelArgs,
     MutationCreateStockLocationArgs,
     MutationDeleteStockLocationArgs,
     MutationDeleteStockLocationsArgs,
-    MutationRemoveStockLocationsFromChannelArgs,
     MutationUpdateStockLocationArgs,
     Permission,
     QueryStockLocationArgs,
@@ -57,27 +55,13 @@ export class StockLocationResolver {
     @Mutation()
     @Transaction()
     @Allow(Permission.DeleteStockLocation)
-    deleteStockLocations(@Ctx() ctx: RequestContext, @Args() args: MutationDeleteStockLocationsArgs) {
-        return Promise.all(args.input.map(input => this.stockLocationService.delete(ctx, input)));
-    }
-
-    @Mutation()
-    @Transaction()
-    @Allow(Permission.CreateStockLocation)
-    assignStockLocationsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignStockLocationsToChannelArgs,
-    ) {
-        return this.stockLocationService.assignStockLocationsToChannel(ctx, args.input);
-    }
-
-    @Mutation()
-    @Transaction()
-    @Allow(Permission.DeleteStockLocation)
-    removeStockLocationsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveStockLocationsFromChannelArgs,
-    ) {
-        return this.stockLocationService.removeStockLocationsFromChannel(ctx, args.input);
+    async deleteStockLocations(@Ctx() ctx: RequestContext, @Args() args: MutationDeleteStockLocationsArgs) {
+        // One after another: concurrent writes in one transaction share its database connection, and
+        // on Postgres their savepoints then fail with "savepoint does not exist".
+        const results: Array<Awaited<ReturnType<StockLocationService['delete']>>> = [];
+        for (const input of args.input) {
+            results.push(await this.stockLocationService.delete(ctx, input));
+        }
+        return results;
     }
 }

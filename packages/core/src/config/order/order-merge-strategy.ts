@@ -2,8 +2,8 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 
 /**
  * @description
@@ -41,6 +41,11 @@ export function toMergedOrderLine(line: OrderLine): MergedOrderLine {
  *
  * :::
  *
+ * Vendure gives the strategy only the customer's own lines. The lines that the
+ * {@link OrderPricingStrategy} owns (those with a `pricingKey`, such as a free gift) are left out:
+ * the guest Order's are dropped, the existing Order's are kept, and the next pricing run reconciles
+ * them through `afterPricing`. A strategy that looks up lines itself must not merge into them.
+ *
  * @docsCategory orders
  * @docsPage OrderMergeStrategy
  * @docsWeight 0
@@ -51,5 +56,9 @@ export interface OrderMergeStrategy extends InjectableStrategy {
      * Merges the lines of the guest Order with those of the existing Order which is associated
      * with the active customer.
      */
-    merge(ctx: RequestContext, guestOrder: Order, existingOrder: Order): MergedOrderLine[] | Promise<MergedOrderLine[]>;
+    merge(
+        ctx: RequestContext,
+        guestOrder: Order,
+        existingOrder: Order,
+    ): MergedOrderLine[] | Promise<MergedOrderLine[]>;
 }

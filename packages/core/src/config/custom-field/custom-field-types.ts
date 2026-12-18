@@ -54,6 +54,41 @@ export function isLocalizedCustomFieldType(type: CustomFieldType | undefined): b
     return type === 'localeString' || type === 'localeText';
 }
 
+/**
+ * @description
+ * Where the value of a custom field lives: `'global'` (one value for the entity) or `'store'` (a
+ * separate value per Store). See the `scope` property of the custom field config.
+ *
+ * @docsCategory custom-fields
+ * @since 4.0.0
+ */
+export type CustomFieldScope = 'global' | 'store';
+
+/**
+ * @description
+ * Whether the custom field holds a separate value per Store (`scope: 'store'`).
+ *
+ * @docsCategory custom-fields
+ * @since 4.0.0
+ */
+export function isStoreScopedCustomField(field: { scope?: CustomFieldScope }): boolean {
+    return field.scope === 'store';
+}
+
+/**
+ * @description
+ * Returns the Store-scoped custom fields (`scope: 'store'`) of the given entity.
+ *
+ * @docsCategory custom-fields
+ * @since 4.0.0
+ */
+export function getStoreScopedCustomFields(
+    customFields: CustomFields | undefined,
+    entityName: string,
+): CustomFieldConfig[] {
+    return (customFields?.[entityName as keyof CustomFields] ?? []).filter(isStoreScopedCustomField);
+}
+
 // prettier-ignore
 export type DefaultValueType<T extends CustomFieldType | StructFieldType> =
     T extends 'string' | 'localeString' | 'text' | 'localeText' ? string :
@@ -64,7 +99,7 @@ export type DefaultValueType<T extends CustomFieldType | StructFieldType> =
 
 export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends CustomField> = Omit<
     C,
-    '__typename' | 'list' | 'requiresPermission'
+    '__typename' | 'list' | 'requiresPermission' | 'deprecated' | 'scope'
 > & {
     type: T;
     /**
@@ -88,6 +123,50 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      * @since 3.8.0
      */
     index?: boolean;
+    /**
+     * @description
+     * Where the value of the field lives:
+     *
+     * - `'global'`: one value for the entity, stored on the entity's own table.
+     * - `'store'`: a separate value per {@link Store} ("Store-scoped"). Supported only on entities
+     *   with a Store assignment entity (see `ChannelAssignment`), such as `Product`. Values are
+     *   stored on each Store's assignment row (for example, `ProductStore` for a Product or the
+     *   shop's `Listing` for a ProductVariant). The `customFields` API reads and writes the value
+     *   for the active Store.
+     *
+     * - There is no fallback between Stores: each Store has its own value, which is never read
+     *   from another Store.
+     * - A `defaultValue` is the column default of the assignment row, as for an ordinary custom
+     *   field, so each Store starts with it, except when an assignment copies existing values
+     *   (see below). Without a `defaultValue`, an unset value reads as `null`.
+     * - A global Product, ProductVariant, or Collection belongs to any Store whose `globalCatalog`
+     *   is `ALL` without needing an assignment row. Setting a custom field value in such a Store
+     *   creates an override row. Until then, the field reads as `defaultValue`. That override row
+     *   persists; if the Store later switches `globalCatalog` to `SELECTED`, the entity remains
+     *   listed in that Store.
+     * - When the entity is assigned to another Store with `StoreAssignmentService.assignToStores()`,
+     *   the new Store starts with a copy of an existing assignment's values: from the active Store
+     *   if assigned there, otherwise from any existing Store assignment. Later changes in one Store
+     *   are not copied to other Stores.
+     * - An entity which is not in the active Store reads `null`.
+     * - Removing the entity from a Store deletes its values in that Store.
+     *
+     * In TypeScript code, declare their types on the entity's custom fields interface (e.g.
+     * `CustomProductFields`), like other custom fields. When you load an entity through an entity
+     * service or `TransactionalConnection.getRepository(ctx, ...)`, `entity.customFields` contains
+     * the values for `ctx.store`. Saving the entity through that repository writes changes back to
+     * `ctx.store`. To read another Store's values, relation fields, or the values of an entity
+     * loaded without a RequestContext, use the entity's `getChannelCustomFields(ctx)`.
+     *
+     * A `unique` Store-scoped field is unique within each Store: the same value can be used in
+     * different Stores.
+     *
+     * Not supported with the localized types (`localeString`, `localeText`).
+     *
+     * @since 4.0.0
+     * @default 'global'
+     */
+    scope?: CustomFieldScope;
     /**
      * @description
      * If set to `true`, the value of this field is encrypted at rest using the configured
@@ -225,6 +304,10 @@ export type RelationCustomFieldConfig = TypedCustomFieldConfig<
     /**
      * @description
      * Whether the relation is always loaded together with the owning entity.
+     *
+     * Not allowed on a relation to the entity the field is defined on, such as a Product field
+     * pointing at Product: TypeORM would follow it without end, so config validation rejects it at
+     * startup. A longer cycle of eager relations, such as A → B → A, is not detected.
      */
     eager?: RelationOptions['eager'];
 };
@@ -379,19 +462,23 @@ export type CustomFields = {
     Fulfillment?: CustomFieldConfig[];
     GlobalSettings?: CustomFieldConfig[];
     HistoryEntry?: CustomFieldConfig[];
+    Listing?: CustomFieldConfig[];
+    Market?: CustomFieldConfig[];
     Order?: CustomFieldConfig[];
     OrderLine?: CustomFieldConfig[];
     Payment?: CustomFieldConfig[];
     PaymentMethod?: CustomFieldConfig[];
+    PriceList?: CustomFieldConfig[];
+    PriceListEntry?: CustomFieldConfig[];
     Product?: CustomFieldConfig[];
     ProductOption?: CustomFieldConfig[];
     ProductOptionGroup?: CustomFieldConfig[];
     ProductVariant?: CustomFieldConfig[];
-    ProductVariantPrice?: CustomFieldConfig[];
     Promotion?: CustomFieldConfig[];
     Refund?: CustomFieldConfig[];
     Region?: CustomFieldConfig[];
     Role?: CustomFieldConfig[];
+    SalesChannel?: CustomFieldConfig[];
     Seller?: CustomFieldConfig[];
     Session?: CustomFieldConfig[];
     ShippingLine?: CustomFieldConfig[];
@@ -399,6 +486,7 @@ export type CustomFields = {
     StockLevel?: CustomFieldConfig[];
     StockLocation?: CustomFieldConfig[];
     StockMovement?: CustomFieldConfig[];
+    Store?: CustomFieldConfig[];
     TaxCategory?: CustomFieldConfig[];
     TaxRate?: CustomFieldConfig[];
     User?: CustomFieldConfig[];

@@ -1,0 +1,5 @@
+name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets,product:keywords
+Wool Jumper,wool-jumper,A jumper,,,size:size,S,JUMPER-S,40,standard,5,false,,,warm|wool
+,,,,,,M,JUMPER-M,40,standard,5,false,,,
+Wool Scarf,wool-scarf,A scarf,,,size:size,S,SCARF-S,20,standard,5,false,,,warm
+,,,,,,M,SCARF-M,20,standard,5,false,,,

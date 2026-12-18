@@ -571,8 +571,29 @@ export function addOrderLineCustomFieldsInput(
         ];
     }
 
+    // The Shop API `buyerPrice` query and `BuyerPriceInput` take the same OrderLine input as `addItemToOrder`
+    const buyerPriceField = schemaConfig.query?.getFields().buyerPrice;
+    if (buyerPriceField) {
+        buyerPriceField.args = [
+            ...buyerPriceField.args,
+            {
+                name: 'customFields',
+                type: input,
+                description: null,
+                defaultValue: undefined,
+                extensions: {},
+                astNode: null,
+                deprecationReason: null,
+            },
+        ];
+    }
+
     let extendedSchema = new GraphQLSchema(schemaConfig);
-    for (const inputTypeName of [...ORDER_LINE_ADD_INPUT_TYPES, ...ORDER_LINE_ADJUST_INPUT_TYPES]) {
+    for (const inputTypeName of [
+        ...ORDER_LINE_ADD_INPUT_TYPES,
+        ...ORDER_LINE_ADJUST_INPUT_TYPES,
+        'BuyerPriceInput',
+    ]) {
         if (schema.getType(inputTypeName)) {
             const customFieldTypeDefs = `
                 extend input ${inputTypeName} {

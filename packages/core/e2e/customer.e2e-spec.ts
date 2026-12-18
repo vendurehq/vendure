@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -11,6 +13,7 @@ import { pick } from '@vendure/common/lib/pick';
 import {
     AccountRegistrationEvent,
     AccountVerifiedEvent,
+    Address,
     ConfigService,
     EventBus,
     NativeAuthenticationMethod,
@@ -21,26 +24,23 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
 import { firstValueFrom, timeout } from 'rxjs';
+import { EntitySubscriberInterface } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { requestCustomerPasswordResetDocument } from './graphql/admin-definitions';
-import { customerFragment } from './graphql/fragments-admin';
-import { FragmentOf, ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import { FragmentOf as FragmentOfShop } from './graphql/graphql-shop';
 import {
     addNoteToCustomerDocument,
     createAddressDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerDocument,
     createRoleDocument,
     deleteCustomerAddressDocument,
@@ -70,7 +70,10 @@ import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 type CustomerListItem = ResultOf<typeof getCustomerListDocument>['customers']['items'][number];
-type CustomerFragment = FragmentOf<typeof customerFragment>;
+type CustomerFragment = Exclude<
+    ResultOf<typeof createCustomerDocument>['createCustomer'],
+    { errorCode: unknown }
+>;
 type UpdatedOrderFragment = FragmentOfShop<typeof updatedOrderFragment>;
 type ActiveOrderCustomerFragment = FragmentOfShop<typeof activeOrderCustomerDocument>;
 type CustomerOrdersResult = NonNullable<ResultOf<typeof getCustomerOrdersDocument>['customer']>;
@@ -108,6 +111,9 @@ describe('Customer resolver', () => {
             customerCount: 5,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -274,7 +280,7 @@ describe('Customer resolver', () => {
             });
             const otherAddress = result2.customer!.addresses!.filter(
                 a => a.id !== firstCustomerAddressIds[1],
-            )[0]!;
+            )[0];
             expect(otherAddress.defaultShippingAddress).toBe(false);
             expect(otherAddress.defaultBillingAddress).toBe(false);
 
@@ -295,7 +301,7 @@ describe('Customer resolver', () => {
             });
             const otherAddress2 = result4.customer!.addresses!.filter(
                 a => a.id !== firstCustomerAddressIds[0],
-            )[0]!;
+            )[0];
             expect(otherAddress2.defaultShippingAddress).toBe(false);
             expect(otherAddress2.defaultBillingAddress).toBe(false);
 
@@ -391,6 +397,59 @@ describe('Customer resolver', () => {
             expect(defaultAddress.length).toBe(1);
             expect(otherAddress.length).toBe(1);
         });
+
+        // https://github.com/vendurehq/vendure/issues/5819
+        // Needs READ COMMITTED with a second connection free to commit while the first
+        // create is held; on SQLite the second create would wait on the held write.
+        it.skipIf(process.env.DB !== 'postgres')(
+            'keeps both addresses when two createCustomerAddress calls for one customer overlap',
+            async () => {
+                const { createCustomer } = await adminClient.query(createCustomerDocument, {
+                    input: { emailAddress: 'overlap@test.com', firstName: 'Over', lastName: 'Lap' },
+                });
+                customerErrorGuard.assertSuccess(createCustomer);
+                const dataSource = server.app.get(TransactionalConnection).rawConnection;
+
+                // Holds the "held" create after it has read customer.addresses and inserted
+                // its address, before the rest of createAddress runs.
+                let reached: () => void = () => undefined;
+                const paused = new Promise<void>(resolve => (reached = resolve));
+                let release: () => void = () => undefined;
+                const gate = new Promise<void>(resolve => (release = resolve));
+                const subscriber: EntitySubscriberInterface<Address> = {
+                    listenTo: () => Address,
+                    afterInsert: async event => {
+                        if (event.entity.streetLine1 === 'held') {
+                            reached();
+                            await gate;
+                        }
+                    },
+                };
+                dataSource.subscribers.push(subscriber);
+                try {
+                    const held = adminClient.query(createAddressDocument, {
+                        id: createCustomer.id,
+                        input: { streetLine1: 'held', countryCode: 'GB' },
+                    });
+                    // A pass is only meaningful if the race was actually set up.
+                    expect(
+                        await Promise.race([paused.then(() => 'paused'), held.then(() => 'finished')]),
+                    ).toBe('paused');
+                    await adminClient.query(createAddressDocument, {
+                        id: createCustomer.id,
+                        input: { streetLine1: 'overtaking', countryCode: 'GB' },
+                    });
+                    release();
+                    await held;
+                } finally {
+                    release();
+                    dataSource.subscribers.splice(dataSource.subscribers.indexOf(subscriber), 1);
+                }
+
+                const { customer } = await adminClient.query(getCustomerDocument, { id: createCustomer.id });
+                expect(customer!.addresses!.map(a => a.streetLine1).sort()).toEqual(['held', 'overtaking']);
+            },
+        );
     });
 
     describe('orders', () => {
@@ -429,7 +488,7 @@ describe('Customer resolver', () => {
             // The GraphQL layer encodes IDs via the configured entityIdStrategy
             // (TestingEntityIdStrategy prefixes with "T_"). Service-layer calls
             // expect the raw DB id, so we decode here.
-            const customerId = configService.entityOptions.entityIdStrategy!.decodeId(firstCustomer.id);
+            const customerId = configService.entityOptions.entityIdStrategy.decodeId(firstCustomer.id);
 
             const result = await orderService.findByCustomerId(ctx, customerId, undefined, [
                 'lines',
@@ -930,21 +989,25 @@ describe('Customer resolver', () => {
             subscription.unsubscribe();
         });
 
-        it('is refused for a Customer in another Channel', async () => {
-            // `verifyCustomerAccount` loads the Customer scoped by `ctx.channelId`, so an
-            // administrator on another Channel must not be able to reach it by id.
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'verify-scope-channel',
-                    token: 'verify-scope-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    currencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+        it('is refused for a Customer in another customer pool', async () => {
+            // verifyCustomerAccount loads the Customer from the active pool, so an administrator
+            // on a Store with its own pool must not be able to reach it by id.
+            // A customer pool and a Store of another pool are created in a global context
+            adminClient.setSalesChannelToken(null);
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'verify-scope-pool' },
             });
-            expect('token' in createChannel && createChannel.token).toBe('verify-scope-channel-token');
+            const { token } = await createStore(adminClient, {
+                code: 'verify-scope-channel',
+                customerPoolId: createCustomerPool.id,
+                token: 'verify-scope-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            expect(token).toBe('verify-scope-channel-token');
 
             adminClient.setChannelToken('verify-scope-channel-token');
             try {
@@ -1170,6 +1233,24 @@ describe('Customer resolver', () => {
         );
 
         it(
+            'throws when the Shop API has no NativeAuthenticationStrategy',
+            assertThrowsWithMessage(async () => {
+                const customerId = await createCustomer(
+                    'no-native-strategy-admin-reset@test.com',
+                    'test-password',
+                );
+                const { authOptions } = server.app.get(ConfigService);
+                const shopStrategies = authOptions.shopAuthenticationStrategy;
+                authOptions.shopAuthenticationStrategy = [];
+                try {
+                    await adminClient.query(requestCustomerPasswordResetDocument, { id: customerId });
+                } finally {
+                    authOptions.shopAuthenticationStrategy = shopStrategies;
+                }
+            }, 'The Shop API has no NativeAuthenticationStrategy, so a Customer cannot reset their password'),
+        );
+
+        it(
             'throws for an unknown Customer',
             assertThrowsWithMessage(async () => {
                 await adminClient.query(requestCustomerPasswordResetDocument, { id: 'T_999' });
@@ -1206,3 +1287,11 @@ describe('Customer resolver', () => {
         });
     });
 });
+
+const createCustomerPoolDocument = graphql(`
+    mutation CreateCustomerPoolForVerify($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+        }
+    }
+`);

@@ -5,8 +5,8 @@ import { populate } from '@vendure/core/cli/populate';
 import { clearAllTables, populateCustomers, SimpleGraphQLClient } from '@vendure/testing';
 import { stringify } from 'csv-stringify';
 import fs from 'fs';
-import path from 'path';
 
+import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
 import { initialData } from '../../core/mock-data/data-sources/initial-data';
 
 import {
@@ -16,8 +16,6 @@ import {
     getProductCount,
     getProductCsvFilePath,
 } from './load-test-config';
-
-import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
 
 /* eslint-disable no-console */
 
@@ -47,7 +45,7 @@ if (require.main === module) {
                                     await app.get(JobQueueService).start();
                                     return app;
                                 }),
-                            path.join(__dirname, '../../create/assets/initial-data.json'),
+                            initialData,
                             csvFile,
                         ),
                     )

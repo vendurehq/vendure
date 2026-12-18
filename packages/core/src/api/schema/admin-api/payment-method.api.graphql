@@ -5,21 +5,29 @@ type Query {
     paymentMethodHandlers: [ConfigurableOperationDefinition!]!
 }
 
+extend type PaymentMethod {
+    """
+    The Store which owns the PaymentMethod. Since 4.0.0
+    """
+    owner: Owner
+    """
+    The Markets in which the method is offered. Empty means every Market of its Store. Since 4.0.0
+    """
+    markets: [Market!]!
+}
+
 type Mutation {
     "Create existing PaymentMethod"
     createPaymentMethod(input: CreatePaymentMethodInput!): PaymentMethod!
     "Update an existing PaymentMethod"
     updatePaymentMethod(input: UpdatePaymentMethodInput!): PaymentMethod!
     "Delete a PaymentMethod"
-    deletePaymentMethod(id: ID!, force: Boolean): DeletionResponse!
+    deletePaymentMethod(id: ID!, force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")): DeletionResponse!
     "Delete multiple PaymentMethods"
-    deletePaymentMethods(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
-
-    "Assigns PaymentMethods to the specified Channel"
-    assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
-
-    "Removes PaymentMethods from the specified Channel"
-    removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
+    deletePaymentMethods(
+        ids: [ID!]!
+        force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")
+    ): [DeletionResponse!]!
 }
 
 type PaymentMethodList implements PaginatedList {
@@ -33,33 +41,27 @@ input PaymentMethodListOptions
 input PaymentMethodTranslationInput {
     id: ID
     languageCode: LanguageCode!
-    name: String
+    name: String @nonBlank
     description: String
 }
 
 input CreatePaymentMethodInput {
-    code: String!
+    code: String! @nonBlank
     enabled: Boolean!
     checker: ConfigurableOperationInput
     handler: ConfigurableOperationInput!
     translations: [PaymentMethodTranslationInput!]!
+    "The Markets of the active Store to restrict the method to. Empty means all of them. Since 4.0.0"
+    marketIds: [ID!]
 }
 
 input UpdatePaymentMethodInput {
     id: ID!
-    code: String
+    code: String @nonBlank
     enabled: Boolean
     checker: ConfigurableOperationInput
     handler: ConfigurableOperationInput
     translations: [PaymentMethodTranslationInput!]
-}
-
-input AssignPaymentMethodsToChannelInput {
-    paymentMethodIds: [ID!]!
-    channelId: ID!
-}
-
-input RemovePaymentMethodsFromChannelInput {
-    paymentMethodIds: [ID!]!
-    channelId: ID!
+    "The Markets of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0"
+    marketIds: [ID!]
 }

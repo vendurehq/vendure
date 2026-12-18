@@ -4,6 +4,7 @@ import { NEVER } from 'rxjs';
 import { UpsertType } from 'typeorm/driver/types/UpsertType';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { EntityNotFoundError } from '../../common/error/errors';
 import { Collection } from '../../entity/collection/collection.entity';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
 
@@ -56,13 +57,15 @@ describe('CollectionService apply-collection-filters job', () => {
     /** One entry per QueryBuilder created inside the write transaction. */
     let writeQueryBuilders: RecordedCall[][];
     let process: (job: any) => Promise<any>;
+    let createContext: ReturnType<typeof vi.fn>;
+    let forStore: ReturnType<typeof vi.fn>;
 
     function mockJob(data: Partial<ApplyCollectionFiltersJobData> = {}) {
         return {
             state: JobState.RUNNING,
             setProgress: vi.fn(),
             data: {
-                ctx: { channelToken: 'test-channel', languageCode: 'en' },
+                ctx: { languageCode: 'en' },
                 collectionIds: collections.map(c => c.id),
                 ...data,
             },
@@ -99,6 +102,7 @@ describe('CollectionService apply-collection-filters job', () => {
                 const collection = collections.find(c => c.id === id);
                 return collection ? Promise.resolve(collection) : Promise.reject(new Error('not found'));
             },
+            withRawTransaction: (work: any) => mockConnection.rawConnection.transaction(work),
             rawConnection: {
                 driver: {
                     get supportedUpsertTypes() {
@@ -121,9 +125,17 @@ describe('CollectionService apply-collection-filters job', () => {
             }),
         } as any;
 
+        // Each context records the options it was created with
+        createContext = vi.fn((config: any) => Promise.resolve({ createdWith: config }));
+        // Store 8 does not exist, so its context cannot be created
+        forStore = vi.fn((ctx: any, storeId: ID) =>
+            storeId === 8
+                ? Promise.reject(new EntityNotFoundError('Store', storeId))
+                : Promise.resolve({ createdWith: { storeId } }),
+        );
+
         const service = new CollectionService(
             mockConnection,
-            {} as any,
             {} as any,
             {} as any,
             {} as any,
@@ -135,7 +147,11 @@ describe('CollectionService apply-collection-filters job', () => {
             {} as any,
             { translate: (collection: Collection) => collection } as any,
             {} as any,
-            { create: () => Promise.resolve({}) } as any,
+            { create: createContext, forStore } as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
             {} as any,
         );
         await service.onModuleInit();
@@ -243,6 +259,39 @@ describe('CollectionService apply-collection-filters job', () => {
             expect(methods).not.toContain('orIgnore');
             expect(methods).not.toContain('orUpdate');
             expect(methods).toContain('execute');
+        });
+    });
+
+    describe('the context of each Collection', () => {
+        function eventContexts() {
+            return publish.mock.calls.map(([event]) => (event as CollectionModificationEvent).ctx as any);
+        }
+
+        it('applies each Collection in a context of its owner, created once per owner', async () => {
+            collections = [
+                new Collection({ id: 42, inheritFilters: false, filters: [] }),
+                new Collection({ id: 43, inheritFilters: false, filters: [], ownerStoreId: 7 }),
+                new Collection({ id: 44, inheritFilters: false, filters: [], ownerStoreId: 7 }),
+            ];
+
+            await process(mockJob());
+
+            expect(eventContexts().map(ctx => ctx.createdWith.storeId)).toEqual([undefined, 7, 7]);
+            // One global context, and one for the Store
+            expect(createContext.mock.calls.map(([config]) => config.isGlobal)).toEqual([true]);
+            expect(forStore.mock.calls.map(([, storeId]) => storeId)).toEqual([7]);
+        });
+
+        it("records a Collection whose owner's context cannot be created as failed, and goes on", async () => {
+            collections = [
+                new Collection({ id: 42, inheritFilters: false, filters: [], ownerStoreId: 8 }),
+                new Collection({ id: 43, inheritFilters: false, filters: [] }),
+            ];
+
+            await expect(process(mockJob())).rejects.toThrow(
+                /Could not apply the filters of 1 of 2 Collections \(ids: 42 \(GraphQLError: error\.entity-with-id-not-found\)\)/,
+            );
+            expect(eventContexts().map(ctx => ctx.createdWith.isGlobal)).toEqual([true]);
         });
     });
 });

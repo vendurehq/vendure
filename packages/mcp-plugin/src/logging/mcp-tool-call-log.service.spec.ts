@@ -1,3 +1,4 @@
+import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
 import { Logger } from '@vendure/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +40,7 @@ function build(options: McpPluginOptions, failures: LoggingFailures = {}) {
         connection as any,
         eventBus as any,
         resolveMcpPluginOptions(options),
+        { hasSecretArg: (code: string, name: string) => code === 'card-handler' && name === 'apiKey' } as any,
     );
     return { service, savedLogs, publishedEvents, save, publish };
 }
@@ -61,7 +63,7 @@ describe('McpToolCallLogService tool-call logging', () => {
     it('does not store input/output under the default metadata capture', async () => {
         const { service, savedLogs } = build({});
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input: { email: 'a@b.com', note: 'hi' },
             output: { customer: { emailAddress: 'a@b.com' } },
@@ -77,7 +79,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const input = { email: 'a@b.com', nested: { password: 'p' } };
         const output = { token: 'shown' };
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input,
             output,
@@ -88,6 +90,38 @@ describe('McpToolCallLogService tool-call logging', () => {
         expect(savedLogs[0].output).toEqual(output);
     });
 
+    it('never stores a secret config arg in plain text, even before the operator redact function runs', async () => {
+        const redact = vi.fn((call: { input: unknown; output: unknown }) => call);
+        const { service, savedLogs } = build({ logging: { capture: 'full', redact } });
+        const input = {
+            id: '1',
+            input: { handler: { code: 'card-handler', args: { apiKey: 'sk_live_secret', mode: 'live' } } },
+        };
+        await service.logToolCall({
+            executionContext: { ctx: { apiType: 'admin', store: { id: 1 } } } as any,
+            tool: toolStub('update_payment_method'),
+            input,
+            output: {
+                handler: { code: 'card-handler', arguments: [{ name: 'apiKey', value: 'sk_live_secret' }] },
+            },
+            durationMs: 1,
+            status: 'success',
+        });
+        expect(JSON.stringify(savedLogs[0])).not.toContain('sk_live_secret');
+        expect(JSON.stringify(redact.mock.calls[0][0])).not.toContain('sk_live_secret');
+        expect(savedLogs[0].input).toEqual({
+            id: '1',
+            input: {
+                handler: {
+                    code: 'card-handler',
+                    args: { apiKey: REDACTED_SECRET_PLACEHOLDER, mode: 'live' },
+                },
+            },
+        });
+        // The tool ran with the real value, so the input it was given is left unchanged.
+        expect(input.input.handler.args.apiKey).toBe('sk_live_secret');
+    });
+
     it("applies the operator redact function when capture is 'full', persisting exactly what it returns", async () => {
         const seen: unknown[] = [];
         const redact = vi.fn((entry: { toolName: string; input: unknown; output: unknown }) => {
@@ -96,7 +130,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         });
         const { service, savedLogs } = build({ logging: { capture: 'full', redact } });
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('my_tool'),
             input: { email: 'a@b.com' },
             output: { secret: 1 },
@@ -120,7 +154,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const { service, savedLogs, publishedEvents, save } = build({ logging: { capture: 'full', redact } });
         await expect(
             service.logToolCall({
-                executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+                executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
                 tool: toolStub('my_tool'),
                 input: { email: 'a@b.com' },
                 output: { secret: 1 },
@@ -147,7 +181,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const bigInput = { blob: 'x'.repeat(200) };
         const smallOutput = { ok: true };
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input: bigInput,
             output: smallOutput,
@@ -166,7 +200,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const redact = vi.fn(() => ({ input: { blob: 'x'.repeat(200) }, output: null }));
         const { service, savedLogs } = build({ logging: { capture: 'full', redact, maxBodyBytes: 50 } });
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input: { email: 'a@b.com' },
             output: { secret: 1 },
@@ -180,9 +214,9 @@ describe('McpToolCallLogService tool-call logging', () => {
 
     it('publishes a McpToolCallEvent carrying the persisted row, for success and error', async () => {
         const { service, savedLogs, publishedEvents } = build({});
-        const ctx = { apiType: 'shop', channelId: 1 } as any;
+        const ctx = { apiType: 'shop', store: { id: 1 } } as any;
         await service.logToolCall({
-            executionContext: { ctx } as any,
+            executionContext: { ctx },
             tool: toolStub('t'),
             input: { email: 'a@b.com' },
             output: {},
@@ -190,7 +224,7 @@ describe('McpToolCallLogService tool-call logging', () => {
             status: 'success',
         });
         await service.logToolCall({
-            executionContext: { ctx } as any,
+            executionContext: { ctx },
             tool: toolStub('t'),
             input: {},
             output: { message: 'boom' },
@@ -255,7 +289,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const { service, publishedEvents } = build({}, { saveThrows: true });
         await expect(
             service.logToolCall({
-                executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+                executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
                 tool: toolStub('t'),
                 input: {},
                 output: {},
@@ -272,7 +306,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const { service, savedLogs } = build({}, { publishThrows: true });
         await expect(
             service.logToolCall({
-                executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+                executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
                 tool: toolStub('t'),
                 input: {},
                 output: {},

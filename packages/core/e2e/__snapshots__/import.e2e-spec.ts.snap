@@ -436,7 +436,7 @@ exports[`Import resolver > imports products with multiple languages 1`] = `
       "id": "T_12",
       "name": "奇妙的纸张拉伸器 半英制",
       "price": 4530,
-      "sku": "PPS12",
+      "sku": "FPS12",
       "stockMovements": {
         "items": [
           {
@@ -462,7 +462,7 @@ exports[`Import resolver > imports products with multiple languages 1`] = `
       "id": "T_13",
       "name": "奇妙的纸张拉伸器 四分之一英制",
       "price": 3250,
-      "sku": "PPS14",
+      "sku": "FPS14",
       "stockMovements": {
         "items": [
           {
@@ -488,7 +488,7 @@ exports[`Import resolver > imports products with multiple languages 1`] = `
       "id": "T_14",
       "name": "奇妙的纸张拉伸器 全英制",
       "price": 5950,
-      "sku": "PPSF",
+      "sku": "FPSF",
       "stockMovements": {
         "items": [
           {

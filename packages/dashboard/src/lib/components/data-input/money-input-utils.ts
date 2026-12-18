@@ -12,3 +12,14 @@ export function formatMoneyInputValue(minorUnits: number, precision: number): st
 export function getMoneyInputStep(precision: number): number {
     return 1 / Math.pow(10, precision);
 }
+
+/**
+ * Formats like {@link formatMoneyInputValue}, but no amount (`undefined` or `null`) formats as an
+ * empty string instead of `NaN`.
+ */
+export function formatOptionalMoneyInputValue(
+    minorUnits: number | null | undefined,
+    precision: number,
+): string {
+    return minorUnits == null ? '' : formatMoneyInputValue(minorUnits, precision);
+}

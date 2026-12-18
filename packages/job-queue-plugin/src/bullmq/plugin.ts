@@ -191,8 +191,6 @@ import { BullMQPluginOptions } from './types';
     configuration: config => {
         config.jobQueueOptions.jobQueueStrategy = new BullMQJobQueueStrategy();
         config.jobQueueOptions.jobBufferStorageStrategy = new RedisJobBufferStorageStrategy();
-        // RedisHealthCheckStrategy is deprecated and will be removed in v4.0.0
-        // config.systemOptions.healthChecks.push(new RedisHealthCheckStrategy());
         config.schedulerOptions.tasks.push(cleanIndexedSetsTask);
         return config;
     },
@@ -201,7 +199,8 @@ import { BullMQPluginOptions } from './types';
         RedisHealthIndicator,
         JobListIndexService,
     ],
-    compatibility: '^3.0.0',
+    // TODO(v4.0.0): '^4.0.0' once the workspace version is 4.x.
+    compatibility: '>=3.8.0 <5.0.0-0',
 })
 export class BullMQJobQueuePlugin {
     static options: BullMQPluginOptions;

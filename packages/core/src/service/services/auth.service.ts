@@ -26,6 +26,7 @@ import { AttemptedLoginEvent } from '../../event-bus/events/attempted-login-even
 import { LoginEvent } from '../../event-bus/events/login-event';
 import { LogoutEvent } from '../../event-bus/events/logout-event';
 
+import { CustomerImpersonationService } from './customer-impersonation.service';
 import { SessionService } from './session.service';
 
 /**
@@ -42,6 +43,7 @@ export class AuthService {
         private configService: ConfigService,
         private sessionService: SessionService,
         private eventBus: EventBus,
+        private customerImpersonationService: CustomerImpersonationService,
     ) {}
 
     /**
@@ -81,7 +83,8 @@ export class AuthService {
 
     /**
      * @description
-     * Creates a new {@link AuthenticatedSession} for the given User.
+     * Creates a new {@link AuthenticatedSession} for the given User. A disabled User gets an
+     * `InvalidCredentialsError` and no session.
      *
      * The `apiType` argument is passed through to `SessionService.createNewAuthenticatedSession()`,
      * whose docs describe when to pass it.
@@ -91,7 +94,22 @@ export class AuthService {
         user: User,
         authenticationStrategyName: string,
         apiType?: ApiType,
-    ): Promise<AuthenticatedSession | NotVerifiedError> {
+    ): Promise<AuthenticatedSession | InvalidCredentialsError | NotVerifiedError> {
+        if (user.enabled == null) {
+            // Built-in strategies pass the full User row. A plugin may pass a User loaded with a
+            // partial select, which lacks the column, and the check must not be skipped for it. A
+            // User whose row cannot be found gets no session.
+            const stored = await this.connection
+                .getRepository(ctx, User)
+                .findOne({ where: { id: user.id }, select: { id: true, enabled: true } });
+            user.enabled = stored?.enabled ?? false;
+        }
+        // A disabled User gets the same result as a wrong password rather than an ErrorResult of its
+        // own, so that a correct guess of a disabled account's password cannot be told apart from a
+        // wrong one.
+        if (!user.enabled) {
+            return new InvalidCredentialsError({ authenticationError: '' });
+        }
         if (!user.authenticationMethods) {
             // The verification backstop below depends on the auth methods being loaded. If a caller
             // (e.g. a plugin) passes a User without them, load them here rather than let the security
@@ -184,6 +202,9 @@ export class AuthService {
     /**
      * @description
      * Deletes all sessions for the user associated with the given session token.
+     *
+     * For an impersonation session, deletes only that session: the Customer's own sessions stay
+     * logged in.
      */
     async destroyAuthenticatedSession(ctx: RequestContext, sessionToken: string): Promise<void> {
         const session = await this.connection.getRepository(ctx, AuthenticatedSession).findOne({
@@ -191,6 +212,9 @@ export class AuthService {
             relations: { user: { authenticationMethods: true } },
         });
 
+        if (session?.impersonatingAdministratorId != null) {
+            return this.customerImpersonationService.endSessionOnLogout(ctx, session.id);
+        }
         if (session) {
             const authenticationStrategy = this.getAuthenticationStrategy(
                 ctx.apiType,

@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { DefaultStockLocationStrategy } from '../../config/catalog/default-stock-location-strategy';
+import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
+import { VariantComponent } from '../../config/catalog/variant-component-strategy';
 import { Logger } from '../../config/logger/vendure-logger';
-import { Channel } from '../../entity/channel/channel.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 
 import { StockLevelService } from './stock-level.service';
 
@@ -24,8 +26,13 @@ import { StockLevelService } from './stock-level.service';
  *
  * See GHSA-8ghm-q833-cmgp.
  */
+// Every StockLocation serves the request.
+const stockLocationServiceMock: any = {
+    getUsableStockLocationIds: () => Promise.resolve(Array.from({ length: 200 }, (_, id) => id)),
+};
+
 describe('StockLevelService locking and atomic updates', () => {
-    const ctx = {} as RequestContext;
+    let ctx: RequestContext;
 
     let capturedIncrements: Array<{ conditions: any; property: string; value: number }>;
     let capturedSaves: any[];
@@ -35,12 +42,25 @@ describe('StockLevelService locking and atomic updates', () => {
     let capturedUpdates: Array<{ criteria: any; partial: any }>;
     let updateAffected: number;
     let variants: ProductVariant[];
-    let globalTrackInventory: boolean;
+    /** The StockLevels which `getTrackedVariantIds` reads to find per-location overrides. */
+    let trackingStockLevels: StockLevel[];
+    let storeTrackInventory: boolean;
+
+    /** Tracking defaults to the Store of the RequestContext, so it is built per test. */
+    function contextWithStoreTracking(trackInventory: boolean): RequestContext {
+        return {
+            store: new Store({ id: 1, trackInventory, outOfStockThreshold: 0 }),
+        } as RequestContext;
+    }
 
     function createRepository() {
         return {
             findOne: vi.fn(() => Promise.resolve(findOneResult)),
-            find: vi.fn(() => Promise.resolve(findResult)),
+            // `getTrackedVariantIds` reads the StockLevels with `loadEagerRelations: false`, the
+            // unlocked fallback without it, so the fallback tests keep returning `findResult`.
+            find: vi.fn((options?: any) =>
+                Promise.resolve(options?.loadEagerRelations === false ? trackingStockLevels : findResult),
+            ),
             save: vi.fn((entity: any) => {
                 capturedSaves.push(entity);
                 return Promise.resolve(entity);
@@ -65,17 +85,17 @@ describe('StockLevelService locking and atomic updates', () => {
             ),
         };
         const configService: any = {
-            catalogOptions: { stockLocationStrategy: new DefaultStockLocationStrategy() },
-        };
-        const globalSettingsService: any = {
-            getSettings: () => Promise.resolve({ trackInventory: globalTrackInventory }),
+            catalogOptions: {
+                stockLocationStrategy: new DefaultStockLocationStrategy(),
+                variantComponentStrategy: new DefaultVariantComponentStrategy(),
+            },
         };
         return new StockLevelService(
             connection,
-            {} as any,
+            stockLocationServiceMock,
             configService,
             new RequestContextCacheService(),
-            globalSettingsService,
+            {} as any,
         );
     }
 
@@ -85,7 +105,9 @@ describe('StockLevelService locking and atomic updates', () => {
         capturedUpdates = [];
         updateAffected = 0;
         variants = [];
-        globalTrackInventory = true;
+        trackingStockLevels = [];
+        storeTrackInventory = true;
+        ctx = contextWithStoreTracking(storeTrackInventory);
         findResult = [];
         findOneResult = new StockLevel({ id: 42, stockOnHand: 10, stockAllocated: 3 });
         selectQueryBuilder = {
@@ -178,26 +200,34 @@ describe('StockLevelService locking and atomic updates', () => {
 
     describe('getAvailableStock', () => {
         it('does not lock by default', async () => {
-            findResult = [new StockLevel({ id: 1, productVariantId: 1, stockOnHand: 10, stockAllocated: 2 })];
+            findResult = [
+                new StockLevel({
+                    id: 1,
+                    stockLocationId: 1,
+                    productVariantId: 1,
+                    stockOnHand: 10,
+                    stockAllocated: 2,
+                }),
+            ];
 
             const result = await createService().getAvailableStock(ctx, 1);
 
             expect(selectQueryBuilder.setLock).not.toHaveBeenCalled();
-            expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2 });
+            expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2, hasUntrackedStock: false });
         });
 
         it('takes a write lock in a fixed row order when asked to', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 10, stockAllocated: 2 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 10, stockAllocated: 2 })];
 
             const result = await createService().getAvailableStock(ctx, 1, { lockStockLevels: true });
 
             expect(selectQueryBuilder.setLock).toHaveBeenCalledWith('pessimistic_write');
             expect(selectQueryBuilder.orderBy).toHaveBeenCalledWith('stockLevel.id', 'ASC');
-            expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2 });
+            expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2, hasUntrackedStock: false });
         });
 
         it('warns and falls back to an unlocked read on drivers without row locks', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 4, stockAllocated: 1 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 4, stockAllocated: 1 })];
             selectQueryBuilder.getMany = vi.fn(() =>
                 Promise.reject(new LockNotSupportedOnGivenDriverError()),
             );
@@ -205,7 +235,7 @@ describe('StockLevelService locking and atomic updates', () => {
             try {
                 const result = await createService().getAvailableStock(ctx, 1, { lockStockLevels: true });
 
-                expect(result).toEqual({ stockOnHand: 4, stockAllocated: 1 });
+                expect(result).toEqual({ stockOnHand: 4, stockAllocated: 1, hasUntrackedStock: false });
                 expect(warnSpy).toHaveBeenCalledTimes(1);
                 expect(warnSpy.mock.calls[0][0]).toContain('does not support row locking');
             } finally {
@@ -214,7 +244,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('warns about missing row lock support only once', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 4, stockAllocated: 1 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 4, stockAllocated: 1 })];
             selectQueryBuilder.getMany = vi.fn(() =>
                 Promise.reject(new LockNotSupportedOnGivenDriverError()),
             );
@@ -231,7 +261,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('warns and falls back to an unlocked read when no transaction is open', async () => {
-            findResult = [new StockLevel({ id: 1, stockOnHand: 6, stockAllocated: 2 })];
+            findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 6, stockAllocated: 2 })];
             selectQueryBuilder.getMany = vi.fn(() =>
                 Promise.reject(new PessimisticLockTransactionRequiredError()),
             );
@@ -239,7 +269,7 @@ describe('StockLevelService locking and atomic updates', () => {
             try {
                 const result = await createService().getAvailableStock(ctx, 1, { lockStockLevels: true });
 
-                expect(result).toEqual({ stockOnHand: 6, stockAllocated: 2 });
+                expect(result).toEqual({ stockOnHand: 6, stockAllocated: 2, hasUntrackedStock: false });
                 expect(warnSpy).toHaveBeenCalledTimes(1);
                 expect(warnSpy.mock.calls[0][0]).toContain('no transaction is in progress');
             } finally {
@@ -276,7 +306,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('does not lock variants which do not track inventory', async () => {
-            globalTrackInventory = false;
+            ctx = contextWithStoreTracking(false);
             variants = [
                 new ProductVariant({ id: 1, trackInventory: GlobalFlag.TRUE }),
                 new ProductVariant({ id: 2, trackInventory: GlobalFlag.FALSE }),
@@ -290,8 +320,8 @@ describe('StockLevelService locking and atomic updates', () => {
             ).toEqual([1]);
         });
 
-        it('locks variants which inherit inventory tracking when it is on globally', async () => {
-            globalTrackInventory = true;
+        it("locks variants which inherit inventory tracking when the Store's trackInventory is on", async () => {
+            ctx = contextWithStoreTracking(true);
             variants = [
                 new ProductVariant({ id: 2, trackInventory: GlobalFlag.FALSE }),
                 new ProductVariant({ id: 3, trackInventory: GlobalFlag.INHERIT }),
@@ -304,8 +334,31 @@ describe('StockLevelService locking and atomic updates', () => {
             ).toEqual([3]);
         });
 
+        it('locks an untracked variant whose only tracked signal is a StockLevel set to TRUE', async () => {
+            ctx = contextWithStoreTracking(false);
+            variants = [
+                new ProductVariant({ id: 1, trackInventory: GlobalFlag.FALSE }),
+                new ProductVariant({ id: 2, trackInventory: GlobalFlag.INHERIT }),
+                new ProductVariant({ id: 3, trackInventory: GlobalFlag.FALSE }),
+            ];
+            trackingStockLevels = [
+                new StockLevel({ id: 1, productVariantId: 1, trackInventory: GlobalFlag.INHERIT }),
+                new StockLevel({ id: 2, productVariantId: 2, trackInventory: GlobalFlag.TRUE }),
+                new StockLevel({ id: 3, productVariantId: 3, trackInventory: GlobalFlag.FALSE }),
+            ];
+
+            const service = createService();
+            expect(await service.getTrackedVariantIds(ctx, [1, 2, 3])).toEqual([2]);
+
+            await service.lockStockLevelsForVariants(ctx, [1, 2, 3]);
+
+            expect(
+                selectQueryBuilder.where.mock.calls.map((call: any[]) => call[1].productVariantId),
+            ).toEqual([2]);
+        });
+
         it('locks variants which do not track inventory when asked to include them', async () => {
-            globalTrackInventory = false;
+            ctx = contextWithStoreTracking(false);
             variants = [
                 new ProductVariant({ id: 1, trackInventory: GlobalFlag.TRUE }),
                 new ProductVariant({ id: 2, trackInventory: GlobalFlag.FALSE }),
@@ -340,10 +393,15 @@ describe('StockLevelService locking and atomic updates', () => {
             };
             const service = new StockLevelService(
                 connection,
-                {} as any,
-                { catalogOptions: { stockLocationStrategy: new DefaultStockLocationStrategy() } } as any,
+                stockLocationServiceMock,
+                {
+                    catalogOptions: {
+                        stockLocationStrategy: new DefaultStockLocationStrategy(),
+                        variantComponentStrategy: new DefaultVariantComponentStrategy(),
+                    },
+                } as any,
                 new RequestContextCacheService(),
-                { getSettings: () => Promise.resolve({ trackInventory: true }) } as any,
+                {} as any,
             );
 
             await service.lockStockLevelsForVariants(ctx, [1, 2], { includeUntrackedVariants: true });
@@ -359,6 +417,24 @@ describe('StockLevelService locking and atomic updates', () => {
             });
 
             expect(ids).toEqual([10, 9, 2]);
+        });
+
+        it("resolves an INHERIT variant against the Store's trackInventory", async () => {
+            findResult = [
+                new StockLevel({
+                    id: 1,
+                    stockLocationId: 1,
+                    productVariantId: 1,
+                    stockOnHand: 10,
+                    stockAllocated: 2,
+                }),
+            ];
+            variants = [new ProductVariant({ id: 1, trackInventory: GlobalFlag.INHERIT })];
+            ctx = contextWithStoreTracking(false);
+
+            const result = await createService().getAvailableStock(ctx, 1);
+
+            expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2, hasUntrackedStock: true });
         });
 
         it('rethrows errors which are not about locking support', async () => {
@@ -397,15 +473,17 @@ const find = vi.fn(({ where }: any) => {
 
 /**
  * The rows behind `getStockLevelsForVariant`, which selects the StockLocation relation and
- * filters on the Channel. Location 1 is in channel 1 only, location 2 is in both channels, and
- * variant 1 holds stock in both, so a variant can be seen through either channel with a
- * different set of rows.
+ * filters on the locations which serve the Store. Store 1 owns both locations, and location 2 is
+ * also assigned to Store 42. Variant 1 holds stock in both, so a variant can be seen through
+ * either Store with a different set of rows.
  */
-const location1 = new StockLocation({ id: 1, channels: [new Channel({ id: 1 })] });
-const location2 = new StockLocation({
-    id: 2,
-    channels: [new Channel({ id: 1 }), new Channel({ id: 42 })],
-});
+const location1 = new StockLocation({ id: 1, ownerStoreId: 1 });
+const location2 = new StockLocation({ id: 2, ownerStoreId: 1 });
+/** The `stock_location_store` rows: the Stores each location is assigned to. */
+const storeAssignments: Record<string, string[]> = { 2: ['42'] };
+const servesStore = (location: StockLocation, storeId: unknown) =>
+    String(location.ownerStoreId) === String(storeId) ||
+    (storeAssignments[String(location.id)] ?? []).includes(String(storeId));
 const allStockLevelsWithLocation = [
     // Ahead of variant 1's location-1 row on purpose: the rows are not in stockLocationId order,
     // so a test asserting that order is asserting that the query asked for it.
@@ -445,6 +523,20 @@ function createQueryBuilder() {
             read.selectedRelations.push(relation);
             return queryBuilder;
         },
+        innerJoinAndSelect: (relation: string) => {
+            read.selectedRelations.push(relation);
+            return queryBuilder;
+        },
+        subQuery: () => {
+            const subQuery: any = {
+                select: () => subQuery,
+                from: () => subQuery,
+                where: () => subQuery,
+                andWhere: () => subQuery,
+                getQuery: () => '(assignment)',
+            };
+            return subQuery;
+        },
         leftJoin: () => queryBuilder,
         where: record,
         andWhere: record,
@@ -460,7 +552,7 @@ function createQueryBuilder() {
                 .filter(
                     sl =>
                         ids.map(id => String(id)).includes(String(sl.productVariantId)) &&
-                        sl.stockLocation.channels.some(c => String(c.id) === String(read.params.channelId)),
+                        servesStore(sl.stockLocation, read.params.stockLocation_storeId),
                 )
                 .map(sl => (selectsStockLocation ? sl : new StockLevel({ ...sl, stockLocation: undefined })));
             if (!read.orderBy) {
@@ -475,27 +567,37 @@ function createQueryBuilder() {
     return queryBuilder;
 }
 
+/** Batches the `trackInventory` of the variants whose stock is read, alongside the StockLevels. */
+const variantFind = vi.fn(({ where }: any) => {
+    const requestedIds: Array<string | number> = where.id._value;
+    return Promise.resolve(
+        requestedIds.map(id => new ProductVariant({ id, trackInventory: GlobalFlag.INHERIT })),
+    );
+});
+
 const mockConnection = {
-    getRepository: () => ({ find, createQueryBuilder }),
+    getRepository: (_ctx: RequestContext, entity: unknown) =>
+        entity === ProductVariant ? { find: variantFind } : { find, createQueryBuilder },
 } as any;
 
 // Sums the levels it is given, as DefaultStockLocationStrategy does, so the assertions are
-// about which rows reach the strategy rather than about channel filtering.
+// about which rows reach the strategy rather than about Store filtering or tracking.
+const strategyGetAvailableStock = vi.fn(
+    (ctx: RequestContext, productVariantId: any, stockLevels: StockLevel[], productVariant?: any) => ({
+        stockOnHand: stockLevels.reduce((sum, sl) => sum + sl.stockOnHand, 0),
+        stockAllocated: stockLevels.reduce((sum, sl) => sum + sl.stockAllocated, 0),
+    }),
+);
 const mockConfigService = {
     catalogOptions: {
-        stockLocationStrategy: {
-            getAvailableStock: (ctx: RequestContext, productVariantId: any, stockLevels: StockLevel[]) => ({
-                stockOnHand: stockLevels.reduce((sum, sl) => sum + sl.stockOnHand, 0),
-                stockAllocated: stockLevels.reduce((sum, sl) => sum + sl.stockAllocated, 0),
-            }),
-        },
+        stockLocationStrategy: { getAvailableStock: strategyGetAvailableStock },
     },
 } as any;
 
-function newCtx(channelId = 1): RequestContext {
+function newCtx(storeId = 1): RequestContext {
     return new RequestContext({
         apiType: 'shop',
-        channel: new Channel({ id: channelId }),
+        store: new Store({ id: storeId, trackInventory: true }),
         authorizedAsOwnerOnly: false,
         isAuthorized: true,
         session: {} as any,
@@ -508,11 +610,13 @@ describe('StockLevelService', () => {
 
     beforeEach(() => {
         find.mockClear();
+        variantFind.mockClear();
+        strategyGetAvailableStock.mockClear();
         queryBuilderReads.length = 0;
         ctx = newCtx();
         service = new StockLevelService(
             mockConnection,
-            {} as any,
+            stockLocationServiceMock,
             mockConfigService,
             new RequestContextCacheService(),
             {} as any,
@@ -524,6 +628,7 @@ describe('StockLevelService', () => {
             const results = await Promise.all([1, 2, 3, 4, 5].map(id => service.getAvailableStock(ctx, id)));
 
             expect(find).toHaveBeenCalledTimes(1);
+            expect(variantFind).toHaveBeenCalledTimes(1);
             expect(results.map(r => r.stockOnHand)).toEqual([10, 20, 30, 40, 50]);
             expect(results.map(r => r.stockAllocated)).toEqual([1, 1, 1, 1, 1]);
         });
@@ -537,6 +642,7 @@ describe('StockLevelService', () => {
             ]);
 
             expect(find).toHaveBeenCalledTimes(1);
+            expect(variantFind).toHaveBeenCalledTimes(1);
             expect(first).toEqual(second);
         });
 
@@ -546,21 +652,41 @@ describe('StockLevelService', () => {
             expect(result).toEqual({ stockOnHand: 0, stockAllocated: 0 });
         });
 
+        it('passes the batched trackInventory of the variant to the StockLocationStrategy', async () => {
+            await service.getAvailableStock(ctx, 1);
+
+            expect(strategyGetAvailableStock.mock.calls[0][3]).toMatchObject({
+                id: 1,
+                trackInventory: GlobalFlag.INHERIT,
+            });
+        });
+
+        it('does not load the variant when the caller passes one with its trackInventory', async () => {
+            const productVariant = { id: 1, trackInventory: GlobalFlag.FALSE };
+
+            await service.getAvailableStock(ctx, 1, { productVariant });
+
+            expect(variantFind).not.toHaveBeenCalled();
+            expect(strategyGetAvailableStock.mock.calls[0][3]).toBe(productVariant);
+        });
+
         it('re-reads on a later tick, so stock changed within a request is not stale', async () => {
             await service.getAvailableStock(ctx, 1);
             await service.getAvailableStock(ctx, 1);
 
             expect(find).toHaveBeenCalledTimes(2);
+            expect(variantFind).toHaveBeenCalledTimes(2);
         });
 
         it('does not share a batch across RequestContexts', async () => {
             await Promise.all([service.getAvailableStock(ctx, 1), service.getAvailableStock(newCtx(), 2)]);
 
             expect(find).toHaveBeenCalledTimes(2);
+            expect(variantFind).toHaveBeenCalledTimes(2);
         });
     });
 
-    // The Admin API `ProductVariant.stockLevels` field, which is channel-filtered and therefore
+    // The Admin API `ProductVariant.stockLevels` field, which is Store-filtered and therefore
     // reads through its own loader rather than the one behind `getAvailableStock`.
     describe('getStockLevelsForVariant', () => {
         it('batches concurrent lookups into a single query', async () => {
@@ -602,18 +728,20 @@ describe('StockLevelService', () => {
             expect(result).toEqual([]);
         });
 
-        it('returns only the stock levels visible in the Channel of the RequestContext', async () => {
-            // Location 2 is in channel 42, location 1 is not.
-            const otherChannelCtx = newCtx(42);
+        it('returns only the stock levels in the locations which serve the Store of the RequestContext', async () => {
+            // Location 2 is assigned to Store 42, location 1 is not.
+            const otherStoreCtx = newCtx(42);
             const [variant1, variant2] = await Promise.all([
-                service.getStockLevelsForVariant(otherChannelCtx, 1),
-                service.getStockLevelsForVariant(otherChannelCtx, 2),
+                service.getStockLevelsForVariant(otherStoreCtx, 1),
+                service.getStockLevelsForVariant(otherStoreCtx, 2),
             ]);
 
-            // The mock filters rows on the bound channelId but cannot evaluate SQL, so the clause
+            // The mock filters rows on the bound Store id but cannot evaluate SQL, so the clause
             // that uses it is asserted directly.
-            expect(queryBuilderReads[0].clauses).toContain('channel.id = :channelId');
-            expect(queryBuilderReads[0].params.channelId).toBe(42);
+            expect(queryBuilderReads[0].clauses).toContain(
+                '(stockLocation.ownerStoreId = :stockLocation_storeId OR EXISTS (assignment))',
+            );
+            expect(queryBuilderReads[0].params.stockLocation_storeId).toBe(42);
             expect(variant1.map(sl => sl.stockLocationId)).toEqual([2]);
             expect(variant2).toEqual([]);
         });
@@ -640,5 +768,92 @@ describe('StockLevelService', () => {
             expect(queryBuilderReads.length).toBe(1);
             expect(find).toHaveBeenCalledTimes(1);
         });
+    });
+});
+
+describe('StockLevelService.getVariantComponents', () => {
+    const ctx = {} as RequestContext;
+    const variant = new ProductVariant({ id: 1 });
+
+    /**
+     * The strategy gives variant 1 the given components, and every other variant itself, unless
+     * `nested` gives it components.
+     */
+    function serviceWith(components: VariantComponent[], nested: Record<number, VariantComponent[]> = {}) {
+        const configService: any = {
+            catalogOptions: {
+                variantComponentStrategy: {
+                    getComponents: (_ctx: RequestContext, v: ProductVariant) =>
+                        v.id === 1
+                            ? components
+                            : (nested[v.id as number] ?? [{ productVariantId: v.id, quantity: 1 }]),
+                },
+            },
+        };
+        const connection: any = {
+            getRepository: () => ({
+                findOne: ({ where }: any) => Promise.resolve(new ProductVariant({ id: where.id })),
+            }),
+        };
+        return new StockLevelService(
+            connection,
+            stockLocationServiceMock,
+            configService,
+            new RequestContextCacheService(),
+            {} as any,
+        );
+    }
+
+    it('merges the components of the same ProductVariant', async () => {
+        const service = serviceWith([
+            { productVariantId: 5, quantity: 1 },
+            { productVariantId: 6, quantity: 2 },
+            { productVariantId: 5, quantity: 1 },
+        ]);
+
+        expect(await service.getVariantComponents(ctx, variant)).toEqual([
+            { productVariantId: 5, quantity: 2 },
+            { productVariantId: 6, quantity: 2 },
+        ]);
+        expect(await service.isKit(ctx, variant)).toBe(true);
+    });
+
+    it('accepts the variant itself with quantity 1, which is not a kit', async () => {
+        const service = serviceWith([{ productVariantId: 1, quantity: 1 }]);
+
+        expect(await service.isKit(ctx, variant)).toBe(false);
+    });
+
+    it.each([0, -1, 1.5])('refuses the quantity %s', async quantity => {
+        const service = serviceWith([{ productVariantId: 5, quantity }]);
+
+        await expect(service.getVariantComponents(ctx, variant)).rejects.toThrow('not a positive integer');
+    });
+
+    it('refuses no components', async () => {
+        await expect(serviceWith([]).getVariantComponents(ctx, variant)).rejects.toThrow('no components');
+    });
+
+    it.each([
+        ['with a quantity other than 1', [{ productVariantId: 1, quantity: 2 }]],
+        [
+            'next to other components',
+            [
+                { productVariantId: 1, quantity: 1 },
+                { productVariantId: 5, quantity: 1 },
+            ],
+        ],
+    ])('refuses the variant as its own component %s', async (_, components) => {
+        await expect(serviceWith(components).getVariantComponents(ctx, variant)).rejects.toThrow(
+            'itself as a component',
+        );
+    });
+
+    it('refuses a component which has components itself', async () => {
+        const service = serviceWith([{ productVariantId: 5, quantity: 1 }], {
+            5: [{ productVariantId: 6, quantity: 2 }],
+        });
+
+        await expect(service.getVariantComponents(ctx, variant)).rejects.toThrow('has components itself');
     });
 });

@@ -9,7 +9,12 @@ import { EntityHydrator } from './entity-hydrator.service';
 describe('EntityHydrator', () => {
     describe('getMissingRelations()', () => {
         function getMissingRelations(target: any, relations: string[]): string[] {
-            const hydrator = new EntityHydrator(undefined as any, undefined as any, undefined as any);
+            const hydrator = new EntityHydrator(
+                undefined as any,
+                undefined as any,
+                undefined as any,
+                undefined as any,
+            );
             return (hydrator as any).getMissingRelations(target, { relations });
         }
 
@@ -221,7 +226,12 @@ describe('EntityHydrator', () => {
 
     describe('getRelationEntityAtPath()', () => {
         function getRelationEntityAtPath(target: any, path: string[]): any {
-            const hydrator = new EntityHydrator(undefined as any, undefined as any, undefined as any);
+            const hydrator = new EntityHydrator(
+                undefined as any,
+                undefined as any,
+                undefined as any,
+                undefined as any,
+            );
             return (hydrator as any).getRelationEntityAtPath(target, path);
         }
 
@@ -270,7 +280,12 @@ describe('EntityHydrator', () => {
 
     describe('getProductVariantsToPrice()', () => {
         function getProductVariantsToPrice(entity: any): ProductVariant[] {
-            const hydrator = new EntityHydrator(undefined as any, undefined as any, undefined as any);
+            const hydrator = new EntityHydrator(
+                undefined as any,
+                undefined as any,
+                undefined as any,
+                undefined as any,
+            );
             return (hydrator as any).getProductVariantsToPrice(entity);
         }
 
@@ -362,18 +377,48 @@ describe('EntityHydrator', () => {
                 { getApplicableTaxRate: () => Promise.resolve({ id: 1 }) } as any,
                 { getAllWithMembers: () => Promise.resolve([]) } as any,
                 { get: (_ctx: any, _key: any, getValue: () => any) => getValue() } as any,
+                {
+                    resolveCatalogOffers: (_ctx: any, ids: any[]) =>
+                        Promise.resolve(
+                            new Map(
+                                ids.map(id => [
+                                    String(id),
+                                    {
+                                        sellers: new Map(),
+                                        shop: {
+                                            price: 4200,
+                                            pricesIncludeTax: null,
+                                            priceListId: 1,
+                                            priceListCode: 'base',
+                                        },
+                                    },
+                                ]),
+                            ),
+                        ),
+                } as any,
             );
             const translator = { translate: (entity: any) => entity };
-            const hydrator = new EntityHydrator(connection as any, priceApplicator, translator as any);
-            const ctx = { channelId: 1, currencyCode: 'USD' } as any;
+            const hydrator = new EntityHydrator(
+                connection as any,
+                priceApplicator,
+                translator as any,
+                configService as any,
+            );
+            const ctx = {
+                channelId: 1,
+                channel: { id: 1 },
+                store: { id: 1 },
+                market: { id: 1, currencyCode: 'USD' },
+                currencyCode: 'USD',
+                requireMarket: () => ({ id: 1, currencyCode: 'USD' }),
+            } as any;
             return { hydrator, ctx, target: new TestOrder() };
         }
 
         function createVariant(id: number): ProductVariant {
             return new ProductVariant({
                 id,
-                productVariantPrices: [{ price: 4200, currencyCode: 'USD' }] as any,
-                taxCategory: { id: 1 } as any,
+                taxCategory: { id: 1 },
             });
         }
 
@@ -430,7 +475,12 @@ describe('EntityHydrator', () => {
 
     describe('isTranslatable()', () => {
         function isTranslatable(input: any): boolean {
-            const hydrator = new EntityHydrator(undefined as any, undefined as any, undefined as any);
+            const hydrator = new EntityHydrator(
+                undefined as any,
+                undefined as any,
+                undefined as any,
+                undefined as any,
+            );
             return (hydrator as any).isTranslatable(input);
         }
         const translatable = { translations: [{ languageCode: 'en', name: 'Laptop' }] };

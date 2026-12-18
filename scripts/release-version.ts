@@ -14,7 +14,7 @@ import { releaseVersion } from 'nx/release';
  *    staged changes and adds an annotated tag `v<version>`. `--skip-git` stops after step 2.
  *
  * Usage:
- *   ts-node scripts/release-version.ts [specifier] [--preid <id>] [--message <msg>] [--skip-git] [--dry-run]
+ *   tsx scripts/release-version.ts [specifier] [--preid <id>] [--message <msg>] [--skip-git] [--dry-run]
  *
  * `specifier` is a semver version or a bump keyword (patch, minor, prerelease, ...). Without it,
  * Nx asks for the version. `{version}` in `--message` is replaced with the new version.
@@ -27,7 +27,6 @@ import { releaseVersion } from 'nx/release';
 const releaseSteps = [
     'bun install',
     'bun run check-imports',
-    'bun run --cwd packages/common generate-platform-promotion-snapshot',
     'bun run build',
     'bun run check-core-type-defs',
     'bun run generate-changelog',
@@ -36,12 +35,7 @@ const releaseSteps = [
 /**
  * The `git add` steps of the old `version` lifecycle script. They run only when the script commits.
  */
-const stageSteps = [
-    'git add CHANGELOG*',
-    'git add */version.ts',
-    'git add bun.lock',
-    'git add packages/common/src/platform-promotion-snapshot.ts',
-];
+const stageSteps = ['git add CHANGELOG*', 'git add */version.ts', 'git add bun.lock'];
 
 const repoRoot = path.join(__dirname, '..');
 

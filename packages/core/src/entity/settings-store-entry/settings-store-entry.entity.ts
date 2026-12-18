@@ -6,7 +6,7 @@ import { VendureEntity } from '../base/base.entity';
  * @description
  * An entity for storing arbitrary settings data with scoped isolation.
  * This is used by the SettingsStore system to provide flexible key-value storage
- * with support for user, channel, and custom scoping.
+ * with support for user, store, and custom scoping.
  *
  * @docsCategory entities
  * @docsPage SettingsStoreEntry
@@ -36,7 +36,7 @@ export class SettingsStoreEntry extends VendureEntity {
 
     /**
      * @description
-     * The scope string that isolates this setting (e.g., 'user:123', 'channel:456', '')
+     * The scope string that isolates this setting (e.g., 'user:123', 'store:456', '')
      */
     @Index()
     @Column({ type: 'varchar', nullable: true })

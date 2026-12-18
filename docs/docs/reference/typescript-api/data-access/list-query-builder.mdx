@@ -4,7 +4,7 @@ generated: true
 ---
 ## ListQueryBuilder
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="211" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="322" packageName="@vendure/core" />
 
 This helper class is used when fetching entities the database from queries which return a [PaginatedList](/reference/typescript-api/common/paginated-list#paginatedlist) type.
 These queries all follow the same format:
@@ -74,7 +74,7 @@ export class BlogPostService {
 
 ```ts title="Signature"
 class ListQueryBuilder implements OnApplicationBootstrap {
-    constructor(connection: TransactionalConnection, configService: ConfigService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, channelAssignmentService: ChannelAssignmentService)
     filterObjectHasProperty(filterObject: FP | NullOptionals<FP> | null | undefined, property: keyof FP) => boolean;
     build(entity: Type<T>, options: ListQueryOptions<T> = {}, extendedOptions: ExtendedListQueryOptions<T> = {}) => SelectQueryBuilder<T>;
 }
@@ -107,20 +107,24 @@ to join that relation.
 </div>
 ## ExtendedListQueryOptions
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="52" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="113" packageName="@vendure/core" />
 
 Options which can be passed to the ListQueryBuilder's `build()` method.
 
 ```ts title="Signature"
 type ExtendedListQueryOptions<T extends VendureEntity> = {
     relations?: string[];
-    channelId?: ID;
+    storeId?: ID;
+    owners?: readonly EntityOwner[];
+    poolId?: ID | null;
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
     entityAlias?: string;
     ctx?: RequestContext;
     customPropertyMap?: { [name: string]: string };
     ignoreQueryLimits?: boolean;
+    loadChannelAssignment?: boolean;
+    storeCatalogCondition?: StoreCatalogCondition;
 }
 ```
 
@@ -131,11 +135,30 @@ type ExtendedListQueryOptions<T extends VendureEntity> = {
 <MemberInfo kind="property" type={`string[]`}   />
 
 
-### channelId
+### storeId
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
 
+Limits the list to entities in the given Store: [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entities assigned to it,
+[StoreRecord](/reference/typescript-api/entities/interfaces#storerecord)s which belong to it, and the members of its catalog (Products,
+ProductVariants, Collections) or of another Store assignment entity. Only use it with entities
+which are scoped to Stores.
+### owners
 
+<MemberInfo kind="property" type={`readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[]`}  since="4.0.0"  />
+
+Limits the list to [Owned](/reference/typescript-api/entities/interfaces#owned) entities with any of the given owners, e.g.
+`[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
+it with entities declared with [OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns).
+### poolId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+Which [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) a list of [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) entities is limited to. By default,
+with a `ctx`, it is the pool which the context reads (see `getReadPoolId()`): the pool of
+the context's Store, or every pool in a global context outside the Shop API. Pass a pool id
+to list another pool, or `null` to list every pool, for example in a job that works on
+global data. Only use it with entities declared with [PoolScopedColumn](/reference/typescript-api/entities/pool-scoped-column#poolscopedcolumn).
 ### where
 
 <MemberInfo kind="property" type={`FindOptionsWhere<T>`}   />
@@ -224,6 +247,21 @@ query {
 When set to `true`, the configured `shopListQueryLimit` and `adminListQueryLimit` values will be ignored,
 allowing unlimited results to be returned. Use caution when exposing an unlimited list query to the public,
 as it could become a vector for a denial of service attack if an attacker requests a very large list.
+### loadChannelAssignment
+
+<MemberInfo kind="property" type={`boolean`} default={`false`}  since="4.0.0"  />
+
+When the list is scoped to a Store (`storeId`) and the entity has a Store assignment entity
+(see [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment)), loads the assignment row of that Store onto each entity.
+[ChannelAssignmentService](/reference/typescript-api/services/channel-assignment-service#channelassignmentservice)`.getAssignment()` then returns it without a further query,
+e.g. for a field resolver of per-Store data on each item of the list.
+### storeCatalogCondition
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>`} default={`'member'`}  since="4.0.0"  />
+
+When the list is scoped to a Store (`storeId`) and the entity is a Product, ProductVariant or
+Collection, which members of the Store it lists: see [StoreCatalogCondition](/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition). The Shop API lists
+only those which are `listed`.
 
 
 </div>

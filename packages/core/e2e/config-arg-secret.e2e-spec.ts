@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
 import {
@@ -17,9 +19,6 @@ import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import {
     createAdministratorDocument,
     createCollectionDocument,
@@ -33,6 +32,7 @@ import {
     updatePaymentMethodDocument,
 } from './payment-method.e2e-spec';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { globalScope } from './utils/role-scope';
 
 const secretPaymentHandler = new PaymentMethodHandler({
     code: 'secret-test-handler',
@@ -130,7 +130,9 @@ describe('secret config args', () => {
                 firstName: 'PM',
                 lastName: 'Manager',
                 password: manager.password,
-                roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                // Global: editing the global Collections of the default Channel needs a global
+                // assignment
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);

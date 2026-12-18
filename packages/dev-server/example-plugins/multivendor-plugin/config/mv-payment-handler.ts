@@ -1,11 +1,5 @@
 import { OrderType } from '@vendure/common/lib/generated-types';
-import {
-    CreatePaymentResult,
-    LanguageCode,
-    PaymentMethodHandler,
-    SettlePaymentErrorResult,
-    SettlePaymentResult,
-} from '@vendure/core';
+import { LanguageCode, PaymentMethodHandler } from '@vendure/core';
 
 import { MyConnectSdk } from '../payment/mv-connect-sdk';
 

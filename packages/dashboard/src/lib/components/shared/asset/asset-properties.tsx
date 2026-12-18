@@ -1,9 +1,8 @@
-import { formatFileSize } from '@/vdb/lib/utils.js';
-
 import { Label } from '@/vdb/components/ui/label.js';
 import { AssetFragment } from '@/vdb/graphql/fragments.js';
-import { ExternalLink } from 'lucide-react';
+import { formatFileSize } from '@/vdb/lib/utils.js';
 import { Trans } from '@lingui/react/macro';
+import { ExternalLink } from 'lucide-react';
 
 export interface AssetPropertiesProps {
     asset: AssetFragment;
@@ -31,7 +30,7 @@ export function AssetProperties({ asset }: Readonly<AssetPropertiesProps>) {
                 <Label>
                     <Trans>File Size</Trans>
                 </Label>
-                <p className="text-sm text-muted-foreground">{formatFileSize(asset.fileSize)}</p>
+                <p className="text-sm text-muted-foreground"><bdi dir="ltr">{formatFileSize(asset.fileSize)}</bdi></p>
             </div>
 
             <div>
@@ -39,7 +38,7 @@ export function AssetProperties({ asset }: Readonly<AssetPropertiesProps>) {
                     <Trans>Dimensions</Trans>
                 </Label>
                 <p className="text-sm text-muted-foreground">
-                    {asset.width} x {asset.height}
+                    <bdi dir="ltr">{asset.width} × {asset.height}</bdi>
                 </p>
             </div>
         </div>

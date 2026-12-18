@@ -1,11 +1,8 @@
-import { registerAlert } from '@/vdb/framework/alert/alert-extensions.js';
-
 import { DashboardAlertDefinition } from '../types/alerts.js';
 
-export function registerAlertExtensions(alerts?: DashboardAlertDefinition[]) {
-    if (alerts) {
-        for (const alert of alerts) {
-            registerAlert(alert);
-        }
-    }
+/**
+ * @deprecated Alerts are removed in Vendure 4. This function does nothing.
+ */
+export function registerAlertExtensions(_alerts?: DashboardAlertDefinition[]) {
+    // Alerts are removed: nothing is registered.
 }

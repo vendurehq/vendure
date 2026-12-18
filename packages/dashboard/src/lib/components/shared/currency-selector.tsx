@@ -1,6 +1,7 @@
 import { CurrencyCode } from '@/vdb/constants.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useLingui } from '@lingui/react/macro';
+
 import { MultiSelect } from './multi-select.js';
 
 export interface CurrencySelectorProps<T extends boolean> {
@@ -27,7 +28,6 @@ export function CurrencySelector<T extends boolean>(props: CurrencySelectorProps
             multiple={multiple}
             items={items}
             placeholder={t`Select a currency`}
-            searchPlaceholder={t`Search currencies...`}
         />
     );
 }

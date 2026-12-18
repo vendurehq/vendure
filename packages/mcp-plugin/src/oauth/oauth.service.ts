@@ -5,9 +5,9 @@ import {
     Injectable,
     UnauthorizedException,
 } from '@nestjs/common';
+import { SortOrder } from '@vendure/common/lib/generated-types';
 import {
     Administrator,
-    ChannelService,
     EntityNotFoundError,
     I18nRequest,
     ID,
@@ -17,6 +17,7 @@ import {
     RequestContextService,
     Session,
     SessionService,
+    StoreService,
     TransactionalConnection,
     UserService,
 } from '@vendure/core';
@@ -38,6 +39,7 @@ import { McpOauthClient } from '../entities/mcp-oauth-client.entity';
 import { McpOauthGrant } from '../entities/mcp-oauth-grant.entity';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { McpAuthenticatedContext, ResolvedMcpPluginOptions } from '../internal-types';
+import { resolveMcpAdminScope } from '../resolve-mcp-admin-scope';
 import { McpGrantUserType } from '../types';
 
 import { McpCimdClientResolverService } from './cimd/cimd-client-resolver.service';
@@ -81,7 +83,7 @@ export class McpOauthService {
         private readonly connection: TransactionalConnection,
         private readonly requestContextService: RequestContextService,
         private readonly sessionService: SessionService,
-        private readonly channelService: ChannelService,
+        private readonly storeService: StoreService,
         private readonly userService: UserService,
         @Inject(MCP_PLUGIN_OPTIONS) private readonly options: ResolvedMcpPluginOptions,
         private readonly cimdClientResolver: McpCimdClientResolverService,
@@ -262,7 +264,9 @@ export class McpOauthService {
         if (!ctx.activeUserId || !ctx.session?.token) {
             throw new UnauthorizedException('Admin consent requires an authenticated administrator session');
         }
-
+        if (ctx.isSellerContext) {
+            throw new ForbiddenException('Admin consent is not supported in a Seller context');
+        }
         if (!ctx.userHasPermissions([mcpServerPermission.Update])) {
             throw new ForbiddenException(
                 'Admin consent requires an administrator with the UpdateMcpServer permission',
@@ -272,14 +276,18 @@ export class McpOauthService {
         if (!approved) {
             return this.denyAuthorizationRequest(requestToken, 'admin');
         }
+        const scope = resolveMcpAdminScope(ctx, mcpServerPermission.Update);
+        if (scope.kind === 'forbidden') {
+            throw new ForbiddenException('Admin consent requires a Store or global scope');
+        }
         return this.approveAuthorizationRequest(requestToken, 'admin', {
             actorId: ctx.activeUserId,
             actorType: 'admin',
-            channelId: ctx.channelId ?? null,
+            channelId: scope.kind === 'store' ? scope.storeId : null,
         });
     }
 
-    /** Called from the Shop API, so `ctx` already identifies the customer and channel. */
+    /** Called from the Shop API, so `ctx` already identifies the customer and store. */
     async approveCustomerRequest(
         ctx: RequestContext,
         requestToken: string,
@@ -296,7 +304,7 @@ export class McpOauthService {
         return this.approveAuthorizationRequest(requestToken, 'shop', {
             actorId: ctx.activeUserId,
             actorType: 'customer',
-            channelId: ctx.channelId ?? null,
+            channelId: ctx.store?.id ?? null,
         });
     }
 
@@ -341,6 +349,10 @@ export class McpOauthService {
     }
 
     async revokeGrantById(ctx: RequestContext, grantId: ID): Promise<boolean> {
+        const scope = resolveMcpAdminScope(ctx, mcpServerPermission.Update);
+        if (scope.kind === 'forbidden') {
+            return false;
+        }
         const grant = await this.connection
             .getRepository(ctx, McpOauthGrant)
             .findOne({ where: { id: grantId } });
@@ -348,9 +360,8 @@ export class McpOauthService {
             return false;
         }
         if (
-            ctx.channelId != null &&
-            grant.channelId != null &&
-            !idsAreEqual(grant.channelId, ctx.channelId)
+            scope.kind === 'store' &&
+            (grant.channelId == null || !idsAreEqual(grant.channelId, scope.storeId))
         ) {
             return false;
         }
@@ -408,25 +419,52 @@ export class McpOauthService {
                 await this.grantSessions.revokeGrant(adminCtx, grant);
                 throw new UnauthorizedException('Vendure user no longer exists');
             }
+            // Disabling a User deletes its sessions, this one included. The grant is kept, so that
+            // it works again once the User is enabled.
+            if (!user.enabled) {
+                throw new UnauthorizedException('Vendure user is disabled');
+            }
             vendureSession = await this.grantSessions.recreateGrantSession(adminCtx, grant, user);
         }
 
-        const channel = grant.channelId
-            ? await this.channelService.findOne(adminCtx, grant.channelId)
-            : await this.channelService.getDefaultChannel(adminCtx);
-        if (!channel) {
+        if (
+            apiType === 'admin' &&
+            grant.channelId == null &&
+            !vendureSession.user?.globalPermissions?.length
+        ) {
             await this.grantSessions.revokeGrant(adminCtx, grant);
-            throw new UnauthorizedException('Channel no longer exists');
+            throw new UnauthorizedException('Global MCP grant requires global permissions');
         }
-        const ctx = new RequestContext({
+
+        let salesChannelToken: string | undefined;
+        if (grant.channelId != null) {
+            const store = await this.storeService.findOne(adminCtx, grant.channelId);
+            if (!store) {
+                await this.grantSessions.revokeGrant(adminCtx, grant);
+                throw new UnauthorizedException('Store no longer exists');
+            }
+            const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
+            salesChannelToken = defaultSalesChannel.token;
+        } else if (apiType === 'shop') {
+            const { items } = await this.storeService.findCovered(adminCtx, {
+                take: 1,
+                sort: { id: SortOrder.ASC },
+            });
+            const store = items[0];
+            if (!store) {
+                await this.grantSessions.revokeGrant(adminCtx, grant);
+                throw new UnauthorizedException('Store no longer exists');
+            }
+            const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
+            salesChannelToken = defaultSalesChannel.token;
+        }
+        const ctx = await this.requestContextService.create({
+            req,
             apiType,
-            channel,
+            salesChannelToken,
+            isGlobal: apiType === 'admin' && grant.channelId == null,
             languageCode: getLanguageCodeFromQuery(req),
             session: vendureSession,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
-            req,
-            translationFn: req?.t,
         });
         this.touchGrantActivity(adminCtx, grant);
         return { ctx, grant };
@@ -475,23 +513,27 @@ export class McpOauthService {
         }
     }
 
-    /** Raw-selects the session token via LEFT JOIN rather than a relation, so a missing session doesn't hide an otherwise-live grant. */
+    /**
+     * Looks up the session in a second query rather than joining it: with UuidIdStrategy on Postgres, `Session.id` is a
+     * uuid column while `vendureSessionId` is varchar, and Postgres has no operator comparing the two. A missing session
+     * still returns the grant, so the caller can replace the session.
+     */
     private async findGrantAndSessionToken(
         ctx: RequestContext,
         accessToken: string,
     ): Promise<GrantLookup | undefined> {
-        const result = await this.connection
-            .getRepository(ctx, McpOauthGrant)
-            .createQueryBuilder('grant')
-            .leftJoinAndSelect('grant.oauthClient', 'oauthClient')
-            .leftJoin(Session, 'vendureSession', 'vendureSession.id = grant.vendureSessionId')
-            .addSelect('vendureSession.token', 'vendureSessionToken')
-            .where('grant.accessTokenHash = :accessTokenHash', {
-                accessTokenHash: this.hashLookup(accessToken),
-            })
-            .getRawAndEntities<{ vendureSessionToken: string | null }>();
-        const grant = result.entities[0];
-        return grant ? { grant, sessionToken: result.raw[0]?.vendureSessionToken ?? null } : undefined;
+        const grant = await this.connection.getRepository(ctx, McpOauthGrant).findOne({
+            where: { accessTokenHash: this.hashLookup(accessToken) },
+            relations: { oauthClient: true },
+        });
+        if (!grant) {
+            return undefined;
+        }
+        const session = await this.connection.getRepository(ctx, Session).findOne({
+            where: { id: grant.vendureSessionId },
+            select: { id: true, token: true },
+        });
+        return { grant, sessionToken: session?.token ?? null };
     }
 
     /** Checks the toolset matches, so a code requested for one API can't be used to spoof a token for the other. */
@@ -665,6 +707,17 @@ export class McpOauthService {
                 );
             }
         }
+        // As on the bearer-token path: the grant of a deleted User is revoked, and the grant of a
+        // disabled User is kept, without rotating the refresh token, so that it works again once
+        // the User is enabled.
+        const user = await this.userService.getUserById(ctx, grant.actorId);
+        if (!user || user.deletedAt) {
+            await this.grantSessions.revokeGrant(ctx, grant);
+            throw new McpOauthError('invalid_grant', 'Vendure user no longer exists');
+        }
+        if (!user.enabled) {
+            throw new McpOauthError('invalid_grant', 'Vendure user is disabled');
+        }
 
         const now = new Date();
         const accessPlaintext = randomToken();
@@ -713,10 +766,13 @@ export class McpOauthService {
         if (!user || user.deletedAt) {
             throw new McpOauthError('invalid_grant', 'Vendure user no longer exists');
         }
+        if (!user.enabled) {
+            throw new McpOauthError('invalid_grant', 'Vendure user is disabled');
+        }
         const now = new Date();
         const accessPlaintext = randomToken();
         const refreshPlaintext = randomToken();
-        const createdSession = await this.grantSessions.createVendureSession(ctx, user);
+        const createdSession = await this.grantSessions.createVendureSession(ctx, user, actorType);
         await this.connection.getRepository(ctx, McpOauthGrant).save(
             new McpOauthGrant({
                 accessTokenHash: this.hashLookup(accessPlaintext),
@@ -779,7 +835,7 @@ export class McpOauthService {
     }
 
     private createAdminCtx(): Promise<RequestContext> {
-        return this.requestContextService.create({ apiType: 'admin' });
+        return this.requestContextService.create({ apiType: 'admin', isGlobal: true });
     }
 
     /** Expects the Vendure server's own origin, since Vendure serves the admin consent page itself. */

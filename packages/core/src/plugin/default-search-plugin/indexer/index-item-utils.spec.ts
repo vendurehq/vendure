@@ -1,78 +1,56 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
-import { SearchIndexItem } from '../entities/search-index-item.entity';
+import { SearchItem } from '../entities/search-item.entity';
 
-import { dedupeSearchIndexItems } from './index-item-utils';
+import { dedupeByKey, SYNTHETIC_VARIANT_ID } from './index-item-utils';
 
-describe('dedupeSearchIndexItems()', () => {
-    const threeColumnPk = ['productVariantId', 'languageCode', 'channelId'];
-    const fourColumnPk = [...threeColumnPk, 'currencyCode'];
+describe('dedupeByKey()', () => {
+    const key: Array<keyof SearchItem> = ['productId', 'productVariantId', 'languageCode'];
 
     it('returns an empty array for empty input', () => {
-        expect(dedupeSearchIndexItems([], threeColumnPk)).toEqual([]);
+        expect(dedupeByKey<SearchItem>([], key)).toEqual([]);
     });
 
-    it('keeps items with distinct primary keys', () => {
-        const items = [
-            new SearchIndexItem({ productVariantId: 1, languageCode: LanguageCode.en, channelId: 1 }),
-            new SearchIndexItem({ productVariantId: 2, languageCode: LanguageCode.en, channelId: 1 }),
-            new SearchIndexItem({ productVariantId: 1, languageCode: LanguageCode.de, channelId: 1 }),
-            new SearchIndexItem({ productVariantId: 1, languageCode: LanguageCode.en, channelId: 2 }),
+    it('keeps rows with distinct keys', () => {
+        const rows = [
+            new SearchItem({ productId: 1, productVariantId: 1, languageCode: LanguageCode.en }),
+            new SearchItem({ productId: 1, productVariantId: 2, languageCode: LanguageCode.en }),
+            new SearchItem({ productId: 1, productVariantId: 1, languageCode: LanguageCode.de }),
         ];
 
-        expect(dedupeSearchIndexItems(items, threeColumnPk)).toEqual(items);
+        expect(dedupeByKey(rows, key)).toEqual(rows);
     });
 
-    it('keeps only the last occurrence of a duplicated primary key', () => {
-        const first = new SearchIndexItem({
+    it('keeps only the last occurrence of a duplicated key', () => {
+        const first = new SearchItem({
+            productId: 1,
             productVariantId: 1,
             languageCode: LanguageCode.en,
-            channelId: 1,
             productName: 'stale',
         });
-        const second = new SearchIndexItem({
+        const second = new SearchItem({
+            productId: 1,
             productVariantId: 1,
             languageCode: LanguageCode.en,
-            channelId: 1,
             productName: 'fresh',
         });
 
-        expect(dedupeSearchIndexItems([first, second], threeColumnPk)).toEqual([second]);
+        expect(dedupeByKey([first, second], key)).toEqual([second]);
     });
 
-    it('collapses synthetic variant items sharing productVariantId 0', () => {
-        const productA = new SearchIndexItem({
-            productVariantId: 0,
-            languageCode: LanguageCode.en,
-            channelId: 1,
+    it('keeps the rows of two Products without variants apart', () => {
+        const productA = new SearchItem({
             productId: 1,
-        });
-        const productB = new SearchIndexItem({
-            productVariantId: 0,
+            productVariantId: SYNTHETIC_VARIANT_ID,
             languageCode: LanguageCode.en,
-            channelId: 1,
+        });
+        const productB = new SearchItem({
             productId: 2,
-        });
-
-        expect(dedupeSearchIndexItems([productA, productB], threeColumnPk)).toEqual([productB]);
-    });
-
-    it('treats currencyCode as part of the key only when it is a primary key property', () => {
-        const usdItem = new SearchIndexItem({
-            productVariantId: 1,
+            productVariantId: SYNTHETIC_VARIANT_ID,
             languageCode: LanguageCode.en,
-            channelId: 1,
-            currencyCode: CurrencyCode.USD,
-        });
-        const gbpItem = new SearchIndexItem({
-            productVariantId: 1,
-            languageCode: LanguageCode.en,
-            channelId: 1,
-            currencyCode: CurrencyCode.GBP,
         });
 
-        expect(dedupeSearchIndexItems([usdItem, gbpItem], fourColumnPk)).toEqual([usdItem, gbpItem]);
-        expect(dedupeSearchIndexItems([usdItem, gbpItem], threeColumnPk)).toEqual([gbpItem]);
+        expect(dedupeByKey([productA, productB], key)).toEqual([productA, productB]);
     });
 });

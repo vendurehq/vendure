@@ -8,7 +8,6 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { DetailFormGrid } from '@/vdb/framework/layout-engine/page-layout.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans } from '@lingui/react/macro';
 import { VariablesOf } from 'gql.tada';
@@ -22,7 +21,7 @@ type ModifyOrderInput = VariablesOf<typeof modifyOrderDocument>['input'];
 type SurchargeInput = NonNullable<ModifyOrderInput['surcharges']>[number];
 
 const surchargeFormSchema = z.object({
-    description: z.string().min(1),
+    description: z.string().regex(/\S/),
     sku: z.string().optional(),
     price: z.string().refine(val => !Number.isNaN(Number(val)) && Number(val) > 0, {
         message: 'Price must be a positive number',
@@ -48,13 +47,17 @@ export interface TaxDescriptionSuggestion {
 export interface AddSurchargeFormProps {
     onAddSurcharge: (surcharge: SurchargeInput) => void;
     taxDescriptions: readonly TaxDescriptionSuggestion[];
+    /** The order's currency, which the surcharge's price is in. */
+    currencyCode: string;
 }
 
 type TaxDescriptionItem = ComboboxFreeTextItem & { taxRate: number };
 
-export function AddSurchargeForm({ onAddSurcharge, taxDescriptions }: Readonly<AddSurchargeFormProps>) {
-    const { activeChannel } = useChannel();
-
+export function AddSurchargeForm({
+    onAddSurcharge,
+    taxDescriptions,
+    currencyCode,
+}: Readonly<AddSurchargeFormProps>) {
     const surchargeForm = useForm<SurchargeFormValues>({
         resolver: zodResolver(surchargeFormSchema),
         mode: 'onChange',
@@ -123,7 +126,7 @@ export function AddSurchargeForm({ onAddSurcharge, taxDescriptions }: Readonly<A
                                 {...field}
                                 value={Number(field.value) || 0}
                                 onChange={value => field.onChange(value.toString())}
-                                currency={activeChannel?.defaultCurrencyCode}
+                                currency={currencyCode}
                             />
                         )}
                     />

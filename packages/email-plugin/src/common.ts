@@ -35,7 +35,7 @@ export function getDevModeProductionWarning(
 export async function resolveTransportSettings(
     options: EmailPluginOptions,
     injector: Injector,
-    ctx?: RequestContext
+    ctx?: RequestContext,
 ): Promise<EmailTransportOptions> {
     if (typeof options.transport === 'function') {
         return options.transport(injector, ctx);

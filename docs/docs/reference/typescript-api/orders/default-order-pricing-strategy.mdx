@@ -1,0 +1,82 @@
+---
+title: "DefaultOrderPricingStrategy"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="130" packageName="@vendure/core" since="4.0.0" />
+
+The default [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy). It runs six steps over the working copy, each calling
+a strategy configured under the same key:
+
+1. Line prices: `orderOptions.orderItemPriceCalculationStrategy`.
+2. Tax for promotions: `taxOptions.taxLineCalculationStrategy.calculate()`, rates only.
+3. Promotions: `promotionOptions.promotionConditions` and `promotionActions`, with
+   `orderOptions.orderLineDiscountDistributionStrategy` and `orderOptions.promotionFreezeStrategy`.
+4. Shipping, then the shipping promotions: the ShippingMethod's checker and calculator, from
+   `shippingOptions.shippingEligibilityCheckers` and `shippingCalculators`.
+5. Final tax: `taxLineCalculationStrategy.calculateOrderTaxLines()`, or the amounts from the
+   rates, rounded as `taxOptions.taxRounding` sets.
+6. Tax summary: Vendure groups the tax lines by description, rate and code.
+
+Vendure recomputes the totals on the working copy after each step. The `stepStrategies` option
+replaces the strategies of steps 1, 2 and 5 for this instance.
+
+The lines of a [Seller](/reference/typescript-api/entities/seller#seller) are taxed at the tax target that the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy)
+gives for the Seller's [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). The target of each Seller is stored on the Order as
+`sellerTaxTargets`, as the Order's own target is stored as `taxZoneId` and `taxCountryCode`.
+In a Market whose prices include tax, when a Seller's target changes while the Order is a
+cart, for example because the Seller's origin changed, the Seller's lines are priced again, so
+that their prices are converted between gross and net. The other lines are not. A placed Order
+keeps the tax its lines were paid with: only a changed line takes the Seller's current target.
+A Seller's shipping lines are taxed at the rate that their ShippingMethod's calculator returns:
+the calculator gets the Seller's TaxOrigin, so it can rate from it.
+
+```ts title="Signature"
+class DefaultOrderPricingStrategy implements OrderPricingStrategy {
+    constructor(options: DefaultOrderPricingStrategyOptions = {})
+    init(injector: Injector) => ;
+    destroy() => ;
+    priceOrder(ctx: RequestContext, input: OrderPricingInput) => Promise<OrderPriceResult>;
+    priceLine(line: OrderLine, tax?: LineTax) => OrderLinePriceResult;
+    priceShippingLine(shippingLine: ShippingLine, providedTaxLines?: SnapshotTaxLine[]) => ShippingLinePriceResult;
+    priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]) => SurchargePriceResult;
+}
+```
+* Implements: [`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)
+
+
+
+<div className="members-wrapper">
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### destroy
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### priceOrder
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OrderPricingInput) => Promise<OrderPriceResult>`}   />
+
+
+### priceLine
+
+<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, tax?: LineTax) => OrderLinePriceResult`}   />
+
+
+### priceShippingLine
+
+<MemberInfo kind="method" type={`(shippingLine: <a href='/reference/typescript-api/entities/shipping-line#shippingline'>ShippingLine</a>, providedTaxLines?: SnapshotTaxLine[]) => ShippingLinePriceResult`}   />
+
+
+### priceSurcharge
+
+<MemberInfo kind="method" type={`(surcharge: <a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>, providedTaxLines?: SnapshotTaxLine[]) => SurchargePriceResult`}   />
+
+
+
+
+</div>

@@ -1,0 +1,43 @@
+---
+title: "FindCoveredStoresOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="116" packageName="@vendure/core" since="4.0.0" />
+
+Options for [StoreService](/reference/typescript-api/services/store-service#storeservice)`.findCovered()`.
+
+```ts title="Signature"
+interface FindCoveredStoresOptions {
+    permissions?: Permission[];
+    contextStoreOnly?: boolean;
+    poolId?: ID;
+    relations?: RelationPaths<Store>;
+}
+```
+
+<div className="members-wrapper">
+
+### permissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
+
+Only the Stores in which the active user holds one of these permissions. Without it, any
+permission counts.
+### contextStoreOnly
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Only the Store of the context, if it has one.
+### poolId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+Only the Stores of this CustomerPool.
+### relations
+
+<MemberInfo kind="property" type={`RelationPaths<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
+
+
+
+
+</div>

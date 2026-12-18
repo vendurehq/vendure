@@ -1,8 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ErrorCode } from '@vendure/common/lib/generated-types';
 import {
     defaultOrderProcess,
+    defaultPaymentProcess,
     LanguageCode,
     mergeConfig,
     type Order,
@@ -17,13 +20,10 @@ import {
 import { createErrorResultGuard, createTestEnvironment, type ErrorResultGuard } from '@vendure/testing';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { type orderFragment, orderWithLinesFragment } from './graphql/fragments-admin';
+import { type FragmentOf, graphql, type ResultOf } from './graphql/graphql-admin';
 import type { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
-import { type orderFragment, orderWithLinesFragment, type paymentFragment } from './graphql/fragments-admin';
-import { type FragmentOf, graphql } from './graphql/graphql-admin';
 import {
     adminTransitionToStateDocument,
     getOrderDocument,
@@ -132,9 +132,11 @@ describe('Payment process', () => {
     const orderWithLinesGuard: ErrorResultGuard<FragmentOf<typeof orderWithLinesFragment>> =
         createErrorResultGuard(input => !!input.total);
 
-    const paymentGuard: ErrorResultGuard<FragmentOf<typeof paymentFragment>> = createErrorResultGuard(
-        input => !!input.id,
-    );
+    type PaymentSuccessResult = Exclude<
+        ResultOf<typeof transitionPaymentToStateDocument>['transitionPaymentToState'],
+        { errorCode: string }
+    >;
+    const paymentGuard: ErrorResultGuard<PaymentSuccessResult> = createErrorResultGuard(input => !!input.id);
 
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -145,7 +147,7 @@ describe('Payment process', () => {
             },
             paymentOptions: {
                 paymentMethodHandlers: [testPaymentHandler],
-                customPaymentProcess: [customPaymentProcess],
+                process: [defaultPaymentProcess, customPaymentProcess],
             },
         }),
     );
@@ -178,7 +180,7 @@ describe('Payment process', () => {
         await server.destroy();
     });
 
-    it('CustomPaymentProcess is injectable', () => {
+    it('PaymentProcess is injectable', () => {
         expect(initSpy).toHaveBeenCalled();
         expect(initSpy.mock.calls[0][0]).toBe(true);
     });

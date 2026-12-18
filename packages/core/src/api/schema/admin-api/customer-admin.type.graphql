@@ -1,4 +1,6 @@
 type Customer implements Node {
     groups: [CustomerGroup!]!
     history(options: HistoryEntryListOptions): HistoryEntryList!
+    "The CustomerPool this Customer belongs to. An email address identifies one Customer per pool. Since 4.0.0"
+    pool: CustomerPool!
 }

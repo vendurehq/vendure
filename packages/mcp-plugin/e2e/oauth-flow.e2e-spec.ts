@@ -1,4 +1,5 @@
 import { ModuleRef } from '@nestjs/core';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     AdministratorService,
     AuthenticatedSession,
@@ -18,7 +19,6 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import {
     MCP_GRANT_ACTIVITY_UPDATE_INTERVAL_MS,
     MCP_UNUSED_OAUTH_CLIENT_RETENTION_MS,
@@ -47,7 +47,8 @@ import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'test-secret';
 // The issuer the plugin derives when none is configured: localhost on the configured API port.
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 describe('McpPlugin OAuth end-to-end flow', () => {
     // A deliberately short log retention: how long dead grants are kept is governed by
@@ -138,7 +139,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
     const runFlow = () =>
         runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken,
         });
 
@@ -390,7 +391,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         const user = await server.app.get(UserService).getUserById(ctx, grant.actorId);
         const loserSession = await server.app
             .get(McpGrantSessionService)
-            .recreateGrantSession(ctx, staleGrantView, user);
+            .recreateGrantSession(ctx, staleGrantView, user as NonNullable<typeof user>);
 
         expect(await mcpSessionCount(ctx, grant.actorId)).toBe(countAfterWinner);
         expect(loserSession.token).toBe(sessionTokenOf(winner.ctx));
@@ -508,7 +509,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         const doomedAdminToken = adminClient.getAuthToken();
         const { access_token, refresh_token, client_id, resource } = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: doomedAdminToken,
         });
         // Switching the shared client's user invalidated the session behind the suite-wide
@@ -534,6 +535,61 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                 resource,
             }),
         ).rejects.toThrow(/invalid or expired/i);
+    });
+
+    // A disabled administrator's MCP grant is refused, but kept, so that it works again
+    // once the administrator is enabled. Disabling deletes the admin's sessions, so the next call
+    // takes the re-creation path, which must not mint a session for the disabled account.
+    it('refuses MCP access of a disabled administrator until they are enabled again', async () => {
+        const oauth = server.app.get(McpOauthService);
+        const administratorService = server.app.get(AdministratorService);
+        const roleService = server.app.get(RoleService);
+        const connection = server.app.get(TransactionalConnection);
+        const bareCtx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const superadminUser = await connection
+            .getRepository(bareCtx, User)
+            .findOneByOrFail({ identifier: 'superadmin' });
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', user: superadminUser });
+
+        const superAdminRole = await roleService.getSuperAdminRole(ctx);
+        const disabledAdmin = await administratorService.create(ctx, {
+            firstName: 'Disabled',
+            lastName: 'Admin',
+            emailAddress: 'disabled-mcp@test.com',
+            password: 'test',
+            roleIds: [superAdminRole.id],
+        });
+        await adminClient.asUserWithCredentials('disabled-mcp@test.com', 'test');
+        const { access_token, refresh_token, client_id, resource } = await runAuthorizationCodeFlow({
+            baseUrl: baseUrl(),
+            issuer: getIssuer(),
+            superAdminToken: adminClient.getAuthToken(),
+        });
+        // Switching the shared client's user invalidated the session behind the suite-wide
+        // superadmin token, so capture the replacement for the tests that follow.
+        await adminClient.asSuperAdmin();
+        superAdminToken = adminClient.getAuthToken();
+
+        await administratorService.update(ctx, { id: disabledAdmin.id, enabled: false });
+
+        await expect(oauth.authenticateBearerToken(access_token, 'admin')).rejects.toThrow(
+            'Vendure user is disabled',
+        );
+        await expect(
+            oauth.exchangeToken({ grant_type: 'refresh_token', refresh_token, client_id, resource }),
+        ).rejects.toThrow('Vendure user is disabled');
+        expect((await grantFor(ctx, access_token)).revokedAt).toBeFalsy();
+
+        await administratorService.update(ctx, { id: disabledAdmin.id, enabled: true });
+
+        const authenticated = await oauth.authenticateBearerToken(access_token, 'admin');
+        expect(authenticated.grant.actorId).toBe(disabledAdmin.user.id);
+        // The refused refresh did not use the refresh token up
+        await expect(
+            oauth.exchangeToken({ grant_type: 'refresh_token', refresh_token, client_id, resource }),
+        ).resolves.toMatchObject({ access_token: expect.any(String) });
     });
 
     // W1-1: an authorization code outlives the account for up to its 60-second TTL. Core
@@ -564,7 +620,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         await adminClient.asUserWithCredentials('deleted-before-exchange@test.com', 'test');
         const pending = await runAuthorizationCodeFlowToCode({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         // Switching the shared client's user invalidated the session behind the suite-wide
@@ -761,7 +817,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                 state: null,
                 codeChallenge: 'challenge',
                 toolset: 'admin',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
                 expiresAt: new Date(Date.now() - 60_000),
             }),
         );
@@ -773,7 +829,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                 actorId: superadmin.id,
                 actorType: 'admin',
                 redirectUri: 'https://example.com/cb',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
                 codeChallenge: 'challenge',
                 channelId: null,
                 expiresAt: new Date(Date.now() - 60_000),
@@ -926,7 +982,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                 oauthClientId: client.id,
                 actorId: superadmin.id,
                 actorType: 'admin',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
                 accessTokenExpiresAt: new Date(Date.now() + 60_000),
                 expiresAt: new Date(Date.now() + MS_PER_DAY),
                 revokedAt: null,
@@ -1144,7 +1200,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         it('sends no-store on both a successful token response and a refused registration', async () => {
             const pending = await runAuthorizationCodeFlowToCode({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
             });
             const tokenRes = await exchangeCode({
@@ -1185,7 +1241,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
     // Single-use authorization codes and refresh-token rotation, driven through McpOauthService
     // directly rather than over HTTP.
     describe('single-use code and refresh rotation', () => {
-        const RESOURCE = `${ISSUER}/mcp/admin`;
+        const getResource = () => `${getIssuer()}/mcp/admin`;
 
         /** The services, admin context and code-seeding helper every test here works through. */
         const testEnv = async () => {
@@ -1196,7 +1252,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
             const seedCode = (clientId: string, codePlaintext: string) =>
                 seedAuthorizationCode(connection, ctx, {
                     tokenSecret: TOKEN_SECRET,
-                    resource: RESOURCE,
+                    resource: getResource(),
                     clientId,
                     codePlaintext,
                 });
@@ -1250,7 +1306,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                 grant_type: 'refresh_token',
                 refresh_token: first.refresh_token,
                 client_id: 'rotation-client',
-                resource: RESOURCE,
+                resource: getResource(),
             });
             expect(second.access_token).not.toBe(first.access_token);
 
@@ -1292,7 +1348,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                     grant_type: 'refresh_token',
                     refresh_token: first.refresh_token,
                     client_id: 'rotation-client',
-                    resource: RESOURCE,
+                    resource: getResource(),
                 }),
             ).rejects.toThrow('Refresh token invalid or expired');
         });
@@ -1310,7 +1366,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                     grant_type: 'refresh_token',
                     refresh_token: first.refresh_token,
                     client_id: 'rollback-client',
-                    resource: RESOURCE,
+                    resource: getResource(),
                 });
 
             await withFailingUpdate(connection, McpOauthClient, 'forced client update failure', async () => {
@@ -1332,7 +1388,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                 grant_type: 'refresh_token',
                 refresh_token: first.refresh_token,
                 client_id: 'reuse-client',
-                resource: RESOURCE,
+                resource: getResource(),
             });
 
             await expect(
@@ -1340,7 +1396,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                     grant_type: 'refresh_token',
                     refresh_token: first.refresh_token,
                     client_id: 'reuse-client',
-                    resource: RESOURCE,
+                    resource: getResource(),
                 }),
             ).rejects.toThrow('Refresh token invalid or expired');
 
@@ -1364,7 +1420,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
                     grant_type: 'refresh_token',
                     refresh_token: second.refresh_token,
                     client_id: 'reuse-client',
-                    resource: RESOURCE,
+                    resource: getResource(),
                 }),
             ).rejects.toThrow('Refresh token invalid or expired');
         });
@@ -1431,12 +1487,12 @@ describe('McpPlugin per-user rate limiting', () => {
         // same.
         const first = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: consentToken,
         });
         const second = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: consentToken,
         });
         expect(second.client_id).not.toBe(first.client_id);
@@ -1490,7 +1546,7 @@ describe('McpPlugin bearer authentication failure metering', () => {
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: consentToken,
         });
         const grantRepo = connection.getRepository(ctx, McpOauthGrant);

@@ -1,6 +1,6 @@
 // @ts-check
-import http from 'k6/http';
 import { check, fail } from 'k6';
+import http from 'k6/http';
 
 const AUTH_TOKEN_HEADER = 'Vendure-Auth-Token';
 

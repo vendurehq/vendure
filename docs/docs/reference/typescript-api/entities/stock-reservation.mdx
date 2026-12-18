@@ -1,0 +1,113 @@
+---
+title: "StockReservation"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/stock-reservation/stock-reservation.entity.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
+
+A StockReservation holds units of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) for a limited time, so that they
+cannot be sold to someone else. It is not tied to a [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation): the
+[StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy) chooses the location when the stock is allocated.
+
+A reservation is active while `expiresAt` is in the future. An expired reservation does not
+count, whether or not it has been deleted yet.
+
+The [StockReservationStrategy](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy) creates the reservations of the lines of an active Order.
+Plugins hold stock with `StockReservationService.holdStock()`, which sets the `holder`.
+
+```ts title="Signature"
+class StockReservation extends VendureEntity {
+    constructor(input?: DeepPartial<StockReservation>)
+    @ManyToOne(type => ProductVariant, { onDelete: 'CASCADE' })
+    productVariant: ProductVariant;
+    @EntityId()
+    productVariantId: ID;
+    @Index()
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'CASCADE' })
+    seller?: Seller | null;
+    @EntityId({ nullable: true })
+    sellerId?: ID | null;
+    @Index()
+    @ManyToOne(type => Order, { nullable: true, onDelete: 'CASCADE' })
+    order?: Order | null;
+    @EntityId({ nullable: true })
+    orderId?: ID | null;
+    @ManyToOne(type => OrderLine, { nullable: true, onDelete: 'CASCADE' })
+    orderLine?: OrderLine | null;
+    @EntityId({ nullable: true })
+    orderLineId?: ID | null;
+    @Index()
+    @Column({ type: 'varchar', nullable: true })
+    holder?: string | null;
+    @Column()
+    quantity: number;
+    @Index()
+    @Column({ type: Date })
+    expiresAt: Date;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+
+<div className="members-wrapper">
+
+### productVariant
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
+The [Seller](/reference/typescript-api/entities/seller#seller) of the offer whose stock is reserved, or `null` for the shop's own offer.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### order
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a> | null`}   />
+
+The Order of the line which holds the reservation, or `null` for a hold made with
+`StockReservationService.holdStock()`.
+### orderId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### orderLine
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a> | null`}   />
+
+
+### orderLineId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### holder
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+The key of a hold made with `StockReservationService.holdStock()`, for example `quote:42`.
+`null` for the reservation of an OrderLine.
+### quantity
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### expiresAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+
+
+</div>

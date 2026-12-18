@@ -4,7 +4,7 @@ generated: true
 ---
 ## PermissionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="86" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="170" packageName="@vendure/core" />
 
 Defines a new Permission with which to control access to GraphQL resolvers & REST controllers.
 Used in conjunction with the [Allow](/reference/typescript-api/request/allow-decorator#allow) decorator (see example below).
@@ -60,7 +60,7 @@ Returns the permission defined by this definition, for use in the
 </div>
 ## CrudPermissionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="146" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="239" packageName="@vendure/core" />
 
 Defines a set of CRUD Permissions for the given name, i.e. a `name` of 'Wishlist' will create
 4 Permissions: 'CreateWishlist', 'ReadWishlist', 'UpdateWishlist' & 'DeleteWishlist'.
@@ -69,6 +69,14 @@ Defines a set of CRUD Permissions for the given name, i.e. a `name` of 'Wishlist
 
 ```ts
 export const wishlist = new CrudPermissionDefinition('Wishlist');
+```
+
+```ts
+export const warehouse = new CrudPermissionDefinition('Warehouse', {
+  description: operation => `Allows to ${operation} warehouses`,
+  // A Store or Seller role can read them, but only a global role can change them
+  scopes: { create: ['global'], update: ['global'], delete: ['global'] },
+});
 ```
 
 ```ts
@@ -93,7 +101,7 @@ export class WishlistResolver {
 
 ```ts title="Signature"
 class CrudPermissionDefinition extends PermissionDefinition {
-    constructor(name: string, descriptionFn?: (operation: 'create' | 'read' | 'update' | 'delete') => string)
+    constructor(name: string, options: CrudPermissionDefinitionOptions = {})
     Create: Permission
     Read: Permission
     Update: Permission
@@ -135,7 +143,7 @@ Returns the 'Delete' CRUD permission defined by this definition, for use in the
 </div>
 ## RwPermissionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="245" packageName="@vendure/core" since="3.5.0" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="341" packageName="@vendure/core" since="3.5.0" />
 
 Defines a set of Read-Write Permissions for the given name, i.e. a `name` of 'DashboardSavedViews' will create
 2 Permissions: 'ReadDashboardSavedViews' and 'WriteDashboardSavedViews'.
@@ -143,7 +151,9 @@ Defines a set of Read-Write Permissions for the given name, i.e. a `name` of 'Da
 *Example*
 
 ```ts
-export const dashboardSavedViews = new RwPermissionDefinition('DashboardSavedViews');
+export const dashboardSavedViews = new RwPermissionDefinition('DashboardSavedViews', {
+  scopes: ['global', 'store'],
+});
 ```
 
 ```ts
@@ -174,7 +184,7 @@ export class DashboardResolver {
 
 ```ts title="Signature"
 class RwPermissionDefinition extends PermissionDefinition {
-    constructor(name: string, descriptionFn?: (operation: 'read' | 'write') => string)
+    constructor(name: string, options: RwPermissionDefinitionOptions = {})
     Read: Permission
     Write: Permission
 }
@@ -200,9 +210,79 @@ Returns the 'Write' permission defined by this definition, for use in the
 
 
 </div>
+## PermissionScope
+
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="12" packageName="@vendure/core" since="4.0.0" />
+
+The kind of scope at which a role can be assigned: `global` (the whole installation),
+`store` (one Store) or `seller` (one Seller).
+
+```ts title="Signature"
+type PermissionScope = 'global' | 'store' | 'seller'
+```
+## CrudPermissionDefinitionOptions
+
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+Options of a [CrudPermissionDefinition](/reference/typescript-api/auth/permission-definition#crudpermissiondefinition).
+
+```ts title="Signature"
+interface CrudPermissionDefinitionOptions {
+    description?: (operation: 'create' | 'read' | 'update' | 'delete') => string;
+    scopes?: PermissionScope[] | Partial<Record<'create' | 'read' | 'update' | 'delete', PermissionScope[]>>;
+}
+```
+
+<div className="members-wrapper">
+
+### description
+
+<MemberInfo kind="property" type={`(operation: 'create' | 'read' | 'update' | 'delete') => string`}   />
+
+Returns the description of each of the permissions.
+### scopes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[] | Partial<Record<'create' | 'read' | 'update' | 'delete', <a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[]>>`} default={`['global', 'store', 'seller']`}   />
+
+The scopes at which the permissions apply: either one list for all operations, or a list
+per operation. An operation which is left out applies at all scopes. See
+[PermissionDefinitionConfig](/reference/typescript-api/auth/permission-definition#permissiondefinitionconfig) for the meaning of a scope.
+
+
+</div>
+## RwPermissionDefinitionOptions
+
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
+
+Options of a [RwPermissionDefinition](/reference/typescript-api/auth/permission-definition#rwpermissiondefinition).
+
+```ts title="Signature"
+interface RwPermissionDefinitionOptions {
+    description?: (operation: 'read' | 'write') => string;
+    scopes?: PermissionScope[] | Partial<Record<'read' | 'write', PermissionScope[]>>;
+}
+```
+
+<div className="members-wrapper">
+
+### description
+
+<MemberInfo kind="property" type={`(operation: 'read' | 'write') => string`}   />
+
+Returns the description of each of the permissions.
+### scopes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[] | Partial<Record<'read' | 'write', <a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[]>>`} default={`['global', 'store', 'seller']`}   />
+
+The scopes at which the permissions apply: either one list for both operations, or a list
+per operation. An operation which is left out applies at all scopes. See
+[PermissionDefinitionConfig](/reference/typescript-api/auth/permission-definition#permissiondefinitionconfig) for the meaning of a scope.
+
+
+</div>
 ## PermissionDefinitionConfig
 
-<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="10" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/permission-definition.ts" sourceLine="82" packageName="@vendure/core" />
 
 Configures a [PermissionDefinition](/reference/typescript-api/auth/permission-definition#permissiondefinition)
 
@@ -212,6 +292,7 @@ interface PermissionDefinitionConfig {
     description?: string;
     assignable?: boolean;
     internal?: boolean;
+    scopes?: PermissionScope[];
 }
 ```
 
@@ -240,6 +321,15 @@ should be left as the default `true` except in special cases.
 
 Internal permissions are not exposed via the API and are reserved for
 special use-cases such at the `Owner` or `Public` permissions.
+### scopes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-definition#permissionscope'>PermissionScope</a>[]`} default={`['global', 'store', 'seller']`}  since="4.0.0"  />
+
+The scopes at which this permission applies. A role assigned to a Store or a Seller only
+grants the permission if the list includes `store` or `seller` respectively. A global
+assignment grants every permission of its role, whatever this list contains.
+
+For example, `['global']` defines a permission which a Store or Seller assignment never grants.
 
 
 </div>

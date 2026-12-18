@@ -1,16 +1,14 @@
-import { getPlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import {
     getNavMenuConfig,
     setNavMenuConfig,
     validateNavigationShortcuts,
 } from '../nav-menu/nav-menu-extensions.js';
-import { registerLockedNavigation } from '../platform-promotion/register-locked-navigation.js';
 import { globalRegistry } from '../registry/global-registry.js';
 
 import { registerDashboardCustomProviders } from './custom-providers.js';
 import { DashboardExtension } from './extension-api-types.js';
 import {
-    registerAlertExtensions,
+    registerCommandPaletteExtensions,
     registerDataTableExtensions,
     registerDetailFormExtensions,
     registerFormComponentExtensions,
@@ -19,6 +17,7 @@ import {
     registerLayoutExtensions,
     registerLoginExtensions,
     registerNavigationExtensions,
+    registerPriceListTargetInputExtensions,
     registerRefundDestinationExtensions,
     registerToolbarExtensions,
 } from './logic/index.js';
@@ -58,9 +57,6 @@ export function executeDashboardExtensionCallbacks() {
         setNavMenuConfig(config);
     }
 
-    // Locked Platform nav items and pages fill the places that no installed plugin took.
-    registerLockedNavigation(getPlatformPromotion().promotion);
-
     const shortcutValidation = validateNavigationShortcuts(getNavMenuConfig());
     setNavMenuConfig(shortcutValidation.config);
     if (shortcutValidation.errors.length) {
@@ -90,6 +86,7 @@ export function executeDashboardExtensionCallbacks() {
  * - Custom history entries
  * - Toolbar items
  * - Refund destinations
+ * - Command palette entries
  *
  * @example
  * ```tsx
@@ -98,8 +95,7 @@ export function executeDashboardExtensionCallbacks() {
  *     routes: [],
  *     pageBlocks: [],
  *     actionBarItems: [],
- *     alerts: [],
- *     widgets: [],
+ *     insights: { widgets: [] },
  *     customFormComponents: {},
  *     dataTables: [],
  *     detailForms: [],
@@ -107,6 +103,7 @@ export function executeDashboardExtensionCallbacks() {
  *     historyEntries: [],
  *     toolbarItems: [],
  *     refundDestinations: [],
+ *     commandPaletteItems: [],
  * });
  * ```
  *
@@ -127,8 +124,8 @@ export function defineDashboardExtension(extension: DashboardExtension) {
         // Register layout extensions (action bar items and page blocks)
         registerLayoutExtensions(extension.actionBarItems, extension.pageBlocks);
 
-        // Register insights extensions; deprecated top-level `widgets` is merged with `insights.widgets`.
-        registerInsightsExtensions(extension.insights, extension.widgets);
+        // Register insights extensions (widgets, widget exclusions and filters)
+        registerInsightsExtensions(extension.insights);
 
         // Register form component extensions for custom fields and configurable operation arguments
         registerFormComponentExtensions(extension.customFormComponents);
@@ -139,9 +136,6 @@ export function defineDashboardExtension(extension: DashboardExtension) {
         // Register detail form extensions
         registerDetailFormExtensions(extension.detailForms);
 
-        // Register alert extensions
-        registerAlertExtensions(extension.alerts);
-
         // Register login extensions
         registerLoginExtensions(extension.login);
 
@@ -151,11 +145,17 @@ export function defineDashboardExtension(extension: DashboardExtension) {
         // Register refund destination presentation extensions
         registerRefundDestinationExtensions(extension.refundDestinations);
 
+        // Register inputs for price list target types
+        registerPriceListTargetInputExtensions(extension.priceListTargetInputs);
+
         // Register dashboard custom providers
         registerDashboardCustomProviders(extension.customProviders);
 
         // Register toolbar extensions
         registerToolbarExtensions(extension.toolbarItems);
+
+        // Register command palette entries
+        registerCommandPaletteExtensions(extension.commandPaletteItems);
 
         // Execute extension source change callbacks
         const callbacks = globalRegistry.get('extensionSourceChangeCallbacks');

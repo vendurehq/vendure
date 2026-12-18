@@ -11,7 +11,10 @@ import { VendureEvent } from '../vendure-event';
  * @docsPage Event Types
  */
 export class AccountVerifiedEvent extends VendureEvent {
-    constructor(public ctx: RequestContext, public customer: Customer) {
+    constructor(
+        public ctx: RequestContext,
+        public customer: Customer,
+    ) {
         super();
     }
 }

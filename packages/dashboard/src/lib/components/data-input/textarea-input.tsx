@@ -15,7 +15,7 @@ export function TextareaInput(props: Readonly<DashboardFormComponentProps>) {
         <Textarea
             ref={props.ref}
             onBlur={props.onBlur}
-            value={props.value}
+            value={props.value ?? ''}
             onChange={e => props.onChange(e.target.value)}
             disabled={readOnly}
         />

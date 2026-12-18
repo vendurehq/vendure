@@ -29,16 +29,27 @@ import {
     CustomFieldConfig,
     CustomFields,
 } from '../../config/custom-field/custom-field-types';
+import { getDatabaseType } from '../../connection/database-type';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { isColumnDefaultSupported } from '../../entity/register-custom-entity-fields';
+import { restrictToVisibleOrders } from '../../service/helpers/utils/order-utils';
 import { parseContext } from '../common/parse-context';
 import { internal_getRequestContext, RequestContext } from '../common/request-context';
 import { userHasPermissionsOnCustomField } from '../common/user-has-permissions-on-custom-field';
 import { validateCustomFieldValue } from '../common/validate-custom-field-value';
+import { getEntityNameOfGraphQlType } from '../config/get-custom-fields-config-without-interfaces';
 import { ORDER_LINE_ADD_INPUT_TYPES, ORDER_LINE_ADJUST_INPUT_TYPES } from '../config/graphql-custom-fields';
 
 const ORDER_LINE_CUSTOM_FIELDS_INPUT = 'OrderLineCustomFieldsInput';
+
+/**
+ * The Shop API queries that price an order line which is not saved. Their OrderLine custom fields get the
+ * same processing as the `addItemToOrder` input, so that the price equals the price of the cart line.
+ */
+const ORDER_LINE_PRICE_QUERIES = ['buyerPrice', 'buyerPrices'];
+const ORDER_LINE_PRICE_INPUT = 'BuyerPriceInput';
 
 type InputParent = { name: string; value: any };
 
@@ -53,13 +64,13 @@ type InputParent = { name: string; value: any };
  */
 function getOrderLinePosition(mutationName: string, parent: InputParent): 'add' | 'adjust' | undefined {
     if (parent.name === mutationName) {
-        // The value is a direct argument of the mutation.
-        if (mutationName === 'addItemToOrder') {
+        // The value is a direct argument of the mutation or query.
+        if (mutationName === 'addItemToOrder' || mutationName === 'buyerPrice') {
             return 'add';
         }
         return mutationName === 'adjustOrderLine' ? 'adjust' : undefined;
     }
-    if (ORDER_LINE_ADD_INPUT_TYPES.includes(parent.name)) {
+    if (ORDER_LINE_ADD_INPUT_TYPES.includes(parent.name) || parent.name === ORDER_LINE_PRICE_INPUT) {
         return 'add';
     }
     if (parent.name === 'OrderLineInput') {
@@ -74,6 +85,9 @@ function getOrderLinePosition(mutationName: string, parent: InputParent): 'add' 
  *
  * 1. Applying default values when fields are explicitly set to null (create operations only)
  * 2. Validating custom field values according to their constraints
+ *
+ * It also processes the OrderLine custom fields of the `buyerPrice` and `buyerPrices` queries (see
+ * {@link ORDER_LINE_PRICE_QUERIES}). No other query is processed.
  *
  * Scoped to the field being resolved via info.fieldName, ensuring correct type
  * resolution even when a single document contains multiple mutation fields.
@@ -113,6 +127,8 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
         const { operation, schema, fieldName } = parsedContext.info;
         if (operation.operation === 'mutation') {
             await this.processMutationCustomFields(context, schema, fieldName);
+        } else if (operation.operation === 'query' && ORDER_LINE_PRICE_QUERIES.includes(fieldName)) {
+            await this.processOrderLinePriceQuery(context, schema, fieldName);
         }
 
         return next.handle();
@@ -143,6 +159,53 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
             }
         }
         await this.processOrderLineCustomFields(fieldDef, args, ctx, injector);
+    }
+
+    /**
+     * Processes the OrderLine custom fields of a query which prices an order line that is not saved. They
+     * get the processing of the `addItemToOrder` input. Then each field which the input leaves out gets its
+     * default value, if the database stores a column default for the field. When `addItemToOrder` leaves
+     * out a field, the column default gives the saved line the same value. Readonly, internal and
+     * non-public fields also get their defaults, and are not validated, because the client did not send
+     * them. The defaults are added also when the Shop API has no OrderLine custom fields input.
+     */
+    private async processOrderLinePriceQuery(
+        context: ExecutionContext,
+        schema: GraphQLSchema,
+        fieldName: string,
+    ) {
+        const fieldDef = schema.getQueryType()?.getFields()[fieldName];
+        if (!fieldDef) {
+            return;
+        }
+        const args = GqlExecutionContext.create(context).getArgs();
+        // `buyerPrice` takes the custom fields of one line as arguments. `buyerPrices` takes a list of lines.
+        const lineInputs: Array<Record<string, any>> =
+            fieldName === 'buyerPrice' ? [args] : Array.isArray(args.input) ? args.input : [];
+        // The same limit as in the resolver, checked before the custom fields are validated
+        const limit = this.configService.apiOptions.shopListQueryLimit;
+        if (fieldName === 'buyerPrices' && lineInputs.length > limit) {
+            throw new UserInputError('error.list-query-limit-exceeded', { limit });
+        }
+        const ctx = internal_getRequestContext(parseContext(context).req);
+        const injector = new Injector(this.moduleRef);
+
+        this.stripSecretPlaceholders(fieldDef, schema, args);
+        await this.processOrderLineCustomFields(fieldDef, args, ctx, injector);
+
+        const dbEngine = getDatabaseType(this.configService.dbConnectionOptions);
+        const defaults: Record<string, any> = {};
+        for (const config of this.configService.customFields.OrderLine ?? []) {
+            if (config.defaultValue !== undefined && isColumnDefaultSupported(config, dbEngine)) {
+                defaults[getGraphQlInputName(config)] = config.defaultValue;
+            }
+        }
+        if (Object.keys(defaults).length === 0) {
+            return;
+        }
+        for (const lineInput of lineInputs) {
+            lineInput.customFields = { ...defaults, ...lineInput.customFields };
+        }
     }
 
     /**
@@ -237,8 +300,8 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
      *
      * A field the administrator cannot read is never compared with the stored value. If it were, the
      * error or its absence would reveal whether a guessed value is the stored value. The order lines are
-     * loaded only from the active Channel, so the comparison reveals nothing about order lines in other
-     * Channels.
+     * loaded only from the Orders a read in the context sees (see `restrictToVisibleOrders()`), so the
+     * comparison reveals nothing about the order lines of other Stores or Sellers.
      */
     private async removeUnchangedProtectedFields(
         ctx: RequestContext,
@@ -272,18 +335,25 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
             return;
         }
         const relationFields = [...readonlyFields].filter(config => config.type === 'relation');
-        const orderLines = await injector
-            .get(TransactionalConnection)
+        const connection = injector.get(TransactionalConnection);
+        const visibleLinesQuery = connection
             .getRepository(ctx, OrderLine)
-            .find({
-                where: {
-                    id: In(toCompare.map(({ orderLineId }) => orderLineId)),
-                    order: { channels: { id: ctx.channelId } },
-                },
-                relations: findOptionsArrayToObject<OrderLine>(
-                    relationFields.map(config => `customFields.${config.name}`),
-                ),
-            });
+            .createQueryBuilder('line')
+            .select('line.id')
+            .innerJoin('line.order', 'order')
+            .where('line.id IN (:...lineIds)', { lineIds: toCompare.map(({ orderLineId }) => orderLineId) });
+        const visibleLineIds = (await restrictToVisibleOrders(visibleLinesQuery, ctx, 'order').getMany()).map(
+            line => line.id,
+        );
+        if (visibleLineIds.length === 0) {
+            return;
+        }
+        const orderLines = await connection.getRepository(ctx, OrderLine).find({
+            where: { id: In(visibleLineIds) },
+            relations: findOptionsArrayToObject<OrderLine>(
+                relationFields.map(config => `customFields.${config.name}`),
+            ),
+        });
         for (const { customFields, orderLineId } of toCompare) {
             const orderLine = orderLines.find(line => idsAreEqual(line.id, orderLineId));
             if (!orderLine) {
@@ -470,8 +540,26 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
         for (const inputVariable of inputVariables) {
             if (shouldApplyDefaults) {
                 this.applyDefaultsForEntity(typeName, inputVariable);
+                this.assertNonNullableRelationsGiven(typeName, inputVariable);
             }
             await this.validateInput(typeName, ctx, injector, inputVariable);
+        }
+    }
+
+    /**
+     * A non-nullable single relation has no column default, so a create input must give it a value.
+     * Without this check the insert would fail with a database constraint error.
+     */
+    private assertNonNullableRelationsGiven(typeName: string, variableValues: any) {
+        const entityName = this.getEntityNameFromInputType(typeName);
+        const customFieldConfig: CustomFieldConfig[] = this.configService.customFields[entityName] ?? [];
+        for (const config of customFieldConfig) {
+            if (config.type !== 'relation' || config.list || config.nullable !== false || config.internal) {
+                continue;
+            }
+            if (variableValues.customFields?.[getGraphQlInputName(config)] == null) {
+                throw new UserInputError('error.field-invalid-non-nullable', { name: config.name });
+            }
         }
     }
 
@@ -522,11 +610,9 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
         }
         // Remove "Create" or "Update" prefix and "Input" suffix
         // e.g., "CreateProductInput" -> "Product", "UpdateCustomerInput" -> "Customer"
-        if (typeName.startsWith('Create')) {
-            return typeName.slice(6, -5); // Remove "Create" and "Input"
-        }
-        if (typeName.startsWith('Update')) {
-            return typeName.slice(6, -5); // Remove "Update" and "Input"
+        if (typeName.startsWith('Create') || typeName.startsWith('Update')) {
+            // A view type such as ProductVariantPrice has the custom fields of its entity
+            return getEntityNameOfGraphQlType(typeName.slice(6, -5));
         }
         return typeName;
     }

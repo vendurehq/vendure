@@ -1,6 +1,9 @@
+import type { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
-import { withDescription } from '../../../.storybook/with-description.js';
+
+import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
+import { withDescription } from '../../../../.storybook/with-description.js';
+
 import { NumberInput } from './number-input.js';
 
 const meta = {
@@ -46,26 +49,28 @@ export const Playground: Story = {
         step: 1,
         disabled: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('playground');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px]">
-                <NumberInput {...field} {...args} />
+                <NumberInput {...args} {...field} />
             </div>
         );
     },
 };
 
 export const Float: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('float');
+    args: {
+        step: 0.01,
+    },
+    render: (args: { step?: number; value?: unknown }, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
-                <NumberInput {...field} step={0.01} fieldDef={{ type: 'float' }} />
+                <NumberInput {...args} {...field} fieldDef={{ type: 'float' } as ConfigurableFieldDef} />
                 <div className="text-sm text-muted-foreground">
-                    <div>Floating point with step 0.01</div>
+                    {/* A float input without a step uses 0.01 */}
+                    <div>Floating point with step {args.step ?? 0.01}</div>
                 </div>
             </div>
         );
@@ -73,12 +78,18 @@ export const Float: Story = {
 };
 
 export const WithPrefixAndSuffix: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('withAffix');
+    args: {
+        step: 10,
+    },
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
-                <NumberInput {...field} fieldDef={{ ui: { prefix: '$', suffix: 'USD' } }} step={10} />
+                <NumberInput
+                    {...args}
+                    {...field}
+                    fieldDef={{ ui: { prefix: '$', suffix: 'USD' } } as ConfigurableFieldDef}
+                />
                 <div className="text-sm text-muted-foreground">
                     Demonstrates fieldDef.ui.prefix and fieldDef.ui.suffix
                 </div>
@@ -88,12 +99,11 @@ export const WithPrefixAndSuffix: Story = {
 };
 
 export const NullValue: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('nullValue');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
-                <NumberInput {...field} />
+                <NumberInput {...args} {...field} />
                 <div className="text-sm text-muted-foreground">
                     <div className="mt-1 text-xs">When input is cleared, value becomes null</div>
                 </div>

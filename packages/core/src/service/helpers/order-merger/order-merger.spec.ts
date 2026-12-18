@@ -99,7 +99,9 @@ describe('OrderMerger', () => {
             const result = await orderMerger.merge(ctx, guestOrder, existingOrder);
 
             expect(result.order).toBe(existingOrder);
-            expect(result.linesToInsert).toEqual([{ productVariantId: 200, quantity: 2 }]);
+            expect(result.linesToInsert).toEqual([
+                { productVariantId: 200, quantity: 2, guestOrderLineId: 20, sellerId: null },
+            ]);
             expect(result.linesToModify).toEqual([]);
             expect(result.linesToDelete).toEqual([]);
             expect(result.orderToDelete).toBe(guestOrder);
@@ -130,9 +132,39 @@ describe('OrderMerger', () => {
 
             expect(result.order).toBe(existingOrder);
             expect(result.linesToInsert).toEqual([
-                { productVariantId: 200, quantity: 2, customFields: { foo: 'bar' } },
+                {
+                    productVariantId: 200,
+                    quantity: 2,
+                    customFields: { foo: 'bar' },
+                    guestOrderLineId: 20,
+                    sellerId: null,
+                },
             ]);
             expect(result.orderToDelete).toBe(guestOrder);
+        });
+
+        it('leaves the lines the pricing strategy owns out of the merge', async () => {
+            const guestOrder = createOrderFromLines([
+                { lineId: 1, quantity: 20, productVariantId: 100 },
+                { lineId: 2, quantity: 2, productVariantId: 200 },
+            ]);
+            guestOrder.lines[1].pricingKey = 'free-goods:1';
+            const existingOrder = createOrderFromLines([
+                { lineId: 10, quantity: 1, productVariantId: 200 },
+                { lineId: 11, quantity: 1, productVariantId: 300 },
+            ]);
+            existingOrder.lines[1].pricingKey = 'free-goods:9';
+
+            const result = await orderMerger.merge(ctx, guestOrder, existingOrder);
+
+            // The guest's gift isn't copied, and the paid line of the same variant keeps its units.
+            expect(result.linesToInsert).toEqual([
+                { productVariantId: 100, quantity: 20, guestOrderLineId: 1, sellerId: null },
+            ]);
+            expect(result.linesToModify).toEqual([]);
+            // The existing Order's gift is left for afterPricing to reconcile.
+            expect(result.linesToDelete).toEqual([]);
+            expect(existingOrder.lines.length).toBe(2);
         });
     });
 });

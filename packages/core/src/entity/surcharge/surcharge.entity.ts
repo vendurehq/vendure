@@ -1,15 +1,15 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
+import { SurchargeSource, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import { SurchargeType } from '../../common/order-pricing/order-price-snapshot-types';
 import { roundMoney } from '../../common/round-money';
-import { grossPriceOf, netPriceOf } from '../../common/tax-utils';
 import { VendureEntity } from '../base/base.entity';
 import { Money } from '../money.decorator';
-import { Order } from '../order/order.entity';
 import { OrderModification } from '../order-modification/order-modification.entity';
+import { Order } from '../order/order.entity';
 
 /**
  * @description
@@ -55,22 +55,55 @@ export class Surcharge extends VendureEntity {
     @ManyToOne(type => OrderModification, orderModification => orderModification.surcharges)
     orderModification: OrderModification;
 
-    @Calculated()
-    get price(): number {
-        return roundMoney(
-            this.listPriceIncludesTax ? netPriceOf(this.listPrice, this.taxRate) : this.listPrice,
-        );
-    }
+    /**
+     * @description
+     * What the Surcharge is for. `surcharge` is the default; an {@link OrderPricingStrategy} can
+     * use its own types, such as `rounding` or `fee`.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', default: 'surcharge' })
+    type: SurchargeType;
 
-    @Calculated()
-    get priceWithTax(): number {
-        return roundMoney(
-            this.listPriceIncludesTax ? this.listPrice : grossPriceOf(this.listPrice, this.taxRate),
-        );
+    /**
+     * @description
+     * Who owns the Surcharge: `INTENT` for one that an admin or a plugin added, `PRICING` for a
+     * part that the {@link OrderPricingStrategy} returned. Each pricing run replaces the values of
+     * the `PRICING` surcharges, and they keep their IDs while the strategy returns as many. Null on
+     * rows that were written before v4, which count as `INTENT`.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', nullable: true })
+    source: SurchargeSource | null;
+
+    /**
+     * @description
+     * The price of the Surcharge, excluding tax.
+     */
+    @Money({ default: 0 })
+    price: number;
+
+    /**
+     * @description
+     * The price of the Surcharge, including tax.
+     */
+    @Money({ default: 0 })
+    priceWithTax: number;
+
+    /**
+     * @description
+     * The price in the tax basis of `listPrice`. This is the value that the `amount` of a
+     * {@link TaxLine} is a share of.
+     *
+     * @internal
+     */
+    getTaxableTotal(): number {
+        return roundMoney(this.listPrice);
     }
 
     @Calculated()
     get taxRate(): number {
-        return summate(this.taxLines, 'taxRate');
+        return summate(this.taxLines ?? [], 'taxRate');
     }
 }

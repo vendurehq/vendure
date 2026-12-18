@@ -4,7 +4,7 @@ generated: true
 ---
 ## ShippingCalculator
 
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="48" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="133" packageName="@vendure/core" />
 
 The ShippingCalculator is used by a [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) to calculate the price of shipping on a given [Order](/reference/typescript-api/entities/order#order).
 
@@ -28,7 +28,93 @@ const flatRateCalculator = new ShippingCalculator({
     return {
       price: args.rate,
       taxRate: args.taxRate,
-      priceIncludesTax: ctx.channel.pricesIncludeTax,
+      priceIncludesTax: ctx.requireMarket().pricesIncludeTax,
+    };
+  },
+});
+```
+
+## Several options per ShippingMethod
+
+A calculator may instead return an array of results, one for each ShippingOption it offers. This suits
+carrier APIs which return several services with a price for each. Give every result a `code` which is
+unique within the array, so the chosen option can be identified when the Order is recalculated, and a
+`name` to show to the customer.
+
+The customer chooses an option with `setOrderShippingMethod(shippingMethods: [{ shippingMethodId, shippingOptionCode }])`.
+Without a code, the cheapest option is used. The chosen code is stored as `ShippingLine.shippingOptionCode`.
+Each time the Order is recalculated the calculator runs again and the result with the stored code is used.
+If that code is no longer returned, or the calculator returns nothing, the ShippingLine falls back to the
+cheapest option of any eligible ShippingMethod, as it does when a ShippingMethod becomes ineligible. The
+transition to `ArrangingPayment` is refused if the chosen option is no longer offered.
+
+A calculator which calls a carrier API should therefore return the last rates it got for the Order
+when the carrier cannot be reached, rather than nothing: an empty result replaces the customer's
+choice, and throwing fails the whole recalculation of the Order.
+
+*Example*
+
+```ts
+const carrierCalculator = new ShippingCalculator({
+  code: 'carrier-rates',
+  description: [{ languageCode: LanguageCode.en, value: 'Live carrier rates' }],
+  args: {},
+  calculate: async (ctx, order) => {
+    const rates = await carrierApi.getRates(order);
+    return rates.map(rate => ({
+      code: rate.serviceCode,
+      name: rate.serviceName,
+      price: rate.amount,
+      priceIncludesTax: false,
+      taxRate: 20,
+    }));
+  },
+});
+```
+
+## Shipping of a Seller
+
+A [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) owned by a [Seller](/reference/typescript-api/entities/seller#seller) ships that Seller's lines. Its calculator gets
+the Seller's [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin) as the fifth argument: the origin from which the
+[TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) taxes the Seller's order lines. For a ShippingMethod of a Store it is
+`undefined`. The built-in calculator ignores it and returns its configured `taxRate`. A
+calculator that taxes a Seller's shipping from the origin looks up the rate of the origin's
+country. The example below takes that rate in the Market's default tax Zone, so it matches the
+rate of the Seller's lines when the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) taxes them in that Zone and only
+chooses the country from the origin, as the strategy in the tax guide does. With a strategy
+that returns another Zone for a Seller, look the rate up in that Zone instead:
+
+*Example*
+
+```ts
+let taxRateService: TaxRateService;
+
+const originRateCalculator = new ShippingCalculator({
+  code: 'origin-rate-calculator',
+  description: [{ languageCode: LanguageCode.en, value: 'Flat rate, taxed from the Seller origin' }],
+  args: {
+    rate: { type: 'int', ui: { component: 'currency-form-input' } },
+    taxRate: { type: 'int', ui: { component: 'number-form-input', suffix: '%' } },
+    taxCategoryId: { type: 'ID' },
+  },
+  init: injector => {
+    taxRateService = injector.get(TaxRateService);
+  },
+  calculate: async (ctx, order, args, method, origin) => {
+    const market = ctx.requireMarket();
+    // The rate of the Seller's country, else the configured rate
+    const originRate =
+      origin?.countryCode && market.defaultTaxZoneId != null
+        ? await taxRateService.findApplicableTaxRate(
+            ctx,
+            { countryCode: origin.countryCode, zone: market.defaultTaxZoneId },
+            args.taxCategoryId,
+          )
+        : undefined;
+    return {
+      price: args.rate,
+      priceIncludesTax: market.pricesIncludeTax,
+      taxRate: originRate?.value ?? args.taxRate,
     };
   },
 });
@@ -50,7 +136,7 @@ class ShippingCalculator<T extends ConfigArgs = ConfigArgs> extends Configurable
 </div>
 ## ShippingCalculationResult
 
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="79" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="165" packageName="@vendure/core" />
 
 The return value of the [CalculateShippingFn](/reference/typescript-api/shipping/shipping-calculator#calculateshippingfn).
 
@@ -60,6 +146,8 @@ interface ShippingCalculationResult {
     priceIncludesTax: boolean;
     taxRate: number;
     metadata?: Record<string, any>;
+    code?: string;
+    name?: string;
 }
 ```
 
@@ -87,17 +175,41 @@ The tax rate applied to the shipping price.
 Arbitrary metadata may be returned from the calculation function. This can be used
 e.g. to return data on estimated delivery times or any other data which may be
 needed in the storefront application when listing eligible shipping methods.
+### code
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Identifies this ShippingOption within its ShippingMethod, e.g. a carrier service code such as
+`'ups_ground'`. Required, and unique within the array, when the calculator returns more than one
+result: otherwise an error is logged and the ShippingMethod is unavailable for the Order. Stored on
+the ShippingLine as `shippingOptionCode` when the option is chosen.
+
+Each recalculation of the Order looks the chosen option up by this code, so it must stay the same
+from one call to the next. Use the carrier's service-level code (Shippo's `servicelevel.token`,
+for example), not an id the carrier generates for each rate request (Shippo's rate `object_id`),
+which would never match and make every recalculation fall back to the cheapest option.
+### name
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+The name of this ShippingOption to show to the customer, e.g. `'UPS Ground'`. Stored on the
+ShippingLine as `shippingOptionName` when the option is chosen.
 
 
 </div>
 ## CalculateShippingFn
 
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="119" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-calculator.ts" sourceLine="232" packageName="@vendure/core" />
 
 A function which implements the specific shipping calculation logic. It takes an [Order](/reference/typescript-api/entities/order#order) and
 an arguments object and should return the shipping price as an integer in cents.
 
-Should return a [ShippingCalculationResult](/reference/typescript-api/shipping/shipping-calculator#shippingcalculationresult) object.
+Should return a [ShippingCalculationResult](/reference/typescript-api/shipping/shipping-calculator#shippingcalculationresult) object, or an array of them if the ShippingMethod
+offers several options. Returning `undefined` or an empty array means the ShippingMethod is not
+available for the Order.
+
+`origin` is the [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin) of the [Seller](/reference/typescript-api/entities/seller#seller) that owns the ShippingMethod, and
+`undefined` for a ShippingMethod of a Store. See "Shipping of a Seller" above.
 
 ```ts title="Signature"
 type CalculateShippingFn<T extends ConfigArgs> = (
@@ -105,5 +217,6 @@ type CalculateShippingFn<T extends ConfigArgs> = (
     order: Order,
     args: ConfigArgValues<T>,
     method: ShippingMethod,
+    origin?: TaxOrigin,
 ) => CalculateShippingFnResult
 ```

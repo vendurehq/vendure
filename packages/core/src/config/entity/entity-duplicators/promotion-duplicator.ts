@@ -6,14 +6,18 @@ import {
 } from '@vendure/common/lib/generated-types';
 
 import { isGraphQlErrorResult } from '../../../common/error/error-result';
+import { EntityNotFoundError } from '../../../common/error/errors';
+import { DuplicateCouponCodeError } from '../../../common/error/generated-graphql-admin-errors';
 import { Injector } from '../../../common/injector';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { PromotionService } from '../../../service/services/promotion.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
-let connection: TransactionalConnection;
+let channelAssignmentService: ChannelAssignmentService;
 let promotionService: PromotionService;
+/** How many suffixed coupon codes a copy tries before it gives up */
+const MAX_COUPON_CODE_ATTEMPTS = 20;
 
 /**
  * @description
@@ -31,13 +35,15 @@ export const promotionDuplicator = new EntityDuplicator({
     forEntities: ['Promotion'],
     args: {},
     init(injector: Injector) {
-        connection = injector.get(TransactionalConnection);
+        channelAssignmentService = injector.get(ChannelAssignmentService);
         promotionService = injector.get(PromotionService);
     },
     async duplicate({ ctx, id }) {
-        const promotion = await connection.getEntityOrThrow(ctx, Promotion, id, {
-            channelId: ctx.channelId,
-        });
+        // Only a Promotion the context may read can be copied
+        const promotion = await promotionService.findOne(ctx, id);
+        if (!promotion) {
+            throw new EntityNotFoundError('Promotion', id);
+        }
         const translations: PromotionTranslationInput[] = promotion.translations.map(translation => {
             return {
                 name: translation.name + ' (copy)',
@@ -62,13 +68,29 @@ export const promotionDuplicator = new EntityDuplicator({
             })),
             enabled: false,
             translations,
-            customFields: promotion.customFields,
+            customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Promotion, promotion),
         };
 
-        const duplicatedPromotion = await promotionService.createPromotion(ctx, promotionInput);
-        if (isGraphQlErrorResult(duplicatedPromotion)) {
-            throw new Error(duplicatedPromotion.message);
+        // A coupon code is unique in a Store, so the copy takes the first free one of
+        // "<code>-COPY", "<code>-COPY-2" and so on
+        for (let attempt = 1; ; attempt++) {
+            const couponCode = promotion.couponCode
+                ? `${promotion.couponCode}-COPY${attempt === 1 ? '' : `-${attempt}`}`
+                : promotion.couponCode;
+            const duplicatedPromotion = await promotionService.createPromotion(ctx, {
+                ...promotionInput,
+                couponCode,
+            });
+            if (
+                duplicatedPromotion instanceof DuplicateCouponCodeError &&
+                attempt < MAX_COUPON_CODE_ATTEMPTS
+            ) {
+                continue;
+            }
+            if (isGraphQlErrorResult(duplicatedPromotion)) {
+                throw new Error(duplicatedPromotion.message);
+            }
+            return duplicatedPromotion;
         }
-        return duplicatedPromotion;
     },
 });

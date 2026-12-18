@@ -1,0 +1,36 @@
+---
+title: "DefaultGrantScopes"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="306" packageName="@vendure/dashboard" since="4.0.0" />
+
+The scopes picked when the Role is picked. They never come from the Dashboard's scope:
+- the owner of a Store- or Seller-owned Role;
+- all Stores for the SuperAdmin Role;
+- for a shared Role, the only Store or Seller where the active user may grant it.
+
+Otherwise none, and the scope picker starts on the first kind of scope the Role can be
+granted at (see [defaultScopeKind](/reference/dashboard/utils/default-scope-kind#defaultscopekind)): all Stores for an administrator with a global role
+assignment that covers the Role.
+
+```ts title="Signature"
+function defaultGrantScopes(role: GrantableRole, scopes: UserScopes | undefined, scopesByName: PermissionScopesByName, options: GrantOptions = {}): RoleScope[]
+```
+Parameters
+
+### role
+
+<MemberInfo kind="parameter" type={`GrantableRole`} />
+
+### scopes
+
+<MemberInfo kind="parameter" type={`UserScopes | undefined`} />
+
+### scopesByName
+
+<MemberInfo kind="parameter" type={`PermissionScopesByName`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`GrantOptions`} />
+

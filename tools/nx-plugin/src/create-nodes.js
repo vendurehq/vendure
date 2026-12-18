@@ -13,7 +13,7 @@ const { getPackageRootForPluginFile, PLUGIN_FILE_GLOB, readPluginPackage } = req
 /** The Vitest config of the `test` target. The path is relative to the workspace root. */
 const UNIT_TEST_CONFIG = 'tools/nx-plugin/vitest.package.config.mts';
 /** The Vitest config of the `e2e` target. The path is relative to the workspace root. */
-const E2E_TEST_CONFIG = 'e2e-common/vitest.config.mts';
+const E2E_TEST_CONFIG = 'tools/e2e/vitest.config.mts';
 /** The name of the project of this plugin. */
 const NX_PLUGIN_PROJECT = 'nx-plugin';
 
@@ -28,7 +28,7 @@ const NX_PLUGIN_PROJECT = 'nx-plugin';
  * Each project depends on this plugin, so that `nx affected` includes the plugin
  * packages when the plugin or its shared Vitest config changes.
  *
- * @type {import('@nx/devkit').CreateNodesV2}
+ * @type {import('@nx/devkit').CreateNodes}
  */
 const createNodesV2 = [
     PLUGIN_FILE_GLOB,
@@ -74,7 +74,7 @@ function createTargets(pkg) {
     const targets = {
         build: runCommand(`rimraf ${pkg.outDir} && tsc -p ./tsconfig.build.json`),
         watch: runCommand('tsc -p ./tsconfig.build.json --watch'),
-        lint: runCommand('eslint --fix .'),
+        lint: runCommand('oxlint --fix .'),
     };
     if (pkg.hasUnitTests) {
         const typecheck = pkg.hasTypeTests ? ' --typecheck' : '';

@@ -1,3 +1,7 @@
 type Facet implements Node {
     isPrivate: Boolean!
+    """
+    The owner of the Facet, who may edit it. Since 4.0.0
+    """
+    owner: Owner
 }

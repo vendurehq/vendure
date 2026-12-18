@@ -29,7 +29,7 @@ import { Observable } from 'rxjs';
  */
 export type Transitions<State extends string, Target extends string = State> = {
     [S in State]: {
-        to: Readonly<Target[]>;
+        to: readonly Target[];
         mergeStrategy?: 'merge' | 'replace';
     };
 };

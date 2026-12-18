@@ -1,4 +1,4 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
+import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
 
 import { CalculateTaxLinesArgs, TaxLineCalculationStrategy } from './tax-line-calculation-strategy';
 
@@ -10,8 +10,7 @@ import { CalculateTaxLinesArgs, TaxLineCalculationStrategy } from './tax-line-ca
  * @docsCategory tax
  */
 export class DefaultTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
-    calculate(args: CalculateTaxLinesArgs): TaxLine[] {
-        const { orderLine, applicableTaxRate } = args;
-        return [applicableTaxRate.apply(orderLine.proratedUnitPrice)];
+    calculate(args: CalculateTaxLinesArgs): TaxRateLine[] {
+        return [args.applicableTaxRate.apply()];
     }
 }

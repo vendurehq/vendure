@@ -2,7 +2,7 @@
 title: "NativeAuthenticationStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/auth/native-authentication-strategy.ts" sourceLine="43" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/auth/native-authentication-strategy.ts" sourceLine="48" packageName="@vendure/core" />
 
 This strategy implements a username/password credential-based authentication, with the credentials
 being stored in the Vendure database. This is the default method of authentication, and it is advised
@@ -14,6 +14,7 @@ class NativeAuthenticationStrategy implements AuthenticationStrategy<NativeAuthe
     init(injector: Injector) => ;
     defineInputType() => DocumentNode;
     authenticate(ctx: RequestContext, data: NativeAuthenticationData) => Promise<User | false>;
+    inviteAdministrator(ctx: RequestContext, administrator: Administrator) => Promise<void>;
     verifyUserPassword(ctx: RequestContext, userId: ID, password: string) => Promise<boolean>;
 }
 ```
@@ -43,6 +44,17 @@ class NativeAuthenticationStrategy implements AuthenticationStrategy<NativeAuthe
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, data: NativeAuthenticationData) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | false>`}   />
 
 
+### inviteAdministrator
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, administrator: <a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>) => Promise<void>`}  since="3.9.0" experimental="true" />
+
+Gives the Administrator's User a native credential with no password and a new
+verification token, then publishes an [AdministratorInvitedEvent](/reference/typescript-api/events/event-types#administratorinvitedevent) carrying that token.
+A resent invite replaces the token, so the previous invite link stops working. It also clears
+a password reset token requested for the invitee, so a reset link sent before stops working too.
+
+The token is only written here and never returned by the API. It reaches the invitee
+through the event, which the EmailPlugin turns into the invite email.
 ### verifyUserPassword
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, password: string) => Promise<boolean>`}   />

@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, ErrorCode, type RefundOrderInput } from '@vendure/common/lib/generated-types';
 import {
     LanguageCode,
@@ -11,6 +13,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     type ErrorResultGuard,
@@ -18,16 +21,12 @@ import {
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import {
     partialPaymentMethod,
     singleStageRefundablePaymentMethod,
     testFailingPaymentMethod,
 } from './fixtures/test-payment-methods';
-import { graphql } from './graphql/graphql-admin';
-import { createChannelDocument } from './graphql/shared-definitions';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import { addItemToOrderDocument, addPaymentDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
@@ -216,9 +215,9 @@ describe('Refund destinations', () => {
     let declinedPaymentId: string;
     let orderTotalWithTax: number;
 
-    const refundGuard: ErrorResultGuard<{ id: string; total: number }> = createErrorResultGuard(
-        input => input.total != null,
-    );
+    const refundGuard: ErrorResultGuard<
+        Exclude<ResultOf<typeof refundWithDestinationDocument>['refundOrder'], { errorCode: string }>
+    > = createErrorResultGuard(input => input.total != null);
 
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -463,10 +462,10 @@ describe('Refund destinations', () => {
             const partialPayment = order!.payments!.find(p => p.id === partialPaymentId)!;
             const refundablePayment = order!.payments!.find(p => p.id === refundablePaymentId)!;
 
-            const splitRefund = partialPayment.refunds!.find(r => r.total === 300)!;
+            const splitRefund = partialPayment.refunds.find(r => r.total === 300)!;
             expect(splitRefund.destination).toBeNull();
 
-            const storeCreditRefund = refundablePayment.refunds!.find(r => r.total === 700)!;
+            const storeCreditRefund = refundablePayment.refunds.find(r => r.total === 700)!;
             expect(storeCreditRefund.destination).toBe('store-credit');
             expect(storeCreditRefund.state).toBe('Settled');
         });
@@ -591,16 +590,14 @@ describe('Refund destinations', () => {
         });
 
         it('does not return refund destinations for an Order in another Channel', async () => {
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'refund-destination-second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    currencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            await createStore(adminClient, {
+                code: 'refund-destination-second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
 

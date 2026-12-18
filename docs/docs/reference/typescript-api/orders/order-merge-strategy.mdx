@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderMergeStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-merge-strategy.ts" sourceLine="48" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-merge-strategy.ts" sourceLine="53" packageName="@vendure/core" />
 
 An OrderMergeStrategy defines what happens when a Customer with an existing Order
 signs in with a guest Order, where both Orders may contain differing OrderLines.
@@ -19,9 +19,18 @@ your VendureConfig.
 
 :::
 
+Vendure gives the strategy only the customer's own lines. The lines that the
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns (those with a `pricingKey`, such as a free gift) are left out:
+the guest Order's are dropped, the existing Order's are kept, and the next pricing run reconciles
+them through `afterPricing`. A strategy that looks up lines itself must not merge into them.
+
 ```ts title="Signature"
 interface OrderMergeStrategy extends InjectableStrategy {
-    merge(ctx: RequestContext, guestOrder: Order, existingOrder: Order): MergedOrderLine[] | Promise<MergedOrderLine[]>;
+    merge(
+        ctx: RequestContext,
+        guestOrder: Order,
+        existingOrder: Order,
+    ): MergedOrderLine[] | Promise<MergedOrderLine[]>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)

@@ -1,0 +1,55 @@
+---
+title: "RemoveLegacyCatalogAssignmentTables"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="400" packageName="@vendure/core" since="4.0.0" />
+
+Drops the v3 `product_channels_channel`, `collection_channels_channel` and
+`product_variant_channels_channel` tables, once no v3 server or worker is running. Call it from
+a migration after the upgrade: in the v4 migration itself if every v3 server was stopped first,
+or in a later one after a rolling deployment.
+
+The assignments of a Channel which a v3 server created after the upgrade are copied when
+Vendure writes the Channel's Store: on startup, or when the Channel is saved. No v4 server can
+have changed them before then. Before it drops the tables, this helper brings over what is left
+of what it can tell was made on v3 servers:
+
+- The assignments to Channels which still have no Store, such as one that a v3 server created
+  since the last v4 startup. It writes their Stores with [migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores), which
+  copies their rows.
+- Any other assignment which the v3 tables hold and the v4 tables do not was either removed on
+  a v4 server, or made on a v3 server, after the upgrade, in a Channel which already had its
+  Store. The helper cannot tell which, so it does not copy it. It lists these as "not applied"
+  in its result and its log. Assign the ones still needed again with `assignProductsToChannel`,
+  `assignCollectionsToChannel` or `assignProductVariantsToChannel`. An assignment of an entity
+  which is in its Store without a row, because the Store owns it or lists the whole global
+  catalog, is not listed.
+
+It refuses to drop the tables while any row of a Channel without a Store is left, so that no
+assignment is lost, and before [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog) has run.
+
+*Example*
+
+```ts
+import { removeLegacyCatalogAssignmentTables } from '@vendure/core';
+
+export class RemoveLegacyTables implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        await removeLegacyCatalogAssignmentTables(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function removeLegacyCatalogAssignmentTables(queryRunner: QueryRunner, options: CatalogAssignmentsMigrationOptions = {}): Promise<LegacyCatalogAssignmentRemovalResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/catalog-assignments-migration-options#catalogassignmentsmigrationoptions'>CatalogAssignmentsMigrationOptions</a>`} />
+

@@ -1,8 +1,4 @@
 import { MenuBranding } from '@/vdb/components/shared/powered-by-vendure.js';
-import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { ChevronsUpDown, LogOut, Monitor, Moon, Sparkles, Sun } from 'lucide-react';
-
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,29 +13,33 @@ import {
     DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
+import { SidebarMenu, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Theme } from '@/vdb/providers/theme-provider.js';
 import { Trans } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
+import { SidebarIdentityButton } from '@vendure-io/ui/components/atoms/sidebar';
+import { ListChecks, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+
 import { Dialog, DialogTrigger } from '../ui/dialog.js';
+
 import { LanguageDialog } from './language-dialog.js';
 import { NavUserIdentity } from './nav-user-identity.js';
 
 export function NavUser() {
-    const { isMobile, state } = useSidebar();
-    const router = useRouter();
-    const navigate = useNavigate();
+    const { isMobile } = useSidebar();
     const { humanReadableLanguage } = useDisplayLocale();
     const { user, ...auth } = useAuth();
     const { settings, setTheme, setDevMode } = useUserSettings();
+    const { hasPermissions } = usePermissions();
 
+    // AuthLayout goes to the login page once the session has ended. A refused or failed logout
+    // leaves the administrator where they are.
     const handleLogout = () => {
-        auth.logout().then(() => {
-            router.invalidate().finally(() => {
-                navigate({ to: '/login' });
-            });
-        });
+        void auth.logout();
     };
 
     if (!user) {
@@ -53,51 +53,36 @@ export function NavUser() {
             <SidebarMenuItem>
                 <Dialog>
                     <DropdownMenu>
-                        <DropdownMenuTrigger
-                            render={
-                                <SidebarMenuButton
-                                    size="lg"
-                                    className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
-                                />
-                            }
-                        >
-                            <NavUserIdentity user={user} showDetails={state === 'expanded'} />
-                            {state === 'expanded' ? <ChevronsUpDown className="ml-auto size-4" /> : null}
+                        <DropdownMenuTrigger render={<SidebarIdentityButton />}>
+                            <NavUserIdentity user={user} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
-                            className="w-(--anchor-width) min-w-56 rounded-lg"
+                            className="w-(--anchor-width) min-w-56"
                             side={isMobile ? 'bottom' : 'right'}
+                            // Set by hand: the trigger sits at the foot of the sidebar, so the
+                            // menu ends at the trigger and grows upward.
                             align="end"
                             sideOffset={4}
                         >
                             <DropdownMenuGroup>
                                 <DropdownMenuLabel className="p-0 font-normal">
-                                    <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                                    <div className="flex items-center gap-2 px-1 py-1.5">
                                         <NavUserIdentity user={user} />
                                     </div>
                                 </DropdownMenuLabel>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuGroup>
-                                <DropdownMenuItem
-                                    render={
-                                        <a
-                                            href="https://vendure.io/pricing?utm_source=vendure-dashboard"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            aria-label="Plans"
-                                        />
-                                    }
-                                >
-                                    <Sparkles />
-                                    <Trans>Plans</Trans>
-                                </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuGroup>
                                 <DropdownMenuItem render={<Link to="/profile" />}>
                                     <Trans>Profile</Trans>
                                 </DropdownMenuItem>
+                                {/* The store setup check needs ReadSettings. */}
+                                {hasPermissions(['ReadSettings']) && (
+                                    <DropdownMenuItem render={<Link to="/" search={{ setup: true }} />}>
+                                        <ListChecks />
+                                        <Trans>Setup</Trans>
+                                    </DropdownMenuItem>
+                                )}
                                 <DialogTrigger
                                     nativeButton={false}
                                     render={<DropdownMenuItem className="flex gap-2" />}

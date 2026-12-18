@@ -2,13 +2,13 @@
 title: "ZoneService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/zone.service.ts" sourceLine="38" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/zone.service.ts" sourceLine="43" packageName="@vendure/core" />
 
 Contains methods relating to [Zone](/reference/typescript-api/entities/zone#zone) entities.
 
 ```ts title="Signature"
 class ZoneService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, customFieldRelationService: CustomFieldRelationService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, customFieldRelationService: CustomFieldRelationService, ownerAccessChecker: OwnerAccessChecker)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Zone>) => Promise<PaginatedList<Zone>>;
     findOne(ctx: RequestContext, zoneId: ID) => Promise<Zone | undefined>;
     getAllWithMembers(ctx: RequestContext) => Promise<Zone[]>;
@@ -36,7 +36,9 @@ class ZoneService {
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/zone#zone'>Zone</a>[]>`}   />
 
-
+Returns the Zones which apply in the Store of the context, with their members: the global
+Zones and the Store's own. A context without a Store gets the global ones only. This is what
+tax and shipping calculations use, so it also applies to a global admin.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateZoneInput) => Promise<<a href='/reference/typescript-api/entities/zone#zone'>Zone</a>>`}   />

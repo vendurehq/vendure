@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import {
     CollectionBreadcrumb,
     ConfigurableOperation,
@@ -8,19 +8,21 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
+import { GraphQLResolveInfo } from 'graphql';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
-import { ListQueryOptions } from '../../../common/types/common-types';
 import { Translated } from '../../../common/types/locale-types';
 import { CollectionFilter } from '../../../config/catalog/collection-filter';
-import { Asset, Collection, Product, ProductVariant } from '../../../entity';
+import { Asset, Collection, ProductVariant } from '../../../entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import { readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { ConfigurableOperationCodec } from '../../common/configurable-operation-codec';
 import { ApiType } from '../../common/get-api-type';
+import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
@@ -35,6 +37,7 @@ export class CollectionEntityResolver {
         private localeStringHydrator: LocaleStringHydrator,
         private configurableOperationCodec: ConfigurableOperationCodec,
         private requestContextCache: RequestContextCacheService,
+        private idArgumentDecoder: IdArgumentDecoder,
     ) {}
 
     @ResolveField()
@@ -62,19 +65,12 @@ export class CollectionEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() collection: Collection,
         @Args() args: { options: ProductVariantListOptions },
-        @Api() apiType: ApiType,
+        @Info() info: GraphQLResolveInfo,
         @Relations({ entity: ProductVariant, omit: ['assets'] }) relations: RelationPaths<ProductVariant>,
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
-        let options: ListQueryOptions<Product> = args.options;
-        if (apiType === 'shop') {
-            options = {
-                ...args.options,
-                filter: {
-                    ...(args.options ? args.options.filter : {}),
-                    enabled: { eq: true },
-                },
-            };
-        }
+        const { options } = this.idArgumentDecoder.decode(info, args);
+        // In the Shop API, getVariantsByCollectionId() only returns variants available in the active
+        // Store (see ChannelEnabledChecker)
         return this.productVariantService.getVariantsByCollectionId(ctx, collection.id, options, relations);
     }
 
@@ -117,6 +113,34 @@ export class CollectionEntityResolver {
         );
     }
 
+    /**
+     * Whether the context may read the Collection, with the checks of Collections resolved in the
+     * same tick batched into one query. `cache: false`, so a write earlier in the request is not
+     * masked.
+     */
+    private isReadable(ctx: RequestContext, collection: Collection): Promise<boolean> {
+        if (collection.isRoot) {
+            return Promise.resolve(true);
+        }
+        return this.requestContextCache
+            .get(
+                ctx,
+                CacheKey.CollectionReadableLoader,
+                () =>
+                    new DataLoader<Collection, boolean, string>(
+                        async collections => {
+                            const readable = await this.collectionService.filterReadable(ctx, [
+                                ...collections,
+                            ]);
+                            const ids = new Set(readable.map(c => String(c.id)));
+                            return collections.map(c => ids.has(String(c.id)));
+                        },
+                        { cache: false, cacheKeyFn: c => String(c.id) },
+                    ),
+            )
+            .load(collection);
+    }
+
     @ResolveField()
     async breadcrumbs(
         @Ctx() ctx: RequestContext,
@@ -145,7 +169,8 @@ export class CollectionEntityResolver {
     ): Promise<Collection | undefined> {
         let parent: Collection | undefined;
         if (collection.parent) {
-            parent = collection.parent;
+            // A loaded parent is not scoped to what the context may read
+            parent = (await this.isReadable(ctx, collection.parent)) ? collection.parent : undefined;
         } else {
             parent = await this.collectionService.getParent(ctx, collection.id);
         }
@@ -160,9 +185,13 @@ export class CollectionEntityResolver {
     ): Promise<Collection[]> {
         let children: Collection[] = [];
         if (collection.children) {
-            children = collection.children.sort((a, b) => a.position - b.position);
+            // Loaded children are not scoped to what the context may read
+            const readable = await Promise.all(collection.children.map(c => this.isReadable(ctx, c)));
+            children = collection.children
+                .filter((_, i) => readable[i])
+                .sort((a, b) => a.position - b.position);
         } else {
-            children = (await this.collectionService.getChildren(ctx, collection.id)) as any;
+            children = (await this.collectionService.getChildren(ctx, collection.id));
         }
         return children.filter(c => (apiType === 'shop' ? !c.isPrivate : true));
     }
@@ -173,7 +202,8 @@ export class CollectionEntityResolver {
         @Parent() collection: Collection,
     ): Promise<Asset | undefined> {
         if (collection.featuredAsset !== undefined) {
-            return collection.featuredAsset;
+            // A featured Asset owned by another Store is not shown, as in getFeaturedAsset()
+            return readableOrUndefined(ctx, collection.featuredAsset);
         }
         return this.assetService.getFeaturedAsset(ctx, collection);
     }

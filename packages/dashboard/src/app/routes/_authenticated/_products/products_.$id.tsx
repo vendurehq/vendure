@@ -1,16 +1,16 @@
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/slug-input.js';
-import { usePriceFactor } from '@/vdb/components/shared/assign-to-channel-dialog.js';
-import { AssignedChannels } from '@/vdb/components/shared/assigned-channels.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { ProductStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { Label } from '@/vdb/components/ui/label.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -23,36 +23,63 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { Layers, Package, PlusIcon } from 'lucide-react';
+import {
+    ListRow,
+    ListRowChevron,
+    ListRowContent,
+    ListRowLeading,
+    ListRowLink,
+    ListRowMeta,
+} from '@vendure-io/ui/components/molecules/list-row';
+import { Layers, Package, PlusIcon, Table2Icon } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Controller } from 'react-hook-form';
+import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+import { useCanEditInPriceEditor } from '../_price-lists/hooks/use-can-edit-in-price-editor.js';
+import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
+
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { GenerateVariantsPanel } from './components/generate-variants-panel.js';
 import { ProductOptionGroupBadge } from './components/product-option-group-badge.js';
 import { ProductVariantsTable } from './components/product-variants-table.js';
 import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
-import {
-    assignProductsToChannelDocument,
-    createProductDocument,
-    productDetailDocument,
-    removeProductsFromChannelDocument,
-    updateProductDocument,
-} from './products.graphql.js';
+import { createProductDocument, productDetailDocument, updateProductDocument } from './products.graphql.js';
 
 const pageId = 'product-detail';
 
 export const Route = createFileRoute('/_authenticated/_products/products_/$id')({
-    component: ProductDetailPage,
+    component: ProductDetailRoute,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                // The assets are in the main-form card, under the description.
+                { column: 'main', blockId: 'main-form', editor: true, media: true, translated: true },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
+                { column: 'main', blockId: 'product-variants-table', content: 'table' },
+                { column: 'main', blockId: 'product-stores', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
+                { column: 'side', blockId: 'facet-values', content: 'field', title: true },
+            ],
+        },
+    },
+    // The Store of a link from a list of another Store, such as the product list's "Sold in" picker
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: productDetailDocument,
+        localScope: getLocationStoreScope,
         breadcrumb(isNew, entity) {
             return [
                 { path: '/products', label: <Trans>Products</Trans> },
@@ -62,6 +89,15 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/** The product page reads and saves the product in the Store of its `store` search param. */
+function ProductDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <ProductDetailPage />
+        </StoreSearchScope>
+    );
+}
 
 function NoVariantsPrompt({
     productId,
@@ -89,39 +125,43 @@ function NoVariantsPrompt({
     }
 
     return (
-        <div className="grid grid-cols-2 gap-3">
-            <button
-                type="button"
-                onClick={() => setMode('single')}
-                className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border p-6 text-center transition-colors hover:border-primary hover:bg-accent cursor-pointer"
-            >
-                <Package className="h-8 w-8 text-muted-foreground" />
-                <span className="font-medium">
-                    <Trans>Simple product</Trans>
-                </span>
-                <span className="text-sm text-muted-foreground">
-                    <Trans>Single variant, no options</Trans>
-                </span>
-            </button>
-            <AddOptionGroupDialog
-                productId={productId}
-                existingGroupIds={[]}
-                onSuccess={onOptionGroupCreated}
-                trigger={
-                    <button
-                        type="button"
-                        className="flex w-full flex-col items-center gap-2 rounded-md border border-dashed border-border p-6 text-center transition-colors hover:border-primary hover:bg-accent cursor-pointer"
-                    >
-                        <Layers className="h-8 w-8 text-muted-foreground" />
-                        <span className="font-medium">
-                            <Trans>Product with options</Trans>
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                            <Trans>Size, colour, etc.</Trans>
-                        </span>
-                    </button>
-                }
-            />
+        // Rows flush with the card edges, as in the Insights widgets.
+        <div role="list" className="-ms-(--card-ps) -me-(--card-px)">
+            <ListRow role="listitem">
+                <ListRowLeading>
+                    <Package />
+                </ListRowLeading>
+                <ListRowContent>
+                    <ListRowLink onClick={() => setMode('single')}>
+                        <Trans>Simple product</Trans>
+                    </ListRowLink>
+                    <ListRowMeta>
+                        <Trans>Single variant, no options</Trans>
+                    </ListRowMeta>
+                </ListRowContent>
+                <ListRowChevron />
+            </ListRow>
+            <ListRow role="listitem">
+                <ListRowLeading>
+                    <Layers />
+                </ListRowLeading>
+                <ListRowContent>
+                    <AddOptionGroupDialog
+                        productId={productId}
+                        existingGroupIds={[]}
+                        onSuccess={onOptionGroupCreated}
+                        trigger={
+                            <ListRowLink>
+                                <Trans>Product with options</Trans>
+                            </ListRowLink>
+                        }
+                    />
+                    <ListRowMeta>
+                        <Trans>Size, colour, etc.</Trans>
+                    </ListRowMeta>
+                </ListRowContent>
+                <ListRowChevron />
+            </ListRow>
         </div>
     );
 }
@@ -131,19 +171,17 @@ function ProductDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const canEditPrices = useCanEditInPriceEditor();
+    const storeSearch = useLocalStoreSearch();
     const refreshRef = useRef<() => void>(() => {});
-    const { channels } = useChannel();
-    const { priceFactor, priceFactorField } = usePriceFactor();
 
     const { form, submitHandler, entity, isPending, refreshEntity, resetForm } = useDetailPage({
         pageId,
-        // OSS-567: the Product update mutation is patch-style, so send only the fields the user
-        // changed and never clobber a concurrent edit to an untouched field.
-        sendOnlyChangedFields: true,
         entityName: 'Product',
         queryDocument: productDetailDocument,
         createDocument: createProductDocument,
         updateDocument: updateProductDocument,
+        transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         extendSchema: creatingNewEntity ? requireGeneratedSlug : undefined,
         setValuesForUpdate: entity => {
             return {
@@ -152,7 +190,6 @@ function ProductDetailPage() {
                 featuredAssetId: entity.featuredAsset?.id,
                 assetIds: entity.assets.map(asset => asset.id),
                 facetValueIds: entity.facetValues.map(facetValue => facetValue.id),
-                channelIds: entity.channels.map(c => c.id) ?? [],
                 translations: entity.translations.map(translation => ({
                     id: translation.id,
                     languageCode: translation.languageCode,
@@ -171,7 +208,7 @@ function ProductDetailPage() {
             );
             resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: `../$id`, params: { id: data.id } });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: storeSearch ?? {} });
             }
         },
         onError: err => {
@@ -180,6 +217,9 @@ function ProductDetailPage() {
             });
         },
     });
+
+    // Only the owner, or a global admin, may edit the base data. Others set the per-Store values.
+    const { isReadOnly, owner } = useEditableBaseData(entity?.owner, ['UpdateCatalog', 'UpdateProduct']);
 
     // The empty-string fallback only ever applies before `entity` has loaded;
     // `removeAllOptionGroups` is reachable exclusively from the onBack handler below,
@@ -215,28 +255,34 @@ function ProductDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New product</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <div className="flex items-center gap-4">
                         <Controller
                             control={form.control}
                             name="enabled"
                             render={({ field }) => (
-                                <div
-                                    className="flex items-center gap-2"
-                                    title={t`When enabled, a product is available in the shop`}
-                                    data-testid="product-enabled-switch"
-                                >
-                                    <label
-                                        htmlFor="product-enabled-switch-input"
-                                        className="text-sm font-medium"
-                                    >
+                                <div className="flex items-center gap-2" data-testid="product-enabled-switch">
+                                    <Label htmlFor="product-enabled-switch-input">
                                         <Trans>Enabled</Trans>
-                                    </label>
-                                    <Switch
-                                        id="product-enabled-switch-input"
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                    />
+                                    </Label>
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <Switch
+                                                    id="product-enabled-switch-input"
+                                                    disabled={isReadOnly}
+                                                    checked={field.value ?? false}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            }
+                                        />
+                                        <TooltipContent>
+                                            {t`When enabled, a product is available in every Store where it is listed`}
+                                        </TooltipContent>
+                                    </Tooltip>
                                 </div>
                             )}
                         />
@@ -251,12 +297,13 @@ function ProductDetailPage() {
             </PageActionBar>
             <PageLayout>
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Product name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                         <TranslatableFormFieldWrapper
                             control={form.control}
@@ -269,6 +316,7 @@ function ProductDetailPage() {
                                     fieldName="slug"
                                     watchFieldName="name"
                                     entityId={entity?.id}
+                                    disabled={isReadOnly}
                                 />
                             )}
                         />
@@ -278,10 +326,22 @@ function ProductDetailPage() {
                         control={form.control}
                         name="description"
                         label={<Trans>Description</Trans>}
-                        render={({ field }) => <RichTextInput {...field} />}
+                        render={({ field }) => <RichTextInput {...field} disabled={isReadOnly} />}
+                    />
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                        updatePermissions={!isReadOnly}
+                        className="mt-6"
                     />
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="Product" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="Product"
+                    control={form.control}
+                    baseDataReadOnly={isReadOnly}
+                />
                 {entity && entity.variantList.totalItems > 0 && (
                     <PageBlock column="main" blockId="product-variants-table" layout="bare">
                         <ProductVariantsTable
@@ -291,15 +351,40 @@ function ProductDetailPage() {
                             }}
                             title={<Trans>Product variants</Trans>}
                             actions={
-                                <Button render={<Link to="./variants" />} variant="outline" size="sm">
-                                    <PlusIcon className="mr-2 h-4 w-4" />
-                                    <Trans>Manage variants</Trans>
-                                </Button>
+                                <>
+                                    {/* Every variant of the product, also more than a bulk action takes.
+                                    A narrow table has no room for it beside the other tools, and keeps
+                                    the "Edit prices" bulk action. */}
+                                    {canEditPrices && (
+                                        <Button
+                                            render={
+                                                <Link
+                                                    {...priceEditorLink(
+                                                        { kind: 'products', ids: [params.id] },
+                                                        storeSearch?.store,
+                                                    )}
+                                                />
+                                            }
+                                            variant="outline"
+                                            className="hidden @xl/table:inline-flex"
+                                        >
+                                            <Table2Icon />
+                                            <Trans>Edit prices</Trans>
+                                        </Button>
+                                    )}
+                                    <Button
+                                        render={<Link to="./variants" search={storeSearch ?? {}} />}
+                                        variant="outline"
+                                    >
+                                        <PlusIcon />
+                                        <Trans>Manage variants</Trans>
+                                    </Button>
+                                </>
                             }
                         />
                     </PageBlock>
                 )}
-                {entity && entity.variantList.totalItems === 0 && (
+                {entity && entity.variantList.totalItems === 0 && !isReadOnly && (
                     <PageBlock
                         column="main"
                         blockId="generate-variants"
@@ -339,7 +424,7 @@ function ProductDetailPage() {
                                         id={g.id}
                                         name={g.name}
                                         productId={entity.id}
-                                        onRemoved={() => refreshEntity()}
+                                        onRemoved={isReadOnly ? undefined : () => refreshEntity()}
                                     />
                                 );
                                 // A shared group takes a full row so its warning sits next to its name
@@ -353,66 +438,38 @@ function ProductDetailPage() {
                                 );
                             })}
                         </div>
-                        <AddOptionGroupDialog
-                            productId={entity.id}
-                            existingGroupIds={entity.optionGroups.map(g => g.id)}
-                            onSuccess={() => refreshEntity()}
-                        />
+                        {!isReadOnly && (
+                            <AddOptionGroupDialog
+                                productId={entity.id}
+                                existingGroupIds={entity.optionGroups.map(g => g.id)}
+                                onSuccess={() => refreshEntity()}
+                            />
+                        )}
                     </PageBlock>
                 )}
-                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
+                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
                         render={({ field }) => (
-                            <AssignedFacetValues facetValues={entity?.facetValues ?? []} {...field} />
+                            <AssignedFacetValues
+                                facetValues={entity?.facetValues ?? []}
+                                canUpdate={!isReadOnly}
+                                {...field}
+                            />
                         )}
                     />
                 </PageBlock>
-                {channels.length > 1 && entity && (
-                    <PageBlock column="side" blockId="channels" title={<Trans>Channels</Trans>}>
-                        <AssignedChannels
-                            channels={entity.channels}
-                            entityId={entity.id}
-                            entityType="product"
-                            canUpdate={!creatingNewEntity}
-                            assignMutationFn={api.mutate(assignProductsToChannelDocument)}
-                            removeMutationFn={api.mutate(removeProductsFromChannelDocument)}
-                            buildRemoveInput={(eid, channelId) => ({
-                                productIds: [eid],
-                                channelId,
-                            })}
-                            buildAssignInput={(eid, channelId) => ({
-                                productIds: [eid],
-                                channelId,
-                                priceFactor,
-                            })}
-                            additionalAssignFields={priceFactorField}
-                            queryKeyScope={['DetailPage', 'product']}
+                {entity && (
+                    <PageBlock column="main" blockId="product-stores" title={<Trans>Stores</Trans>}>
+                        <ProductStoreListingsBlock
+                            productId={entity.id}
+                            isSellerOwned={entity.owner?.kind === 'SELLER'}
                         />
                     </PageBlock>
                 )}
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? [], {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );

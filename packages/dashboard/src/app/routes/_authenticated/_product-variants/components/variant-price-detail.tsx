@@ -1,18 +1,24 @@
 import { Money } from '@/vdb/components/data-display/money.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
-import { api } from '@/vdb/graphql/api.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
-import { Trans } from '@lingui/react/macro';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+
+import { getTaxRate } from '../utils/tax-rate.js';
 
 const taxRatesDocument = graphql(`
     query TaxRates($options: TaxRateListOptions) {
         taxRates(options: $options) {
+            totalItems
             items {
                 id
                 value
+                enabled
+                customerGroup {
+                    id
+                }
                 zone {
                     id
                 }
@@ -24,10 +30,12 @@ const taxRatesDocument = graphql(`
     }
 `);
 
+export const TAX_RATES_QUERY_KEY = ['taxRates'];
+
 interface VariantPriceDetailProps {
-    priceIncludesTax: boolean;
+    priceIncludesTax: boolean | undefined;
     price: number | undefined;
-    currencyCode: string;
+    currencyCode: string | undefined;
     taxCategoryId: string | undefined;
 }
 
@@ -37,58 +45,49 @@ export function VariantPriceDetail({
     currencyCode,
     taxCategoryId,
 }: VariantPriceDetailProps) {
-    const { activeChannel } = useChannel();
-    const [taxRate, setTaxRate] = useState(0);
-    const [grossPrice, setGrossPrice] = useState(0);
+    const { t } = useLingui();
+    const { market, store, scope, isLoading: scopeLoading } = useScope();
+    // The tax rates of the page's Market, such as the Market of the variant page's Store
+    const scopedApi = useScopedApi();
 
-    // Fetch tax rates
-    const { data: taxRatesData } = useQuery({
-        queryKey: ['taxRates'],
-        queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
+    const activeMarket = market ?? store?.defaultMarket;
+    const matchesMarket =
+        !!activeMarket &&
+        currencyCode === activeMarket.currencyCode &&
+        (!scope?.marketCode || scope.marketCode === activeMarket.code) &&
+        (!scope?.storeId || scope.storeId === store?.id);
+    const {
+        data: taxRatesData,
+        isError,
+        isPending,
+    } = useQuery({
+        queryKey: [...TAX_RATES_QUERY_KEY, scope, activeMarket?.id],
+        enabled: !scopeLoading && matchesMarket,
+        // A scope change must not reuse the previous Market's rates while loading.
+        placeholderData: undefined,
+        queryFn: () => scopedApi.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
-    useEffect(() => {
-        if (!taxRatesData?.taxRates.items || !activeChannel) {
-            return;
-        }
-
-        const defaultTaxZone = activeChannel.defaultTaxZone?.id;
-        if (!defaultTaxZone) {
-            setTaxRate(0);
-            return;
-        }
-
-        const applicableRate = taxRatesData.taxRates.items.find(
-            taxRate => taxRate.zone.id === defaultTaxZone && taxRate.category.id === taxCategoryId,
+    if (scopeLoading || (matchesMarket && isPending)) {
+        return (
+            <>
+                <Skeleton
+                    data-slot="gross-price-skeleton"
+                    className="inline-block h-[0.8lh] w-40 align-middle"
+                    aria-hidden="true"
+                />
+                <span className="sr-only">{t`Loading…`}</span>
+            </>
         );
-
-        if (!applicableRate) {
-            setTaxRate(0);
-            return;
-        }
-
-        setTaxRate(applicableRate.value);
-    }, [taxRatesData, activeChannel, taxCategoryId]);
-
-    useEffect(() => {
-        if (priceIncludesTax) {
-            setGrossPrice(price ?? 0);
-        } else {
-            setGrossPrice(Math.round((price ?? 0) * ((100 + taxRate) / 100)));
-        }
-    }, [price, taxRate, priceIncludesTax]);
-
+    }
+    const taxRate = getTaxRate(taxRatesData?.taxRates, activeMarket?.defaultTaxZone?.id, taxCategoryId);
+    if (isError || !matchesMarket || taxRate == null || price == null || priceIncludesTax == null) {
+        return <Trans>Tax estimate unavailable</Trans>;
+    }
+    const grossPrice = priceIncludesTax ? price : Math.round(price * ((100 + taxRate) / 100));
     return (
-        <Field>
-            <FieldLabel>
-                <Trans>Gross price</Trans>{' '}
-                <span className="text-muted-foreground">
-                    <Trans>(incl. {taxRate}% tax)</Trans>
-                </span>
-            </FieldLabel>
-            <div className="text-sm pt-1.5">
-                <Money value={grossPrice} currency={currencyCode} />
-            </div>
-        </Field>
+        <Trans>
+            Estimated <Money value={grossPrice} currency={currencyCode} /> including {taxRate}% tax
+        </Trans>
     );
 }

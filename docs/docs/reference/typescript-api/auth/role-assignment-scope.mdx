@@ -1,0 +1,31 @@
+---
+title: "RoleAssignmentScope"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/role-assignment-scope.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
+
+The scope of a [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) as its column values: both null for a global
+assignment, `storeId` for a Store assignment, and `sellerId` for a Seller assignment.
+
+```ts title="Signature"
+interface RoleAssignmentScope {
+    storeId: ID | null;
+    sellerId: ID | null;
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+
+
+</div>

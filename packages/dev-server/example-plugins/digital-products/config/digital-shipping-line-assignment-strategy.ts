@@ -17,7 +17,7 @@ export class DigitalShippingLineAssignmentStrategy implements ShippingLineAssign
         shippingLine: ShippingLine,
         order: Order,
     ): OrderLine[] | Promise<OrderLine[]> {
-        if (shippingLine.shippingMethod.customFields.isDigital) {
+        if (shippingLine.shippingMethod?.customFields.isDigital) {
             return order.lines.filter(l => l.productVariant.customFields.isDigital);
         } else {
             return order.lines.filter(l => !l.productVariant.customFields.isDigital);

@@ -1,12 +1,11 @@
+import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
+import { getMutationName } from '@/vdb/framework/document-introspection/get-document-structure.js';
+import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TrashIcon } from 'lucide-react';
 import { toast } from 'sonner';
-
-import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
-import { getMutationName } from '@/vdb/framework/document-introspection/get-document-structure.js';
-import { api } from '@/vdb/graphql/api.js';
-import { Trans, useLingui } from '@lingui/react/macro';
 
 interface DeleteBulkActionProps {
     /** The GraphQL mutation document to execute */
@@ -19,10 +18,20 @@ interface DeleteBulkActionProps {
     onSuccess?: () => void;
     /** Optional query keys to invalidate after successful deletion */
     invalidateQueries?: string[];
-    /** The selected items to delete */
+    /** The selected items the table has loaded, used to name a single item */
     selection: any[];
+    /**
+     * The id of every selected item, also items on other pages. The action deletes
+     * these. Defaults to the ids of `selection`.
+     */
+    selectedRowIds?: string[];
     /** The table instance */
     table: any;
+    /**
+     * Set when the mutation deletes one entity, taking `id` and returning one DeletionResponse,
+     * for entities which have no mutation deleting several. It is sent once per selected item.
+     */
+    deletesOne?: boolean;
 }
 
 /**
@@ -39,20 +48,21 @@ interface DeleteBulkActionProps {
  * @example
  * ```tsx
  * // Basic usage
- * export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+ * export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
  *     return (
  *         <DeleteBulkAction
  *             mutationDocument={deleteProductsDocument}
  *             entityName="products"
  *             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
  *             selection={selection}
+ *             selectedRowIds={selectedRowIds}
  *             table={table}
  *         />
  *     );
  * };
  *
  * // With additional cleanup
- * export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+ * export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
  *     return (
  *         <DeleteBulkAction
  *             mutationDocument={deleteCollectionsDocument}
@@ -63,6 +73,7 @@ interface DeleteBulkActionProps {
  *                 // Additional cleanup logic
  *             }}
  *             selection={selection}
+ *             selectedRowIds={selectedRowIds}
  *             table={table}
  *         />
  *     );
@@ -76,21 +87,38 @@ export function DeleteBulkAction({
     onSuccess,
     invalidateQueries = [],
     selection,
+    selectedRowIds,
     table,
+    deletesOne = false,
 }: Readonly<DeleteBulkActionProps>) {
+    const ids: string[] = selectedRowIds ?? selection.map(s => s.id);
+    const count = ids.length;
+    // A single item is named in the confirm, when the table has it loaded.
+    const singleName: string | undefined =
+        count === 1 ? selection.find(s => s.id === ids[0])?.name : undefined;
     const { refetchPaginatedList } = usePaginatedList();
     const { t } = useLingui();
     const queryClient = useQueryClient();
+    // On a page with a scope of its own, such as the customer pools' global one, delete there
+    const scopedApi = useScopedApi();
 
+    const mutationResultFieldName = getMutationName(mutationDocument);
     const { mutate } = useMutation({
-        mutationFn: api.mutate(mutationDocument),
+        mutationFn: deletesOne
+            ? async ({ ids }: { ids: string[] }) => {
+                  const results = [];
+                  for (const id of ids) {
+                      const result: any = await scopedApi.mutate(mutationDocument, { id });
+                      results.push(result[mutationResultFieldName]);
+                  }
+                  return { [mutationResultFieldName]: results };
+              }
+            : scopedApi.mutate(mutationDocument),
         onSuccess: (result: any) => {
             let deleted = 0;
             let failed = 0;
             const errors: string[] = [];
 
-            // Get the mutation result field name from the document
-            const mutationResultFieldName = getMutationName(mutationDocument);
             const deleteResults = result[mutationResultFieldName];
 
             for (const item of deleteResults) {
@@ -128,20 +156,27 @@ export function DeleteBulkAction({
             onSuccess?.();
         },
         onError: () => {
-            toast.error(`Failed to delete ${selection.length} ${entityName}`);
+            toast.error(t`Failed to delete ${count} ${entityName}`);
         },
     });
 
     return (
         <DataTableBulkActionItem
             requiresPermission={requiredPermissions}
-            onClick={() => mutate({ ids: selection.map(s => s.id) })}
+            onClick={() => mutate({ ids })}
             label={<Trans>Delete</Trans>}
-            confirmationText={
-                <Trans>
-                    Are you sure you want to delete {selection.length} {entityName}?
-                </Trans>
+            variant="destructive"
+            confirmationTitle={
+                singleName ? (
+                    <Trans>Delete "{singleName}"?</Trans>
+                ) : (
+                    <Trans>
+                        Delete {count} {entityName}?
+                    </Trans>
+                )
             }
+            confirmationText={<Trans>This cannot be undone.</Trans>}
+            confirmLabel={<Trans>Delete</Trans>}
             icon={TrashIcon}
         />
     );

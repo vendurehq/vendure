@@ -1,0 +1,140 @@
+import { Button } from '@/vdb/components/ui/button.js';
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList,
+} from '@/vdb/components/ui/combobox.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
+import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
+import { ScopeStore } from '@/vdb/providers/scope-provider.js';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useDebounce } from '@uidotdev/usehooks';
+import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
+import { ChevronsUpDown } from 'lucide-react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
+
+const SEARCH_DEBOUNCE_MS = 250;
+
+export interface StorePickerProps {
+    value: string | undefined;
+    onChange: (storeId: string) => void;
+    /**
+     * Adds "All Stores" as the first option. `selected` shows it as picked, and `onSelect` is
+     * called when it is picked. Leave it out to offer Stores only.
+     */
+    allStores?: { selected: boolean; onSelect: () => void };
+    /** What the trigger names the picked Store. Defaults to "Store". */
+    label?: ReactNode;
+}
+
+/** An option of the picker: "All Stores", which `allStores` adds, or a Store. */
+type StorePickerItem = { kind: 'all' } | { kind: 'store'; store: ScopeStore };
+
+const ALL_STORES_ITEM: StorePickerItem = { kind: 'all' };
+
+const itemKey = (item: StorePickerItem) => (item.kind === 'all' ? 'all-stores' : item.store.id);
+
+/**
+ * Picks the Store a page shows, such as a settings page in the All Stores scope, from the paged
+ * and searchable list of the Stores the administrator covers.
+ */
+export function StorePicker({ value, onChange, allStores, label }: Readonly<StorePickerProps>) {
+    const { t } = useLingui();
+    const [open, setOpen] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+    const debouncedTerm = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS);
+    const defaultStoreLabel = t`Default store`;
+    const stores = useScopeStoreList(open, debouncedTerm, defaultStoreLabel);
+    const scopes = useMemo(() => (value ? [{ kind: 'STORE' as const, storeId: value }] : []), [value]);
+    const { labelFor } = useScopeLabels(scopes);
+    const anchor = useRef<HTMLButtonElement>(null);
+    const allStoresLabel = t`All Stores`;
+    const labelOf = (item: StorePickerItem) => {
+        if (item.kind === 'all') {
+            return allStoresLabel;
+        }
+        return item.store.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : item.store.code;
+    };
+    const storeItems = useMemo(
+        () => stores.items.map((store): StorePickerItem => ({ kind: 'store', store })),
+        [stores.items],
+    );
+    // "All Stores" is not a Store, so a search for Stores leaves it out
+    const items = allStores && !searchTerm ? [ALL_STORES_ITEM, ...storeItems] : storeItems;
+    const selected = allStores?.selected
+        ? ALL_STORES_ITEM
+        : (storeItems.find(item => item.kind === 'store' && item.store.id === value) ?? null);
+    // Without a Store or "All Stores" picked, such as in a Seller scope, the trigger names none
+    let triggerLabel: string | null = null;
+    if (value) {
+        triggerLabel = labelFor({ kind: 'STORE', storeId: value });
+    } else if (allStores?.selected) {
+        triggerLabel = allStoresLabel;
+    }
+
+    return (
+        <Combobox
+            items={items}
+            filter={null}
+            value={selected}
+            onValueChange={(item: StorePickerItem | null) => {
+                if (item) {
+                    if (item.kind === 'all') {
+                        allStores?.onSelect();
+                    } else {
+                        onChange(item.store.id);
+                    }
+                    setOpen(false);
+                    setSearchTerm('');
+                }
+            }}
+            open={open}
+            onOpenChange={next => {
+                setOpen(next);
+                if (!next) {
+                    setSearchTerm('');
+                }
+            }}
+            inputValue={searchTerm}
+            onInputValueChange={setSearchTerm}
+            itemToStringLabel={labelOf}
+            isItemEqualToValue={(a: StorePickerItem, b: StorePickerItem) => itemKey(a) === itemKey(b)}
+            onLoadMore={stores.fetchNextPage}
+            hasMore={stores.hasNextPage}
+            isLoading={stores.isLoading || stores.isFetchingNextPage || searchTerm !== debouncedTerm}
+            loadingLabel={t`Loading...`}
+        >
+            <ComboboxPrimitive.Trigger
+                ref={anchor}
+                render={
+                    <Button variant="outline" type="button" className="gap-2" data-testid="store-picker" />
+                }
+            >
+                <span className="text-muted-foreground">{label ?? <Trans>Store</Trans>}</span>
+                <span className="max-w-40 truncate">{triggerLabel}</span>
+                <ChevronsUpDown className="h-4 w-4" />
+            </ComboboxPrimitive.Trigger>
+            <ComboboxContent anchor={anchor} className="w-72">
+                <ComboboxInput
+                    aria-label={t`Search stores...`}
+                    placeholder={t`Search stores...`}
+                    showTrigger={false}
+                />
+                <ComboboxEmpty>
+                    <Trans>No results found</Trans>
+                </ComboboxEmpty>
+                <ComboboxList>
+                    {(item: StorePickerItem) => (
+                        <ComboboxItem key={itemKey(item)} value={item}>
+                            {labelOf(item)}
+                        </ComboboxItem>
+                    )}
+                </ComboboxList>
+            </ComboboxContent>
+        </Combobox>
+    );
+}

@@ -1,6 +1,7 @@
 import { filterComboboxFreeTextItems } from '@/vdb/components/ui/combobox-free-text-utils.js';
 import { ComboboxFreeText, ComboboxFreeTextItem } from '@/vdb/components/ui/combobox-free-text.js';
 import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Input } from '@/vdb/components/ui/input.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { ExternalLink } from 'lucide-react';
@@ -29,6 +30,7 @@ interface VariantOptionSelectProps {
     /** Fires only when an existing option row is picked, with its option id. */
     onSelectOption: (optionId: string) => void;
     invalid?: boolean;
+    disabled?: boolean;
 }
 
 /**
@@ -43,6 +45,7 @@ export function VariantOptionSelect({
     onValueChange,
     onSelectOption,
     invalid,
+    disabled,
 }: Readonly<VariantOptionSelectProps>) {
     const { t } = useLingui();
     const fieldId = `variant-option-${group.id}`;
@@ -65,15 +68,19 @@ export function VariantOptionSelect({
                     <ExternalLink className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
                 </Link>
             </FieldLabel>
-            <ComboboxFreeText<OptionItem>
-                id={fieldId}
-                value={value}
-                onValueChange={onValueChange}
-                onSelectItem={item => onSelectOption(item.id)}
-                items={items}
-                invalid={invalid}
-                placeholder={t`Select or create ${group.name}`}
-            />
+            {disabled ? (
+                <Input id={fieldId} value={value} disabled />
+            ) : (
+                <ComboboxFreeText<OptionItem>
+                    id={fieldId}
+                    value={value}
+                    onValueChange={onValueChange}
+                    onSelectItem={item => onSelectOption(item.id)}
+                    items={items}
+                    invalid={invalid}
+                    placeholder={t`Select or create ${group.name}`}
+                />
+            )}
         </Field>
     );
 }

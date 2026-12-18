@@ -2,11 +2,15 @@
 title: "DefaultActiveOrderStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/default-active-order-strategy.ts" sourceLine="18" packageName="@vendure/core" since="1.9.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-active-order-strategy.ts" sourceLine="22" packageName="@vendure/core" since="1.9.0" />
 
 The default [ActiveOrderStrategy](/reference/typescript-api/orders/active-order-strategy#activeorderstrategy), which uses the current [Session](/reference/typescript-api/entities/session#session) to determine
 the active Order, and requires no additional input in the Shop API since it is based on the
 session which is part of the RequestContext.
+
+There is one active Order per Store. The Session's Order is used only when it belongs to the
+Store of the request. Otherwise the active Order of the logged-in Customer in that Store is
+used, or none.
 
 ```ts title="Signature"
 class DefaultActiveOrderStrategy implements ActiveOrderStrategy {

@@ -1,6 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
+import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { closePopup } from '../../utils/base-ui-popups.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 const productDetailConfig = {
@@ -8,6 +14,19 @@ const productDetailConfig = {
     pathPrefix: '/products/',
     newTitle: 'New product',
 };
+
+async function pickStore(page: Page, picker: Locator, storeCode: string) {
+    await picker.click();
+    await page.getByPlaceholder('Search stores...').fill(storeCode);
+    await page.getByRole('option', { name: storeCode, exact: true }).click();
+    await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+}
+
+async function pickAllStores(page: Page, picker: Locator) {
+    await picker.click();
+    // A search for Stores leaves "All Stores" out, so it is picked from the first page
+    await page.getByRole('option', { name: 'All Stores', exact: true }).click();
+}
 
 // #4478 — Product option groups & variant generation flow
 test.describe('product variant generation', () => {
@@ -31,6 +50,35 @@ test.describe('product variant generation', () => {
         const match = url.match(/\/products\/([^/]+)$/);
         expect(match).not.toBeNull();
         productId = (match as RegExpMatchArray)[1];
+    });
+
+    // An option group is created with the Product's owner, so it can't be saved without it
+    test('should not save an option group while the product owner could not be loaded', async ({ page }) => {
+        await page.route('**/admin-api**', async route => {
+            if ((route.request().postData() ?? '').includes('query ProductOwnerForOptionGroup(')) {
+                await route.fulfill({ json: { errors: [{ message: 'Simulated owner failure' }] } });
+                return;
+            }
+            await route.continue();
+        });
+        await page.goto(`/products/${productId}`);
+        await page.getByRole('button', { name: /Product with options/i }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('tab', { name: 'Create new' }).click();
+        await dialog.getByPlaceholder('e.g. Size').fill('Colour');
+        const optionInput = dialog.getByPlaceholder('Enter value and press Enter');
+        await optionInput.fill('Red');
+        await optionInput.press('Enter');
+
+        await expect(dialog.getByText('Simulated owner failure')).toBeVisible({ timeout: 20_000 });
+        const save = dialog.getByRole('button', { name: 'Save option group' });
+        await expect(save).toBeDisabled();
+
+        // Once the owner loads, the option group can be saved
+        await page.unroute('**/admin-api**');
+        await dialog.getByRole('button', { name: 'Try again' }).click();
+        await expect(save).toBeEnabled();
+        await page.keyboard.press('Escape');
     });
 
     test('should add an option group to the product via the sidebar dialog', async ({ page }) => {
@@ -64,13 +112,13 @@ test.describe('product variant generation', () => {
 
         // Verify badges appeared for the option values
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Small' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Small' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Medium' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Medium' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Large' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Large' }),
         ).toBeVisible();
 
         // Save the option group
@@ -94,7 +142,7 @@ test.describe('product variant generation', () => {
         // The "Product variants" block should now show the GenerateVariantsPanel
         // with rows for each option value (Small, Medium, Large)
         await expect(page.getByText('Product variants', { exact: true })).toBeVisible();
-        await expect(page.locator('table')).toBeVisible();
+        await expect(page.locator('table').first()).toBeVisible();
 
         // Each variant row should have a SKU input
         const skuInputs = page.getByTestId('variant-sku-input');
@@ -103,7 +151,8 @@ test.describe('product variant generation', () => {
 
     // #4608 — unchecked variant rows should not trigger validation errors
     test('should not validate unchecked variant rows', async ({ page }) => {
-        await page.goto(`/products/${productId}`);
+        // The stock of a new variant goes to a location of a Store, so All Stores has no stock field
+        await page.goto(`/products/${productId}?store=${DEFAULT_STORE_ID}`);
         await expect(page.getByRole('heading', { name: 'E2E Variant Test Product' })).toBeVisible({
             timeout: 10_000,
         });
@@ -147,16 +196,16 @@ test.describe('product variant generation', () => {
         });
 
         // Only Small and Medium were created (Large was unchecked)
-        const variantLink = page.getByRole('button', { name: /E2E Variant Test Product Small/i });
+        const variantLink = page.getByRole('link', { name: /E2E Variant Test Product Small/i });
         await variantLink.scrollIntoViewIfNeeded();
         await expect(variantLink).toBeVisible({ timeout: 10_000 });
-        await expect(page.getByRole('button', { name: /E2E Variant Test Product Medium/i })).toBeVisible();
+        await expect(page.getByRole('link', { name: /E2E Variant Test Product Medium/i })).toBeVisible();
 
         // Large should NOT exist as a variant
-        await expect(page.getByRole('button', { name: /E2E Variant Test Product Large/i })).toHaveCount(0);
+        await expect(page.getByRole('link', { name: /E2E Variant Test Product Large/i })).toHaveCount(0);
 
         // The "Manage variants" link should be visible
-        const manageLink = page.getByRole('button', { name: /Manage variants/i });
+        const manageLink = page.getByRole('link', { name: /Manage variants/i });
         await manageLink.scrollIntoViewIfNeeded();
         await expect(manageLink).toBeVisible();
     });
@@ -369,7 +418,7 @@ test.describe('remove option group from product detail (#4703)', () => {
         await expect(
             page
                 .locator('[data-sonner-toast]')
-                .filter({ hasText: /created/i })
+                .filter({ hasText: /created option group/i })
                 .first(),
         ).toBeVisible({ timeout: 10_000 });
     });
@@ -479,7 +528,7 @@ test.describe('force-remove an in-use option group (#4703)', () => {
                     {
                         productId,
                         sku: 'E2E-FORCE-SM',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [optionId],
                         translations: [{ languageCode: 'en', name: 'E2E Force Remove Product Small' }],
                     },
@@ -610,7 +659,7 @@ test.describe('variants that share a combination after a forced option group rem
                 input: colour.options.map((option: { id: string; code: string }) => ({
                     productId,
                     sku: `E2E-SHARED-${option.code}`,
-                    price: 1000,
+                    prices: [{ currencyCode: 'USD', price: 1000 }],
                     optionIds: [
                         size.options.find((o: { code: string }) => o.code === 'e2e-shared-small').id,
                         option.id,
@@ -727,7 +776,7 @@ test.describe('variant option group label link', () => {
         // Click a variant that has options (Laptop variants have screen size + RAM)
         await page
             .locator('table')
-            .getByRole('button', { name: /Laptop/ })
+            .getByRole('link', { name: /Laptop/ })
             .first()
             .click();
         await expect(page).toHaveURL(/\/product-variants\/[^/]+$/);
@@ -767,6 +816,237 @@ test.describe('product variants list parent product column', () => {
     });
 });
 
+/**
+ * How a focused link draws its focus ring, and how far each side of the ring reaches past the
+ * area that ancestors clipping their overflow leave visible. Read while the link holds focus.
+ */
+function readFocusRing(link: Locator) {
+    return link.evaluate(element => {
+        const style = getComputedStyle(element);
+        const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        // The link's own box. A child box in the flow, such as a label box that is taller than
+        // the link's line, counts too: the ring goes around it. Boxes out of the flow (the
+        // chevrons) and boxes with no size do not.
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        const box = { left, top, right, bottom };
+        for (const child of Array.from(element.children)) {
+            const childStyle = getComputedStyle(child);
+            if (childStyle.position === 'absolute' || childStyle.position === 'fixed') continue;
+            const partBox = child.getBoundingClientRect();
+            if (partBox.width === 0 || partBox.height === 0) continue;
+            box.left = Math.min(box.left, partBox.left);
+            box.top = Math.min(box.top, partBox.top);
+            box.right = Math.max(box.right, partBox.right);
+            box.bottom = Math.max(box.bottom, partBox.bottom);
+        }
+        // The area that ancestors clipping their overflow leave visible, per clipping axis.
+        const clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            const parentStyle = getComputedStyle(parent);
+            const parentBox = parent.getBoundingClientRect();
+            if (parentStyle.overflowX !== 'visible') {
+                clip.left = Math.max(clip.left, parentBox.left + parseFloat(parentStyle.borderLeftWidth));
+                clip.right = Math.min(clip.right, parentBox.right - parseFloat(parentStyle.borderRightWidth));
+            }
+            if (parentStyle.overflowY !== 'visible') {
+                clip.top = Math.max(clip.top, parentBox.top + parseFloat(parentStyle.borderTopWidth));
+                clip.bottom = Math.min(
+                    clip.bottom,
+                    parentBox.bottom - parseFloat(parentStyle.borderBottomWidth),
+                );
+            }
+        }
+        // Layout positions are whole multiples of 1/64px: round off floating-point noise only.
+        const layoutUnits = (value: number) => Math.round(value * 64) / 64;
+        return {
+            focusVisible: element.matches(':focus-visible'),
+            style: style.outlineStyle,
+            width: parseFloat(style.outlineWidth),
+            color: style.outlineColor,
+            // How far each side of the ring reaches past the visible area.
+            cut: {
+                left: layoutUnits(clip.left - (box.left - extent)),
+                top: layoutUnits(clip.top - (box.top - extent)),
+                right: layoutUnits(box.right + extent - clip.right),
+                bottom: layoutUnits(box.bottom + extent - clip.bottom),
+            },
+        };
+    });
+}
+
+/** Checks that a focused link draws its whole focus ring: visible, and cut off on no side. */
+function expectWholeFocusRing(ring: Awaited<ReturnType<typeof readFocusRing>>) {
+    expect(ring.focusVisible).toBe(true);
+    expect(ring.style).not.toBe('none');
+    expect(ring.width).toBeGreaterThan(0);
+    // Not fully transparent: `transparent`, `rgba(…, 0)` or a `/ 0` alpha.
+    expect(ring.color).not.toMatch(/^transparent$|^rgba\(.*,\s*0(\.0+)?\)$|\/\s*0(\.0+)?\)$/);
+    for (const [side, overflow] of Object.entries(ring.cut)) {
+        expect.soft(overflow, `focus ring cut off on the ${side}`).toBeLessThanOrEqual(0);
+    }
+}
+
+// OSS-1993 — while a row is selected, the variant name link draws its focus ring around the
+// name; the cell that cuts long names off used to cut the ring off too, leaving only one edge.
+test.describe('product variants list selected row focus ring', () => {
+    test('shows the whole focus ring on a variant name in a selected row', async ({ page }) => {
+        await page.goto('/product-variants');
+        await expect(page.getByRole('heading', { name: 'Product Variants' })).toBeVisible({
+            timeout: 10_000,
+        });
+
+        // A seed Laptop variant row: its name links to the variant, its Product cell to "Laptop".
+        const variantName = /^Laptop /;
+        const row = page
+            .getByRole('row')
+            .filter({ has: page.getByRole('link', { name: variantName }) })
+            .first();
+        const link = row.getByRole('link', { name: variantName });
+        await expect(link).toHaveAttribute('href', /\/product-variants\/[^/]+$/);
+        const checkbox = row.getByRole('checkbox');
+
+        await checkbox.focus();
+        await page.keyboard.press('Space');
+        await expect(checkbox).toBeChecked();
+        await page.keyboard.press('Tab');
+        await expect(link).toBeFocused();
+
+        expectWholeFocusRing(await readFocusRing(link));
+    });
+});
+
+// OSS-2019 — while a row is selected, a product name cut off to the Product column draws its
+// focus ring around the visible name; the end of the ring fell outside the cell, past the cut.
+test.describe('product variants list selected row cut product link focus ring', () => {
+    // Longer than any seed product name, so the 10rem Product column cuts it off.
+    const productName = 'E2E Product Link With A Name Far Too Long For Its Column';
+    const variantName = 'E2E Cut Product Link Variant';
+    let productId: string;
+
+    test.beforeAll(async ({ browser }) => {
+        const page = await browser.newPage();
+        try {
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const product = await client.gql(
+                `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+                {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: 'en',
+                                name: productName,
+                                slug: 'e2e-product-link-name-too-long',
+                                description: '',
+                            },
+                        ],
+                    },
+                },
+            );
+            productId = product.createProduct.id;
+            await client.gql(
+                `mutation ($input: [CreateProductVariantInput!]!) {
+                    createProductVariants(input: $input) { ... on ProductVariant { id } }
+                }`,
+                {
+                    input: [
+                        {
+                            productId,
+                            sku: 'E2E-CUT-PRODUCT-LINK',
+                            prices: [{ currencyCode: 'USD', price: 1000 }],
+                            optionIds: [],
+                            translations: [{ languageCode: 'en', name: variantName }],
+                        },
+                    ],
+                },
+            );
+        } finally {
+            await page.close();
+        }
+    });
+
+    test('shows the whole focus ring on a cut product name in a selected row', async ({ page }) => {
+        await page.goto('/product-variants');
+        await expect(page.getByRole('heading', { name: 'Product Variants' })).toBeVisible({
+            timeout: 10_000,
+        });
+        await page
+            .getByRole('textbox', { name: /^Search(?: .+)?\.\.\.$/ })
+            .first()
+            .fill(variantName);
+
+        // The variant name is the row's primary link; the Product cell links to the product.
+        const variantLink = page.getByRole('link', { name: variantName, exact: true });
+        const row = page.getByRole('row').filter({ has: variantLink });
+        await expect(row).toHaveCount(1);
+        await expect(variantLink).toHaveAttribute('href', /\/product-variants\/[^/]+$/);
+        const productLink = row.getByRole('link', { name: productName, exact: true });
+        await expect(productLink).toHaveAttribute('href', `/products/${productId}`);
+
+        // The whole name is one text in the link, wider than the cell's content box: the cell cuts
+        // it off. The link's cell is in the Product column.
+        const readCut = () =>
+            productLink.evaluate((element, name) => {
+                const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                let text: Node | null = walker.nextNode();
+                while (text && text.textContent !== name) text = walker.nextNode();
+                if (!text) throw new Error(`The product link has no single text node "${name}"`);
+                const cell = element.closest<HTMLElement>('[data-slot="fit-to-column"]');
+                if (!cell) throw new Error('The product link is not in a fit-to-column cell');
+                const column = element.closest('td');
+                if (!column) throw new Error('The product link is not in a table cell');
+                const headers = Array.from(column.closest('table')?.querySelectorAll('thead th') ?? []);
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                const cellStyle = getComputedStyle(cell);
+                return {
+                    textWidth: range.getBoundingClientRect().width,
+                    contentWidth:
+                        cell.clientWidth -
+                        parseFloat(cellStyle.paddingLeft) -
+                        parseFloat(cellStyle.paddingRight),
+                    column: headers[column.cellIndex]?.textContent?.trim(),
+                };
+            }, productName);
+        const expectCut = async () => {
+            const cut = await readCut();
+            expect(cut.textWidth).toBeGreaterThan(cut.contentWidth);
+            return cut;
+        };
+        await expectCut();
+
+        const checkbox = row.getByRole('checkbox');
+        await checkbox.focus();
+        await page.keyboard.press('Space');
+        await expect(checkbox).toBeChecked();
+        await expectCut();
+        await page.keyboard.press('Tab');
+        await expect(variantLink).toBeFocused();
+        // The SKU's copy chip sits between the name and the Product column.
+        await page.keyboard.press('Tab');
+        await expect(row.getByRole('button', { name: 'Copy E2E-CUT-PRODUCT-LINK' })).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(productLink).toBeFocused();
+
+        expect((await expectCut()).column).toBe('Product');
+        expectWholeFocusRing(await readFocusRing(productLink));
+    });
+
+    test.afterAll(async ({ browser }) => {
+        if (!productId) return;
+        const page = await browser.newPage();
+        try {
+            const client = new VendureAdminClient(page);
+            await client.login();
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, {
+                id: productId,
+            });
+        } finally {
+            await page.close();
+        }
+    });
+});
+
 // product-variants-option-groups-ux PRD (Nigel review) — the new-variant breadcrumb has no
 // parent entity yet, so it must fall back to the variants list rather than linking a broken
 // /products/undefined.
@@ -781,21 +1061,27 @@ test.describe('new variant breadcrumb', () => {
         // broken link exists anywhere on the page.
         await expect(page.locator('a[href*="/products/undefined"]')).toHaveCount(0);
 
-        // The breadcrumb falls back to a link to the variants list.
-        await expect(page.locator('a[href$="/product-variants"]').first()).toBeVisible();
+        // The breadcrumb falls back to the variants list, in the section's page menu.
+        await page
+            .getByRole('navigation', { name: 'breadcrumb' })
+            .getByRole('button', { name: /Product Variants/ })
+            .click();
+        await expect(
+            page.getByRole('menuitemradio', { name: 'Product Variants', checked: true }),
+        ).toHaveAttribute('href', /\/product-variants$/);
     });
 });
 
 // product-variants-option-groups-ux PRD — in-place option editing (reassign + inline
-// create + duplicate-combination rejection) and inherited global stock settings on the
-// variant detail page.
+// create + duplicate-combination rejection) and stock settings inherited from the Store on
+// the variant detail page.
 test.describe('variant detail option & stock editing (PRD)', () => {
     test.describe.configure({ mode: 'serial' });
 
     let productId: string;
     let smallVariantId: string;
     let mediumVariantId: string;
-    let globalThreshold: number;
+    let storeThreshold: number;
 
     // Locates the field wrapper carrying a given (exact) label, so its control can be scoped.
     const fieldByLabel = (page: import('@playwright/test').Page, label: string) =>
@@ -806,8 +1092,10 @@ test.describe('variant detail option & stock editing (PRD)', () => {
         const client = new VendureAdminClient(page);
         await client.login();
 
-        const global = await client.gql(`query { globalSettings { outOfStockThreshold } }`);
-        globalThreshold = global.globalSettings.outOfStockThreshold;
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { outOfStockThreshold } } }`,
+        );
+        storeThreshold = stores.items[0].outOfStockThreshold;
 
         const product = await client.gql(
             `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
@@ -855,6 +1143,12 @@ test.describe('variant detail option & stock editing (PRD)', () => {
             { productId, optionGroupId },
         );
 
+        // The Product is global, so its stock is given per location: each variant gets a row in
+        // the stock table
+        const { stockLocations } = await client.gql(
+            `query { stockLocations(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const stockLevels = [{ stockLocationId: stockLocations.items[0].id, stockOnHand: 0 }];
         const variants = await client.gql(
             `mutation ($input: [CreateProductVariantInput!]!) {
                 createProductVariants(input: $input) { id name }
@@ -864,10 +1158,11 @@ test.describe('variant detail option & stock editing (PRD)', () => {
                     {
                         productId,
                         sku: 'E2E-VO-SM',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
+                        stockLevels,
                         optionIds: [optionByName.Small],
-                        // Distinct own threshold with global-inheritance ON, to prove the input
-                        // shows the global value while the switch is on and the variant's own
+                        // Distinct own threshold with Store inheritance ON, to prove the input
+                        // shows the Store's value while the switch is on and the variant's own
                         // value reappears when it is off.
                         outOfStockThreshold: 7,
                         useGlobalOutOfStockThreshold: true,
@@ -877,7 +1172,8 @@ test.describe('variant detail option & stock editing (PRD)', () => {
                     {
                         productId,
                         sku: 'E2E-VO-MD',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
+                        stockLevels,
                         optionIds: [optionByName.Medium],
                         translations: [{ languageCode: 'en', name: 'E2E Variant Options Product Medium' }],
                     },
@@ -904,18 +1200,14 @@ test.describe('variant detail option & stock editing (PRD)', () => {
         await sizeInput.fill('ZZZ');
         await sizeInput.press('Enter');
         await expect(sizeInput).toHaveValue('ZZZ');
-        await expect(
-            page.locator('[data-sonner-toast]').filter({ hasText: /updated/i }),
-        ).toHaveCount(0);
+        await expect(page.locator('[data-sonner-toast]').filter({ hasText: /updated/i })).toHaveCount(0);
 
         // Picking a suggestion with Enter (popup open) still works — and still no submit.
         await sizeInput.fill('La');
         await sizeInput.press('ArrowDown');
         await sizeInput.press('Enter');
         await expect(sizeInput).toHaveValue('Large');
-        await expect(
-            page.locator('[data-sonner-toast]').filter({ hasText: /updated/i }),
-        ).toHaveCount(0);
+        await expect(page.locator('[data-sonner-toast]').filter({ hasText: /updated/i })).toHaveCount(0);
 
         // Definitive: a reload shows the original option — nothing was persisted.
         await page.reload();
@@ -958,9 +1250,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
         await skuInput.press('Enter');
 
         // No success toast, and a reload shows the option unchanged.
-        await expect(
-            page.locator('[data-sonner-toast]').filter({ hasText: /updated/i }),
-        ).toHaveCount(0);
+        await expect(page.locator('[data-sonner-toast]').filter({ hasText: /updated/i })).toHaveCount(0);
         await page.reload();
         await expect(page.getByLabel('Size', { exact: true })).toHaveValue('Small', {
             timeout: 10_000,
@@ -1039,34 +1329,75 @@ test.describe('variant detail option & stock editing (PRD)', () => {
         ).toBeVisible({ timeout: 10_000 });
     });
 
-    // product-variants-option-groups-ux PRD — the track-inventory select shows the resolved
-    // global value in the closed trigger, not just the bare "Inherit" text.
-    test('shows the resolved global value in the track-inventory select', async ({ page }) => {
-        await page.goto(`/product-variants/${mediumVariantId}`);
-        const trackField = fieldByLabel(page, 'Stock levels');
-        await expect(trackField).toContainText(/Inherit from global settings \((Track|Do not track)\)/, {
+    // product-variants-option-groups-ux PRD, #2908 — the track-inventory select shows the value
+    // resolved from the Store in the closed trigger, not just the bare "Inherit" text.
+    test('shows the resolved Store value in the track-inventory select', async ({ page }) => {
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
+        const trackField = fieldByLabel(page, 'Track inventory');
+        await expect(trackField).toContainText(/Inherit from Store \((Track|Do not track)\)/, {
             timeout: 10_000,
         });
     });
 
-    // product-variants-option-groups-ux PRD — while the global-threshold switch is on, the
-    // threshold input is disabled and shows the global value; turning it off re-enables the
-    // input and restores the variant's own value.
-    test('threshold input reflects the global switch state', async ({ page }) => {
-        await page.goto(`/product-variants/${smallVariantId}`);
+    // #2908, OSS-1610 — each stock location is a row of the stock table, with its own tracking
+    // setting that inherits the variant's
+    test('shows a per-location track-inventory select inheriting from the variant', async ({ page }) => {
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
+        const locationTracking = page.getByRole('combobox', { name: /^Tracking at / }).first();
+        await expect(locationTracking).toContainText(/Inherit from variant \((Track|Do not track)\)/, {
+            timeout: 10_000,
+        });
+    });
 
-        const thresholdInput = fieldByLabel(page, 'Out-of-stock threshold').getByRole('spinbutton');
-        const globalSwitch = fieldByLabel(page, 'Use global out-of-stock threshold').getByRole('switch');
+    // OSS-1609 — the threshold is one field: "Store default (<value>)" or "Custom", and "Custom"
+    // shows the variant's own stored value beside the select.
+    test('threshold select shows the Store value, and the own value when custom', async ({ page }) => {
+        await page.goto(`/product-variants/${smallVariantId}?store=${DEFAULT_STORE_ID}`);
 
-        // Switch on by default: input disabled and showing the global threshold value.
-        await expect(globalSwitch).toBeChecked();
-        await expect(thresholdInput).toBeDisabled();
-        await expect(thresholdInput).toHaveValue(String(globalThreshold));
+        const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
+        const customInput = page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' });
 
-        // Turn it off: input re-enables and shows the variant's own stored value (7).
-        await globalSwitch.click();
-        await expect(thresholdInput).toBeEnabled();
-        await expect(thresholdInput).toHaveValue('7');
+        await expect(thresholdSelect).toContainText(`Store default (${storeThreshold})`, {
+            timeout: 10_000,
+        });
+        await expect(customInput).toHaveCount(0);
+
+        await thresholdSelect.click();
+        await page.getByRole('option', { name: 'Custom' }).click();
+        await expect(customInput).toHaveValue('7');
+    });
+
+    // OSS-1610 — saleable is on hand minus allocated minus the threshold that applies
+    test('shows the saleable stock of each location', async ({ page }) => {
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
+        const onHand = page.getByRole('spinbutton', { name: /^On hand at / }).first();
+        await onHand.fill('20');
+        const row = page.getByRole('row').filter({ has: onHand });
+        await expect(row.getByRole('cell').nth(3)).toHaveText(String(20 - storeThreshold));
+    });
+
+    // OSS-1609, OSS-1610 — a custom threshold and an edited stock level are saved and come back
+    test('saves a custom threshold and a stock level', async ({ page }) => {
+        await page.goto(`/product-variants/${smallVariantId}?store=${DEFAULT_STORE_ID}`);
+        const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
+        await expect(thresholdSelect).toContainText('Store default', { timeout: 10_000 });
+        await thresholdSelect.click();
+        await page.getByRole('option', { name: 'Custom' }).click();
+        await page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' }).fill('3');
+        await page
+            .getByRole('spinbutton', { name: /^On hand at / })
+            .first()
+            .fill('12');
+
+        await page.getByRole('button', { name: 'Update' }).click();
+        await expect(page.getByText('Successfully updated product variant')).toBeVisible();
+
+        await page.reload();
+        await expect(thresholdSelect).toContainText('Custom', { timeout: 10_000 });
+        await expect(page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' })).toHaveValue(
+            '3',
+        );
+        await expect(page.getByRole('spinbutton', { name: /^On hand at / }).first()).toHaveValue('12');
     });
 
     test.afterAll(async ({ browser }) => {
@@ -1116,7 +1447,7 @@ test.describe('variant with no option groups', () => {
                     {
                         productId,
                         sku: 'E2E-NOG-1',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [],
                         translations: [{ languageCode: 'en', name: 'E2E No Option Groups Variant' }],
                     },
@@ -1205,7 +1536,7 @@ test.describe('variant update sends only changed fields (OSS-567)', () => {
                     {
                         productId,
                         sku: `OSS567-SEED-${Date.now()}`,
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [],
                         facetValueIds: [facetValueId],
                         translations: [{ languageCode: 'en', name: 'OSS567 Variant' }],
@@ -1373,14 +1704,14 @@ test.describe('two options in a group share a display name', () => {
                     {
                         productId,
                         sku: 'E2E-DUPNAME-A',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [optionIdByCode['e2e-dupname-a'], optionIdByCode['e2e-dupname-red']],
                         translations: [{ languageCode: 'en', name: 'E2E Duplicate Option Name A' }],
                     },
                     {
                         productId,
                         sku: 'E2E-DUPNAME-B',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [optionIdByCode['e2e-dupname-b'], optionIdByCode['e2e-dupname-red']],
                         translations: [{ languageCode: 'en', name: 'E2E Duplicate Option Name B' }],
                     },
@@ -1462,5 +1793,784 @@ test.describe('two options in a group share a display name', () => {
         await client.login();
         await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
         await page.close();
+    });
+});
+
+// v4 Stores redesign: the Variant "Stores" block replaces the Channel availability
+test.describe('Stores block on the product variant detail page', () => {
+    test('lists Stores and supports list, pause, resume and unlist for a variant', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-variant-stores-${stamp}`;
+        const name = `E2E Variant Stores Block ${stamp}`;
+        try {
+            await fixtures.createStore(storeCode);
+            const { variantId } = await fixtures.createProduct(name);
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-variant-stores-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/product-variants/${variantId}`);
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                const block = page.getByTestId('variant-stores-block');
+                await expect(block).toBeVisible();
+
+                const secondRow = block.getByTestId(`store-listing-row-${storeCode}`);
+                await expect(secondRow).toBeVisible();
+                await expect(secondRow).toContainText('Not listed');
+
+                await secondRow.getByRole('button', { name: 'List', exact: true }).click();
+                await expect(secondRow).toContainText('Listed');
+
+                await secondRow.getByRole('button', { name: 'Pause', exact: true }).click();
+                await expect(secondRow).toContainText('Paused');
+
+                await secondRow.getByRole('button', { name: 'Resume', exact: true }).click();
+                await expect(secondRow).toContainText('Listed');
+
+                await secondRow.getByRole('button', { name: 'Unlist', exact: true }).click();
+                await expect(secondRow).toContainText('Not listed');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// v4 Stores redesign: purchasable status per Store, and prices only in a Store
+test.describe('purchasable status of variants', () => {
+    test('shows why a variant cannot be bought, and asks for a Store in the global scope', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const name = `E2E Out Of Stock ${stamp}`;
+        try {
+            const { variantId } = await fixtures.createProduct(name, {
+                stockOnHand: 0,
+                trackInventory: true,
+            });
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-purchasable-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                // The purchasable status is per Store, so it is shown in the default Store
+                await page.goto(`/product-variants?store=${await fixtures.defaultStoreId()}`);
+                await lp.expectLoaded();
+                await lp.search(name);
+                const row = lp.getRows().filter({ hasText: name });
+                await expect(row.getByTestId('purchasable-status')).toHaveAttribute(
+                    'data-reason',
+                    'OUT_OF_STOCK',
+                );
+                await expect(row).toContainText('Out of stock');
+                await saveScreenshot(page, 'b2a-variant-list-purchasable-column');
+
+                // The variant page shows the status of every Store and Market (OSS-2004)
+                await page.goto(`/product-variants/${variantId}`);
+                const status = page.getByTestId(/^availability-row-default-store-/).first();
+                await expect(status).toHaveAttribute('data-outcome', 'OUT_OF_STOCK');
+                await expect(status).toContainText(
+                    'The variant tracks its inventory and has no saleable stock.',
+                );
+                await saveScreenshot(page, 'b2a-variant-purchasable');
+
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(name);
+                const prompt = lp
+                    .getRows()
+                    .filter({ hasText: name })
+                    .getByTestId('pick-a-store-prompt')
+                    .first();
+                await expect(prompt).toHaveText('Pick a Store to see prices');
+                await expect(
+                    lp.getRows().filter({ hasText: name }).getByTestId('purchasable-status'),
+                ).toHaveCount(0);
+                await prompt.click();
+                const defaultStore = page.getByRole('menuitem', { name: 'default-store' });
+                await expect(defaultStore).toBeVisible();
+                await saveScreenshot(page, 'b2a-pick-a-store-prompt');
+                await defaultStore.click();
+                await expect(
+                    lp.getRows().filter({ hasText: name }).getByTestId('purchasable-status'),
+                ).toBeVisible();
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('shows PRICE_MISSING in a second Market with no price in that currency', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-price-missing-${stamp}`;
+        const marketCode = `eur-${stamp}`;
+        const name = `E2E Missing Price ${stamp}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            await fixtures.createMarket(storeCode, marketCode, 'EUR');
+            const { variantId } = await fixtures.createProduct(name, {
+                salesChannelToken: storeCode,
+                stockOnHand: 10,
+                trackInventory: true,
+            });
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-price-missing-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'STORE', storeId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/product-variants/${variantId}`);
+                await setDashboardScope(page, { kind: 'STORE', storeId, marketCode });
+                const status = page.getByTestId(`availability-row-${storeCode}-${marketCode}`);
+                await expect(status).toHaveAttribute('data-outcome', 'PRICE_MISSING');
+                await expect(status).toContainText('Price missing');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2004 — the variant page says why the variant cannot sell in each Market, and links to the fix
+    test('explains why a variant cannot sell in each Market and returns from the fix', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-availability-${stamp}`;
+        const name = `E2E Availability ${stamp}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            const eurId = await fixtures.createMarket(storeCode, `eur-${stamp}`, 'EUR');
+            const chfId = await fixtures.createMarket(storeCode, `chf-${stamp}`, 'CHF');
+            const { variantId } = await fixtures.createProduct(name, {
+                salesChannelToken: storeCode,
+                stockOnHand: 10,
+                trackInventory: true,
+            });
+            await fixtures.gql(
+                `mutation ($input: MarketExclusionsInput!) { addMarketExclusions(input: $input) { id } }`,
+                { input: { marketId: chfId, productVariantIds: [variantId] } },
+                storeCode,
+            );
+            // A Market that no sales channel of the Store sells into
+            const { store } = await fixtures.gql(
+                `query ($id: ID!) { store(id: $id) { defaultMarket { id } defaultSalesChannel { id } } }`,
+                { id: storeId },
+                storeCode,
+            );
+            await fixtures.createMarket(storeCode, `gbp-${stamp}`, 'GBP');
+            await fixtures.gql(
+                `mutation ($input: UpdateSalesChannelInput!) { updateSalesChannel(input: $input) { id } }`,
+                {
+                    input: {
+                        id: store.defaultSalesChannel.id,
+                        defaultMarketId: store.defaultMarket.id,
+                        allowedMarketIds: [store.defaultMarket.id, eurId, chfId],
+                    },
+                },
+                storeCode,
+            );
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-availability-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'STORE', storeId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/product-variants/${variantId}`);
+                await setDashboardScope(page, { kind: 'STORE', storeId });
+                const card = page.getByTestId('variant-availability');
+                const row = (marketCode: string) =>
+                    card.getByTestId(`availability-row-${storeCode}-${marketCode}`);
+                // The router writes an id that reads as a number in JSON quotes: `?variantId=%2212%22`
+                const returnTo = `\\?variantId=(%22)?${variantId}(%22)?$`;
+
+                await expect(row(storeCode)).toHaveAttribute('data-outcome', 'purchasable');
+
+                await expect(row(`eur-${stamp}`)).toHaveAttribute('data-outcome', 'PRICE_MISSING');
+                await expect(row(`eur-${stamp}`)).toContainText(
+                    'The variant has a price in this Store, but not in the currency of this Market.',
+                );
+                await expect(
+                    row(`eur-${stamp}`).getByRole('link', { name: 'Add a price in EUR', exact: true }),
+                ).toHaveAttribute('href', new RegExp(`/product-variants/${variantId}#variant-prices$`));
+
+                await expect(row(`gbp-${stamp}`)).toHaveAttribute('data-outcome', 'no-sales-channel');
+                await expect(
+                    row(`gbp-${stamp}`).getByRole('link', { name: 'Open the Store' }),
+                ).toHaveAttribute('href', new RegExp(`/stores/${storeId}${returnTo}`));
+
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
+                await saveScreenshot(page, 'oss-2004-variant-availability');
+                await row(`chf-${stamp}`).getByRole('link', { name: 'Open the Market' }).click();
+                await expect(page).toHaveURL(new RegExp(`/markets/${chfId}${returnTo}`));
+                await page.getByRole('link', { name: 'Return to variant' }).first().click();
+                await expect(page).toHaveURL(new RegExp(`/product-variants/${variantId}$`));
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('loads product variants in a Seller scope without a Store and shows PickAStorePrompt', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const sellerName = `E2E Seller ${stamp}`;
+        try {
+            const sellerId = await fixtures.createSeller(sellerName);
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-seller-variants-${stamp}`,
+                ['ReadCatalog', 'CreateCatalog', 'UpdateCatalog'],
+                { kind: 'SELLER', sellerId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                // Create a Seller-owned product+variant directly through the API
+                const { createProduct } = await fixtures.gql(
+                    `mutation ($input: CreateProductInput!) {
+                        createProduct(input: $input) { id }
+                    }`,
+                    {
+                        input: {
+                            translations: [
+                                {
+                                    languageCode: 'en',
+                                    name: `Seller Variant Product ${stamp}`,
+                                    slug: `seller-variant-product-${stamp}`,
+                                    description: '',
+                                },
+                            ],
+                        },
+                    },
+                    undefined,
+                    { 'vendure-seller': sellerId },
+                );
+                await fixtures.gql(
+                    `mutation ($input: [CreateProductVariantInput!]!) {
+                        createProductVariants(input: $input) { id }
+                    }`,
+                    {
+                        input: [
+                            {
+                                productId: createProduct.id,
+                                sku: `seller-var-${stamp}`,
+                                translations: [{ languageCode: 'en', name: `Seller Variant ${stamp}` }],
+                            },
+                        ],
+                    },
+                    undefined,
+                    { 'vendure-seller': sellerId },
+                );
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                const row = lp.getRows().filter({ hasText: `Seller Variant ${stamp}` });
+                await expect(row).toHaveCount(1);
+                await expect(row.getByTestId('pick-a-store-prompt').first()).toBeVisible();
+                await expect(row.getByTestId('purchasable-status')).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('filters variants by purchasable status in a Store and hides/strips the filter in Global scope', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const prefix = `E2E PurchFilter ${stamp}`;
+        const purchasableName = `${prefix} InStock`;
+        const notPurchasableName = `${prefix} OutOfStock`;
+        try {
+            const { variantId: purchasableVariantId } = await fixtures.createProduct(purchasableName, {
+                stockOnHand: 10,
+                trackInventory: true,
+            });
+            const { variantId: notPurchasableVariantId } = await fixtures.createProduct(notPurchasableName, {
+                stockOnHand: 0,
+                trackInventory: true,
+            });
+
+            // Wait for DefaultSearchPlugin to index both variants with their purchasable status, which
+            // is per Store
+            await expect
+                .poll(
+                    async () => {
+                        const [yesRes, noRes] = await Promise.all([
+                            fixtures.gql(
+                                `query ($input: SearchInput!) { search(input: $input) { items { productVariantId } } }`,
+                                {
+                                    input: {
+                                        term: prefix,
+                                        groupByProduct: false,
+                                        purchasable: true,
+                                        take: 50,
+                                    },
+                                },
+
+                                DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+                            ),
+                            fixtures.gql(
+                                `query ($input: SearchInput!) { search(input: $input) { items { productVariantId } } }`,
+                                {
+                                    input: {
+                                        term: prefix,
+                                        groupByProduct: false,
+                                        purchasable: false,
+                                        take: 50,
+                                    },
+                                },
+
+                                DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+                            ),
+                        ]);
+                        const yesIds = yesRes.search.items.map(
+                            (i: { productVariantId: string }) => i.productVariantId,
+                        );
+                        const noIds = noRes.search.items.map(
+                            (i: { productVariantId: string }) => i.productVariantId,
+                        );
+                        return (
+                            yesIds.includes(purchasableVariantId) && noIds.includes(notPurchasableVariantId)
+                        );
+                    },
+                    { timeout: 15_000 },
+                )
+                .toBe(true);
+
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-purch-filter-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                const purchasableChip = page.locator('[data-slot="chip-edit"]', { hasText: 'Purchasable' });
+                const picker = page.getByTestId('store-picker');
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                // The purchasable status is per Store, so it is shown in the default Store
+                await page.goto(`/product-variants?store=${await fixtures.defaultStoreId()}`);
+                await lp.expectLoaded();
+                await lp.search(prefix);
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
+
+                // Filter to Not purchasable via "+ Filter" → "Purchasable"
+                await lp.openAddFilterMenu();
+                await page.getByRole('menuitem', { name: 'Purchasable', exact: true }).click();
+                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
+                await page.keyboard.press('Escape');
+
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
+                await saveScreenshot(page, 'b4-purchasable-filter');
+
+                // Switch filter to Purchasable only. Pick the new value first: a filter left without
+                // values is removed.
+                await purchasableChip.click();
+                await page.getByRole('option', { name: 'Purchasable', exact: true }).click();
+                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
+                await page.keyboard.press('Escape');
+
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
+
+                // Selecting both Purchasable and Not purchasable shows both variants (no restriction)
+                await purchasableChip.click();
+                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
+                await page.keyboard.press('Escape');
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
+
+                // Narrow back to Purchasable only, then pick a second Store where only the
+                // out-of-stock (not purchasable) variant is listed. Store B, also after a reload,
+                // must preserve the active Purchasable filter (0 rows while filtered, rather
+                // than wiping the filter and showing the out-of-stock variant).
+                await purchasableChip.click();
+                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
+                await page.keyboard.press('Escape');
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
+
+                const secondStoreCode = `e2e-purch-store-b-${stamp}`;
+                const secondStoreId = await fixtures.createStore(secondStoreCode, {
+                    globalCatalog: 'SELECTED',
+                });
+                await fixtures.gql(
+                    `mutation ($input: SetProductVariantsStoreListingInput!) {
+                        setProductVariantsStoreListing(input: $input) {
+                            productVariantId
+                        }
+                    }`,
+                    {
+                        input: {
+                            productVariantIds: [notPurchasableVariantId],
+                            storeIds: [secondStoreId],
+                            status: 'LISTED',
+                        },
+                    },
+                );
+                await pickStore(page, picker, secondStoreCode);
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${secondStoreId}\\b`));
+                await page.reload();
+                await lp.expectLoaded();
+                await expect(purchasableChip).toBeVisible();
+                await lp.search(prefix);
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
+
+                // Pick "All Stores" on the page while purchasableFilter is active: the filter is
+                // hidden from "+ Filter", URL ?filters is cleaned, no broken purchasableFilter badge
+                // remains, and both variants appear.
+                await pickAllStores(page, picker);
+                await expect(page).toHaveURL(/[?&]store=all\b/);
+                await expect(page.getByText('purchasableFilter')).toHaveCount(0);
+                await expect
+                    .poll(() => new URL(page.url()).searchParams.get('filters') ?? '')
+                    .not.toContain('purchasableFilter');
+                await lp.openAddFilterMenu();
+                await expect(page.getByRole('menuitem', { name: 'Purchasable', exact: true })).toHaveCount(0);
+                await closePopup(page.getByTestId('dt-add-filter-trigger'));
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
+
+                // Picking Store B again must NOT revive a stale Purchasable chip: the listed
+                // out-of-stock variant is now visible unfiltered.
+                await pickStore(page, picker, secondStoreCode);
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${secondStoreId}\\b`));
+                await expect(purchasableChip).toHaveCount(0);
+                await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
+                await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2003 — the selected variants of the variant list open in the price editor
+test.describe('Edit prices from the variant list', () => {
+    const variantRows = (page: Page) =>
+        page.locator('table tbody tr').filter({ has: page.locator('a[href*="/product-variants/"]') });
+    const variantId = (row: Locator) =>
+        row
+            .locator('a[href*="/product-variants/"]')
+            .first()
+            .getAttribute('href')
+            .then(href => href?.split('/').pop());
+    const editorSource = (page: Page) => new URL(page.url()).searchParams.get('source');
+    const openVariantList = async (page: Page) => {
+        const list = new BaseListPage(page, {
+            path: '/product-variants',
+            title: 'Product Variants',
+            newButtonLabel: 'New product variant',
+        });
+        await list.goto();
+        await list.expectLoaded();
+        // A stable order, so the next page holds other variants while other tests edit some.
+        await list.clickColumnSort('SKU');
+        await expect(variantRows(page)).toHaveCount(10);
+        return list;
+    };
+    const openEditPrices = async (page: Page, selected: number) => {
+        const bulk = page.getByRole('toolbar', { name: 'Bulk actions' });
+        await expect(bulk.getByText(`${selected} selected`)).toBeVisible();
+        await bulk.getByRole('button', { name: 'Actions', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+        await expect(page.getByTestId('price-editor')).toBeVisible();
+    };
+
+    test('opens the price editor on the selected variants', async ({ page }) => {
+        await openVariantList(page);
+        const ids = [await variantId(variantRows(page).nth(0)), await variantId(variantRows(page).nth(2))];
+        await variantRows(page).nth(0).getByRole('checkbox').click();
+        await variantRows(page).nth(2).getByRole('checkbox').click();
+        await openEditPrices(page, 2);
+
+        expect(editorSource(page)?.replace('variants:', '').split(',').sort()).toEqual(ids.sort());
+        await expect(page.getByRole('rowheader')).toHaveCount(2);
+    });
+
+    test('keeps the variants selected on other pages', async ({ page }) => {
+        const list = await openVariantList(page);
+        const first = await variantId(variantRows(page).first());
+        await variantRows(page).first().getByRole('checkbox').click();
+        await list.clickNextPage();
+        await expect.poll(() => variantId(variantRows(page).first())).not.toBe(first);
+        const second = await variantId(variantRows(page).first());
+        await variantRows(page).first().getByRole('checkbox').click();
+        await openEditPrices(page, 2);
+
+        expect(editorSource(page)?.replace('variants:', '').split(',').sort()).toEqual(
+            [first, second].sort(),
+        );
+        await expect(page.getByRole('rowheader')).toHaveCount(2);
+    });
+
+    test('is not offered to a role that cannot change prices', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-no-price-edit-${Date.now()}`,
+                ['ReadCatalog', 'UpdateProduct', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/product-variants');
+                await variantRows(page).first().getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await expect(page.getByRole('menuitem', { name: 'Edit facet values' })).toBeVisible();
+                await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2005 — prices and stock show for the Store which the list or the table picks
+test.describe('the Store whose prices the variants show', () => {
+    test('shows the prices of the Store picked on the variant list', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-variants-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const variantName = `Sold In Vase ${suffix}`;
+            await fixtures.createProduct(variantName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await page.goto(`/product-variants?store=${storeId}`);
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await lp.expectLoaded();
+                await lp.search(variantName);
+                const row = lp.getRows().filter({ hasText: variantName });
+                await expect(row).toHaveCount(1, { timeout: 15_000 });
+                await expect(row.getByTestId('pick-a-store-prompt')).toHaveCount(0);
+                await expect(row).toContainText('$');
+                await expect(page.getByTestId('store-picker')).toContainText('Sold in');
+                await expect(page.getByTestId('store-picker')).toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-8-variants-sold-in-store');
+
+                // All Stores has no prices: the cells ask for a Store, which the list then shows
+                await pickAllStores(page, page.getByTestId('store-picker'));
+                await expect(page).toHaveURL(/[?&]store=all\b/);
+                await expect(row.getByTestId('pick-a-store-prompt').first()).toBeVisible({ timeout: 15_000 });
+                await pickStore(page, page.getByTestId('store-picker'), storeCode);
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(row.getByTestId('pick-a-store-prompt')).toHaveCount(0, { timeout: 15_000 });
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test("picks the Store of the variants table on the product page, not the Dashboard's", async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-table-${suffix}`;
+            await fixtures.createStore(storeCode);
+            const productName = `Sold In Bowl ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.goto(`/products/${productId}`);
+                // The variants table is the one table of the page, and has the one Store picker
+                const row = page.locator('tbody tr').filter({ hasText: productName });
+                await expect(row.getByTestId('pick-a-store-prompt').first()).toBeVisible({ timeout: 15_000 });
+
+                await pickStore(page, page.getByTestId('store-picker'), storeCode);
+                await expect(row.getByTestId('pick-a-store-prompt')).toHaveCount(0, { timeout: 15_000 });
+                await expect(row).toContainText('$');
+                await expect(page).not.toHaveURL(/[?&]store=/);
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await row.evaluate(element => element.scrollIntoView({ block: 'center' }));
+                await saveScreenshot(page, 'oss-2005-8-product-variants-table-store');
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a variant of the Store picked opens in that Store, and the page saves its stock there
+    test('opens a variant of the Store picked in that Store and saves its stock there', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `variant-open-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const productName = `Variant Open Mug ${suffix}`;
+            const { variantId } = await fixtures.createProduct(productName, {
+                salesChannelToken: storeCode,
+                stockOnHand: 5,
+            });
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                const lp = new BaseListPage(page, {
+                    path: `/product-variants?store=${storeId}`,
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().locator(`a[href*="/product-variants/${variantId}"]`).click();
+
+                await expect(page).toHaveURL(
+                    new RegExp(`/product-variants/${variantId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                const onHand = page.getByRole('spinbutton', { name: /^On hand at / });
+                await expect(onHand).toHaveValue('5', { timeout: 15_000 });
+                await onHand.fill('42');
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('UpdateProductVariant'),
+                    ),
+                    page.getByRole('button', { name: 'Update' }).click(),
+                ]);
+                // The page saves in the Store of its link
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await saveScreenshot(page, 'oss-2005-8-variant-page-in-store');
+            });
+
+            const { productVariant } = await fixtures.gql(
+                `query ($id: ID!) { productVariant(id: $id) { stockLevels { stockOnHand } } }`,
+                { id: variantId },
+                storeCode,
+            );
+            expect(productVariant.stockLevels[0].stockOnHand).toBe(42);
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — the Store picker of the variant page sets the Store of its prices, stock and Stores block
+    test('runs the variant page in the Store picked, while the Dashboard stays on All Stores', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `variant-page-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const productName = `Variant Page Jug ${suffix}`;
+            const { productId, variantId } = await fixtures.createProduct(productName, {
+                salesChannelToken: storeCode,
+            });
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.goto(`/product-variants/${variantId}`);
+                const stores = page.getByTestId('variant-stores-block');
+                // All Stores lists every Store, and has no Store to inherit the stock settings from
+                await expect(stores.getByTestId('store-listing-row-default-store')).toBeVisible({
+                    timeout: 15_000,
+                });
+                const trackInventory = page.locator('#field-trackInventory');
+                await expect(trackInventory).toContainText('Inherit from Store');
+                await expect(trackInventory).not.toContainText('Inherit from Store (');
+
+                const detailRequest = page.waitForRequest(
+                    request =>
+                        request.url().includes('/admin-api') &&
+                        (request.postData() ?? '').includes('productVariant(') &&
+                        request.headers()['vendure-store'] === storeId,
+                );
+                const picker = page.getByTestId('store-picker');
+                await expect(picker).toContainText('Store');
+                await pickStore(page, picker, storeCode);
+                await detailRequest;
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(picker).toContainText(storeCode);
+                // The Stores block and the stock settings are those of the Store picked
+                await expect(stores.getByTestId(`store-listing-row-${storeCode}`)).toBeVisible({
+                    timeout: 15_000,
+                });
+                await expect(stores.getByTestId('store-listing-row-default-store')).toHaveCount(0);
+                await expect(trackInventory).toContainText('Inherit from Store (');
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-9-variant-page-store');
+                await stores.evaluate(element => element.scrollIntoView({ block: 'end' }));
+                await saveScreenshot(page, 'oss-2005-9-variant-page-store-blocks');
+
+                // A reload keeps the Store of the link
+                await page.reload();
+                await expect(page.getByTestId('store-picker')).toContainText(storeCode, { timeout: 15_000 });
+                await expect(stores.getByTestId('store-listing-row-default-store')).toHaveCount(0);
+
+                // The product of the variant opens in the same Store
+                await page
+                    .getByRole('navigation', { name: 'breadcrumb' })
+                    .locator(`a[href*="/products/${productId}"]`)
+                    .click();
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 });

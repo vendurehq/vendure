@@ -1,8 +1,19 @@
+import {
+    calculateDragTargetPosition,
+    calculateSiblingIndex,
+    getItemParentId,
+    isCircularReference,
+} from '@/vdb/components/data-table/data-table-utils.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
+import { RichTextDescriptionCell } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
+import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -13,23 +24,13 @@ import { Folder, FolderOpen, PlusIcon } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
-import {
-    calculateDragTargetPosition,
-    calculateSiblingIndex,
-    getItemParentId,
-    isCircularReference,
-} from '@/vdb/components/data-table/data-table-utils.js';
-import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
-import { RichTextDescriptionCell } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
-import { Badge } from '@/vdb/components/ui/badge.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { collectionListDocument, moveCollectionDocument } from './collections.graphql.js';
 import {
-    AssignCollectionsToChannelBulkAction,
     DeleteCollectionsBulkAction,
     DuplicateCollectionsBulkAction,
+    HideCollectionsInStoreBulkAction,
+    ListCollectionsInStoreBulkAction,
     MoveCollectionsBulkAction,
-    RemoveCollectionsFromChannelBulkAction,
 } from './components/collection-bulk-actions.js';
 import { CollectionContentsSheet } from './components/collection-contents-sheet.js';
 import { usePaginatedChildCollections } from './hooks/use-paginated-child-collections.js';
@@ -79,6 +80,7 @@ function isLoadMoreRow(row: CollectionOrLoadMore): row is LoadMoreRow {
 }
 
 function CollectionListPage() {
+    const owner = useOwnerColumn();
     const { t } = useLingui();
     const { formatNumber } = useLocalFormat();
     const queryClient = useQueryClient();
@@ -110,33 +112,32 @@ function CollectionListPage() {
     // Expanding a node with many children (common in deeply nested trees) would otherwise
     // fetch every descendant - and compute breadcrumbs for each - in a single unbounded
     // request.
-    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } = usePaginatedChildCollections<
-        Collection
-    >({
-        expandedIds:
-            expanded === true
-                ? []
-                : Object.entries(expanded)
-                      .filter(([, isExpanded]) => isExpanded)
-                      .map(([collectionId]) => collectionId),
-        pageSize: CHILDREN_PAGE_SIZE,
-        queryKeyPrefix: 'childCollections',
-        fetchChildren: async (parentId, take, skip) => {
-            const result = await api.query(collectionListDocument, {
-                options: {
-                    filter: {
-                        parentId: { eq: parentId },
+    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } =
+        usePaginatedChildCollections<Collection>({
+            expandedIds:
+                expanded === true
+                    ? []
+                    : Object.entries(expanded)
+                          .filter(([, isExpanded]) => isExpanded)
+                          .map(([collectionId]) => collectionId),
+            pageSize: CHILDREN_PAGE_SIZE,
+            queryKeyPrefix: 'childCollections',
+            fetchChildren: async (parentId, take, skip) => {
+                const result = await api.query(collectionListDocument, {
+                    options: {
+                        filter: {
+                            parentId: { eq: parentId },
+                        },
+                        take,
+                        skip,
                     },
-                    take,
-                    skip,
-                },
-            });
-            return {
-                items: result.collections.items,
-                totalItems: result.collections.totalItems,
-            };
-        },
-    });
+                });
+                return {
+                    items: result.collections.items,
+                    totalItems: result.collections.totalItems,
+                };
+            },
+        });
 
     const addSubCollections = (data: Collection[]): CollectionOrLoadMore[] => {
         const allRows: CollectionOrLoadMore[] = [];
@@ -173,7 +174,12 @@ function CollectionListPage() {
         return allRows;
     };
 
-    const handleReorder = async (oldIndex: number, newIndex: number, item: Collection, allItems?: Collection[]) => {
+    const handleReorder = async (
+        oldIndex: number,
+        newIndex: number,
+        item: Collection,
+        allItems?: Collection[],
+    ) => {
         if (isLoadMoreRow(item as CollectionOrLoadMore)) {
             return;
         }
@@ -259,11 +265,15 @@ function CollectionListPage() {
     return (
         <ListPage
             pageId="collection-list"
+            facetedFilters={owner.facetedFilters}
+            additionalColumns={owner.additionalColumns}
             title={<Trans>Collections</Trans>}
             listQuery={collectionListDocument}
-            transformVariables={input => {
+            transformVariables={unfiltered => {
+                const input = owner.transformVariables(unfiltered);
                 const filterTerm = input.options?.filter?.name?.contains;
-                const isFiltering = !!filterTerm;
+                const hasColumnFilters = !!input.options?.filter?._and?.length;
+                const isFiltering = !!filterTerm || hasColumnFilters;
                 return {
                     options: {
                         ...input.options,
@@ -272,6 +282,7 @@ function CollectionListPage() {
                 };
             }}
             customizeColumns={{
+                ...owner.customizeColumns,
                 name: {
                     meta: {
                         // This column needs the following fields to always be available
@@ -295,16 +306,17 @@ function CollectionListPage() {
                             >
                                 {hasChildren && !isSearching ? (
                                     <Button
-                                        size="icon"
+                                        size="icon-xs"
                                         variant="ghost"
-                                        className="h-6 w-6 p-0 shrink-0 text-muted-foreground"
+                                        data-hit-area="visual"
+                                        className="text-muted-foreground"
                                         aria-label={isExpanded ? t`Collapse` : t`Expand`}
                                         onClick={row.getToggleExpandedHandler()}
                                     >
                                         {isExpanded ? (
-                                            <FolderOpen className="h-4 w-4" />
+                                            <FolderOpen className="size-4" />
                                         ) : (
-                                            <Folder className="h-4 w-4" />
+                                            <Folder className="size-4" />
                                         )}
                                     </Button>
                                 ) : (
@@ -343,6 +355,8 @@ function CollectionListPage() {
                 },
                 productVariantCount: {
                     header: () => <Trans>Contents</Trans>,
+                    // The inset of a small outline button, so the header lines up with its label.
+                    meta: { contentInset: 'calc(var(--spacing) * 2.5 + 1px)' },
                     cell: ({ row }) => {
                         return (
                             <CollectionContentsSheet
@@ -422,7 +436,6 @@ function CollectionListPage() {
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 text-muted-foreground"
                                     onClick={() => handleLoadMoreChildren(original._parentId)}
                                 >
                                     <Trans>
@@ -437,6 +450,7 @@ function CollectionListPage() {
                 return options;
             }}
             defaultVisibility={{
+                ...owner.defaultVisibility,
                 id: false,
                 createdAt: false,
                 updatedAt: false,
@@ -457,8 +471,8 @@ function CollectionListPage() {
             route={Route}
             bulkActions={[
                 [
-                    { component: AssignCollectionsToChannelBulkAction, order: 100 },
-                    { component: RemoveCollectionsFromChannelBulkAction, order: 200 },
+                    { component: ListCollectionsInStoreBulkAction, order: 100 },
+                    { component: HideCollectionsInStoreBulkAction, order: 200 },
                     { component: DuplicateCollectionsBulkAction, order: 300 },
                     { component: MoveCollectionsBulkAction, order: 400 },
                 ],

@@ -1,6 +1,7 @@
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Trans } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
-import { Globe, Phone } from 'lucide-react';
+import { Globe, MapPin, Phone } from 'lucide-react';
 
 import { orderAddressFragment } from '../orders.graphql.js';
 
@@ -27,9 +28,16 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
 
     if (!address || Object.values(address).every(value => !value)) {
         return (
-            <div className="text-sm text-muted-foreground">
-                <Trans>No address</Trans>
-            </div>
+            <EmptyState
+                size="sm"
+                icon={<MapPin />}
+                title={<Trans>No address</Trans>}
+                description={
+                    <Trans>
+                        The address appears here once the customer or an admin adds it to the order.
+                    </Trans>
+                }
+            />
         );
     }
 
@@ -39,10 +47,10 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
             {company && <p className="text-sm text-muted-foreground">{company}</p>}
 
             <div>
-                {streetLine1 && <p>{streetLine1}</p>}
-                {streetLine2 && <p>{streetLine2}</p>}
+                {streetLine1 && <p><bdi>{streetLine1}</bdi></p>}
+                {streetLine2 && <p><bdi>{streetLine2}</bdi></p>}
                 <p>{[city, province].filter(Boolean).join(', ')}</p>
-                {postalCode && <p>{postalCode}</p>}
+                {postalCode && <p><bdi>{postalCode}</bdi></p>}
                 {country && (
                     <div className="flex items-center gap-1.5">
                         <Globe className="h-3 w-3 text-muted-foreground" />
@@ -56,7 +64,7 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
                     <>
                         <div className="flex items-center gap-1.5">
                             <Phone className="h-3 w-3 text-muted-foreground" />
-                            <span className="text-sm">{phoneNumber}</span>
+                            <bdi dir="ltr" className="text-sm">{phoneNumber}</bdi>
                         </div>
                     </>
                 )}

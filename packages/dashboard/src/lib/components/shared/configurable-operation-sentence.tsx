@@ -1,10 +1,13 @@
+import { Fragment } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { getInputComponent } from '@/vdb/framework/extension-api/input-component-extensions.js';
 import { ConfigurableOperationDefFragment } from '@/vdb/graphql/fragments.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
 import { useState } from 'react';
+
 import { Field, FieldLabel } from '../ui/field.js';
+
 import { ConfigurableOperationArgInput } from './configurable-operation-arg-input.js';
 import { ArgSummary, isEmptyArgValue } from './configurable-operation-arg-summary.js';
 import {
@@ -90,13 +93,15 @@ export function OperationSentence({
                 });
             })}
             {trailing.map((segment, i) => (
-                <span key={segment.arg.name}>
-                    <span className="text-muted-foreground">
-                        {(referenced.length > 0 || i > 0) && ' · '}
-                        {segment.arg.label || segment.arg.name}:{' '}
+                <Fragment key={segment.arg.name}>
+                    {(referenced.length > 0 || i > 0) && ' · '}
+                    <span className="inline-flex max-w-full items-baseline gap-1">
+                        <span className="text-muted-foreground">
+                            <bdi>{segment.arg.label || segment.arg.name}</bdi>:
+                        </span>
+                        {renderChip(segment.arg)}
                     </span>
-                    {renderChip(segment.arg)}
-                </span>
+                </Fragment>
             ))}
         </span>
     );
@@ -132,8 +137,10 @@ function ArgChip({
         <ArgSummary fieldDef={arg} value={value} omitPrefix={omitPrefix} omitSuffix={omitSuffix} />
     );
 
+    // `align-top`: a 26px chip in the 28px line keeps the line 28px high, so a one-line
+    // sentence is exactly as high as its loading skeleton row. `align-middle` adds 0.17px.
     const chipClasses = cn(
-        'inline-flex max-w-72 items-center truncate align-middle rounded-md border px-1.5 py-0.5 text-sm font-medium',
+        'inline-flex max-w-72 items-center truncate align-top rounded-md border px-1.5 py-0.5 text-sm font-medium',
         isEmpty
             ? isRequiredEmpty
                 ? 'border-dashed border-destructive text-destructive'
@@ -153,12 +160,9 @@ function ArgChip({
             <PopoverTrigger render={<button type="button" className={chipClasses} aria-label={label} />}>
                 {chipContent}
             </PopoverTrigger>
-            <PopoverContent
-                align="start"
-                className={popoverSize === 'lg' ? 'w-[32rem] max-w-[90vw]' : 'w-80 max-w-[90vw]'}
-            >
+            <PopoverContent className={popoverSize === 'lg' ? 'w-[32rem] max-w-[90vw]' : 'w-80 max-w-[90vw]'}>
                 <Field className="gap-2">
-                    <FieldLabel className="text-sm font-medium text-foreground">
+                    <FieldLabel>
                         {label}
                         {arg.required && !arg.list && <span className="text-destructive ml-1">*</span>}
                     </FieldLabel>

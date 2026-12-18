@@ -29,6 +29,81 @@ can perform.
 Administrators interact exclusively with the Admin API. Their access is governed entirely by the
 [permissions](/core-concepts/permissions/) granted through their assigned roles.
 
+### Inviting administrators
+
+Since v3.9.0, you can create an Administrator without a password. Leave `password` out of the
+`createAdministrator` mutation, and Vendure invites the Administrator by email instead:
+
+1. Vendure creates the Administrator with an unverified User, and publishes an
+   [`AdministratorInvitedEvent`](/reference/typescript-api/events/event-types#administratorinvitedevent)
+   which carries the invite token.
+2. The [EmailPlugin](/core-concepts/email/) sends the "admin-invite" email, which links to
+   the `adminInviteUrl` global template variable with the token appended, e.g.
+   `https://my-server.com/dashboard/accept-invite?token=...`. The Angular Admin UI has the same page at
+   `/admin/login/accept-invite`.
+3. The Administrator opens the link, chooses a password, and the `acceptAdministratorInvite` mutation
+   signs them in. The token works once.
+
+Until then, the Administrator cannot log in. The link expires after the `authOptions.verificationTokenDuration`
+(7 days by default). The Admin API shows the state of the invite in `Administrator.invite`, and the
+`resendAdministratorInvite` and `revokeAdministratorInvite` mutations send a new link or delete the
+invited Administrator.
+
+The Admin API never returns the token. It only reaches the Administrator through the `AdministratorInvitedEvent`,
+so invites need the EmailPlugin, or your own handler of that event which delivers the link.
+
+:::note
+Projects created with `@vendure/create` copy the email templates into their own folder (usually
+`static/email/templates`), and the EmailPlugin only loads templates from that folder. To send invites after
+upgrading from an earlier version:
+
+1. Copy the `admin-invite` folder from `node_modules/@vendure/email-plugin/templates/` into your templates folder.
+   Without it, the invite email fails to send and the error only shows in the server logs.
+2. Set the `adminInviteUrl` global template variable of the EmailPlugin. See [Email](/core-concepts/email/).
+3. If you pass your own `handlers` list to the EmailPlugin instead of `defaultEmailHandlers`, add the
+   `adminInviteHandler` to it.
+
+Until then, choose "Set a password now" when you create an Administrator.
+:::
+
+The `NativeAuthenticationStrategy` sends invites. A custom `AuthenticationStrategy` can support them by
+implementing the experimental `inviteAdministrator()` method. If none of the configured admin authentication
+strategies can invite, `createAdministrator` requires a password. The `adminAuthenticationStrategies` field of
+`serverConfig` lists the strategies and whether each can invite, and the Dashboard and the Angular Admin UI
+use it to choose which sign-in options to offer.
+
+### Disabling an administrator
+
+An Administrator can be disabled instead of deleted, for example while someone is on leave. Set
+`enabled: false` with the `updateAdministrator` mutation, or use the Enabled toggle on the
+administrator's page in the Dashboard. Set it back to `true` to enable them again.
+
+While an Administrator is disabled:
+
+- Logging in fails with the same `InvalidCredentialsError` as a wrong password.
+- Their sessions are ended at once. A customer impersonation session that they opened earlier keeps
+  working until it expires, and an impersonation code that they have not used yet works for 60 seconds.
+- The API keys they created keep working. An API key is a credential of the store, with its own
+  roles, and not a personal token of the Administrator who created it. Delete or rotate the keys of
+  someone who should lose access.
+- A password reset request does nothing, and a reset link sent earlier no longer works.
+- An invite link does not work until they are enabled again, and no invite can be resent. If their
+  email address changes, the link sent to the old address stops working and no new link is sent.
+  Resend the invite after enabling them.
+
+An Administrator cannot disable themselves, and the last enabled SuperAdmin cannot be disabled. Only
+a SuperAdmin can disable another SuperAdmin. A disabled SuperAdmin does not count when Vendure checks
+that one SuperAdmin remains, so the last enabled SuperAdmin can neither be deleted nor lose the
+SuperAdmin role.
+
+The built-in superadmin, set by `authOptions.superadminCredentials`, stays disabled across restarts
+while another enabled SuperAdmin exists. If none is left, for example after a change made directly in
+the database, Vendure enables the built-in superadmin again on startup and gives it back the
+SuperAdmin role, so that someone can log in.
+
+If no SuperAdmin can log in for any other reason, run `vendure superadmin restore <identifier>` on the
+server. It also enables the administrator with that identifier if they are disabled.
+
 ## Customers
 
 A Customer represents someone who shops in the storefront. A registered customer relates to a User
@@ -36,8 +111,8 @@ entity, which provides their login credentials and identity.
 
 ![Customer authentication](../auth/customer.webp)
 
-Customers interact with the Shop API. A registered customer gets the `Authenticated` permission on each
-Channel they are a member of, which is the minimum needed to manage their own account and view their order
+Customers interact with the Shop API. A registered customer gets the `Authenticated` permission in each
+Store they are linked to, which is the minimum needed to manage their own account and view their order
 history.
 
 ### Guest customers

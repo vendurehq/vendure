@@ -1,18 +1,27 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { CliMadeError } from '../shared/cli-made-error.js';
+
 import {
+    AUTH_LOGIN_COMMAND,
+    DeviceLoginDeniedError,
+    DeviceLoginExpiredError,
+    DeviceLoginPendingError,
+    DeviceLoginReplacedError,
     ReauthenticationRequiredError,
     SessionRefreshUnavailableError,
     SessionRejectedError,
-} from './auth-errors';
-import { AuthOptions } from './auth-options';
-import { AuthUser } from './auth-store';
+} from './auth-errors.js';
+import { AuthOptions } from './auth-options.js';
+import { AuthUser } from './auth-store.js';
 
 export const WORKOS_REQUEST_TIMEOUT_MS = 30_000;
 
 /**
  * The WorkOS application a Vendure Console accepts tokens from, as Console
  * publishes it. The CLI never chooses either value itself.
+ *
+ * @since 4.0.0
  */
 export interface WorkosClient {
     clientId: string;
@@ -44,7 +53,25 @@ export interface WorkosAuthentication {
 /** Test seam for the poll interval. */
 export interface PollOptions extends AuthOptions {
     sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+    /**
+     * Poll one last time at this time, as epoch milliseconds, then throw
+     * {@link DeviceLoginPendingError}. The code stays valid, so a later poll can
+     * finish the login. Without it, polling goes on until the code expires.
+     */
+    until?: number;
+    /** Checked before each poll. When it returns `false`, polling stops with {@link DeviceLoginReplacedError}. */
+    stillWanted?: () => boolean;
 }
+
+/**
+ * The authentication service refuses to issue an access token whose claims
+ * exceed its size limit (CLO-1083). The claims list every role and permission
+ * the user holds in the organization, so the fix is fewer roles.
+ */
+export const TOKEN_TOO_BIG = 'token_too_big';
+export const TOKEN_TOO_BIG_ADVICE =
+    'Your account holds too many roles in the organization for a sign-in token. ' +
+    'Ask an organization admin to remove the roles you do not need from your membership, then try again.';
 
 /**
  * WorkOS error codes that mean the session needs a new interactive sign-in
@@ -76,7 +103,9 @@ export async function startDeviceAuthorization(
     );
     if (!response.ok) {
         const code = await readErrorCode(response);
-        throw new Error(`Could not start the login: WorkOS answered ${describeFailure(response, code)}.`);
+        throw new CliMadeError(
+            `Could not start the login: the authentication service answered ${describeFailure(response, code)}.`,
+        );
     }
     const body: unknown = await response.json();
     if (
@@ -88,7 +117,7 @@ export async function startDeviceAuthorization(
         !isHttpsUrl(body.verification_uri_complete) ||
         !positiveNumber(body.expires_in)
     ) {
-        throw new Error('WorkOS returned a malformed device authorization.');
+        throw new CliMadeError('The authentication service returned a malformed device authorization.');
     }
     return {
         deviceCode: body.device_code,
@@ -115,7 +144,19 @@ export async function pollDeviceAuthorization(
     const deadline = now() + device.expiresIn * 1000;
     let interval = device.interval;
     while (now() < deadline) {
-        await wait(interval * 1000, options.signal);
+        if (options.stillWanted && !options.stillWanted()) {
+            throw new DeviceLoginReplacedError();
+        }
+        // The last poll is at `until`, so every wait polls at least once, even
+        // one shorter than the interval. It stops between polls, never during
+        // one, so an approval WorkOS has already answered is never dropped.
+        let last = false;
+        let delayMs = interval * 1000;
+        if (options.until !== undefined && options.until - now() < delayMs) {
+            delayMs = Math.max(0, options.until - now());
+            last = true;
+        }
+        await wait(delayMs, options.signal);
         const response = await workosRequest(
             client,
             '/user_management/authenticate',
@@ -134,22 +175,27 @@ export async function pollDeviceAuthorization(
             return parseAuthentication(await response.json());
         }
         const code = await readErrorCode(response);
-        if (code === 'authorization_pending') {
-            continue;
-        }
-        if (code === 'slow_down') {
-            interval += 5;
+        if (code === 'authorization_pending' || code === 'slow_down') {
+            if (code === 'slow_down') {
+                interval += 5;
+            }
+            if (last) {
+                throw new DeviceLoginPendingError();
+            }
             continue;
         }
         if (code === 'access_denied') {
-            throw new Error('The login was denied in the browser.');
+            throw new DeviceLoginDeniedError();
         }
         if (code === 'expired_token') {
             break;
         }
-        throw new Error(`The login failed: WorkOS answered ${describeFailure(response, code)}.`);
+        const advice = code === TOKEN_TOO_BIG ? ` ${TOKEN_TOO_BIG_ADVICE}` : '';
+        throw new CliMadeError(
+            `The login failed: the authentication service answered ${describeFailure(response, code)}.${advice}`,
+        );
     }
-    throw new Error('The login code expired before it was approved. Run the login again.');
+    throw new DeviceLoginExpiredError();
 }
 
 /**
@@ -160,7 +206,11 @@ export async function pollDeviceAuthorization(
  * `invalid_grant` means the token is dead. The codes in
  * {@link REAUTHENTICATION_CODES} mean a new sign-in is needed. Anything else is
  * reported as possibly transient, so a wrong guess costs the user a retry
- * rather than their login.
+ * rather than their login. Every error from an answer carries its `code` and
+ * HTTP `status`.
+ *
+ * The messages of {@link SessionRefreshUnavailableError} for an answer end in
+ * `answered <code> (HTTP <status>).`.
  */
 export async function exchangeRefreshToken(
     client: WorkosClient,
@@ -191,14 +241,22 @@ export async function exchangeRefreshToken(
     }
     if (!response.ok) {
         const code = await readErrorCode(response);
+        const details = { code, status: response.status };
+        const answer = describeFailure(response, code);
         if (code === 'invalid_grant') {
-            throw new SessionRejectedError();
+            throw new SessionRejectedError(
+                `The authentication service refused to renew your CLI session: ${answer}. ` +
+                    `Run \`${AUTH_LOGIN_COMMAND}\` to sign in again.`,
+                details,
+            );
         }
         if (code && REAUTHENTICATION_CODES.has(code)) {
-            throw new ReauthenticationRequiredError(code);
+            throw new ReauthenticationRequiredError(code, response.status);
         }
+        const advice = code === TOKEN_TOO_BIG ? ` ${TOKEN_TOO_BIG_ADVICE}` : '';
         throw new SessionRefreshUnavailableError(
-            `Could not renew the CLI session: WorkOS answered ${describeFailure(response, code)}.`,
+            `Could not renew the CLI session.${advice} The authentication service answered ${answer}.`,
+            details,
         );
     }
     try {
@@ -206,8 +264,8 @@ export async function exchangeRefreshToken(
     } catch {
         // WorkOS accepted the grant, so the refresh token is already spent.
         throw new SessionRefreshUnavailableError(
-            'WorkOS renewed the CLI session, but its answer could not be read, so the renewed session ' +
-                'was not saved. If the next command fails, run `vendure auth login`.',
+            'The authentication service renewed the CLI session, but its answer could not be read, ' +
+                'so the renewed session was not saved. If the next command fails, run `vendure auth login`.',
         );
     }
 }
@@ -228,7 +286,9 @@ async function workosRequest(
         });
     } catch (error) {
         if (options.signal?.aborted) throw error;
-        throw new Error('Could not reach the authentication service. Check your connection and try again.');
+        throw new CliMadeError(
+            'Could not reach the authentication service. Check your connection and try again.',
+        );
     }
 }
 
@@ -244,17 +304,25 @@ async function readErrorCode(response: Response): Promise<string | undefined> {
     return typeof body.code === 'string' ? body.code : undefined;
 }
 
+/**
+ * The status, and the service's error code when it is a short identifier such as `invalid_grant`.
+ * Anything else the response holds stays out of the message.
+ */
 function describeFailure(response: Response, code: string | undefined): string {
-    return code ? `${code} (HTTP ${response.status})` : `HTTP ${response.status}`;
+    return code && /^[a-z][a-z0-9_]{0,63}$/.test(code)
+        ? `${code} (HTTP ${response.status})`
+        : `HTTP ${response.status}`;
 }
 
 function parseAuthentication(body: unknown): WorkosAuthentication {
     if (!isRecord(body) || !nonEmpty(body.access_token) || !nonEmpty(body.refresh_token)) {
-        throw new Error('WorkOS returned a malformed authentication response.');
+        throw new CliMadeError('The authentication service returned a malformed authentication response.');
     }
     const user = body.user;
     if (!isRecord(user) || !nonEmpty(user.id) || typeof user.email !== 'string') {
-        throw new Error('WorkOS returned an authentication response without a user.');
+        throw new CliMadeError(
+            'The authentication service returned an authentication response without a user.',
+        );
     }
     return {
         accessToken: body.access_token,

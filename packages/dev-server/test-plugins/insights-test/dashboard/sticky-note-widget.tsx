@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro';
 import {
     DashboardBaseWidget,
     Select,
@@ -7,7 +8,6 @@ import {
     SelectValue,
     useWidgetConfig,
 } from '@vendure/dashboard';
-import { Trans, useLingui } from '@lingui/react/macro';
 
 export const STICKY_NOTE_WIDGET_ID = 'insights-test-sticky-note';
 

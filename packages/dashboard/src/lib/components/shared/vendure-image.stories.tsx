@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { withDescription } from '../../../../.storybook/with-description.js';
+
 import type { AssetLike } from './vendure-image.js';
 import { VendureImage } from './vendure-image.js';
 
@@ -61,7 +63,7 @@ const meta = {
 } satisfies Meta<typeof VendureImage>;
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof VendureImage>;
 
 export const Playground: Story = {
     args: {

@@ -1,0 +1,47 @@
+import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
+
+import { getStoreSearchScope, StoreSearch, validateStoreSearch } from '../../../../common/store-search.js';
+
+/** The search params of an order's pages. */
+export type OrderSearch = StoreSearch;
+
+export const validateOrderSearch = validateStoreSearch;
+
+/**
+ * The search params of a link to another page of the same order: the Store which the page works
+ * in, so that the next page reads the order there too.
+ */
+export function useOrderSearch(): { store: string } | undefined {
+    const storeId = useLocalScope()?.scope.storeId;
+    return storeId ? { store: storeId } : undefined;
+}
+
+/** The scope an order's page reads the order in: the Store of the `store` search param. */
+export const getOrderReadScope = getStoreSearchScope;
+
+/**
+ * The scope an order's page works in: the order's Store and Market. The variants a draft can add,
+ * their prices, the currency of amounts entered, and the permissions the page checks are those of
+ * the order's Store. An order without a Store, from before 4.0, keeps the scope it was read in.
+ */
+export function getOrderScope(
+    order: { storeId?: string | null; market?: { code: string } | null },
+    store: string | undefined,
+): DashboardScope | undefined {
+    if (!order.storeId) {
+        return getOrderReadScope(store);
+    }
+    return { kind: 'STORE', storeId: order.storeId, marketCode: order.market?.code ?? undefined };
+}
+
+/** {@link loadLocalScope} for an order's route loader. */
+export function loadOrderScope(context: any, scope: DashboardScope | undefined) {
+    return loadLocalScope(
+        context.queryClient,
+        scope,
+        getScopeCoverage(context.auth?.scopes),
+        !!context.auth?.isAuthenticated,
+    );
+}

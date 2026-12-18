@@ -1,5 +1,5 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { Channel, RequestContext } from '@vendure/core';
+import { RequestContext } from '@vendure/core';
 import { Request, Router } from 'express';
 import fs from 'fs-extra';
 import path from 'path';
@@ -117,10 +117,10 @@ export class DevMailbox {
             languageCode,
             req,
             apiType: 'admin',
+            isGlobal: true,
             session: {} as any,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
-            channel: new Channel(),
-        });
+        } as any);
     }
 }

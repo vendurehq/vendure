@@ -135,9 +135,9 @@ on your server:
 const VENDURE_URL = 'https://my-store.example.com';
 const SHOP_API_URL = `${VENDURE_URL}/shop-api`;
 
-// The channel this storefront serves. Required if your store has more than one sales
-// channel; on a single-channel store you can remove it and the header below.
-const CHANNEL_TOKEN = 'my-channel-token';
+// The SalesChannel this storefront serves. Required if your installation has more than one
+// SalesChannel; with only one you can remove it and the header below.
+const SALES_CHANNEL_TOKEN = 'my-sales-channel-token';
 
 // The client id your own assistant registered, if you have one, so its requests can be
 // approved without showing a screen. Leave it empty if every client that reaches this
@@ -201,9 +201,9 @@ async function shopApi<T>(query: string, variables?: Record<string, unknown>): P
         credentials: 'include',
         headers: {
             'content-type': 'application/json',
-            // The mutation takes the channel from the request. Omit this and the
-            // authorization is recorded against the default channel.
-            'vendure-token': CHANNEL_TOKEN,
+            // The mutation takes the SalesChannel from the request. Omit this and the
+            // request fails when the installation has more than one SalesChannel.
+            'vendure-sales-channel-token': SALES_CHANNEL_TOKEN,
         },
         body: JSON.stringify({ query, variables }),
     });
@@ -242,10 +242,10 @@ Four rules apply at this step:
 - **Approving needs a signed-in customer**, because the grant is attached to that
   customer's account. A user who also holds an administrator record is refused, so a
   customer-scoped token is never issued for an account with staff privileges.
-- **Send the `vendure-token` header if your store has more than one sales channel**,
-  exactly as the rest of your storefront does. On a single-channel store there is
+- **Send the `vendure-sales-channel-token` header if your installation has more than one SalesChannel**,
+  exactly as the rest of your storefront does. With a single SalesChannel there is
   nothing to do. What goes wrong without it is covered in
-  [How the channel is recorded](#how-the-channel-is-recorded).
+  [How the Store is recorded](#how-the-store-is-recorded).
 - **Compare the client id, never the name.** Registration is open, so `client_name` is
   a value a stranger chose. Present it as unverified.
 
@@ -383,7 +383,7 @@ A signed-in customer can list and end their own grants on the Shop API, which su
 "connected assistants" page in your account area.
 
 - `activeMcpClientGrants` — Returns the customer's active grants. Each carries its id,
-  the client name, and its timestamps. It spans every channel the grants were made on,
+  the client name, and its timestamps. It spans every Store the grants were made in,
   because the consent belongs to the person rather than the storefront they used.
 - `revokeMcpClientGrant(id: ID!)` — Ends one of those grants. Its tokens stop working
   immediately and its dedicated Vendure session is deleted. This is the same effect as
@@ -415,19 +415,16 @@ session.
 For a page that submits from the browser, set `oauth.storefrontConsentUrl` to the
 origin the page is served from. Any other value makes your own page's approvals fail.
 
-### How the channel is recorded
+### How the Store is recorded
 
-The mutation takes the channel from the request, exactly like every other Shop API
-call. Without the `vendure-token` header, Vendure resolves the request to the default
-channel, with two effects:
+The mutation takes the SalesChannel, and through it the Store, from the request, exactly like every other Shop API
+call. Without the `vendure-sales-channel-token` header, Vendure uses the only SalesChannel of the installation.
+When there are several, the request fails with `error.sales-channel-token-required`.
 
-- the authorization is recorded against the default channel
-- the shopper's own active channel moves to the default too
+The grant stays bound to the Store used for approval. To use another Store, revoke the grant
+and authorize again from the intended storefront.
 
-The grant stays bound to the channel used for approval. To use another channel, revoke the grant
-and authorize again from the intended channel.
-
-The lookup call never needs the token, because it reads nothing channel-specific.
+The lookup call never needs the token, because it reads nothing specific to a Store.
 
 ## Troubleshooting
 

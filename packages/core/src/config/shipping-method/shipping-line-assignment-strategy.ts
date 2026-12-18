@@ -1,7 +1,7 @@
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 /**
  * @description
@@ -11,6 +11,10 @@ import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
  *
  * The {@link DefaultShippingLineAssignmentStrategy} simply assigns _all_ OrderLines, so is suitable for the
  * most common scenario of a single shipping method per Order.
+ *
+ * The ShippingLines are assigned in the order of the selected ShippingMethods. An OrderLine
+ * which the strategy returns for more than one ShippingLine goes to the first of them (since
+ * 4.0.0; before, the last one). A ShippingLine left with no OrderLines is removed.
  *
  * :::info
  *
@@ -37,7 +41,7 @@ import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
  *         shippingLine: ShippingLine,
  *         order: Order,
  *     ): OrderLine[] | Promise<OrderLine[]> {
- *         if (shippingLine.shippingMethod.customFields.isDigital) {
+ *         if (shippingLine.shippingMethod?.customFields.isDigital) {
  *             return order.lines.filter(l => l.productVariant.customFields.isDigital);
  *         } else {
  *             return order.lines.filter(l => !l.productVariant.customFields.isDigital);

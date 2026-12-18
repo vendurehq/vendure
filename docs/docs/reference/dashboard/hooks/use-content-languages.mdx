@@ -1,0 +1,52 @@
+---
+title: "UseContentLanguages"
+generated: true
+---
+## validateContentLanguageSearch
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-content-languages.ts" sourceLine="31" packageName="@vendure/dashboard" since="4.0.0" />
+
+The content language in a page's search params, for the `validateSearch` of a route. A route
+without `validateSearch` keeps `lang` as it is. A route with one must keep it, or the language
+select of the page's translated fields can't change the language: spread the result into what
+its `validateSearch` returns.
+
+*Example*
+
+```ts
+export const Route = createFileRoute('/_authenticated/_reviews/reviews_/$id')({
+    validateSearch: search => ({
+        ...validateReviewSearch(search),
+        ...validateContentLanguageSearch(search),
+    }),
+});
+```
+
+```ts title="Signature"
+function validateContentLanguageSearch(search: Record<string, unknown>): { lang?: string }
+```
+Parameters
+
+### search
+
+<MemberInfo kind="parameter" type={`Record<string, unknown>`} />
+
+## useContentLanguages
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-content-languages.ts" sourceLine="78" packageName="@vendure/dashboard" since="4.0.0" />
+
+The content languages of the page, and the one its translated fields edit.
+
+The languages are those of the page's Market, or the languages of the GlobalSettings without
+one, as in a global scope or a Seller scope outside a Store.
+
+The page's content language is kept in the URL as `lang`, so it stays on its page and a link
+opens the page in it. Without one, the page uses the user's default content language
+(`defaultContentLanguage`), or the Market's default language when the default is not one of
+the page's languages. Picking a language on a page never changes the default. The default
+follows the Market of the Dashboard's own scope only: when that Market doesn't offer it, it
+becomes the Market's default language. The Market of a page's own scope never changes it.
+
+```ts title="Signature"
+function useContentLanguages(): void
+```

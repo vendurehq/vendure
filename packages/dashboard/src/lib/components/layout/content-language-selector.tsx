@@ -1,36 +1,32 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
-import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
-import { useSortedLanguages } from '@/vdb/hooks/use-sorted-languages.js';
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { cn } from '@/vdb/lib/utils.js';
 
 interface ContentLanguageSelectorProps {
+    /** Not read: the select always shows the page's content language. */
     value?: string;
     onChange?: (value: string) => void;
     className?: string;
 }
 
-export function ContentLanguageSelector({ value, onChange, className }: ContentLanguageSelectorProps) {
-    const serverConfig = useServerConfig();
-    const {
-        settings: { contentLanguage },
-        setContentLanguage,
-    } = useUserSettings();
-
-    // Map languages to code and label, then sort by label
-    const sortedLanguages = useSortedLanguages(serverConfig?.availableLanguages);
-
-    // If no value is provided but languages are available, use the first language
-    const currentValue = contentLanguage;
+/**
+ * Picks the page's content language, the translation which the page's translated fields edit.
+ * It changes the `lang` of the URL, not the user's default content language.
+ *
+ * @deprecated Since 4.0.0. A PageBlock which holds translated fields shows a language select
+ * of its own. To read or change the page's language in code, use `useContentLanguages`.
+ */
+export function ContentLanguageSelector({ onChange, className }: ContentLanguageSelectorProps) {
+    const { languages, contentLanguage, setContentLanguage } = useContentLanguages();
 
     return (
         <Select
-            items={Object.fromEntries(sortedLanguages.map(({ code, label }) => [code, label]))}
-            value={currentValue}
-            onValueChange={(value) => {
-                if (value != null) {
-                    onChange?.(value);
-                    setContentLanguage(value);
+            items={Object.fromEntries(languages.map(({ code, label }) => [code, label]))}
+            value={contentLanguage}
+            onValueChange={next => {
+                if (next != null) {
+                    onChange?.(next);
+                    setContentLanguage(next);
                 }
             }}
         >
@@ -38,7 +34,7 @@ export function ContentLanguageSelector({ value, onChange, className }: ContentL
                 <SelectValue placeholder="Select language" />
             </SelectTrigger>
             <SelectContent>
-                {sortedLanguages.map(({ code, label }) => (
+                {languages.map(({ code, label }) => (
                     <SelectItem key={code} value={code}>
                         {label}
                     </SelectItem>

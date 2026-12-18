@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ErrorCode, Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER, SUPER_ADMIN_USER_PASSWORD } from '@vendure/common/lib/shared-constants';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import { fail } from 'assert';
 import { DocumentNode } from 'graphql';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { Issue2097Plugin } from './fixtures/test-plugins/issue-2097-plugin';
 import { ProtectedFieldsPlugin, transactions } from './fixtures/test-plugins/with-protected-field-resolver';
@@ -18,8 +19,7 @@ import {
     getProductWithTransactionsDocument,
     issue2097QueryDocument,
 } from './graphql/admin-definitions';
-import { currentUserFragment } from './graphql/fragments-admin';
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     createAdministratorDocument,
@@ -31,10 +31,26 @@ import {
     getProductListDocument,
     getTaxRatesListDocument,
     MeDocument,
+    setAdministratorEnabledDocument,
     updateProductDocument,
     updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+
+const meScopesDocument = graphql(`
+    query MeScopes {
+        me {
+            id
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
+            }
+        }
+    }
+`);
 
 const productResultGuard: ErrorResultGuard<
     NonNullable<ResultOf<typeof getProductWithTransactionsDocument>['product']>
@@ -96,6 +112,54 @@ describe('Authorization & permissions', () => {
             });
         });
 
+        describe('disabled Administrator', () => {
+            const emailAddress = 'disabled-login@test.com';
+            const password = 'test';
+            let administratorId: string;
+
+            beforeAll(async () => {
+                await adminClient.asSuperAdmin();
+                const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+                    input: {
+                        emailAddress,
+                        firstName: 'Disabled',
+                        lastName: 'Login',
+                        password,
+                        roleIds: ['1'],
+                    },
+                });
+                administratorId = createAdministrator.id;
+                await adminClient.query(setAdministratorEnabledDocument, {
+                    id: administratorId,
+                    enabled: false,
+                });
+            });
+
+            // A disabled Administrator's correct password gets the same result as a wrong one
+            it('cannot log in with the correct password', async () => {
+                const result = await adminClient.asUserWithCredentials(emailAddress, password);
+
+                expect(result.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
+                await assertThrowsWithMessage(
+                    () => adminClient.query(MeDocument),
+                    'You are not currently authorized to perform this action',
+                )();
+            });
+
+            // Re-enabling an Administrator restores their login
+            it('can log in again once re-enabled', async () => {
+                await adminClient.asSuperAdmin();
+                await adminClient.query(setAdministratorEnabledDocument, {
+                    id: administratorId,
+                    enabled: true,
+                });
+
+                const result = await adminClient.asUserWithCredentials(emailAddress, password);
+
+                expect(result.identifier).toBe(emailAddress);
+            });
+        });
+
         describe('ReadCatalog permission', () => {
             beforeAll(async () => {
                 await adminClient.asSuperAdmin();
@@ -106,12 +170,9 @@ describe('Authorization & permissions', () => {
             });
 
             it('me returns correct permissions', async () => {
-                const result = await adminClient.query(MeDocument);
+                const result = await adminClient.query(meScopesDocument);
 
-                expect(result.me!.channels[0].permissions).toEqual([
-                    Permission.Authenticated,
-                    Permission.ReadCatalog,
-                ]);
+                expect(result.me!.scopes.global).toEqual([Permission.Authenticated, Permission.ReadCatalog]);
             });
 
             it('can read', async () => {
@@ -149,9 +210,9 @@ describe('Authorization & permissions', () => {
             });
 
             it('me returns correct permissions', async () => {
-                const result = await adminClient.query(MeDocument);
+                const result = await adminClient.query(meScopesDocument);
 
-                expect(result.me!.channels[0].permissions).toEqual([
+                expect(result.me!.scopes.global).toEqual([
                     Permission.Authenticated,
                     Permission.CreateCustomer,
                     Permission.ReadCustomer,
@@ -177,8 +238,9 @@ describe('Authorization & permissions', () => {
         const adminPassword = 'admin-password';
         const customerPassword = 'customer-password';
 
-        const loginErrorGuard: ErrorResultGuard<ResultOf<typeof currentUserFragment>> =
-            createErrorResultGuard(input => !!input.identifier);
+        const loginErrorGuard: ErrorResultGuard<
+            Extract<ResultOf<typeof attemptLoginDocument>['login'], { identifier: string }>
+        > = createErrorResultGuard(input => !!input.identifier);
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();

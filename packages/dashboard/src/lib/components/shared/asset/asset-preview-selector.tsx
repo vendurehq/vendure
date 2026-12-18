@@ -1,4 +1,5 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+
 import { PreviewPreset } from './asset-preview.js';
 
 export interface AssetPreviewSelectorProps {
@@ -36,7 +37,7 @@ export function AssetPreviewSelector({ size, setSize, width, height }: Readonly<
                 </SelectContent>
             </Select>
             <p className="text-sm text-muted-foreground">
-                {width} x {height}
+                <bdi dir="ltr">{width} × {height}</bdi>
             </p>
         </div>
     );

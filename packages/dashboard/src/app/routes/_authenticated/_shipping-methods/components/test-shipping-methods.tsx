@@ -1,13 +1,19 @@
 import { Accordion } from '@/vdb/components/ui/accordion.js';
-import { api } from '@/vdb/graphql/api.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
+
 import { testEligibleShippingMethodsDocument } from '../shipping-methods.graphql.js';
+
 import { TestAddressForm } from './test-address-form.js';
 import { TestOrderBuilder } from './test-order-builder.js';
 import { TestShippingMethodsResult } from './test-shipping-methods-result.js';
 import { useShippingMethodTestState } from './use-shipping-method-test-state.js';
 
+/** Tests every shipping method. Render it in a {@link ShippingTestScope}, whose Store it tests in. */
 export function TestShippingMethods() {
+    const scopedApi = useScopedApi();
+    const scopeQueryKey = useLocalScope()?.queryKey;
     const {
         testAddress,
         testOrderLines,
@@ -22,12 +28,12 @@ export function TestShippingMethods() {
     } = useShippingMethodTestState();
 
     const { data, isLoading, refetch } = useQuery({
-        queryKey: ['testEligibleShippingMethods', testAddress, testOrderLines],
+        queryKey: ['testEligibleShippingMethods', scopeQueryKey, testAddress, testOrderLines],
         queryFn: async () => {
             if (!testAddress || !testOrderLines.length) {
                 return { testEligibleShippingMethods: [] };
             }
-            return api.query(testEligibleShippingMethodsDocument, {
+            return scopedApi.query(testEligibleShippingMethodsDocument, {
                 input: {
                     shippingAddress: testAddress,
                     lines: testOrderLines.map(l => ({
@@ -51,11 +57,7 @@ export function TestShippingMethods() {
 
     return (
         <div className="space-y-6 overflow-y-auto max-h-[calc(100vh-200px)] px-4">
-            <Accordion
-                value={expandedAccordions}
-                onValueChange={setExpandedAccordions}
-                className="w-full"
-            >
+            <Accordion value={expandedAccordions} onValueChange={setExpandedAccordions} className="w-full">
                 <TestOrderBuilder onOrderLinesChange={handleOrderLinesChange} />
                 <TestAddressForm onAddressChange={handleAddressChange} />
             </Accordion>

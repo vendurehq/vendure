@@ -18,6 +18,7 @@ import { NEW_ENTITY_PATH } from '../../constants.js';
 import { api } from '../../graphql/api.js';
 import { useCustomFieldConfig } from '../../hooks/use-custom-field-config.js';
 import { useExtendedDetailQuery } from '../../hooks/use-extended-detail-query.js';
+import { useLocalScope } from '../../hooks/use-local-scope.js';
 import { useRedirectToListOnNotFound } from '../../hooks/use-redirect-to-list-on-not-found.js';
 import { addCustomFields } from '../document-introspection/add-custom-fields.js';
 import {
@@ -127,6 +128,15 @@ export interface DetailPageOptions<
     transformCreateInput?: (input: VariablesOf<C>[VarNameCreate]) => VariablesOf<C>[VarNameCreate];
     /**
      * @description
+     * Request headers for the create mutation, for example the scope headers of the Store or
+     * Seller which is to own the new entity. Without them, it is sent in the page's scope inside a
+     * {@link LocalScopeProvider}, and otherwise in the Dashboard's scope.
+     *
+     * @since 4.0.0
+     */
+    createRequestHeaders?: () => HeadersInit | undefined;
+    /**
+     * @description
      * Adjusts the full set of variables sent to the create mutation, for a create mutation which
      * takes more than the input object, such as `createCustomer(input:, password:)`. Runs after
      * `transformCreateInput`, which has already shaped `variables.input`.
@@ -165,17 +175,17 @@ export interface DetailPageOptions<
     extendSchema?: (schema: ZodObject<any>) => ZodTypeAny;
     /**
      * @description
-     * By default an update mutation sends the full form payload. Set this to `true` to instead send
-     * only the fields the user actually changed, so that an untouched field's stale page-load value
-     * cannot silently overwrite a concurrent change made by another admin or via the API.
+     * By default an update mutation sends only the top-level fields the user actually changed (plus
+     * non-nullable fields), so that an untouched field's stale page-load value cannot silently
+     * overwrite a concurrent change made by another admin or via the API. `transformUpdateInput`
+     * receives this partial input.
      *
-     * Only enable this for a detail page whose update mutation is patch-style: an absent field must
-     * be left unchanged, and no persisted value may be *derived* from the (now partial) input.
-     * Vendure's built-in Product, Collection and ProductVariant update paths satisfy this; a
-     * resolver that recomputes a field from the input — as `updatePromotion` does for
-     * `priorityScore` — does not, and would corrupt that field when it is omitted.
+     * This requires an update mutation which is patch-style: an absent field must be left unchanged,
+     * and no persisted value may be *derived* from the (now partial) input. All of Vendure's
+     * built-in update mutations used by detail pages satisfy this. Set it to `false` to send the
+     * full form payload, for example for a custom mutation which treats an absent field as empty.
      *
-     * @default false
+     * @default true (false before v4.0)
      * @since 3.8.0
      */
     sendOnlyChangedFields?: boolean;
@@ -191,15 +201,28 @@ export interface DetailPageOptions<
     onError?: (error: unknown) => void;
 }
 
+/**
+ * @description
+ * The query options of a detail page's entity, which its route loader prefetches and
+ * {@link useDetailPage} reads. With a `scope`, such as that of a {@link LocalScopeProvider}, the
+ * entity is read in that scope, under a query key which starts with the key without one, so that
+ * invalidating that key also invalidates it.
+ *
+ * @docsCategory detail-views
+ * @docsPage useDetailPage
+ */
 export function getDetailQueryOptions<T, V extends { id: string }>(
     document: TypedDocumentNode<T, V> | DocumentNode,
     variables: V,
     options: Partial<Parameters<typeof queryOptions>[0]> = {},
+    scope?: { requestHeaders?: Record<string, string>; queryKey?: string },
 ): DefinedInitialDataOptions {
     const queryName = getQueryName(document);
+    const requestHeaders = scope?.requestHeaders;
     return queryOptions({
-        queryKey: ['DetailPage', queryName, variables],
-        queryFn: () => (variables.id === NEW_ENTITY_ID ? null : api.query(document, variables)),
+        queryKey: ['DetailPage', queryName, variables, ...(scope?.queryKey ? [scope.queryKey] : [])],
+        queryFn: () =>
+            variables.id === NEW_ENTITY_ID ? null : api.query(document, variables, requestHeaders),
         ...options,
     }) as DefinedInitialDataOptions;
 }
@@ -334,10 +357,11 @@ export function useDetailPage<
         setValuesForUpdate,
         setValuesForCreate,
         transformCreateInput,
+        createRequestHeaders,
         transformCreateVariables,
         transformUpdateInput,
         extendSchema,
-        sendOnlyChangedFields,
+        sendOnlyChangedFields = true,
         params,
         entityField,
         entityName,
@@ -350,9 +374,15 @@ export function useDetailPage<
     const returnEntityName = entityName ?? getEntityName(queryDocument);
     const customFieldConfig = useCustomFieldConfig(returnEntityName);
     const extendedDetailQuery = useExtendedDetailQuery(addCustomFields(queryDocument), pageId);
-    const detailQueryOptions = getDetailQueryOptions(extendedDetailQuery, {
-        id: isNew ? NEW_ENTITY_ID : params.id,
-    });
+    // Inside a LocalScopeProvider the entity is read and saved in the page's scope
+    const localScope = useLocalScope();
+    const localHeaders = localScope?.requestHeaders;
+    const detailQueryOptions = getDetailQueryOptions(
+        extendedDetailQuery,
+        { id: isNew ? NEW_ENTITY_ID : params.id },
+        {},
+        localScope,
+    );
     const detailQuery = useSuspenseQuery(detailQueryOptions);
     const entityQueryField = entityField ?? getQueryName(extendedDetailQuery);
 
@@ -377,7 +407,10 @@ export function useDetailPage<
     );
 
     const createMutation = useMutation({
-        mutationFn: createDocument ? api.mutate(createDocument) : undefined,
+        mutationFn: createDocument
+            ? (variables: VariablesOf<C>) =>
+                  api.mutate(createDocument, variables, createRequestHeaders?.() ?? localHeaders)
+            : undefined,
         onSuccess: data => {
             if (createDocument) {
                 const createMutationName = getMutationName(createDocument);
@@ -388,7 +421,9 @@ export function useDetailPage<
     });
 
     const updateMutation = useMutation({
-        mutationFn: updateDocument ? api.mutate(updateDocument) : undefined,
+        mutationFn: updateDocument
+            ? (variables: VariablesOf<U>) => api.mutate(updateDocument, variables, localHeaders)
+            : undefined,
         onSuccess: async data => {
             if (updateDocument) {
                 const updateMutationName = getMutationName(updateDocument);
@@ -403,7 +438,7 @@ export function useDetailPage<
     const document = isNew ? (createDocument ?? updateDocument) : updateDocument;
     const { form, submitHandler } = useGeneratedForm({
         document,
-        varName: 'input',
+        varName: 'input' as VarNameCreate,
         entity,
         customFieldConfig,
         extendSchema,
@@ -417,17 +452,16 @@ export function useDetailPage<
                 const variables = { input: finalInput } as VariablesOf<C>;
                 createMutation.mutate(transformCreateVariables?.(variables) ?? variables);
             } else {
-                // When the page opts in via `sendOnlyChangedFields`, send only the fields the user
-                // actually changed (plus non-nullable fields, which `changedFields` always
+                // Unless the page opts out via `sendOnlyChangedFields: false`, send only the fields the
+                // user actually changed (plus non-nullable fields, which `changedFields` always
                 // includes), so an untouched field's stale value cannot overwrite a concurrent edit.
-                // The default keeps sending the full payload, which is safe for any update resolver.
                 const prunedValues = pruneToChangedFields(
                     filteredValues,
                     meta?.changedFields,
                     !sendOnlyChangedFields,
                 );
                 const finalInput = transformUpdateInput?.(prunedValues) ?? prunedValues;
-                updateMutation.mutate({ input: finalInput });
+                updateMutation.mutate({ input: finalInput } as VariablesOf<U>);
             }
         },
     });

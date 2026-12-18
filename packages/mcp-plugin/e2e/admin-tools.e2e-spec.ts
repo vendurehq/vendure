@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     Asset,
@@ -15,6 +16,7 @@ import {
     OrderService,
     Payment,
     Product,
+    ProductTranslation,
     ProductVariant,
     ProductVariantService,
     RequestContext,
@@ -22,11 +24,17 @@ import {
     Sale,
     StockAdjustment,
     StockLevel,
+    StockReservationService,
     TransactionalConnection,
     VendureEntity,
 } from '@vendure/core';
 import { McpTool, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -35,28 +43,35 @@ import { Readable } from 'stream';
 import { SelectQueryBuilder } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { deriveHashKey, hashLookupToken } from '../src/oauth/token-hash';
 import { McpPlugin } from '../src/plugin';
 import { adminToolProviders } from '../src/tools/built-in/admin';
 import { McpPluginOptions } from '../src/types';
 
-import { callTool, postMcp, rpc } from './utils/mcp-http-client';
+import {
+    callTool,
+    consentDigestOf,
+    postMcp,
+    postMcpConfirmed,
+    rpc,
+    withConsent,
+} from './utils/mcp-http-client';
 import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'admin-tools-secret-0000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 const adminToolMetadata = adminToolProviders.map(
     provider => Reflect.getMetadata(McpTool.KEY, provider) as McpToolMetadata,
 );
-const adminToolNames = adminToolMetadata.map(metadata => metadata.name).sort();
+const adminToolNames = adminToolMetadata.map(metadata => metadata.name).sort((a, b) => a.localeCompare(b));
 const destructiveToolNames = adminToolMetadata
     .filter(metadata => metadata.behavior === 'destructive')
     .map(metadata => metadata.name)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
 /** A 1x1 red PNG, the smallest thing `upload_asset` can be asked to fetch and store. */
 const PIXEL_PNG = Buffer.from(
@@ -142,7 +157,7 @@ const READ_CUSTOMER_ADMIN = {
 const READ_CHANNEL_ADMIN = {
     emailAddress: 'channel-admin@example.test',
     roleCode: 'mcp-channel-role',
-    permissions: ['ReadChannel', 'UpdateMcpServer'],
+    permissions: ['ReadStore', 'UpdateMcpServer'],
 };
 
 /**
@@ -186,7 +201,9 @@ async function provisionLimitedAdmin(
                 lastName: 'Admin',
                 emailAddress: admin.emailAddress,
                 password: LIMITED_ADMIN_PASSWORD,
-                roleAssignments: [{ roleId: role.createRole.id, channelId }],
+                roleAssignments: [
+                    { roleId: role.createRole.id, scope: { kind: 'STORE', storeId: channelId } },
+                ],
             },
         },
     );
@@ -208,17 +225,30 @@ describe('MCP built-in admin tools (direct mode)', () => {
     // Every test that needs a grant spends three requests of the 60-per-minute OAuth-IP budget
     // (register, authorize, token). This file runs enough of them that the budget would be spent
     // mid-run and later tests would fail on a 429 raised during their setup, not on anything they
-    // test. Neither describe in this file tests OAuth rate limiting, so the budget is off.
+    // test. Neither describe in this file tests OAuth rate limiting, so the budget is off. The
+    // per-user budget is off too: each destructive call is a preview and a confirming call, so on a
+    // fast database the superadmin spends its 120 requests per minute before the suite ends.
     const options: McpPluginOptions = {
         oauth: { tokenSecret: TOKEN_SECRET },
-        rateLimits: { oauthIp: false },
+        rateLimits: { oauthIp: false, perUser: { rpm: 0 } },
     };
     const config = mergeConfig(testConfig(), {
-        // Two Product custom fields no tool may write: one internal, one read-only.
+        // Two Product custom fields no tool may write: one internal, one read-only. get_product and
+        // get_customer read back the others.
         customFields: {
             Product: [
                 { name: 'internalCode', type: 'string', internal: true },
                 { name: 'lockedCode', type: 'string', readonly: true },
+                { name: 'material', type: 'string' },
+                { name: 'tagline', type: 'localeString' },
+                { name: 'margin', type: 'int', requiresPermission: Permission.ReadSettings },
+                { name: 'bundleVariant', type: 'relation', entity: ProductVariant },
+                { name: 'launchedAt', type: 'datetime' },
+                { name: 'restockDates', type: 'datetime', list: true },
+            ],
+            Customer: [
+                { name: 'loyaltyTier', type: 'string' },
+                { name: 'creditLimit', type: 'int', requiresPermission: Permission.ReadSettings },
             ],
         },
         // `upload_asset` fetches over HTTP, and core's default import strategy refuses hostnames
@@ -259,6 +289,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         await server.init(testServerInit);
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
+        // The suite creates more Stores, so a Shop API request names its SalesChannel
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         connection = server.app.get(TransactionalConnection);
         const idStrategy = getIdStrategy(server.app.get(ConfigService));
@@ -266,10 +298,14 @@ describe('MCP built-in admin tools (direct mode)', () => {
 
         const fixture = await adminClient.query(gql`
             query AdminToolFixture {
-                activeChannel {
-                    id
-                    defaultLanguageCode
-                    defaultCurrencyCode
+                activeScope {
+                    store {
+                        id
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
+                        }
+                    }
                 }
                 zones(options: { take: 1 }) {
                     items {
@@ -300,14 +336,14 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 }
             }
         `);
-        const defaultChannelId = fixture.activeChannel.id;
+        const defaultChannelId = fixture.activeScope.store.id;
         const zoneId = fixture.zones.items[0]?.id;
         productGraphqlId = fixture.products.items[0]?.id;
         variantGraphqlId = fixture.productVariants.items[0]?.id;
         variantName = fixture.productVariants.items[0]?.name;
         variantSku = fixture.productVariants.items[0]?.sku;
         secondVariantGraphqlId = fixture.productVariants.items[1]?.id;
-        defaultCurrencyCode = fixture.activeChannel.defaultCurrencyCode;
+        defaultCurrencyCode = fixture.activeScope.store.defaultMarket.currencyCode;
         stockLocationGraphqlId = fixture.stockLocations.items[0]?.id;
         seededCustomerEmail = fixture.customers.items[0]?.emailAddress;
         if (
@@ -324,40 +360,17 @@ describe('MCP built-in admin tools (direct mode)', () => {
         variantId = idStrategy.decodeId(variantGraphqlId);
         stockLocationId = idStrategy.decodeId(stockLocationGraphqlId);
 
-        const channelResult = await adminClient.query(
-            gql`
-                mutation CreateAdminToolChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            token
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: SECOND_CHANNEL_CODE,
-                    token: 'admin-tools-second-channel-token',
-                    defaultLanguageCode: fixture.activeChannel.defaultLanguageCode,
-                    defaultCurrencyCode: fixture.activeChannel.defaultCurrencyCode,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zoneId,
-                    defaultTaxZoneId: zoneId,
-                },
-            },
-        );
-        if (!channelResult.createChannel.id) {
-            throw new Error(
-                `Could not create second channel: ${JSON.stringify(channelResult.createChannel)}`,
-            );
-        }
-        secondChannelToken = channelResult.createChannel.token;
-        secondChannelDbId = idStrategy.decodeId(channelResult.createChannel.id);
+        const secondStore = await createStore(adminClient, {
+            code: SECOND_CHANNEL_CODE,
+            token: 'admin-tools-second-channel-token',
+            defaultLanguageCode: fixture.activeScope.store.defaultLanguageCode,
+            currencyCode: fixture.activeScope.store.defaultMarket.currencyCode,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: zoneId,
+            defaultTaxZoneId: zoneId,
+        });
+        secondChannelToken = secondStore.token;
+        secondChannelDbId = idStrategy.decodeId(secondStore.storeId);
 
         const adminApiUrl = `${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
         // A limited administrator (ReadCustomer only) proves permission filtering and call-time rejection.
@@ -380,21 +393,28 @@ describe('MCP built-in admin tools (direct mode)', () => {
     async function adminAccessToken(consentToken: string = superAdminToken): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: consentToken,
+            // The grant is in the default Store, whose Market prices the catalog: with several
+            // Stores a grant which names none is global, and has no prices
+            salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         });
         return flow.access_token;
     }
 
     async function createDraftOrder(): Promise<{ graphqlId: string; id: ID }> {
-        const result = await adminClient.query(gql`
-            mutation {
-                createDraftOrder {
-                    id
-                    state
+        // An Order is in a Store: the default one
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const result = await adminClient
+            .query(gql`
+                mutation {
+                    createDraftOrder {
+                        id
+                        state
+                    }
                 }
-            }
-        `);
+            `)
+            .finally(() => adminClient.setSalesChannelToken(null));
         const idStrategy = getIdStrategy(server.app.get(ConfigService));
         return { graphqlId: result.createDraftOrder.id, id: idStrategy.decodeId(result.createDraftOrder.id) };
     }
@@ -654,9 +674,11 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const response = await postMcp(baseUrl(), 'admin', rpc('tools/list', {}, 1), { token });
 
         expect(response.status).toBe(200);
-        expect(response.body.result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual(
-            adminToolNames,
-        );
+        expect(
+            response.body.result.tools
+                .map((tool: { name: string }) => tool.name)
+                .sort((a: string, b: string) => a.localeCompare(b)),
+        ).toEqual(adminToolNames);
     });
 
     it('advertises optional confirm on exactly the destructive admin tools (wire schema)', async () => {
@@ -668,26 +690,42 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 properties?: Record<string, { type?: string; description?: string }>;
                 required?: string[];
             };
+            outputSchema?: unknown;
+            _meta?: Record<string, unknown>;
         }>;
 
         const withConfirm = tools
             .filter(tool => tool.inputSchema?.properties?.confirm !== undefined)
             .map(tool => tool.name)
-            .sort();
+            .sort((a, b) => a.localeCompare(b));
         expect(withConfirm).toEqual(destructiveToolNames);
 
         for (const tool of tools.filter(candidate => destructiveToolNames.includes(candidate.name))) {
-            expect(tool.inputSchema.properties?.confirm?.type).toBe('boolean');
+            expect(tool.inputSchema.properties?.confirm?.type).toBe('string');
             expect(tool.inputSchema.required ?? []).not.toContain('confirm');
             // The registry injects this field, so the input schema snapshot does not cover it.
             expect(tool.inputSchema.properties?.confirm?.description).toBe(
-                'Omit on the first call to get a preview. Set to true only after the user has ' +
-                    'approved the action.',
+                'Omit on the first call: it does not run the tool, and returns a preview and a ' +
+                    'consent digest. After the user approves the preview, call again with the same ' +
+                    'arguments and this set to that digest.',
             );
+            // Its first result is `incomplete`, which a declared output schema would not describe.
+            expect(tool.outputSchema).toBeUndefined();
         }
 
         const listOrders = tools.find(tool => tool.name === 'list_orders');
         expect(listOrders?.inputSchema.properties?.confirm).toBeUndefined();
+    });
+
+    it("carries each tool's search keywords in its _meta", async () => {
+        const token = await adminAccessToken();
+        const response = await postMcp(baseUrl(), 'admin', rpc('tools/list', {}, 1), { token });
+        const cancelOrder = (response.body.result.tools as Array<{ name: string; _meta?: any }>).find(
+            tool => tool.name === 'cancel_order',
+        );
+        const declared = adminToolMetadata.find(metadata => metadata.name === 'cancel_order')?.keywords;
+        expect(declared?.length).toBeGreaterThan(0);
+        expect(cancelOrder?._meta?.['vendure.io/keywords']).toEqual(declared);
     });
 
     it('get_order returns the same order shape as the order list', async () => {
@@ -990,8 +1028,11 @@ describe('MCP built-in admin tools (direct mode)', () => {
         expect(names).toContain('get_customer');
         expect(names).not.toContain('list_orders');
         expect(names).not.toContain('create_product');
-        // Reading the channel list is settings-level, so it is hidden from an admin who only reads customers.
-        expect(names).not.toContain('list_channels');
+        // Any logged-in admin can list their own covered stores for scope switching, while store creation
+        // and settings-level tools remain hidden from an admin who only reads customers.
+        expect(names).toContain('list_stores');
+        expect(names).not.toContain('create_store');
+        expect(names).not.toContain('list_zones');
         // Customer groups need ReadCustomerGroup, which this administrator does not hold, even though
         // it may read customers.
         expect(names).not.toContain('list_customer_groups');
@@ -1005,75 +1046,75 @@ describe('MCP built-in admin tools (direct mode)', () => {
         expect(denied.body.result).toBeUndefined();
     });
 
-    it('list_channels returns every channel to a superadmin grant', async () => {
+    it('list_stores returns every store to a superadmin grant', async () => {
         const token = await adminAccessToken();
-        const response = await postMcp(baseUrl(), 'admin', callTool('list_channels', {}, 1), { token });
+        const response = await postMcp(baseUrl(), 'admin', callTool('list_stores', {}, 1), { token });
 
         expect(response.body.result.isError).toBeUndefined();
         const listed = response.body.result.structuredContent as {
             items: Array<{ code: string }>;
             total: number;
         };
-        expect(listed.items.map(channel => channel.code)).toContain(SECOND_CHANNEL_CODE);
+        expect(listed.items.map(store => store.code)).toContain(SECOND_CHANNEL_CODE);
         expect(listed.total).toBe(listed.items.length);
     });
 
-    it('list_channels returns only the channels the caller holds a role in', async () => {
+    it('list_stores returns only the stores the caller holds a role in', async () => {
         const token = await adminAccessToken(channelAdminToken);
-        const response = await postMcp(baseUrl(), 'admin', callTool('list_channels', {}, 1), { token });
+        const response = await postMcp(baseUrl(), 'admin', callTool('list_stores', {}, 1), { token });
 
         expect(response.body.result.isError).toBeUndefined();
         const listed = response.body.result.structuredContent as {
             items: Array<{ code: string }>;
             total: number;
         };
-        // The role was created against the default channel only, so the second channel — and its
+        // The role was created against the default store only, so the second store — and its
         // token — must not reach this caller.
-        expect(listed.items.map(channel => channel.code)).not.toContain(SECOND_CHANNEL_CODE);
+        expect(listed.items.map(store => store.code)).not.toContain(SECOND_CHANNEL_CODE);
         expect(listed.total).toBe(1);
     });
 
-    it('set_active_channel refuses a channel the caller holds no role in', async () => {
+    it('set_active_store refuses a store the caller holds no role in', async () => {
         const token = await adminAccessToken(channelAdminToken);
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('set_active_channel', { channelToken: secondChannelToken, confirm: true }, 1),
+            callTool('set_active_store', { token: secondChannelToken }, 1),
             { token },
         );
 
         expect(response.body.result.isError).toBe(true);
-        // The refusal happens before the write, so the grant still points at the channel it was issued for.
+        // The refusal happens before the write, so the grant still points at the store it was issued for.
         const grant = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
             where: { accessTokenHash: lookupHash(token) },
         });
         expect(String(grant.channelId)).not.toBe(String(secondChannelDbId));
     });
 
-    it('set_active_channel writes the grant row and changes the active channel for later calls', async () => {
+    it('set_active_store writes the grant row and changes the active store for later calls', async () => {
         const token = await adminAccessToken();
 
-        // The seeded product is on the default channel, so it is visible before switching channels.
+        // The seeded product is on the default store, so it is visible before switching stores.
         const before = await postMcp(baseUrl(), 'admin', callTool('get_product', { id: productId }, 1), {
             token,
         });
         expect(before.body.result.structuredContent.product).toMatchObject({ id: productId });
 
-        const switched = await postMcp(
+        const switched = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('set_active_channel', { channelToken: secondChannelToken, confirm: true }, 2),
+            callTool('set_active_store', { token: secondChannelToken }, 2),
             { token },
         );
         expect(switched.body.result.isError).toBeUndefined();
-        expect(switched.body.result.structuredContent.channel).toMatchObject({ token: secondChannelToken });
+        expect(switched.body.result.structuredContent.store).toMatchObject({ token: secondChannelToken });
 
         const grant = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
             where: { accessTokenHash: lookupHash(token) },
         });
         expect(String(grant.channelId)).toBe(String(secondChannelDbId));
 
-        // Later calls run on the newly-selected channel, where the seeded product is not assigned.
+        // Later calls run on the newly-selected store, where the seeded product is not assigned.
         const after = await postMcp(baseUrl(), 'admin', callTool('get_product', { id: productId }, 3), {
             token,
         });
@@ -1292,6 +1333,57 @@ describe('MCP built-in admin tools (direct mode)', () => {
         expect(atLocation).not.toHaveProperty('stockLocation');
     });
 
+    it('lists the stock reservations of a variant and releases one when confirmed', async () => {
+        const token = await adminAccessToken();
+        const stockReservationService = server.app.get(StockReservationService);
+        const variants = connection.getRepository(adminCtx, ProductVariant);
+        // MySQL and MariaDB store the time without milliseconds.
+        const expiresAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 60 * 60 * 1000);
+        // The seeded variants do not track inventory, and an untracked variant never reserves.
+        await variants.update(variantId, { trackInventory: GlobalFlag.TRUE });
+        try {
+            await stockReservationService.holdStock(adminCtx, {
+                holder: 'mcp-e2e-hold',
+                expiresAt,
+                lines: [{ productVariantId: variantId, quantity: 2 }],
+            });
+        } finally {
+            await variants.update(variantId, { trackInventory: GlobalFlag.FALSE });
+        }
+        const listReservations = async (id: number) => {
+            const res = await postMcp(
+                baseUrl(),
+                'admin',
+                callTool('list_stock_reservations', { variantId }, id),
+                { token },
+            );
+            expect(res.body.result.isError).toBeUndefined();
+            return res.body.result.structuredContent.stockReservations as Array<{ id: ID }>;
+        };
+
+        const listed = await listReservations(1);
+        expect(listed).toEqual([
+            {
+                id: expect.anything(),
+                quantity: 2,
+                expiresAt: expiresAt.toISOString(),
+                sellerId: null,
+                orderId: null,
+                orderLineId: null,
+                holder: 'mcp-e2e-hold',
+            },
+        ]);
+
+        const released = await postMcpConfirmed(
+            baseUrl(),
+            'admin',
+            callTool('release_stock_reservation', { id: listed[0].id }, 2),
+            { token },
+        );
+        expect(released.body.result.isError).toBeUndefined();
+        expect(await listReservations(3)).toEqual([]);
+    });
+
     it('adjust_stock applies the delta to stock on hand when confirmed', async () => {
         const token = await adminAccessToken();
         const readOnHand = async () => {
@@ -1314,10 +1406,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             .count({ where: { productVariant: { id: variantId } } });
         const delta = 7;
 
-        const adjusted = await postMcp(
+        const adjusted = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('adjust_stock', { variantId, locationId: stockLocationId, delta, confirm: true }, 2),
+            callTool('adjust_stock', { variantId, locationId: stockLocationId, delta }, 2),
             { token },
         );
         expect(adjusted.body.result.isError).toBeUndefined();
@@ -1370,14 +1462,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
         try {
             const responses = await Promise.all(
                 Array.from({ length: calls }, (_, i) =>
-                    postMcp(
+                    postMcpConfirmed(
                         baseUrl(),
                         'admin',
-                        callTool(
-                            'adjust_stock',
-                            { variantId, locationId: stockLocationId, delta: 1, confirm: true },
-                            i + 1,
-                        ),
+                        callTool('adjust_stock', { variantId, locationId: stockLocationId, delta: 1 }, i + 1),
                         { token },
                     ),
                 ),
@@ -1391,14 +1479,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             // Put the stock back, so the adjustments do not leak into later tests.
             const delta = before - (await stockOnHand());
             if (delta !== 0) {
-                await postMcp(
+                await postMcpConfirmed(
                     baseUrl(),
                     'admin',
-                    callTool(
-                        'adjust_stock',
-                        { variantId, locationId: stockLocationId, delta, confirm: true },
-                        calls + 1,
-                    ),
+                    callTool('adjust_stock', { variantId, locationId: stockLocationId, delta }, calls + 1),
                     { token },
                 );
             }
@@ -1448,14 +1532,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 );
                 await fulfilled.promise;
 
-                const adjusted = postMcp(
+                const adjusted = postMcpConfirmed(
                     baseUrl(),
                     'admin',
-                    callTool(
-                        'adjust_stock',
-                        { variantId, locationId: stockLocationId, delta: 5, confirm: true },
-                        1,
-                    ),
+                    callTool('adjust_stock', { variantId, locationId: stockLocationId, delta: 5 }, 1),
                     { token },
                 );
                 // There is no signal for "blocked inside the database", so a fixed wait gives the call
@@ -1474,14 +1554,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 expect(after.stockOnHand).toBe(before.stockOnHand - 2 + 5);
 
                 // Undo the adjustment, so the changed stock does not leak into later tests.
-                await postMcp(
+                await postMcpConfirmed(
                     baseUrl(),
                     'admin',
-                    callTool(
-                        'adjust_stock',
-                        { variantId, locationId: stockLocationId, delta: -5, confirm: true },
-                        2,
-                    ),
+                    callTool('adjust_stock', { variantId, locationId: stockLocationId, delta: -5 }, 2),
                     { token },
                 );
             } finally {
@@ -1498,13 +1574,17 @@ describe('MCP built-in admin tools (direct mode)', () => {
         'adjust_stock keeps a concurrent first adjustment at a location without stock',
         async () => {
             const token = await adminAccessToken();
-            const { createStockLocation } = await adminClient.query(gql`
-                mutation {
-                    createStockLocation(input: { name: "adjust-stock-new-location" }) {
-                        id
+            // A location of the default Store, in which the grant adjusts stock
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { createStockLocation } = await adminClient
+                .query(gql`
+                    mutation {
+                        createStockLocation(input: { name: "adjust-stock-new-location" }) {
+                            id
+                        }
                     }
-                }
-            `);
+                `)
+                .finally(() => adminClient.setSalesChannelToken(null));
             const newLocationId = getIdStrategy(server.app.get(ConfigService)).decodeId(
                 createStockLocation.id,
             );
@@ -1515,28 +1595,22 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 const elsewhere = connection.withTransaction(
                     await server.app.get(RequestContextService).create({ apiType: 'admin' }),
                     async txCtx => {
-                        await server.app
-                            .get(ProductVariantService)
-                            .update(txCtx, [
-                                {
-                                    id: variantId,
-                                    stockLevels: [{ stockLocationId: newLocationId, stockOnHand: 3 }],
-                                },
-                            ]);
+                        await server.app.get(ProductVariantService).update(txCtx, [
+                            {
+                                id: variantId,
+                                stockLevels: [{ stockLocationId: newLocationId, stockOnHand: 3 }],
+                            },
+                        ]);
                         adjustedElsewhere.resolve();
                         await elsewhereMayCommit.promise;
                     },
                 );
                 await adjustedElsewhere.promise;
 
-                const adjusted = postMcp(
+                const adjusted = postMcpConfirmed(
                     baseUrl(),
                     'admin',
-                    callTool(
-                        'adjust_stock',
-                        { variantId, locationId: newLocationId, delta: 1, confirm: true },
-                        1,
-                    ),
+                    callTool('adjust_stock', { variantId, locationId: newLocationId, delta: 1 }, 1),
                     { token },
                 );
                 // See the fulfilment test above for why a fixed wait.
@@ -1546,11 +1620,9 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 const response = await adjusted;
 
                 expect(response.body.result.isError).toBeUndefined();
-                const level = await connection
-                    .getRepository(adminCtx, StockLevel)
-                    .findOneOrFail({
-                        where: { productVariantId: variantId, stockLocationId: newLocationId },
-                    });
+                const level = await connection.getRepository(adminCtx, StockLevel).findOneOrFail({
+                    where: { productVariantId: variantId, stockLocationId: newLocationId },
+                });
                 // On Postgres the call otherwise started from 0 and set the stock to 1, losing the 3. On
                 // MySQL and MariaDB core otherwise tried to insert the row again and the call failed.
                 expect(level.stockOnHand).toBe(4);
@@ -1570,14 +1642,14 @@ describe('MCP built-in admin tools (direct mode)', () => {
         },
     );
 
-    it('get_stock_levels refuses a variant that is not in the active channel', async () => {
+    it('get_stock_levels refuses a variant that is not in the active store', async () => {
         const token = await adminAccessToken();
         // The seeded variant belongs to the default channel only, so once this grant is switched to the
         // second channel the variant is out of scope for it.
-        const switched = await postMcp(
+        const switched = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('set_active_channel', { channelToken: secondChannelToken, confirm: true }, 1),
+            callTool('set_active_store', { token: secondChannelToken }, 1),
             { token },
         );
         expect(switched.body.result.isError).toBeUndefined();
@@ -1588,7 +1660,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
 
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            `Product variant ${String(variantId)} is not available in the active channel.`,
+            `Product variant ${String(variantId)} is not available in the active store.`,
         );
     });
 
@@ -1601,7 +1673,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 .findOneOrFail({ where: { productVariantId: variantId, stockLocationId } });
         const before = await stockLevel();
 
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
             callTool(
@@ -1610,7 +1682,6 @@ describe('MCP built-in admin tools (direct mode)', () => {
                     variantId: String(variantId),
                     locationId: String(stockLocationId),
                     delta: 2,
-                    confirm: true,
                 },
                 1,
             ),
@@ -1622,14 +1693,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
         } finally {
             // Undo the adjustment, so the changed stock does not leak into later tests.
             if (response.body.result && !response.body.result.isError) {
-                await postMcp(
+                await postMcpConfirmed(
                     baseUrl(),
                     'admin',
-                    callTool(
-                        'adjust_stock',
-                        { variantId, locationId: stockLocationId, delta: -2, confirm: true },
-                        2,
-                    ),
+                    callTool('adjust_stock', { variantId, locationId: stockLocationId, delta: -2 }, 2),
                     { token },
                 );
             }
@@ -1673,10 +1740,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 .findOneOrFail({ where: { productVariantId: variantId, stockLocationId } });
         const before = await stockLevel();
 
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('adjust_stock', { variantId, locationId: 99999, delta: -5, confirm: true }, 1),
+            callTool('adjust_stock', { variantId, locationId: 99999, delta: -5 }, 1),
             { token },
         );
 
@@ -1684,7 +1751,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         // the generic failure an unhandled database error would produce.
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            'Stock location 99999 is not available in the active channel.',
+            'Stock location 99999 is not available in the active store.',
         );
         expect((await stockLevel()).stockOnHand).toBe(before.stockOnHand);
     });
@@ -1696,10 +1763,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             .getRepository(adminCtx, Payment)
             .findOneOrFail({ where: { id: paymentId } });
 
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('refund_order', { id: orderId, confirm: true }, 1),
+            callTool('refund_order', { id: orderId }, 1),
             { token },
         );
 
@@ -1727,10 +1794,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             .findOneOrFail({ where: { id: paymentId } });
         const partialAmount = Math.floor(paymentBefore.amount / 2);
 
-        const partial = await postMcp(
+        const partial = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('refund_order', { id: orderId, paymentId, amount: partialAmount, confirm: true }, 1),
+            callTool('refund_order', { id: orderId, paymentId, amount: partialAmount }, 1),
             { token },
         );
         expect(partial.body.result.isError).toBeUndefined();
@@ -1739,10 +1806,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
         // Calling again with only the order id must default to the REMAINDER. Before the fix, the
         // default fell back to the order total, which now exceeds what's left on the payment, so
         // core would reject the call instead of refunding the rest.
-        const remainder = await postMcp(
+        const remainder = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('refund_order', { id: orderId, confirm: true }, 2),
+            callTool('refund_order', { id: orderId }, 2),
             { token },
         );
         expect(remainder.body.result.isError).toBeUndefined();
@@ -1760,10 +1827,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const token = await adminAccessToken();
         const { orderId, paymentId } = await createSettledOrder();
 
-        const first = await postMcp(
+        const first = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('refund_order', { id: orderId, reason: 'Damaged in transit', confirm: true }, 1),
+            callTool('refund_order', { id: orderId, reason: 'Damaged in transit' }, 1),
             { token },
         );
         expect(first.body.result.isError).toBeUndefined();
@@ -1784,10 +1851,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             },
         ]);
 
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('refund_order', { id: orderId, confirm: true }, 3),
+            callTool('refund_order', { id: orderId }, 3),
             { token },
         );
         expect(response.body.result.isError).toBe(true);
@@ -1805,10 +1872,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const { orderId, graphqlId } = await createSettledOrder(1, secondVariantGraphqlId);
         const lines = await orderLines(graphqlId);
 
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('create_fulfillment', { id: orderId, method: 'Test Carrier', confirm: true }, 1),
+            callTool('create_fulfillment', { id: orderId, method: 'Test Carrier' }, 1),
             { token },
         );
 
@@ -1835,7 +1902,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const orderB = await createSettledOrder();
         const [lineOfB] = await orderLines(orderB.graphqlId);
 
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
             callTool(
@@ -1844,7 +1911,6 @@ describe('MCP built-in admin tools (direct mode)', () => {
                     id: orderA.orderId,
                     method: 'Test Carrier',
                     lines: [{ orderLineId: lineOfB.id, quantity: 1 }],
-                    confirm: true,
                 },
                 1,
             ),
@@ -1865,7 +1931,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const salesBefore = await connection.getRepository(adminCtx, Sale).count();
 
         for (const quantity of [-1, 0]) {
-            const response = await postMcp(
+            const response = await postMcpConfirmed(
                 baseUrl(),
                 'admin',
                 callTool(
@@ -1874,7 +1940,6 @@ describe('MCP built-in admin tools (direct mode)', () => {
                         id: orderId,
                         method: 'Test Carrier',
                         lines: [{ orderLineId: line.id, quantity }],
-                        confirm: true,
                     },
                     1,
                 ),
@@ -1895,7 +1960,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const [line] = await orderLines(graphqlId);
         expect(line.quantity).toBe(2);
 
-        const half = await postMcp(
+        const half = await postMcpConfirmed(
             baseUrl(),
             'admin',
             callTool(
@@ -1904,7 +1969,6 @@ describe('MCP built-in admin tools (direct mode)', () => {
                     id: orderId,
                     method: 'Test Carrier',
                     lines: [{ orderLineId: line.id, quantity: 1 }],
-                    confirm: true,
                 },
                 1,
             ),
@@ -1915,10 +1979,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             { orderLineId: line.id, quantity: 1 },
         ]);
 
-        const rest = await postMcp(
+        const rest = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('create_fulfillment', { id: orderId, method: 'Test Carrier', confirm: true }, 2),
+            callTool('create_fulfillment', { id: orderId, method: 'Test Carrier' }, 2),
             { token },
         );
         expect(rest.body.result.isError).toBeUndefined();
@@ -1926,10 +1990,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             { orderLineId: line.id, quantity: 1 },
         ]);
         // Nothing is left, so the default line selection is empty and core says so.
-        const nothingLeft = await postMcp(
+        const nothingLeft = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('create_fulfillment', { id: orderId, method: 'Test Carrier', confirm: true }, 3),
+            callTool('create_fulfillment', { id: orderId, method: 'Test Carrier' }, 3),
             { token },
         );
         expect(nothingLeft.body.result.isError).toBe(true);
@@ -1943,14 +2007,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const token = await adminAccessToken();
         const { orderId, graphqlId } = await createSettledOrder();
 
-        const response = await postMcp(
+        const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool(
-                'create_fulfillment',
-                { id: orderId, method: 'Test Carrier', state: 'Shipped', confirm: true },
-                1,
-            ),
+            callTool('create_fulfillment', { id: orderId, method: 'Test Carrier', state: 'Shipped' }, 1),
             { token },
         );
 
@@ -1966,12 +2026,12 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const { orderId, graphqlId } = await createSettledOrder();
         const [line] = await orderLines(graphqlId);
 
-        const created = await postMcp(
+        const created = await postMcpConfirmed(
             baseUrl(),
             'admin',
             callTool(
                 'create_fulfillment',
-                { id: orderId, method: 'Test Carrier', trackingCode: 'TRACK-002', confirm: true },
+                { id: orderId, method: 'Test Carrier', trackingCode: 'TRACK-002' },
                 1,
             ),
             { token },
@@ -2276,6 +2336,123 @@ describe('MCP built-in admin tools (direct mode)', () => {
             expect(readonly.body.result.content[0].text).toContain('lockedCode');
         });
 
+        it('get_product returns a custom field written by update_product', async () => {
+            const token = await adminAccessToken();
+            try {
+                const updated = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool(
+                        'update_product',
+                        { id: productId, input: { customFields: { material: 'Matte' } } },
+                        1,
+                    ),
+                    { token },
+                );
+                expect(updated.body.result.isError).toBeUndefined();
+
+                const read = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_product', { id: productId }, 2),
+                    { token },
+                );
+                expect(read.body.result.isError).toBeUndefined();
+                expect(read.body.result.structuredContent.product.customFields).toMatchObject({
+                    material: 'Matte',
+                });
+            } finally {
+                await connection.getRepository(adminCtx, Product).update(productId, {
+                    customFields: { material: null },
+                });
+            }
+        });
+
+        // #5656 — a tool returns the custom fields its caller may read
+        it('get_product returns the custom fields, but not an internal one', async () => {
+            const token = await adminAccessToken();
+            const translation = { base: { id: productId }, languageCode: LanguageCode.en };
+            await connection.getRepository(adminCtx, Product).update(productId, {
+                customFields: {
+                    internalCode: 'X-1',
+                    lockedCode: 'L-1',
+                    material: 'Oak',
+                    margin: 40,
+                    bundleVariantId: variantId,
+                    launchedAt: new Date('2026-01-02T03:04:05.000Z'),
+                    restockDates: [new Date('2026-02-01T00:00:00.000Z')],
+                },
+            });
+            await connection
+                .getRepository(adminCtx, ProductTranslation)
+                .update(translation, { customFields: { tagline: 'Sit well' } });
+            try {
+                const response = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_product', { id: productId }, 1),
+                    { token },
+                );
+
+                expect(response.body.result.isError).toBeUndefined();
+                expect(response.body.result.structuredContent.product.customFields).toEqual({
+                    lockedCode: 'L-1',
+                    material: 'Oak',
+                    tagline: 'Sit well',
+                    margin: 40,
+                    bundleVariantId: variantId,
+                    launchedAt: '2026-01-02T03:04:05.000Z',
+                    restockDates: ['2026-02-01T00:00:00.000Z'],
+                });
+            } finally {
+                await connection.getRepository(adminCtx, Product).update(productId, {
+                    customFields: {
+                        internalCode: null,
+                        lockedCode: null,
+                        material: null,
+                        margin: null,
+                        bundleVariantId: null,
+                        launchedAt: null,
+                        restockDates: null,
+                    },
+                });
+                await connection
+                    .getRepository(adminCtx, ProductTranslation)
+                    .update(translation, { customFields: { tagline: null } });
+            }
+        });
+
+        // #5656 — a custom field with requiresPermission is returned only to a caller who holds it
+        it('get_customer returns a permission-gated custom field only to a caller with the permission', async () => {
+            const read = async (token: string) => {
+                const response = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_customer', { id: seededCustomerId }, 1),
+                    { token },
+                );
+                expect(response.body.result.isError).toBeUndefined();
+                return response.body.result.structuredContent.customer.customFields;
+            };
+            await connection.getRepository(adminCtx, Customer).update(seededCustomerId, {
+                customFields: { loyaltyTier: 'Gold', creditLimit: 500 },
+            });
+            try {
+                expect(await read(await adminAccessToken())).toEqual({
+                    loyaltyTier: 'Gold',
+                    creditLimit: 500,
+                });
+                // This administrator may read customers, but does not hold ReadSettings.
+                expect(await read(await adminAccessToken(limitedAdminToken))).toEqual({
+                    loyaltyTier: 'Gold',
+                });
+            } finally {
+                await connection.getRepository(adminCtx, Customer).update(seededCustomerId, {
+                    customFields: { loyaltyTier: null, creditLimit: null },
+                });
+            }
+        });
+
         it('update_variant writes the new price and SKU', async () => {
             const token = await adminAccessToken();
 
@@ -2396,12 +2573,10 @@ describe('MCP built-in admin tools (direct mode)', () => {
             );
 
             expect(updated.body.result.isError).toBeUndefined();
-            const stored = await connection
-                .getRepository(adminCtx, Product)
-                .findOneOrFail({
-                    where: { id: productId },
-                    relations: { assets: true, featuredAsset: true },
-                });
+            const stored = await connection.getRepository(adminCtx, Product).findOneOrFail({
+                where: { id: productId },
+                relations: { assets: true, featuredAsset: true },
+            });
             expect(stored.assets.map(entry => String(entry.assetId)).sort()).toEqual(
                 assetIds.map(String).sort(),
             );
@@ -2539,16 +2714,49 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 { token },
             );
             expect(preview.body.result.isError).toBeUndefined();
-            expect(preview.body.result.structuredContent).toMatchObject({
-                status: 'confirmation_required',
-                confirmed: false,
+            const digest = consentDigestOf(preview);
+            expect(preview.body.result.structuredContent).toEqual({
+                status: 'incomplete',
+                preview: expect.stringMatching(
+                    new RegExp(
+                        `^Move order \\S+ \\(id ${order.id}, state Draft, .*\\) from Draft to Cancelled\\.$`,
+                    ),
+                ),
+                needs: [
+                    {
+                        kind: 'consent',
+                        consent: 'confirm',
+                        description: expect.stringMatching(/^Approve this destructive action: Move order /),
+                        digest,
+                        preview: preview.body.result.structuredContent.preview,
+                    },
+                ],
             });
+            expect(await orderState(order.graphqlId)).toBe('Draft');
+
+            // The old boolean confirmation is refused.
+            const legacy = await postMcp(
+                baseUrl(),
+                'admin',
+                callTool('update_order_state', { id: order.id, state: 'Cancelled', confirm: true }, 2),
+                { token },
+            );
+            expect(legacy.body.result.isError).toBe(true);
+            expect(legacy.body.result.content[0].text).toMatch(/"confirm" must be the consent digest/);
+            // So is the digest for another target.
+            const otherTarget = await postMcp(
+                baseUrl(),
+                'admin',
+                callTool('update_order_state', { id: order.id, state: 'AddingItems', confirm: digest }, 3),
+                { token },
+            );
+            expect(otherTarget.body.result.structuredContent.status).toBe('incomplete');
             expect(await orderState(order.graphqlId)).toBe('Draft');
 
             const confirmed = await postMcp(
                 baseUrl(),
                 'admin',
-                callTool('update_order_state', { id: order.id, state: 'Cancelled', confirm: true }, 2),
+                callTool('update_order_state', { id: order.id, state: 'Cancelled', confirm: digest }, 4),
                 { token },
             );
             expect(confirmed.body.result.isError).toBeUndefined();
@@ -2713,7 +2921,8 @@ describe('MCP built-in admin tools (discovery mode)', () => {
     const options: McpPluginOptions = {
         toolExposure: 'discovery',
         oauth: { tokenSecret: TOKEN_SECRET },
-        rateLimits: { oauthIp: false },
+        // The per-user budget is off for the reason given in the direct-mode suite above.
+        rateLimits: { oauthIp: false, perUser: { rpm: 0 } },
     };
     const config = mergeConfig(testConfig(), { plugins: [McpPlugin.init(options)] });
     const { server, adminClient } = createTestEnvironment(config);
@@ -2727,16 +2936,18 @@ describe('MCP built-in admin tools (discovery mode)', () => {
         await server.init(testServerInit);
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
         limitedAdminToken = await provisionLimitedAdmin(
             adminClient,
-            activeChannel.id,
+            activeScope.store.id,
             `${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`,
         );
     }, TEST_SETUP_TIMEOUT_MS);
@@ -2748,7 +2959,7 @@ describe('MCP built-in admin tools (discovery mode)', () => {
     async function adminAccessToken(): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken,
         });
         return flow.access_token;
@@ -2775,7 +2986,7 @@ describe('MCP built-in admin tools (discovery mode)', () => {
         ]);
     });
 
-    it('gates a destructive tool via execute_tool, then runs it with confirm:true', async () => {
+    it('gates a destructive tool via execute_tool, then runs it with the consent digest', async () => {
         const token = await adminAccessToken();
         const orderId = await createDraftOrder();
 
@@ -2786,16 +2997,20 @@ describe('MCP built-in admin tools (discovery mode)', () => {
             { token },
         );
         expect(preview.body.result.isError).toBeUndefined();
-        expect(preview.body.result.structuredContent).toMatchObject({ status: 'confirmation_required' });
+        expect(preview.body.result.structuredContent).toMatchObject({ status: 'incomplete' });
+        expect(preview.body.result.content[0].text).toContain('call "execute_tool" again for "cancel_order"');
 
         const confirmed = await postMcp(
             baseUrl(),
             'admin',
-            callTool('execute_tool', { name: 'cancel_order', arguments: { id: orderId, confirm: true } }, 2),
+            withConsent(
+                callTool('execute_tool', { name: 'cancel_order', arguments: { id: orderId } }, 2),
+                consentDigestOf(preview) ?? '',
+            ),
             { token },
         );
         expect(confirmed.body.result.isError).toBe(true);
-        // Through the discovery funnel too, confirm:true reaches the real cancelOrder: an empty draft
+        // Through the discovery funnel too, the digest reaches the real cancelOrder: an empty draft
         // has no lines to cancel, so the concrete EmptyOrderLineSelectionError union comes back — not
         // the confirmation gate.
         expect(confirmed.body.result.structuredContent).toMatchObject({
@@ -2825,7 +3040,7 @@ describe('MCP built-in admin tools (discovery mode)', () => {
 
         const limitedFlow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: limitedAdminToken,
         });
         const limitedSearch = await postMcp(
@@ -2849,7 +3064,7 @@ describe('MCP built-in admin tools (discovery mode)', () => {
         // grant is denied list_orders with an isError result, not silently allowed.
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: limitedAdminToken,
         });
         const denied = await postMcp(
@@ -2903,7 +3118,8 @@ describe('MCP built-in admin tools (entity access control strategy)', () => {
     const strategy = new HideOneCustomerStrategy();
     const options: McpPluginOptions = {
         oauth: { tokenSecret: TOKEN_SECRET },
-        rateLimits: { oauthIp: false },
+        // The per-user budget is off for the reason given in the direct-mode suite above.
+        rateLimits: { oauthIp: false, perUser: { rpm: 0 } },
     };
     const config = mergeConfig(testConfig(), {
         authOptions: { entityAccessControlStrategy: strategy },
@@ -2951,7 +3167,7 @@ describe('MCP built-in admin tools (entity access control strategy)', () => {
 
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         token = flow.access_token;

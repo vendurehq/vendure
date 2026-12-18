@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     Customer,
     EventBus,
@@ -6,12 +7,11 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { firstValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
 import { McpToolCallEvent } from '../src/events/mcp-tool-call.event';
 import { McpPlugin } from '../src/plugin';
@@ -25,7 +25,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'logging-secret-000000000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 describe('MCP tool-call logging', () => {
     const options: McpPluginOptions = { oauth: { tokenSecret: TOKEN_SECRET } };
@@ -61,7 +62,7 @@ describe('MCP tool-call logging', () => {
     async function adminAccessToken(): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         return flow.access_token;
@@ -148,7 +149,7 @@ describe('MCP tool-call logging', () => {
         expect(row.actor).not.toBeNull(); // stringified user id
         // An admin approval records the channel the approver was on, so its calls are logged
         // against that channel, here the default channel the flow was approved from.
-        expect(String(row.channelId)).toBe(String(adminCtx.channelId));
+        expect(String(row.channelId)).toBe(String(adminCtx.storeId));
     });
 
     it("hides an admin grant's activity from the log and stats of another channel", async () => {
@@ -168,43 +169,33 @@ describe('MCP tool-call logging', () => {
         `);
         const active = await adminClient.query(gql`
             query {
-                activeChannel {
-                    defaultLanguageCode
-                    defaultCurrencyCode
-                }
-            }
-        `);
-        const created = await adminClient.query(
-            gql`
-                mutation CreateLoggingChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        __typename
-                        ... on Channel {
-                            token
+                activeScope {
+                    store {
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
                         }
                     }
                 }
-            `,
-            {
-                input: {
-                    code: 'logging-second-channel',
-                    token: 'logging-second-channel-token',
-                    defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-                    defaultCurrencyCode: active.activeChannel.defaultCurrencyCode,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zones.items[0].id,
-                    defaultTaxZoneId: zones.items[0].id,
-                },
-            },
-        );
-        expect(created.createChannel.token).toBeDefined();
+            }
+        `);
+        const created = await createStore(adminClient, {
+            code: 'logging-second-channel',
+            token: 'logging-second-channel-token',
+            defaultLanguageCode: active.activeScope.store.defaultLanguageCode,
+            currencyCode: active.activeScope.store.defaultMarket.currencyCode,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: zones.items[0].id,
+            defaultTaxZoneId: zones.items[0].id,
+        });
+        expect(created.token).toBeDefined();
 
         const result = await fetch(`${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`, {
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
                 Authorization: `Bearer ${adminClient.getAuthToken()}`,
-                'vendure-token': created.createChannel.token,
+                'vendure-sales-channel-token': created.token,
             },
             body: JSON.stringify({
                 query: `query {
@@ -235,7 +226,7 @@ describe('MCP tool-call logging', () => {
 
 interface GraphQLResponse<T = any> {
     data?: T;
-    errors?: Array<{ message: string }>;
+    errors?: Array<{ message: string; extensions?: { code?: string } }>;
 }
 
 // A caller needs ReadMcpServer to reach mcpToolCallLogs at all, but with full capture on
@@ -254,7 +245,7 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
     const adminApiUrl = () => `${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
 
     let superAdminToken: string;
-    let defaultChannelGqlId: string;
+    let defaultStoreGqlId: string;
 
     beforeAll(async () => {
         McpPlugin.init(options);
@@ -262,14 +253,16 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
 
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultChannelGqlId = activeChannel.id;
+        defaultStoreGqlId = activeScope.store.id;
 
         await postMcp(baseUrl(), 'shop', callTool('shop_ping', { text: 'jane.doe@example.com' }, 1));
     }, TEST_SETUP_TIMEOUT_MS);
@@ -294,7 +287,7 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
 
     it('an admin with only ReadMcpServer sees metadata but gets null input/output/clientIp', async () => {
         const limitedToken = await provisionAdmin(
-            { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId },
+            { adminClient, adminApiUrl: adminApiUrl(), storeId: defaultStoreGqlId },
             'mcp-read-only-log',
             ['ReadMcpServer'],
         );
@@ -313,7 +306,7 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
 
     it('an admin without ReadCustomer cannot filter or sort the list by clientIp', async () => {
         const limitedToken = await provisionAdmin(
-            { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId },
+            { adminClient, adminApiUrl: adminApiUrl(), storeId: defaultStoreGqlId },
             'mcp-read-only-log-filter',
             ['ReadMcpServer'],
         );
@@ -325,7 +318,9 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
         expect(filtered.data?.mcpToolCallLogs ?? null).toBeNull();
 
         const nested = await adminGraphQL(limitedToken, MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY, {
-            options: { filter: { _or: [{ toolName: { eq: 'shop_ping' } }, { clientIp: { isNull: false } }] } },
+            options: {
+                filter: { _or: [{ toolName: { eq: 'shop_ping' } }, { clientIp: { isNull: false } }] },
+            },
         });
         expect(nested.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
 

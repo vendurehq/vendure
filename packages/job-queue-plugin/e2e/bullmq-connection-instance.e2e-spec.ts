@@ -1,3 +1,4 @@
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import { Injector } from '@vendure/core';
 import Redis from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -10,7 +11,7 @@ import { BullMQPluginOptions } from '../src/bullmq/types';
 
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
-const PREFIX = 'connection-instance-e2e';
+const PREFIX = withE2eSlot('connection-instance-e2e');
 const CONNECTION_NAME = 'connection-instance-e2e-connection';
 
 describe('BullMQJobQueuePlugin with a Redis instance as connection', () => {

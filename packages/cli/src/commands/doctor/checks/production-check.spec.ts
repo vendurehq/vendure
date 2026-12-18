@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { runProductionCheck } from './production-check';
+import { runProductionCheck } from './production-check.js';
 
 /**
  * Creates a minimal RuntimeVendureConfig-like object for testing.
@@ -9,7 +9,6 @@ import { runProductionCheck } from './production-check';
 function createTestConfig(overrides: Record<string, any> = {}): any {
     return {
         authOptions: {
-            disableAuth: false,
             superadminCredentials: {
                 identifier: 'custom-admin',
                 password: 'custom-password',
@@ -22,10 +21,6 @@ function createTestConfig(overrides: Record<string, any> = {}): any {
         },
         apiOptions: {
             introspection: false,
-            adminApiPlayground: false,
-            shopApiPlayground: false,
-            adminApiDebug: false,
-            shopApiDebug: false,
             cors: {
                 origin: 'https://example.com',
                 credentials: true,
@@ -60,17 +55,6 @@ describe('production-check', () => {
 
         expect(result.status).toBe('pass');
         expect(result.details).toContain('All production checks passed');
-    });
-
-    it('detects disableAuth enabled', async () => {
-        const config = createTestConfig({
-            authOptions: { disableAuth: true },
-        });
-
-        const result = await runProductionCheck(config);
-
-        expect(result.status).toBe('fail');
-        expect(result.details?.some(d => d.includes('disableAuth'))).toBe(true);
     });
 
     it('detects default superadmin identifier', async () => {
@@ -142,17 +126,6 @@ describe('production-check', () => {
 
         expect(result.status).toBe('warn');
         expect(result.details?.some(d => d.includes('introspection'))).toBe(true);
-    });
-
-    it('detects playground enabled', async () => {
-        const config = createTestConfig({
-            apiOptions: { adminApiPlayground: true },
-        });
-
-        const result = await runProductionCheck(config);
-
-        expect(result.status).toBe('warn');
-        expect(result.details?.some(d => d.includes('playground'))).toBe(true);
     });
 
     it('detects broad CORS with credentials', async () => {
@@ -260,7 +233,7 @@ describe('production-check', () => {
 
     it('fail status overrides warn status', async () => {
         const config = createTestConfig({
-            authOptions: { disableAuth: true }, // fail
+            dbConnectionOptions: { synchronize: true }, // fail
             apiOptions: { introspection: true }, // warn
         });
 

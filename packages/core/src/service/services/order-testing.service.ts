@@ -11,19 +11,22 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Instrument } from '../../common/instrument-decorator';
-import { grossPriceOf, netPriceOf } from '../../common/tax-utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
-import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
-import { OrderCalculator } from '../helpers/order-calculator/order-calculator';
+import { OrderPricingRunner } from '../helpers/order-pricing/order-pricing-runner';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
-import { ShippingCalculator } from '../helpers/shipping-calculator/shipping-calculator';
+import {
+    ShippingCalculator,
+    toShippingMethodQuote,
+    toShippingOptionQuote,
+} from '../helpers/shipping-calculator/shipping-calculator';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { setOrderLinePrices } from '../helpers/utils/set-order-line-price';
 
 /**
  * @description
@@ -37,7 +40,7 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 export class OrderTestingService {
     constructor(
         private connection: TransactionalConnection,
-        private orderCalculator: OrderCalculator,
+        private orderPricingRunner: OrderPricingRunner,
         private shippingCalculator: ShippingCalculator,
         private configArgService: ConfigArgService,
         private configService: ConfigService,
@@ -55,24 +58,27 @@ export class OrderTestingService {
         input: TestShippingMethodInput,
     ): Promise<TestShippingMethodResult> {
         const shippingMethod = new ShippingMethod({
-            checker: this.configArgService.parseInputForExecution('ShippingEligibilityChecker', input.checker),
+            checker: this.configArgService.parseInputForExecution(
+                'ShippingEligibilityChecker',
+                input.checker,
+            ),
             calculator: this.configArgService.parseInputForExecution('ShippingCalculator', input.calculator),
         });
         const mockOrder = await this.buildMockOrder(ctx, input.shippingAddress, input.lines);
         const eligible = await shippingMethod.test(ctx, mockOrder);
-        const result = eligible ? await shippingMethod.apply(ctx, mockOrder) : undefined;
-        let quote: TestShippingMethodQuote | undefined;
-        if (result) {
-            const { price, priceIncludesTax, taxRate, metadata } = result;
-            quote = {
-                price: priceIncludesTax ? netPriceOf(price, taxRate) : price,
-                priceWithTax: priceIncludesTax ? price : grossPriceOf(price, taxRate),
-                metadata,
-            };
-        }
+        const options = eligible
+            ? (await shippingMethod.applyQuotes(ctx, mockOrder)).map(toShippingOptionQuote)
+            : [];
+        const cheapest = options[0];
+        const quote: TestShippingMethodQuote | undefined = cheapest && {
+            price: cheapest.price,
+            priceWithTax: cheapest.priceWithTax,
+            metadata: cheapest.metadata,
+        };
         return {
             eligible,
             quote,
+            options,
         };
     }
 
@@ -92,18 +98,7 @@ export class OrderTestingService {
                 this.translator.translate(result.method, ctx);
                 return result;
             })
-            .map(result => {
-                const { price, taxRate, priceIncludesTax, metadata } = result.result;
-                return {
-                    id: result.method.id,
-                    price: priceIncludesTax ? netPriceOf(price, taxRate) : price,
-                    priceWithTax: priceIncludesTax ? price : grossPriceOf(price, taxRate),
-                    name: result.method.name,
-                    code: result.method.code,
-                    description: result.method.description,
-                    metadata: result.result.metadata,
-                };
-            });
+            .map(toShippingMethodQuote);
     }
 
     private async buildMockOrder(
@@ -118,6 +113,7 @@ export class OrderTestingService {
             modifications: [],
         });
         mockOrder.shippingAddress = shippingAddress;
+        const entries: Array<{ line: OrderLine; variant: ProductVariant }> = [];
         for (const line of lines) {
             const productVariant = await this.connection.getEntityOrThrow(
                 ctx,
@@ -135,27 +131,20 @@ export class OrderTestingService {
                 taxCategoryId: productVariant.taxCategoryId,
             });
             mockOrder.lines.push(orderLine);
-
-            const { price, priceIncludesTax } = await orderItemPriceCalculationStrategy.calculateUnitPrice(
-                ctx,
-                productVariant,
-                orderLine.customFields || {},
-                mockOrder,
-                orderLine.quantity,
-            );
-            const taxRate = productVariant.taxRateApplied;
-            orderLine.listPrice = price;
-            orderLine.listPriceIncludesTax = priceIncludesTax;
+            entries.push({ line: orderLine, variant: productVariant });
         }
-        mockOrder.shippingLines = [
-            new ShippingLine({
-                listPrice: 0,
-                listPriceIncludesTax: ctx.channel.pricesIncludeTax,
-                taxLines: [],
-                adjustments: [],
-            }),
-        ];
-        await this.orderCalculator.applyPriceAdjustments(ctx, mockOrder, []);
+        await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, mockOrder, entries);
+        // No ShippingLine: the ShippingMethods under test price the Order's lines
+        mockOrder.shippingLines = [];
+        // The lines were priced above. The mock Order has no IDs: its parts are matched by position.
+        await this.orderPricingRunner.priceAndStore(ctx, mockOrder, {
+            changedLineIds: [],
+            priceLines: false,
+            // A preview of the cart's shipping prices
+            reason: 'cart',
+            options: {},
+            promotions: [],
+        });
         return mockOrder;
     }
 }

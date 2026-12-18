@@ -19,16 +19,20 @@ import { DateUtils } from 'typeorm/util/DateUtils';
 import {
     CustomFieldConfig,
     CustomFields,
+    getStoreScopedCustomFields,
     isLocalizedCustomFieldType,
+    isStoreScopedCustomField,
 } from '../config/custom-field/custom-field-types';
 import { Logger } from '../config/logger/vendure-logger';
 import { VendureConfig } from '../config/vendure-config';
 import { getDatabaseType, VendureDatabaseType } from '../connection/database-type';
+import { getTimestampColumnType } from '../connection/timezone-utils';
 
-import { EntityId } from './entity-id.decorator';
-import { EncryptedFieldTransformer } from './value-transformers';
-
+import { getChannelAssignmentEntities } from './channel-assignment/channel-assignment';
 import { coreEntitiesMap } from './entities';
+import { EntityId } from './entity-id.decorator';
+import { getScopeKeyColumns } from './owner/owner-registry';
+import { EncryptedFieldTransformer } from './value-transformers';
 
 /**
  * The maximum length of the "length" argument of a MySQL varchar column.
@@ -70,11 +74,17 @@ export function getEntityNamesWithCustomFields(entities: Array<Type<any>>): stri
     // otherwise seed phantom `config.customFields` keys.
     const registeredEntityNames = new Set(entities.map(entity => entity.name));
     const translationEntityNames = getTranslationEntityNames();
+    const channelAssignmentEntityNames = new Set(
+        Array.from(getChannelAssignmentEntities().keys()).map(e => e.name),
+    );
     const names = getMetadataArgsStorage()
         .embeddeds.filter(embedded => embedded.propertyName === 'customFields')
         .map(embedded => (typeof embedded.target === 'string' ? embedded.target : embedded.target.name))
         .filter(name => registeredEntityNames.has(name))
-        .filter(name => !translationEntityNames.has(name));
+        .filter(name => !translationEntityNames.has(name))
+        // Channel assignment entities carry a `customFields` embedded for Store-scoped fields of
+        // their owning entity; they are never a `config.customFields` key themselves.
+        .filter(name => !channelAssignmentEntityNames.has(name));
     return Array.from(new Set(names));
 }
 
@@ -128,10 +138,15 @@ export function registerCustomFieldsForEntity(
     // eslint-disable-next-line @typescript-eslint/prefer-function-type
     ctor: { new (): any },
     translation = false,
+    storeScoped = false,
 ) {
-    const customFields = config.customFields && config.customFields[entityName];
+    // Store-scoped fields are registered on the entity's channel assignment entity instead
+    // (see registerStoreScopedCustomFields), so each call only handles one of the two sets.
+    const customFields = (config.customFields?.[entityName] ?? []).filter(
+        f => isStoreScopedCustomField(f) === storeScoped,
+    );
     const dbEngine = getDatabaseType(config.dbConnectionOptions);
-    if (customFields) {
+    if (customFields.length) {
         for (const customField of customFields) {
             const { name, list, defaultValue, nullable } = customField;
             const indexed = customField.index === true;
@@ -206,11 +221,14 @@ export function registerCustomFieldsForEntity(
                             onDelete,
                             onUpdate,
                             eager,
+                            nullable: nullable !== false,
                         })(instance, name);
                         JoinColumn()(instance, name);
                         // Expose the foreign key as an id property (e.g. "ownerId"), which maps
                         // to the same database column as the relation's join column.
-                        EntityId({ nullable: true })(instance, `${name}Id`);
+                        // The id column decides whether the shared column is nullable, so it must
+                        // agree with the relation.
+                        EntityId({ nullable: nullable !== false })(instance, `${name}Id`);
                         if (indexed) {
                             // TypeORM matches an index to a relation by its bare property name, which
                             // never matches a relation inside the customFields embedded.
@@ -220,10 +238,12 @@ export function registerCustomFieldsForEntity(
                 } else {
                     const options: ColumnOptions = {
                         type: getColumnType(dbEngine, customField.type, list ?? false),
-                        default: getDefault(customField, dbEngine),
+                        default: getDefault(customField, dbEngine, getTimestampColumnType(config)),
                         name,
                         nullable: nullable === false ? false : true,
-                        unique: customField.unique ?? false,
+                        // A Store-scoped field is unique within each Store, by an index which also
+                        // covers the Store (see registerStoreScopedCustomFields)
+                        unique: !storeScoped && (customField.unique ?? false),
                     };
                     if ((customField.type === 'string' || customField.type === 'localeString') && !list) {
                         const length = customField.length || 255;
@@ -281,7 +301,11 @@ export function registerCustomFieldsForEntity(
                         );
                     }
                     Column(options)(instance, name);
-                    if ((dbEngine === 'mysql' || dbEngine === 'mariadb') && customField.unique === true) {
+                    if (
+                        (dbEngine === 'mysql' || dbEngine === 'mariadb') &&
+                        customField.unique === true &&
+                        !storeScoped
+                    ) {
                         // The MySQL driver seems to work differently and will only apply a unique
                         // constraint if an index is defined on the column. For postgres/sqlite it is
                         // sufficient to add the `unique: true` property to the column options.
@@ -348,20 +372,37 @@ function registerIndex(instance: object, propertyName: string, unique = false): 
     }
 }
 
-function formatDefaultDatetime(dbEngine: VendureDatabaseType, datetime: any): Date | string {
+function formatDefaultDatetime(
+    dbEngine: VendureDatabaseType,
+    datetime: any,
+    timestampColumnType: 'timestamptz' | 'timestamp',
+): Date | string {
     if (!datetime) {
         return datetime;
     }
     switch (dbEngine) {
+        case 'postgres':
+        case 'aurora-postgres':
+            return formatPostgresDefaultTimestamp(new Date(datetime), timestampColumnType);
         case 'sqlite':
         case 'sqljs':
-            return DateUtils.mixedDateToUtcDatetimeString(datetime);
         case 'mysql':
-        case 'postgres':
         default:
             return DateUtils.mixedDateToUtcDatetimeString(datetime);
-        // return DateUtils.mixedDateToDate(datetime, true, true);
     }
+}
+
+/**
+ * Formats the instant as Postgres displays a column default (DateStyle ISO), because TypeORM
+ * compares defaults as text: `2026-07-15 12:00:00+00`, with fractional seconds only when non-zero.
+ * The `+00` makes a `timestamptz` default independent of the session timezone of the schema change.
+ * It also matches Postgres' display when that session is in UTC, so that schema comparison sees no
+ * change. A `timestamp` default holds UTC wall-clock time and gets no zone.
+ */
+function formatPostgresDefaultTimestamp(date: Date, timestampColumnType: 'timestamptz' | 'timestamp') {
+    const [day, time] = date.toISOString().slice(0, -1).split('T');
+    const trimmed = time.replace(/\.?0+$/, '');
+    return `${day} ${trimmed}${timestampColumnType === 'timestamptz' ? '+00' : ''}`;
 }
 
 function getColumnType(
@@ -403,7 +444,9 @@ function getColumnType(
         case 'datetime':
             switch (dbEngine) {
                 case 'postgres':
-                    return 'timestamp';
+                    // `Date` maps to `timestamp`. setTimestampColumnTypes() turns it into
+                    // `timestamptz` according to EntityOptions.timestampColumnType.
+                    return Date as any;
                 case 'mysql':
                 case 'sqlite':
                 case 'sqljs':
@@ -428,10 +471,22 @@ function getColumnType(
     return 'varchar';
 }
 
-function getDefault(customField: CustomFieldConfig, dbEngine: VendureDatabaseType) {
+/**
+ * Returns false when the database stores no column default for the `defaultValue` of the custom field.
+ * MySQL does not support defaults on TEXT fields, which is what a list field uses ("simple-json").
+ */
+export function isColumnDefaultSupported(customField: CustomFieldConfig, dbEngine: VendureDatabaseType) {
+    return !(customField.list && customField.defaultValue && dbEngine === 'mysql');
+}
+
+function getDefault(
+    customField: CustomFieldConfig,
+    dbEngine: VendureDatabaseType,
+    timestampColumnType: 'timestamptz' | 'timestamp',
+) {
     const { name, type, list, defaultValue, nullable } = customField;
     if (list && defaultValue) {
-        if (dbEngine === 'mysql') {
+        if (!isColumnDefaultSupported(customField, dbEngine)) {
             // MySQL does not support defaults on TEXT fields, which is what "simple-json" uses
             // internally. See https://stackoverflow.com/q/3466872/772859
             Logger.warn(
@@ -441,7 +496,9 @@ function getDefault(customField: CustomFieldConfig, dbEngine: VendureDatabaseTyp
         }
         return JSON.stringify(defaultValue);
     }
-    return type === 'datetime' ? formatDefaultDatetime(dbEngine, defaultValue) : defaultValue;
+    return type === 'datetime'
+        ? formatDefaultDatetime(dbEngine, defaultValue, timestampColumnType)
+        : defaultValue;
 }
 
 function assertLocaleFieldsNotSpecified(config: VendureConfig, entityName: keyof CustomFields) {
@@ -454,6 +511,132 @@ function assertLocaleFieldsNotSpecified(config: VendureConfig, entityName: keyof
                         `This entity does not support localization.`,
                 );
             }
+        }
+    }
+}
+
+/**
+ * Registers the Store-scoped custom fields of an entity on its channel assignment entity
+ * (e.g. `ProductStore` for `Product`), in a `customFields` embedded which is only added when
+ * the entity has Store-scoped fields, so entities without any keep their schema unchanged.
+ */
+function registerStoreScopedCustomFields(config: VendureConfig, entityName: string) {
+    const storeScoped = getStoreScopedCustomFields(config.customFields, entityName);
+    if (!storeScoped.length) {
+        return;
+    }
+    const [assignmentEntity, assignmentOptions] =
+        Array.from(getChannelAssignmentEntities().entries()).find(
+            ([, options]) => options.entity().name === entityName,
+        ) ?? [];
+    if (!assignmentEntity || !assignmentOptions) {
+        // Reported by validateCustomFieldsConfig()
+        return;
+    }
+    const metadataArgsStorage = getMetadataArgsStorage();
+    let embedded = metadataArgsStorage.embeddeds.find(
+        e => e.target === assignmentEntity && e.propertyName === 'customFields',
+    );
+    if (!embedded) {
+        // Registration can run more than once in the same process (tests), so the embedded is
+        // only added once.
+        const className = `Custom${assignmentEntity.name}Fields`;
+        const embeddedClass = { [className]: class {} }[className];
+        Column(() => embeddedClass)(assignmentEntity.prototype, 'customFields');
+        embedded = metadataArgsStorage.embeddeds.find(
+            e => e.target === assignmentEntity && e.propertyName === 'customFields',
+        );
+    }
+    const customFieldsClass = embedded?.type();
+    if (customFieldsClass && typeof customFieldsClass !== 'string') {
+        registerCustomFieldsForEntity(config, entityName, customFieldsClass as any, false, true);
+    }
+    // A `unique` Store-scoped field is unique within each Store: the same value can be used in another one, so the unique index covers
+    // the Store as well as the value. A table which also holds rows that are not
+    // assignments, such as the Listings of Sellers, keys the index by the scope key of the columns
+    // that tell them apart (`sellerScopeKey`), so a value of a Seller's row does not collide with
+    // the shop's row in the same Store.
+    const rowFilterScopeKeys = getScopeKeyColumns()
+        .filter(
+            c =>
+                c.target === assignmentEntity &&
+                c.sourceProperties.some(p => Object.keys(assignmentOptions.rowFilter ?? {}).includes(p)),
+        )
+        .map(c => c.propertyName);
+    for (const field of storeScoped) {
+        if (field.unique !== true || field.type === 'relation') {
+            continue;
+        }
+        const columns = ['storeId', ...rowFilterScopeKeys, `customFields.${field.name}`];
+        const alreadyRegistered = metadataArgsStorage.indices.some(
+            index =>
+                index.target === assignmentEntity &&
+                Array.isArray(index.columns) &&
+                index.columns.join() === columns.join(),
+        );
+        if (!alreadyRegistered) {
+            Index(columns, { unique: true })(assignmentEntity);
+        }
+    }
+}
+
+/**
+ * The values of Store-scoped custom fields are stored on the channel assignment row, not on the
+ * entity. The TransactionalConnection sets them on `entity.customFields` when the entity is loaded
+ * with a RequestContext (see `ChannelAssignmentService.applyChannelCustomFields()`). Otherwise,
+ * reading `entity.customFields.<name>` would silently give `undefined`, so it throws an error which
+ * says how to read the value instead.
+ *
+ * The getter is on the prototype of the entity's custom fields class, so it does not affect
+ * spreading, `Object.keys()` or JSON serialization of the object, and writing the property still
+ * stores the value on the object.
+ */
+function guardStoreScopedCustomFields(
+    config: VendureConfig,
+    entityName: string,
+    customFieldsClass: Type<any>,
+) {
+    const storeScoped = getStoreScopedCustomFields(config.customFields, entityName);
+    if (storeScoped.length && !Object.getOwnPropertyDescriptor(customFieldsClass.prototype, 'toJSON')) {
+        // Serializers which read the getters of a class instance, such as the job queue's
+        // (Job.ensureDataIsSerializable()), use toJSON() instead: the own values only
+        Object.defineProperty(customFieldsClass.prototype, 'toJSON', {
+            configurable: true,
+            enumerable: false,
+            value(this: object) {
+                return { ...this };
+            },
+        });
+    }
+    for (const field of storeScoped) {
+        const names =
+            field.type === 'relation' && !field.list ? [field.name, `${field.name}Id`] : [field.name];
+        for (const name of names) {
+            if (Object.getOwnPropertyDescriptor(customFieldsClass.prototype, name)) {
+                // Registration can run more than once in the same process (tests)
+                continue;
+            }
+            Object.defineProperty(customFieldsClass.prototype, name, {
+                configurable: true,
+                enumerable: false,
+                get() {
+                    const variable = `${entityName.charAt(0).toLowerCase()}${entityName.slice(1)}`;
+                    throw new Error(
+                        `"${name}" is a Store-scoped custom field of ${entityName}, whose value is only set on ` +
+                            'entities loaded with a RequestContext, e.g. with ' +
+                            'TransactionalConnection.getRepository(ctx, ...) or an entity service. Load the ' +
+                            `entity that way, or read the value with ${variable}.getChannelCustomFields(ctx).`,
+                    );
+                },
+                set(value: unknown) {
+                    Object.defineProperty(this, name, {
+                        value,
+                        writable: true,
+                        enumerable: true,
+                        configurable: true,
+                    });
+                },
+            });
         }
     }
 }
@@ -500,6 +683,10 @@ export function registerCustomEntityFields(config: VendureConfig) {
                 }
             } else {
                 assertLocaleFieldsNotSpecified(config, entityName);
+            }
+            registerStoreScopedCustomFields(config, entityName);
+            if (customFieldsClass && typeof customFieldsClass !== 'string') {
+                guardStoreScopedCustomFields(config, entityName, customFieldsClass as Type<any>);
             }
         }
     }

@@ -2,48 +2,51 @@
 title: "MysqlSearchStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/mysql-search-strategy.ts" sourceLine="29" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/mysql-search-strategy.ts" sourceLine="12" packageName="@vendure/core" />
 
 A weighted fulltext search for MySQL / MariaDB.
 
+InnoDB FULLTEXT indexes can't be scoped by Store: a match is found among the rows of all Stores
+before the Store's rows are selected. With many Stores which share no Products, use Postgres or
+an external search engine.
+
 ```ts title="Signature"
-class MysqlSearchStrategy implements SearchStrategy {
-    init(injector: Injector) => ;
-    getFacetValueIds(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<Map<ID, number>>;
-    getCollectionIds(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<Map<ID, number>>;
-    getSearchResults(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<SearchResult[]>;
-    getTotalCount(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<number>;
+class MysqlSearchStrategy extends SqlSearchStrategy {
+    protected readonly dialect: SearchSqlDialect = {
+        term: (term, col, param) => {
+            const safeTerm = term
+                .replace(/"/g, '')
+                .replace(/@/g, ' ')
+                .trim()
+                .replace(/[+\-*~<>]/g, ' ')
+                .trim();
+            const likeTerm = param(`%${safeTerm}%`);
+            const match = (name: string) =>
+                `MATCH (${col(name)}) AGAINST (${param(`${safeTerm}*`)} IN BOOLEAN MODE)`;
+            return {
+                condition: `(${col('sku')} LIKE ${likeTerm} OR ${match('productName')} OR ${match('productVariantName')} OR ${match('description')})`,
+                score:
+                    `(IF(${col('sku')} LIKE ${likeTerm}, 10, 0) + ${match('productName')} * 2 + ` +
+                    `${match('productVariantName')} * 1.5 + ${match('description')} * 1)`,
+            };
+        },
+        // JSON_ARRAYAGG has no DISTINCT in MySQL, and has no length limit, unlike GROUP_CONCAT
+        idArray: expression => `JSON_ARRAYAGG(${expression})`,
+        boolOr: expression => `MAX(${expression})`,
+        jsonPairs: (id, count) => `JSON_ARRAYAGG(JSON_ARRAY(${id}, ${count}))`,
+        nameOrder: expression => expression,
+    };
 }
 ```
-* Implements: [`SearchStrategy`](/reference/typescript-api/default-search-plugin/search-strategy#searchstrategy)
+* Extends: [`SqlSearchStrategy`](/reference/typescript-api/default-search-plugin/sql-search-strategy#sqlsearchstrategy)
 
 
 
 <div className="members-wrapper">
 
-### init
+### dialect
 
-<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
-
-
-### getFacetValueIds
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<Map<<a href='/reference/typescript-api/common/id#id'>ID</a>, number>>`}   />
-
-
-### getCollectionIds
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<Map<<a href='/reference/typescript-api/common/id#id'>ID</a>, number>>`}   />
-
-
-### getSearchResults
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<SearchResult[]>`}   />
-
-
-### getTotalCount
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<number>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/search-sql-dialect#searchsqldialect'>SearchSqlDialect</a>`}   />
 
 
 

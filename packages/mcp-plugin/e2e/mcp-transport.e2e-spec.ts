@@ -1,14 +1,22 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { AnonymousSession, mergeConfig, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, TestServer } from '@vendure/testing';
+import { createStore, createTestEnvironment, TestServer } from '@vendure/testing';
 import { gql } from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpPlugin } from '../src/plugin';
 import { McpPluginOptions } from '../src/types';
 
 import { McpTestToolsPlugin } from './fixtures/mcp-test-tools';
-import { callTool, expectRateLimitRefusal, initializeParams, postMcp, rpc } from './utils/mcp-http-client';
+import {
+    callTool,
+    consentDigestOf,
+    expectRateLimitRefusal,
+    initializeParams,
+    postMcp,
+    rpc,
+    withConsent,
+} from './utils/mcp-http-client';
 import {
     PLACEHOLDER_CODE_CHALLENGE,
     registerClient,
@@ -18,10 +26,11 @@ import {
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'mcp-transport-secret-0000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
-const CHANNEL_TOKEN_HEADER = 'vendure-token';
+const SALES_CHANNEL_TOKEN_HEADER = 'vendure-sales-channel-token';
 
 /** Anonymous session rows are the thing an unmetered public endpoint accumulates, so tests count them. */
 const countAnonymousSessions = (server: TestServer) =>
@@ -56,7 +65,7 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         adminToken = (
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken: adminClient.getAuthToken(),
             })
         ).access_token;
@@ -73,38 +82,27 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         `);
         const active = await adminClient.query(gql`
             query {
-                activeChannel {
-                    defaultLanguageCode
-                    defaultCurrencyCode
+                activeScope {
+                    store {
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
+                        }
+                    }
                 }
             }
         `);
         const zoneId = zones.items[0].id;
-        const created = await adminClient.query(
-            gql`
-                mutation Create($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        __typename
-                        ... on Channel {
-                            id
-                            token
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'second-channel',
-                    token: 'second-channel-token',
-                    defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-                    defaultCurrencyCode: active.activeChannel.defaultCurrencyCode,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zoneId,
-                    defaultTaxZoneId: zoneId,
-                },
-            },
-        );
-        secondChannelToken = created.createChannel.token;
+        const created = await createStore(adminClient, {
+            code: 'second-channel',
+            token: 'second-channel-token',
+            defaultLanguageCode: active.activeScope.store.defaultLanguageCode,
+            currencyCode: active.activeScope.store.defaultMarket.currencyCode,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: zoneId,
+            defaultTaxZoneId: zoneId,
+        });
+        secondChannelToken = created.token;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -149,7 +147,7 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         const defaultChannelId = defaultCall.body.result.structuredContent.channelId;
 
         const scoped = await postMcp(baseUrl(), 'shop', callTool('shop_ping', {}, 2), {
-            headers: { [CHANNEL_TOKEN_HEADER]: secondChannelToken as string },
+            headers: { [SALES_CHANNEL_TOKEN_HEADER]: secondChannelToken as string },
         });
         const scopedChannelId = scoped.body.result.structuredContent.channelId;
         expect(scopedChannelId).toBeTruthy();
@@ -166,18 +164,18 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         expect(german.body.result.structuredContent.languageCode).toBe('de');
     });
 
-    it('gates a destructive tool behind confirmation, then runs it with confirm:true', async () => {
+    it('gates a destructive tool behind consent, then runs it with the digest', async () => {
         const preview = await postMcp(baseUrl(), 'shop', callTool('shop_delete', { id: 'abc' }, 1));
         expect(preview.body.result.isError).toBeUndefined();
         expect(preview.body.result.structuredContent).toMatchObject({
-            status: 'confirmation_required',
-            confirmed: false,
+            status: 'incomplete',
+            needs: [{ kind: 'consent', consent: 'confirm' }],
         });
 
         const confirmed = await postMcp(
             baseUrl(),
             'shop',
-            callTool('shop_delete', { id: 'abc', confirm: true }, 2),
+            withConsent(callTool('shop_delete', { id: 'abc' }, 2), consentDigestOf(preview) ?? ''),
         );
         // This mutation does not use the active order, so it creates no anonymous session.
         expect(confirmed.body.result.structuredContent).toEqual({ deleted: 'abc' });
@@ -474,7 +472,7 @@ describe('MCP transport shopAccess: disabled', () => {
         const adminMeta = await fetch(`${baseUrl()}/.well-known/oauth-protected-resource/mcp/admin`);
         expect(adminMeta.status).toBe(200);
         const adminMetaBody = (await adminMeta.json()) as { resource: string };
-        expect(adminMetaBody.resource).toBe(`${ISSUER}/mcp/admin`);
+        expect(adminMetaBody.resource).toBe(`${getIssuer()}/mcp/admin`);
     });
 
     // resolveResource no longer recognises the shop resource at all when shopAccess is disabled,
@@ -497,7 +495,7 @@ describe('MCP transport shopAccess: disabled', () => {
         authorizeUrl.searchParams.set('redirect_uri', redirectUri);
         authorizeUrl.searchParams.set('code_challenge', PLACEHOLDER_CODE_CHALLENGE);
         authorizeUrl.searchParams.set('code_challenge_method', 'S256');
-        authorizeUrl.searchParams.set('resource', `${ISSUER}/mcp/shop`);
+        authorizeUrl.searchParams.set('resource', `${getIssuer()}/mcp/shop`);
 
         const res = await fetch(authorizeUrl, { redirect: 'manual' });
         expect(res.status).toBe(302);
@@ -559,13 +557,13 @@ describe('MCP transport shopAccess: authenticated', () => {
         expect(res.status).toBe(401);
         const challenge = res.headers.get('www-authenticate') ?? '';
         expect(challenge).toMatch(/^Bearer .*resource_metadata=/);
-        expect(challenge).toContain(`${ISSUER}/.well-known/oauth-protected-resource/mcp/shop`);
+        expect(challenge).toContain(`${getIssuer()}/.well-known/oauth-protected-resource/mcp/shop`);
     });
 
     it('a full customer OAuth flow succeeds and a subsequent tools/call with the access token succeeds', async () => {
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
         });
         expect(flow.access_token).toBeTruthy();

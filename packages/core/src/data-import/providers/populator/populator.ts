@@ -12,7 +12,8 @@ import {
 } from '../../../config';
 import { manualFulfillmentHandler } from '../../../config/fulfillment/manual-fulfillment-handler';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel, Collection, FacetValue, TaxCategory, User } from '../../../entity';
+import { Collection, FacetValue } from '../../../entity';
+import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 import {
     CollectionService,
     FacetValueService,
@@ -21,12 +22,15 @@ import {
     RoleService,
     ShippingMethodService,
 } from '../../../service';
-import { ChannelService } from '../../../service/services/channel.service';
+import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { CountryService } from '../../../service/services/country.service';
+import { MarketService } from '../../../service/services/market.service';
 import { SearchService } from '../../../service/services/search.service';
+import { StoreService } from '../../../service/services/store.service';
 import { TaxCategoryService } from '../../../service/services/tax-category.service';
 import { TaxRateService } from '../../../service/services/tax-rate.service';
 import { ZoneService } from '../../../service/services/zone.service';
+import { findSuperAdminUser } from '../../presets/preset-context';
 import {
     CollectionFilterDefinition,
     CountryDefinition,
@@ -49,7 +53,7 @@ export class Populator {
     constructor(
         private countryService: CountryService,
         private zoneService: ZoneService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private taxRateService: TaxRateService,
         private taxCategoryService: TaxCategoryService,
         private shippingMethodService: ShippingMethodService,
@@ -62,16 +66,19 @@ export class Populator {
         private configService: ConfigService,
         private connection: TransactionalConnection,
         private requestContextService: RequestContextService,
+        private channelAssignmentService: ChannelAssignmentService,
+        private marketService: MarketService,
     ) {}
 
     /**
      * @description
      * Should be run *before* populating the products, so that there are TaxRates by which
-     * product prices can be set. If the `channel` argument is set, then any {@link ChannelAware}
-     * entities will be assigned to that Channel.
+     * product prices can be set. If the `store` argument is set, the data is populated in that
+     * Store. Without it, the data is populated in a global context, which has the only Store of an
+     * installation with one.
      */
-    async populateInitialData(data: InitialData, channel?: Channel) {
-        const ctx = await this.createRequestContext(data, channel);
+    async populateInitialData(data: InitialData, store?: Store) {
+        const ctx = await this.createRequestContext(data, store);
         let zoneMap: ZoneMap;
         try {
             zoneMap = await this.populateCountries(ctx, data.countries);
@@ -99,9 +106,9 @@ export class Populator {
             Logger.error(e, 'populator', e.stack);
         }
         try {
-            await this.setChannelDefaults(zoneMap, data, ctx.channel);
+            await this.setMarketDefaults(zoneMap, data, ctx);
         } catch (e: any) {
-            Logger.error('Could not set channel defaults');
+            Logger.error('Could not set the Market defaults');
             Logger.error(e, 'populator', e.stack);
         }
         try {
@@ -115,12 +122,15 @@ export class Populator {
     /**
      * @description
      * Should be run *after* the products have been populated, otherwise the expected FacetValues will not
-     * yet exist.
+     * yet exist. Without a `store`, the Collections are created in a global context, so they are
+     * global, and a Store whose `globalCatalog` is `ALL` lists them without a `CollectionStore`
+     * row. With a `store`, they are owned by the Store.
      */
-    async populateCollections(data: InitialData, channel?: Channel) {
-        const ctx = await this.createRequestContext(data, channel);
+    async populateCollections(data: InitialData, store?: Store) {
+        const ctx = await this.createRequestContext(data, store);
 
         const allFacetValues = await this.facetValueService.findAll(ctx, ctx.languageCode);
+        const globalCatalog = await this.getGlobalCatalogOfGlobalContext(ctx);
         const collectionMap = new Map<string, Collection>();
         for (const collectionDef of data.collections) {
             const parent = collectionDef.parentName && collectionMap.get(collectionDef.parentName);
@@ -150,12 +160,40 @@ export class Populator {
                 filters,
                 inheritFilters: collectionDef.inheritFilters ?? true,
             });
+            if (globalCatalog && collection.ownerStoreId == null) {
+                // A Store whose globalCatalog is ALL lists a global Collection without a row, so the
+                // row which create() may have written is removed. A Store whose globalCatalog is
+                // SELECTED lists it only with a row, which is written here if it is missing.
+                if (globalCatalog === StoreGlobalCatalog.ALL) {
+                    await this.channelAssignmentService.deleteRows(ctx, Collection, collection.id, [
+                        ctx.storeId,
+                    ]);
+                } else {
+                    await this.channelAssignmentService.insertRows(ctx, Collection, collection.id, [
+                        ctx.storeId,
+                    ]);
+                }
+            }
             collectionMap.set(collectionDef.name, collection);
         }
         // Wait for the created collection operations to complete before running
         // the reindex of the search index.
         await new Promise(resolve => setTimeout(resolve, 50));
         await this.searchService.reindex(ctx);
+    }
+
+    /** The `globalCatalog` of the Store of a global context, and undefined in any other context. */
+    private async getGlobalCatalogOfGlobalContext(
+        ctx: RequestContext,
+    ): Promise<StoreGlobalCatalog | undefined> {
+        if (!ctx.isGlobal || !ctx.store) {
+            return undefined;
+        }
+        const store = await this.connection.getRepository(ctx, Store).findOne({
+            where: { id: ctx.store.id },
+            select: { id: true, globalCatalog: true },
+        });
+        return store?.globalCatalog;
     }
 
     private processFilterDefinition(
@@ -200,23 +238,21 @@ export class Populator {
         }
     }
 
-    private async createRequestContext(data: InitialData, channel?: Channel) {
-        const { superadminCredentials } = this.configService.authOptions;
-        const superAdminUser = await this.connection.rawConnection.getRepository(User).findOne({
-            where: {
-                identifier: superadminCredentials.identifier,
-            },
-        });
+    private async createRequestContext(data: InitialData, store?: Store) {
+        const superAdminUser = await findSuperAdminUser(this.connection, this.configService);
         const ctx = await this.requestContextService.create({
             user: superAdminUser ?? undefined,
             apiType: 'admin',
             languageCode: data.defaultLanguage,
-            channelOrToken: channel ?? (await this.channelService.getDefaultChannel()),
+            store,
         });
         return ctx;
     }
 
-    private async setChannelDefaults(zoneMap: ZoneMap, data: InitialData, channel: Channel) {
+    /**
+     * Sets the default tax and shipping Zone of every Market of the context's Store.
+     */
+    private async setMarketDefaults(zoneMap: ZoneMap, data: InitialData, ctx: RequestContext) {
         const defaultZone = zoneMap.get(data.defaultZone);
         if (!defaultZone) {
             throw new Error(
@@ -224,11 +260,13 @@ export class Populator {
             );
         }
         const defaultZoneId = defaultZone.entity.id;
-        await this.channelService.update(RequestContext.empty(), {
-            id: channel.id,
-            defaultTaxZoneId: defaultZoneId,
-            defaultShippingZoneId: defaultZoneId,
-        });
+        for (const market of ctx.store ? await this.storeService.getStoreMarkets(ctx, ctx.store.id) : []) {
+            await this.marketService.update(ctx, {
+                id: market.id,
+                defaultTaxZoneId: defaultZoneId,
+                defaultShippingZoneId: defaultZoneId,
+            });
+        }
     }
 
     private async populateCountries(ctx: RequestContext, countries: CountryDefinition[]): Promise<ZoneMap> {

@@ -1,6 +1,6 @@
 {
     "name": "@vendure/common",
-    "version": "3.8.1",
+    "version": "3.8.3",
     "main": "index.js",
     "license": "GPL-3.0-or-later",
     "repository": {
@@ -11,10 +11,8 @@
     "scripts": {
         "watch": "tsc -p ./tsconfig.build.json -w",
         "build": "rimraf lib && tsc -p ./tsconfig.build.json",
-        "lint": "eslint --fix .",
-        "test": "vitest --run",
-        "generate-platform-promotion-snapshot": "bun scripts/generate-platform-promotion-snapshot.ts",
-        "ci": "npm run build"
+        "lint": "oxlint --fix .",
+        "test": "vitest --run"
     },
     "homepage": "https://www.vendure.io",
     "funding": "https://github.com/sponsors/michaelbromley",
@@ -26,15 +24,20 @@
     ],
     "exports": {
         ".": "./lib/index.js",
+        "./lib/command": "./lib/command/index.js",
+        "./lib/command/manifest": "./lib/command/manifest/index.js",
         "./lib/*": "./lib/*.js"
     },
     "devDependencies": {
         "rimraf": "^5.0.5",
-        "typescript": "5.8.2"
+        "typescript": "~7.1.1-rc"
     },
     "nx": {
         "tags": [
             "scope:core"
-        ]
+        ],
+        "targets": {
+            "ci": {}
+        }
     }
 }

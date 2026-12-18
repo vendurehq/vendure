@@ -14,14 +14,17 @@ import { Translatable } from '../../common/types/locale-types';
 import { ConfigService } from '../../config/config.service';
 import {
     CustomFieldConfig,
+    isStoreScopedCustomField,
     RelationCustomFieldConfig,
     StructCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
 import { Logger } from '../../config/logger/vendure-logger';
 import { Region } from '../../entity/region/region.entity';
 import { getPluginAPIExtensions } from '../../plugin/plugin-metadata';
+import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationResolverService } from '../common/custom-field-relation-resolver.service';
 import { ApiType } from '../common/get-api-type';
+import { normalizeStructCustomFieldValue } from '../common/normalize-struct-custom-field-value';
 import { internal_getRequestContext } from '../common/request-context';
 import { userHasPermissionsOnCustomField } from '../common/user-has-permissions-on-custom-field';
 
@@ -36,6 +39,7 @@ import { GraphQLMoney } from './money-scalar';
 export async function generateResolvers(
     configService: ConfigService,
     customFieldRelationResolverService: CustomFieldRelationResolverService,
+    channelAssignmentService: ChannelAssignmentService,
     apiType: ApiType,
     schema: GraphQLSchema,
 ) {
@@ -150,11 +154,20 @@ export async function generateResolvers(
             },
         },
         Region: regionResolveType,
+        PriceAdjustment: {
+            __resolveType: priceAdjustmentResolveType,
+        },
+        // The Order stores the status in lowercase
+        OrderPricingStatus: {
+            ESTIMATE: 'estimate',
+            FINAL: 'final',
+        },
     };
 
     const customFieldResolvers = generateCustomFieldResolvers(
         configService,
         customFieldRelationResolverService,
+        channelAssignmentService,
         schema,
     );
 
@@ -192,6 +205,7 @@ export async function generateResolvers(
 function generateCustomFieldResolvers(
     configService: ConfigService,
     customFieldRelationResolverService: CustomFieldRelationResolverService,
+    channelAssignmentService: ChannelAssignmentService,
     schema: GraphQLSchema,
 ) {
     const ENTITY_ID_KEY = '__entityId__';
@@ -210,29 +224,84 @@ function generateCustomFieldResolvers(
         // for them would lead to an Apollo error on bootstrap.
         const excludeFromShopApi = ['GlobalSettings'].includes(entityName);
 
+        // The custom field values which an API exposes. A field resolver cannot hide a value when
+        // `customFields` has the `JSON` type (an entity whose custom fields are all hidden from the
+        // API), so the result only holds these keys. An entity with no configured custom fields
+        // passes its `customFields` through: a plugin entity may declare its own.
+        const exposedKeys = (fields: CustomFieldConfig[]) =>
+            customFields.length === 0
+                ? undefined
+                : fields.flatMap(f =>
+                      isRelationalType(f) && f.list !== true ? [f.name, `${f.name}Id`] : [f.name],
+                  );
+        const adminKeys = exposedKeys(customFields.filter(f => f.internal !== true));
+        const shopKeys = exposedKeys(customFields.filter(f => f.internal !== true && f.public !== false));
+
         // In order to resolve the relations in the CustomFields type, we need
         // access to the entity id. Therefore, we attach it to the resolved value
         // so that it is available to the `relationResolver` below.
-        const customFieldResolver: IFieldResolver<any, any> = (source: any) => {
-            return {
-                ...source.customFields,
-                [ENTITY_ID_KEY]: source.id,
-                // Retain the owning entity so that field resolvers (e.g. secret-field redaction) can
-                // pass the real VendureEntity to strategies, rather than this customFields wrapper.
-                [ENTITY_KEY]: source,
-            };
+        // Store-scoped custom fields are stored on the entity's assignment row, so their values
+        // for the active Store are merged in. Relation fields resolve via relationResolver.
+        // Including the `<name>Id` of single relations, which relationResolver resolves the relation of
+        const storeScopedFieldNames = customFields
+            .filter(isStoreScopedCustomField)
+            .flatMap(f => (isRelationalType(f) ? (f.list ? [] : [`${f.name}Id`]) : [f.name]));
+        const resolveCustomFields = (
+            keys: string[] | undefined,
+            source: any,
+            storeScopedValues?: Record<string, unknown>,
+        ) => {
+            // A spread copies only own values, never the throwing getters which Store-scoped names
+            // have on an entity's customFields (see guardStoreScopedCustomFields)
+            const values: Record<string, unknown> = { ...source.customFields, ...storeScopedValues };
+            const result: Record<string, unknown> = keys ? {} : values;
+            for (const key of keys ?? []) {
+                if (Object.prototype.hasOwnProperty.call(values, key)) {
+                    result[key] = values[key];
+                }
+            }
+            // Both keys are internal. They are non-enumerable, so field resolvers can read them
+            // but the `JSON` scalar leaves them out of the response.
+            Object.defineProperty(result, ENTITY_ID_KEY, { value: source.id, enumerable: false });
+            // Retain the owning entity so that field resolvers (e.g. secret-field redaction) can
+            // pass the real VendureEntity to strategies, rather than this customFields wrapper.
+            Object.defineProperty(result, ENTITY_KEY, { value: source, enumerable: false });
+            return result;
         };
-        const resolverObject = {
-            customFields: customFieldResolver,
-        };
-        adminResolvers[entityName] = resolverObject;
+        // Only types with Store-scoped fields need an async resolver. An entity loaded with a
+        // RequestContext already has their values on its customFields (see
+        // ChannelAssignmentService.applyChannelCustomFields()), so they are only read otherwise.
+        const hasStoreScopedValues = (source: any) =>
+            source.customFields != null &&
+            storeScopedFieldNames.every(name =>
+                Object.prototype.hasOwnProperty.call(source.customFields, name),
+            );
+        const customFieldResolver = (keys: string[] | undefined): IFieldResolver<any, any> =>
+            storeScopedFieldNames.length
+                ? async (source: any, args: any, context: any) =>
+                      hasStoreScopedValues(source)
+                          ? resolveCustomFields(keys, source)
+                          : resolveCustomFields(
+                                keys,
+                                source,
+                                await channelAssignmentService.getCustomFieldValues(
+                                    internal_getRequestContext(context.req),
+                                    entityName,
+                                    // The entity, so that a row loaded with it is reused
+                                    source,
+                                    storeScopedFieldNames,
+                                ),
+                            )
+                : (source: any) => resolveCustomFields(keys, source);
+        adminResolvers[entityName] = { customFields: customFieldResolver(adminKeys) };
         if (!excludeFromShopApi) {
-            shopResolvers[entityName] = resolverObject;
+            const shopResolverObject = { customFields: customFieldResolver(shopKeys) };
+            shopResolvers[entityName] = shopResolverObject;
             if (entityName === 'ShippingMethod') {
-                shopResolvers.ShippingMethodQuote = resolverObject;
+                shopResolvers.ShippingMethodQuote = shopResolverObject;
             }
             if (entityName === 'PaymentMethod') {
-                shopResolvers.PaymentMethodQuote = resolverObject;
+                shopResolvers.PaymentMethodQuote = shopResolverObject;
             }
         }
         for (const fieldDef of customFields) {
@@ -248,12 +317,19 @@ function generateCustomFieldResolvers(
                         return null;
                     }
                     const eagerEntity = source[fieldDef.name];
-                    // If the relation is eager-loaded, we can simply try to translate this relation entity if they have translations
+                    // If the relation was loaded with the entity (eager, or joined by the query), reuse it and
+                    // translate it. The load applied no Store, soft-deletion or `enabled` filter, so the
+                    // value is first filtered to what the caller may see.
                     if (eagerEntity != null) {
                         try {
                             return await customFieldRelationResolverService.translateEntity(
                                 ctx,
-                                eagerEntity,
+                                await customFieldRelationResolverService.filterPreloadedValue(
+                                    ctx,
+                                    fieldDef,
+                                    eagerEntity,
+                                    entityName,
+                                ),
                                 fieldDef,
                             );
                         } catch (e: any) {
@@ -272,31 +348,7 @@ function generateCustomFieldResolvers(
                 };
             } else if (isStructType(fieldDef)) {
                 resolver = async (source: any) => {
-                    const fields = fieldDef.fields;
-                    function buildStructObject(valueFromDb: any) {
-                        const result: Record<string, any> = {};
-                        for (const structField of fields) {
-                            const value = valueFromDb?.[structField.name];
-                            if (structField.list === true) {
-                                const valueArray = Array.isArray(value) ? value : value ? [value] : [];
-                                result[structField.name] = valueArray;
-                            } else {
-                                result[structField.name] = value ?? null;
-                            }
-                        }
-                        return result;
-                    }
-                    if (fieldDef.list === true) {
-                        const structArray = Array.isArray(source[fieldDef.name])
-                            ? source[fieldDef.name]
-                            : source[fieldDef.name]
-                              ? [source[fieldDef.name]]
-                              : [];
-                        source[fieldDef.name] = structArray.map(buildStructObject);
-                    } else {
-                        source[fieldDef.name] = buildStructObject(source[fieldDef.name]);
-                    }
-
+                    source[fieldDef.name] = normalizeStructCustomFieldValue(fieldDef, source[fieldDef.name]);
                     return source[fieldDef.name];
                 };
                 adminResolvers[customFieldTypeName] = {
@@ -403,4 +455,11 @@ function isStructType(input: CustomFieldConfig): input is StructCustomFieldConfi
 
 function isTranslatable(input: unknown): input is Translatable {
     return typeof input === 'object' && input != null && input.hasOwnProperty('translations');
+}
+
+/**
+ * Resolves a PriceAdjustment: a Discount has an AdjustmentType, a Charge doesn't.
+ */
+export function priceAdjustmentResolveType(value: { type?: unknown }): 'Discount' | 'Charge' {
+    return value.type != null ? 'Discount' : 'Charge';
 }

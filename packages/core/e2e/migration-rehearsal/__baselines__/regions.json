@@ -1,0 +1,513 @@
+{
+    "buyerPays": {
+        "ch ben@example.com": {
+            "lines": {
+                "lamp": "8000/9600"
+            },
+            "subTotal": "8000/9600"
+        },
+        "de ann@example.com": {
+            "lines": {
+                "mug": "500/600"
+            },
+            "subTotal": "500/600"
+        }
+    },
+    "orderDestinations": {
+        "at": {},
+        "ch": {
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 8000"
+                ],
+                "market": "ch",
+                "salesChannel": "ch",
+                "seller": null,
+                "store": "ch",
+                "type": "Regular"
+            }
+        },
+        "de": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 500"
+                ],
+                "market": "de",
+                "salesChannel": "de",
+                "seller": null,
+                "store": "de",
+                "type": "Regular"
+            }
+        },
+        "default": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 500"
+                ],
+                "market": "de",
+                "salesChannel": "de",
+                "seller": null,
+                "store": "de",
+                "type": "Regular"
+            },
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 8000"
+                ],
+                "market": "ch",
+                "salesChannel": "ch",
+                "seller": null,
+                "store": "ch",
+                "type": "Regular"
+            }
+        }
+    },
+    "storefronts": {
+        "at": {
+            "channel": "at",
+            "products": {
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 550,
+                            "priceWithTax": 660,
+                            "sellerId": null
+                        },
+                        "price": 550,
+                        "priceWithTax": 660,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 2200,
+                            "priceWithTax": 2640,
+                            "sellerId": null
+                        },
+                        "price": 2200,
+                        "priceWithTax": 2640,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 1100,
+                            "priceWithTax": 1320,
+                            "sellerId": null
+                        },
+                        "price": 1100,
+                        "priceWithTax": 1320,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 1320,
+                            "priceWithTax": 1584,
+                            "sellerId": null
+                        },
+                        "price": 1320,
+                        "priceWithTax": 1584,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "EUR",
+                "languageCode": "en",
+                "market": "at",
+                "salesChannel": "at",
+                "store": "at"
+            },
+            "totalItems": 3
+        },
+        "ch": {
+            "channel": "ch",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "CHF",
+                        "defaultOffer": {
+                            "price": 8000,
+                            "priceWithTax": 9600,
+                            "sellerId": null
+                        },
+                        "price": 8000,
+                        "priceWithTax": 9600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "CHF",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "CHF",
+                        "defaultOffer": {
+                            "price": 2000,
+                            "priceWithTax": 2400,
+                            "sellerId": null
+                        },
+                        "price": 2000,
+                        "priceWithTax": 2400,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "CHF",
+                        "defaultOffer": {
+                            "price": 2400,
+                            "priceWithTax": 2880,
+                            "sellerId": null
+                        },
+                        "price": 2400,
+                        "priceWithTax": 2880,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "CHF",
+                "languageCode": "en",
+                "market": "ch",
+                "salesChannel": "ch",
+                "store": "ch"
+            },
+            "totalItems": 3
+        },
+        "ch ch-eur": {
+            "channel": "ch",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 6000,
+                            "priceWithTax": 7200,
+                            "sellerId": null
+                        },
+                        "price": 6000,
+                        "priceWithTax": 7200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 750,
+                            "priceWithTax": 900,
+                            "sellerId": null
+                        },
+                        "price": 750,
+                        "priceWithTax": 900,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 1500,
+                            "priceWithTax": 1800,
+                            "sellerId": null
+                        },
+                        "price": 1500,
+                        "priceWithTax": 1800,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 1800,
+                            "priceWithTax": 2160,
+                            "sellerId": null
+                        },
+                        "price": 1800,
+                        "priceWithTax": 2160,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "EUR",
+                "languageCode": "en",
+                "market": "ch-eur",
+                "salesChannel": "ch",
+                "store": "ch"
+            },
+            "totalItems": 3
+        },
+        "de": {
+            "channel": "de",
+            "products": {
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 2000,
+                            "priceWithTax": 2400,
+                            "sellerId": null
+                        },
+                        "price": 2000,
+                        "priceWithTax": 2400,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "EUR",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "EUR",
+                "languageCode": "en",
+                "market": "de",
+                "salesChannel": "de",
+                "store": "de"
+            },
+            "totalItems": 3
+        },
+        "default": {
+            "channel": "__default_channel__",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4000,
+                            "priceWithTax": 4800,
+                            "sellerId": null
+                        },
+                        "price": 4000,
+                        "priceWithTax": 4800,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2000,
+                            "priceWithTax": 2400,
+                            "sellerId": null
+                        },
+                        "price": 2000,
+                        "priceWithTax": 2400,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "store": "__default_channel__"
+            },
+            "totalItems": 4
+        }
+    },
+    "visibleOrders": {
+        "admin:dach": {
+            "at": [],
+            "ch": [
+                "ORDER-02"
+            ],
+            "de": [
+                "ORDER-01"
+            ],
+            "default": "forbidden"
+        },
+        "admin:de-catalog": {
+            "at": "forbidden",
+            "ch": "forbidden",
+            "de": [
+                "ORDER-01"
+            ],
+            "default": "forbidden"
+        },
+        "admin:head-office": {
+            "at": "forbidden",
+            "ch": "forbidden",
+            "de": "forbidden",
+            "default": "forbidden"
+        },
+        "apiKey:integration": {
+            "at": "forbidden",
+            "ch": [
+                "ORDER-02"
+            ],
+            "de": "forbidden",
+            "default": "forbidden"
+        },
+        "superadmin": {
+            "at": [],
+            "ch": [
+                "ORDER-02"
+            ],
+            "de": [
+                "ORDER-01"
+            ],
+            "default": [
+                "ORDER-01",
+                "ORDER-02"
+            ]
+        }
+    }
+}

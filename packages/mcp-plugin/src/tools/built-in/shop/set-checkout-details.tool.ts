@@ -63,8 +63,8 @@ type SetCheckoutDetailsInput = z.infer<typeof setCheckoutDetailsInput>;
         "Set the cart's shipping address, billing address, or both, and for a guest checkout the " +
         "buyer's email and name, in one call. A guest checkout needs the buyer named here, through " +
         'customer, before place_order will take a payment. Changing the shipping address can make ' +
-        'the chosen shipping method ineligible; the response then carries shippingMethodChanged: ' +
-        'true and a message saying whether the store swapped the method or dropped it.',
+        'the chosen shipping method or option ineligible; the response then carries ' +
+        'shippingMethodChanged: true and a message saying whether the store swapped it or dropped it.',
     keywords: [
         'enter my delivery address',
         'where to ship my order',
@@ -105,7 +105,7 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
         await this.customFieldInput.assertWritable(ctx, 'Address', input.billingAddress?.customFields);
         const cart = await this.activeOrder.findEditable(ctx);
         if (isGraphQlErrorResult(cart)) {
-            return this.serializer.orderOrError(cart);
+            return await this.serializer.orderOrError(ctx, cart);
         }
         return this.connection.withTransaction(ctx, async txCtx => {
             // The customer relation is loaded so that the answer can show who the cart belongs to.
@@ -114,7 +114,7 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
                 // The cart was there a moment ago, so only a concurrent deletion gets here.
                 throw new EntityNotFoundError('Order', cart.id);
             }
-            const methodsBefore = shippingMethodIds(before);
+            const methodsBefore = shippingSelectionKeys(before);
 
             let order: Order | undefined = before;
             // Done first: a returned error here doesn't roll back the transaction, so naming the
@@ -122,22 +122,34 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
             if (input.customer) {
                 const withCustomer = await this.setGuestCustomer(txCtx, before, input.customer);
                 if (isGraphQlErrorResult(withCustomer)) {
-                    return this.serializer.orderOrError(withCustomer);
+                    return await this.serializer.orderOrError(txCtx, withCustomer);
                 }
                 order = withCustomer;
             }
             if (input.shippingAddress) {
-                order = await this.orderService.setShippingAddress(txCtx, cart.id, input.shippingAddress);
+                const withAddress = await this.orderService.setShippingAddress(
+                    txCtx,
+                    cart.id,
+                    input.shippingAddress,
+                );
+                if (isGraphQlErrorResult(withAddress)) {
+                    return await this.serializer.orderOrError(txCtx, withAddress);
+                }
+                order = withAddress;
             }
             const billingAddress = input.billingSameAsShipping
                 ? asBillingAddress(input.shippingAddress ?? order?.shippingAddress)
                 : input.billingAddress;
             if (billingAddress) {
-                order = await this.orderService.setBillingAddress(txCtx, cart.id, billingAddress);
+                const withAddress = await this.orderService.setBillingAddress(txCtx, cart.id, billingAddress);
+                if (isGraphQlErrorResult(withAddress)) {
+                    return await this.serializer.orderOrError(txCtx, withAddress);
+                }
+                order = withAddress;
             }
 
             return {
-                order: this.serializer.order(order),
+                order: await this.serializer.order(txCtx, order),
                 ...this.shippingMethodChange(methodsBefore, order),
             };
         });
@@ -162,7 +174,7 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
         methodsBefore: string[],
         after: Order | undefined,
     ): { shippingMethodChanged: true; message: string } | undefined {
-        const methodsAfter = shippingMethodIds(after);
+        const methodsAfter = shippingSelectionKeys(after);
         const sameIds =
             methodsBefore.length === methodsAfter.length &&
             methodsBefore.every((id, index) => id === methodsAfter[index]);
@@ -176,16 +188,20 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
 }
 
 const shippingMethodReplacedMessage =
-    'The new shipping address made the chosen shipping method ineligible, so the store replaced it ' +
-    'with the cheapest eligible one (see order.shippingLines). Tell the shopper, or call ' +
+    'The new shipping address made the chosen shipping method or option ineligible, so the store ' +
+    'replaced it with the cheapest eligible one (see order.shippingLines). Tell the shopper, or call ' +
     'get_eligible_shipping_methods and set_shipping_method to pick another.';
 const shippingMethodRemovedMessage =
     'The new shipping address made the chosen shipping method ineligible and no other method is ' +
     'eligible, so the cart has no shipping method. Call get_eligible_shipping_methods and ' +
     'set_shipping_method again before place_order.';
 
-function shippingMethodIds(order: Order | undefined): string[] {
-    return (order?.shippingLines ?? []).map(line => String(line.shippingMethodId)).sort();
+// The option code is included because a ShippingLine can keep its ShippingMethod but fall back to
+// another of its options, which changes what the shopper pays for.
+function shippingSelectionKeys(order: Order | undefined): string[] {
+    return (order?.shippingLines ?? [])
+        .map(line => `${String(line.shippingMethodId)}:${line.shippingOptionCode ?? ''}`)
+        .sort();
 }
 
 function asBillingAddress(

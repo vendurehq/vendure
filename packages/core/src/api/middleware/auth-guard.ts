@@ -4,14 +4,19 @@ import { Permission } from '@vendure/common/lib/generated-types';
 import { Request, Response } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
 import ms, { type StringValue } from 'ms';
+import { IsNull } from 'typeorm';
 
 import { ForbiddenError } from '../../common/error/errors';
+import { idsAreEqual } from '../../common/utils';
 import { API_KEY_AUTH_STRATEGY_NAME } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger, LogLevel } from '../../config/logger/vendure-logger';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
-import { CustomerChannelAssignmentService } from '../../service/helpers/customer-channel-assignment/customer-channel-assignment.service';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Customer } from '../../entity/customer/customer.entity';
+import { CustomerStoreLinkService } from '../../service/helpers/customer-store-link/customer-store-link.service';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
+import { getActivePoolId } from '../../service/helpers/utils/pool-scope';
 import { ApiKeyService } from '../../service/services/api-key.service';
 import { SessionService } from '../../service/services/session.service';
 import { extractSessionToken, ExtractTokenResult } from '../common/extract-session-token';
@@ -42,8 +47,9 @@ export class AuthGuard implements CanActivate {
         private configService: ConfigService,
         private requestContextService: RequestContextService,
         private sessionService: SessionService,
-        private customerChannelAssignmentService: CustomerChannelAssignmentService,
+        private customerStoreLinkService: CustomerStoreLinkService,
         private apiKeyService: ApiKeyService,
+        private connection: TransactionalConnection,
     ) {}
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -53,7 +59,6 @@ export class AuthGuard implements CanActivate {
         if (targetIsFieldResolver && !permissions) {
             return true;
         }
-        const authDisabled = this.configService.authOptions.disableAuth;
         const hasOwnerPermission = !!permissions && permissions.includes(Permission.Owner);
         let requestContext: RequestContext;
         if (targetIsFieldResolver) {
@@ -68,10 +73,17 @@ export class AuthGuard implements CanActivate {
                 session = undefined;
             }
             requestContext = await this.requestContextService.fromRequest(req, info, permissions, session);
+            if (session && !this.impersonationIsValidInStore(session, requestContext)) {
+                // As for a session of another API: the request continues without the session, and
+                // the token is left alone. This happens before the visit could link the Customer
+                // to the Store.
+                session = undefined;
+                requestContext = await this.requestContextService.fromRequest(req, info, permissions);
+            }
 
-            const updatedSession = await this.setActiveChannel(requestContext, session);
+            const updatedSession = await this.setActiveScope(requestContext, session);
             if (updatedSession) {
-                // The visit may just have assigned the customer to the active Channel, which
+                // The visit may just have linked the customer to the active Store, which
                 // changes their permissions, so the RequestContext is rebuilt from the
                 // freshly-serialized session rather than the stale one.
                 requestContext = await this.requestContextService.fromRequest(
@@ -81,12 +93,21 @@ export class AuthGuard implements CanActivate {
                     updatedSession,
                 );
             }
+            const sessionOfOtherPool = await this.withoutCustomerOfOtherPool(
+                requestContext,
+                updatedSession ?? session,
+            );
+            if (sessionOfOtherPool) {
+                requestContext = await this.requestContextService.fromRequest(
+                    req,
+                    info,
+                    permissions,
+                    sessionOfOtherPool,
+                );
+            }
             internal_setRequestContext(req, requestContext, context);
         }
 
-        if (authDisabled) {
-            return true;
-        }
         const strategy = this.configService.authOptions.entityAccessControlStrategy;
         const isAllowed = await strategy.canAccess(requestContext, permissions ?? []);
         if (!isAllowed) {
@@ -113,7 +134,7 @@ export class AuthGuard implements CanActivate {
      * ships no such route. Plugin authors who add one must check `ctx.session.apiType` themselves.
      */
     private sessionIsValidForApi(session: CachedSession, apiType: ApiType): boolean {
-        if (apiType !== 'admin' || this.configService.authOptions.disableAuth) {
+        if (apiType !== 'admin') {
             return true;
         }
         if (!session.user) {
@@ -133,29 +154,72 @@ export class AuthGuard implements CanActivate {
     }
 
     /**
-     * Sets the session's active Channel to the current request's Channel where they differ,
-     * assigning the active customer to that Channel first where appropriate. Returns the
-     * updated serialized session (whose user permissions reflect a fresh assignment), or
-     * undefined if no update was needed.
+     * An impersonation session which is bound to a Store is accepted only in that Store. The
+     * administrator's permission may cover that Store only, while the Customer's own sessions are
+     * valid in every Store of the Customer's pool.
      */
-    private async setActiveChannel(
+    private impersonationIsValidInStore(session: CachedSession, requestContext: RequestContext): boolean {
+        if (session.impersonatingAdministratorId == null || session.impersonationStoreId == null) {
+            return true;
+        }
+        return idsAreEqual(session.impersonationStoreId, requestContext.store?.id);
+    }
+
+    /**
+     * Sets the session's active Store, Market and SalesChannel to those of the current request
+     * when the Store differs, linking the active customer to the Store first where appropriate.
+     * The Market is chosen per request, so a change of Market or SalesChannel alone does not
+     * write the session. Returns the updated serialized session (whose user permissions reflect a
+     * fresh link), or undefined if no update was needed.
+     */
+    private async setActiveScope(
         requestContext: RequestContext,
         session?: CachedSession,
     ): Promise<CachedSession | undefined> {
         if (!session) {
             return;
         }
-        // In case the session does not have an activeChannelId or the activeChannelId
-        // does not correspond to the current channel, the activeChannelId on the session is set
-        const activeChannelShouldBeSet =
-            !session.activeChannelId || session.activeChannelId !== requestContext.channelId;
-        if (!activeChannelShouldBeSet) {
+        const { store } = requestContext;
+        const storeIsActive =
+            session.activeStoreId == null ? store == null : idsAreEqual(session.activeStoreId, store?.id);
+        if (storeIsActive) {
             return;
         }
         if (requestContext.activeUserId) {
-            await this.customerChannelAssignmentService.tryAssignToActiveChannel(requestContext);
+            await this.customerStoreLinkService.tryLinkToActiveStore(requestContext);
         }
-        return this.sessionService.setActiveChannel(session, requestContext.channel);
+        return this.sessionService.setActiveScope(requestContext, session);
+    }
+
+    /**
+     * A customer User's session is only logged in in Stores of its Customer's pool. In a Store of
+     * another pool the same email address may be a different Customer, so the session is treated
+     * as anonymous: it keeps its token and active order, but has no active User. Returns
+     * the anonymous view of the session, or undefined if the session may be used as it is.
+     */
+    private async withoutCustomerOfOtherPool(
+        requestContext: RequestContext,
+        session?: CachedSession,
+    ): Promise<CachedSession | undefined> {
+        if (!session?.user || requestContext.apiType === 'admin') {
+            return;
+        }
+        let customerPoolId = session.user.customerPoolId;
+        if (customerPoolId === undefined) {
+            // Cached before the field existed: look it up rather than let the session through.
+            const customer = await this.connection.rawConnection.getRepository(Customer).findOne({
+                where: { user: { id: session.user.id }, deletedAt: IsNull() },
+                select: { id: true, poolId: true },
+            });
+            customerPoolId = customer?.poolId ?? null;
+        }
+        if (customerPoolId === null) {
+            return;
+        }
+        if (idsAreEqual(customerPoolId, await getActivePoolId(requestContext, this.connection))) {
+            return;
+        }
+        return { ...session, user: undefined };
     }
 
     private async getSession(

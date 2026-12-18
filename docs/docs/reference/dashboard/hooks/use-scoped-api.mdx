@@ -1,0 +1,35 @@
+---
+title: "UseScopedApi"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scoped-api.ts" sourceLine="77" packageName="@vendure/dashboard" since="4.0.0" />
+
+Returns the `api` client, which sends its requests in the page's scope inside a
+[LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider), and in the Dashboard's scope outside one, as `api` does.
+
+Use it in place of `api` in a component which can be on a page with a scope of its own, such as
+an order's page, which works in the order's Store and Market. The query key of a query whose
+result depends on the scope, such as a list of products with their prices, should also contain
+the `queryKey` of [useLocalScope](/reference/dashboard/hooks/use-local-scope#uselocalscope).
+
+- `query`, `mutate` and `uploadWithProgress` send the page's Store, Seller and Market headers.
+- Headers which a request gives itself are sent with the page's. When they choose a scope
+  themselves, with a Store, Seller or Market header or `WITHOUT_SCOPE_HEADERS`, they are sent
+  alone.
+- When the role assignments don't cover the page's scope, or the server refuses its Store or
+  Seller, the page works in the Dashboard's scope, and the hook returns the `api` client. A
+  refused Market is left out.
+
+*Example*
+
+```tsx
+const scopedApi = useScopedApi();
+
+const { mutate: addNote } = useMutation({
+    mutationFn: scopedApi.mutate(addNoteToOrderDocument),
+});
+```
+
+```ts title="Signature"
+function useScopedApi(): typeof api
+```

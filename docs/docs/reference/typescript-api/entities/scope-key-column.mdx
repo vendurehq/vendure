@@ -1,0 +1,54 @@
+---
+title: "ScopeKeyColumn"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/owner/scope-key-column.decorator.ts" sourceLine="56" packageName="@vendure/core" since="4.0.0" />
+
+Declares a generated, non-null column which combines nullable key columns into one value, so
+that a unique index can include them.
+
+A unique index treats NULLs as distinct on every supported database, so a unique index over
+`(variantId, storeId, sellerId)` allows two rows with the same variant and Store and no Seller.
+Postgres has `NULLS NOT DISTINCT`, but MySQL and MariaDB have no equivalent. A scope key column
+holds the source columns as text joined with `:`, with an empty string for NULL, and the unique
+index uses it in place of the nullable columns:
+
+```ts
+@Index(['variantId', 'storeId', 'sellerScopeKey'], { unique: true })
+@Entity()
+export class Listing extends VendureEntity {
+    @EntityId() variantId: ID;
+    @EntityId() storeId: ID;
+
+    @ManyToOne(() => Seller, { nullable: true, onDelete: 'RESTRICT' })
+    seller: Seller | null;
+
+    @EntityId({ nullable: true }) sellerId: ID | null;
+
+    @ScopeKeyColumn(['sellerId'])
+    readonly sellerScopeKey: string;
+}
+```
+
+A source column which is the join column of a relation must not use `CASCADE`, `SET NULL`
+or `SET DEFAULT` for `onDelete` or `onUpdate`: MySQL rejects such a foreign key on the base column
+of a stored generated column. Use the default (`NO ACTION`) or `RESTRICT`. Vendure throws an
+error on startup otherwise, on every database, so that an entity works on all of them.
+
+The key is only unique when no id contains `:` and no id is the empty string, because a NULL is
+written as an empty string between `:` separators. Vendure's integer and UUID ids meet this. An
+[EntityIdStrategy](/reference/typescript-api/configuration/entity-id-strategy#entityidstrategy) with other string ids must too.
+
+The database computes the value (a stored generated column), so it is also correct for rows
+written with raw SQL. Vendure never writes it, and it is only up to date on an entity which
+was loaded from the database.
+
+```ts title="Signature"
+function ScopeKeyColumn(sourceProperties: string[]): void
+```
+Parameters
+
+### sourceProperties
+
+<MemberInfo kind="parameter" type={`string[]`} />
+

@@ -1,6 +1,7 @@
 import { Args, Info, Query, Resolver } from '@nestjs/graphql';
-import { LogicalOperator } from '@vendure/common/lib/generated-types';
 import {
+    QueryBuyerPriceArgs,
+    QueryBuyerPricesArgs,
     QueryCollectionArgs,
     QueryCollectionsArgs,
     QueryFacetArgs,
@@ -9,6 +10,7 @@ import {
     QueryProductsArgs,
     SearchResponse,
 } from '@vendure/common/lib/generated-shop-types';
+import { LogicalOperator } from '@vendure/common/lib/generated-types';
 import { Omit } from '@vendure/common/lib/omit';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
@@ -18,13 +20,15 @@ import { CacheKey } from '../../../common/constants';
 import { InternalServerError, UserInputError } from '../../../common/error/errors';
 import { FilterParameter, ListQueryOptions, NullOptionals } from '../../../common/types/common-types';
 import { Translated } from '../../../common/types/locale-types';
+import { ConfigService } from '../../../config/config.service';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { CollectionService, FacetService } from '../../../service';
+import { BuyerVisibilityService, CollectionService, FacetService } from '../../../service';
+import { ChannelEnabledChecker } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { FacetValueService } from '../../../service/services/facet-value.service';
-import { ProductVariantService } from '../../../service/services/product-variant.service';
+import { BuyerPriceResult, ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
 import { getVariantCountCollectionIds } from '../../common/get-variant-count-collection-ids';
 import { RequestContext } from '../../common/request-context';
@@ -40,6 +44,9 @@ export class ShopProductsResolver {
         private collectionService: CollectionService,
         private facetService: FacetService,
         private requestContextCache: RequestContextCacheService,
+        private channelEnabledChecker: ChannelEnabledChecker,
+        private configService: ConfigService,
+        private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     @Query()
@@ -48,6 +55,7 @@ export class ShopProductsResolver {
         @Args() args: QueryProductsArgs,
         @Relations({ entity: Product, omit: ['variants', 'assets'] }) relations: RelationPaths<Product>,
     ): Promise<PaginatedList<Translated<Product>>> {
+        // ProductService.findAll() leaves out the Products which are not listed in the Store
         const options = this.enforceGuardFilter<Product>(args.options, { enabled: { eq: true } });
         return this.productService.findAll(ctx, options, relations);
     }
@@ -69,11 +77,60 @@ export class ShopProductsResolver {
         if (!result) {
             return;
         }
-        if (result.enabled === false) {
+        if (
+            // Also a Product which only a Seller sells in the Store
+            !(await this.channelEnabledChecker.isOffered(ctx, Product, result)) ||
+            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, result.id)) ||
+            // Nor a Product with no variant which the active buyer may see
+            !(await this.buyerVisibilityService.isProductVisibleToActiveBuyer(ctx, result.id))
+        ) {
             return;
         }
         result.facetValues = result.facetValues?.filter(fv => !fv.facet.isPrivate) as any;
         return result;
+    }
+
+    @Query()
+    async buyerPrice(
+        @Ctx() ctx: RequestContext,
+        // `customFields` exists when OrderLine custom fields are defined
+        @Args() args: QueryBuyerPriceArgs & { customFields?: Record<string, unknown> | null },
+    ): Promise<BuyerPriceResult | undefined> {
+        const [result] = await this.productVariantService.calculateBuyerPrices(ctx, [
+            {
+                productVariantId: args.productVariantId,
+                quantity: args.quantity ?? 1,
+                data: args.customFields ?? undefined,
+                sellerId: args.sellerId ?? null,
+            },
+        ]);
+        return result;
+    }
+
+    @Query()
+    async buyerPrices(
+        @Ctx() ctx: RequestContext,
+        // Each input has `customFields` when OrderLine custom fields are defined
+        @Args()
+        args: {
+            input: Array<
+                QueryBuyerPricesArgs['input'][number] & { customFields?: Record<string, unknown> | null }
+            >;
+        },
+    ): Promise<Array<BuyerPriceResult | undefined>> {
+        const limit = this.configService.apiOptions.shopListQueryLimit;
+        if (args.input.length > limit) {
+            throw new UserInputError('error.list-query-limit-exceeded', { limit });
+        }
+        return this.productVariantService.calculateBuyerPrices(
+            ctx,
+            args.input.map(input => ({
+                productVariantId: input.productVariantId,
+                quantity: input.quantity ?? 1,
+                data: input.customFields ?? undefined,
+                sellerId: input.sellerId ?? null,
+            })),
+        );
     }
 
     @Query()

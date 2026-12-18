@@ -1,0 +1,51 @@
+---
+title: "BuyerIdentityService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-identity.service.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
+
+Creates the [Buyer](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer) that Vendure passes to the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) in the
+`buyer` argument. A Buyer loads nothing until a strategy calls one of its methods.
+
+* `forCustomer()` gives the Buyer for a known Customer ID, for example the Customer of an Order.
+  `ProductVariantService.calculateBuyerPriceForOrder()` uses it with the Customer of the Order. In an
+  Admin draft order this is the Customer, not the Administrator, and in a guest Order it is the guest
+  Customer.
+* `forActiveUser()` gives the Buyer for the Customer of the active User, or no Customer for a guest
+  session. The Shop API `buyerPrice` and `buyerPrices` queries use it.
+
+The service loads each Customer once per request, so a strategy can call the Buyer for each
+OrderLine without running a query per line. It only returns a non-deleted Customer linked to the
+active Store.
+
+```ts title="Signature"
+class BuyerIdentityService {
+    constructor(requestCache: RequestContextCacheService, customerService: CustomerService)
+    forCustomer(ctx: RequestContext, customerId: ID | null | undefined, options: { companyId?: ID | null } = {}) => Buyer;
+    forActiveUser(ctx: RequestContext) => Buyer;
+}
+```
+
+<div className="members-wrapper">
+
+### forCustomer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null | undefined, options: { companyId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null } = {}) => <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>`}   />
+
+Returns the Buyer for the given Customer ID. Pass `undefined` or `null` for a buyer without a
+Customer. For a Customer that is deleted or not linked to the active Store, `getCustomerId()`
+and `getCustomer()` both return `undefined`. Because of this check, `getCustomerId()` loads
+the Customer once per request and shares the cached result with `getCustomer()`.
+
+When `options.companyId` is provided, `getCompany()` returns that Company. Vendure core has
+no Company entity and does not verify that the Customer belongs to that Company; a strategy
+that reads the Company must perform that check itself.
+### forActiveUser
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>`}   />
+
+Returns the Buyer for the Customer of the active User. For a guest session, the Buyer has no
+Customer.
+
+
+</div>

@@ -4,7 +4,13 @@ import { McpLogCapture, McpRateLimitOptions } from './types';
 
 export const MCP_PLUGIN_OPTIONS = Symbol('MCP_PLUGIN_OPTIONS');
 
+/** Injects the {@link LocalTrustActivation} the plugin's `configuration` hook decided at startup. */
+export const MCP_LOCAL_TRUST_ACTIVATION = Symbol('MCP_LOCAL_TRUST_ACTIVATION');
+
 export const loggerCtx = 'McpPlugin';
+
+/** The `_meta` key that carries a tool's search keywords in `tools/list`. */
+export const MCP_TOOL_KEYWORDS_META_KEY = 'vendure.io/keywords';
 
 export const DEFAULT_TOOL_EXPOSURE = 'direct' as const;
 
@@ -23,7 +29,9 @@ export const RATE_LIMIT_ERROR_CODE = -31029;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_CACHE_PREFIX = 'mcp:rate-limit';
 
-export const mcpServerPermission = new CrudPermissionDefinition('McpServer');
+export const mcpServerPermission = new CrudPermissionDefinition('McpServer', {
+    scopes: ['global', 'store'],
+});
 
 /** Throttles how often a bearer-token call bumps `McpOauthGrant.lastActivityAt`. */
 export const MCP_GRANT_ACTIVITY_UPDATE_INTERVAL_MS = 60_000;

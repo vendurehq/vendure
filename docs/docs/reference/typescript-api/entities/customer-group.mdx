@@ -2,15 +2,19 @@
 title: "CustomerGroup"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/customer-group/customer-group.entity.ts" sourceLine="17" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/customer-group/customer-group.entity.ts" sourceLine="22" packageName="@vendure/core" />
 
 A grouping of [Customer](/reference/typescript-api/entities/customer#customer)s which enables features such as group-based promotions
 or tax rules.
 
+A CustomerGroup belongs to one [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool), and holds only Customers of that pool.
+
 ```ts title="Signature"
-class CustomerGroup extends VendureEntity implements HasCustomFields {
+class CustomerGroup extends VendureEntity implements PoolScoped, HasCustomFields {
     constructor(input?: DeepPartial<CustomerGroup>)
     @Column() name: string;
+    poolId: ID;
+    pool?: CustomerPool;
     @ManyToMany(type => Customer, customer => customer.groups, {
         onDelete: 'NO ACTION',
         onUpdate: 'NO ACTION',
@@ -25,7 +29,7 @@ class CustomerGroup extends VendureEntity implements HasCustomFields {
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: HasCustomFields
+* Implements: [`PoolScoped`](/reference/typescript-api/entities/interfaces#poolscoped), HasCustomFields
 
 
 
@@ -34,6 +38,16 @@ class CustomerGroup extends VendureEntity implements HasCustomFields {
 ### name
 
 <MemberInfo kind="property" type={`string`}   />
+
+
+### poolId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of the [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) this group belongs to.
+### pool
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>`}  since="4.0.0"  />
 
 
 ### customers

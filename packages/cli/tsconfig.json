@@ -1,13 +1,12 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "moduleResolution": "node",
-    "module": "CommonJS",
     "declaration": true,
     "removeComments": true,
     "strictPropertyInitialization": false,
     "sourceMap": true,
-    "allowJs": true
+    "allowJs": true,
+    "noEmit": true
   },
-  "exclude": ["dist/**/*"]
+  "exclude": ["dist/**/*", "src/**/templates/**/*"]
 }

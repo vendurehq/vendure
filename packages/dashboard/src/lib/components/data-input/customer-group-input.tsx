@@ -1,10 +1,10 @@
+import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useQuery } from '@tanstack/react-query';
+
 import { CustomerGroupChip } from '../shared/customer-group-chip.js';
 import { CustomerGroupSelector } from '../shared/customer-group-selector.js';
-
-import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 
 const customerGroupDocument = graphql(`
     query GetCustomerGroup($id: ID!) {

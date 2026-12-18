@@ -1,10 +1,25 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getScopeTargetKey } from '@/vdb/utils/scope.js';
+import {
+    createMemoryHistory,
+    createRootRoute,
+    createRoute,
+    createRouter,
+    RouterProvider,
+} from '@tanstack/react-router';
+import { parse } from 'graphql';
+import { act, type ComponentProps } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ListPage } from './list-page.js';
 
 // Capture the props ListPage forwards to PaginatedListDataTable.
 const captured: { props?: Record<string, any> } = {};
+const settings = {
+    tableSettings: { products: { pageSize: 10, columnFilters: [{ id: 'enabled', value: { eq: true } }] } },
+};
+const setTableSettings = vi.fn();
+const listQuery = parse('{ products { totalItems } }');
 
 vi.mock('@/vdb/components/shared/paginated-list-data-table.js', () => ({
     PaginatedListDataTable: (props: Record<string, any>) => {
@@ -22,41 +37,135 @@ vi.mock('../layout-engine/page-layout.js', () => ({
 }));
 
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
-    useUserSettings: () => ({ setTableSettings: vi.fn(), settings: {} }),
+    useUserSettings: () => ({ setTableSettings, settings, settingsReady: true }),
 }));
 
-vi.mock('@tanstack/react-router', () => ({
-    useNavigate: () => vi.fn(),
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: { kind: 'STORE', storeId: '2' } }),
 }));
 
-describe('ListPage prop forwarding', () => {
-    const baseProps = {
-        route: { useSearch: () => ({}), fullPath: '/' } as any,
-        title: 'Test',
-        listQuery: {} as any,
-    };
+describe('ListPage', () => {
+    let root: ReturnType<typeof createRoot>;
 
     beforeEach(() => {
         captured.props = undefined;
+        vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+        root = createRoot(document.createElement('div'));
+        setTableSettings.mockReset();
+        settings.tableSettings.products.pageSize = 10;
+        settings.tableSettings.products.columnFilters = [{ id: 'enabled', value: { eq: true } }];
+        setTableSettings.mockImplementation((_pageId, key, value) => {
+            if (key === 'columnFilters') {
+                settings.tableSettings.products.columnFilters = value;
+            }
+            if (key === 'pageSize') {
+                settings.tableSettings.products.pageSize = value;
+            }
+        });
     });
 
-    it('forwards transformQueryKey, disableViewOptions and includeSelectionColumn to PaginatedListDataTable', () => {
-        const transformQueryKey = (queryKey: any[]) => [...queryKey, 'extra'];
+    afterEach(() => {
+        act(() => root.unmount());
+        vi.unstubAllGlobals();
+    });
 
-        renderToStaticMarkup(
-            <ListPage
-                {...baseProps}
-                transformQueryKey={transformQueryKey}
-                disableViewOptions={true}
-                // false is the non-default value, so this asserts the value is really forwarded
-                // rather than coinciding with PaginatedListDataTable's own default of true.
-                includeSelectionColumn={false}
-            />,
-        );
+    async function renderList(initialPath = '/products', props?: Partial<ComponentProps<typeof ListPage>>) {
+        const rootRoute = createRootRoute();
+        const route = createRoute({
+            getParentRoute: () => rootRoute,
+            path: 'products',
+            component: () => (
+                <ListPage route={route} pageId="products" title="Test" listQuery={listQuery} {...props} />
+            ),
+        });
+        const history = createMemoryHistory({ initialEntries: [initialPath] });
+        const router = createRouter({ routeTree: rootRoute.addChildren([route]), history });
+        await act(async () => root.render(<RouterProvider router={router} />));
+        return { history, router };
+    }
+
+    it('forwards transformQueryKey, disableViewOptions and includeSelectionColumn to PaginatedListDataTable', async () => {
+        const transformQueryKey = (queryKey: any[]) => [...queryKey, 'extra'];
+        await renderList('/products', {
+            transformQueryKey,
+            disableViewOptions: true,
+            includeSelectionColumn: false,
+        });
 
         expect(captured.props).toBeDefined();
         expect(captured.props?.transformQueryKey).toBe(transformQueryKey);
         expect(captured.props?.disableViewOptions).toBe(true);
         expect(captured.props?.includeSelectionColumn).toBe(false);
+    });
+
+    // OSS-1157 — the selection is kept per list and per Store or Seller scope
+    it('keys the stored selection by route and active scope', async () => {
+        await renderList();
+
+        expect(captured.props?.selectionStorageKey).toBe(
+            `/products:${getScopeTargetKey({ kind: 'STORE', storeId: '2' })}`,
+        );
+    });
+
+    // OSS-1614
+    it.each([
+        { name: 'a column filter', filters: [{ id: 'enabled', value: { eq: false } }] },
+        { name: 'explicit clearing', filters: [] },
+    ])('uses $name from the URL on first load without persisting it', async ({ filters }) => {
+        const search = new URLSearchParams({ filters: JSON.stringify(filters) });
+        const { router, history } = await renderList(`/products?${search}`);
+        expect(captured.props?.columnFilters).toEqual(filters);
+        expect(captured.props?.controlledColumnFilters).toBe(true);
+        expect(router.state.location.search.filters).toEqual(filters);
+        expect(history.length).toBe(1);
+        expect(setTableSettings).not.toHaveBeenCalled();
+    });
+
+    // OSS-1614
+    it('restores saved defaults and explicit clearing through browser history', async () => {
+        const defaults = settings.tableSettings.products.columnFilters;
+        const { router, history } = await renderList('/products?page=2&extra=keep');
+        expect(captured.props?.columnFilters).toEqual(defaults);
+        expect(history.length).toBe(1);
+        expect(router.state.location.search).toMatchObject({ filters: defaults, page: 2, extra: 'keep' });
+
+        await act(async () => captured.props?.onFilterChange(undefined, []));
+        expect(router.state.location.search).toMatchObject({ filters: [], page: 1, extra: 'keep' });
+        expect(captured.props?.columnFilters).toEqual([]);
+        expect(history.length).toBe(2);
+        expect(setTableSettings).toHaveBeenCalledExactlyOnceWith('products', 'columnFilters', []);
+
+        await act(async () => history.back());
+        expect(captured.props?.columnFilters).toEqual(defaults);
+        expect(captured.props?.page).toBe(2);
+        await act(async () => history.forward());
+        expect(captured.props?.columnFilters).toEqual([]);
+        expect(captured.props?.page).toBe(1);
+        expect(history.length).toBe(2);
+        expect(setTableSettings).toHaveBeenCalledTimes(1);
+    });
+
+    // OSS-1614
+    it('keeps the previous page size in history after the saved page size changes', async () => {
+        const { history } = await renderList('/products?page=2');
+
+        await act(async () => captured.props?.onPageChange(undefined, 1, 25));
+        expect(captured.props?.itemsPerPage).toBe(25);
+        expect(setTableSettings).toHaveBeenCalledExactlyOnceWith('products', 'pageSize', 25);
+
+        await act(async () => history.back());
+        expect(captured.props?.itemsPerPage).toBe(10);
+        expect(captured.props?.page).toBe(2);
+        expect(setTableSettings).toHaveBeenCalledTimes(1);
+    });
+
+    // OSS-1614
+    it('applies the valid entries from a shared filter URL with malformed entries', async () => {
+        const filter = { id: 'name', value: { contains: 'Chair' } };
+        const search = new URLSearchParams({ filters: JSON.stringify([null, {}, filter]) });
+        await renderList(`/products?${search}`);
+
+        expect(captured.props?.columnFilters).toEqual([filter]);
+        expect(setTableSettings).not.toHaveBeenCalled();
     });
 });

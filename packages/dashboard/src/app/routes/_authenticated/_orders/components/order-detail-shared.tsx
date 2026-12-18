@@ -2,6 +2,7 @@ import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js'
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { DropdownMenuItem } from '@/vdb/components/ui/dropdown-menu.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -12,17 +13,17 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ResultOf } from 'gql.tada';
-import { Pencil, RotateCcw, User } from 'lucide-react';
-import { useCallback, useMemo, useRef } from 'react';
+import { Ban, CreditCard, Pencil, RotateCcw, Truck, User } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -30,15 +31,22 @@ import {
     setOrderCustomFieldsDocument,
     transitionOrderToStateDocument,
 } from '../orders.graphql.js';
-import { canAddFulfillment, canRefundOrder, shouldShowAddManualPaymentButton } from '../utils/order-utils.js';
-
+import { useOrderSearch } from '../utils/order-scope.js';
+import {
+    canAddFulfillment,
+    canCancelOrderWithoutRefund,
+    canRefundOrder,
+    shouldShowAddManualPaymentButton,
+} from '../utils/order-utils.js';
 
 import { AddManualPaymentDialog } from './add-manual-payment-dialog.js';
+import { CancelOrderDialog } from './cancel-order-dialog.js';
 import { FulfillOrderDialog } from './fulfill-order-dialog.js';
 import { FulfillmentDetails } from './fulfillment-details.js';
 import { OrderAddress } from './order-address.js';
 import { OrderHistoryContainer } from './order-history/order-history-container.js';
 import { orderHistoryQueryKey } from './order-history/use-order-history.js';
+import { hasPricingStatus, OrderPricingStatus } from './order-pricing-status.js';
 import { OrderProcessDialog } from './order-process-dialog.js';
 import { OrderTable } from './order-table.js';
 import { OrderTaxSummary } from './order-tax-summary.js';
@@ -73,6 +81,8 @@ export function OrderDetailShared({
     titleSlot,
     beforeOrderTable,
 }: Readonly<OrderDetailSharedProps>) {
+    const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -82,7 +92,7 @@ export function OrderDetailShared({
     const { form, submitHandler, entity, refreshEntity } = useDetailPage({
         pageId,
         queryDocument: addCustomFields(orderDetailDocument, {
-            includeNestedFragments: ['OrderLine', 'Fulfillment'],
+            includeNestedFragments: ['OrderLine', 'Fulfillment', 'OrderAddress'],
         }),
         updateDocument: setOrderCustomFieldsDocument,
         setValuesForUpdate: (entity: any) => {
@@ -105,11 +115,12 @@ export function OrderDetailShared({
 
     const { transitionToState } = useTransitionOrderToState(entity?.id);
     const transitionOrderToStateMutation = useMutation({
-        mutationFn: api.mutate(transitionOrderToStateDocument),
+        mutationFn: scopedApi.mutate(transitionOrderToStateDocument),
     });
 
     const customFieldConfig = useCustomFieldConfig('Order');
     const refundDialogRef = useRef<RefundOrderDialogRef>(null);
+    const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 
     const refreshPage = useCallback(async () => {
         if (!entity) return;
@@ -128,6 +139,7 @@ export function OrderDetailShared({
             .map((state: string) => ({
                 label: t`Transition to ${getTranslatedOrderState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
+                icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),
                 onClick: async () => {
                     const transitionError = await transitionToState(state);
@@ -150,13 +162,13 @@ export function OrderDetailShared({
                 state: 'Modifying',
             });
             await refreshPage();
-            await navigate({ to: `/orders/$id/modify`, params: { id: entity.id } });
+            await navigate({ to: `/orders/$id/modify`, params: { id: entity.id }, search: orderSearch });
         } catch (error) {
             toast(t`Failed to modify order`, {
                 description: error instanceof Error ? error.message : 'Unknown error',
             });
         }
-    }, [entity, transitionOrderToStateMutation, refreshPage, navigate, t]);
+    }, [entity, transitionOrderToStateMutation, refreshPage, navigate, orderSearch, t]);
 
     const ModifyMenuItem = useCallback(
         () => (
@@ -180,6 +192,18 @@ export function OrderDetailShared({
         [],
     );
 
+    const CancelMenuItem = useCallback(
+        () => (
+            <PermissionGuard requires={['UpdateOrder']}>
+                <DropdownMenuItem onClick={() => setCancelDialogOpen(true)}>
+                    <Ban className="w-4 h-4" />
+                    <Trans>Cancel order</Trans>
+                </DropdownMenuItem>
+            </PermissionGuard>
+        ),
+        [],
+    );
+
     if (!entity) {
         return null;
     }
@@ -188,15 +212,17 @@ export function OrderDetailShared({
     const showAddPaymentButton = shouldShowAddManualPaymentButton(entity);
     const showFulfillButton = canAddFulfillment(entity);
     const showRefundOption = canRefundOrder(entity);
+    const showCancelOption = canCancelOrderWithoutRefund(entity);
     const orderStateControl = (
-        <div className="flex items-center gap-1.5" data-testid="order-state-control">
+        <div data-testid="order-state-control">
             <StateTransitionControl
                 currentState={entity.state}
                 statesTranslationFunction={getTranslatedOrderState}
                 actions={stateTransitionActions}
                 isLoading={transitionOrderToStateMutation.isPending}
-            />
-            <OrderProcessDialog currentState={entity.state} />
+            >
+                <OrderProcessDialog currentState={entity.state} />
+            </StateTransitionControl>
         </div>
     );
 
@@ -207,6 +233,7 @@ export function OrderDetailShared({
                 dropdownMenuItems={[
                     ...(nextStates.includes('Modifying') ? [{ component: ModifyMenuItem }] : []),
                     ...(showRefundOption ? [{ component: RefundMenuItem }] : []),
+                    ...(showCancelOption ? [{ component: CancelMenuItem }] : []),
                 ]}
             >
                 {!isMobile && <ActionBarItem itemId="order-state-control">{orderStateControl}</ActionBarItem>}
@@ -230,16 +257,26 @@ export function OrderDetailShared({
                         />
                     </ActionBarItem>
                 )}
-                {showRefundOption && (
-                    <RefundOrderDialog
-                        ref={refundDialogRef}
-                        order={entity}
-                        onSuccess={() => {
-                            void refreshPage();
-                        }}
-                    />
-                )}
             </PageActionBar>
+            {showRefundOption && (
+                <RefundOrderDialog
+                    ref={refundDialogRef}
+                    order={entity}
+                    onSuccess={() => {
+                        void refreshPage();
+                    }}
+                />
+            )}
+            {showCancelOption && (
+                <CancelOrderDialog
+                    orderId={entity.id}
+                    open={cancelDialogOpen}
+                    onOpenChange={setCancelDialogOpen}
+                    onSettled={() => {
+                        void refreshPage();
+                    }}
+                />
+            )}
             <PageLayout>
                 {isMobile && (
                     <PageBlock column="side" blockId="state">
@@ -248,6 +285,11 @@ export function OrderDetailShared({
                 )}
                 {/* Main Column Blocks */}
                 {beforeOrderTable?.(entity)}
+                {hasPricingStatus(entity) && (
+                    <PageBlock column="main" blockId="order-pricing-status" layout="bare">
+                        <OrderPricingStatus order={entity} />
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="order-table" layout="bare">
                     <OrderTable order={entity} pageId={pageId} />
                 </PageBlock>
@@ -265,17 +307,21 @@ export function OrderDetailShared({
                     </PageBlock>
                 ) : null}
                 <PageBlock column="main" blockId="payment-details" title={<Trans>Payment details</Trans>}>
-                    <div className="space-y-3">
-                        {entity?.payments?.map((payment: any) => (
-                            <div key={payment.id} className="rounded-lg bg-muted/30 p-4">
-                                <PaymentDetails
-                                    payment={payment}
-                                    currencyCode={entity.currencyCode}
-                                    onSuccess={refreshPage}
-                                />
-                            </div>
-                        ))}
-                    </div>
+                    {entity?.payments?.length ? (
+                        <div className="divide-y [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+                            {entity.payments.map((payment: any) => (
+                                <div key={payment.id}>
+                                    <PaymentDetails
+                                        payment={payment}
+                                        currencyCode={entity.currencyCode}
+                                        onSuccess={refreshPage}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <EmptyState size="sm" icon={<CreditCard />} title={<Trans>No payments</Trans>} />
+                    )}
                 </PageBlock>
                 <PageBlock
                     column="main"
@@ -283,9 +329,9 @@ export function OrderDetailShared({
                     title={<Trans>Fulfillment details</Trans>}
                 >
                     {entity.fulfillments?.length ? (
-                        <div className="space-y-3">
+                        <div className="divide-y [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
                             {entity.fulfillments.map((fulfillment: any) => (
-                                <div key={fulfillment.id} className="rounded-lg bg-muted/30 p-4">
+                                <div key={fulfillment.id}>
                                     <FulfillmentDetails
                                         order={entity}
                                         fulfillment={fulfillment}
@@ -297,9 +343,12 @@ export function OrderDetailShared({
                             ))}
                         </div>
                     ) : (
-                        <div className="text-muted-foreground text-sm">
-                            <Trans>No fulfillments</Trans>
-                        </div>
+                        <EmptyState
+                            size="sm"
+                            icon={<Truck />}
+                            title={<Trans>No fulfillments</Trans>}
+                            description={<Trans>Fulfillments appear here once items are shipped.</Trans>}
+                        />
                     )}
                 </PageBlock>
                 <PageBlock column="main" blockId="order-history" title={<Trans>Order history</Trans>}>
@@ -308,14 +357,15 @@ export function OrderDetailShared({
                 {/* Side Column Blocks */}
                 <PageBlock column="side" blockId="customer" title={<Trans>Customer</Trans>}>
                     {entity?.customer ? (
-                        <Button variant="outline" render={<Link to={`/customers/${entity.customer.id}`} />}>
+                        <Button
+                            variant="outline"
+                            render={<Link to={`/customers/${entity.customer.id}`} search={orderSearch} />}
+                        >
                             <User className="w-4 h-4" />
                             {entity.customer.firstName} {entity.customer.lastName}
                         </Button>
                     ) : (
-                        <div className="text-muted-foreground text-xs font-medium p-3 border rounded-md">
-                            <Trans>No customer</Trans>
-                        </div>
+                        <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />
                     )}
                     <div className="mt-4 divide-y">
                         {entity?.shippingAddress && (

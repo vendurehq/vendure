@@ -128,7 +128,7 @@ import {
  *
  * `globalTemplateVars` is an object that can be passed to the configuration of the Email Plugin with static object variables.
  * You can also pass an async function that will be called with the `RequestContext` and the `Injector` so you can access services
- * and e.g. load channel specific theme configurations.
+ * and e.g. load Store-specific theme configurations.
  *
  * @example
  * ```ts
@@ -145,8 +145,7 @@ import {
  *    globalTemplateVars: async (ctx, injector) => {
  *      const myAsyncService = injector.get(MyAsyncService);
  *      const asyncValue = await myAsyncService.get(ctx);
- *      const channel = ctx.channel;
- *      const { primaryColor } = channel.customFields.theme;
+ *      const primaryColor = ctx.store?.customFields?.theme?.primaryColor;
  *      const theme = {
  *         primaryColor,
  *         asyncValue,
@@ -160,7 +159,10 @@ import {
  *
  * The following helper functions are available for use in email templates:
  *
- * * `formatMoney`: Formats an amount of money (which are always stored as integers in Vendure) as a decimal, e.g. `123` => `1.23`
+ * * `formatMoney`: Formats an amount of money (which are always stored as integers in Vendure) as a decimal, with the number
+ *   of decimal places of the configured {@link MoneyStrategy}. At the default precision of 2, `123` => `1.23`. At precision 4,
+ *   `9595` => `0.9595`. With a currency code, e.g. `{{ formatMoney total currencyCode }}`, it is formatted as that currency,
+ *   still with every decimal place of the configured precision: `€0.9595`.
  * * `formatDate`: Formats a Date value with the [dateformat](https://www.npmjs.com/package/dateformat) package.
  *
  * ## Extending the default email handler
@@ -222,7 +224,7 @@ import {
  * ## Dynamic SMTP settings
  *
  * Instead of defining static transport settings, you can also provide a function that dynamically resolves
- * channel aware transport settings.
+ * Store-aware transport settings.
  *
  * @example
  * ```ts
@@ -311,7 +313,8 @@ import {
 @VendurePlugin({
     imports: [PluginCommonModule],
     providers: [{ provide: EMAIL_PLUGIN_OPTIONS, useFactory: () => EmailPlugin.options }, EmailProcessor],
-    compatibility: '^3.0.0',
+    // TODO(v4.0.0): '^4.0.0' once the workspace version is 4.x.
+    compatibility: '>=3.8.0 <5.0.0-0',
 })
 export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdown, NestModule {
     private static options: InitializedEmailPluginOptions;
@@ -426,7 +429,7 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
             }
             const result = await handler.handle(
                 event as any,
-                globalTemplateVars as { [key: string]: any },
+                globalTemplateVars,
                 injector,
             );
             if (!result) {

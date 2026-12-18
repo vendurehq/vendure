@@ -2,11 +2,9 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     ConfigurableOperationDefinition,
     DeletionResponse,
-    MutationAssignPaymentMethodsToChannelArgs,
     MutationCreatePaymentMethodArgs,
     MutationDeletePaymentMethodArgs,
     MutationDeletePaymentMethodsArgs,
-    MutationRemovePaymentMethodsFromChannelArgs,
     MutationUpdatePaymentMethodArgs,
     Permission,
     QueryPaymentMethodArgs,
@@ -97,25 +95,5 @@ export class PaymentMethodResolver {
     @Allow(Permission.ReadSettings, Permission.ReadPaymentMethod)
     paymentMethodEligibilityCheckers(@Ctx() ctx: RequestContext): ConfigurableOperationDefinition[] {
         return this.paymentMethodService.getPaymentMethodEligibilityCheckers(ctx);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateSettings, Permission.UpdatePaymentMethod)
-    async assignPaymentMethodsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignPaymentMethodsToChannelArgs,
-    ): Promise<Array<Translated<PaymentMethod>>> {
-        return await this.paymentMethodService.assignPaymentMethodsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.DeleteSettings, Permission.DeletePaymentMethod)
-    async removePaymentMethodsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemovePaymentMethodsFromChannelArgs,
-    ): Promise<Array<Translated<PaymentMethod>>> {
-        return await this.paymentMethodService.removePaymentMethodsFromChannel(ctx, args.input);
     }
 }

@@ -11,6 +11,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, FocusIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+
 import { AssetFocalPointEditor, Point } from './asset-focal-point-editor.js';
 import { AssetPreviewSelector } from './asset-preview-selector.js';
 import { AssetProperties } from './asset-properties.js';
@@ -177,6 +178,7 @@ export function AssetPreview({
                             className="absolute left-4 z-10"
                             onClick={() => setAssetIndex(i => i - 1)}
                             disabled={assetIndex === 0}
+                            aria-label={t`Previous asset`}
                         >
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
@@ -186,6 +188,7 @@ export function AssetPreview({
                             className="absolute right-4 z-10"
                             onClick={() => setAssetIndex(i => i + 1)}
                             disabled={assetIndex === assets.length - 1}
+                            aria-label={t`Next asset`}
                         >
                             <ChevronRight className="h-4 w-4" />
                         </Button>

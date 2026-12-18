@@ -1,10 +1,12 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isFieldDisabled } from '@/vdb/framework/form-engine/utils.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z, type ZodObject } from '@/vdb/lib/zod.js';
 import { i18n } from '@lingui/core';
@@ -78,7 +80,10 @@ function resolveWatchFieldPath(
  * @since 3.8.0
  */
 export function requireGeneratedCode(schema: ZodObject<any>) {
-    return schema.extend({ code: z.string().min(1, { message: i18n._(msg`This field is required`) }) });
+    return schema.extend({
+        // Like `@nonBlank` on the server, a whitespace-only code is rejected
+        code: z.string().regex(/\S/, { message: i18n._(msg`This field is required`) }),
+    });
 }
 
 /**
@@ -212,10 +217,12 @@ export function SlugInput({
 }: SlugInputProps & { placeholder?: string }) {
     const { t } = useLingui();
     const form = useFormContext();
-    const { contentLanguage } = useUserSettings().settings;
+    // The page's content language, whose translation the form edits
+    const { contentLanguage } = useContentLanguages();
     const isFormReadonly = isFieldDisabled(disabled, fieldDef);
     const [isManuallyReadonly, setIsManuallyReadonly] = useState(defaultReadonly);
     const isReadonly = isFormReadonly || isManuallyReadonly;
+    const toggleLabel = isManuallyReadonly ? t`Edit slug manually` : t`Generate slug automatically`;
 
     const actualWatchFieldName = resolveWatchFieldPath(
         name || '',
@@ -291,11 +298,12 @@ export function SlugInput({
 
     return (
         <div className="relative flex items-center gap-2">
-            <div className="flex-1 relative">
-                <Input
+            <InputGroup className="flex-1">
+                <InputGroupInput
                     value={displayValue}
                     onChange={e => handleChange(e.target.value)}
-                    disabled={isReadonly}
+                    disabled={isFormReadonly}
+                    readOnly={isReadonly}
                     placeholder={
                         isReadonly
                             ? value
@@ -303,51 +311,56 @@ export function SlugInput({
                                 : externalPlaceholder || t`Slug will be generated automatically...`
                             : t`Enter slug manually`
                     }
-                    className={cn(
-                        'pr-8',
-                        isReadonly && 'bg-muted text-muted-foreground',
-                        showLoading && 'text-muted-foreground',
-                        className,
-                    )}
+                    className={cn((isReadonly || showLoading) && 'text-muted-foreground', className)}
                     {...props}
                 />
                 {showLoading && (
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-                    </div>
+                    <InputGroupAddon align="inline-end">
+                        <Spinner className="text-muted-foreground" />
+                    </InputGroupAddon>
                 )}
-            </div>
+            </InputGroup>
 
             {!isFormReadonly && (
                 <>
                     {isManuallyReadonly && value && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            onClick={handleRegenerate}
-                            className="shrink-0"
-                            title={t`Regenerate slug from source field`}
-                            aria-label={t`Regenerate slug from source field`}
-                            disabled={!watchedValue || isLoading}
-                        >
-                            <RefreshCw className="h-4 w-4" />
-                        </Button>
+                        <Tooltip>
+                            <TooltipTrigger
+                                render={
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="icon"
+                                        onClick={handleRegenerate}
+                                        className="shrink-0"
+                                        aria-label={t`Regenerate slug from source field`}
+                                        disabled={!watchedValue || isLoading}
+                                    />
+                                }
+                            >
+                                <RefreshCw className="h-4 w-4" />
+                            </TooltipTrigger>
+                            <TooltipContent>{t`Regenerate slug from source field`}</TooltipContent>
+                        </Tooltip>
                     )}
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={toggleReadonly}
-                        className="shrink-0"
-                        title={isManuallyReadonly ? t`Edit slug manually` : t`Generate slug automatically`}
-                        aria-label={
-                            isManuallyReadonly ? t`Edit slug manually` : t`Generate slug automatically`
-                        }
-                    >
-                        {isManuallyReadonly ? <Edit className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                    </Button>
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    onClick={toggleReadonly}
+                                    className="shrink-0"
+                                    aria-label={toggleLabel}
+                                />
+                            }
+                        >
+                            {isManuallyReadonly ? <Edit className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                        </TooltipTrigger>
+                        <TooltipContent>{toggleLabel}</TooltipContent>
+                    </Tooltip>
                 </>
             )}
         </div>

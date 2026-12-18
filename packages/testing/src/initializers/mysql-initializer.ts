@@ -1,15 +1,16 @@
-import path from 'path';
-
+import { DatabaseNameOptions, getTestDatabaseName } from './test-database-name';
 import { DriverOptions, TestDbInitializer } from './test-db-initializer';
 
 export class MysqlInitializer implements TestDbInitializer<DriverOptions<'mysql' | 'mariadb'>> {
     private conn: import('mysql2/promise').Connection;
 
+    constructor(private options: DatabaseNameOptions = {}) {}
+
     async init(
         testFileName: string,
         connectionOptions: DriverOptions<'mysql' | 'mariadb'>,
     ): Promise<DriverOptions<'mysql' | 'mariadb'>> {
-        const dbName = this.getDbNameFromFilename(testFileName);
+        const dbName = getTestDatabaseName(testFileName, this.options.databaseNamePrefix);
         this.conn = await this.getMysqlConnection(connectionOptions);
         (connectionOptions as any).database = dbName;
         (connectionOptions as any).synchronize = true;
@@ -37,9 +38,5 @@ export class MysqlInitializer implements TestDbInitializer<DriverOptions<'mysql'
             password: connectionOptions.password,
         });
         return conn;
-    }
-
-    private getDbNameFromFilename(filename: string): string {
-        return 'e2e_' + path.basename(filename).replace(/[^a-z0-9_]/gi, '_');
     }
 }

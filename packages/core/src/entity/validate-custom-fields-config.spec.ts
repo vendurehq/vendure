@@ -1,7 +1,7 @@
 import { Type } from '@vendure/common/lib/shared-types';
 import { describe, expect, it } from 'vitest';
 
-import { CustomFields } from '../config/custom-field/custom-field-types';
+import { CustomFieldConfig, CustomFields } from '../config/custom-field/custom-field-types';
 
 import { coreEntitiesMap } from './entities';
 import { validateCustomFieldsConfig } from './validate-custom-fields-config';
@@ -211,9 +211,25 @@ describe('validateCustomFieldsConfig()', () => {
         ]);
     });
 
+    it('rejects an eager relation to the entity it is defined on', () => {
+        const config: CustomFields = {
+            Product: [
+                { name: 'related', type: 'relation', entity: coreEntitiesMap.Product, eager: true },
+                { name: 'lazyRelated', type: 'relation', entity: coreEntitiesMap.Product },
+                { name: 'variant', type: 'relation', entity: coreEntitiesMap.ProductVariant, eager: true },
+            ],
+        };
+        const result = validateCustomFieldsConfig(config, allEntities);
+
+        expect(result.valid).toBe(false);
+        expect(result.errors).toEqual([
+            'Product entity custom field "related" is an eager relation to Product itself, which TypeORM cannot load. Remove "eager: true".',
+        ]);
+    });
+
     it('rejects an index on a list field assembled dynamically', () => {
         const fields = [{ name: 'tags', type: 'string', list: true, index: true }];
-        const config: CustomFields = { Product: fields as CustomFields['Product'] };
+        const config: CustomFields = { Product: fields as CustomFieldConfig[] };
         const result = validateCustomFieldsConfig(config, allEntities, 'postgres');
 
         expect(result.valid).toBe(false);
@@ -231,7 +247,7 @@ describe('validateCustomFieldsConfig()', () => {
                 fields: [{ name: 'width', type: 'int' }],
             },
         ];
-        const config: CustomFields = { Product: fields as CustomFields['Product'] };
+        const config: CustomFields = { Product: fields as CustomFieldConfig[] };
         const result = validateCustomFieldsConfig(config, allEntities, 'postgres');
 
         expect(result.valid).toBe(false);
@@ -279,5 +295,140 @@ describe('validateCustomFieldsConfig()', () => {
 
         expect(result.valid).toBe(true);
         expect(result.errors).toEqual([]);
+    });
+
+    describe("scope: 'store'", () => {
+        it('accepts Store-scoped fields on an entity with a channel assignment entity', () => {
+            const config: CustomFields = {
+                Product: [
+                    { name: 'note', type: 'string', scope: 'store', nullable: true },
+                    {
+                        name: 'featured',
+                        type: 'relation',
+                        entity: coreEntitiesMap.Asset,
+                        scope: 'store',
+                    },
+                ],
+            };
+            expect(validateCustomFieldsConfig(config, allEntities)).toEqual({ valid: true, errors: [] });
+        });
+
+        it('rejects the old scope name "channel" and unknown scopes', () => {
+            const config = {
+                Product: [
+                    { name: 'old', type: 'string', scope: 'channel', nullable: true },
+                    { name: 'unknown', type: 'string', scope: 'market', nullable: true },
+                ],
+            } as unknown as CustomFields;
+            expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
+                'Product entity custom field "old" has scope "channel", which has been renamed to "store"',
+                'Product entity custom field "unknown" has scope "market", but the scope must be "global" or "store"',
+            ]);
+        });
+
+        it("rejects a Listing field with the name of a ProductVariant's Store-scoped field", () => {
+            const config: CustomFields = {
+                ProductVariant: [{ name: 'note', type: 'string', scope: 'store', nullable: true }],
+                Listing: [
+                    { name: 'note', type: 'string', nullable: true },
+                    { name: 'sellerSku', type: 'string', nullable: true },
+                ],
+            };
+            expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
+                'The Listing custom field "note" has the name of a Store-scoped custom field of ' +
+                    'ProductVariant, whose values the Listing table holds too. Rename one of them',
+            ]);
+        });
+
+        it('rejects Store-scoped fields on an entity without a channel assignment entity', () => {
+            const config: CustomFields = {
+                User: [{ name: 'note', type: 'string', scope: 'store' }],
+            };
+            expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
+                'User entity custom field(s) "note" have scope "store", but the entity has no Store ' +
+                    'assignment entity (declared with @StoreAssignmentEntity)',
+            ]);
+        });
+
+        it('accepts struct fields, list fields, list relations, unique and secret fields', () => {
+            const config: CustomFields = {
+                Product: [
+                    {
+                        name: 'structured',
+                        type: 'struct',
+                        fields: [{ name: 'a', type: 'string' }],
+                        scope: 'store',
+                    },
+                    { name: 'tags', type: 'string', list: true, scope: 'store' },
+                    { name: 'uniqueValue', type: 'string', unique: true, scope: 'store' },
+                    { name: 'hidden', type: 'string', secret: true, scope: 'store' },
+                    {
+                        name: 'many',
+                        type: 'relation',
+                        entity: coreEntitiesMap.Asset,
+                        list: true,
+                        scope: 'store',
+                    },
+                ],
+            };
+            expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([]);
+        });
+
+        it('rejects nullable: false on lists and relations, and onDelete which would affect the assignment row', () => {
+            const config: CustomFields = {
+                Product: [
+                    { name: 'tags', type: 'string', list: true, nullable: false, scope: 'store' },
+                    {
+                        name: 'banner',
+                        type: 'relation',
+                        entity: coreEntitiesMap.Asset,
+                        nullable: false,
+                        scope: 'store',
+                    },
+                    {
+                        name: 'gallery',
+                        type: 'relation',
+                        entity: coreEntitiesMap.Asset,
+                        list: true,
+                        onDelete: 'NO ACTION',
+                        scope: 'store',
+                    },
+                    {
+                        name: 'cascading',
+                        type: 'relation',
+                        entity: coreEntitiesMap.Asset,
+                        onDelete: 'CASCADE',
+                        scope: 'store',
+                    },
+                ],
+            };
+            const errors = validateCustomFieldsConfig(config, allEntities).errors;
+            // Other rules may report on the same fields too
+            expect(errors).toEqual(
+                expect.arrayContaining([
+                    expect.stringContaining(
+                        '"tags" has scope "store", which does not support "nullable: false"',
+                    ),
+                    expect.stringContaining(
+                        '"banner" has scope "store", which does not support "nullable: false"',
+                    ),
+                    expect.stringContaining(
+                        `"gallery" has scope "store", which only supports "onDelete: 'CASCADE'" on a list relation`,
+                    ),
+                    expect.stringContaining(
+                        `"cascading" has scope "store", which does not support "onDelete: 'CASCADE'"`,
+                    ),
+                ]),
+            );
+        });
+
+        it('rejects the field types and options which are not supported', () => {
+            const config: CustomFields = {
+                Product: [{ name: 'localized', type: 'localeString', scope: 'store' }],
+            };
+            expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
+                'Product entity custom field "localized" has scope "store", which does not support type "localeString"',
+            ]);
+        });
     });
 });

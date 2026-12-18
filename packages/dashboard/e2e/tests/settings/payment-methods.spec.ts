@@ -1,7 +1,11 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Payment Methods require ConfigurableOperation handler selectors.
 // The eligibility checker is optional; only the handler is required.
@@ -18,7 +22,7 @@ test.describe('Payment Methods CRUD', () => {
 
     const detailPage = (page: Page) =>
         new BaseDetailPage(page, {
-            newPath: '/payment-methods/new',
+            newPath: `/payment-methods/new?store=${DEFAULT_STORE_ID}`,
             pathPrefix: '/payment-methods/',
             newTitle: 'New payment method',
         });
@@ -100,8 +104,168 @@ test.describe('Payment Methods CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('E2E Updated Payment');
+        await lp.expectOnlyRows('E2E Updated Payment');
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
+    });
+});
+
+test.describe('Payment method eligibility checker', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const methodName = 'Checker Persistence Payment';
+    const renamedName = 'Checker Persistence Renamed';
+    const selectCheckerButton = (page: Page) =>
+        page.getByRole('button', { name: 'Select Payment Eligibility Checker' });
+    // The checker's "Remove" button, found from the checker's own label. The handler block has one too.
+    const removeCheckerButton = (page: Page) =>
+        page
+            .getByText('Always eligible')
+            .locator('xpath=ancestor::*[.//button[@aria-label="Remove"]][1]')
+            .getByRole('button', { name: 'Remove' });
+
+    const detailPage = (page: Page) =>
+        new BaseDetailPage(page, {
+            newPath: `/payment-methods/new?store=${DEFAULT_STORE_ID}`,
+            pathPrefix: '/payment-methods/',
+            newTitle: 'New payment method',
+        });
+
+    const openMethod = async (page: Page, name: string) => {
+        const lp = new BaseListPage(page, {
+            path: '/payment-methods',
+            title: 'Payment Methods',
+            newButtonLabel: 'New Payment Method',
+        });
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.search(name);
+        await lp.clickEntity(name);
+        await expect(page).toHaveURL(/\/payment-methods\/[^/]+$/);
+    };
+
+    test('should save a selected checker when creating a payment method', async ({ page }) => {
+        const dp = detailPage(page);
+        await dp.gotoNew();
+        await dp.expectNewPageLoaded();
+        await dp.fillInput('Name', methodName);
+        await dp.fillInput('Code', 'e2e-checker-persistence');
+        await page.getByRole('button', { name: 'Select Payment Handler' }).click();
+        await page.getByRole('menuitem', { name: /dummy payment/i }).click();
+        await selectCheckerButton(page).click();
+        await page.getByRole('menuitem', { name: 'Always eligible' }).click();
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created payment method/);
+        await dp.expectNavigatedToExisting();
+
+        await page.reload();
+        await expect(page.getByText('Always eligible')).toBeVisible();
+    });
+
+    test('should keep the checker when another field changes', async ({ page }) => {
+        await openMethod(page, methodName);
+        const dp = detailPage(page);
+        await expect(page.getByText('Always eligible')).toBeVisible();
+        await dp.fillInput('Name', renamedName);
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/Successfully updated payment method/);
+
+        await page.reload();
+        await expect(page.getByText('Always eligible')).toBeVisible();
+    });
+
+    // Removing the checker and saving must clear it. The update input leaves out an untouched
+    // field, and the server keeps the stored value unless the input sets the checker to null.
+    test('should remove the checker and keep it removed after a reload', async ({ page }) => {
+        await openMethod(page, renamedName);
+        const dp = detailPage(page);
+        await removeCheckerButton(page).click();
+        await expect(selectCheckerButton(page)).toBeVisible();
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/Successfully updated payment method/);
+
+        await page.reload();
+        await expect(selectCheckerButton(page)).toBeVisible();
+        await expect(page.getByText('Always eligible')).toHaveCount(0);
+    });
+
+    test('should delete the payment method', async ({ page }) => {
+        const lp = new BaseListPage(page, {
+            path: '/payment-methods',
+            title: 'Payment Methods',
+            newButtonLabel: 'New Payment Method',
+        });
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.search(renamedName);
+        await lp.expectOnlyRows(renamedName);
+        await lp.bulkDelete('all');
+        await lp.expectSuccessToast();
+    });
+});
+
+// OSS-2005 — a global administrator picks the Store of a new payment method on its page
+test.describe('The Store of a new payment method', () => {
+    const stamp = Date.now();
+    const storeCode = `e2e-payment-owner-${stamp}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let paymentMethodId: string | undefined;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        storeId = await fixtures.createStore(storeCode);
+    });
+
+    test.afterAll(async () => {
+        if (paymentMethodId) {
+            await fixtures.gql(
+                `mutation ($id: ID!) { deletePaymentMethod(id: $id, force: true) { result } }`,
+                { id: paymentMethodId },
+                storeCode,
+            );
+        }
+        await fixtures.cleanUp();
+    });
+
+    // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
+    test('creates a payment method in the Store picked', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            const dp = new BaseDetailPage(page, {
+                newPath: '/payment-methods/new',
+                pathPrefix: '/payment-methods/',
+                newTitle: 'New payment method',
+            });
+            await dp.gotoNew();
+            await dp.expectNewPageLoaded();
+            await dp.fillInput('Name', `E2E Store payment ${stamp}`);
+            await dp.fillInput('Code', `e2e-store-payment-${stamp}`);
+            await page.getByRole('button', { name: 'Select Payment Handler' }).click();
+            await page.getByRole('menuitem', { name: /dummy payment/i }).click();
+
+            // A payment method is always owned by a Store, so only the Store is asked for
+            await expect(page.getByRole('combobox', { name: 'Owner' })).toHaveCount(0);
+            await expect(page.getByTestId('new-entity-owner-note')).toHaveText(
+                'Pick a Store to create this in.',
+            );
+            await expect(dp.createButton).toBeDisabled();
+            await page.getByRole('combobox', { name: 'Select Stores' }).click();
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await saveScreenshot(page, 'oss-2005-3a-payment-method-owner-store-picked');
+
+            await dp.clickCreate();
+            await dp.expectSuccessToast(/Successfully created payment method/);
+            await dp.expectNavigatedToExisting();
+            paymentMethodId = new URL(page.url()).pathname.split('/').pop() as string;
+            // The page reads it in its own Store
+            await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
+            const { paymentMethod } = await fixtures.gql(
+                `query ($id: ID!) { paymentMethod(id: $id) { owner { kind storeId } } }`,
+                { id: paymentMethodId },
+            );
+            expect(paymentMethod.owner).toEqual({ kind: 'STORE', storeId });
+        });
     });
 });

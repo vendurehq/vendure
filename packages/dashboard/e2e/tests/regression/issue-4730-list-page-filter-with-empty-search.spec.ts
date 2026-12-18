@@ -36,17 +36,17 @@ test.describe('Issue 4730 — list-page column filter with empty search', () => 
         const dialog = page.locator('[role="dialog"]');
         await expect(dialog).toBeVisible();
         await dialog.getByPlaceholder('Enter filter value...').fill('OSS-536-NOMATCH-TOKEN');
-        await dialog.getByRole('button', { name: 'Apply filter' }).click();
-
-        // Wait for the refetch
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        // Wait for the refetch, from before the click: it can answer before the click returns
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            dialog.getByRole('button', { name: 'Apply filter' }).click(),
+        ]);
 
         // Before the fix this would still show `initialCount` rows because the
         // empty-search `contains: ''` clauses (OR'd in via filterOperator)
         // matched every row, ignoring the column filter entirely. After the
         // fix the only row left is the "No results" empty-state row.
-        const filteredCount = await lp.getRows().count();
-        expect(filteredCount).toBeLessThan(initialCount);
+        await expect.poll(() => lp.getRows().count()).toBeLessThan(initialCount);
         await expect(page.getByText('No results', { exact: true })).toBeVisible();
     });
 });

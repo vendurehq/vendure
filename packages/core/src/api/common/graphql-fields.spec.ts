@@ -18,14 +18,12 @@ import { graphqlFields } from './graphql-fields';
  */
 function buildInfo(source: string, variableValues: Record<string, unknown> = {}): GraphQLResolveInfo {
     const doc = parse(source);
-    const operation = doc.definitions.find(
-        d => d.kind === 'OperationDefinition',
-    ) as OperationDefinitionNode;
+    const operation = doc.definitions.find(d => d.kind === 'OperationDefinition') as OperationDefinitionNode;
     const fragments = Object.fromEntries(
         doc.definitions
             .filter(d => d.kind === 'FragmentDefinition')
             .map(d => {
-                const f = d as FragmentDefinitionNode;
+                const f = d;
                 return [f.name.value, f];
             }),
     );

@@ -5,6 +5,7 @@ import {
     DeletionResponse,
     DeletionResult,
     LanguageCode,
+    Permission,
     UpdateFacetValueInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -14,7 +15,9 @@ import DataLoader from 'dataloader';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { EntityNotFoundError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
+import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
@@ -26,13 +29,18 @@ import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../entity/facet/facet.entity';
 import { EventBus } from '../../event-bus';
 import { FacetValueEvent } from '../../event-bus/events/facet-value-event';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import {
+    assertSellerOwnerAllowed,
+    OwnerAccessChecker,
+} from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
+import { getDefaultCreateOwner, getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
-
-import { ChannelService } from './channel.service';
 
 /**
  * @description
@@ -48,46 +56,25 @@ export class FacetValueService {
         private translatableSaver: TranslatableSaver,
         private configService: ConfigService,
         private customFieldRelationService: CustomFieldRelationService,
-        private channelService: ChannelService,
         private eventBus: EventBus,
         private translator: TranslatorService,
         private listQueryBuilder: ListQueryBuilder,
         private requestCache: RequestContextCacheService,
+        private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
-    /**
-     * @deprecated Use {@link FacetValueService.findAll findAll(ctx, lang)} instead
-     */
-    findAll(lang: LanguageCode): Promise<Array<Translated<FacetValue>>>;
-    findAll(ctx: RequestContext, lang: LanguageCode): Promise<Array<Translated<FacetValue>>>;
-    findAll(
-        ctxOrLang: RequestContext | LanguageCode,
-        lang?: LanguageCode,
-    ): Promise<Array<Translated<FacetValue>>> {
-        const [repository, languageCode, channelLanguageCode] =
-            ctxOrLang instanceof RequestContext
-                ? [
-                      this.connection.getRepository(ctxOrLang, FacetValue),
-                      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                      lang!,
-                      ctxOrLang.channel.defaultLanguageCode,
-                  ]
-                : [this.connection.rawConnection.getRepository(FacetValue), ctxOrLang, undefined];
-        const globalDefaultLanguageCode = this.configService.defaultLanguageCode;
+    findAll(ctx: RequestContext, lang: LanguageCode): Promise<Array<Translated<FacetValue>>> {
+        const repository = this.connection.getRepository(ctx, FacetValue);
+        const languageCodes = getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode, lang);
         return repository
             .find({
                 relations: { facet: true },
             })
             .then(facetValues =>
-                facetValues.map(facetValue =>
-                    translateDeep(
-                        facetValue,
-                        channelLanguageCode
-                            ? [languageCode, channelLanguageCode, globalDefaultLanguageCode]
-                            : [languageCode, globalDefaultLanguageCode],
-                        ['facet'],
-                    ),
-                ),
+                facetValues
+                    .filter(facetValue => isReadableOwned(ctx, facetValue))
+                    .map(facetValue => translateDeep(facetValue, languageCodes, ['facet'])),
             );
     }
 
@@ -107,7 +94,7 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: ctx.channelId,
+                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([items, totalItems]) => {
@@ -127,23 +114,23 @@ export class FacetValueService {
             })
             .then(
                 facetValue =>
-                    (facetValue && this.translator.translate(facetValue, ctx, ['facet'])) ?? undefined,
+                    (facetValue &&
+                        isReadableOwned(ctx, facetValue) &&
+                        this.translator.translate(facetValue, ctx, ['facet'])) ||
+                    undefined,
             );
     }
 
     findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<FacetValue>>> {
-        const facetValues = this.connection.findByIdsInChannel(ctx, FacetValue, ids, ctx.channelId, {
+        // A Store sees the global FacetValues and its own, even on a global Product.
+        return findReadableOwnedByIds(ctx, this.connection, FacetValue, ids, {
             relations: ['facet'],
-        });
-        return facetValues.then(values =>
-            values.map(facetValue => this.translator.translate(facetValue, ctx, ['facet'])),
-        );
+        }).then(values => values.map(facetValue => this.translator.translate(facetValue, ctx, ['facet'])));
     }
 
     /**
      * @description
-     * Returns the FacetValues assigned to the given Product which are available in the
-     * Channel of the RequestContext. Concurrent calls in the same request are batched into
+     * Returns the FacetValues assigned to the given Product which can be read in the context. Concurrent calls in the same request are batched into
      * a fixed number of queries.
      *
      * @since 3.8.0
@@ -154,8 +141,8 @@ export class FacetValueService {
 
     /**
      * Resolving `Product.facetValues` on a product list costs several queries per product
-     * otherwise. Held against the RequestContext which also supplies the channel filter, so a
-     * single loader cannot mix channels. `cache: false` batches without memoizing, so a write
+     * otherwise. Held against the RequestContext which also decides what can be read, so a
+     * single loader cannot mix contexts. `cache: false` batches without memoizing, so a write
      * earlier in the request is not masked.
      */
     private getProductFacetValuesLoader(ctx: RequestContext): DataLoader<ID, Array<Translated<FacetValue>>> {
@@ -185,14 +172,14 @@ export class FacetValueService {
             // `Product.facetValues` stable for API clients.
             .orderBy('facetValue.id', 'ASC')
             .getRawMany();
-        // One channel-filtered read for the whole batch.
+        // One read for the whole batch, limited to the values the context can read.
         const facetValues = await this.findByIds(ctx, unique(links.map(link => link.facetValueId)));
         const facetValuesById = new Map(facetValues.map(facetValue => [String(facetValue.id), facetValue]));
         const byProductId = new Map<string, Array<Translated<FacetValue>>>();
         for (const { productId, facetValueId } of links) {
             const facetValue = facetValuesById.get(String(facetValueId));
             if (!facetValue) {
-                // Not in the Channel of the RequestContext
+                // Not readable in the context
                 continue;
             }
             const existing = byProductId.get(String(productId));
@@ -217,7 +204,11 @@ export class FacetValueService {
                     facet: { id },
                 },
             })
-            .then(values => values.map(facetValue => this.translator.translate(facetValue, ctx)));
+            .then(values =>
+                values
+                    .filter(facetValue => isReadableOwned(ctx, facetValue))
+                    .map(facetValue => this.translator.translate(facetValue, ctx)),
+            );
     }
 
     /**
@@ -234,7 +225,7 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: ctx.channelId,
+                owners: getReadableOwners(ctx),
                 entityAlias: 'facetValue',
             })
             .andWhere('facetValue.facetId = :id', { id })
@@ -252,14 +243,24 @@ export class FacetValueService {
         facet: Facet,
         input: CreateFacetValueInput | CreateFacetValueWithFacetInput,
     ): Promise<Translated<FacetValue>> {
+        if (!isReadableOwned(ctx, facet)) {
+            throw new EntityNotFoundError('Facet', facet.id);
+        }
+        // A value created in a global context belongs to the owner of its Facet, and otherwise to
+        // the owner of the context, which a Seller may not be
+        const owner = ctx.isGlobal
+            ? { ownerStoreId: facet.ownerStoreId ?? null, ownerSellerId: facet.ownerSellerId ?? null }
+            : getDefaultCreateOwner(ctx);
+        assertSellerOwnerAllowed(owner);
         const facetValue = await this.translatableSaver.create({
             ctx,
             input,
             entityType: FacetValue,
             translationType: FacetValueTranslation,
-            beforeSave: async fv => {
+            beforeSave: fv => {
                 fv.facet = facet;
-                await this.channelService.assignToCurrentChannel(fv, ctx);
+                // A Store may add its own values to a global Facet
+                Object.assign(fv, owner);
             },
         });
         const facetValueWithRelations = await this.customFieldRelationService.updateRelations(
@@ -273,8 +274,12 @@ export class FacetValueService {
     }
 
     async update(ctx: RequestContext, input: UpdateFacetValueInput): Promise<Translated<FacetValue>> {
-        // Ensure the entity belongs to the active channel before updating.
-        await this.connection.getEntityOrThrow(ctx, FacetValue, input.id, { channelId: ctx.channelId });
+        // Ensure the entity belongs to the active store, and that the context may edit it.
+        const existing = await this.getReadableOrThrow(ctx, input.id);
+        await this.ownerAccessChecker.assertCanEdit(ctx, existing, [
+            Permission.UpdateCatalog,
+            Permission.UpdateFacet,
+        ]);
         const facetValue = await this.translatableSaver.update({
             ctx,
             input,
@@ -287,6 +292,11 @@ export class FacetValueService {
     }
 
     async delete(ctx: RequestContext, id: ID, force: boolean = false): Promise<DeletionResponse> {
+        const facetValue = await this.getReadableOrThrow(ctx, id);
+        await this.ownerAccessChecker.assertCanEdit(ctx, facetValue, [
+            Permission.DeleteCatalog,
+            Permission.DeleteFacet,
+        ]);
         const { productCount, variantCount } = await this.checkFacetValueUsage(ctx, [id]);
 
         const isInUse = !!(productCount || variantCount);
@@ -294,9 +304,6 @@ export class FacetValueService {
         let message = '';
         let result: DeletionResult;
 
-        const facetValue = await this.connection.getEntityOrThrow(ctx, FacetValue, id, {
-            channelId: ctx.channelId,
-        });
         const i18nVars = {
             products: productCount,
             variants: variantCount,
@@ -328,6 +335,18 @@ export class FacetValueService {
     }
 
     /**
+     * A FacetValue which the context may read: a global one, or one of the Store of the context. A
+     * global context reads every owner.
+     */
+    private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<FacetValue> {
+        const facetValue = await findOneReadableOwned(ctx, this.connection, FacetValue, id);
+        if (!facetValue) {
+            throw new EntityNotFoundError('FacetValue', id);
+        }
+        return facetValue;
+    }
+
+    /**
      * @description
      * Checks for usage of the given FacetValues in any Products or Variants, and returns the counts.
      */
@@ -351,18 +370,18 @@ export class FacetValueService {
             .andWhere('variant.deletedAt IS NULL');
 
         if (channelId) {
+            // The Products and variants of the Store. Its rows of the FacetValues only hold their
+            // Store-scoped custom field values, so they do not narrow the count.
             consumingProductsQb
                 .leftJoin('product.channels', 'product_channel')
-                .leftJoin('facetValues.channels', 'channel')
                 .andWhere('product_channel.id = :channelId')
-                .andWhere('channel.id = :channelId')
                 .setParameter('channelId', channelId);
-            consumingVariantsQb
-                .leftJoin('variant.channels', 'variant_channel')
-                .leftJoin('facetValues.channels', 'channel')
-                .andWhere('variant_channel.id = :channelId')
-                .andWhere('channel.id = :channelId')
-                .setParameter('channelId', channelId);
+            this.channelAssignmentService.restrictToStoreMembers(
+                consumingVariantsQb,
+                ProductVariant,
+                'variant',
+                channelId,
+            );
         }
 
         return {

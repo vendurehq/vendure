@@ -5,13 +5,14 @@ import { act, useContext } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SETTINGS_STORE_KEY_USER_SETTINGS } from '../storage-keys.js';
+import { LS_KEY_USER_SETTINGS, SETTINGS_STORE_KEY_USER_SETTINGS } from '../storage-keys.js';
+
 import { AuthContext, AuthProvider } from './auth.js';
 import { UserSettingsContext, type UserSettingsContextType, UserSettingsProvider } from './user-settings.js';
 
 const apiMock = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn() }));
 
-vi.mock('../graphql/api.js', () => ({ api: apiMock }));
+vi.mock('../graphql/api.js', () => ({ api: apiMock, WITHOUT_SCOPE_HEADERS: {} }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -80,10 +81,10 @@ describe('UserSettingsProvider', () => {
         expect(context.settingsReady).toBe(true);
         expect(context.settings.displayLanguage).toBe('de');
 
-        await act(async () => context.setActiveChannelId('1'));
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '1' }));
         await flush();
         expect(savedValues()).toEqual([
-            expect.objectContaining({ displayLanguage: 'de', activeChannelId: '1' }),
+            expect.objectContaining({ displayLanguage: 'de', activeScope: { kind: 'STORE', storeId: '1' } }),
         ]);
     });
 
@@ -94,8 +95,8 @@ describe('UserSettingsProvider', () => {
         await render();
 
         expect(context.settingsReady).toBe(false);
-        // The login sets the active channel before it invalidates the queries
-        await act(async () => context.setActiveChannelId('1'));
+        // The login sets the active scope before it invalidates the queries
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '1' }));
         await flush();
         expect(apiMock.mutate).not.toHaveBeenCalled();
 
@@ -108,17 +109,17 @@ describe('UserSettingsProvider', () => {
         expect(context.settingsReady).toBe(true);
         expect(context.settings.displayLanguage).toBe('de');
         expect(context.settings.tableSettings).toEqual({ products: { pageSize: 37 } });
-        // The stored value has no active channel, so it replaces the one which the login set
-        expect(context.settings.activeChannelId).toBe('');
+        // The stored value has no active scope, so it replaces the one which the login set
+        expect(context.settings.activeScope).toBeUndefined();
         expect(apiMock.mutate).not.toHaveBeenCalled();
 
-        // Stands in for the "Set active channel if needed" effect in AuthProvider
-        await act(async () => context.setActiveChannelId('1'));
+        // Stands in for the ScopeProvider saving the chosen scope
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '1' }));
         await flush();
         expect(savedValues()).toEqual([
             expect.objectContaining({
                 displayLanguage: 'de',
-                activeChannelId: '1',
+                activeScope: { kind: 'STORE', storeId: '1' },
                 tableSettings: { products: { pageSize: 37 } },
             }),
         ]);
@@ -167,6 +168,148 @@ describe('UserSettingsProvider', () => {
         expect(savedValues()).toEqual([expect.objectContaining({ displayLanguage: 'de', theme: 'dark' })]);
     });
 
+    // #5646 — changes made after a failed read must be kept and saved once a later read
+    // succeeds, merged over the stored value per table and per key
+    it('keeps and saves changes made after a failed read when a later read succeeds', async () => {
+        apiMock.query.mockRejectedValue(graphQLError('Network request failed'));
+        await render();
+        expect(context.settingsReady).toBe(true);
+
+        await act(async () => context.setTheme('dark'));
+        await act(async () => context.setTableSettings('products', 'pageSize', 50));
+        await flush();
+        expect(apiMock.mutate).not.toHaveBeenCalled();
+
+        apiMock.query.mockResolvedValue({
+            getSettingsStoreValue: {
+                displayLanguage: 'de',
+                theme: 'light',
+                tableSettings: { products: { pageSize: 10, columnVisibility: { sku: false } } },
+            },
+        });
+        await act(async () => queryClient.invalidateQueries());
+        await flush();
+
+        expect(context.settings.displayLanguage).toBe('de');
+        expect(context.settings.theme).toBe('dark');
+        expect(context.settings.tableSettings).toEqual({
+            products: { pageSize: 50, columnVisibility: { sku: false } },
+        });
+        expect(savedValues().at(-1)).toEqual(
+            expect.objectContaining({
+                displayLanguage: 'de',
+                theme: 'dark',
+                tableSettings: { products: { pageSize: 50, columnVisibility: { sku: false } } },
+            }),
+        );
+    });
+
+    // #5646 — with no stored value, a read after a failed read saves only when something changed
+    it('does not save the local settings after a failed read and an empty read until they change', async () => {
+        localStorage.setItem(LS_KEY_USER_SETTINGS, JSON.stringify({ theme: 'light' }));
+        apiMock.query.mockRejectedValue(graphQLError('Network request failed'));
+        await render();
+
+        apiMock.query.mockResolvedValue({ getSettingsStoreValue: null });
+        await act(async () => queryClient.invalidateQueries());
+        await flush();
+        expect(apiMock.mutate).not.toHaveBeenCalled();
+
+        await act(async () => context.setTheme('dark'));
+        await flush();
+        expect(savedValues()).toEqual([expect.objectContaining({ theme: 'dark' })]);
+    });
+
+    it('saves a change made after a failed read when the next read finds no stored value', async () => {
+        apiMock.query.mockRejectedValue(graphQLError('Network request failed'));
+        await render();
+        await act(async () => context.setTheme('dark'));
+        await flush();
+
+        apiMock.query.mockResolvedValue({ getSettingsStoreValue: null });
+        await act(async () => queryClient.invalidateQueries());
+        await flush();
+
+        expect(context.settings.theme).toBe('dark');
+        expect(savedValues()).toEqual([expect.objectContaining({ theme: 'dark' })]);
+    });
+
+    // #5646 — changes made after a failed read in one session must not carry into the next one
+    it('does not merge changes made after a failed read into the session after a reset', async () => {
+        apiMock.query.mockRejectedValue(graphQLError('Network request failed'));
+        await render();
+        await act(async () => context.setTheme('dark'));
+        await flush();
+
+        apiMock.query.mockRejectedValue(forbiddenError());
+        await act(async () => {
+            queryClient.clear();
+            context.resetServerSettings();
+        });
+        await flush();
+
+        apiMock.query.mockResolvedValue({ getSettingsStoreValue: { displayLanguage: 'fr' } });
+        await act(async () => queryClient.invalidateQueries());
+        await flush();
+
+        expect(context.settings.displayLanguage).toBe('fr');
+        expect(context.settings.theme).toBe('system');
+        expect(apiMock.mutate).not.toHaveBeenCalled();
+    });
+
+    // #5646 — table settings are merged per table and per key after a failed read
+    it('keeps the other stored keys of a table when only one key changed after a failed read', async () => {
+        apiMock.query.mockRejectedValueOnce(graphQLError('Network request failed'));
+        await render();
+
+        await act(async () => context.setTableSettings('products', 'pageSize', 37));
+        await flush();
+
+        apiMock.query.mockResolvedValue({
+            getSettingsStoreValue: {
+                tableSettings: {
+                    products: { pageSize: 10, columnOrder: ['name'] },
+                    orders: { pageSize: 5 },
+                },
+            },
+        });
+        await act(async () => {
+            await queryClient.invalidateQueries();
+        });
+        await flush();
+
+        expect(context.settings.tableSettings).toEqual({
+            products: { pageSize: 37, columnOrder: ['name'] },
+            orders: { pageSize: 5 },
+        });
+        expect(savedValues()).toEqual([
+            expect.objectContaining({
+                tableSettings: {
+                    products: { pageSize: 37, columnOrder: ['name'] },
+                    orders: { pageSize: 5 },
+                },
+            }),
+        ]);
+    });
+
+    // #5646 — settingsInitializedAt changes on every initialization, while settingsReady stays true
+    it('changes settingsInitializedAt when settings are initialized after a late successful read', async () => {
+        apiMock.query.mockRejectedValueOnce(graphQLError('Network request failed'));
+        await render();
+        const afterFailure = context.settingsInitializedAt;
+        expect(context.settingsReady).toBe(true);
+
+        apiMock.query.mockResolvedValue({ getSettingsStoreValue: { displayLanguage: 'de' } });
+        await act(async () => {
+            await queryClient.invalidateQueries();
+        });
+        await flush();
+
+        expect(context.settingsInitializedAt).toBeGreaterThan(afterFailure);
+        expect(context.settingsReady).toBe(true);
+        expect(context.settings.displayLanguage).toBe('de');
+    });
+
     it('does not initialize on an UNAUTHORIZED read', async () => {
         apiMock.query.mockRejectedValue(graphQLError('Unauthorized', 'UNAUTHORIZED'));
         await render();
@@ -190,7 +333,7 @@ describe('UserSettingsProvider', () => {
         await flush();
         expect(context.settingsReady).toBe(false);
 
-        await act(async () => context.setActiveChannelId('2'));
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '2' }));
         await flush();
         expect(apiMock.mutate).not.toHaveBeenCalled();
 
@@ -336,7 +479,13 @@ describe('UserSettingsProvider with AuthProvider', () => {
                               me: {
                                   id: session,
                                   identifier: session,
-                                  channels: [{ ...channels[session], code: session, permissions: [] }],
+                                  scopes: {
+                                      global: [],
+                                      stores: [
+                                          { storeId: channels[session].id, permissions: ['ReadSettings'] },
+                                      ],
+                                      sellers: [],
+                                  },
                               },
                               activeAdministrator: null,
                           }
@@ -404,7 +553,6 @@ describe('UserSettingsProvider with AuthProvider', () => {
             expect.objectContaining({
                 displayLanguage: 'en',
                 theme: 'dark',
-                activeChannelId: '3',
                 tableSettings: {},
             }),
         );

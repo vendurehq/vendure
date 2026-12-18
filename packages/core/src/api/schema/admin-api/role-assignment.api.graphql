@@ -8,16 +8,15 @@ type Query {
 
 type Mutation {
     """
-    Grants the User each Role on the given Channel. The active user must hold every permission
-    of the Role on that Channel, be able to grant every assignment the User already holds, and
-    have UpdateAdministrator (UpdateApiKey for an ApiKey's User) on each Channel involved.
-    A SuperAdmin grant applies on every Channel.
+    Grants the User each Role at the given scope: global, a Store or a Seller. The active user
+    must hold every permission of the Role at that scope, be able to grant every assignment the
+    User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
+    scope involved. The SuperAdmin Role can only be granted globally.
     """
     assignRolesToUser(input: AssignRolesToUserInput!): User!
     """
-    Revokes each Role on the given Channel from the User, under the same rules as
-    assignRolesToUser. Revoking SuperAdmin removes it on every Channel; the sole SuperAdmin
-    cannot lose it.
+    Revokes each Role at the given scope from the User, under the same rules as
+    assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
     """
     removeRolesFromUser(input: RemoveRolesFromUserInput!): User!
 }
@@ -31,8 +30,8 @@ extend type User {
 }
 
 """
-Grants a User the permissions of a Role on a Channel. A SuperAdmin assignment is stored on the
-default Channel and applies on every Channel.
+Grants a User the permissions of a Role at a scope: globally (in every Store and for every
+Seller, including those created later), in one Store, or for one Seller.
 """
 type RoleAssignment implements Node {
     id: ID!
@@ -42,8 +41,8 @@ type RoleAssignment implements Node {
     user: User!
     roleId: ID!
     role: Role!
-    channelId: ID!
-    channel: Channel!
+    "Where the Role is held: `GLOBAL`, a Store or a Seller"
+    scope: Owner!
 }
 
 type RoleAssignmentList implements PaginatedList {
@@ -51,10 +50,10 @@ type RoleAssignmentList implements PaginatedList {
     totalItems: Int!
 }
 
-"The grant of a Role on a Channel"
+"The grant of a Role at a scope: global, a Store or a Seller"
 input RoleAssignmentInput {
     roleId: ID!
-    channelId: ID!
+    scope: OwnerInput!
 }
 
 input AssignRolesToUserInput {

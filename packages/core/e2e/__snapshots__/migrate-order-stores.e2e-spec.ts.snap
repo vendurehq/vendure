@@ -1,0 +1,86 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrateOrdersToStores() > 'b2b_segments' > gives each Order the Store, Market and SalesChannel it was placed in 1`] = `
+[
+  {
+    "currencyCode": "USD",
+    "market": "wholesale",
+    "salesChannel": "wholesale",
+    "store": "wholesale",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "education",
+    "salesChannel": "education",
+    "store": "education",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "trade",
+    "salesChannel": "trade",
+    "store": "trade",
+  },
+]
+`;
+
+exports[`migrateOrdersToStores() > 'regions' > gives each Order the Store, Market and SalesChannel it was placed in 1`] = `
+[
+  {
+    "currencyCode": "EUR",
+    "market": "de",
+    "salesChannel": "de",
+    "store": "de",
+  },
+  {
+    "currencyCode": "CHF",
+    "market": "ch",
+    "salesChannel": "ch",
+    "store": "ch",
+  },
+]
+`;
+
+exports[`migrateOrdersToStores() > 'single_shop' > gives each Order the Store, Market and SalesChannel it was placed in 1`] = `
+[
+  {
+    "currencyCode": "USD",
+    "market": "__default_channel__",
+    "salesChannel": "__default_channel__",
+    "store": "__default_channel__",
+  },
+]
+`;
+
+exports[`migrateOrdersToStores() > 'tenants' > gives each Order the Store, Market and SalesChannel it was placed in 1`] = `
+[
+  {
+    "currencyCode": "USD",
+    "market": "acme",
+    "salesChannel": "acme",
+    "store": "acme",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "globex",
+    "salesChannel": "globex",
+    "store": "globex",
+  },
+]
+`;
+
+exports[`migrateOrdersToStores() > 'touchpoints' > gives each Order the Store, Market and SalesChannel it was placed in 1`] = `
+[
+  {
+    "currencyCode": "USD",
+    "market": "web",
+    "salesChannel": "web",
+    "store": "web",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "app",
+    "salesChannel": "app",
+    "store": "app",
+  },
+]
+`;

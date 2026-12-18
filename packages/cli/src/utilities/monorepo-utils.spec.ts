@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { findPackageJsonWithDependency, findWorkspacePackageJsonsWithDependency } from './monorepo-utils';
+import {
+    findCoreProjectDirectoryOf,
+    findPackageJsonWithDependency,
+    findWorkspacePackageJsonsWithDependency,
+} from './monorepo-utils.js';
 
 describe('workspace package discovery', () => {
     let dir: string;
@@ -77,5 +81,40 @@ describe('workspace package discovery', () => {
         );
         writePackage('', { dependencies: { '@vendure/core': '3.6.0' }, workspaces: ['server'] });
         expect(findPackageJsonWithDependency(dir, '@vendure/core')).toBe(path.join(dir, 'package.json'));
+    });
+});
+
+describe('findCoreProjectDirectoryOf()', () => {
+    let dir: string;
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(tmpdir(), 'vendure-core-project-'));
+    });
+    afterEach(() => fs.removeSync(dir));
+
+    it('finds the nearest package that depends on @vendure/core', () => {
+        fs.outputJsonSync(path.join(dir, 'package.json'), { workspaces: ['apps/*'] });
+        fs.outputJsonSync(path.join(dir, 'apps/server/package.json'), {
+            dependencies: { '@vendure/core': '4.0.0' },
+        });
+        fs.outputFileSync(path.join(dir, 'apps/server/src/config/vendure-config.ts'), '');
+
+        expect(findCoreProjectDirectoryOf(path.join(dir, 'apps/server/src/config/vendure-config.ts'))).toBe(
+            path.join(dir, 'apps/server'),
+        );
+    });
+
+    it('skips a package that does not depend on @vendure/core', () => {
+        fs.outputJsonSync(path.join(dir, 'package.json'), { devDependencies: { '@vendure/core': '4.0.0' } });
+        fs.outputJsonSync(path.join(dir, 'libs/shared/package.json'), { dependencies: { react: '19' } });
+        fs.outputFileSync(path.join(dir, 'libs/shared/config.ts'), '');
+
+        expect(findCoreProjectDirectoryOf(path.join(dir, 'libs/shared/config.ts'))).toBe(dir);
+    });
+
+    it('returns undefined when no package depends on @vendure/core', () => {
+        fs.outputJsonSync(path.join(dir, 'package.json'), {});
+        fs.outputFileSync(path.join(dir, 'config.ts'), '');
+
+        expect(findCoreProjectDirectoryOf(path.join(dir, 'config.ts'))).toBeUndefined();
     });
 });

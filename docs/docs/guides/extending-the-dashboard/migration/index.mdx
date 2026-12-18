@@ -393,14 +393,7 @@ If not already set up, we need to make sure we have configured tsconfig with:
         // Import alias for the GraphQL types, this needs to point to
         // the location specified in the vite.config.mts file as `gqlOutputPath`
         // so will vary depending on project structure
-        "@/gql": ["./apps/server/src/gql/graphql.ts"],
-        // This line allows TypeScript to properly resolve internal
-        // Vendure Dashboard imports, which is necessary for
-        // type safety in your dashboard extensions.
-        // This path assumes a root-level tsconfig.json file.
-        // You may need to adjust it if your project structure is different.
-        "@/vdb/*": [
-          "./node_modules/@vendure/dashboard/src/lib/*"
+        "@/gql": ["./apps/server/src/gql/graphql.ts"]
      }
      ```
    In an Nx-like monorepo, this would be added to the tsconfig.base.json or
@@ -775,7 +768,6 @@ import {
     Button,
     DashboardRouteDefinition,
     ListPage,
-    PageActionBarRight,
     DetailPageButton,
     Link,
 } from '@vendure/dashboard';
@@ -856,12 +848,10 @@ export const articleList: DashboardRouteDefinition = {
                 'rating',
             ]}
         >
-            <PageActionBarRight>
-                <Button render={<Link to="./new" />}>
-                    <PlusIcon className="mr-2 h-4 w-4" />
-                    New article
-                </Button>
-            </PageActionBarRight>
+            <Button render={<Link to="./new" />}>
+                <PlusIcon className="mr-2 h-4 w-4" />
+                New article
+            </Button>
         </ListPage>
     ),
 };
@@ -1098,7 +1088,6 @@ import {
     Page,
     PageTitle,
     PageActionBar,
-    PageActionBarRight,
     PermissionGuard,
     Button,
     PageLayout,
@@ -1198,16 +1187,14 @@ const creatingNewEntity = params.id === 'new';
         <Page pageId="article-detail" form={form} submitHandler={submitHandler}>
             <PageTitle>{creatingNewEntity ? 'New article' : (entity?.title ?? '')}</PageTitle>
             <PageActionBar>
-                <PageActionBarRight>
-                    <PermissionGuard requires={['UpdateProduct', 'UpdateCatalog']}>
-                        <Button
-                            type="submit"
-                            disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
-                        >
-                            Update
-                        </Button>
-                    </PermissionGuard>
-                </PageActionBarRight>
+                <PermissionGuard requires={['UpdateProduct', 'UpdateCatalog']}>
+                    <Button
+                        type="submit"
+                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                    >
+                        Update
+                    </Button>
+                </PermissionGuard>
             </PageActionBar>
             <PageLayout>
                 <PageBlock column="side" blockId="publish-status" title="Status" description="Current status of this article">
@@ -1541,14 +1528,16 @@ import { defineDashboardExtension } from '@vendure/dashboard';
 import { CustomWidget } from './custom-widget';
 
 defineDashboardExtension({
-    widgets: [
-        {
-            id: 'custom-widget',
-            name: 'Custom Widget',
-            component: CustomWidget,
-            defaultSize: { w: 3, h: 3 },
-        },
-    ],
+    insights: {
+        widgets: [
+            {
+                id: 'custom-widget',
+                name: 'Custom Widget',
+                component: CustomWidget,
+                defaultSize: { w: 3, h: 3 },
+            },
+        ],
+    },
 });
 ```
 ````
@@ -1701,11 +1690,9 @@ export const articleList: DashboardRouteDefinition = {
                 authorName: true,
             }}
         >
-            <PageActionBarRight>
-                <Button render={<Link to="./new" />}>
-                    <PlusIcon /> New article
-                </Button>
-            </PageActionBarRight>
+            <Button render={<Link to="./new" />}>
+                <PlusIcon /> New article
+            </Button>
         </ListPage>
     ),
 };
@@ -1893,8 +1880,10 @@ export function CustomWidget() {
 }
 
 defineDashboardExtension({
-    widgets: [
-        { id: 'custom-widget', name: 'Custom Widget', component: CustomWidget, defaultSize: { w: 3, h: 3 } },
-    ],
+    insights: {
+        widgets: [
+            { id: 'custom-widget', name: 'Custom Widget', component: CustomWidget, defaultSize: { w: 3, h: 3 } },
+        ],
+    },
 });
 ```

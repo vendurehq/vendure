@@ -4,6 +4,11 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 export const shippingMethodItemFragment = graphql(`
     fragment ShippingMethodItem on ShippingMethod {
         id
+        owner {
+            kind
+            storeId
+            sellerId
+        }
         name
         code
         description
@@ -32,6 +37,10 @@ export const shippingMethodDetailDocument = graphql(
         query ShippingMethodDetail($id: ID!) {
             shippingMethod(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                }
                 createdAt
                 updatedAt
                 code
@@ -91,24 +100,6 @@ export const deleteShippingMethodsDocument = graphql(`
     }
 `);
 
-export const assignShippingMethodsToChannelDocument = graphql(`
-    mutation AssignShippingMethodsToChannel($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
-export const removeShippingMethodsFromChannelDocument = graphql(`
-    mutation RemoveShippingMethodsFromChannel($input: RemoveShippingMethodsFromChannelInput!) {
-        removeShippingMethodsFromChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
 export const testEligibleShippingMethodsDocument = graphql(`
     query TestEligibleShippingMethods($input: TestEligibleShippingMethodsInput!) {
         testEligibleShippingMethods(input: $input) {
@@ -119,6 +110,13 @@ export const testEligibleShippingMethodsDocument = graphql(`
             price
             priceWithTax
             metadata
+            options {
+                code
+                name
+                price
+                priceWithTax
+                metadata
+            }
         }
     }
 `);
@@ -128,6 +126,13 @@ export const testShippingMethodDocument = graphql(`
         testShippingMethod(input: $input) {
             eligible
             quote {
+                price
+                priceWithTax
+                metadata
+            }
+            options {
+                code
+                name
                 price
                 priceWithTax
                 metadata

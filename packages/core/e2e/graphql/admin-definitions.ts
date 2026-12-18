@@ -33,8 +33,12 @@ export const getOrderWithSellerOrdersDocument = graphql(`
             sellerOrders {
                 id
                 aggregateOrderId
+                storeId
+                marketId
+                sellerId
                 lines {
                     id
+                    sellerId
                     productVariant {
                         id
                         name
@@ -48,8 +52,11 @@ export const getOrderWithSellerOrdersDocument = graphql(`
                     }
                 }
             }
+            storeId
+            marketId
             lines {
                 id
+                sellerId
                 productVariant {
                     id
                     name
@@ -341,17 +348,6 @@ export const getCollectionWithAssetsDocument = graphql(
     [collectionFragment],
 );
 
-export const assignAssetsToChannelDocument = graphql(
-    `
-        mutation assignAssetsToChannel($input: AssignAssetsToChannelInput!) {
-            assignAssetsToChannel(input: $input) {
-                ...Asset
-            }
-        }
-    `,
-    [assetFragment],
-);
-
 export const canCreateCustomerDocument = graphql(`
     mutation CanCreateCustomer($input: CreateCustomerInput!) {
         createCustomer(input: $input) {
@@ -480,15 +476,6 @@ export const testSetStockLevelInLocationDocument = graphql(`
 export const testAssignStockLocationToChannelDocument = graphql(`
     mutation TestAssignStockLocationToChannel($input: AssignStockLocationsToChannelInput!) {
         assignStockLocationsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
-export const testRemoveStockLocationsFromChannelDocument = graphql(`
-    mutation TestRemoveStockLocationsFromChannel($input: RemoveStockLocationsFromChannelInput!) {
-        removeStockLocationsFromChannel(input: $input) {
             id
             name
         }

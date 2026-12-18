@@ -1,15 +1,16 @@
-import path from 'path';
-
+import { DatabaseNameOptions, getTestDatabaseName } from './test-database-name';
 import { DriverOptions, TestDbInitializer } from './test-db-initializer';
 
 export class PostgresInitializer implements TestDbInitializer<DriverOptions<'postgres'>> {
     private client: import('pg').Client;
 
+    constructor(private options: DatabaseNameOptions = {}) {}
+
     async init(
         testFileName: string,
         connectionOptions: DriverOptions<'postgres'>,
     ): Promise<DriverOptions<'postgres'>> {
-        const dbName = this.getDbNameFromFilename(testFileName);
+        const dbName = getTestDatabaseName(testFileName, this.options.databaseNamePrefix);
         (connectionOptions as any).database = dbName;
         (connectionOptions as any).synchronize = true;
         this.client = await this.getPostgresConnection(connectionOptions);
@@ -40,9 +41,5 @@ export class PostgresInitializer implements TestDbInitializer<DriverOptions<'pos
         });
         await client.connect();
         return client;
-    }
-
-    private getDbNameFromFilename(filename: string): string {
-        return 'e2e_' + path.basename(filename).replace(/[^a-z0-9_]/gi, '_');
     }
 }

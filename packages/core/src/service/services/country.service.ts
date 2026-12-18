@@ -6,6 +6,7 @@ import {
     UpdateCountryInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -17,13 +18,19 @@ import { assertFound } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Address } from '../../entity';
+import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { RegionTranslation } from '../../entity/region/region-translation.entity';
+import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { EventBus } from '../../event-bus';
 import { CountryEvent } from '../../event-bus/events/country-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+
+import { TaxRateService } from './tax-rate.service';
 
 /**
  * @description
@@ -40,6 +47,7 @@ export class CountryService {
         private translatableSaver: TranslatableSaver,
         private eventBus: EventBus,
         private translator: TranslatorService,
+        private taxRateService: TaxRateService,
     ) {}
 
     findAll(
@@ -111,15 +119,54 @@ export class CountryService {
         return assertFound(this.findOne(ctx, country.id));
     }
 
+    /**
+     * @description
+     * Updates a Country. When its code changes, every Market that uses the old code
+     * as its `taxCountryCode`, and every Seller and SellerTaxOrigin that uses it as its
+     * `countryCode`, is updated to the new one.
+     */
     async update(ctx: RequestContext, input: UpdateCountryInput): Promise<Translated<Country>> {
+        const previousCode = input.code
+            ? (await this.connection.getEntityOrThrow(ctx, Country, input.id)).code
+            : undefined;
         const country = await this.translatableSaver.update({
             ctx,
             input,
             entityType: Country,
             translationType: RegionTranslation,
         });
+        if (previousCode && previousCode !== country.code) {
+            await this.updateMarketTaxCountryCodes(ctx, previousCode, country.code);
+            await this.updateSellerCountryCodes(ctx, previousCode, country.code);
+            // Country rates are cached by code, so they are found by the new code from now on
+            await this.taxRateService.refreshActiveTaxRates(ctx);
+        }
         await this.eventBus.publish(new CountryEvent(ctx, country, 'updated', input));
         return assertFound(this.findOne(ctx, country.id));
+    }
+
+    /**
+     * The `taxCountryCode` of a Market has no foreign key, so it follows a code change here. The
+     * Country stays the same, and so do its rates, so no MarketTaxSettingsEvent is published. The
+     * CountryEvent clears the cached Stores and Markets.
+     */
+    private async updateMarketTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
+        await this.connection
+            .getRepository(ctx, Market)
+            .update({ taxCountryCode: previousCode }, { taxCountryCode: code });
+    }
+
+    /**
+     * The tax origins of Sellers have no foreign key either. The CountryEvent clears the Sellers
+     * and Markets which the StoreService caches.
+     */
+    private async updateSellerCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
+        await this.connection
+            .getRepository(ctx, Seller)
+            .update({ countryCode: previousCode }, { countryCode: code });
+        await this.connection
+            .getRepository(ctx, SellerTaxOrigin)
+            .update({ countryCode: previousCode }, { countryCode: code });
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
@@ -135,14 +182,61 @@ export class CountryService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.country-used-in-addresses', { count: addressesUsingCountry }),
             };
-        } else {
-            const deletedCountry = new Country(country);
-            await this.connection.getRepository(ctx, Country).remove(country);
-            await this.eventBus.publish(new CountryEvent(ctx, deletedCountry, 'deleted', id));
+        }
+        const taxRatesUsingCountry = await this.connection
+            .getRepository(ctx, TaxRate)
+            .createQueryBuilder('taxRate')
+            .where('taxRate.region = :id', { id })
+            .orderBy('taxRate.id')
+            .getMany();
+        if (0 < taxRatesUsingCountry.length) {
             return {
-                result: DeletionResult.DELETED,
-                message: '',
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.country-used-in-tax-rates', {
+                    taxRateNames: taxRatesUsingCountry.map(t => t.name).join(', '),
+                }),
             };
         }
+        // Deleting the Country would empty a Market's country list, which then allows every
+        // country, so a Market which lists it, or is taxed in it, keeps it.
+        const marketsUsingCountry = await this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder('market')
+            .leftJoin('market.countries', 'country')
+            .where('country.id = :id', { id })
+            .orWhere('market.taxCountryCode = :code', { code: country.code })
+            .orderBy('market.id')
+            .getMany();
+        if (0 < marketsUsingCountry.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.country-used-in-markets', {
+                    marketCodes: unique(marketsUsingCountry.map(m => m.code)).join(', '),
+                }),
+            };
+        }
+        const sellersUsingCountry = await this.connection
+            .getRepository(ctx, Seller)
+            .createQueryBuilder('seller')
+            .leftJoin('seller.taxOrigins', 'taxOrigin')
+            .where('seller.countryCode = :code', { code: country.code })
+            .orWhere('taxOrigin.countryCode = :code', { code: country.code })
+            .orderBy('seller.id')
+            .getMany();
+        if (0 < sellersUsingCountry.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.country-used-by-sellers', {
+                    sellerNames: sellersUsingCountry.map(seller => seller.name).join(', '),
+                }),
+            };
+        }
+        const deletedCountry = new Country(country);
+        await this.connection.getRepository(ctx, Country).remove(country);
+        await this.eventBus.publish(new CountryEvent(ctx, deletedCountry, 'deleted', id));
+        return {
+            result: DeletionResult.DELETED,
+            message: '',
+        };
     }
 }

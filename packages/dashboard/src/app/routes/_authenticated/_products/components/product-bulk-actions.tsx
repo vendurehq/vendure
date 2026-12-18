@@ -1,80 +1,198 @@
-import { TagIcon } from 'lucide-react';
-import { useState } from 'react';
-
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { AssignToChannelBulkAction } from '@/vdb/components/shared/assign-to-channel-bulk-action.js';
-import { usePriceFactor } from '@/vdb/components/shared/assign-to-channel-dialog.js';
-import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
-import { RemoveFromChannelBulkAction } from '@/vdb/components/shared/remove-from-channel-bulk-action.js';
+import { ListInStoreBulkAction } from '@/vdb/components/shared/list-in-store-bulk-action.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
-import { Trans } from '@lingui/react/macro';
+import { setProductsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
+import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { plural } from '@lingui/core/macro';
+import { Plural, Trans } from '@lingui/react/macro';
+import { useQueryClient } from '@tanstack/react-query';
+import { PauseIcon, PlayIcon, StoreIcon, TagIcon, XCircleIcon } from 'lucide-react';
+import { useState } from 'react';
+
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js';
+import { EditPricesBulkActionItem } from '../../_price-lists/components/price-editor/edit-prices-bulk-action.js';
+import { MAX_SOURCE_IDS } from '../../_price-lists/utils/price-editor-search.js';
 import {
-    assignProductsToChannelDocument,
     deleteProductsDocument,
     getProductsWithFacetValuesByIdsDocument,
     productDetailDocument,
-    removeProductsFromChannelDocument,
     updateProductsDocument,
 } from '../products.graphql.js';
+
 import { AssignFacetValuesDialog } from './assign-facet-values-dialog.js';
 
-export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+function useInvalidateStoreListings() {
+    const queryClient = useQueryClient();
+    return () => {
+        void queryClient.invalidateQueries({ queryKey: ['productStoreListings'] });
+        void queryClient.invalidateQueries({ queryKey: ['productVariantStoreListings'] });
+    };
+}
+
+export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductsDocument}
             entityName="products"
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
         />
     );
 };
 
-export const AssignProductsToChannelBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
-    const { priceFactor, priceFactorField } = usePriceFactor();
-
+export const ListProductsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
     return (
-        <AssignToChannelBulkAction
-            selection={selection}
+        <ListInStoreBulkAction
             table={table}
-            entityType="products"
-            mutationFn={api.mutate(assignProductsToChannelDocument)}
+            label={<Trans>List in Store…</Trans>}
+            dialogTitle={<Trans>List products in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to list{' '}
+                    <Plural value={count} one="# selected product" other="# selected products" /> in.
+                </Trans>
+            }
+            confirmLabel={<Trans>List in Store</Trans>}
+            icon={StoreIcon}
             requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
-            buildInput={(channelId: string) => ({
-                productIds: selection.map(s => s.id),
-                channelId,
-                priceFactor,
+            mutationFn={storeIds =>
+                api.mutate(setProductsStoreListingDocument, {
+                    input: {
+                        productIds: selectedRowIds,
+                        storeIds,
+                        status: 'LISTED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Listed # product in selected Stores',
+                other: 'Listed # products in selected Stores',
             })}
-            additionalFields={priceFactorField}
+            onSuccess={invalidateStoreListings}
         />
     );
 };
 
-export const RemoveProductsFromChannelBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
-    const { activeChannel } = useChannel();
-
+export const PauseProductsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
     return (
-        <RemoveFromChannelBulkAction
-            selection={selection}
+        <ListInStoreBulkAction
             table={table}
-            entityType="products"
-            mutationFn={api.mutate(removeProductsFromChannelDocument)}
+            label={<Trans>Pause in Store…</Trans>}
+            dialogTitle={<Trans>Pause products in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to pause{' '}
+                    <Plural value={count} one="# selected product" other="# selected products" /> in.
+                </Trans>
+            }
+            confirmLabel={<Trans>Pause in Store</Trans>}
+            icon={PauseIcon}
             requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
-            buildInput={() => ({
-                productIds: selection.map(s => s.id),
-                channelId: activeChannel?.id,
+            mutationFn={storeIds =>
+                api.mutate(setProductsStoreListingDocument, {
+                    input: {
+                        productIds: selectedRowIds,
+                        storeIds,
+                        status: 'PAUSED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Paused # product in selected Stores',
+                other: 'Paused # products in selected Stores',
             })}
+            onSuccess={invalidateStoreListings}
         />
     );
 };
 
-export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const ResumeProductsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
+    return (
+        <ListInStoreBulkAction
+            table={table}
+            label={<Trans>Resume in Store…</Trans>}
+            dialogTitle={<Trans>Resume products in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to resume{' '}
+                    <Plural value={count} one="# selected product" other="# selected products" /> in.
+                </Trans>
+            }
+            confirmLabel={<Trans>Resume in Store</Trans>}
+            icon={PlayIcon}
+            requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
+            mutationFn={storeIds =>
+                api.mutate(setProductsStoreListingDocument, {
+                    input: {
+                        productIds: selectedRowIds,
+                        storeIds,
+                        status: 'LISTED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Resumed # product in selected Stores',
+                other: 'Resumed # products in selected Stores',
+            })}
+            onSuccess={invalidateStoreListings}
+        />
+    );
+};
+
+export const UnlistProductsFromStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
+    return (
+        <ListInStoreBulkAction
+            table={table}
+            label={<Trans>Unlist from Store…</Trans>}
+            dialogTitle={<Trans>Unlist products from Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to unlist{' '}
+                    <Plural value={count} one="# selected product" other="# selected products" /> from.
+                </Trans>
+            }
+            confirmLabel={<Trans>Unlist from Store</Trans>}
+            icon={XCircleIcon}
+            requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
+            mutationFn={storeIds =>
+                api.mutate(setProductsStoreListingDocument, {
+                    input: {
+                        productIds: selectedRowIds,
+                        storeIds,
+                        status: 'NOT_LISTED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Unlisted # product from selected Stores',
+                other: 'Unlisted # products from selected Stores',
+            })}
+            onSuccess={invalidateStoreListings}
+        />
+    );
+};
+
+export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
     const { refetchPaginatedList } = usePaginatedList();
     const [dialogOpen, setDialogOpen] = useState(false);
+    // The rows are those of the page's scope, such as the Store of the list's picker
+    const scopedApi = useScopedApi();
 
     const handleSuccess = () => {
         refetchPaginatedList();
@@ -88,15 +206,14 @@ export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = (
                 onClick={() => setDialogOpen(true)}
                 label={<Trans>Edit facet values</Trans>}
                 icon={TagIcon}
-                closeOnClick={false}
             />
             <AssignFacetValuesDialog
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
-                entityIds={selection.map(s => s.id)}
+                entityIds={selectedRowIds}
                 entityType="products"
-                queryFn={variables => api.query(getProductsWithFacetValuesByIdsDocument, variables)}
-                mutationFn={api.mutate(updateProductsDocument)}
+                queryFn={variables => scopedApi.query(getProductsWithFacetValuesByIdsDocument, variables)}
+                mutationFn={scopedApi.mutate(updateProductsDocument)}
                 detailDocument={productDetailDocument}
                 onSuccess={handleSuccess}
             />
@@ -104,7 +221,11 @@ export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = (
     );
 };
 
-export const DuplicateProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DuplicateProductsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     return (
         <DuplicateBulkAction
             entityType="Product"
@@ -112,7 +233,24 @@ export const DuplicateProductsBulkAction: BulkActionComponent<any> = ({ selectio
             requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
             entityName="Product"
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
+        />
+    );
+};
+
+/**
+ * Opens the price editor on the variants of the selected products, up to `MAX_SOURCE_IDS` products.
+ * See `EditPricesBulkActionItem`.
+ */
+export const EditProductPricesBulkAction: BulkActionComponent<any> = ({ selectedRowIds }) => {
+    // A readable name for the number in the message that translators see
+    const max = MAX_SOURCE_IDS;
+    return (
+        <EditPricesBulkActionItem
+            kind="products"
+            ids={selectedRowIds}
+            limitMessage={<Plural value={max} one="Select up to # product" other="Select up to # products" />}
         />
     );
 };

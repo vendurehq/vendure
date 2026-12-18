@@ -5,7 +5,6 @@
 export const API_PORT = 3000;
 export const ADMIN_API_PATH = 'admin-api';
 export const SHOP_API_PATH = 'shop-api';
-export const DEFAULT_CHANNEL_CODE = '__default_channel__';
 export const SUPER_ADMIN_ROLE_CODE = '__super_admin_role__';
 export const SUPER_ADMIN_ROLE_DESCRIPTION = 'SuperAdmin';
 export const SUPER_ADMIN_USER_IDENTIFIER = 'superadmin';
@@ -29,6 +28,19 @@ export const DEFAULT_AUTH_TOKEN_HEADER_KEY = 'vendure-auth-token';
 export const DEFAULT_APIKEY_HEADER_KEY = 'vendure-api-key';
 export const DEFAULT_COOKIE_NAME = 'session';
 export const DEFAULT_CHANNEL_TOKEN_KEY = 'vendure-token';
+/*
+ * The request headers which name the v4 scope of a request: its Store, Market and SalesChannel,
+ * and a Seller. Every one of these names is kept here, so that a rename is a one-line change.
+ * Since 4.0.0.
+ */
+/** The header with the code of the request's Market. */
+export const DEFAULT_MARKET_CODE_KEY = 'vendure-market';
+/** The header with the token of the request's SalesChannel. `vendure-token` stays as an alias. */
+export const DEFAULT_SALES_CHANNEL_TOKEN_KEY = 'vendure-sales-channel-token';
+/** The header which names the Store of an Admin API request. */
+export const DEFAULT_STORE_HEADER_KEY = 'vendure-store';
+/** The header which names the Seller of an Admin API request. */
+export const DEFAULT_SELLER_HEADER_KEY = 'vendure-seller';
 export const DEFAULT_REFUND_DESTINATION_CODE = 'default';
 
 /**
@@ -59,8 +71,22 @@ export function isForeignSecretPlaceholder(value: unknown): boolean {
     );
 }
 
-// An environment variable which is set when the @vendure/create
-// script is run. Can be used to modify normal behaviour
-// to fit with the initial create task.
-export type CREATING_VENDURE_APP = 'CREATING_VENDURE_APP';
-export const CREATING_VENDURE_APP: CREATING_VENDURE_APP = 'CREATING_VENDURE_APP';
+/**
+ * When this environment variable is `true` and `apiOptions.includeStackInErrors` is not set, the
+ * Vendure APIs add stacks to their errors. `vendure dev` sets it for the server it starts.
+ */
+export const INCLUDE_STACK_IN_ERRORS_ENV_VAR = 'VENDURE_INCLUDE_STACK_IN_ERRORS';
+
+/**
+ * The TypeScript versions supported by Vendure. @vendure/cli and @vendure/dashboard use the
+ * TypeScript 7.1 API at runtime, and new projects install TypeScript with this range, so
+ * that a project only installs a single copy of TypeScript.
+ *
+ * It accepts the 7.1 release candidate (7.1.1-rc) and the 7.1.x releases from 7.1.1, but not
+ * the daily `7.1.0-dev.*` builds or 7.2 prereleases, because TypeScript minor versions often
+ * introduce breaking changes. When 7.1 stable is released, only the lockfile must change.
+ *
+ * The `typescript` dependency ranges in the @vendure/cli and @vendure/dashboard package.json
+ * files must be identical. This is checked by a unit test in @vendure/cli.
+ */
+export const TYPESCRIPT_VERSION_RANGE = '~7.1.1-rc';

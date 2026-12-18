@@ -74,3 +74,13 @@ export interface DashboardLoginExtensions {
      */
     afterForm?: LoginAfterFormExtension;
 }
+
+/**
+ * The login extensions as stored in the global registry. Every `beforeForm` and `afterForm`
+ * contribution is kept, in registration order. Only the logo is a single override.
+ */
+export interface RegisteredLoginExtensions {
+    logo?: LoginLogoExtension;
+    beforeForm: Array<LoginBeforeFormExtension & { id: string }>;
+    afterForm: Array<LoginAfterFormExtension & { id: string }>;
+}

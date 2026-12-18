@@ -74,26 +74,27 @@ export function useLocalFormat() {
         (value: string | Date, options?: Intl.RelativeTimeFormatOptions) => {
             const now = new Date();
             const date = new Date(value);
-            const diffSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+            const diffSeconds = Math.trunc((now.getTime() - date.getTime()) / 1000);
+            const absoluteSeconds = Math.abs(diffSeconds);
             // if less than 1 minute, use seconds. Else use minutes, hours, days, months, years
-            if (diffSeconds < 60) {
+            if (absoluteSeconds < 60) {
                 return new Intl.RelativeTimeFormat(locale, options).format(diffSeconds * -1, 'seconds');
-            } else if (diffSeconds < 3600) {
+            } else if (absoluteSeconds < 3600) {
                 return new Intl.RelativeTimeFormat(locale, options).format(
                     Math.floor((diffSeconds / 60) * -1),
                     'minutes',
                 );
-            } else if (diffSeconds < 86400) {
+            } else if (absoluteSeconds < 86400) {
                 return new Intl.RelativeTimeFormat(locale, options).format(
                     Math.floor((diffSeconds / 3600) * -1),
                     'hours',
                 );
-            } else if (diffSeconds < 2592000) {
+            } else if (absoluteSeconds < 2592000) {
                 return new Intl.RelativeTimeFormat(locale, options).format(
                     Math.floor((diffSeconds / 86400) * -1),
                     'days',
                 );
-            } else if (diffSeconds < 31536000) {
+            } else if (absoluteSeconds < 31536000) {
                 return new Intl.RelativeTimeFormat(locale, options).format(
                     Math.floor((diffSeconds / 2592000) * -1),
                     'months',

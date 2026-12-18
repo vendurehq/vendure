@@ -1,12 +1,13 @@
 import fs from 'fs-extra';
 import path from 'node:path';
-import { Directory, Node, Project, ProjectOptions, ScriptKind, SourceFile } from 'ts-morph';
+import { Directory, Node, Project, ProjectOptions, SourceFile } from 'ts-morph';
 
-import { defaultManipulationSettings } from '../constants';
-import { EntityRef } from '../shared/entity-ref';
-import { PackageJson } from '../shared/package-json-ref';
+import { defaultManipulationSettings } from '../constants.js';
+import { EntityRef } from '../shared/entity-ref.js';
+import { PackageJson } from '../shared/package-json-ref.js';
 
-import { detectMonorepoStructure, findTsConfigInDir } from './monorepo-utils';
+import { detectMonorepoStructure, findTsConfigInDir } from './monorepo-utils.js';
+import { getSolutionReferences } from './tsconfig-solution.js';
 
 export function selectTsConfigFile() {
     const tsConfigFiles = fs.readdirSync(process.cwd()).filter(f => /^tsconfig.*\.json$/.test(f));
@@ -33,14 +34,22 @@ export async function getTsMorphProject(options: ProjectOptions = {}, providedTs
     if (!fs.existsSync(tsConfigPath)) {
         throw new Error(`No tsconfig.json found in current directory (looked for ${tsConfigPath})`);
     }
+    // A solution tsconfig lists no files, so the project is opened from the configs it references.
+    // The first holds the compiler options, and the source of the others is added to it.
+    const [projectTsConfigPath, ...otherTsConfigPaths] = getSolutionReferences(tsConfigPath) ?? [
+        tsConfigPath,
+    ];
     const project = new Project({
-        tsConfigFilePath: tsConfigPath,
+        tsConfigFilePath: projectTsConfigPath ?? tsConfigPath,
         manipulationSettings: defaultManipulationSettings,
         compilerOptions: {
             skipLibCheck: true,
         },
         ...options,
     });
+    for (const otherTsConfigPath of otherTsConfigPaths) {
+        project.addSourceFilesFromTsConfig(otherTsConfigPath);
+    }
     project.enableLogging(false);
 
     const { vendureTsConfig, rootTsConfig, isMonorepo } = detectTsConfigPaths(tsConfigPath, project);
@@ -180,10 +189,9 @@ export function getRelativeImportPath(locations: {
 
 export function createFile(project: Project, templatePath: string, filePath: string) {
     const template = fs.readFileSync(templatePath, 'utf-8');
-    const file = project.createSourceFile(filePath, template, {
-        overwrite: true,
-        scriptKind: ScriptKind.TS,
-    });
+    // The script kind follows the extension of `filePath`. A `.tsx` file must be parsed as TSX,
+    // or organizeImports() does not see the JSX uses and removes their imports.
+    const file = project.createSourceFile(filePath, template, { overwrite: true });
     project.resolveSourceFileDependencies();
     return file;
 }

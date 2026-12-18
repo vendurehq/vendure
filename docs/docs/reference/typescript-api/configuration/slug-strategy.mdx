@@ -2,7 +2,67 @@
 title: "SlugStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="44" packageName="@vendure/core" since="3.5.0" />
+## SlugUniquenessScope
+
+<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+
+The scope within which a slug must be unique (per language).
+
+- `'store'`: unique in each Store the entity is in. That includes the global entities which a
+  Store with `globalCatalog: ALL` lists without a row. Global entities are also unique among
+  themselves. An entity which is in no Store is unique among all entities.
+- `'global'`: unique across all Stores.
+
+A taken slug gets a suffix. With `'store'`, a global entity whose slug is taken in a Store by
+that Store's own (or a Seller's) entity is rejected instead, with an error which names the Store.
+
+The scope is checked when a slug is saved and when an entity is added to a Store. It is not
+checked when an entity is removed from a Store or a Store is deleted. So with `'store'`, two
+entities from different Stores can both end up in no Store with the same slug. Lookups by that
+slug then return the oldest entity. `findSlugConflicts()` lists such duplicates. Run it before
+switching an existing database to `'global'` as well, since slugs that are saved unchanged are
+not checked again.
+
+```ts title="Signature"
+type SlugUniquenessScope = 'store' | 'global'
+```
+## SlugUniquenessScopeParams
+
+<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="58" packageName="@vendure/core" since="4.0.0" />
+
+Parameters for [SlugStrategy](/reference/typescript-api/configuration/slug-strategy#slugstrategy)`.getUniquenessScope()`.
+
+```ts title="Signature"
+interface SlugUniquenessScopeParams {
+    entityName: string;
+    entityId?: ID;
+    storeIds: ID[];
+}
+```
+
+<div className="members-wrapper">
+
+### entityName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### entityId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### storeIds
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>[]`}   />
+
+
+
+
+</div>
+## SlugStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="96" packageName="@vendure/core" since="3.5.0" />
 
 Defines the strategy for generating slugs from input strings.
 Slugs are URL-friendly versions of text that are commonly used for
@@ -24,6 +84,10 @@ export class CustomSlugStrategy implements SlugStrategy {
 ```ts title="Signature"
 interface SlugStrategy extends InjectableStrategy {
     generate(ctx: RequestContext, params: SlugGenerateParams): string | Promise<string>;
+    getUniquenessScope?(
+        ctx: RequestContext,
+        params: SlugUniquenessScopeParams,
+    ): SlugUniquenessScope | Promise<SlugUniquenessScope>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -37,6 +101,16 @@ interface SlugStrategy extends InjectableStrategy {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, params: SlugGenerateParams) => string | Promise<string>`}   />
 
 Generates a slug from the input string.
+### getUniquenessScope
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, params: <a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscopeparams'>SlugUniquenessScopeParams</a>) => <a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscope'>SlugUniquenessScope</a> | Promise<<a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscope'>SlugUniquenessScope</a>>`}  since="4.0.0"  />
+
+Returns the scope within which a Product or Collection slug must be unique. It is used
+when a slug is validated on create and update, when an entity is added to a Store,
+and by the `slugForEntity` query, so that the dashboard suggestions agree with the
+validation. It does not affect how the slug text is generated.
+
+If not implemented, the scope is `'store'`.
 
 
 </div>

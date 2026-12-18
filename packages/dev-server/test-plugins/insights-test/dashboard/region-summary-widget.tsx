@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro';
 import {
     DashboardBaseWidget,
     Tabs,
@@ -6,7 +7,6 @@ import {
     useWidgetConfig,
     useWidgetFilters,
 } from '@vendure/dashboard';
-import { Trans, useLingui } from '@lingui/react/macro';
 
 import { REGION_FILTER_ID, useRegionLabel } from './region-filter';
 

@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     DeletionResult,
     HistoryEntryType,
@@ -8,17 +10,16 @@ import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { graphql } from './graphql/graphql-admin';
+import { createAdministratorDocument, setAdministratorEnabledDocument } from './graphql/shared-definitions';
 
 describe('ApiKey resolver', () => {
     const config = testConfig();
     config.authOptions.tokenMethod = ['cookie', 'bearer', 'api-key'];
 
     const { server, adminClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
 
     let createdApiKeyId: string;
     // API keys cannot hold the SuperAdmin Role, so the keys hold every other permission
@@ -126,7 +127,7 @@ describe('ApiKey resolver', () => {
 
         type _fetchResponse =
             | {
-                  data?: { activeChannel?: { code?: string } };
+                  data?: { activeScope?: { store?: { code?: string } | null } };
                   errors?: any[];
               }
             | undefined;
@@ -137,35 +138,35 @@ describe('ApiKey resolver', () => {
                 'Content-Type': 'application/json',
                 [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
             },
-            body: '{ "query": "query { activeChannel { code } }" }',
+            body: '{ "query": "query { activeScope { store { code } } }" }',
         };
 
         // (1/4): Successfully read
 
-        const readOk01 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk01?.data?.activeChannel?.code).toBe('__default_channel__');
+        const readOk01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
+        expect(readOk01?.data?.activeScope?.store?.code).toBe('default-store');
 
         // (2/4): Fail to read due to rotation of key
 
         const rotate = await adminClient.query(ROTATE_API_KEY, { id: entityId });
-        const readErr01 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
+        const readErr01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readErr01?.errors).toBeDefined();
-        expect(readErr01?.data?.activeChannel?.code).toBeUndefined();
+        expect(readErr01?.data?.activeScope?.store?.code).toBeUndefined();
 
         // (3/4): Successfully read via rotated key
 
         fetchConfig.headers[String(config.authOptions.apiKeyHeaderKey)] = rotate.rotateApiKey.apiKey;
-        const readOk02 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk02?.data?.activeChannel?.code).toBe('__default_channel__');
+        const readOk02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
+        expect(readOk02?.data?.activeScope?.store?.code).toBe('default-store');
 
         // (4/4): Fail to read due to deletion
 
         const deletion = await adminClient.query(DELETE_API_KEY, { ids: [entityId] });
         expect(deletion.deleteApiKeys?.[0]?.result).toBe(DeletionResult.DELETED);
 
-        const readErr02 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
+        const readErr02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readErr02?.errors).toBeDefined();
-        expect(readErr02?.data?.activeChannel?.code).toBeUndefined();
+        expect(readErr02?.data?.activeScope?.store?.code).toBeUndefined();
     });
 
     // The API-Key session's user is a synthetic "API-Key user" which has no Administrator row.
@@ -196,7 +197,7 @@ describe('ApiKey resolver', () => {
               }
             | undefined;
 
-        const addNoteResult = (await fetch(adminApiUrl, {
+        const addNoteResult = (await fetch(adminApiUrl(), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -259,7 +260,7 @@ describe('ApiKey resolver', () => {
               }
             | undefined;
 
-        const result = (await fetch(adminApiUrl, {
+        const result = (await fetch(adminApiUrl(), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -293,6 +294,53 @@ describe('ApiKey resolver', () => {
         const { activeAdministrator: afterReAuthentication } =
             await adminClient.query(GET_ACTIVE_ADMINISTRATOR);
         expect(afterReAuthentication?.id).toBeDefined();
+    });
+
+    // Disabling an Administrator does not affect the API keys they created. A key is
+    // treated as a credential of the store, not as a personal token of its owner.
+    it('API-Key keeps working while its owner is disabled', async ({ expect }) => {
+        await adminClient.asSuperAdmin();
+        const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress: 'key-owner@test.com',
+                firstName: 'Key',
+                lastName: 'Owner',
+                password: 'test',
+                roleIds: [fullAccessRoleId],
+            },
+        });
+        await adminClient.asUserWithCredentials('key-owner@test.com', 'test');
+        const { apiKey } = (
+            await adminClient.query(CREATE_API_KEY, {
+                input: {
+                    roleIds: [fullAccessRoleId],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Key of a disabled owner' }],
+                },
+            })
+        ).createApiKey;
+
+        const readActiveStore = async () =>
+            (await fetch(adminApiUrl(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
+                },
+                body: '{ "query": "query { activeScope { store { code } } }" }',
+            }).then(res => res.json())) as {
+                data?: { activeScope?: { store?: { code?: string } | null } };
+                errors?: any[];
+            };
+
+        // Used once first, so that the key's session is in the session cache
+        expect((await readActiveStore()).data?.activeScope?.store?.code).toBe('default-store');
+
+        await adminClient.asSuperAdmin();
+        await adminClient.query(setAdministratorEnabledDocument, {
+            id: createAdministrator.id,
+            enabled: false,
+        });
+        expect((await readActiveStore()).data?.activeScope?.store?.code).toBe('default-store');
     });
 });
 

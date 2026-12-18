@@ -1,45 +1,56 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { CurrencyCode, ErrorCode, HistoryEntryType, LanguageCode } from '@vendure/common/lib/generated-types';
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import {
+    AuthenticationInput,
+    CurrencyCode,
+    ErrorCode,
+    HistoryEntryType,
+    LanguageCode,
+    Permission,
+} from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
     Customer,
-    CustomerChannelAssignmentStrategy,
+    CustomerStoreLinkService,
+    CustomerStoreLinkStrategy,
     ExternalAuthenticationMethod,
     mergeConfig,
     NativeAuthenticationMethod,
     NativeAuthenticationStrategy,
+    RequestContextService,
+    RoleAssignment,
     TransactionalConnection,
     User,
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     TestAuthenticationStrategy,
     TestAuthenticationStrategy2,
     TestSSOStrategyAdmin,
     TestSSOStrategyAdminAvatarSync,
+    TestSSOStrategyScopedAdmin,
     TestSSOStrategyShop,
     TestSSOStrategyShopChannelScoped,
     TestUnverifiedEmailStrategy,
     VALID_AUTH_TOKEN,
 } from './fixtures/test-authentication-strategies';
-import { currentUserFragment, customerFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     authenticateDocument,
-    createChannelDocument,
     createCustomerDocument,
+    createRoleDocument,
     deleteCustomerDocument,
     getActiveAdministratorAvatarDocument,
     getCustomerHistoryDocument,
@@ -58,26 +69,63 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
-type CurrentUserFragmentType = FragmentOf<typeof currentUserFragment>;
+const authenticateWithScopesDocument = graphql(`
+    mutation AuthenticateWithScopes($input: AuthenticationInput!) {
+        authenticate(input: $input) {
+            ... on CurrentUser {
+                id
+                identifier
+                scopes {
+                    global
+                    stores {
+                        storeId
+                        permissions
+                    }
+                }
+            }
+            ... on InvalidCredentialsError {
+                authenticationError
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+type CurrentUserFragmentType = Exclude<
+    ResultOf<typeof authenticateDocument>['authenticate'],
+    { errorCode: unknown }
+>;
+type InvalidCredentialsResult = Extract<
+    ResultOf<typeof authenticateDocument>['authenticate'],
+    { errorCode: unknown; authenticationError: string }
+>;
+
 const currentUserGuard: ErrorResultGuard<CurrentUserFragmentType> = createErrorResultGuard(
     input => input.identifier != null,
 );
 
-type CustomerFragmentType = FragmentOf<typeof customerFragment>;
+type CustomerFragmentType = Exclude<
+    ResultOf<typeof updateCustomerDocument>['updateCustomer'],
+    { errorCode: unknown }
+>;
 const customerGuard: ErrorResultGuard<CustomerFragmentType> = createErrorResultGuard(
     input => input.emailAddress != null,
 );
 
-class TestCustomerChannelAssignmentStrategy implements CustomerChannelAssignmentStrategy {
+// Custom authentication strategies add their own keys to the AuthenticationInput at runtime.
+const authInput = (input: Record<string, unknown>) => input as AuthenticationInput;
+
+class TestCustomerStoreLinkStrategy implements CustomerStoreLinkStrategy {
     canAssign = true;
 
-    canAssignCustomerToChannel() {
+    canLinkCustomerToStore() {
         return this.canAssign;
     }
 }
 
 describe('AuthenticationStrategy', () => {
-    const customerChannelAssignmentStrategy = new TestCustomerChannelAssignmentStrategy();
+    const customerStoreLinkStrategy = new TestCustomerStoreLinkStrategy();
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             authOptions: {
@@ -89,11 +137,12 @@ describe('AuthenticationStrategy', () => {
                     new TestSSOStrategyShopChannelScoped(),
                     new TestUnverifiedEmailStrategy(),
                 ],
-                customerChannelAssignmentStrategy,
+                customerStoreLinkStrategy,
                 adminAuthenticationStrategy: [
                     new NativeAuthenticationStrategy(),
                     new TestSSOStrategyAdmin(),
                     new TestSSOStrategyAdminAvatarSync(),
+                    new TestSSOStrategyScopedAdmin(),
                 ],
             },
         }),
@@ -106,6 +155,9 @@ describe('AuthenticationStrategy', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -122,52 +174,56 @@ describe('AuthenticationStrategy', () => {
 
         it('fails with a bad token', async () => {
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_strategy: {
                         token: 'bad-token',
                     },
-                },
+                }),
             });
 
-            expect(authenticate.message).toBe('The provided credentials are invalid');
-            expect(authenticate.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
-            expect(authenticate.authenticationError).toBe('');
+            const error = authenticate as InvalidCredentialsResult;
+
+            expect(error.message).toBe('The provided credentials are invalid');
+            expect(error.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
+            expect(error.authenticationError).toBe('');
         });
 
         it('fails with an expired token', async () => {
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_strategy: {
                         token: 'expired-token',
                     },
-                },
+                }),
             });
 
-            expect(authenticate.message).toBe('The provided credentials are invalid');
-            expect(authenticate.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
-            expect(authenticate.authenticationError).toBe('Expired token');
+            const error = authenticate as InvalidCredentialsResult;
+
+            expect(error.message).toBe('The provided credentials are invalid');
+            expect(error.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
+            expect(error.authenticationError).toBe('Expired token');
         });
 
         it('creates a new Customer with valid token', async () => {
             const { customers: before } = await adminClient.query(getCustomersDocument);
             expect(before.totalItems).toBe(1);
 
-            const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: {
+            const { authenticate } = await shopClient.query(authenticateWithScopesDocument, {
+                input: authInput({
                     test_strategy: {
                         token: VALID_AUTH_TOKEN,
                         userData,
                     },
-                },
+                }),
             });
-            currentUserGuard.assertSuccess(authenticate);
+            if (!('scopes' in authenticate)) {
+                throw new Error('Expected a CurrentUser');
+            }
 
             expect(authenticate.identifier).toEqual(userData.email);
             // The Customer was created in this request's transaction; its membership of the
-            // default Channel must still be listed in the login response.
-            expect(authenticate.channels.map(c => [c.code, c.permissions])).toEqual([
-                ['__default_channel__', ['Authenticated']],
-            ]);
+            // default Store must still be listed in the login response.
+            expect(authenticate.scopes.stores.map(c => c.permissions)).toEqual([['Authenticated']]);
 
             const { customers: after } = await adminClient.query(getCustomersDocument);
             expect(after.totalItems).toBe(2);
@@ -222,12 +278,12 @@ describe('AuthenticationStrategy', () => {
 
         it('logging in again re-uses created User & Customer', async () => {
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_strategy: {
                         token: VALID_AUTH_TOKEN,
                         userData,
                     },
-                },
+                }),
             });
             currentUserGuard.assertSuccess(authenticate);
             expect(authenticate.identifier).toEqual(userData.email);
@@ -256,12 +312,12 @@ describe('AuthenticationStrategy', () => {
             const { customers: customers1 } = await adminClient.query(getCustomersDocument);
             expect(customers1.items).toEqual(EXPECTED_CUSTOMERS);
             const { authenticate: auth1 } = await shopClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_strategy2: {
                         token: VALID_AUTH_TOKEN,
                         email: userData.email,
                     },
-                },
+                }),
             });
 
             currentUserGuard.assertSuccess(auth1);
@@ -273,12 +329,12 @@ describe('AuthenticationStrategy', () => {
             await shopClient.asAnonymousUser();
 
             const { authenticate: auth2 } = await shopClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_strategy: {
                         token: VALID_AUTH_TOKEN,
                         userData,
                     },
-                },
+                }),
             });
 
             currentUserGuard.assertSuccess(auth2);
@@ -334,11 +390,11 @@ describe('AuthenticationStrategy', () => {
             const emailAddress = 'hello@test-domain.com';
             await adminClient.asAnonymousUser();
             const { authenticate: adminAuth } = await adminClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_sso_strategy_admin: {
                         email: emailAddress,
                     },
-                },
+                }),
             });
             currentUserGuard.assertSuccess(adminAuth);
 
@@ -349,11 +405,11 @@ describe('AuthenticationStrategy', () => {
             expect(activeAdministrator?.avatar?.source).toContain('external-profile.png');
 
             const { authenticate: shopAuth } = await shopClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_sso_strategy_shop: {
                         email: emailAddress,
                     },
-                },
+                }),
             });
             currentUserGuard.assertSuccess(shopAuth);
 
@@ -366,12 +422,12 @@ describe('AuthenticationStrategy', () => {
             const emailAddress = 'avatar-sync@test-domain.com';
             await adminClient.asAnonymousUser();
             const { authenticate: firstLogin } = await adminClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_sso_strategy_admin_avatar_sync: {
                         email: emailAddress,
                         avatarFilename: 'first-profile.png',
                     },
-                },
+                }),
             });
             currentUserGuard.assertSuccess(firstLogin);
 
@@ -386,12 +442,12 @@ describe('AuthenticationStrategy', () => {
             // Logging in again syncs a new image, which replaces the one already stored.
             await adminClient.asAnonymousUser();
             const { authenticate: secondLogin } = await adminClient.query(authenticateDocument, {
-                input: {
+                input: authInput({
                     test_sso_strategy_admin_avatar_sync: {
                         email: emailAddress,
                         avatarFilename: 'second-profile.png',
                     },
-                },
+                }),
             });
             currentUserGuard.assertSuccess(secondLogin);
 
@@ -400,6 +456,101 @@ describe('AuthenticationStrategy', () => {
             );
             expect(afterSecondLogin?.avatar?.source).toContain('second-profile.png');
             expect(afterSecondLogin?.avatar?.id).not.toBe(afterFirstLogin?.avatar?.id);
+        });
+    });
+
+    describe('external administrators at an explicit scope', () => {
+        const STORE_A_TOKEN = 'ext-auth-store-a';
+        const STORE_B_TOKEN = 'ext-auth-store-b';
+        let storeAId: string;
+        let storeBId: string;
+
+        async function createTestStore(token: string) {
+            const { storeId } = await createStore(adminClient, {
+                code: token,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            return storeId.replace('T_', '');
+        }
+
+        async function createRole(code: string) {
+            await adminClient.query(createRoleDocument, {
+                input: { code, description: code, permissions: [Permission.ReadCatalog] },
+            });
+        }
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            storeAId = await createTestStore(STORE_A_TOKEN);
+            storeBId = await createTestStore(STORE_B_TOKEN);
+            // A Role created in a global request is global
+            adminClient.setSalesChannelToken(null);
+            await createRole('ext-global-role');
+            // A Role created in a Store's request is owned by that Store
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
+            await createRole('ext-store-a-role');
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        });
+
+        afterAll(async () => {
+            await adminClient.asSuperAdmin();
+        });
+
+        async function assignmentsOf(email: string) {
+            const user = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(User)
+                .findOneOrFail({ where: { identifier: email } });
+            const assignments = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(RoleAssignment)
+                .find({ where: { userId: user.id }, relations: { role: true } });
+            return assignments.map(a => ({
+                code: a.role.code,
+                storeId: a.storeId == null ? null : String(a.storeId),
+            }));
+        }
+
+        async function login(email: string, roleCode: string, storeId?: string) {
+            await adminClient.asAnonymousUser();
+            return adminClient.query(authenticateDocument, {
+                input: authInput({ test_sso_strategy_scoped_admin: { email, roleCode, storeId } }),
+            });
+        }
+
+        it('grants a global Role globally', async () => {
+            const { authenticate } = await login('ext-global@test.com', 'ext-global-role');
+            currentUserGuard.assertSuccess(authenticate);
+            expect(await assignmentsOf('ext-global@test.com')).toEqual([
+                { code: 'ext-global-role', storeId: null },
+            ]);
+        });
+
+        it('grants a global Role in a Store', async () => {
+            const { authenticate } = await login('ext-store@test.com', 'ext-global-role', storeAId);
+            currentUserGuard.assertSuccess(authenticate);
+            expect(await assignmentsOf('ext-store@test.com')).toEqual([
+                { code: 'ext-global-role', storeId: storeAId },
+            ]);
+        });
+
+        it('grants a Store-owned Role in its own Store', async () => {
+            const { authenticate } = await login('ext-own-store@test.com', 'ext-store-a-role', storeAId);
+            currentUserGuard.assertSuccess(authenticate);
+            expect(await assignmentsOf('ext-own-store@test.com')).toEqual([
+                { code: 'ext-store-a-role', storeId: storeAId },
+            ]);
+        });
+
+        it('refuses a Store-owned Role in another Store', async () => {
+            await expect(login('ext-other-store@test.com', 'ext-store-a-role', storeBId)).rejects.toThrow(
+                /can only be assigned at the scope which owns it/,
+            );
         });
     });
 
@@ -423,7 +574,7 @@ describe('AuthenticationStrategy', () => {
             assertThrowsWithMessage(
                 () =>
                     shopClient.query(authenticateDocument, {
-                        input: { test_unverified_strategy: { email: victimEmail } },
+                        input: authInput({ test_unverified_strategy: { email: victimEmail } }),
                     }),
                 'Cannot link an unverified external authentication method to an existing account',
             ),
@@ -443,7 +594,7 @@ describe('AuthenticationStrategy', () => {
             const newEmail = 'fresh-unverified-ghsa@test.com';
             await shopClient.asAnonymousUser();
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: { test_unverified_strategy: { email: newEmail } },
+                input: authInput({ test_unverified_strategy: { email: newEmail } }),
             });
             currentUserGuard.assertSuccess(authenticate);
             expect(authenticate.identifier).toBe(newEmail);
@@ -474,7 +625,7 @@ describe('AuthenticationStrategy', () => {
         it('stores the email address of a new Customer in lowercase', async () => {
             await shopClient.asAnonymousUser();
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: { test_sso_strategy_shop: { email: 'Case.Test@test-domain.com' } },
+                input: authInput({ test_sso_strategy_shop: { email: 'Case.Test@test-domain.com' } }),
             });
             currentUserGuard.assertSuccess(authenticate);
 
@@ -486,13 +637,13 @@ describe('AuthenticationStrategy', () => {
         it('links a login with the same email address in different case to the existing Customer', async () => {
             await shopClient.asAnonymousUser();
             const { authenticate: first } = await shopClient.query(authenticateDocument, {
-                input: { test_sso_strategy_shop: { email: 'Case.Test@test-domain.com' } },
+                input: authInput({ test_sso_strategy_shop: { email: 'Case.Test@test-domain.com' } }),
             });
             currentUserGuard.assertSuccess(first);
 
             await shopClient.asAnonymousUser();
             const { authenticate: second } = await shopClient.query(authenticateDocument, {
-                input: { test_sso_strategy_shop: { email: 'case.test@test-domain.com' } },
+                input: authInput({ test_sso_strategy_shop: { email: 'case.test@test-domain.com' } }),
             });
             currentUserGuard.assertSuccess(second);
 
@@ -517,7 +668,7 @@ describe('AuthenticationStrategy', () => {
 
             await shopClient.asAnonymousUser();
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: { test_sso_strategy_shop: { email: 'legacy.login@test-domain.com' } },
+                input: authInput({ test_sso_strategy_shop: { email: 'legacy.login@test-domain.com' } }),
             });
             currentUserGuard.assertSuccess(authenticate);
 
@@ -545,7 +696,7 @@ describe('AuthenticationStrategy', () => {
 
             await shopClient.asAnonymousUser();
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: { test_sso_strategy_shop: { email: 'guest.case@test-domain.com' } },
+                input: authInput({ test_sso_strategy_shop: { email: 'guest.case@test-domain.com' } }),
             });
             currentUserGuard.assertSuccess(authenticate);
 
@@ -573,7 +724,7 @@ describe('AuthenticationStrategy', () => {
 
             await shopClient.asAnonymousUser();
             const { authenticate } = await shopClient.query(authenticateDocument, {
-                input: { test_sso_strategy_shop: { email: 'SEVERAL.CASE@test-domain.com' } },
+                input: authInput({ test_sso_strategy_shop: { email: 'SEVERAL.CASE@test-domain.com' } }),
             });
             currentUserGuard.assertSuccess(authenticate);
 
@@ -590,7 +741,7 @@ describe('AuthenticationStrategy', () => {
             await shopClient.asAnonymousUser();
             await expect(
                 shopClient.query(authenticateDocument, {
-                    input: { test_unverified_strategy: { email: 'Case.Victim@test-domain.com' } },
+                    input: authInput({ test_unverified_strategy: { email: 'Case.Victim@test-domain.com' } }),
                 }),
             ).rejects.toThrow(
                 'Cannot link an unverified external authentication method to an existing account',
@@ -711,37 +862,37 @@ describe('AuthenticationStrategy', () => {
             expect(updateCustomer.errorCode).toBe(ErrorCode.EMAIL_ADDRESS_CONFLICT_ERROR);
         });
 
-        describe('in several Channels', () => {
+        describe('in several Stores', () => {
             const SECOND_CHANNEL_TOKEN = 'email-case-second-channel';
             const THIRD_CHANNEL_TOKEN = 'email-case-third-channel';
+            const storeIdsByToken = new Map<string, string>();
 
             beforeAll(async () => {
                 for (const token of [SECOND_CHANNEL_TOKEN, THIRD_CHANNEL_TOKEN]) {
-                    await adminClient.query(createChannelDocument, {
-                        input: {
-                            code: token,
-                            token,
-                            defaultLanguageCode: LanguageCode.en,
-                            currencyCode: CurrencyCode.USD,
-                            pricesIncludeTax: true,
-                            defaultShippingZoneId: 'T_1',
-                            defaultTaxZoneId: 'T_1',
-                        },
+                    const { storeId } = await createStore(adminClient, {
+                        code: token,
+                        token,
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: true,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
                     });
+                    storeIdsByToken.set(token, storeId.replace('T_', ''));
                 }
             });
 
             afterAll(() => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             async function createCustomerInChannel(channelToken: string, emailAddress: string) {
-                adminClient.setChannelToken(channelToken);
+                adminClient.setSalesChannelToken(channelToken);
                 const { createCustomer } = await adminClient.query(createCustomerDocument, {
                     input: { firstName: 'Channel', lastName: 'Case', emailAddress: `temp.${emailAddress}` },
                 });
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 customerGuard.assertSuccess(createCustomer);
                 await setStoredEmailAddress(createCustomer, emailAddress);
                 return createCustomer;
@@ -753,27 +904,36 @@ describe('AuthenticationStrategy', () => {
             ) {
                 // Log out first, so that the logout request does not assign the previous User to the Channel
                 await shopClient.asAnonymousUser();
-                shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 const { authenticate } = await shopClient.query(authenticateDocument, {
                     input: { [strategy]: { email: emailAddress } },
                 });
                 // The Customer is assigned to the Channel on the first request of the new session
                 await shopClient.query(getActiveCustomerDocument);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 currentUserGuard.assertSuccess(authenticate);
                 return authenticate;
             }
 
+            /** The Customers with the email address which are linked to the Channel's Store. */
             async function getCustomerIdsInChannel(channelToken: string, emailAddress: string) {
-                adminClient.setChannelToken(channelToken);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const customers = await getCustomersByEmail(emailAddress);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                return customers.map(c => c.id);
+                const storeId = storeIdsByToken.get(channelToken)!;
+                const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+                const linkService = server.app.get(CustomerStoreLinkService);
+                const linked: string[] = [];
+                for (const c of customers) {
+                    if (await linkService.isLinked(ctx, c.id.replace('T_', ''), storeId)) {
+                        linked.push(c.id);
+                    }
+                }
+                return linked;
             }
 
-            it('links a Customer of another Channel and assigns it to the current Channel', async () => {
+            it('links a Customer of another Store and assigns it to the current Store', async () => {
                 const customer = await createCustomerInChannel(
-                    E2E_DEFAULT_CHANNEL_TOKEN,
+                    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                     'Other.Channel@test-domain.com',
                 );
 
@@ -785,7 +945,7 @@ describe('AuthenticationStrategy', () => {
                 ).toEqual([customer.id]);
             });
 
-            it('keeps the other Channels of a linked Customer', async () => {
+            it('keeps the other Stores of a linked Customer', async () => {
                 const customer = await createCustomerInChannel(
                     THIRD_CHANNEL_TOKEN,
                     'Third.Channel@test-domain.com',
@@ -801,13 +961,13 @@ describe('AuthenticationStrategy', () => {
                 }
             });
 
-            it('does not assign a linked Customer when the CustomerChannelAssignmentStrategy declines', async () => {
+            it('does not assign a linked Customer when the CustomerStoreLinkStrategy declines', async () => {
                 const strategy = 'test_sso_strategy_shop_channel_scoped';
                 const customer = await createCustomerInChannel(
                     THIRD_CHANNEL_TOKEN,
                     'Gated.Channel@test-domain.com',
                 );
-                customerChannelAssignmentStrategy.canAssign = false;
+                customerStoreLinkStrategy.canAssign = false;
                 try {
                     const first = await authenticateInSecondChannel(
                         'gated.channel@test-domain.com',
@@ -822,7 +982,7 @@ describe('AuthenticationStrategy', () => {
                     expect(first.id).toBe(customer.user?.id);
                     expect(second.id).toBe(customer.user?.id);
                 } finally {
-                    customerChannelAssignmentStrategy.canAssign = true;
+                    customerStoreLinkStrategy.canAssign = true;
                 }
                 expect(
                     await getCustomerIdsInChannel(SECOND_CHANNEL_TOKEN, 'gated.channel@test-domain.com'),
@@ -841,7 +1001,7 @@ describe('AuthenticationStrategy', () => {
                 expect(withHistory?.history.items.filter(i => i.data.strategy === strategy)).toHaveLength(1);
             });
 
-            it('lets an unverified external login sign in to another Channel', async () => {
+            it('lets an unverified external login sign in to another Store', async () => {
                 const input = {
                     test_sso_strategy_shop_channel_scoped: {
                         email: 'unverified.channel@test-domain.com',
@@ -849,23 +1009,30 @@ describe('AuthenticationStrategy', () => {
                     },
                 };
                 await shopClient.asAnonymousUser();
-                const { authenticate: first } = await shopClient.query(authenticateDocument, { input });
+                const { authenticate: first } = await shopClient.query(authenticateDocument, {
+                    input: authInput(input),
+                });
                 currentUserGuard.assertSuccess(first);
 
                 // The strategy does not find the User in the second Channel, so it calls
                 // createCustomerAndUser() again for the identity which is linked already
                 // Log out first, so that the logout request does not assign the previous User to the Channel
                 await shopClient.asAnonymousUser();
-                shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-                const { authenticate: second } = await shopClient.query(authenticateDocument, { input });
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+                const { authenticate: second } = await shopClient.query(authenticateDocument, {
+                    input: authInput(input),
+                });
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 currentUserGuard.assertSuccess(second);
 
                 expect(second.id).toBe(first.id);
             });
 
-            it('prefers a Customer of the current Channel', async () => {
-                await createCustomerInChannel(E2E_DEFAULT_CHANNEL_TOKEN, 'Current.Channel@test-domain.com');
+            it('prefers a Customer of the current Store', async () => {
+                await createCustomerInChannel(
+                    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+                    'Current.Channel@test-domain.com',
+                );
                 const inSecondChannel = await createCustomerInChannel(
                     SECOND_CHANNEL_TOKEN,
                     'current.channel@test-domain.com',
@@ -921,6 +1088,61 @@ describe('AuthenticationStrategy', () => {
                 id: result2.user!.id,
                 identifier: result2.emailAddress,
             });
+        });
+    });
+
+    // https://github.com/vendurehq/vendure/issues/5621
+    describe('input naming no strategy', () => {
+        const invalidCredentials = {
+            authenticationError: '',
+            errorCode: ErrorCode.INVALID_CREDENTIALS_ERROR,
+            message: 'The provided credentials are invalid',
+        };
+
+        beforeAll(async () => {
+            await adminClient.asAnonymousUser();
+            await shopClient.asAnonymousUser();
+        });
+
+        afterAll(async () => {
+            await adminClient.asSuperAdmin();
+        });
+
+        it('returns InvalidCredentialsError on the Shop API for an empty input', async () => {
+            const { authenticate } = await shopClient.query(authenticateDocument, { input: {} });
+
+            expect(authenticate).toEqual(invalidCredentials);
+        });
+
+        it('returns InvalidCredentialsError on the Shop API for a strategy with null data', async () => {
+            const { authenticate } = await shopClient.query(authenticateDocument, {
+                input: { test_strategy: null },
+            });
+
+            expect(authenticate).toEqual(invalidCredentials);
+        });
+
+        it('returns InvalidCredentialsError on the Admin API for an empty input', async () => {
+            const { authenticate } = await adminClient.query(authenticateDocument, { input: {} });
+
+            expect(authenticate).toEqual(invalidCredentials);
+        });
+
+        it('returns InvalidCredentialsError on the Admin API for a strategy with null data', async () => {
+            const { authenticate } = await adminClient.query(authenticateDocument, {
+                input: { native: null },
+            });
+
+            expect(authenticate).toEqual(invalidCredentials);
+        });
+
+        it('does not create a session on either API', async () => {
+            await expect(shopClient.query(MeDocument)).rejects.toThrow(
+                'You are not currently authorized to perform this action',
+            );
+            await expect(adminClient.query(MeDocument)).rejects.toThrow(
+                'You are not currently authorized to perform this action',
+            );
         });
     });
 });

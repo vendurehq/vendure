@@ -10,6 +10,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+
 import { Skeleton } from '../ui/skeleton.js';
 
 const taxCategoriesDocument = graphql(`
@@ -30,7 +31,7 @@ export interface TaxCategorySelectorProps {
 }
 
 export function TaxCategorySelector({ value, onChange }: Readonly<TaxCategorySelectorProps>) {
-    const { data, isLoading, isPending, status } = useQuery({
+    const { data, isPending } = useQuery({
         queryKey: ['taxCategories'],
         queryFn: () =>
             api.query(taxCategoriesDocument, {
@@ -39,12 +40,16 @@ export function TaxCategorySelector({ value, onChange }: Readonly<TaxCategorySel
                 },
             }),
     });
-    if (isLoading || isPending) {
-        return <Skeleton className="h-10 w-full" />;
+    if (isPending) {
+        return <Skeleton className="h-8.5 w-full" aria-hidden="true" />;
     }
 
     return (
-        <Select items={data ? Object.fromEntries(data.taxCategories.items.map(tc => [tc.id, tc.name])) : {}} value={value ?? ''} onValueChange={value => value && onChange(value)}>
+        <Select
+            items={data ? Object.fromEntries(data.taxCategories.items.map(tc => [tc.id, tc.name])) : {}}
+            value={value ?? ''}
+            onValueChange={value => value && onChange(value)}
+        >
             <SelectTrigger>
                 <SelectValue placeholder={<Trans>Select a tax category</Trans>}>
                     {(val: string) => data?.taxCategories.items.find(tc => tc.id === val)?.name}

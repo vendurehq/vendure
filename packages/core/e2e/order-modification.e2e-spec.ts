@@ -1,5 +1,9 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
+    AdjustmentType,
     ErrorCode,
     ErrorResult,
     GlobalFlag,
@@ -10,27 +14,32 @@ import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
 import { summate } from '@vendure/common/lib/shared-utils';
 import {
+    ConfigService,
     defaultShippingCalculator,
     defaultShippingEligibilityChecker,
+    EventBus,
     freeShipping,
     mergeConfig,
     minimumOrderAmount,
     Order,
     OrderItemPriceCalculationStrategy,
+    OrderLine,
+    OrderLineEvent,
     orderPercentageDiscount,
     PriceCalculationResult,
+    PriceListEntry,
     productsPercentageDiscount,
     ProductVariant,
     RequestContext,
     ShippingCalculator,
+    ShippingLine,
     StockLevelService,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { manualFulfillmentHandler } from '../src/config/fulfillment/manual-fulfillment-handler';
 import { orderFixedDiscount } from '../src/config/promotion/actions/order-fixed-discount-action';
 
@@ -62,8 +71,9 @@ import {
     getProductVariantListDocument,
     getStockMovementDocument,
     modifyOrderDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
+    updatePromotionDocument,
+    updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import {
     applyCouponCodeDocument,
@@ -72,7 +82,11 @@ import {
     testOrderWithPaymentsFragment,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
+
+// The generated shop types declare no fields for OrderLineCustomFieldsInput.
+const customFieldsInput = (input: Record<string, unknown>) => input as never;
 
 const addItemToOrderWithCustomFieldsDocument = graphql(`
     mutation AddItemToOrder(
@@ -229,6 +243,17 @@ const modifyOrderForTestDocument = adminGraphql(`
     }
 `);
 
+const getOrderWithModificationQuantitiesDocument = adminGraphql(`
+    query GetOrderWithModificationQuantities($id: ID!) {
+        order(id: $id) {
+            lines { id quantity }
+            modifications {
+                lines { orderLineId quantity }
+            }
+        }
+    }
+`);
+
 // The shared OrderWithLines fragment omits the per-line discounts read by the Admin dashboard.
 const getOrderWithLineDiscountsDocument = adminGraphql(`
     query GetOrderWithLineDiscounts($id: ID!) {
@@ -288,6 +313,9 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
 const SHIPPING_GB = 500;
 const SHIPPING_US = 1000;
 const SHIPPING_OTHER = 750;
+const IMPORTED_SHIPPING_DISCOUNT = 250;
+/** The tax rate that the test calculator quotes; a test changes it to check the paid rate is kept. */
+let testShippingTaxRate = 20;
 const testCalculator = new ShippingCalculator({
     code: 'test-calculator',
     description: [{ languageCode: LanguageCode.en, value: 'Has metadata' }],
@@ -313,7 +341,7 @@ const testCalculator = new ShippingCalculator({
         return {
             price,
             priceIncludesTax: true,
-            taxRate: 20,
+            taxRate: testShippingTaxRate,
         };
     },
 });
@@ -354,8 +382,13 @@ describe('Order modification', () => {
     const orderGuard: ErrorResultGuard<OrderFragment> = createErrorResultGuard(input => !!input.id);
 
     type OrderWithModificationsFragment = FragmentOf<typeof orderWithModificationsFragment>;
-    const orderWithModificationsGuard: ErrorResultGuard<OrderWithModificationsFragment> =
-        createErrorResultGuard(input => !!input.id);
+    type ModifyOrderSuccessResult = Exclude<
+        ResultOf<typeof modifyOrderDocument>['modifyOrder'],
+        { errorCode: string }
+    >;
+    const orderWithModificationsGuard: ErrorResultGuard<ModifyOrderSuccessResult> = createErrorResultGuard(
+        input => !!input.id,
+    );
 
     type CanceledOrderFragment = FragmentOf<typeof canceledOrderFragment>;
     const canceledOrderGuard: ErrorResultGuard<CanceledOrderFragment> = createErrorResultGuard(
@@ -467,9 +500,9 @@ describe('Order modification', () => {
         await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 1,
-            customFields: {
+            customFields: customFieldsInput({
                 color: 'green',
-            },
+            }),
         });
         await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
             productVariantId: 'T_4',
@@ -588,6 +621,54 @@ describe('Order modification', () => {
 
             expect(modifyOrder.errorCode).toBe(ErrorCode.INSUFFICIENT_STOCK_ERROR);
             await assertOrderIsUnchanged(order!);
+        });
+
+        // A new line that cannot be bought fails the modification before anything is written
+        it('addItems variant that cannot be bought', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const entries = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceListEntry);
+            const prices = await entries.find({ where: { productVariantId: 10 } });
+            await entries.remove(prices.map(price => entries.create({ ...price })));
+            // A blocking handler runs when the event is published, before the response, so it also
+            // sees an event whose transaction is rolled back later
+            const events: OrderLineEvent[] = [];
+            let recording = true;
+            server.app.get(EventBus).registerBlockingEventHandler({
+                event: OrderLineEvent,
+                id: 'modify-order-not-purchasable-recorder',
+                handler: event => {
+                    if (recording) {
+                        events.push(event);
+                    }
+                },
+            });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: false,
+                        orderId,
+                        addItems: [
+                            { productVariantId: 'T_4', quantity: 1 },
+                            { productVariantId: 'T_10', quantity: 1 },
+                        ],
+                    },
+                });
+                orderWithModificationsGuard.assertErrorResult(modifyOrder);
+
+                expect(modifyOrder.errorCode).toBe(ErrorCode.VARIANT_NOT_PURCHASABLE_ERROR);
+                expect(events).toEqual([]);
+                await assertOrderIsUnchanged(order!);
+                const { order: withModifications } = await adminClient.query(
+                    getOrderWithModificationsDocument,
+                    { id: orderId },
+                );
+                expect(withModifications!.modifications).toEqual([]);
+            } finally {
+                recording = false;
+                await entries.save(prices);
+            }
         });
 
         it('adjustOrderLines insufficient stock', async () => {
@@ -952,6 +1033,31 @@ describe('Order modification', () => {
     });
 
     describe('wet run', () => {
+        const updatedAtOf = async (id: string) =>
+            (await adminClient.query(getOrderDocument, { id })).order!.updatedAt;
+        // OSS-1836: a tool that reads the orders priced since a point in time relies on the
+        // order's updatedAt moving whenever its prices are recalculated.
+        it('moves updatedAt when the modification leaves the totals as they were', async () => {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 1 },
+            ]);
+            const before = await updatedAtOf(order.id);
+            await new Promise(resolve => setTimeout(resolve, 1100));
+
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    surcharges: [{ price: 0, priceIncludesTax: false, description: 'Free gift wrap' }],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+
+            const after = await updatedAtOf(order.id);
+            expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
+        });
+
         async function assertModifiedOrderIsPersisted(order: OrderWithModificationsFragment) {
             const { order: order2 } = await adminClient.query(getOrderDocument, {
                 id: order.id,
@@ -993,6 +1099,33 @@ describe('Order modification', () => {
             ]);
 
             await assertModifiedOrderIsPersisted(modifyOrder);
+        });
+
+        // #6283 — adding to an existing line records the amount added.
+        it('records the quantity added to an existing OrderLine', async () => {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 2 },
+            ]);
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    addItems: [{ productVariantId: 'T_1', quantity: 1 }],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+            const { order: persistedOrder } = await adminClient.query(
+                getOrderWithModificationQuantitiesDocument,
+                {
+                    id: order.id,
+                },
+            );
+            const [line] = order.lines;
+            expect(persistedOrder!.lines).toHaveLength(1);
+            expect(persistedOrder!.lines[0]).toMatchObject({ id: line.id, quantity: 3 });
+            expect(persistedOrder!.modifications).toHaveLength(1);
+            expect(persistedOrder!.modifications[0].lines).toEqual([{ orderLineId: line.id, quantity: 1 }]);
         });
 
         it('adjustOrderLines up', async () => {
@@ -1336,8 +1469,16 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(history);
 
             expect(history.history.totalItems).toBe(1);
+            // OSS-1821: the entry records the totals before and after the modification
+            expect(modifyOrder.totalWithTax).toBeGreaterThan(order!.totalWithTax);
             expect(history.history.items[0].data).toEqual({
                 modificationId: modifyOrder.modifications[0].id,
+                // Adding an item re-tests the Promotions
+                promotionsFrozen: false,
+                previousTotal: order!.total,
+                previousTotalWithTax: order!.totalWithTax,
+                total: modifyOrder.total,
+                totalWithTax: modifyOrder.totalWithTax,
             });
         });
     });
@@ -1396,6 +1537,16 @@ describe('Order modification', () => {
             expect(transitionOrderToState.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
             expect((transitionOrderToState as any).transitionError).toBe(
                 'Cannot transition away from "ArrangingAdditionalPayment" unless Order total is covered by Payments',
+            );
+        });
+
+        // https://github.com/vendurehq/vendure/issues/5671
+        it('cannot transition from ArrangingAdditionalPayment to Cancelled unless all items are cancelled', async () => {
+            const transitionOrderToState = await adminTransitionOrderToState(orderId2, 'Cancelled');
+            orderGuard.assertErrorResult(transitionOrderToState);
+            expect(transitionOrderToState.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
+            expect((transitionOrderToState as any).transitionError).toBe(
+                'Cannot transition Order to the "Cancelled" state unless all OrderItems are cancelled',
             );
         });
 
@@ -1534,7 +1685,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_5',
                 quantity: 1,
-            } as any);
+            });
             await proceedToArrangingPayment(shopClient);
             const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
             orderGuard.assertSuccess(order);
@@ -1658,9 +1809,10 @@ describe('Order modification', () => {
 
     // https://github.com/vendurehq/vendure/issues/688 - 4th point
     it('correct additional payment when discounts applied', async () => {
+        // A coupon code is unique in a Store, so this one differs from the '5OFF' above
         await adminClient.query(createPromotionDocument, {
             input: {
-                couponCode: '5OFF',
+                couponCode: '5OFF-688',
                 enabled: true,
                 conditions: [],
                 actions: [
@@ -1677,9 +1829,9 @@ describe('Order modification', () => {
         await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 1,
-        } as any);
+        });
         await shopClient.query(applyCouponCodeDocument, {
-            couponCode: '5OFF',
+            couponCode: '5OFF-688',
         });
         await proceedToArrangingPayment(shopClient);
         const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -1734,12 +1886,7 @@ describe('Order modification', () => {
         }
 
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    pricesIncludeTax: true,
-                },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
         });
 
         it('without promotion', async () => {
@@ -1747,7 +1894,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            } as any);
+            });
             await proceedToArrangingPayment(shopClient);
             const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
             orderGuard.assertSuccess(order);
@@ -1778,7 +1925,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            } as any);
+            });
             await shopClient.query(applyCouponCodeDocument, {
                 couponCode: 'HALF',
             });
@@ -1817,7 +1964,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 2,
-            } as any);
+            });
             await shopClient.query(applyCouponCodeDocument, {
                 couponCode: '5OFF2',
             });
@@ -1844,10 +1991,11 @@ describe('Order modification', () => {
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);
 
-            expect(modifyOrder.totalWithTax).toBe(
-                originalTotalWithTax - order.lines[0].proratedUnitPriceWithTax,
-            );
-            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].proratedUnitPriceWithTax);
+            // The $5 off is applied again to the modified Order, and the remaining unit gets all of
+            // it: a stored discount is a total for the line's current quantity. So the refund is the
+            // removed unit's undiscounted price.
+            expect(modifyOrder.totalWithTax).toBe(originalTotalWithTax - order.lines[0].unitPriceWithTax);
+            expect(modifyOrder.payments![0].refunds[0].total).toBe(order.lines[0].unitPriceWithTax);
             expect(modifyOrder.totalWithTax).toBe(getOrderPaymentsTotalWithRefunds(modifyOrder));
         });
 
@@ -1900,7 +2048,7 @@ describe('Order modification', () => {
                 await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                     productVariantId: football.id,
                     quantity: 2,
-                } as any);
+                });
                 await proceedToArrangingPayment(shopClient);
                 const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
                 orderGuard.assertSuccess(order);
@@ -1999,6 +2147,200 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(transitionOrderToState);
 
             expect(transitionOrderToState.state).toBe('PaymentSettled');
+        });
+    });
+
+    // OSS-1819: the shipping of an order imported from another platform has no ShippingMethod
+    describe('a shipping line without a shipping method', () => {
+        const orderShippingDocument = adminGraphql(`
+            query OrderShippingWithoutMethod($id: ID!) {
+                order(id: $id) {
+                    id
+                    shipping
+                    shippingWithTax
+                    totalWithTax
+                    shippingLines {
+                        id
+                        priceWithTax
+                        discountedPriceWithTax
+                        shippingMethod {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        let importedOrderId: string;
+        let before: ResultOf<typeof orderShippingDocument>['order'];
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            importedOrderId = placed.id;
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const order = await connection.getRepository(Order).findOneOrFail({
+                where: { code: placed.code },
+                relations: { lines: true, shippingLines: true },
+            });
+            // Detach the order lines and the ShippingMethod, and store a discount the other
+            // platform gave on the shipping
+            await connection
+                .getRepository(OrderLine)
+                .createQueryBuilder('line')
+                .update({ shippingLineId: () => 'NULL' })
+                .whereInIds(order.lines.map(l => l.id))
+                .execute();
+            // The stored prices with the discount, which applies to the gross listPrice
+            const shippingWithTax = order.shippingWithTax - IMPORTED_SHIPPING_DISCOUNT;
+            const shipping = Math.round((order.shipping * shippingWithTax) / order.shippingWithTax);
+            for (const shippingLine of order.shippingLines) {
+                await connection.getRepository(ShippingLine).update(shippingLine.id, {
+                    shippingMethodId: null,
+                    adjustments: [
+                        {
+                            adjustmentSource: 'IMPORTED',
+                            type: AdjustmentType.OTHER,
+                            description: 'Imported shipping discount',
+                            amount: -IMPORTED_SHIPPING_DISCOUNT,
+                        },
+                    ],
+                    discountedPrice: shipping,
+                    discountedPriceWithTax: shippingWithTax,
+                });
+            }
+            await connection.getRepository(Order).update(order.id, {
+                shipping,
+                shippingWithTax,
+                total: order.total - (order.shipping - shipping),
+                totalWithTax: order.totalWithTax - IMPORTED_SHIPPING_DISCOUNT,
+            });
+            ({ order: before } = await adminClient.query(orderShippingDocument, { id: importedOrderId }));
+        });
+
+        it('reads as a null shippingMethod', () => {
+            expect(before!.shippingLines.map(sl => sl.shippingMethod)).toEqual([null]);
+            expect(before!.shippingLines.map(sl => sl.discountedPriceWithTax)).toEqual([
+                SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT,
+            ]);
+            expect(before!.shippingWithTax).toBe(SHIPPING_OTHER - IMPORTED_SHIPPING_DISCOUNT);
+        });
+
+        it('keeps its stored price and adjustments when the order is modified', async () => {
+            await adminTransitionOrderToState(importedOrderId, 'Modifying');
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: importedOrderId,
+                    updateShippingAddress: { countryCode: 'GB' },
+                    // Re-tests the promotions, which must leave the stored adjustments alone
+                    options: { recalculateShipping: true, freezePromotions: false },
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(before!.totalWithTax);
+
+            const { order: after } = await adminClient.query(orderShippingDocument, { id: importedOrderId });
+            expect(after).toEqual(before);
+        });
+    });
+
+    // Review of #6151, M3: a modification keeps the tax rates the order was paid with, unless
+    // recalculateTax is set
+    describe('tax rates of a placed order', () => {
+        const modifyOrderTaxRatesDocument = adminGraphql(`
+            mutation ModifyOrderTaxRates($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    __typename
+                    ... on Order {
+                        id
+                        lines {
+                            id
+                            taxRate
+                        }
+                        shippingLines {
+                            taxLines {
+                                taxRate
+                                amount
+                            }
+                        }
+                    }
+                    ... on ErrorResult {
+                        errorCode
+                        message
+                    }
+                }
+            }
+        `);
+        const taxRatesDocument = adminGraphql(`
+            query TaxRatesForModification {
+                taxRates(options: { take: 100 }) {
+                    items {
+                        id
+                        name
+                        value
+                    }
+                }
+            }
+        `);
+        let placedOrderId: string;
+        let paidRate: number;
+
+        async function dryRun(recalculateTax?: boolean) {
+            const { modifyOrder } = await adminClient.query(modifyOrderTaxRatesDocument, {
+                input: {
+                    dryRun: true,
+                    orderId: placedOrderId,
+                    surcharges: [{ description: 'fee', sku: 'FEE', price: 100, priceIncludesTax: true }],
+                    options: recalculateTax == null ? undefined : { recalculateTax },
+                },
+            });
+            if (modifyOrder.__typename !== 'Order') {
+                throw new Error(`modifyOrder failed: ${JSON.stringify(modifyOrder)}`);
+            }
+            return modifyOrder;
+        }
+
+        async function dryRunWithSurcharge(recalculateTax?: boolean) {
+            return (await dryRun(recalculateTax)).lines.map(l => l.taxRate);
+        }
+
+        beforeAll(async () => {
+            const placed = await createOrderAndCheckout([{ productVariantId: 'T_1', quantity: 1 }]);
+            placedOrderId = placed.id;
+            await adminTransitionOrderToState(placedOrderId, 'Modifying');
+        });
+
+        it('keeps the paid rates after a rate change, and re-rates with recalculateTax', async () => {
+            const { taxRates } = await adminClient.query(taxRatesDocument);
+            const { order } = await adminClient.query(getOrderDocument, { id: placedOrderId });
+            const [paidTaxLine] = order!.lines[0].taxLines;
+            paidRate = paidTaxLine.taxRate;
+            const rate = taxRates.items.find(r => r.name === paidTaxLine.description)!;
+            expect(rate.value).toBe(paidRate);
+            await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate + 5 } });
+            try {
+                expect(await dryRunWithSurcharge()).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(false)).toEqual([paidRate]);
+                expect(await dryRunWithSurcharge(true)).toEqual([paidRate + 5]);
+            } finally {
+                await adminClient.query(updateTaxRateDocument, { input: { id: rate.id, value: paidRate } });
+            }
+        });
+
+        // The shipping is priced again on a modification, but keeps the rate it was paid with.
+        it('keeps the paid shipping rate after a rate change, and re-rates with recalculateTax', async () => {
+            // The order ships to AT, at a gross price.
+            const paidShippingTax = SHIPPING_OTHER - Math.round(SHIPPING_OTHER / 1.2);
+            testShippingTaxRate = 25;
+            try {
+                const kept = await dryRun();
+                expect(kept.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: paidShippingTax }]);
+                const recalculated = await dryRun(true);
+                expect(recalculated.shippingLines[0].taxLines).toEqual([
+                    { taxRate: 25, amount: SHIPPING_OTHER - Math.round(SHIPPING_OTHER / 1.25) },
+                ]);
+            } finally {
+                testShippingTaxRate = 20;
+            }
         });
     });
 
@@ -2353,7 +2695,7 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(history);
 
             expect(history.history.items.length).toBe(1);
-            expect(pick(history.history.items[0]!, ['type', 'data'])).toEqual({
+            expect(pick(history.history.items[0], ['type', 'data'])).toEqual({
                 type: HistoryEntryType.ORDER_COUPON_APPLIED,
                 data: { couponCode: CODE_50PC_OFF, promotionId: 'T_6' },
             });
@@ -2399,7 +2741,7 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(history);
 
             expect(history.history.items.length).toBe(1);
-            expect(pick(history.history.items[0]!, ['type', 'data'])).toEqual({
+            expect(pick(history.history.items[0], ['type', 'data'])).toEqual({
                 type: HistoryEntryType.ORDER_COUPON_REMOVED,
                 data: { couponCode: CODE_50PC_OFF },
             });
@@ -2409,7 +2751,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            } as any);
+            });
             await proceedToArrangingPayment(shopClient);
             const result = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
             orderWithModificationsGuard.assertSuccess(result);
@@ -2463,11 +2805,11 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            } as any);
+            });
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_2',
                 quantity: 1,
-            } as any);
+            });
 
             await proceedToArrangingPayment(shopClient);
             const paidOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2617,7 +2959,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            } as AddItemInput);
+            });
             await shopClient.query(applyCouponCodeDocument, { couponCode: CODE_HALF_PRICE });
             await proceedToArrangingPayment(shopClient);
             const placedOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2760,7 +3102,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            } as any);
+            });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'HALF_5127_MODIFY' });
             await proceedToArrangingPayment(shopClient);
             const placedOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2803,7 +3145,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            } as any);
+            });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'HALF_5127_CANCEL' });
             await proceedToArrangingPayment(shopClient);
             const placedOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2851,11 +3193,11 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            } as any);
+            });
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
-            } as any);
+            });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ITEM_5127_COMBO_MODIFY' });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ORDER_5127_COMBO_MODIFY' });
             await proceedToArrangingPayment(shopClient);
@@ -2910,11 +3252,11 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            } as any);
+            });
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
-            } as any);
+            });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ITEM_5127_COMBO_CANCEL' });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ORDER_5127_COMBO_CANCEL' });
             await proceedToArrangingPayment(shopClient);
@@ -3146,6 +3488,103 @@ describe('Order modification', () => {
         });
     });
 
+    // https://github.com/vendurehq/vendure/issues/5671
+    describe('cancelling from ArrangingAdditionalPayment', () => {
+        let aapOrderId: string;
+        let aapLineId: string;
+        let allocatedBeforeOrder: number;
+
+        async function getT1StockAllocated() {
+            const { product } = await adminClient.query(getStockMovementDocument, { id: 'T_1' });
+            return product!.variants.find(v => v.id === 'T_1')!.stockAllocated;
+        }
+
+        async function getStateAndStock(id: string) {
+            const { order } = await adminClient.query(getOrderDocument, { id });
+            return {
+                state: order!.state,
+                lineQuantities: order!.lines.map(l => l.quantity),
+                stockAllocated: await getT1StockAllocated(),
+            };
+        }
+
+        beforeAll(async () => {
+            allocatedBeforeOrder = await getT1StockAllocated();
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 2 },
+            ]);
+            aapOrderId = order.id;
+            aapLineId = order.lines[0].id;
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: aapOrderId,
+                    surcharges: [
+                        {
+                            description: 'extra fee',
+                            sku: 'AAP_CANCEL',
+                            price: 300,
+                            priceIncludesTax: true,
+                            taxRate: 20,
+                            taxDescription: 'VAT',
+                        },
+                    ],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            const result = await adminTransitionOrderToState(aapOrderId, 'ArrangingAdditionalPayment');
+            orderGuard.assertSuccess(result);
+            expect(result.state).toBe('ArrangingAdditionalPayment');
+            expect(await getT1StockAllocated()).toBe(allocatedBeforeOrder + 2);
+        });
+
+        it('refuses a direct transition to Cancelled while lines are not cancelled', async () => {
+            const result = await adminTransitionOrderToState(aapOrderId, 'Cancelled');
+
+            expect(await getStateAndStock(aapOrderId)).toEqual({
+                state: 'ArrangingAdditionalPayment',
+                lineQuantities: [2],
+                stockAllocated: allocatedBeforeOrder + 2,
+            });
+            orderGuard.assertErrorResult(result);
+            expect(result.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
+            expect((result as any).transitionError).toBe(
+                'Cannot transition Order to the "Cancelled" state unless all OrderItems are cancelled',
+            );
+        });
+
+        it('still refuses the direct transition after a partial cancellation', async () => {
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: { orderId: aapOrderId, lines: [{ orderLineId: aapLineId, quantity: 1 }] },
+            });
+            canceledOrderGuard.assertSuccess(cancelOrder);
+            expect(await getStateAndStock(aapOrderId)).toEqual({
+                state: 'ArrangingAdditionalPayment',
+                lineQuantities: [1],
+                stockAllocated: allocatedBeforeOrder + 1,
+            });
+
+            const result = await adminTransitionOrderToState(aapOrderId, 'Cancelled');
+            orderGuard.assertErrorResult(result);
+            expect((result as any).transitionError).toBe(
+                'Cannot transition Order to the "Cancelled" state unless all OrderItems are cancelled',
+            );
+        });
+
+        it('cancelOrder still cancels while the additional payment is outstanding, releasing stock', async () => {
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: { orderId: aapOrderId, reason: 'additional payment never arrived' },
+            });
+            canceledOrderGuard.assertSuccess(cancelOrder);
+
+            expect(await getStateAndStock(aapOrderId)).toEqual({
+                state: 'Cancelled',
+                lineQuantities: [0],
+                stockAllocated: allocatedBeforeOrder,
+            });
+        });
+    });
+
     async function adminTransitionOrderToState(id: string, state: string) {
         const result = await adminClient.query(adminTransitionToStateDocument, {
             id,
@@ -3164,10 +3603,13 @@ describe('Order modification', () => {
         expect(order2!.totalQuantity).toBe(order.totalQuantity);
     }
 
-    async function createOrderAndCheckout(items: AddItemInput[]) {
+    async function createOrderAndCheckout(items: AddItemInput[], couponCodes: string[] = []) {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         for (const itemInput of items) {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, itemInput);
+        }
+        for (const couponCode of couponCodes) {
+            await shopClient.query(applyCouponCodeDocument, { couponCode });
         }
 
         await shopClient.query(setShippingAddressDocument, {
@@ -3195,11 +3637,489 @@ describe('Order modification', () => {
 
     async function createOrderAndTransitionToModifyingState(
         items: AddItemInput[],
+        couponCodes: string[] = [],
     ): Promise<TestOrderWithPaymentsFragment> {
-        const order = await createOrderAndCheckout(items);
+        const order = await createOrderAndCheckout(items, couponCodes);
         await adminTransitionOrderToState(order.id, 'Modifying');
         return order;
     }
+
+    // https://github.com/vendurehq/vendure/issues/5356
+    describe('freezePromotions', () => {
+        const minimumOrderAmountArgs = [
+            { name: 'amount', value: '100' },
+            { name: 'taxInclusive', value: 'true' },
+        ];
+        const unreachableAmountArgs = [
+            { name: 'amount', value: '100000000' },
+            { name: 'taxInclusive', value: 'true' },
+        ];
+        let promoId: string;
+        let footballId: string;
+
+        beforeAll(async () => {
+            const { productVariants } = await adminClient.query(getProductVariantListDocument, {
+                options: { filter: { name: { contains: 'football' } } },
+            });
+            footballId = productVariants.items[0].id;
+            promoId = await createPromotion('10% off the order', [
+                { code: orderPercentageDiscount.code, arguments: [{ name: 'discount', value: '10' }] },
+            ]);
+        });
+
+        beforeEach(async () => {
+            await adminClient.query(updatePromotionDocument, {
+                input: {
+                    id: promoId,
+                    enabled: true,
+                    conditions: [{ code: minimumOrderAmount.code, arguments: minimumOrderAmountArgs }],
+                },
+            });
+        });
+
+        afterAll(async () => {
+            await adminClient.query(deletePromotionDocument, { id: promoId });
+        });
+
+        async function createPromotion(
+            name: string,
+            actions: Array<{ code: string; arguments: Array<{ name: string; value: string }> }>,
+            couponCode?: string,
+        ) {
+            const { createPromotion: result } = await adminClient.query(createPromotionDocument, {
+                input: {
+                    enabled: true,
+                    couponCode,
+                    conditions: [{ code: minimumOrderAmount.code, arguments: minimumOrderAmountArgs }],
+                    actions,
+                    translations: [{ languageCode: LanguageCode.en, name }],
+                },
+            });
+            return (result as any).id as string;
+        }
+
+        async function createDiscountedOrderInModifyingState(expectedDiscountCount = 1) {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: footballId, quantity: 2 },
+            ]);
+            expect(order.discounts.length).toBe(expectedDiscountCount);
+            return order;
+        }
+
+        function disablePromotion(id: string) {
+            return adminClient.query(updatePromotionDocument, { input: { id, enabled: false } });
+        }
+
+        function makeConditionFail(id: string) {
+            // The Promotion stays enabled - only the answer given by its condition changes
+            // between the payment and the modification.
+            return adminClient.query(updatePromotionDocument, {
+                input: {
+                    id,
+                    conditions: [{ code: minimumOrderAmount.code, arguments: unreachableAmountArgs }],
+                },
+            });
+        }
+
+        function modify(
+            targetOrderId: string,
+            changes: Partial<Omit<VariablesOf<typeof modifyOrderDocument>['input'], 'orderId'>>,
+            freezePromotions?: boolean,
+        ) {
+            return adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: targetOrderId,
+                    ...changes,
+                    ...(freezePromotions == null ? {} : { options: { freezePromotions } }),
+                },
+            });
+        }
+
+        const addressChange = { updateShippingAddress: { streetLine1: '13 the other street' } };
+
+        describe('by default', () => {
+            it('keeps the discount of a Promotion disabled after payment on an address change', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+                await disablePromotion(promoId);
+
+                const { modifyOrder } = await modify(order.id, addressChange);
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+                expect(modifyOrder.discounts.length).toBe(1);
+                expect(modifyOrder.promotions.map(p => p.id)).toEqual([promoId]);
+            });
+
+            it('keeps the discount when a condition no longer passes on an address change', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+                await makeConditionFail(promoId);
+
+                const { modifyOrder } = await modify(order.id, addressChange);
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+                expect(modifyOrder.discounts.length).toBe(1);
+                expect(modifyOrder.promotions.map(p => p.id)).toEqual([promoId]);
+            });
+
+            it('re-tests the Promotions when the OrderLines change', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+                await makeConditionFail(promoId);
+
+                const { modifyOrder } = await modify(order.id, {
+                    adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity: 3 }],
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                expect(modifyOrder.discounts.length).toBe(0);
+                expect(modifyOrder.promotions).toEqual([]);
+            });
+
+            it('still applies a Promotion disabled after payment when re-testing', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+                await disablePromotion(promoId);
+
+                const { modifyOrder } = await modify(order.id, {
+                    adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity: 3 }],
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                // Re-tested against 3 units, so the discount grows with the line
+                expect(modifyOrder.promotions.map(p => p.id)).toEqual([promoId]);
+                expect(modifyOrder.lines[0].proratedLinePriceWithTax).toBe(
+                    Math.round(modifyOrder.lines[0].linePriceWithTax * 0.9),
+                );
+            });
+
+            it('keeps a coupon whose Promotion was disabled after payment on an address change', async () => {
+                const couponPromoId = await createPromotion(
+                    'Disabled coupon',
+                    [{ code: orderPercentageDiscount.code, arguments: [{ name: 'discount', value: '5' }] }],
+                    'DISABLED_AFTER_PAYMENT',
+                );
+                try {
+                    const order = await createOrderAndTransitionToModifyingState(
+                        [{ productVariantId: footballId, quantity: 2 }],
+                        ['DISABLED_AFTER_PAYMENT'],
+                    );
+                    expect(order.couponCodes).toEqual(['DISABLED_AFTER_PAYMENT']);
+                    await disablePromotion(couponPromoId);
+
+                    // Clients send the Order's coupon codes with every modification
+                    const { modifyOrder } = await modify(order.id, {
+                        ...addressChange,
+                        couponCodes: ['DISABLED_AFTER_PAYMENT'],
+                    });
+                    orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                    expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+                    expect(modifyOrder.promotions.map(p => p.id).sort()).toEqual(
+                        [promoId, couponPromoId].sort(),
+                    );
+
+                    // Re-tested on a line change, the disabled coupon Promotion still applies
+                    const { modifyOrder: retested } = await modify(order.id, {
+                        adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity: 3 }],
+                        couponCodes: ['DISABLED_AFTER_PAYMENT'],
+                    });
+                    orderWithModificationsGuard.assertSuccess(retested);
+                    expect(retested.promotions.map(p => p.id).sort()).toEqual(
+                        [promoId, couponPromoId].sort(),
+                    );
+                } finally {
+                    await adminClient.query(deletePromotionDocument, { id: couponPromoId });
+                }
+            });
+
+            it("does not count the Order against its own coupon's per-customer usage limit", async () => {
+                const { createPromotion: limited } = await adminClient.query(createPromotionDocument, {
+                    input: {
+                        enabled: true,
+                        couponCode: 'ONCE_PER_CUSTOMER',
+                        perCustomerUsageLimit: 1,
+                        conditions: [],
+                        actions: [
+                            {
+                                code: orderPercentageDiscount.code,
+                                arguments: [{ name: 'discount', value: '5' }],
+                            },
+                        ],
+                        translations: [{ languageCode: LanguageCode.en, name: 'Once per customer' }],
+                    },
+                });
+                const limitedPromoId = (limited as any).id as string;
+                try {
+                    const order = await createOrderAndTransitionToModifyingState(
+                        [{ productVariantId: footballId, quantity: 2 }],
+                        ['ONCE_PER_CUSTOMER'],
+                    );
+                    expect(order.couponCodes).toEqual(['ONCE_PER_CUSTOMER']);
+
+                    const { modifyOrder } = await modify(order.id, {
+                        adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity: 3 }],
+                        couponCodes: ['ONCE_PER_CUSTOMER'],
+                    });
+                    orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                    expect(modifyOrder.promotions.map(p => p.id)).toContain(limitedPromoId);
+                } finally {
+                    await adminClient.query(deletePromotionDocument, { id: limitedPromoId });
+                }
+            });
+
+            it('records the decision on the ORDER_MODIFIED history entry', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+
+                const { modifyOrder } = await modify(order.id, addressChange);
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                const { order: history } = await adminClient.query(getOrderHistoryDocument, {
+                    id: order.id,
+                    options: { filter: { type: { eq: HistoryEntryType.ORDER_MODIFIED } } },
+                });
+                expect(history?.history.items.map(i => i.data.promotionsFrozen)).toEqual([true]);
+            });
+        });
+
+        describe('freezePromotions: false', () => {
+            it('re-tests the Promotions on an address change', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+                await makeConditionFail(promoId);
+
+                const { modifyOrder } = await modify(order.id, addressChange, false);
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                expect(modifyOrder.discounts.length).toBe(0);
+                expect(modifyOrder.promotions).toEqual([]);
+                // Exactly the discount the Order was paid with is lost
+                expect(modifyOrder.totalWithTax).toBe(order.totalWithTax - order.discounts[0].amountWithTax);
+            });
+        });
+
+        describe('freezePromotions: true', () => {
+            it('keeps the discount amount of a line whose quantity grows', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+                const { order: before } = await adminClient.query(getOrderWithModificationsDocument, {
+                    id: order.id,
+                });
+                const discountBefore =
+                    before!.lines[0].linePriceWithTax - before!.lines[0].proratedLinePriceWithTax;
+
+                const { modifyOrder } = await modify(
+                    order.id,
+                    { adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity: 3 }] },
+                    true,
+                );
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                // The added unit gets no discount
+                const line = modifyOrder.lines[0];
+                expect(line.linePriceWithTax - line.proratedLinePriceWithTax).toBe(discountBefore);
+                expect(modifyOrder.promotions.map(p => p.id)).toEqual([promoId]);
+            });
+
+            it('scales down the discount of a line whose quantity falls', async () => {
+                const halfPricePromoId = await createPromotion('Half-price footballs', [
+                    {
+                        code: productsPercentageDiscount.code,
+                        arguments: [
+                            { name: 'discount', value: '50' },
+                            { name: 'productVariantIds', value: JSON.stringify([footballId]) },
+                        ],
+                    },
+                ]);
+                // Only the item discount, so that the line's prices follow from it exactly
+                await disablePromotion(promoId);
+                try {
+                    const order = await createOrderAndTransitionToModifyingState([
+                        { productVariantId: footballId, quantity: 4 },
+                    ]);
+                    const { order: before } = await adminClient.query(getOrderWithModificationsDocument, {
+                        id: order.id,
+                    });
+                    const lineBefore = before!.lines[0];
+                    expect(lineBefore.discountedLinePriceWithTax).toBeLessThan(lineBefore.linePriceWithTax);
+
+                    const { modifyOrder } = await modify(
+                        order.id,
+                        {
+                            adjustOrderLines: [{ orderLineId: order.lines[0].id, quantity: 1 }],
+                            refunds: [{ paymentId: order.payments![0].id }],
+                        },
+                        true,
+                    );
+                    orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                    // The remaining unit keeps the same per-unit discount: half price
+                    const line = modifyOrder.lines[0];
+                    expect(line.quantity).toBe(1);
+                    expect(line.discountedLinePriceWithTax).toBe(Math.round(line.linePriceWithTax * 0.5));
+                    expect(line.proratedLinePriceWithTax).toBe(line.discountedLinePriceWithTax);
+                    // The price change is exactly what the Order lost
+                    const lineReduction = lineBefore.proratedLinePriceWithTax - line.proratedLinePriceWithTax;
+                    expect(modifyOrder.totalWithTax).toBe(before!.totalWithTax - lineReduction);
+                    expect(modifyOrder.modifications.at(-1)?.priceChange).toBe(-lineReduction);
+                } finally {
+                    await adminClient.query(deletePromotionDocument, { id: halfPricePromoId });
+                }
+            });
+
+            it('rejects a change of the coupon codes', async () => {
+                const couponPromoId = await createPromotion(
+                    'Coupon',
+                    [{ code: orderPercentageDiscount.code, arguments: [{ name: 'discount', value: '5' }] }],
+                    'FREEZE_COUPON',
+                );
+                try {
+                    const order = await createDiscountedOrderInModifyingState();
+
+                    await expect(
+                        modify(order.id, { ...addressChange, couponCodes: ['FREEZE_COUPON'] }, true),
+                    ).rejects.toThrow('cannot be changed while its promotions are frozen');
+                } finally {
+                    await adminClient.query(deletePromotionDocument, { id: couponPromoId });
+                }
+            });
+
+            it('accepts the unchanged coupon codes', async () => {
+                const order = await createDiscountedOrderInModifyingState();
+
+                const { modifyOrder } = await modify(order.id, { ...addressChange, couponCodes: [] }, true);
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+            });
+
+            it('returns translated Promotions from a dry run when one of two is disabled', async () => {
+                const secondPromoId = await createPromotion('5% off the order', [
+                    { code: orderPercentageDiscount.code, arguments: [{ name: 'discount', value: '5' }] },
+                ]);
+                try {
+                    const order = await createDiscountedOrderInModifyingState(2);
+                    // The frozen Order carries one Promotion which is still active in the Store
+                    // and one which is not.
+                    await disablePromotion(secondPromoId);
+
+                    const { modifyOrder } = await modify(order.id, { ...addressChange, dryRun: true }, true);
+                    orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                    expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+                    expect(modifyOrder.promotions.map(p => p.id).sort()).toEqual(
+                        [promoId, secondPromoId].sort(),
+                    );
+                    // A dry run is what the Dashboard uses to preview a modification, so every
+                    // Promotion it returns must be translated.
+                    expect(modifyOrder.promotions.map(p => p.name).sort()).toEqual([
+                        '10% off the order',
+                        '5% off the order',
+                    ]);
+                } finally {
+                    await adminClient.query(deletePromotionDocument, { id: secondPromoId });
+                }
+            });
+        });
+
+        // #890 — after a quantity drop, a percentage order discount is that percentage of what is left
+        describe('a 10% order discount after a quantity drop', () => {
+            // The football's price depends on the tests before this one, so the exact amounts are
+            // computed from the line's net price. The Market's prices exclude tax, so the discount
+            // is net, and roundMoney() rounds each amount once.
+            async function dropToOneUnit(
+                freezePromotions: boolean | undefined,
+                expectedDiscount: (linePrice: number, discountBefore: number) => number,
+                beforeModify?: () => Promise<unknown>,
+            ) {
+                const order = await createDiscountedOrderInModifyingState();
+                const { order: before } = await adminClient.query(getOrderWithModificationsDocument, {
+                    id: order.id,
+                });
+                const lineBefore = before!.lines[0];
+                const discountBefore = -before!.discounts[0].amount;
+                // 10% of the two units
+                expect(discountBefore).toBe(-Math.round(-lineBefore.linePrice * 0.1));
+                await beforeModify?.();
+
+                const { modifyOrder } = await modify(
+                    order.id,
+                    {
+                        adjustOrderLines: [{ orderLineId: lineBefore.id, quantity: 1 }],
+                        refunds: [{ paymentId: order.payments![0].id }],
+                    },
+                    freezePromotions,
+                );
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                const line = modifyOrder.lines[0];
+                expect(line.quantity).toBe(1);
+                expect(modifyOrder.discounts).toHaveLength(1);
+                expect(-modifyOrder.discounts[0].amount).toBe(
+                    expectedDiscount(line.linePrice, discountBefore),
+                );
+                // The refund is the removed unit at its discounted price
+                const refund = modifyOrder.payments![0].refunds[0].total;
+                expect(refund).toBe(before!.totalWithTax - modifyOrder.totalWithTax);
+                expect(refund).toBe(lineBefore.proratedLinePriceWithTax - line.proratedLinePriceWithTax);
+                expect(modifyOrder.totalWithTax).toBe(getOrderPaymentsTotalWithRefunds(modifyOrder));
+            }
+
+            it('is re-applied to the remaining unit by default', async () => {
+                // 10% of the remaining unit
+                await dropToOneUnit(undefined, linePrice => -Math.round(-linePrice * 0.1));
+            });
+
+            it('is scaled to the remaining unit with freezePromotions: true', async () => {
+                // Half the discount of the two units. The condition no longer passes, so a re-test
+                // would remove the discount: only the scaled stored discount gives this amount.
+                await dropToOneUnit(
+                    true,
+                    (_, discountBefore) => -Math.round(-discountBefore / 2),
+                    () => makeConditionFail(promoId),
+                );
+            });
+        });
+
+        it('caps a frozen shipping discount at a cheaper shipping rate', async () => {
+            const freeShippingPromoId = await createPromotion('Free shipping', [
+                { code: freeShipping.code, arguments: [] },
+            ]);
+            try {
+                // Checked out to AT, which costs SHIPPING_OTHER
+                const order = await createDiscountedOrderInModifyingState(2);
+                expect(order.shippingWithTax).toBe(0);
+
+                // GB costs SHIPPING_GB, less than the SHIPPING_OTHER the discount was recorded at
+                const { modifyOrder } = await modify(order.id, {
+                    updateShippingAddress: { countryCode: 'GB' },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                expect(modifyOrder.shippingWithTax).toBe(0);
+                expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+            } finally {
+                await adminClient.query(deletePromotionDocument, { id: freeShippingPromoId });
+            }
+        });
+
+        it('orderOptions.promotionFreezeStrategy decides when the input does not', async () => {
+            const configService = server.app.get(ConfigService);
+            const originalStrategy = configService.orderOptions.promotionFreezeStrategy;
+            const order = await createDiscountedOrderInModifyingState();
+            await makeConditionFail(promoId);
+
+            configService.orderOptions.promotionFreezeStrategy = {
+                shouldFreezePromotions: () => false,
+            };
+            try {
+                const { modifyOrder } = await modify(order.id, addressChange);
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+                expect(modifyOrder.discounts.length).toBe(0);
+            } finally {
+                configService.orderOptions.promotionFreezeStrategy = originalStrategy;
+            }
+        });
+    });
 
     function getOrderPaymentsTotalWithRefunds(_order: OrderWithModificationsFragment) {
         return _order.payments?.reduce((sum, p) => sum + p.amount - summate(p?.refunds, 'total'), 0) ?? 0;

@@ -1,5 +1,5 @@
 import { Type } from '@vendure/common/lib/shared-types';
-import { Column, getMetadataArgsStorage, PrimaryColumn, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, getMetadataArgsStorage, PrimaryGeneratedColumn } from 'typeorm';
 
 import { EntityIdStrategy } from '../config/entity/entity-id-strategy';
 
@@ -36,12 +36,15 @@ function getCustomFieldsClasses(entities: Array<Type<any>>): Array<Type<any>> {
 }
 
 function setEntityIdColumnTypes(entityIdStrategy: EntityIdStrategy<any>, entities: Array<Type<any>>) {
-    const columnDataType = entityIdStrategy.primaryKeyType === 'increment' ? 'int' : 'varchar';
+    // Every @EntityId column holds the primary key of some entity, so it gets the type of that
+    // primary key. A column which is also the join column of a relation would get it from TypeORM
+    // anyway, but a column without a relation would otherwise differ.
+    const isUuid = entityIdStrategy.primaryKeyType === 'uuid';
     for (const EntityCtor of entities) {
         const columnConfig = getIdColumnsFor(EntityCtor);
         for (const { name, options, entity } of columnConfig) {
             Column({
-                type: columnDataType,
+                type: isUuid ? (options?.storeUuidAsVarchar ? 'varchar' : 'uuid') : 'int',
                 nullable: (options && options.nullable) || false,
                 primary: (options && options.primary) || false,
             })(entity, name);

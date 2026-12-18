@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getCommandPaletteItems } from '../command-palette/command-palette-extensions.js';
 import {
     getDashboardWidgetFilters,
     getDashboardWidgetRegistry,
@@ -16,7 +17,6 @@ import {
     setNavMenuConfig,
 } from '../nav-menu/nav-menu-extensions.js';
 import { setNavVisibility } from '../nav-menu/nav-menu-helpers.js';
-import { getLockedNavItemCapability } from '../platform-promotion/register-locked-navigation.js';
 import { globalRegistry } from '../registry/global-registry.js';
 import { buildDashboardUserContext } from '../user-context/dashboard-user-context.js';
 
@@ -148,30 +148,6 @@ describe('defineDashboardExtension - navSections', () => {
         const settingsSection = result.sections.find(s => s.id === 'settings');
         expect(settingsSection).toBeDefined();
         expect(settingsSection?.title).toBe('Preferences');
-    });
-
-    // OSS-891: a Platform plugin which adds its nav item in Phase 2 keeps it, unlocked.
-    it('adds no locked Platform item where a function-form navSections added the real one', () => {
-        defineDashboardExtension({
-            navSections: (navConfig: NavMenuConfig): NavMenuConfig => ({
-                sections: [
-                    ...navConfig.sections,
-                    {
-                        id: 'quotes',
-                        title: 'Quotes',
-                        items: [{ id: 'quote-list', title: 'All Quotes', url: '/quotes' }],
-                    },
-                ],
-            }),
-        });
-
-        executeDashboardExtensionCallbacks();
-
-        const quotes = getNavMenuConfig().sections.filter(s => s.id === 'quotes');
-        expect(quotes).toHaveLength(1);
-        const items = 'items' in quotes[0] ? (quotes[0].items ?? []) : [];
-        expect(items).toHaveLength(1);
-        expect(getLockedNavItemCapability(items[0])).toBeUndefined();
     });
 
     it('function-form sees all array-form registrations regardless of order', () => {
@@ -379,9 +355,6 @@ describe('defineDashboardExtension - navSections', () => {
     it('stores a predicate attached by the function form of navSections', () => {
         const ctx = buildDashboardUserContext({
             administrator: undefined,
-            channels: undefined,
-            activeChannel: undefined,
-            customFields: undefined,
             hasPermissions: () => true,
         });
         defineDashboardExtension({ navSections: [{ id: 'reports', title: 'Reports' }] });
@@ -518,26 +491,6 @@ describe('defineDashboardExtension - insights', () => {
         });
         executeDashboardExtensionCallbacks();
 
-        expect(getDashboardWidgetRegistry().get('insights-widget')).toBeDefined();
-    });
-
-    it('still registers widgets via the deprecated top-level widgets option', () => {
-        defineDashboardExtension({
-            widgets: [makeWidget('legacy-widget')],
-        });
-        executeDashboardExtensionCallbacks();
-
-        expect(getDashboardWidgetRegistry().get('legacy-widget')).toBeDefined();
-    });
-
-    it('merges deprecated top-level widgets with insights.widgets', () => {
-        defineDashboardExtension({
-            widgets: [makeWidget('legacy-widget')],
-            insights: { widgets: [makeWidget('insights-widget')] },
-        });
-        executeDashboardExtensionCallbacks();
-
-        expect(getDashboardWidgetRegistry().get('legacy-widget')).toBeDefined();
         expect(getDashboardWidgetRegistry().get('insights-widget')).toBeDefined();
     });
 
@@ -692,5 +645,75 @@ describe('Dashboard custom providers', () => {
         expect(() => executeDashboardExtensionCallbacks()).toThrow(
             'Duplicate dashboard custom provider ids detected: "duplicate-provider". Provider ids must be globally unique.',
         );
+    });
+});
+
+describe('defineDashboardExtension - commandPaletteItems', () => {
+    beforeEach(() => {
+        globalRegistry.set('commandPaletteItemRegistry', () => new Map());
+        (globalRegistry as any).registry.set('registerDashboardExtensionCallbacks', new Set<() => void>());
+    });
+
+    it('registers entries in registration order, keeping every field', () => {
+        const onSelect = vi.fn();
+        const deepLink = {
+            id: 'pending-reviews',
+            title: 'Pending reviews',
+            url: '/reviews?status=pending',
+            keywords: ['moderation'],
+            group: 'catalog',
+            requiresPermission: ['ReadCatalog'],
+        };
+        defineDashboardExtension({
+            commandPaletteItems: [deepLink, { id: 'clear-cache', title: 'Clear cache', onSelect }],
+        });
+        executeDashboardExtensionCallbacks();
+
+        expect(getCommandPaletteItems()).toEqual([
+            deepLink,
+            { id: 'clear-cache', title: 'Clear cache', onSelect },
+        ]);
+    });
+
+    it('lets a later registration with the same id replace an entry, with a warning', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        defineDashboardExtension({ commandPaletteItems: [{ id: 'x', title: 'First', url: '/a' }] });
+        defineDashboardExtension({ commandPaletteItems: [{ id: 'x', title: 'Second', url: '/b' }] });
+        executeDashboardExtensionCallbacks();
+
+        expect(getCommandPaletteItems()).toEqual([{ id: 'x', title: 'Second', url: '/b' }]);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('"x" is already registered'));
+        warn.mockRestore();
+    });
+
+    it('does not warn when the same registration runs twice', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        defineDashboardExtension({ commandPaletteItems: [{ id: 'x', title: 'X', url: '/x' }] });
+        executeDashboardExtensionCallbacks();
+        executeDashboardExtensionCallbacks();
+
+        expect(getCommandPaletteItems()).toHaveLength(1);
+        expect(warn).not.toHaveBeenCalled();
+        warn.mockRestore();
+    });
+
+    it('skips an entry with neither or both of url and onSelect, with a warning', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        defineDashboardExtension({
+            commandPaletteItems: [
+                // The type rejects both cases; the runtime check is for JavaScript callers.
+                // @ts-expect-error neither url nor onSelect
+                { id: 'neither', title: 'Neither' },
+                // @ts-expect-error both url and onSelect
+                { id: 'both', title: 'Both', url: '/both', onSelect: () => undefined },
+                { id: 'ok', title: 'OK', url: '/ok' },
+            ],
+        });
+        executeDashboardExtensionCallbacks();
+
+        expect(getCommandPaletteItems().map(item => item.id)).toEqual(['ok']);
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('"neither" was not added'));
+        warn.mockRestore();
     });
 });

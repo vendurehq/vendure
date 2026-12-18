@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 
@@ -21,7 +22,8 @@ test.describe('Issue #3941: Customer group member removal', () => {
 
     const detailPage = (page: Page) =>
         new BaseDetailPage(page, {
-            newPath: '/customer-groups/new',
+            // In All Stores, a new group needs a Store when there are several customer pools
+            newPath: `/customer-groups/new?store=${DEFAULT_STORE_ID}`,
             pathPrefix: '/customer-groups/',
             newTitle: 'New customer group',
         });
@@ -40,11 +42,17 @@ test.describe('Issue #3941: Customer group member removal', () => {
         groupCreated = true;
 
         // Add a customer to the group
-        await page.getByRole('button', { name: /Add customer/i }).click();
-        await page.locator('[data-slot="popover-content"]').getByPlaceholder('Search customers...').fill('e');
+        await page.getByRole('combobox', { name: /Add customer/i }).click();
+        await page
+            .locator('[data-slot="combobox-content"]')
+            .getByPlaceholder('Search customers...')
+            .fill('e');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
-        await page.getByRole('option').first().click();
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        // Wait from before the click: the add mutation can answer before the click returns
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            page.getByRole('option').first().click(),
+        ]);
 
         // Verify customer appears in the members table
         const membersTable = page.getByRole('table').last();
@@ -68,9 +76,12 @@ test.describe('Issue #3941: Customer group member removal', () => {
 
         await memberRow.getByRole('checkbox').click();
 
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Remove from group', { exact: true }).click();
-        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Remove from group' }).click();
 
         // Singular form — asserts the message is pluralised, not "Removed 1 customers".
         await expect(page.getByText('Removed 1 customer from group')).toBeVisible({ timeout: 5_000 });
@@ -86,9 +97,12 @@ test.describe('Issue #3941: Customer group member removal', () => {
 
         const row = lp.getRows().filter({ hasText: 'E2E Removal Test Group' });
         await row.getByRole('checkbox').click();
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
-        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
         await lp.expectSuccessToast();
     });
 });

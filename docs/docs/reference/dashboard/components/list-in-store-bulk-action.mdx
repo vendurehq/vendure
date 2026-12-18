@@ -1,0 +1,102 @@
+---
+title: "ListInStoreBulkAction"
+generated: true
+---
+## ListInStoreBulkActionProps
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/list-in-store-bulk-action.tsx" sourceLine="14" packageName="@vendure/dashboard" since="4.0.0" />
+
+Props for [ListInStoreBulkAction](/reference/dashboard/components/list-in-store-bulk-action#listinstorebulkaction).
+
+```ts title="Signature"
+interface ListInStoreBulkActionProps {
+    table: any;
+    label: React.ReactNode;
+    dialogTitle: React.ReactNode;
+    dialogDescription?: React.ReactNode;
+    confirmLabel: React.ReactNode;
+    icon?: LucideIcon;
+    requiredPermissions: string[];
+    mutationFn: (storeIds: string[]) => Promise<unknown>;
+    successMessage: string;
+    errorMessage?: string;
+    onSuccess?: () => void;
+}
+```
+
+<div className="members-wrapper">
+
+### table
+
+<MemberInfo kind="property" type={`any`}   />
+
+
+### label
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+### dialogTitle
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+### dialogDescription
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+### confirmLabel
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+### icon
+
+<MemberInfo kind="property" type={`LucideIcon`}   />
+
+
+### requiredPermissions
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### mutationFn
+
+<MemberInfo kind="property" type={`(storeIds: string[]) => Promise<unknown>`}   />
+
+
+### successMessage
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### errorMessage
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### onSuccess
+
+<MemberInfo kind="property" type={`() => void`}   />
+
+
+
+
+</div>
+## ListInStoreBulkAction
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/list-in-store-bulk-action.tsx" sourceLine="37" packageName="@vendure/dashboard" since="4.0.0" />
+
+Bulk action item that opens a paged [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog) and runs a Store-keyed listing or
+assignment mutation for the selected rows. Hidden when the active administrator covers no Stores.
+
+```ts title="Signature"
+function ListInStoreBulkAction(props: Readonly<ListInStoreBulkActionProps>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/components/list-in-store-bulk-action#listinstorebulkactionprops'>ListInStoreBulkActionProps</a>>`} />
+

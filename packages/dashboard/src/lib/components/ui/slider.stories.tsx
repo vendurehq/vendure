@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { Slider } from './slider.js';
 
 const meta = {
@@ -10,6 +11,7 @@ const meta = {
     tags: ['autodocs'],
     argTypes: {
         defaultValue: {
+            // @ts-expect-error 'array' is not a Storybook ControlType
             control: { type: 'array' },
             description: 'Default value',
         },

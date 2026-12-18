@@ -1,0 +1,95 @@
+---
+title: "StoreService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="150" packageName="@vendure/core" since="4.0.0" />
+
+Contains methods relating to [Store](/reference/typescript-api/entities/store#store) entities.
+
+A Store is created with its default Market and its default SalesChannel. On a new install,
+the first Store, with its Market, SalesChannel and CustomerPool, is created when the server
+starts.
+
+The Store, Markets and SalesChannels of a request are looked up on every request, so they are
+cached per process, for `entityOptions.storeCacheTtl`.
+
+```ts title="Signature"
+class StoreService {
+    constructor(connection: TransactionalConnection, configService: ConfigService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, roleAssignmentService: RoleAssignmentService, roleService: RoleService)
+    findCovered(ctx: RequestContext, listOptions?: ListQueryOptions<Store>, options: FindCoveredStoresOptions = {}) => Promise<PaginatedList<Store>>;
+    findOne(ctx: RequestContext, id: ID, options: Omit<FindCoveredStoresOptions, 'poolId'> = {}) => Promise<Store | undefined>;
+    getCoveredStoreIds(ctx: RequestContext, options: Omit<FindCoveredStoresOptions, 'relations' | 'poolId'> = {}) => Promise<ID[] | undefined>;
+    getDefaultMarket(ctx: RequestContext, store: Store) => Promise<Market>;
+    getDefaultSalesChannel(ctx: RequestContext, store: Store) => Promise<SalesChannel>;
+    create(ctx: RequestContext, input: CreateStoreInput) => Promise<Store>;
+    update(ctx: RequestContext, input: UpdateStoreInput) => Promise<Store>;
+    delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
+}
+```
+
+<div className="members-wrapper">
+
+### findCovered
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, listOptions?: ListQueryOptions<<a href='/reference/typescript-api/entities/store#store'>Store</a>>, options: <a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a> = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/store#store'>Store</a>>>`}   />
+
+Returns a page of the Stores which the active user covers: those in which they hold any
+permission (or one of `options.permissions`), and every Store when they hold it globally.
+A Seller assignment covers no Store. A global assignment is not expanded into the Stores: the
+paging, the filter and the totals run in the database. A context with no active user, such
+as that of a server-side task, covers every Store. With `options.poolId`, only the covered
+Stores of that CustomerPool are returned.
+### findOne
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: Omit<<a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined>`}   />
+
+Returns the Store if the active user covers it, as findCovered() decides.
+### getCoveredStoreIds
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: Omit<<a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'relations' | 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[] | undefined>`}   />
+
+Returns the ids of the Stores which the active user covers, as findCovered() decides, or
+`undefined` when they cover every Store. Use it to narrow a query of Store-keyed rows (for
+example a Listing per Store) to the covered Stores without loading them.
+### getDefaultMarket
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, store: <a href='/reference/typescript-api/entities/store#store'>Store</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
+
+Returns the Store's default Market.
+### getDefaultSalesChannel
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, store: <a href='/reference/typescript-api/entities/store#store'>Store</a>) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>`}   />
+
+Returns the Store's default SalesChannel.
+### create
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateStoreInput) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
+
+Creates a Store with its default Market and its default SalesChannel, which take the
+Store's code. Without a pool, the Store joins the default CustomerPool. Only a global context
+may choose a pool.
+### update
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateStoreInput) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
+
+Updates a Store. Throws a ForbiddenError if the active user does not hold `UpdateStore` on
+the Store. A SuperAdmin is exempt, and so is a RequestContext with no session. The token is
+the token of the Store's default SalesChannel. The settings of the Store's Markets are
+updated with the [MarketService](/reference/typescript-api/services/market-service#marketservice).
+### delete
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
+
+Deletes a Store with its Markets, SalesChannels and PriceLists. Throws a ForbiddenError if
+the active user does not hold `DeleteStore` on the Store. A SuperAdmin is exempt, and so is
+a RequestContext with no session.
+
+The only Store of the installation, and a Store which still owns entities or has placed
+Orders or other Store records, is not deleted. Its carts and draft Orders are deleted with it.
+The RoleAssignments in the Store are removed through
+[RoleAssignmentService](/reference/typescript-api/services/role-assignment-service#roleassignmentservice)`.removeAllAssignmentsOnScope()` before the Store row goes, so
+that a [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) is published and the affected Users' cached sessions are
+evicted. The Roles the Store owns are deleted with it, each with a [RoleEvent](/reference/typescript-api/events/event-types#roleevent).
+
+
+</div>

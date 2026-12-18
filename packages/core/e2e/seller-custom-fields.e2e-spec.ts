@@ -1,29 +1,34 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DeletionResult, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import {
     EventBus,
+    Listing,
+    ListingStatus,
     mergeConfig,
+    ProductVariant,
     SellerEvent,
     SellerTranslation,
+    Store,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { firstValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { graphql } from './graphql/graphql-admin';
-import { graphql as shopGraphql } from './graphql/graphql-shop';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+
+// The generated admin types do not include the localized custom field `tagline` in list options.
+const sellerListOptions = (options: object) => options as never;
 
 // The bootstrap creates this Seller before any translation rows exist. It is the
 // "legacy row" case: a Seller from before this feature shipped.
 const DEFAULT_SELLER_ID = 'T_1';
 
 describe('Seller with localized custom fields', () => {
-    const { server, adminClient, shopClient } = createTestEnvironment(
+    const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             customFields: {
                 Seller: [
@@ -37,7 +42,6 @@ describe('Seller with localized custom fields', () => {
 
     let sellerId: string;
     let secondSellerId: string;
-    let channelId: string;
 
     beforeAll(async () => {
         await server.init({
@@ -46,6 +50,8 @@ describe('Seller with localized custom fields', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -171,7 +177,7 @@ describe('Seller with localized custom fields', () => {
     it('filters and sorts the seller list by a localized custom field', async () => {
         const filtered = await adminClient.query(
             getSellerListDocument,
-            { options: { filter: { tagline: { contains: 'frisch' } } } },
+            { options: sellerListOptions({ filter: { tagline: { contains: 'frisch' } } }) },
             { languageCode: LanguageCode.de },
         );
         expect(filtered.sellers.items.map(s => s.name)).toEqual(['Fresh Foods']);
@@ -181,7 +187,7 @@ describe('Seller with localized custom fields', () => {
         // and the set of names are asserted here; T11 asserts the order.
         const sorted = await adminClient.query(
             getSellerListDocument,
-            { options: { sort: { tagline: SortOrder.ASC } } },
+            { options: sellerListOptions({ sort: { tagline: SortOrder.ASC } }) },
             { languageCode: LanguageCode.de },
         );
         expect(sorted.sellers.totalItems).toBe(3);
@@ -195,10 +201,10 @@ describe('Seller with localized custom fields', () => {
         const filteredAndSorted = await adminClient.query(
             getSellerListDocument,
             {
-                options: {
+                options: sellerListOptions({
                     filter: { tagline: { contains: 'frisch' } },
                     sort: { tagline: SortOrder.ASC },
-                },
+                }),
             },
             { languageCode: LanguageCode.de },
         );
@@ -212,7 +218,7 @@ describe('Seller with localized custom fields', () => {
     it('sorts the seller list by a localized custom field in the default language', async () => {
         const sorted = await adminClient.query(
             getSellerListDocument,
-            { options: { sort: { tagline: SortOrder.ASC } } },
+            { options: sellerListOptions({ sort: { tagline: SortOrder.ASC } }) },
             { languageCode: LanguageCode.en },
         );
         expect(sorted.sellers.totalItems).toBe(3);
@@ -223,33 +229,7 @@ describe('Seller with localized custom fields', () => {
         ]);
     });
 
-    it('translates the seller in the createChannel response', async () => {
-        const { createChannel } = await adminClient.query(
-            createChannelWithSellerDocument,
-            {
-                input: {
-                    code: 'fresh-foods-channel',
-                    token: 'fresh-foods-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
-                    currencyCode: 'USD',
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                    sellerId,
-                },
-            },
-            { languageCode: LanguageCode.de },
-        );
-        if (createChannel.__typename !== 'Channel') {
-            throw new Error(`createChannel failed: ${createChannel.message}`);
-        }
-        channelId = createChannel.id;
-        expect(createChannel.seller?.id).toBe(sellerId);
-        expect(createChannel.seller?.customFields.tagline).toBe('Jeden Tag frisch');
-    });
-
-    it('translates the newly assigned seller in the updateChannel response', async () => {
+    it('sets the translated tagline of the default and the second Seller', async () => {
         await adminClient.query(updateSellerDocument, {
             input: {
                 id: secondSellerId,
@@ -258,17 +238,6 @@ describe('Seller with localized custom fields', () => {
                 ],
             },
         });
-        const { updateChannel } = await adminClient.query(updateChannelWithSellerDocument, {
-            input: { id: channelId, sellerId: secondSellerId },
-        });
-        if (updateChannel.__typename !== 'Channel') {
-            throw new Error(`updateChannel failed: ${updateChannel.message}`);
-        }
-        expect(updateChannel.seller?.id).toBe(secondSellerId);
-        expect(updateChannel.seller?.customFields.tagline).toBe('Plain but proud');
-    });
-
-    it('exposes the translated custom fields through the shop API activeChannel', async () => {
         await adminClient.query(updateSellerDocument, {
             input: {
                 id: DEFAULT_SELLER_ID,
@@ -278,17 +247,18 @@ describe('Seller with localized custom fields', () => {
                 ],
             },
         });
-        const en = await shopClient.query(activeChannelSellerDocument, {}, { languageCode: LanguageCode.en });
-        expect(en.activeChannel.seller?.customFields.tagline).toBe('Default in English');
-
-        const de = await shopClient.query(activeChannelSellerDocument, {}, { languageCode: LanguageCode.de });
-        expect(de.activeChannel.seller?.customFields.tagline).toBe('Standard auf Deutsch');
+        const { seller } = await adminClient.query(
+            getSellerDocument,
+            { id: DEFAULT_SELLER_ID },
+            { languageCode: LanguageCode.de },
+        );
+        expect(seller?.customFields.tagline).toBe('Standard auf Deutsch');
     });
 
     it('orders the seller list by a localized custom field once every seller has a value', async () => {
         const { sellers } = await adminClient.query(
             getSellerListDocument,
-            { options: { sort: { tagline: SortOrder.ASC } } },
+            { options: sellerListOptions({ sort: { tagline: SortOrder.ASC } }) },
             { languageCode: LanguageCode.en },
         );
         expect(sellers.items.map(s => s.customFields.tagline)).toEqual([
@@ -322,7 +292,9 @@ describe('Seller with localized custom fields', () => {
         // The foreign key removes the translation rows along with the seller.
         const connection = server.app.get(TransactionalConnection);
         const translations = await connection.rawConnection.getRepository(SellerTranslation).find();
-        expect(translations.some(t => t.customFields.tagline === 'Here briefly')).toBe(false);
+        expect(
+            translations.some(t => (t.customFields as { tagline?: string }).tagline === 'Here briefly'),
+        ).toBe(false);
     });
 
     it(
@@ -375,9 +347,7 @@ describe('Seller with localized custom fields', () => {
         const { createSeller } = await adminClient.query(createSellerDocument, {
             input: {
                 name: 'Clearable Seller',
-                translations: [
-                    { languageCode: LanguageCode.en, customFields: { tagline: 'Has a tagline' } },
-                ],
+                translations: [{ languageCode: LanguageCode.en, customFields: { tagline: 'Has a tagline' } }],
             },
         });
         expect(createSeller.customFields.tagline).toBe('Has a tagline');
@@ -461,6 +431,30 @@ describe('Seller with localized custom fields', () => {
         const deTranslation = event.entity.translations.find(t => t.languageCode === LanguageCode.de);
         expect(deTranslation?.customFields.tagline).toBe('Deutscher Slogan');
     });
+
+    it('refuses to delete a Seller referenced by a Listing instead of failing with a FK error', async () => {
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Listing Bound Seller' },
+        });
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const variant = await connection.getRepository(ProductVariant).findOneOrFail({ where: {} });
+        const store = await connection.getRepository(Store).findOneOrFail({ where: {} });
+        const rawSellerId = createSeller.id.replace(/^T_/, '');
+        await connection.getRepository(Listing).save(
+            new Listing({
+                productVariantId: variant.id,
+                storeId: store.id,
+                sellerId: rawSellerId,
+                status: ListingStatus.APPROVED,
+            }),
+        );
+
+        const { deleteSeller } = await adminClient.query(deleteSellerDocument, { id: createSeller.id });
+        expect(deleteSeller).toEqual({
+            result: DeletionResult.NOT_DELETED,
+            message: 'The Seller cannot be deleted because it is referenced by rows in listing',
+        });
+    });
 });
 
 // The custom fields this suite declares are added to the Seller entity when the server reads the
@@ -542,61 +536,6 @@ const getSellerListDocument = graphql(`
                 }
             }
             totalItems
-        }
-    }
-`);
-
-const createChannelWithSellerDocument = graphql(`
-    mutation CreateChannelWithSeller($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            __typename
-            ... on Channel {
-                id
-                seller {
-                    id
-                    customFields {
-                        tagline
-                    }
-                }
-            }
-            ... on ErrorResult {
-                message
-            }
-        }
-    }
-`);
-
-const updateChannelWithSellerDocument = graphql(`
-    mutation UpdateChannelWithSeller($input: UpdateChannelInput!) {
-        updateChannel(input: $input) {
-            __typename
-            ... on Channel {
-                id
-                seller {
-                    id
-                    customFields {
-                        tagline
-                    }
-                }
-            }
-            ... on ErrorResult {
-                message
-            }
-        }
-    }
-`);
-
-const activeChannelSellerDocument = shopGraphql(`
-    query ActiveChannelSeller {
-        activeChannel {
-            id
-            seller {
-                id
-                name
-                customFields {
-                    tagline
-                }
-            }
         }
     }
 `);

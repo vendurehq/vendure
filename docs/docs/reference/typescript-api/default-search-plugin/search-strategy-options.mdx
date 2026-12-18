@@ -1,0 +1,39 @@
+---
+title: "SearchStrategyOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
+
+The options of a call to `SearchStrategy.search()`.
+
+```ts title="Signature"
+interface SearchStrategyOptions {
+    enabledOnly: boolean;
+    include: SearchStrategyInclude;
+    visibility?: SearchVisibility;
+}
+```
+
+<div className="members-wrapper">
+
+### enabledOnly
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Only on-sale results, as the Shop API returns them.
+### include
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/search-strategy-include#searchstrategyinclude'>SearchStrategyInclude</a>`}   />
+
+
+### visibility
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/search-visibility#searchvisibility'>SearchVisibility</a>`}  since="4.0.0"  />
+
+The buyer's visibility. The Shop API passes it for the active buyer; the Admin API passes
+none, and so searches unrestricted. It filters the variants before grouping and counting, so
+the total, the FacetValue and Collection counts and the price range cover only what the
+buyer may see.
+
+
+</div>

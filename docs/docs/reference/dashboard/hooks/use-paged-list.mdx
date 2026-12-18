@@ -1,0 +1,112 @@
+---
+title: "UsePagedList"
+generated: true
+---
+## PagedListState
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-paged-list.ts" sourceLine="17" packageName="@vendure/dashboard" since="4.0.0" />
+
+A list read by [usePagedList](/reference/dashboard/hooks/use-paged-list#usepagedlist), which loads one page at a time.
+
+```ts title="Signature"
+interface PagedListState<T> {
+    items: T[];
+    totalItems: number;
+    hasNextPage: boolean;
+    fetchNextPage: () => void;
+    isLoading: boolean;
+    isFetchingNextPage: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### items
+
+<MemberInfo kind="property" type={`T[]`}   />
+
+
+### totalItems
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### hasNextPage
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### fetchNextPage
+
+<MemberInfo kind="property" type={`() => void`}   />
+
+
+### isLoading
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### isFetchingNextPage
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>
+## PagedListPage
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-paged-list.ts" sourceLine="35" packageName="@vendure/dashboard" since="4.0.0" />
+
+One page of a list read by [usePagedList](/reference/dashboard/hooks/use-paged-list#usepagedlist).
+
+```ts title="Signature"
+type PagedListPage<T> = {
+    items: T[];
+    totalItems: number
+}
+```
+
+<div className="members-wrapper">
+
+### items
+
+<MemberInfo kind="property" type={`T[]`}   />
+
+
+### totalItems
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
+## usePagedList
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-paged-list.ts" sourceLine="46" packageName="@vendure/dashboard" since="4.0.0" />
+
+Loads a list one page at a time. `fetchPage` gets the number of items to skip and the search
+term. A new search term starts again from the first page.
+
+```ts title="Signature"
+function usePagedList<T>(queryKey: readonly unknown[], fetchPage: (skip: number, searchTerm: string) => Promise<PagedListPage<T>>, enabled: boolean, searchTerm:  = ''): PagedListState<T>
+```
+Parameters
+
+### queryKey
+
+<MemberInfo kind="parameter" type={`readonly unknown[]`} />
+
+### fetchPage
+
+<MemberInfo kind="parameter" type={`(skip: number, searchTerm: string) => Promise<<a href='/reference/dashboard/hooks/use-paged-list#pagedlistpage'>PagedListPage</a><T>>`} />
+
+### enabled
+
+<MemberInfo kind="parameter" type={`boolean`} />
+
+### searchTerm
+
+<MemberInfo kind="parameter" type={``} />
+

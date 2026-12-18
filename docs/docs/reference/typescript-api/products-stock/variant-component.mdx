@@ -1,0 +1,31 @@
+---
+title: "VariantComponent"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/catalog/variant-component-strategy.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+A ProductVariant which is a part of another ProductVariant, and how many units of it one unit
+of that variant contains. Returned by the [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy).
+
+```ts title="Signature"
+interface VariantComponent {
+    productVariantId: ID;
+    quantity: number;
+}
+```
+
+<div className="members-wrapper">
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### quantity
+
+<MemberInfo kind="property" type={`number`}   />
+
+The units of the component which one unit of the variant contains. A positive integer.
+
+
+</div>

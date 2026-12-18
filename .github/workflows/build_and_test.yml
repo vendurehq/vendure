@@ -6,14 +6,6 @@ on:
             - master
             - minor
             - major
-        paths:
-            - 'packages/**'
-            - 'package.json'
-            - 'bun.lock'
-            - 'bunfig.toml'
-            - 'nx.json'
-            - 'tools/**'
-            - '.eslintrc*.js'
     pull_request:
         branches:
             - master
@@ -22,31 +14,49 @@ on:
 
 env:
     CI: true
-    # CI never fetches the Platform catalog from api.vendure.io. The Dashboard uses its bundled snapshot.
-    VENDURE_DASHBOARD_SKIP_PLATFORM_CATALOG_FETCH: 'true'
 
+# A push to a pull request cancels the run of its earlier head, and all-passed of a cancelled run
+# fails. Every job except detect changes waits for the plan, so a quick series of pushes starts the
+# test jobs only for the last head. Marking a draft as ready does not start a run.
 concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
     cancel-in-progress: true
 
-# NOTE: The Redis service definition is duplicated across the e2e-* jobs
+# NOTE: The Redis service definition is duplicated across the e2e jobs
 # because GitHub Actions does not support YAML anchors or service definition reuse.
-# When updating the service (version bumps, env changes, health checks), update ALL four copies:
-# e2e-sqljs, e2e-mariadb, e2e-mysql, e2e-postgres.
+# When updating the service (version bumps, env changes, health checks), update ALL five copies:
+# focused-e2e, e2e-sqljs, e2e-mariadb, e2e-mysql, e2e-postgres.
 jobs:
     detect-changes:
         name: detect changes
         runs-on: ubuntu-latest
         permissions:
             contents: read
+            # nx-set-shas reads the last successful run of this workflow on push.
+            actions: read
         outputs:
             packages: ${{ steps.check.outputs.packages }}
             dashboard: ${{ steps.check.outputs.dashboard }}
             nx: ${{ steps.check.outputs.nx }}
+            plan: ${{ steps.plan-tests.outputs.plan }}
+            unit: ${{ steps.plan-tests.outputs.unit }}
+            dashboard-e2e: ${{ steps.plan-tests.outputs.dashboard-e2e }}
+            e2e-sqljs: ${{ steps.plan-tests.outputs.e2e-sqljs }}
+            e2e-mariadb: ${{ steps.plan-tests.outputs.e2e-mariadb }}
+            e2e-mysql: ${{ steps.plan-tests.outputs.e2e-mysql }}
+            e2e-postgres: ${{ steps.plan-tests.outputs.e2e-postgres }}
+            focused-build: ${{ steps.plan-tests.outputs.focused-build }}
+            focused-unit: ${{ steps.plan-tests.outputs.focused-unit }}
+            focused-e2e: ${{ steps.plan-tests.outputs.focused-e2e }}
+            focused-playwright: ${{ steps.plan-tests.outputs.focused-playwright }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
+            # Nx needs the installed workspace to compute the project graph.
+            - uses: $/.github/actions/setup
+            - name: Test the workflow scripts
+              run: node --test .github/workflows/scripts/*.test.js tools/e2e/*.test.js
             - name: Detect changed paths
               id: check
               env:
@@ -54,6 +64,22 @@ jobs:
                   GITHUB_EVENT_BEFORE: ${{ github.event.before }}
               run: |
                   bash .github/workflows/scripts/detect-changes.sh
+            - uses: nrwl/nx-set-shas@v5.1.0
+              if: steps.check.outputs.packages == 'true'
+              with:
+                  main-branch-name: ${{ github.base_ref || github.ref_name }}
+            # A pull request to major gets the focused plan: the build, unit tests and a few e2e specs
+            # that its changed files select, in single jobs. Every other run gets the full plan of the
+            # affected projects (plan-tests.js).
+            - name: Plan the test jobs
+              id: plan-tests
+              if: steps.check.outputs.packages == 'true'
+              env:
+                  NX_COMMAND: ${{ steps.check.outputs.nx }}
+                  FOCUSED: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: node .github/workflows/scripts/plan-tests.js "$NX_COMMAND"
     codegen:
         needs: detect-changes
         if: needs.detect-changes.outputs.packages == 'true'
@@ -63,31 +89,52 @@ jobs:
     build:
         name: build
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: >-
+            needs.detect-changes.outputs.packages == 'true'
+            && (needs.detect-changes.outputs.plan != 'focused' || needs.detect-changes.outputs.focused-build != '')
         runs-on: ubuntu-latest
         permissions:
             contents: read
             # nx-set-shas reads the last successful run of this workflow on push.
             actions: read
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
-            - uses: ./.github/actions/setup
-            - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+            - uses: $/.github/actions/setup
+            - uses: nrwl/nx-set-shas@v5.1.0
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
-            - name: Cache Nx
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            # The test jobs restore the cache that this job saves, so the packages are built one time.
+            - name: Restore Nx cache
+              id: nx-cache
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: .nx/cache
-                  key: nx-${{ runner.os }}-build-${{ github.sha }}
+                  key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
             - name: Build
               env:
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t build
+                  FOCUSED_BUILD: ${{ needs.detect-changes.outputs.focused-build }}
+              # Each unit and e2e test depends on @vendure/testing, which a change to a plugin does not affect.
+              # The focused jobs build what they test themselves.
+              run: |
+                  if [[ -n "$FOCUSED_BUILD" ]]; then
+                      bun run nx run-many -t build --projects="$FOCUSED_BUILD"
+                  else
+                      bun run nx "$NX_COMMAND" -t build
+                      bun run nx run @vendure/testing:build
+                  fi
+            - name: Save Nx cache
+              if: ${{ !cancelled() }}
+              uses: actions/cache/save@v6.1.0
+              with:
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/*.db
+                  key: ${{ steps.nx-cache.outputs.cache-primary-key }}
     package-schema:
         name: package schema
         needs: detect-changes
@@ -96,10 +143,10 @@ jobs:
         permissions:
             contents: read
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   persist-credentials: false
-            - uses: ./.github/actions/setup
+            - uses: $/.github/actions/setup
             # Fails when a tsconfig file that the package schema generates is out of date.
             - name: Check generated tsconfig files
               run: bun run nx sync:check
@@ -108,9 +155,9 @@ jobs:
             - name: Type-check the Nx plugin
               run: bun run nx run nx-plugin:typecheck
     unit-tests:
-        name: unit tests
+        name: unit tests (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: needs.detect-changes.outputs.unit != '[]' && needs.detect-changes.outputs.unit != ''
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -120,31 +167,67 @@ jobs:
             fail-fast: false
             matrix:
                 node: [22.x, 24.x]
+                # The parts of the affected projects: core, the dashboard and the other packages.
+                part: ${{ fromJSON(needs.detect-changes.outputs.unit) }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
-            - uses: ./.github/actions/setup
+            - uses: $/.github/actions/setup
               with:
                   node-version: ${{ matrix.node }}
-            - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+            - uses: nrwl/nx-set-shas@v5.1.0
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
-            - name: Cache Nx
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            # A re-run restores the results of the earlier attempt. The first attempt does not wait
+            # for the build job: it restores the latest build cache and builds the changed packages.
+            - name: Restore Nx cache
+              id: nx-cache
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: .nx/cache
-                  key: nx-${{ runner.os }}-ci-${{ github.sha }}
+                  key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
-                      nx-${{ runner.os }}-ci-
-            - name: Build
-              env:
-                  NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t ci
+                      nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
             - name: Unit tests
               env:
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t test --output-style=stream
+                  EXCLUDE: ${{ matrix.part.exclude }}
+                  VITEST_MAX_WORKERS: ${{ matrix.part.workers }}
+              run: bun run nx "$NX_COMMAND" -t test --exclude="$EXCLUDE" --output-style=stream
+            - name: Save Nx cache
+              if: ${{ !cancelled() }}
+              uses: actions/cache/save@v6.1.0
+              with:
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/*.db
+                  key: ${{ steps.nx-cache.outputs.cache-primary-key }}
+    # The unit tests of the focused plan, in one job.
+    focused-unit-tests:
+        name: unit tests
+        needs: detect-changes
+        if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-unit != ''
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            # The build job runs at the same time, so this restores the latest build cache.
+            - name: Restore Nx cache
+              uses: $/.github/actions/restore-nx-cache
+              with:
+                  key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
+            - name: Unit tests
+              env:
+                  PROJECTS: ${{ needs.detect-changes.outputs.focused-unit }}
+                  VITEST_MAX_WORKERS: 2
+              run: bun run nx run-many -t test --projects="$PROJECTS" --parallel=2 --output-style=stream
     dashboard-i18n:
         name: dashboard i18n sync
         needs: detect-changes
@@ -153,8 +236,8 @@ jobs:
         permissions:
             contents: read
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-            - uses: ./.github/actions/setup
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
             - name: Check i18n catalogs are in sync
               working-directory: packages/dashboard
               run: bash scripts/check-i18n-sync.sh
@@ -166,37 +249,44 @@ jobs:
         permissions:
             contents: read
         steps:
-            - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-            - uses: ./.github/actions/setup
+            - uses: actions/checkout@v5.0.1
+            - uses: $/.github/actions/setup
             - name: Lint dashboard
               working-directory: packages/dashboard
               run: bun run lint
     dashboard-e2e:
-        name: dashboard e2e (${{ matrix.shard }})
+        name: dashboard e2e (${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.dashboard == 'true'
-        runs-on: ubuntu-latest
+        if: >-
+            needs.detect-changes.outputs.dashboard == 'true'
+            && needs.detect-changes.outputs.dashboard-e2e != '[]' && needs.detect-changes.outputs.dashboard-e2e != ''
+        # Pinned: `ubuntu-latest` now resolves to Ubuntu 26.04, which the locked
+        # Playwright (1.58.2) has no Chromium build for. Go back to `ubuntu-latest`
+        # once Playwright is upgraded to a version that supports it.
+        runs-on: ubuntu-24.04
         permissions:
             contents: read
         strategy:
             fail-fast: false
             matrix:
-                shard: [1, 2, 3, 4]
+                # Each Playwright project has its own shards (dashboard-e2e-plan.js).
+                part: ${{ fromJSON(needs.detect-changes.outputs.dashboard-e2e) }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-            - uses: ./.github/actions/setup
-            - name: Cache Nx
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            - name: Restore Nx cache
+              id: nx-cache
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: .nx/cache
-                  key: nx-${{ runner.os }}-ci-${{ github.sha }}
+                  key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
-                      nx-${{ runner.os }}-ci-
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
             - name: Build
-              run: bun run nx run @vendure/testing:ci
+              run: bun run nx run @vendure/testing:build
             - name: Cache Playwright browsers
               id: playwright-cache
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              uses: actions/cache@v6.1.0
               with:
                   path: ~/.cache/ms-playwright
                   # The key version prefix (v2) lets us evict caches poisoned by an
@@ -214,9 +304,88 @@ jobs:
             - name: Install Playwright system deps
               run: bunx playwright install-deps chromium
               working-directory: packages/dashboard
-            - name: Dashboard e2e tests
-              run: bun run e2e:pw -- --shard=${{ matrix.shard }}/4
+            # Checks that a dev server on the pre-built bundle serves each context/singleton
+            # library as one shared dependency (#4919). It needs the build above, so it runs here,
+            # on one shard.
+            - name: Dashboard bundle audit
+              if: strategy.job-index == 0
+              run: bun run audit:bundle
               working-directory: packages/dashboard
+            # Fails when a Playwright project with tests is not in the plan of the shards.
+            - name: Check that the shards run every Dashboard e2e test
+              if: strategy.job-index == 0
+              run: node .github/workflows/scripts/dashboard-e2e-plan.js check
+            - name: Dashboard e2e tests
+              env:
+                  PROJECT: ${{ matrix.part.project }}
+                  SHARD: ${{ matrix.part.shard }}
+              run: bun run e2e:pw -- --project="$PROJECT" --shard="$SHARD"
+              working-directory: packages/dashboard
+            # The screenshots, page snapshots and traces of the failed tests.
+            - name: Upload the Dashboard e2e results
+              if: failure()
+              uses: actions/upload-artifact@v7.0.1
+              with:
+                  name: dashboard-e2e-results-${{ matrix.part.id }}
+                  path: packages/dashboard/test-results
+                  retention-days: 7
+    # The Dashboard Playwright specs of the focused plan, in one job.
+    focused-dashboard-e2e:
+        name: dashboard e2e
+        needs: detect-changes
+        if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-playwright != ''
+        # Pinned for the same reason as dashboard-e2e.
+        runs-on: ubuntu-24.04
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            # The build job runs at the same time, so this restores the latest build cache.
+            - name: Restore Nx cache
+              uses: $/.github/actions/restore-nx-cache
+              with:
+                  key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
+            - name: Build
+              run: bun run nx run @vendure/testing:build
+            - name: Cache Playwright browsers
+              id: playwright-cache
+              uses: actions/cache@v6.1.0
+              with:
+                  path: ~/.cache/ms-playwright
+                  # The same key as dashboard-e2e.
+                  key: playwright-v2-${{ runner.os }}-${{ hashFiles('**/bun.lock') }}
+            # These steps run the Playwright CLI of the workspace, at the version of bun.lock. The
+            # step fails when Node cannot find it.
+            - name: Install Playwright browsers
+              if: steps.playwright-cache.outputs.cache-hit != 'true'
+              run: |
+                  cli=$(node -p "require.resolve('@playwright/test/cli')")
+                  node "$cli" install chromium chromium-headless-shell
+              working-directory: packages/dashboard
+            - name: Install Playwright system deps
+              run: |
+                  cli=$(node -p "require.resolve('@playwright/test/cli')")
+                  node "$cli" install-deps chromium
+              working-directory: packages/dashboard
+            # Playwright fails when a filter finds no test.
+            - name: Dashboard e2e tests
+              env:
+                  FILES: ${{ needs.detect-changes.outputs.focused-playwright }}
+              run: |
+                  read -ra files <<< "$FILES"
+                  bun run e2e:pw -- "${files[@]}"
+              working-directory: packages/dashboard
+            - name: Upload the Dashboard e2e results
+              if: failure()
+              uses: actions/upload-artifact@v7.0.1
+              with:
+                  name: dashboard-e2e-results-focused
+                  path: packages/dashboard/test-results
+                  retention-days: 7
     sonarqube:
         name: SonarQube
         needs: detect-changes
@@ -235,18 +404,69 @@ jobs:
         permissions:
             contents: read
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
             - name: SonarQube Scan
-              uses: SonarSource/sonarqube-scan-action@22918119ff8e1ca75a623e15c8296b6ea4fbe28f # v8.2.1
+              uses: SonarSource/sonarqube-scan-action@v8.2.1
               env:
                   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-    e2e-sqljs:
+    # The e2e specs of the focused plan, on sqljs, in one job. Each entry runs the given specs of a
+    # project, or its whole e2e target.
+    focused-e2e:
         name: e2e (sqljs)
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-e2e != '[]'
         runs-on: ubuntu-latest
+        timeout-minutes: 30
+        permissions:
+            contents: read
+        services:
+            redis:
+                image: redis:7.4.1
+                ports:
+                    - 6379
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            # The build job runs at the same time, so this restores the latest build cache.
+            - name: Restore Nx cache
+              uses: $/.github/actions/restore-nx-cache
+              with:
+                  key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
+            # Runs every entry, then fails when one failed or when it ran fewer entries than the plan
+            # has. Vitest fails when a filter finds no test file.
+            - name: e2e tests
+              env:
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: sqljs
+                  PLAN: ${{ needs.detect-changes.outputs.focused-e2e }}
+              run: |
+                  expected=$(jq -e length <<< "$PLAN")
+                  ran=0
+                  failed=0
+                  while IFS=$'\t' read -r project files; do
+                      read -ra args <<< "$files"
+                      if (( ${#args[@]} )); then
+                          bun run nx run "$project:e2e" --output-style=stream -- "${args[@]}" || failed=1
+                      else
+                          bun run nx run "$project:e2e" --output-style=stream || failed=1
+                      fi
+                      ran=$((ran + 1))
+                  done < <(jq -r '.[] | [.project, .files] | @tsv' <<< "$PLAN")
+                  if (( failed || ran != expected || expected == 0 )); then
+                      echo "The focused e2e tests did not pass: $ran of $expected entries ran, failed=$failed."
+                      exit 1
+                  fi
+    e2e-sqljs:
+        name: e2e (sqljs) (${{ matrix.node }}, ${{ matrix.part.id }})
+        needs: detect-changes
+        if: needs.detect-changes.outputs.e2e-sqljs != '[]' && needs.detect-changes.outputs.e2e-sqljs != ''
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
         permissions:
             contents: read
             # nx-set-shas reads the last successful run of this workflow on push.
@@ -260,52 +480,73 @@ jobs:
             fail-fast: false
             matrix:
                 node: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                part: ${{ fromJSON(needs.detect-changes.outputs.e2e-sqljs) }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
-            - uses: ./.github/actions/setup
+            - uses: $/.github/actions/setup
               with:
                   node-version: ${{ matrix.node }}
-            - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+            - uses: nrwl/nx-set-shas@v5.1.0
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
-            - name: Cache Nx
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            # A re-run restores the results of the earlier attempt. The first attempt does not wait
+            # for the build job: it restores the latest build cache and builds the changed packages.
+            - name: Restore Nx cache
+              id: nx-cache
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: .nx/cache
-                  key: nx-${{ runner.os }}-ci-${{ github.sha }}
+                  key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
-                      nx-${{ runner.os }}-ci-
-            - name: Build
-              env:
-                  NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t ci
+                      nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
             - name: e2e tests
               env:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: sqljs
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t e2e --output-style=stream
+                  SHARD: ${{ matrix.part.shard }}
+              run: |
+                  if [[ -n "$SHARD" ]]; then
+                      bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  else
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                  fi
+            - name: Save Nx cache
+              if: ${{ !cancelled() }}
+              uses: actions/cache/save@v6.1.0
+              with:
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/*.db
+                  key: ${{ steps.nx-cache.outputs.cache-primary-key }}
     e2e-mariadb:
-        name: e2e (mariadb)
+        name: e2e (mariadb) (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: needs.detect-changes.outputs.e2e-mariadb != '[]' && needs.detect-changes.outputs.e2e-mariadb != ''
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         permissions:
             contents: read
             # nx-set-shas reads the last successful run of this workflow on push.
             actions: read
         services:
             mariadb:
-                # With v11.6.2+, a default was changed, (https://mariadb.com/kb/en/innodb-system-variables/#innodb_snapshot_isolation)
-                # which causes e2e test failures currently
-                image: mariadb:11.5
+                # 11.8 is the current LTS. Since 11.6.2 it defaults to innodb_snapshot_isolation=ON,
+                # which only applies under REPEATABLE READ; Vendure runs MySQL and MariaDB
+                # transactions at READ COMMITTED (see entityOptions.transactionIsolationLevel).
+                image: mariadb:11.8
                 env:
                     MARIADB_ROOT_PASSWORD: password
                 ports:
                     - 3306
-                options: --health-cmd="mariadb-admin ping -h localhost -u vendure -ppassword" --health-interval=10s --health-timeout=5s --health-retries=3
+                # The data directory is in memory. On disk, every DDL statement waits for a sync: an
+                # e2e test file creates its whole schema, and the migration rehearsal's setup of one
+                # fixture took about 110 s of its 120 s limit here. Locally, the schema took 12 s on
+                # disk and 1.5 s in memory, and the rehearsal setup 34 s and 17 s.
+                options: --tmpfs /var/lib/mysql:rw --health-cmd="mariadb-admin ping -h localhost -u vendure -ppassword" --health-interval=10s --health-timeout=5s --health-retries=3
             redis:
                 image: redis:7.4.1
                 ports:
@@ -314,39 +555,61 @@ jobs:
             fail-fast: false
             matrix:
                 node: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                part: ${{ fromJSON(needs.detect-changes.outputs.e2e-mariadb) }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
-            - uses: ./.github/actions/setup
+            - uses: $/.github/actions/setup
               with:
                   node-version: ${{ matrix.node }}
-            - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+            - uses: nrwl/nx-set-shas@v5.1.0
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
-            - name: Cache Nx
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            # A re-run restores the results of the earlier attempt. The first attempt does not wait
+            # for the build job: it restores the latest build cache and builds the changed packages.
+            - name: Restore Nx cache
+              id: nx-cache
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: .nx/cache
-                  key: nx-${{ runner.os }}-ci-${{ github.sha }}
+                  key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
-                      nx-${{ runner.os }}-ci-
-            - name: Build
-              env:
-                  NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t ci
+                      nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
             - name: e2e tests
               env:
                   E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: mariadb
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t e2e --output-style=stream
+                  SHARD: ${{ matrix.part.shard }}
+              run: |
+                  if [[ -n "$SHARD" ]]; then
+                      bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  else
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                  fi
+            - name: Save Nx cache
+              if: ${{ !cancelled() }}
+              uses: actions/cache/save@v6.1.0
+              with:
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/*.db
+                  key: ${{ steps.nx-cache.outputs.cache-primary-key }}
     e2e-mysql:
-        name: e2e (mysql)
+        name: e2e (mysql) (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        # Pull requests skip mysql: it goes through the same TypeORM driver as mariadb, so it
+        # rarely finds a failure mariadb misses, and its seven jobs compete for runners with
+        # the rest of the run. Every push still runs it, so a mysql-only break shows up after
+        # the merge.
+        if: >-
+            needs.detect-changes.outputs.e2e-mysql != '[]' && needs.detect-changes.outputs.e2e-mysql != ''
+            && github.event_name != 'pull_request'
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         permissions:
             contents: read
             # nx-set-shas reads the last successful run of this workflow on push.
@@ -379,39 +642,55 @@ jobs:
             fail-fast: false
             matrix:
                 node: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                part: ${{ fromJSON(needs.detect-changes.outputs.e2e-mysql) }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
-            - uses: ./.github/actions/setup
+            - uses: $/.github/actions/setup
               with:
                   node-version: ${{ matrix.node }}
-            - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+            - uses: nrwl/nx-set-shas@v5.1.0
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
-            - name: Cache Nx
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            # A re-run restores the results of the earlier attempt. The first attempt does not wait
+            # for the build job: it restores the latest build cache and builds the changed packages.
+            - name: Restore Nx cache
+              id: nx-cache
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: .nx/cache
-                  key: nx-${{ runner.os }}-ci-${{ github.sha }}
+                  key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
-                      nx-${{ runner.os }}-ci-
-            - name: Build
-              env:
-                  NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t ci
+                      nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
             - name: e2e tests
               env:
                   E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: mysql
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t e2e --output-style=stream
+                  SHARD: ${{ matrix.part.shard }}
+              run: |
+                  if [[ -n "$SHARD" ]]; then
+                      bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  else
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                  fi
+            - name: Save Nx cache
+              if: ${{ !cancelled() }}
+              uses: actions/cache/save@v6.1.0
+              with:
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/*.db
+                  key: ${{ steps.nx-cache.outputs.cache-primary-key }}
     e2e-postgres:
-        name: e2e (postgres)
+        name: e2e (postgres) (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: needs.detect-changes.outputs.e2e-postgres != '[]' && needs.detect-changes.outputs.e2e-postgres != ''
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         permissions:
             contents: read
             # nx-set-shas reads the last successful run of this workflow on push.
@@ -433,34 +712,49 @@ jobs:
             fail-fast: false
             matrix:
                 node: ${{ github.event_name == 'pull_request' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                part: ${{ fromJSON(needs.detect-changes.outputs.e2e-postgres) }}
         steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/checkout@v7.0.1
               with:
                   fetch-depth: 0
-            - uses: ./.github/actions/setup
+            - uses: $/.github/actions/setup
               with:
                   node-version: ${{ matrix.node }}
-            - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+            - uses: nrwl/nx-set-shas@v5.1.0
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
-            - name: Cache Nx
-              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            # A re-run restores the results of the earlier attempt. The first attempt does not wait
+            # for the build job: it restores the latest build cache and builds the changed packages.
+            - name: Restore Nx cache
+              id: nx-cache
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: .nx/cache
-                  key: nx-${{ runner.os }}-ci-${{ github.sha }}
+                  key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
-                      nx-${{ runner.os }}-ci-
-            - name: Build
-              env:
-                  NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t ci
+                      nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-${{ github.sha }}-
+                      nx-${{ runner.os }}-build-
             - name: e2e tests
               env:
                   E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
                   DB: postgres
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
-              run: bun run nx "$NX_COMMAND" -t e2e --output-style=stream
+                  SHARD: ${{ matrix.part.shard }}
+              run: |
+                  if [[ -n "$SHARD" ]]; then
+                      bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
+                  else
+                      bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
+                  fi
+            - name: Save Nx cache
+              if: ${{ !cancelled() }}
+              uses: actions/cache/save@v6.1.0
+              with:
+                  path: |
+                      .nx/cache
+                      .nx/workspace-data/*.db
+                  key: ${{ steps.nx-cache.outputs.cache-primary-key }}
     all-passed:
         name: all-passed
         runs-on: ubuntu-latest
@@ -472,13 +766,73 @@ jobs:
             - build
             - package-schema
             - unit-tests
+            - focused-unit-tests
             - dashboard-i18n
             - dashboard-lint
             - dashboard-e2e
+            - focused-dashboard-e2e
             - sonarqube
+            - focused-e2e
             - e2e-sqljs
             - e2e-mariadb
             - e2e-mysql
             - e2e-postgres
         steps:
-            - run: exit ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 1 || 0 }}
+            # Fails when a job failed or was cancelled. For a pull request to major, each job that the
+            # focused plan needs must also have passed: a skipped job or a missing plan fails.
+            - name: Check the results
+              env:
+                  FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+                  FOCUSED: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' }}
+                  DETECT_CHANGES: ${{ needs.detect-changes.result }}
+                  PACKAGES: ${{ needs.detect-changes.outputs.packages }}
+                  DASHBOARD: ${{ needs.detect-changes.outputs.dashboard }}
+                  PLAN: ${{ needs.detect-changes.outputs.plan }}
+                  FOCUSED_BUILD: ${{ needs.detect-changes.outputs.focused-build }}
+                  FOCUSED_UNIT: ${{ needs.detect-changes.outputs.focused-unit }}
+                  FOCUSED_E2E: ${{ needs.detect-changes.outputs.focused-e2e }}
+                  FOCUSED_PLAYWRIGHT: ${{ needs.detect-changes.outputs.focused-playwright }}
+                  CODEGEN: ${{ needs.codegen.result }}
+                  PACKAGE_SCHEMA: ${{ needs.package-schema.result }}
+                  BUILD: ${{ needs.build.result }}
+                  UNIT_TESTS: ${{ needs.focused-unit-tests.result }}
+                  E2E: ${{ needs.focused-e2e.result }}
+                  DASHBOARD_E2E: ${{ needs.focused-dashboard-e2e.result }}
+                  DASHBOARD_LINT: ${{ needs.dashboard-lint.result }}
+                  DASHBOARD_I18N: ${{ needs.dashboard-i18n.result }}
+              run: |
+                  fail() {
+                      local message="$1"
+                      echo "$message"
+                      exit 1
+                  }
+                  require() {
+                      local job="$1"
+                      local result="$2"
+                      [[ "$result" == "success" ]] || fail "The job \"$job\" must pass, but its result is \"$result\"."
+                  }
+                  [[ "$FAILED" == "false" ]] || fail "A job failed or was cancelled."
+                  require "detect changes" "$DETECT_CHANGES"
+                  if [[ "$FOCUSED" == "true" ]]; then
+                      case "$PACKAGES" in
+                          false) ;;
+                          true)
+                              [[ "$PLAN" == "focused" ]] || fail "The focused plan is missing."
+                              require codegen "$CODEGEN"
+                              require "package schema" "$PACKAGE_SCHEMA"
+                              [[ -z "$FOCUSED_BUILD" ]] || require build "$BUILD"
+                              [[ -z "$FOCUSED_UNIT" ]] || require "unit tests" "$UNIT_TESTS"
+                              [[ "$FOCUSED_E2E" == "[]" ]] || require "e2e (sqljs)" "$E2E"
+                              [[ -z "$FOCUSED_PLAYWRIGHT" ]] || require "dashboard e2e" "$DASHBOARD_E2E"
+                              ;;
+                          *) fail "detect changes did not say whether the packages changed." ;;
+                      esac
+                      case "$DASHBOARD" in
+                          false) ;;
+                          true)
+                              require "dashboard lint" "$DASHBOARD_LINT"
+                              require "dashboard i18n sync" "$DASHBOARD_I18N"
+                              ;;
+                          *) fail "detect changes did not say whether the Dashboard changed." ;;
+                      esac
+                  fi

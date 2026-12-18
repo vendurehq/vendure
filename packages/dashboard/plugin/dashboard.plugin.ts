@@ -17,10 +17,10 @@ import * as path from 'node:path';
 
 import { adminApiExtensions } from './api/api-extensions.js';
 import { MetricsResolver } from './api/metrics.resolver.js';
-import { channelColorsSettingsStoreField } from './channel-colors.js';
 import { loggerCtx, manageDashboardGlobalViews } from './constants.js';
 import { MetricsService } from './service/metrics.service.js';
 import { createDashboardStaticServer, isStaticAssetRequest } from './static-server.js';
+import { legacyChannelColorsSettingsStoreField, storeColorsSettingsStoreField } from './store-colors.js';
 
 /**
  * @description
@@ -146,11 +146,13 @@ export interface DashboardPluginOptions {
                 name: 'userSavedViews',
                 scope: SettingsStoreScopes.user,
             },
-            channelColorsSettingsStoreField,
+            storeColorsSettingsStoreField,
+            legacyChannelColorsSettingsStoreField,
         ];
         return config;
     },
-    compatibility: '^3.0.0',
+    // TODO(v4.0.0): '^4.0.0' once the workspace version is 4.x.
+    compatibility: '>=3.8.0 <5.0.0-0',
 })
 export class DashboardPlugin implements NestModule {
     private static options: DashboardPluginOptions | undefined;

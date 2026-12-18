@@ -1,14 +1,21 @@
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import type { RequestContext } from '../../api/common/request-context';
+import { Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
+import {
+    ChannelCustomFieldsOptions,
+    readChannelCustomFields,
+} from '../channel-assignment/channel-custom-fields';
 import { CustomProductOptionGroupFields } from '../custom-entity-fields';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { ProductOptionGroupTranslation } from './product-option-group-translation.entity';
 
@@ -18,14 +25,21 @@ import { ProductOptionGroupTranslation } from './product-option-group-translatio
  *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 export class ProductOptionGroup
     extends VendureEntity
-    implements Translatable, HasCustomFields, SoftDeletable, ChannelAware
+    implements Translatable, HasCustomFields, SoftDeletable, Owned
 {
     constructor(input?: DeepPartial<ProductOptionGroup>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
+
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
 
@@ -47,10 +61,22 @@ export class ProductOptionGroup
     })
     products: Product[];
 
-    @ManyToMany(type => Channel, channel => channel.productOptionGroups)
-    @JoinTable()
-    channels: Channel[];
-
     @Column(type => CustomProductOptionGroupFields)
     customFields: CustomProductOptionGroupFields;
+
+    /**
+     * @description
+     * Returns the values of the ProductOptionGroup's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A ProductOptionGroup loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * for when to use this method, and its options.
+     *
+     * @since 4.0.0
+     */
+    getChannelCustomFields(
+        ctx: RequestContext,
+        options?: ChannelCustomFieldsOptions<CustomProductOptionGroupFields>,
+    ): Promise<Partial<CustomProductOptionGroupFields> | undefined> {
+        return readChannelCustomFields(ctx, ProductOptionGroup, this, options);
+    }
 }

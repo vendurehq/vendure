@@ -1,11 +1,10 @@
-import { JobState } from '@vendure/common/lib/generated-types';
-import { DefaultJobQueuePlugin, mergeConfig } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { CurrencyCode, JobState } from '@vendure/common/lib/generated-types';
+import { ConfigService, DefaultJobQueuePlugin, mergeConfig } from '@vendure/core';
+import { createMarket, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { PluginWithJobQueue } from './fixtures/test-plugins/with-job-queue';
 import { cancelJobDocument, getRunningJobsDocument } from './graphql/shared-definitions';
@@ -42,6 +41,12 @@ describe('JobQueue', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // A Market in JPY, for a job enqueued in another currency than the default Market's
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: 'default-store-jpy',
+            currencyCode: CurrencyCode.JPY,
+        });
         await sleep(1000);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -72,7 +77,7 @@ describe('JobQueue', () => {
     let testJobId: string;
 
     it('creates and starts running a job', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job`;
         await adminClient.fetch(restControllerUrl);
 
         await sleep(300);
@@ -116,7 +121,7 @@ describe('JobQueue', () => {
 
     it('cancels a running job', async () => {
         PluginWithJobQueue.jobHasDoneWork = false;
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job`;
         await adminClient.fetch(restControllerUrl);
 
         await sleep(300);
@@ -143,7 +148,7 @@ describe('JobQueue', () => {
     });
 
     it('subscribe to result of job', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/subscribe`;
         const result = await adminClient.fetch(restControllerUrl);
 
         expect(await result.text()).toBe('42!');
@@ -152,7 +157,7 @@ describe('JobQueue', () => {
     });
 
     it('subscribable that times out', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe-timeout`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/subscribe-timeout`;
         const result = await adminClient.fetch(restControllerUrl);
 
         expect(result.status).toBe(200);
@@ -171,9 +176,67 @@ describe('JobQueue', () => {
         expect(jobs.items.length).toBe(1);
     });
 
+    async function runCtxJob(route: 'ctx' | 'ctx-old-shape') {
+        const response = await adminClient.fetch(
+            `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/${route}`,
+        );
+        return JSON.parse(await response.text());
+    }
+
+    // The default Store, its SalesChannel and the default CustomerPool are the first rows of the
+    // test database. The job runs in the JPY Market.
+    it('rebuilds the scope, language and currency of a job with a serialized context', async () => {
+        const result = await runCtxJob('ctx');
+
+        expect(result.storeId).toBe(1);
+        expect(result.marketCode).toBe('default-store-jpy');
+        expect(result.salesChannelId).toBe(1);
+        expect(result.storeCode).toBe('default-store');
+        // The job was enqueued in a global context of the default Store
+        expect(result.isGlobal).toBe(true);
+        // The job data carries the pool id, and RequestContextService.deserialize() the full rows
+        expect(result.serializedPoolId).toBe(1);
+        expect(result.poolId).toBe(1);
+        expect(result.poolCode).toBe('default');
+        expect(result.salesChannelToken).toBe(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        // Not the defaults of the Store: the job keeps the language and currency it was enqueued with
+        expect(result.languageCode).toBe('fr');
+        expect(result.fullLanguageCode).toBe('fr');
+        expect(result.currencyCode).toBe('JPY');
+        expect(result.fullCurrencyCode).toBe('JPY');
+    });
+
+    // A job enqueued by v3.8, before RequestContext had a scope or a serialized currency
+    it('rebuilds the scope and language of a job with a context serialized before v4.0', async () => {
+        const result = await runCtxJob('ctx-old-shape');
+
+        expect(result.storeId).toBe(1);
+        // The scope built from the serialized context has no Market, as its id can't be known without a query.
+        // RequestContextService.deserialize() loads it.
+        expect(result.marketId).toBeUndefined();
+        expect(result.fullMarketId).toBe(1);
+        // Nor a SalesChannel, for the same reason
+        expect(result.salesChannelId).toBeUndefined();
+        expect(result.fullSalesChannelId).toBe(1);
+        // The scope built from the serialized context has the code of the v3 Channel
+        expect(result.storeCode).toBe('__default_channel__');
+        // The job was enqueued in a global context of the default Store
+        expect(result.isGlobal).toBe(true);
+        // The scope built from the serialized context has no pool; the full rows have it
+        expect(result.serializedPoolId).toBeUndefined();
+        expect(result.poolId).toBe(1);
+        expect(result.poolCode).toBe('default');
+        expect(result.salesChannelToken).toBe(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        expect(result.languageCode).toBe('fr');
+        expect(result.fullLanguageCode).toBe('fr');
+        // v3.8 did not serialize the currency, so the currency of the default Market applies
+        expect(result.currencyCode).toBe('USD');
+        expect(result.fullCurrencyCode).toBe('USD');
+    });
+
     // https://github.com/vendure-ecommerce/vendure/issues/4112
     it('updates() should emit multiple times until job completes', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe-all-updates`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/subscribe-all-updates`;
         const response = await adminClient.fetch(restControllerUrl);
         const result = JSON.parse(await response.text());
 

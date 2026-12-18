@@ -7,6 +7,7 @@ import { ShippingMethod } from '../../entity/shipping-method/shipping-method.ent
 import { createRequestContext } from '../../testing/order-test-utils';
 
 import { defaultShippingCalculator, TaxSetting } from './default-shipping-calculator';
+import { ShippingCalculationResult } from './shipping-calculator';
 
 /**
  * Unit tests for the `default-shipping-calculator`.
@@ -15,7 +16,7 @@ import { defaultShippingCalculator, TaxSetting } from './default-shipping-calcul
  * `priceIncludesTax` from the `includesTax` argument. Test cases are derived by
  * equivalence partitioning over the three `TaxSetting` values, with the `auto`
  * partition split into its two sub-cases (channel prices include tax or not) to
- * cover both branches of `ctx.channel.pricesIncludeTax`.
+ * cover both branches of `ctx.requireMarket().pricesIncludeTax`.
  */
 
 /** Build the serialized `ConfigArg[]` the way the framework passes them to `calculate()`. */
@@ -34,7 +35,7 @@ function calculate(ctx: RequestContext, args: ConfigArg[]) {
         undefined as unknown as Order,
         args,
         undefined as unknown as ShippingMethod,
-    );
+    ) as ShippingCalculationResult;
 }
 
 describe('defaultShippingCalculator', () => {

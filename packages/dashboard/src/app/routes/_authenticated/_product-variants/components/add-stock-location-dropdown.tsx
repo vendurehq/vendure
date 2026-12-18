@@ -1,6 +1,3 @@
-import { useLingui } from '@lingui/react/macro';
-import { PlusIcon } from 'lucide-react';
-
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     DropdownMenu,
@@ -8,7 +5,9 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
+import { useLingui } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
+import { PlusIcon } from 'lucide-react';
 
 import { stockLocationsQueryDocument } from '../product-variants.graphql.js';
 
@@ -35,9 +34,9 @@ export function AddStockLocationDropdown({
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" className="gap-2" />}>
-                <PlusIcon className="size-4" />
-                {placeholder || t`Add stock level for another location`}
+            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
+                <PlusIcon data-icon="inline-start" />
+                {placeholder || t`Add location`}
             </DropdownMenuTrigger>
             <DropdownMenuContent>
                 {unusedStockLocations.map(location => (

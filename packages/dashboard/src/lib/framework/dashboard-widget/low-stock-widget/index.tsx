@@ -1,14 +1,25 @@
-import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { Badge } from '@/vdb/components/ui/badge.js';
-import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
-import { api } from '@/vdb/graphql/api.js';
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
+import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
+import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import {
+    ListRow,
+    ListRowChevron,
+    ListRowContent,
+    ListRowLink,
+    ListRowMeta,
+    ListRowTrailing,
+} from '@vendure-io/ui/components/molecules/list-row';
 import { PackageCheck } from 'lucide-react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
+import { ListRowsSkeleton } from '../widget-skeletons.js';
+
 import { lowStockVariantsQuery } from './low-stock-widget.graphql.js';
 
 const WIDGET_ID = 'low-stock-widget';
@@ -27,14 +38,16 @@ interface LowStockWidgetConfig extends Record<string, unknown> {
 }
 
 export function LowStockWidget() {
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const [config, setConfig] = useWidgetConfig<LowStockWidgetConfig>();
     const threshold = config.threshold;
 
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'low-stock-widget'],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'low-stock-widget', scopeKey],
+        placeholderData,
         queryFn: () =>
-            api.query(lowStockVariantsQuery, {
+            scopedApi.query(lowStockVariantsQuery, {
                 options: {
                     take: CANDIDATE_POOL_SIZE,
                 },
@@ -53,68 +66,60 @@ export function LowStockWidget() {
             title={t`Low Stock`}
             description={t`Saleable stock at or below ${threshold}, from a sample of ${CANDIDATE_POOL_SIZE} variants`}
             actions={
-                <Tabs
+                <SegmentedControl
                     value={String(threshold)}
                     onValueChange={value => setConfig({ threshold: Number(value) })}
+                    aria-label={t`Stock threshold`}
                 >
-                    <TabsList>
-                        {THRESHOLD_OPTIONS.map(option => (
-                            <TabsTrigger key={option} value={String(option)}>
-                                {`≤ ${option}`}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </Tabs>
+                    {THRESHOLD_OPTIONS.map(option => (
+                        <SegmentedControlItem key={option} value={String(option)}>
+                            {`≤ ${option}`}
+                        </SegmentedControlItem>
+                    ))}
+                </SegmentedControl>
             }
         >
             {isPending ? (
-                <div className="flex h-full w-full items-center justify-center">
-                    <LoadingState variant="spinner" label={<Trans>Loading stock levels…</Trans>} />
-                </div>
+                <ListRowsSkeleton rows={MAX_ITEMS} meta trailing="badge" trailingWidth="w-20" />
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
                     <ErrorState
-                        className="border-0"
                         title={<Trans>We couldn't load the stock levels</Trans>}
                         onRetry={() => refetch()}
                         retryLabel={t`Try again`}
                     />
                 </div>
             ) : variants.length ? (
-                <ul className="flex flex-col gap-1 tabular-nums">
-                    {variants.map(({ saleable, ...variant }) => {
-                        return (
-                            <li key={variant.id}>
-                                <Link
-                                    to="/product-variants/$id"
-                                    params={{ id: variant.id }}
-                                    className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted"
+                <div role="list" className="-ms-(--card-ps) -me-(--card-px)">
+                    {variants.map(({ saleable, ...variant }) => (
+                        <ListRow key={variant.id} role="listitem">
+                            <ListRowContent>
+                                <ListRowLink
+                                    render={<Link to="/product-variants/$id" params={{ id: variant.id }} />}
                                 >
-                                    <div className="flex-1 truncate">
-                                        <div className="truncate text-sm font-medium">{variant.name}</div>
-                                        <div className="truncate text-xs text-muted-foreground">
-                                            {variant.sku}
-                                        </div>
-                                    </div>
-                                    <Badge variant={saleable <= 0 ? 'destructive' : 'warning'}>
-                                        <Trans>{saleable} in stock</Trans>
-                                    </Badge>
-                                </Link>
-                            </li>
-                        );
-                    })}
-                </ul>
+                                    {variant.name}
+                                </ListRowLink>
+                                <ListRowMeta>{variant.sku}</ListRowMeta>
+                            </ListRowContent>
+                            <ListRowTrailing>
+                                <StatusBadge tone={saleable <= 0 ? 'critical' : 'warning'}>
+                                    <Trans>{saleable} in stock</Trans>
+                                </StatusBadge>
+                            </ListRowTrailing>
+                            <ListRowChevron />
+                        </ListRow>
+                    ))}
+                </div>
             ) : (
                 <div className="flex h-full w-full items-center justify-center">
                     <EmptyState
-                        className="border-0"
                         illustration={null}
                         icon={<PackageCheck />}
                         title={<Trans>No low stock in this sample</Trans>}
                         description={
                             <Trans>
-                                None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}.
-                                Others may still be low.
+                                None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}
+                                . Others may still be low.
                             </Trans>
                         }
                     />

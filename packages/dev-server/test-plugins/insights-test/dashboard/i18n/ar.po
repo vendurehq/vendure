@@ -1,0 +1,27 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ar\n"
+
+#: test-plugins/insights-test/dashboard/region-filter.tsx
+msgid "All regions"
+msgstr "جميع المناطق"
+
+#: test-plugins/insights-test/dashboard/region-filter.tsx
+msgid "Europe"
+msgstr "أوروبا"
+
+#: test-plugins/insights-test/dashboard/region-filter.tsx
+msgid "North America"
+msgstr "أمريكا الشمالية"
+
+#: test-plugins/insights-test/dashboard/region-filter.tsx
+msgid "Asia Pacific"
+msgstr "آسيا والمحيط الهادئ"
+
+#: test-plugins/insights-test/dashboard/region-filter.tsx
+msgid "Select a region"
+msgstr "اختر منطقة"

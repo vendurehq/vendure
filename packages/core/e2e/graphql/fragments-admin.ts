@@ -87,10 +87,6 @@ export const productVariantFragment = graphql(
                 languageCode
                 name
             }
-            channels {
-                id
-                code
-            }
         }
     `,
     [assetFragment],
@@ -134,10 +130,6 @@ export const productWithVariantsFragment = graphql(
                     id
                     name
                 }
-            }
-            channels {
-                id
-                code
             }
         }
     `,
@@ -619,6 +611,10 @@ export const taxRateFragment = graphql(`
             id
             name
         }
+        region {
+            id
+            code
+        }
         customerGroup {
             id
             name
@@ -630,10 +626,12 @@ export const currentUserFragment = graphql(`
     fragment CurrentUser on CurrentUser {
         id
         identifier
-        channels {
-            code
-            token
-            permissions
+        scopes {
+            global
+            stores {
+                storeId
+                permissions
+            }
         }
     }
 `);
@@ -675,7 +673,6 @@ export const channelFragment = graphql(`
         id
         code
         token
-        currencyCode
         availableCurrencyCodes
         defaultCurrencyCode
         defaultLanguageCode
@@ -693,8 +690,6 @@ export const globalSettingsFragment = graphql(`
     fragment GlobalSettings on GlobalSettings {
         id
         availableLanguages
-        trackInventory
-        outOfStockThreshold
         serverConfig {
             orderProcess {
                 name

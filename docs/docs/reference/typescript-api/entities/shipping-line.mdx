@@ -2,7 +2,7 @@
 title: "ShippingLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/shipping-line/shipping-line.entity.ts" sourceLine="26" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/shipping-line/shipping-line.entity.ts" sourceLine="25" packageName="@vendure/core" />
 
 A ShippingLine is created when a [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) is applied to an [Order](/reference/typescript-api/entities/order#order).
 It contains information about the price of the shipping method, any discounts that were
@@ -11,14 +11,14 @@ applied, and the resulting tax on the shipping method.
 ```ts title="Signature"
 class ShippingLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<ShippingLine>)
-    @EntityId()
+    @EntityId({ nullable: true })
     shippingMethodId: ID | null;
     @Index()
     @ManyToOne(type => ShippingMethod)
-    shippingMethod: ShippingMethod;
+    shippingMethod: ShippingMethod | null;
     @Index()
     @ManyToOne(type => Order, order => order.shippingLines, { onDelete: 'CASCADE' })
-    order: Order;
+    order: Order | null;
     @Money()
     listPrice: number;
     @Column()
@@ -27,14 +27,22 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
     adjustments: Adjustment[];
     @Column('simple-json')
     taxLines: TaxLine[];
+    @Column({ type: 'varchar', nullable: true })
+    shippingOptionCode: string | null;
+    @Column({ type: 'varchar', nullable: true })
+    shippingOptionName: string | null;
     @OneToMany(type => OrderLine, orderLine => orderLine.shippingLine)
     orderLines: OrderLine[];
     @Column(type => CustomShippingLineFields)
     customFields: CustomShippingLineFields;
-    price: number
-    priceWithTax: number
-    discountedPrice: number
-    discountedPriceWithTax: number
+    @Money({ default: 0 })
+    price: number;
+    @Money({ default: 0 })
+    priceWithTax: number;
+    @Money({ default: 0 })
+    discountedPrice: number;
+    @Money({ default: 0 })
+    discountedPriceWithTax: number;
     taxRate: number
     discounts: Discount[]
     addAdjustment(adjustment: Adjustment) => ;
@@ -57,12 +65,12 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
 
 ### shippingMethod
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a> | null`}   />
 
 
 ### order
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a> | null`}   />
 
 
 ### listPrice
@@ -85,6 +93,19 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
 <MemberInfo kind="property" type={`TaxLine[]`}   />
 
 
+### shippingOptionCode
+
+<MemberInfo kind="property" type={`string | null`}  since="4.0.0"  />
+
+The `code` of the ShippingOption chosen from those offered by the [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod),
+if its [ShippingCalculator](/reference/typescript-api/shipping/shipping-calculator#shippingcalculator) returns several. `null` when the calculator returns a single
+result without a code.
+### shippingOptionName
+
+<MemberInfo kind="property" type={`string | null`}  since="4.0.0"  />
+
+The `name` of the chosen ShippingOption as returned by the [ShippingCalculator](/reference/typescript-api/shipping/shipping-calculator#shippingcalculator), kept so
+the option can be shown, e.g. in order confirmations, without calling the calculator again.
 ### orderLines
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]`}   />
@@ -99,22 +120,22 @@ class ShippingLine extends VendureEntity implements HasCustomFields {
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the shipping, excluding tax and discounts.
 ### priceWithTax
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the shipping, including tax but excluding discounts.
 ### discountedPrice
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the shipping including its discounts, excluding tax.
 ### discountedPriceWithTax
 
 <MemberInfo kind="property" type={`number`}   />
 
-
+The price of the shipping including its discounts and tax.
 ### taxRate
 
 <MemberInfo kind="property" type={`number`}   />

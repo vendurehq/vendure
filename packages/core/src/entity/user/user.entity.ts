@@ -35,6 +35,16 @@ export class User extends VendureEntity implements HasCustomFields, SoftDeletabl
     @Column({ default: false })
     verified: boolean;
 
+    /**
+     * @description
+     * A disabled User cannot log in. ApiKeys are not affected, as for a soft-deleted User. Unlike
+     * `deletedAt`, this can be reversed.
+     *
+     * @since 4.0.0
+     */
+    @Column({ default: true })
+    enabled: boolean;
+
     @Column({ type: Date, nullable: true })
     lastLogin: Date | null;
 

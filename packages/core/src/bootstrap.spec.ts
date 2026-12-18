@@ -3,15 +3,13 @@ import { getMetadataArgsStorage } from 'typeorm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from './api/common/request-context';
-import { runPluginConfigurations } from './bootstrap';
+import { isCompatible, runPluginConfigurations } from './bootstrap';
+import { PriceCalculationResult } from './common/types/common-types';
 import { CustomFieldConfig } from './config/custom-field/custom-field-types';
 import { Logger } from './config/logger/vendure-logger';
 import { mergeConfig } from './config/merge-config';
 import { ActiveOrderStrategy } from './config/order/active-order-strategy';
-import {
-    OrderItemPriceCalculationStrategy,
-    PriceCalculationResult,
-} from './config/order/order-item-price-calculation-strategy';
+import { OrderItemPriceCalculationStrategy } from './config/order/order-item-price-calculation-strategy';
 import {
     composeStrategy,
     removeLayer,
@@ -421,6 +419,60 @@ describe('runPluginConfigurations() with strategy layers', () => {
         );
     });
 
+    it('logs a chain deeper in the config, and one in a list of strategies by its base class', async () => {
+        const info = vi.spyOn(Logger, 'info');
+        const config = makeLayerConfig([]);
+        (config as any).authOptions = {
+            customerImpersonation: { impersonationStrategy: composeStrategy(Layer100, new TestBasePrice()) },
+            shopAuthenticationStrategy: [
+                new TestBasePrice('Plain'),
+                composeStrategy(Layer200, new TestBasePrice()),
+            ],
+        };
+        await runPluginConfigurations(config);
+        expect(info).toHaveBeenCalledWith(
+            'Strategy chain "authOptions.customerImpersonation.impersonationStrategy": Layer100 -> TestBasePrice',
+        );
+        expect(info).toHaveBeenCalledWith(
+            'Strategy chain "authOptions.shopAuthenticationStrategy[TestBasePrice]": Layer200 -> TestBasePrice',
+        );
+    });
+
+    it('does not warn when a plugin changes the base class of a chain in a list of strategies', async () => {
+        const warn = vi.spyOn(Logger, 'warn');
+        class OtherBasePrice extends TestBasePrice {}
+        @VendurePlugin({
+            configuration: cfg => {
+                const list = (cfg.authOptions as any).shopAuthenticationStrategy;
+                list[0] = replaceBase(list[0], new OtherBasePrice());
+                return cfg;
+            },
+        })
+        class ReplacingBasePlugin {}
+        const config = makeLayerConfig([ReplacingBasePlugin]);
+        (config as any).authOptions = {
+            shopAuthenticationStrategy: [composeStrategy(Layer100, new TestBasePrice())],
+        };
+        await runPluginConfigurations(config);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('logs a layer that a plugin composes again with another priority, which the chain ignores', async () => {
+        const info = vi.spyOn(Logger, 'info');
+        const config = await runPluginConfigurations(
+            makeLayerConfig(
+                [layerPlugin(Layer100.with(undefined, { priority: 500 }) as any)],
+                composeStrategy(Layer100, new TestBasePrice()),
+            ),
+        );
+        expect(await callOrder(config)).toEqual(['Layer100', 'TestBasePrice']);
+        expect(info).toHaveBeenCalledWith(
+            expect.stringContaining(
+                'The strategy layer "Layer100" was composed into "orderOptions.orderItemPriceCalculationStrategy" again',
+            ),
+        );
+    });
+
     it('does not log when no strategy is composed', async () => {
         const info = vi.spyOn(Logger, 'info');
         const warn = vi.spyOn(Logger, 'warn');
@@ -460,7 +512,10 @@ describe('runPluginConfigurations() with strategy layers', () => {
         })
         class ReplacingPlugin {}
 
-        const projectStrategy = removeLayer(setLayerPriority(new TestBasePrice(), Layer300, 50), Layer200);
+        const projectStrategy = removeLayer<OrderItemPriceCalculationStrategy>(
+            setLayerPriority<OrderItemPriceCalculationStrategy>(new TestBasePrice(), Layer300, 50),
+            Layer200,
+        );
         await runPluginConfigurations(makeLayerConfig([Plugin100, ReplacingPlugin], projectStrategy));
         expect(warn).toHaveBeenCalledWith(
             'The plugin "ReplacingPlugin" replaced "orderOptions.orderItemPriceCalculationStrategy" and ' +
@@ -505,7 +560,10 @@ describe('runPluginConfigurations() with strategy layers', () => {
 
     it('removes a plugin layer with removeLayer() in the project config', async () => {
         const config = await runPluginConfigurations(
-            makeLayerConfig([Plugin100, Plugin200, Plugin300], removeLayer(new TestBasePrice(), Layer200)),
+            makeLayerConfig(
+                [Plugin100, Plugin200, Plugin300],
+                removeLayer<OrderItemPriceCalculationStrategy>(new TestBasePrice(), Layer200),
+            ),
         );
         expect(await callOrder(config)).toEqual(['Layer100', 'Layer300', 'TestBasePrice']);
     });
@@ -514,14 +572,14 @@ describe('runPluginConfigurations() with strategy layers', () => {
         const config = await runPluginConfigurations(
             makeLayerConfig(
                 [Plugin100, Plugin200, Plugin300],
-                setLayerPriority(new TestBasePrice(), Layer100, 250),
+                setLayerPriority<OrderItemPriceCalculationStrategy>(new TestBasePrice(), Layer100, 250),
             ),
         );
         expect(await callOrder(config)).toEqual(['Layer200', 'Layer100', 'Layer300', 'TestBasePrice']);
     });
 
     it('uses the priority from with() in the project config for a plugin layer', async () => {
-        const projectStrategy = composeStrategy(
+        const projectStrategy = composeStrategy<OrderItemPriceCalculationStrategy>(
             Layer300.with(undefined, { priority: 50 }),
             new TestBasePrice(),
         );
@@ -534,7 +592,10 @@ describe('runPluginConfigurations() with strategy layers', () => {
     it('keeps the chain through mergeConfig()', async () => {
         const projectConfig = mergeConfig(makeLayerConfig([Plugin100, Plugin200]), {
             orderOptions: {
-                orderItemPriceCalculationStrategy: removeLayer(new TestBasePrice(), Layer100),
+                orderItemPriceCalculationStrategy: removeLayer<OrderItemPriceCalculationStrategy>(
+                    new TestBasePrice(),
+                    Layer100,
+                ),
             },
         });
         @VendurePlugin({ configuration: cfg => mergeConfig(cfg, {}) })
@@ -626,6 +687,14 @@ describe('runPluginConfigurations() with a strategy list', () => {
             makeListConfig([LatePlugin, EarlyPlugin], removeStrategyFromList(new DefaultEntry(), LateEntry)),
         );
         expect(names(config)).toEqual(['early', 'default']);
+    });
+
+    it('takes the removal records out of the list, so the code that reads the option never runs them', async () => {
+        const config = await runPluginConfigurations(
+            makeListConfig([LatePlugin, EarlyPlugin], removeStrategyFromList(new DefaultEntry(), LateEntry)),
+        );
+        const list = config.orderOptions.activeOrderStrategy as ActiveOrderStrategy[];
+        expect(list.map(e => e.name)).toEqual(['early', 'default']);
     });
 
     it('does not change the list when the configuration functions run again', async () => {
@@ -726,5 +795,47 @@ describe('registerCustomEntityFields()', () => {
         } finally {
             cleanup();
         }
+    });
+});
+
+describe('isCompatible()', () => {
+    it('accepts a release that satisfies the range', () => {
+        expect(isCompatible('4.0.0', '^4.0.0')).toBe(true);
+        expect(isCompatible('4.2.1', '^4.0.0')).toBe(true);
+    });
+
+    it('refuses a release outside the range', () => {
+        expect(isCompatible('4.0.0', '^3.0.0')).toBe(false);
+        expect(isCompatible('3.5.0', '^4.0.0')).toBe(false);
+    });
+
+    it('accepts a prerelease of a release the range covers', () => {
+        expect(isCompatible('4.0.0-major-202611260711', '^4.0.0')).toBe(true);
+        expect(isCompatible('4.0.0-preview.3', '^4.0.0')).toBe(true);
+        expect(isCompatible('4.0.0-preview.3', '>=4.0.0 <4.1.0')).toBe(true);
+    });
+
+    it('refuses a prerelease of a release outside the range', () => {
+        expect(isCompatible('4.0.0-major-202611260711', '^3.0.0')).toBe(false);
+        expect(isCompatible('5.0.0-major-202611260711', '^4.0.0')).toBe(false);
+    });
+
+    it('checks a range that names a prerelease as it is', () => {
+        expect(isCompatible('4.0.0-preview.3', '>=4.0.0-preview.5')).toBe(false);
+        expect(isCompatible('4.0.0-preview.3', '^4.0.0-preview.5')).toBe(false);
+        expect(isCompatible('4.0.0-preview.6', '>=4.0.0-preview.5')).toBe(true);
+    });
+
+    it('refuses a prerelease of the next major for a bundled plugin range', () => {
+        expect(isCompatible('3.8.2', '>=3.8.0 <5.0.0-0')).toBe(true);
+        expect(isCompatible('3.8.3-ci.0', '>=3.8.0 <5.0.0-0')).toBe(true);
+        expect(isCompatible('4.0.0-major-202611260711', '>=3.8.0 <5.0.0-0')).toBe(true);
+        expect(isCompatible('5.0.0-major-202701010000', '>=3.8.0 <5.0.0-0')).toBe(false);
+    });
+
+    it('keeps the ranges that already matched prereleases', () => {
+        expect(isCompatible('4.0.0-major-202611260711', '>0.0.0')).toBe(true);
+        expect(isCompatible('4.0.0-major-202611260711', '>=3.3.0')).toBe(true);
+        expect(isCompatible('4.1.0-minor-202612010000', '^4.0.0')).toBe(true);
     });
 });

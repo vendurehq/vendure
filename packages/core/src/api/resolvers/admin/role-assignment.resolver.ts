@@ -10,6 +10,7 @@ import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { assertFound } from '../../../common/utils';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { User } from '../../../entity/user/user.entity';
+import { pairFromInput } from '../../../service/helpers/utils/role-assignment-scope';
 import { RoleAssignmentService } from '../../../service/services/role-assignment.service';
 import { UserService } from '../../../service/services/user.service';
 import { RequestContext } from '../../common/request-context';
@@ -42,8 +43,9 @@ export class RoleAssignmentResolver {
         @Ctx() ctx: RequestContext,
         @Args() { input }: MutationAssignRolesToUserArgs,
     ): Promise<User> {
-        await this.roleAssignmentService.assertManageableSubject(ctx, input.userId, input.assignments);
-        await this.roleAssignmentService.assign(ctx, input.userId, input.assignments);
+        const pairs = input.assignments.map(pairFromInput);
+        await this.roleAssignmentService.assertManageableSubject(ctx, input.userId, pairs);
+        await this.roleAssignmentService.assign(ctx, input.userId, pairs);
         return assertFound(this.userService.getUserById(ctx, input.userId));
     }
 
@@ -54,8 +56,9 @@ export class RoleAssignmentResolver {
         @Ctx() ctx: RequestContext,
         @Args() { input }: MutationRemoveRolesFromUserArgs,
     ): Promise<User> {
-        await this.roleAssignmentService.assertManageableSubject(ctx, input.userId, input.assignments);
-        await this.roleAssignmentService.remove(ctx, input.userId, input.assignments);
+        const pairs = input.assignments.map(pairFromInput);
+        await this.roleAssignmentService.assertManageableSubject(ctx, input.userId, pairs);
+        await this.roleAssignmentService.remove(ctx, input.userId, pairs);
         return assertFound(this.userService.getUserById(ctx, input.userId));
     }
 }

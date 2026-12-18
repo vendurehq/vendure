@@ -1,17 +1,22 @@
-import { DeletionResult, LogicalOperator, SortOrder } from '@vendure/common/lib/generated-types';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import {
+    DeletionResult,
+    LanguageCode,
+    LogicalOperator,
+    SortOrder,
+} from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
-import { Asset, AssetService, ChannelService, mergeConfig, RequestContextService } from '@vendure/core';
+import { Asset, AssetService, mergeConfig, RequestContextService, StoreService } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import { fail } from 'assert';
 import fs from 'fs-extra';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     createAssetsDocument,
     deleteAssetDocument,
@@ -645,9 +650,13 @@ describe('Asset resolver', () => {
     describe('createFromFileStream without a RequestContext', () => {
         const assetGuard: ErrorResultGuard<Asset> = createErrorResultGuard(input => input.id != null);
 
-        it('creates the default translation with the default Channel languageCode', async () => {
+        it('creates the default translation with the default Store languageCode', async () => {
             const assetService = server.app.get(AssetService);
-            const defaultChannel = await server.app.get(ChannelService).getDefaultChannel();
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const defaultStore = await server.app.get(StoreService).findOne(ctx, 1);
+            if (!defaultStore) {
+                throw new Error('The default Store was not found');
+            }
 
             const result = await assetService.createFromFileStream(
                 Readable.from([Buffer.from('%PDF-1.4\n%%EOF\n')]),
@@ -656,16 +665,54 @@ describe('Asset resolver', () => {
 
             assetGuard.assertSuccess(result);
             expect(result.name).toBe('test-file.pdf');
-            expect(result.translations.map(t => t.languageCode)).toEqual([
-                defaultChannel.defaultLanguageCode,
-            ]);
+            expect(result.translations.map(t => t.languageCode)).toEqual([defaultStore.defaultLanguageCode]);
 
-            // The returned entity carries the Channel ids the service assigned in memory, so it is
-            // also read back to check what reached the database. Both matter.
-            expect(result.channels.map(c => c.id)).toEqual([defaultChannel.id]);
-            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-            const persisted = await assetService.findOne(ctx, result.id, ['channels']);
-            expect(persisted?.channels.map(c => c.id)).toEqual([defaultChannel.id]);
+            // The returned entity is also read back, to check what reached the database
+            const persisted = await assetService.findOne(ctx, result.id);
+            expect(persisted?.id).toEqual(result.id);
+        });
+    });
+
+    // createAssets with translations and no custom fields returns the translated Asset.
+    describe('createAssets with translations', () => {
+        const createAssetsWithTranslationsDocument = graphql(`
+            mutation CreateAssetsWithTranslations($input: [CreateAssetInput!]!) {
+                createAssets(input: $input) {
+                    ... on Asset {
+                        id
+                        name
+                        languageCode
+                        translations {
+                            languageCode
+                            name
+                        }
+                    }
+                    ... on ErrorResult {
+                        errorCode
+                        message
+                    }
+                }
+            }
+        `);
+
+        it('returns the translated name and languageCode', async () => {
+            const { createAssets } = await adminClient.fileUploadMutation({
+                mutation: createAssetsWithTranslationsDocument,
+                filePaths: [path.join(__dirname, 'fixtures/assets/pps1.jpg')],
+                mapVariables: filePaths => ({
+                    input: filePaths.map(() => ({
+                        file: null,
+                        translations: [{ languageCode: LanguageCode.en, name: 'Translated name' }],
+                    })),
+                }),
+            });
+
+            expect(createAssets.length).toBe(1);
+            expect(createAssets[0]).toMatchObject({
+                name: 'Translated name',
+                languageCode: LanguageCode.en,
+                translations: [{ languageCode: LanguageCode.en, name: 'Translated name' }],
+            });
         });
     });
 });

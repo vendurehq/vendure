@@ -1,14 +1,12 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     DeletionResponse,
-    MutationAssignFacetsToChannelArgs,
     MutationCreateFacetArgs,
     MutationCreateFacetValueArgs,
     MutationCreateFacetValuesArgs,
     MutationDeleteFacetArgs,
     MutationDeleteFacetsArgs,
     MutationDeleteFacetValuesArgs,
-    MutationRemoveFacetsFromChannelArgs,
     MutationUpdateFacetArgs,
     MutationUpdateFacetValueArgs,
     MutationUpdateFacetValuesArgs,
@@ -17,7 +15,6 @@ import {
     QueryFacetsArgs,
     QueryFacetValueArgs,
     QueryFacetValuesArgs,
-    RemoveFacetFromChannelResult,
 } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
@@ -141,7 +138,7 @@ export class FacetResolver {
     ): Promise<Array<Translated<FacetValue>>> {
         const { input } = args;
         const facetId = input[0].facetId;
-        const facet = await this.facetService.findOne(ctx, facetId, ['channels']);
+        const facet = await this.facetService.findOne(ctx, facetId, []);
         if (!facet) {
             throw new EntityNotFoundError('Facet', facetId);
         }
@@ -161,7 +158,7 @@ export class FacetResolver {
         @Args() args: MutationCreateFacetValueArgs,
     ): Promise<Translated<FacetValue>> {
         const { input } = args;
-        const facet = await this.facetService.findOne(ctx, input.facetId, ['channels']);
+        const facet = await this.facetService.findOne(ctx, input.facetId, []);
         if (!facet) {
             throw new EntityNotFoundError('Facet', input.facetId);
         }
@@ -176,7 +173,13 @@ export class FacetResolver {
         @Args() args: MutationUpdateFacetValuesArgs,
     ): Promise<Array<Translated<FacetValue>>> {
         const { input } = args;
-        return Promise.all(input.map(facetValue => this.facetValueService.update(ctx, facetValue)));
+        // One after another: concurrent writes in one transaction share its database connection, and
+        // on Postgres their savepoints then fail with "savepoint does not exist".
+        const facetValues: Array<Translated<FacetValue>> = [];
+        for (const facetValue of input) {
+            facetValues.push(await this.facetValueService.update(ctx, facetValue));
+        }
+        return facetValues;
     }
 
     @Transaction()
@@ -202,25 +205,5 @@ export class FacetResolver {
             results.push(await this.facetValueService.delete(ctx, id, args.force || false));
         }
         return results;
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.CreateCatalog, Permission.CreateFacet)
-    async assignFacetsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignFacetsToChannelArgs,
-    ): Promise<Facet[]> {
-        return await this.facetService.assignFacetsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.DeleteCatalog, Permission.DeleteFacet)
-    async removeFacetsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveFacetsFromChannelArgs,
-    ): Promise<Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>>> {
-        return await this.facetService.removeFacetsFromChannel(ctx, args.input);
     }
 }

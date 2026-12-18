@@ -1,0 +1,184 @@
+---
+title: "SearchItem"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/entities/search-item.entity.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+The text of a ProductVariant in one language, as the [DefaultSearchPlugin](/reference/typescript-api/default-search-plugin/#defaultsearchplugin) searches it. There
+is one row per variant and language, whatever the number of Stores which list the variant: the
+Store-specific data, such as prices and on-sale status, is in [SearchPrice](/reference/typescript-api/default-search-plugin/search-price#searchprice). A Product
+without variants has one row with a `productVariantId` of 0, so that it can be found.
+
+The id columns keep `varchar` with UUID ids: the index is rebuilt rather than migrated, and the
+search strategies aggregate them with MIN and MAX, which PostgreSQL lacks for `uuid`.
+
+```ts title="Signature"
+class SearchItem {
+    constructor(input?: Partial<SearchItem>)
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productId: ID;
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productVariantId: ID;
+    @PrimaryColumn('varchar')
+    languageCode: LanguageCode;
+    @Index()
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    ownerStoreId: ID | null;
+    @Index()
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    ownerSellerId: ID | null;
+    @Column()
+    enabled: boolean;
+    @Index({ fulltext: true })
+    @Column()
+    productName: string;
+    @Index({ fulltext: true })
+    @Column()
+    productVariantName: string;
+    @Index({ fulltext: true })
+    @Column('text')
+    description: string;
+    @Column()
+    slug: string;
+    @Column()
+    sku: string;
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    productAssetId: ID | null;
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    productAssetOwnerStoreId: ID | null;
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    productAssetOwnerSellerId: ID | null;
+    @Column()
+    productPreview: string;
+    @Column('simple-json', { nullable: true })
+    productPreviewFocalPoint?: { x: number; y: number } | null;
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    productVariantAssetId: ID | null;
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    productVariantAssetOwnerStoreId: ID | null;
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    productVariantAssetOwnerSellerId: ID | null;
+    @Column()
+    productVariantPreview: string;
+    @Column('simple-json', { nullable: true })
+    productVariantPreviewFocalPoint?: { x: number; y: number } | null;
+    @Column({ precision: 6 })
+    indexedAt: Date;
+}
+```
+
+<div className="members-wrapper">
+
+### productId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### languageCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />
+
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### enabled
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### productName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### productVariantName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### slug
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sku
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### productAssetId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### productAssetOwnerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### productAssetOwnerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### productPreview
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### productPreviewFocalPoint
+
+<MemberInfo kind="property" type={`{ x: number; y: number } | null`}   />
+
+
+### productVariantAssetId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### productVariantAssetOwnerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### productVariantAssetOwnerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### productVariantPreview
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### productVariantPreviewFocalPoint
+
+<MemberInfo kind="property" type={`{ x: number; y: number } | null`}   />
+
+
+### indexedAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+
+
+</div>

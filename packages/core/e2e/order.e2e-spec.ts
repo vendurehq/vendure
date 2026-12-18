@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -28,13 +31,11 @@ import {
     ErrorResultGuard,
     SimpleGraphQLClient,
     createErrorResultGuard,
+    createMarket,
     createTestEnvironment,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     failsToCancelPaymentMethod,
@@ -46,14 +47,8 @@ import {
     singleStageRefundablePaymentMethod,
     twoStagePaymentMethod,
 } from './fixtures/test-payment-methods';
-import {
-    canceledOrderFragment,
-    fulfillmentFragment,
-    paymentFragment,
-    refundFragment,
-} from './graphql/fragments-admin';
-import { FragmentOf, ResultOf } from './graphql/graphql-admin';
-import { FragmentOf as FragmentOfShop } from './graphql/graphql-shop';
+import { ResultOf } from './graphql/graphql-admin';
+import { FragmentOf as FragmentOfShop, ResultOf as ResultOfShop } from './graphql/graphql-shop';
 import {
     addManualPaymentDocument,
     addNoteToOrderDocument,
@@ -82,7 +77,6 @@ import {
     settlePaymentDocument,
     settleRefundDocument,
     transitFulfillmentDocument,
-    updateChannelDocument,
     updateOrderNoteDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
@@ -96,14 +90,15 @@ import {
     getActiveCustomerWithOrdersProductSlugDocument,
     getActiveOrderDocument,
     getOrderByCodeWithPaymentsDocument,
-    setCurrencyCodeForOrderDocument,
     setCustomerDocument,
+    setOrderMarketDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
     testOrderWithPaymentsFragment,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { currencyMarketCode, DEFAULT_STORE_CODE } from './utils/currency-market';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 describe('Orders resolver', () => {
@@ -124,10 +119,24 @@ describe('Orders resolver', () => {
     let customers: ResultOf<typeof getCustomerListDocument>['customers']['items'];
     const password = 'test';
 
-    type RefundFragment = FragmentOf<typeof refundFragment>;
-    type PaymentFragment = FragmentOf<typeof paymentFragment>;
-    type FulfillmentFragment = FragmentOf<typeof fulfillmentFragment>;
-    type CanceledOrderFragment = FragmentOf<typeof canceledOrderFragment>;
+    type RefundFragment = Exclude<
+        ResultOf<typeof refundOrderDocument>['refundOrder'],
+        { errorCode: unknown }
+    >;
+    type PaymentFragment = Exclude<
+        ResultOf<typeof settlePaymentDocument>['settlePayment'],
+        { errorCode: unknown }
+    >;
+    type FulfillmentFragment = Exclude<
+        ResultOf<typeof createFulfillmentDocument>['addFulfillmentToOrder'],
+        { errorCode: unknown }
+    >;
+    type CanceledOrderFragment = Exclude<
+        ResultOf<typeof cancelOrderDocument>['cancelOrder'],
+        { errorCode: unknown }
+    >;
+    type SetOrderMarketResult = ResultOfShop<typeof setOrderMarketDocument>['setOrderMarket'];
+    type AddItemToOrderResult = ResultOfShop<typeof addItemToOrderDocument>['addItemToOrder'];
     type ShopOrderFragment = FragmentOfShop<typeof testOrderWithPaymentsFragment>;
 
     const canceledOrderGuard: ErrorResultGuard<CanceledOrderFragment> = createErrorResultGuard(
@@ -658,15 +667,15 @@ describe('Orders resolver', () => {
             });
 
             expect(result.order!.fulfillments?.length).toBe(1);
-            expect(result.order!.fulfillments![0]!.id).toBe(addFulfillmentToOrder.id);
-            expect(result.order!.fulfillments![0]!.lines).toEqual([
+            expect(result.order!.fulfillments![0].id).toBe(addFulfillmentToOrder.id);
+            expect(result.order!.fulfillments![0].lines).toEqual([
                 {
                     orderLineId: order?.lines[0].id,
                     quantity: order?.lines[0].quantity,
                 },
             ]);
             expect(
-                result.order!.fulfillments![0]!.lines.filter(l => l.orderLineId === lines[1].id).length,
+                result.order!.fulfillments![0].lines.filter(l => l.orderLineId === lines[1].id).length,
             ).toBe(0);
         });
 
@@ -716,14 +725,14 @@ describe('Orders resolver', () => {
             ]);
         });
 
-        it('order.fulfillments.summary', async () => {
+        it('order.fulfillments.lines', async () => {
             const { order } = await adminClient.query(getOrderFulfillmentsDocument, {
                 id: orderId,
             });
 
-            expect(order?.fulfillments?.sort(sortById).map(pick(['id', 'state', 'summary']))).toEqual([
-                { id: f1Id, state: 'Pending', summary: [{ orderLine: { id: 'T_3' }, quantity: 1 }] },
-                { id: f2Id, state: 'Cancelled', summary: [{ orderLine: { id: 'T_4' }, quantity: 3 }] },
+            expect(order?.fulfillments?.sort(sortById).map(pick(['id', 'state', 'lines']))).toEqual([
+                { id: f1Id, state: 'Pending', lines: [{ orderLine: { id: 'T_3' }, quantity: 1 }] },
+                { id: f2Id, state: 'Cancelled', lines: [{ orderLine: { id: 'T_4' }, quantity: 3 }] },
             ]);
         });
 
@@ -1412,8 +1421,7 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order.lines.map(l => ({ orderLineId: l.id, quantity: 1 })),
-                    shipping: 0,
-                    adjustment: 0,
+                    amount: 100,
                     paymentId,
                 },
             });
@@ -1423,7 +1431,7 @@ describe('Orders resolver', () => {
             expect(refundOrder.errorCode).toBe(ErrorCode.REFUND_ORDER_STATE_ERROR);
         });
 
-        it('returns error result if no amount and no shipping', async () => {
+        it('returns error result if no amount', async () => {
             const { order } = await adminClient.query(getOrderDocument, {
                 id: orderId,
             });
@@ -1437,8 +1445,6 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order!.lines.map(l => ({ orderLineId: l.id, quantity: 0 })),
-                    shipping: 0,
-                    adjustment: 0,
                     paymentId,
                 },
             });
@@ -1457,8 +1463,7 @@ describe('Orders resolver', () => {
                 await adminClient.query(refundOrderDocument, {
                     input: {
                         lines: [],
-                        shipping: 100,
-                        adjustment: 0,
+                        amount: 100,
                         paymentId: 'T_999',
                     },
                 });
@@ -1472,8 +1477,7 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order!.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
-                    shipping: 100,
-                    adjustment: 0,
+                    amount: 100,
                     paymentId: 'T_1',
                 },
             });
@@ -1490,16 +1494,15 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order!.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
-                    shipping: order!.shippingWithTax,
-                    adjustment: 0,
+                    amount: order!.totalWithTax,
                     reason: 'foo',
                     paymentId,
                 },
             });
             refundGuard.assertSuccess(refundOrder);
 
-            expect(refundOrder.shipping).toBe(order!.shippingWithTax);
-            expect(refundOrder.items).toBe(order!.subTotalWithTax);
+            expect(refundOrder.shipping).toBe(0);
+            expect(refundOrder.items).toBe(0);
             expect(refundOrder.total).toBe(order!.totalWithTax);
             expect(refundOrder.transactionId).toBe(null);
             expect(refundOrder.state).toBe('Pending');
@@ -1598,8 +1601,7 @@ describe('Orders resolver', () => {
             const { refundOrder: refund1 } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
-                    shipping: shippingWithTax,
-                    adjustment: 0,
+                    amount: totalWithTax,
                     reason: 'foo',
                     paymentId: paymentIdForRefund,
                 },
@@ -1614,8 +1616,7 @@ describe('Orders resolver', () => {
             const { refundOrder: refund2 } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
-                    shipping: shippingWithTax2,
-                    adjustment: 0,
+                    amount: totalWithTax2,
                     reason: 'foo',
                     paymentId: paymentId2,
                 },
@@ -1649,8 +1650,7 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
-                    shipping: shippingWithTax3,
-                    adjustment: 0,
+                    amount: totalWithTax3,
                     reason: 'foo',
                     paymentId: paymentId3,
                 },
@@ -1732,8 +1732,6 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: [],
-                    shipping: 0,
-                    adjustment: 0,
                     amount: 999999,
                     paymentId,
                 },
@@ -1756,8 +1754,6 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: [],
-                    shipping: 0,
-                    adjustment: 0,
                     amount: refundAmount,
                     paymentId,
                 },
@@ -1911,6 +1907,11 @@ describe('Orders resolver', () => {
             productInOrder = result.product;
         });
 
+        async function getSecondPaymentId() {
+            const { order } = await adminClient.query(getOrderWithPaymentsDocument, { id: orderId });
+            return order!.payments!.sort(sortById)[1].id;
+        }
+
         it('adds a partial payment', async () => {
             await proceedToArrangingPayment(shopClient, 2);
             const { addPaymentToOrder: order } = await shopClient.query(addPaymentDocument, {
@@ -1952,9 +1953,10 @@ describe('Orders resolver', () => {
             expect(order.state).toBe('PaymentSettled');
             expect(order.payments?.length).toBe(2);
             expect(
-                omit(order.payments!.find(p => p.method === singleStageRefundablePaymentMethod.code)!, [
-                    'id',
-                ]),
+                omit(
+                    order.payments!.find(p => p.method === singleStageRefundablePaymentMethod.code)!,
+                    ['id'],
+                ),
             ).toEqual({
                 amount: orderTotalWithTax - PARTIAL_PAYMENT_AMOUNT,
                 metadata: {},
@@ -1968,13 +1970,18 @@ describe('Orders resolver', () => {
             const { order } = await adminClient.query(getOrderDocument, {
                 id: orderId,
             });
+            const payment2Id = await getSecondPaymentId();
+            const refundAmount = productInOrder!.variants[0].priceWithTax;
+            // A refund larger than one Payment is split over several with explicit targets.
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order!.lines.map(l => ({ orderLineId: l.id, quantity: 1 })),
-                    shipping: 0,
-                    adjustment: 0,
                     reason: 'first refund',
                     paymentId: payment1Id,
+                    targets: [
+                        { paymentId: payment1Id, amount: PARTIAL_PAYMENT_AMOUNT },
+                        { paymentId: payment2Id, amount: refundAmount - PARTIAL_PAYMENT_AMOUNT },
+                    ],
                 },
             });
             refundGuard.assertSuccess(refundOrder);
@@ -2002,10 +2009,10 @@ describe('Orders resolver', () => {
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order!.lines.map(l => ({ orderLineId: l.id, quantity: 1 })),
-                    shipping: order!.shippingWithTax,
-                    adjustment: 0,
+                    amount: order!.totalWithTax - order!.lines[0].unitPriceWithTax,
                     reason: 'second refund',
-                    paymentId: payment1Id,
+                    // The first Payment has been fully refunded, so the rest is drawn from the second.
+                    paymentId: await getSecondPaymentId(),
                 },
             });
             refundGuard.assertSuccess(refundOrder);
@@ -2260,8 +2267,7 @@ describe('Orders resolver', () => {
             const { refundOrder: refund1 } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order.lines.map(l => ({ orderLineId: l.id, quantity: 1 })),
-                    shipping: 0,
-                    adjustment: 0,
+                    amount: order.lines[0].unitPriceWithTax,
                     reason: 'foo',
                     paymentId: paymentId4,
                 },
@@ -2271,8 +2277,7 @@ describe('Orders resolver', () => {
             const { refundOrder: refund2 } = await adminClient.query(refundOrderDocument, {
                 input: {
                     lines: order.lines.map(l => ({ orderLineId: l.id, quantity: 1 })),
-                    shipping: 0,
-                    adjustment: 0,
+                    amount: order.lines[0].unitPriceWithTax,
                     reason: 'foo',
                     paymentId: paymentId4,
                 },
@@ -2436,7 +2441,6 @@ describe('Orders resolver', () => {
                 .findOne(ctx, internalOrderId, [
                     'lines',
                     'lines.productVariant',
-                    'lines.productVariant.productVariantPrices',
                     'shippingLines',
                     'surcharges',
                     'customer',
@@ -2545,10 +2549,11 @@ describe('Orders resolver', () => {
 
             const updatedOrder = await orderService.applyPriceAdjustments(ctx, staleOrder);
 
-            const expectedSubTotal =
-                staleOrder.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0) + 200 - 500;
+            // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+            const expectedSubTotal = staleOrder.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0);
             expect(updatedOrder.surcharges.length).toBe(2);
             expect(updatedOrder.subTotal).toBe(expectedSubTotal);
+            expect(updatedOrder.surchargeTotal).toBe(200 - 500);
 
             // The row is deleted before the Order is repriced, so the reload does not bring the
             // removed Surcharge back into the totals.
@@ -2558,8 +2563,12 @@ describe('Orders resolver', () => {
                 internalOrderId,
                 loyaltyDiscount.id,
             );
+            if (!(afterRemoval instanceof Order)) {
+                throw new Error('Expected the Surcharge to be removed');
+            }
             expect(afterRemoval.surcharges.map(s => s.description)).toEqual(['Gift wrap']);
-            expect(afterRemoval.subTotal).toBe(expectedSubTotal + 500);
+            expect(afterRemoval.subTotal).toBe(expectedSubTotal);
+            expect(afterRemoval.surchargeTotal).toBe(200);
         });
 
         // https://github.com/vendurehq/vendure/issues/5332
@@ -2589,7 +2598,7 @@ describe('Orders resolver', () => {
                         new Surcharge({
                             description: 'Loyalty discount',
                             listPrice: -500,
-                            listPriceIncludesTax: event.ctx.channel.pricesIncludeTax,
+                            listPriceIncludesTax: event.ctx.requireMarket().pricesIncludeTax,
                             taxLines: [],
                             sku: '',
                             order: event.order,
@@ -2608,14 +2617,18 @@ describe('Orders resolver', () => {
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const persisted = await server.app.get(OrderService).findOne(ctx, internalOrderId);
             expect(persisted!.surcharges.map(s => s.listPrice)).toEqual([-500]);
-            const expectedSubTotal = persisted!.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0) - 500;
+            // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
+            const expectedSubTotal = persisted!.lines.reduce((sum, l) => sum + l.proratedLinePrice, 0);
             expect(persisted!.subTotal).toBe(expectedSubTotal);
+            expect(persisted!.surchargeTotal).toBe(-500);
             expect(adjustOrderLine.subTotal).toBe(expectedSubTotal);
         });
     });
 
-    describe('set order currency code', () => {
-        it('throws if currency is not available on channel', async () => {
+    describe('set order market', () => {
+        const gbpMarketCode = currencyMarketCode(CurrencyCode.GBP);
+
+        it('throws if the Store has no Market with the code', async () => {
             await shopClient.asAnonymousUser();
             await shopClient.query(addItemToOrderDocument, {
                 productVariantId: 'T_1',
@@ -2623,38 +2636,69 @@ describe('Orders resolver', () => {
             });
 
             try {
-                await shopClient.query(setCurrencyCodeForOrderDocument, {
-                    currencyCode: 'GBP' as CurrencyCode,
-                });
+                await shopClient.query(setOrderMarketDocument, { marketCode: gbpMarketCode });
                 expect.fail('Should have thrown');
             } catch (e: any) {
-                expect(e.message).toContain('error.currency-not-available');
+                expect(e.message).toContain(`has no Market with the code "${gbpMarketCode}"`);
             }
         });
 
-        it('returns order unchanged if setting same currency', async () => {
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: 'USD' as CurrencyCode,
+        it('returns the order unchanged if it is already in the Market', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: DEFAULT_STORE_CODE,
             });
-            expect(setCurrencyCodeForOrder.currencyCode).toBe('USD');
+            expect(
+                (setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>).currencyCode,
+            ).toBe('USD');
         });
 
-        it('successfully changes currency code', async () => {
-            // First, add GBP as available currency on the default channel
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP],
-                },
+        it('lists the lines which have no price in the new Market, and changes nothing', async () => {
+            // A GBP Market in the default Store
+            await createMarket(adminClient, {
+                code: gbpMarketCode,
+                currencyCode: CurrencyCode.GBP,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_2', prices: [{ currencyCode: CurrencyCode.GBP, price: 2000 }] }],
+            });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            const lines = (addItemToOrder as Extract<AddItemToOrderResult, { lines: unknown }>).lines;
+            const t1Line = lines.find(l => l.productVariant.id === 'T_1')!;
 
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: 'GBP' as CurrencyCode,
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: gbpMarketCode,
             });
-            expect(setCurrencyCodeForOrder.currencyCode).toBe('GBP');
+            expect(setOrderMarket).toEqual(
+                expect.objectContaining({
+                    errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                    message: 'Some lines of the Order cannot be bought',
+                    lines: [{ orderLineId: t1Line.id, productVariantId: 'T_1', reason: 'UNAVAILABLE' }],
+                }),
+            );
+            const { activeOrder: unchanged } = await shopClient.query(getActiveOrderDocument);
+            expect(unchanged?.currencyCode).toBe('USD');
+            expect(unchanged?.lines.length).toBe(2);
+            expect(
+                unchanged?.history.items.filter(i => i.type === HistoryEntryType.ORDER_CURRENCY_UPDATED),
+            ).toEqual([]);
         });
 
-        it('creates a history entry when currency is changed', async () => {
+        it('removes those lines with removeUnpurchasable, and prices the rest in the new Market', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: gbpMarketCode,
+                removeUnpurchasable: true,
+            });
+            const moved = setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>;
+            expect(moved.currencyCode).toBe('GBP');
+            expect(moved.lines.map(l => [l.productVariant.id, l.unitPrice])).toEqual([['T_2', 2000]]);
+        });
+
+        it('creates a history entry when the currency changes', async () => {
             const { activeOrder } = await shopClient.query(getActiveOrderDocument);
             expect(activeOrder).not.toBeNull();
             const currencyUpdatedEntry = activeOrder!.history.items.find(
@@ -2663,6 +2707,29 @@ describe('Orders resolver', () => {
             expect(currencyUpdatedEntry).toBeDefined();
             expect(currencyUpdatedEntry!.data.previousCurrency).toBe('USD');
             expect(currencyUpdatedEntry!.data.newCurrency).toBe('GBP');
+        });
+
+        it('keeps the Market of an order with lines when a request names another Market', async () => {
+            // A request in the default (USD) Market
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            const order = addItemToOrder as Extract<AddItemToOrderResult, { lines: unknown }>;
+            expect(order.currencyCode).toBe('GBP');
+            expect(order.lines.map(l => [l.productVariant.id, l.quantity, l.unitPrice])).toEqual([
+                ['T_2', 2, 2000],
+            ]);
+        });
+
+        it('moves back, and prices the lines in the first Market again', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: DEFAULT_STORE_CODE,
+            });
+            const moved = setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>;
+            expect(moved.currencyCode).toBe('USD');
+            expect(moved.lines.map(l => l.productVariant.id)).toEqual(['T_2']);
+            expect(moved.lines[0].unitPrice).not.toBe(2000);
         });
 
         it('returns error if order is not in AddingItems state', async () => {
@@ -2688,12 +2755,14 @@ describe('Orders resolver', () => {
             const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
                 state: 'ArrangingPayment',
             });
-            expect(transitionOrderToState?.state).toBe('ArrangingPayment');
+            expect((transitionOrderToState as { state?: string } | null)?.state).toBe('ArrangingPayment');
 
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: 'USD' as CurrencyCode,
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: gbpMarketCode,
             });
-            expect(setCurrencyCodeForOrder.errorCode).toBe('ORDER_MODIFICATION_ERROR');
+            expect(
+                (setOrderMarket as Exclude<SetOrderMarketResult, { currencyCode: unknown }>).errorCode,
+            ).toBe('ORDER_MODIFICATION_ERROR');
         });
     });
 
@@ -2741,6 +2810,31 @@ describe('Orders resolver', () => {
             expect(addItemsToOrder.errorResults.length).toBe(1);
             expect(addItemsToOrder.errorResults[0].errorCode).toBe('ORDER_LIMIT_ERROR');
             expect(addItemsToOrder.errorResults[0].message).toBe('ORDER_LIMIT_ERROR');
+        });
+    });
+    describe('manual payment metadata', () => {
+        it.each([
+            { name: 'omitted', fields: {}, expected: {} },
+            { name: 'null', fields: { metadata: null }, expected: {} },
+            {
+                name: 'provided',
+                fields: { metadata: { reference: 'receipt-123' } },
+                expected: { reference: 'receipt-123' },
+            },
+        ])('persists $name metadata', async ({ name, fields, expected }) => {
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(setCustomerDocument, {
+                input: { firstName: 'Test', lastName: 'Buyer', emailAddress: `manual-${name}@example.com` },
+            });
+            const orderId = String(await proceedToArrangingPayment(shopClient));
+            const { addManualPaymentToOrder } = await adminClient.query(addManualPaymentDocument, {
+                input: { orderId, method: 'manual', ...fields },
+            });
+            expect(addManualPaymentToOrder).toMatchObject({ payments: [{ state: 'Settled' }] });
+
+            const { order } = await adminClient.query(getOrderWithPaymentsDocument, { id: orderId });
+            expect(order?.payments?.map(payment => payment.metadata)).toEqual([expected]);
         });
     });
 });

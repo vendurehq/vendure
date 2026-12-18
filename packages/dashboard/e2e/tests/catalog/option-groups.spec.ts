@@ -29,7 +29,10 @@ test.describe('option groups list - options column', () => {
         await expect(page.getByTestId('page-heading')).toBeVisible();
 
         // Narrow to the seeded "shoe size" group, which has four options.
-        await page.getByRole('textbox', { name: /^Search/ }).first().fill('shoe size');
+        await page
+            .getByRole('textbox', { name: /^Search/ })
+            .first()
+            .fill('shoe size');
 
         const row = page.locator('table tbody tr').filter({ hasText: 'shoe size' }).first();
         await expect(row).toBeVisible();
@@ -72,7 +75,10 @@ test.describe('option groups list - options column', () => {
 
         await page.goto('/option-groups');
         await expect(page.getByTestId('page-heading')).toBeVisible();
-        await page.getByRole('textbox', { name: /^Search/ }).first().fill(groupName);
+        await page
+            .getByRole('textbox', { name: /^Search/ })
+            .first()
+            .fill(groupName);
 
         const row = page.locator('table tbody tr').filter({ hasText: groupName }).first();
         await expect(row).toBeVisible();

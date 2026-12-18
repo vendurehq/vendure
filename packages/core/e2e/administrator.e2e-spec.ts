@@ -1,24 +1,28 @@
 import { OnModuleInit } from '@nestjs/common';
-import { DeletionResult, ErrorCode } from '@vendure/common/lib/generated-types';
-import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { DeletionResult, ErrorCode, Permission } from '@vendure/common/lib/generated-types';
+import { SUPER_ADMIN_ROLE_CODE, SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import {
     AdministratorPasswordResetEvent,
+    AdministratorService,
     EventBus,
     EventBusModule,
     mergeConfig,
     PasswordResetEvent,
+    RoleAssignment,
+    TransactionalConnection,
+    User,
     VendurePlugin,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
+import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { administratorFragment, currentUserFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     createAdministratorDocument,
@@ -27,6 +31,7 @@ import {
     getActiveAdministratorAvatarDocument,
     getActiveAdministratorDocument,
     getAdministratorDocument,
+    getAdministratorEnabledDocument,
     getAdministratorsDocument,
     getAssetDocument,
     getAssetListDocument,
@@ -34,6 +39,7 @@ import {
     requestAdminPasswordResetDocument,
     resetAdminPasswordDocument,
     setActiveAdministratorAvatarDocument,
+    setAdministratorEnabledDocument,
     updateActiveAdministratorDocument,
     updateAdministratorDocument,
 } from './graphql/shared-definitions';
@@ -51,7 +57,10 @@ const activeAdministratorRoleChannelsDocument = graphql(`
             user {
                 id
                 roleAssignments {
-                    channelId
+                    scope {
+                        kind
+                        storeId
+                    }
                     role {
                         id
                         code
@@ -221,6 +230,42 @@ describe('Administrator resolver', () => {
         }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
     );
 
+    describe('while another SuperAdmin has a pending invite', () => {
+        let invitedSuperAdminId: string;
+
+        beforeAll(async () => {
+            const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'invited-superadmin@test.com',
+                    firstName: 'Invited',
+                    lastName: 'SuperAdmin',
+                    roleIds: ['1'],
+                },
+            });
+            invitedSuperAdminId = createAdministrator.id;
+        });
+
+        afterAll(async () => {
+            await adminClient.query(deleteAdministratorDocument, { id: invitedSuperAdminId });
+        });
+
+        it(
+            'cannot delete the sole SuperAdmin who can sign in',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(deleteAdministratorDocument, { id: 'T_1' });
+            }, 'The sole SuperAdmin cannot be deleted'),
+        );
+
+        it(
+            'cannot remove the SuperAdmin role from the sole SuperAdmin who can sign in',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(updateAdministratorDocument, {
+                    input: { id: 'T_1', roleIds: [] },
+                });
+            }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
+        );
+    });
+
     it('cannot query a deleted Administrator', async () => {
         const { administrator } = await adminClient.query(getAdministratorDocument, {
             id: createdAdmin.id,
@@ -237,7 +282,7 @@ describe('Administrator resolver', () => {
                 username: 'newest-email',
                 password: 'new password',
             });
-            expect(login.errorCode).toBe('INVALID_CREDENTIALS_ERROR');
+            expect((login as { errorCode: ErrorCode }).errorCode).toBe('INVALID_CREDENTIALS_ERROR');
         } finally {
             await adminClient.asSuperAdmin();
         }
@@ -292,6 +337,366 @@ describe('Administrator resolver', () => {
         } catch (e: any) {
             expect(e.message).toContain('email');
         }
+    });
+
+    describe('enabling and disabling', () => {
+        const managerEmail = 'admin-manager@test.com';
+        const targetEmail = 'disable-target@test.com';
+        const secondSuperAdminEmail = 'second-superadmin@test.com';
+        let superAdminId: string;
+        let secondSuperAdminId: string;
+        // Every SuperAdmin except the built-in superadmin, including any left by earlier tests
+        let otherSuperAdmins: Array<{ id: string; emailAddress: string }>;
+        let targetId: string;
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            const { administrators } = await adminClient.query(getAdministratorsDocument);
+            const idOf = (emailAddress: string) => {
+                const match = administrators.items.find(a => a.emailAddress === emailAddress);
+                if (!match) {
+                    throw new Error(`Expected an Administrator ${emailAddress}`);
+                }
+                return match.id;
+            };
+            superAdminId = idOf(SUPER_ADMIN_USER_IDENTIFIER);
+            const { createAdministrator: secondSuperAdmin } = await adminClient.query(
+                createAdministratorDocument,
+                {
+                    input: {
+                        emailAddress: secondSuperAdminEmail,
+                        firstName: 'Second',
+                        lastName: 'SuperAdmin',
+                        password: 'test',
+                        // The SuperAdmin Role
+                        roleIds: ['1'],
+                    },
+                },
+            );
+            secondSuperAdminId = secondSuperAdmin.id;
+            const { administrators: withSecond } = await adminClient.query(getAdministratorsDocument);
+            otherSuperAdmins = withSecond.items
+                .filter(
+                    a =>
+                        a.id !== superAdminId &&
+                        a.user.roles.some(role => role.code === SUPER_ADMIN_ROLE_CODE),
+                )
+                .map(({ id, emailAddress }) => ({ id, emailAddress }));
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'administrator-manager',
+                    description: 'Manages Administrators',
+                    permissions: [Permission.ReadAdministrator, Permission.UpdateAdministrator],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: managerEmail,
+                    firstName: 'Admin',
+                    lastName: 'Manager',
+                    password: 'test',
+                    roleIds: [createRole.id],
+                },
+            });
+            const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: targetEmail,
+                    firstName: 'Disable',
+                    lastName: 'Target',
+                    password: 'test',
+                    roleIds: [createRole.id],
+                },
+            });
+            targetId = createAdministrator.id;
+        });
+
+        afterAll(async () => {
+            await adminClient.asSuperAdmin();
+        });
+
+        // A new Administrator is enabled
+        it('a new Administrator is enabled', async () => {
+            const { administrator } = await adminClient.query(getAdministratorEnabledDocument, {
+                id: targetId,
+            });
+            expect(administrator?.user.enabled).toBe(true);
+        });
+
+        // An Administrator who may manage another can disable and re-enable them
+        it('an administrator manager can disable and re-enable an Administrator', async () => {
+            await adminClient.asUserWithCredentials(managerEmail, 'test');
+
+            const { updateAdministrator: disabled } = await adminClient.query(
+                setAdministratorEnabledDocument,
+                { id: targetId, enabled: false },
+            );
+            expect(disabled.user.enabled).toBe(false);
+
+            const { updateAdministrator: enabled } = await adminClient.query(
+                setAdministratorEnabledDocument,
+                { id: targetId, enabled: true },
+            );
+            expect(enabled.user.enabled).toBe(true);
+        });
+
+        // Only a SuperAdmin may disable a SuperAdmin
+        it('a non-SuperAdmin cannot disable a SuperAdmin', async () => {
+            await adminClient.asUserWithCredentials(managerEmail, 'test');
+
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(setAdministratorEnabledDocument, {
+                        id: superAdminId,
+                        enabled: false,
+                    }),
+                `No Administrator with the id "${superAdminId.replace('T_', '')}" could be found`,
+            )();
+
+            await adminClient.asSuperAdmin();
+            const { administrator } = await adminClient.query(getAdministratorEnabledDocument, {
+                id: superAdminId,
+            });
+            expect(administrator?.user.enabled).toBe(true);
+        });
+
+        // Nobody may disable themselves
+        it('an Administrator cannot disable themselves', async () => {
+            await adminClient.asSuperAdmin();
+
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(setAdministratorEnabledDocument, {
+                        id: superAdminId,
+                        enabled: false,
+                    }),
+                'An Administrator cannot disable themselves',
+            )();
+        });
+
+        // UpdateActiveAdministratorInput has no enabled field
+        it('updateActiveAdministrator cannot change enabled', async () => {
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(
+                        graphql(`
+                            mutation DisableActiveAdministrator {
+                                updateActiveAdministrator(input: { enabled: false }) {
+                                    id
+                                }
+                            }
+                        `),
+                    ),
+                'Field "enabled" is not defined by type "UpdateActiveAdministratorInput".',
+            )();
+        });
+
+        // A disabled SuperAdmin does not count towards keeping one SuperAdmin
+        describe('while the other SuperAdmin is disabled', () => {
+            beforeAll(async () => {
+                await adminClient.asSuperAdmin();
+                for (const { id } of otherSuperAdmins) {
+                    await adminClient.query(setAdministratorEnabledDocument, { id, enabled: false });
+                }
+            });
+
+            afterAll(async () => {
+                await adminClient.asSuperAdmin();
+                for (const { id } of otherSuperAdmins) {
+                    await adminClient.query(setAdministratorEnabledDocument, { id, enabled: true });
+                }
+            });
+
+            // The last enabled SuperAdmin cannot be disabled
+            it(
+                'the last enabled SuperAdmin cannot be disabled',
+                assertThrowsWithMessage(
+                    () =>
+                        adminClient.query(setAdministratorEnabledDocument, {
+                            id: superAdminId,
+                            enabled: false,
+                        }),
+                    'The last enabled SuperAdmin cannot be disabled',
+                ),
+            );
+
+            // The last enabled SuperAdmin cannot be deleted
+            it(
+                'the last enabled SuperAdmin cannot be deleted',
+                assertThrowsWithMessage(
+                    () => adminClient.query(deleteAdministratorDocument, { id: superAdminId }),
+                    'The sole SuperAdmin cannot be deleted',
+                ),
+            );
+
+            // The last enabled SuperAdmin keeps the SuperAdmin Role
+            it(
+                'the SuperAdmin Role cannot be removed from the last enabled SuperAdmin',
+                assertThrowsWithMessage(
+                    () =>
+                        adminClient.query(updateAdministratorDocument, {
+                            input: { id: superAdminId, roleIds: [] },
+                        }),
+                    'Cannot remove the SuperAdmin role from the sole SuperAdmin',
+                ),
+            );
+        });
+
+        // A disabled Administrator gets no password reset token
+        it('requestPasswordReset does nothing for a disabled Administrator', async () => {
+            await adminClient.asSuperAdmin();
+            await adminClient.query(setAdministratorEnabledDocument, { id: targetId, enabled: false });
+            sendEmailFn = vi.fn();
+            try {
+                const { requestPasswordReset } = await adminClient.query(requestAdminPasswordResetDocument, {
+                    emailAddress: targetEmail,
+                });
+
+                expect(requestPasswordReset).toEqual({ success: true });
+                await new Promise(resolve => setTimeout(resolve, 10));
+                expect(sendEmailFn).not.toHaveBeenCalled();
+            } finally {
+                await adminClient.query(setAdministratorEnabledDocument, { id: targetId, enabled: true });
+            }
+        });
+
+        // A reset token issued before disabling cannot change the password
+        it('resetPassword refuses a token issued before the Administrator was disabled', async () => {
+            await adminClient.asSuperAdmin();
+            sendEmailFn = vi.fn();
+            const tokenPromise = new Promise<string | null>(resolve => {
+                sendEmailFn.mockImplementation((event: AdministratorPasswordResetEvent) => {
+                    resolve(event.user.getNativeAuthenticationMethod().passwordResetToken);
+                });
+            });
+            await adminClient.query(requestAdminPasswordResetDocument, { emailAddress: targetEmail });
+            const token = await tokenPromise;
+            if (!token) {
+                throw new Error('Expected a password reset token');
+            }
+            await adminClient.query(setAdministratorEnabledDocument, { id: targetId, enabled: false });
+            try {
+                const { resetPassword } = await adminClient.query(resetAdminPasswordDocument, {
+                    token,
+                    password: 'changed-while-disabled',
+                });
+
+                expect((resetPassword as { errorCode: ErrorCode }).errorCode).toBe(
+                    ErrorCode.PASSWORD_RESET_TOKEN_INVALID_ERROR,
+                );
+            } finally {
+                await adminClient.query(setAdministratorEnabledDocument, { id: targetId, enabled: true });
+            }
+        });
+
+        // A disabled Customer gets no password reset token through the Shop API. No API
+        // disables a Customer, so the User is disabled in the database.
+        it('the Shop API requestPasswordReset does nothing for a disabled User', async () => {
+            await adminClient.asSuperAdmin();
+            const { customers } = await adminClient.query(getCustomerListDocument);
+            const customer = customers.items[0];
+            const userRepository = server.app.get(TransactionalConnection).rawConnection.getRepository(User);
+            const customerUser = await userRepository.findOneOrFail({
+                where: { identifier: customer.emailAddress },
+            });
+            await userRepository.update({ id: customerUser.id }, { enabled: false });
+            sendEmailFn = vi.fn();
+            try {
+                const { requestPasswordReset } = await shopClient.query(requestPasswordResetDocument, {
+                    identifier: customer.emailAddress,
+                });
+
+                expect(requestPasswordReset).toEqual({ success: true });
+                await new Promise(resolve => setTimeout(resolve, 10));
+                expect(sendEmailFn).not.toHaveBeenCalled();
+            } finally {
+                await userRepository.update({ id: customerUser.id }, { enabled: true });
+            }
+        });
+
+        // The built-in superadmin can be disabled once another Administrator is a
+        // SuperAdmin, and the bootstrap check which restores a deleted superadmin leaves it disabled
+        it('the built-in superadmin stays disabled across initAdministrators', async () => {
+            await adminClient.asUserWithCredentials(secondSuperAdminEmail, 'test');
+            const { updateAdministrator } = await adminClient.query(setAdministratorEnabledDocument, {
+                id: superAdminId,
+                enabled: false,
+            });
+            expect(updateAdministrator.user.enabled).toBe(false);
+
+            try {
+                // What bootstrap runs. The test server cannot be restarted without reloading its
+                // seeded database, which would discard the change.
+                await server.app.get(AdministratorService).initAdministrators();
+
+                const { administrator } = await adminClient.query(getAdministratorEnabledDocument, {
+                    id: superAdminId,
+                });
+                expect(administrator?.user.enabled).toBe(false);
+
+                await adminClient.asAnonymousUser();
+                const { login } = await adminClient.query(attemptLoginDocument, {
+                    username: SUPER_ADMIN_USER_IDENTIFIER,
+                    password: 'superadmin',
+                });
+                expect((login as { errorCode: ErrorCode }).errorCode).toBe(
+                    ErrorCode.INVALID_CREDENTIALS_ERROR,
+                );
+            } finally {
+                await adminClient.asUserWithCredentials(secondSuperAdminEmail, 'test');
+                await adminClient.query(setAdministratorEnabledDocument, {
+                    id: superAdminId,
+                    enabled: true,
+                });
+            }
+        });
+
+        // When no enabled SuperAdmin is left, bootstrap enables the built-in superadmin
+        // again. The guard in updateAdministrator prevents this, so both are disabled in the database.
+        it('initAdministrators enables the built-in superadmin when no enabled SuperAdmin is left', async () => {
+            const userRepository = server.app.get(TransactionalConnection).rawConnection.getRepository(User);
+            const superAdminUser = await userRepository.findOneOrFail({
+                where: { identifier: SUPER_ADMIN_USER_IDENTIFIER },
+            });
+            const otherSuperAdminUsers = await userRepository.find({
+                where: {
+                    identifier: In(otherSuperAdmins.map(a => a.emailAddress)),
+                    deletedAt: IsNull(),
+                },
+            });
+            const otherSuperAdminUserIds = otherSuperAdminUsers.map(u => u.id);
+            await userRepository.update({ id: superAdminUser.id }, { enabled: false });
+            await userRepository.update({ id: In(otherSuperAdminUserIds) }, { enabled: false });
+            // The superadmin's SuperAdmin Role was revoked before it was disabled
+            const assignmentRepository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(RoleAssignment);
+            await assignmentRepository.delete({ userId: superAdminUser.id });
+
+            try {
+                await server.app.get(AdministratorService).initAdministrators();
+
+                await adminClient.asAnonymousUser();
+                const { login } = await adminClient.query(attemptLoginDocument, {
+                    username: SUPER_ADMIN_USER_IDENTIFIER,
+                    password: 'superadmin',
+                });
+                expect(login).toEqual(expect.objectContaining({ identifier: SUPER_ADMIN_USER_IDENTIFIER }));
+                const { updateAdministrator } = await adminClient.query(setAdministratorEnabledDocument, {
+                    id: secondSuperAdminId,
+                    enabled: false,
+                });
+                expect(updateAdministrator.user.enabled).toBe(false);
+                const stillDisabled = await userRepository.countBy({
+                    id: In(otherSuperAdminUserIds),
+                    enabled: false,
+                });
+                expect(stillDisabled).toBe(otherSuperAdminUserIds.length);
+            } finally {
+                await userRepository.update({ id: superAdminUser.id }, { enabled: true });
+                await userRepository.update({ id: In(otherSuperAdminUserIds) }, { enabled: true });
+                await adminClient.asSuperAdmin();
+            }
+        });
     });
 
     it('activeAdministrator', async () => {
@@ -367,8 +772,9 @@ describe('Administrator resolver', () => {
         const successGuard: ErrorResultGuard<{ success: boolean }> = createErrorResultGuard(
             input => input.success != null,
         );
-        const currentUserGuard: ErrorResultGuard<FragmentOf<typeof currentUserFragment>> =
-            createErrorResultGuard(input => !!input.identifier);
+        const currentUserGuard: ErrorResultGuard<
+            Exclude<ResultOf<typeof resetAdminPasswordDocument>['resetPassword'], { errorCode: unknown }>
+        > = createErrorResultGuard(input => !!input.identifier);
         const shopCurrentUserGuard: ErrorResultGuard<FragmentOf<typeof shopCurrentUserFragment>> =
             createErrorResultGuard(input => !!input.identifier);
 

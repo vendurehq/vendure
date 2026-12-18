@@ -1,0 +1,19 @@
+---
+title: "GrantRefusalReason"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="38" packageName="@vendure/dashboard" since="4.0.0" />
+
+Why a Role cannot be granted at a scope:
+
+- `OWNED_ELSEWHERE`: the Role is owned by a Store or Seller, and can only be granted there.
+- `GLOBAL_ONLY`: the SuperAdmin Role can only be granted globally.
+- `NOT_FOR_API_KEY`: an API key cannot hold the SuperAdmin Role.
+- `MISSING_PERMISSIONS`: the active user does not hold every permission of the Role there.
+
+```ts title="Signature"
+type GrantRefusalReason = | 'OWNED_ELSEWHERE'
+    | 'GLOBAL_ONLY'
+    | 'NOT_FOR_API_KEY'
+    | 'MISSING_PERMISSIONS'
+```

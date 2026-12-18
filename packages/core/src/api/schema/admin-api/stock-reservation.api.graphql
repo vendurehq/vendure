@@ -1,0 +1,7 @@
+type Mutation {
+    """
+    Releases a stock reservation. A released reservation of an active Order comes back when the cart
+    changes next, if there is stock. Since 4.0.0
+    """
+    releaseStockReservation(id: ID!): DeletionResponse!
+}

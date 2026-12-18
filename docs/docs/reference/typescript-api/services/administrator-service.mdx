@@ -2,13 +2,67 @@
 title: "AdministratorService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="56" packageName="@vendure/core" />
+## RestoreSuperAdminAccessInput
+
+<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="70" packageName="@vendure/core" since="4.0.0" />
+
+The input of `AdministratorService.restoreSuperAdminAccess`.
+
+```ts title="Signature"
+interface RestoreSuperAdminAccessInput {
+    identifier: string;
+    password: string;
+}
+```
+
+<div className="members-wrapper">
+
+### identifier
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### password
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## RestoreSuperAdminAccessResult
+
+<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
+
+What `AdministratorService.restoreSuperAdminAccess` returns.
+
+- `restored`: the Administrator can log in with the new password and holds the SuperAdmin Role.
+- `invalid-password`: the `passwordValidationStrategy` rejected the password. Nothing was written.
+
+```ts title="Signature"
+type RestoreSuperAdminAccessResult = | {
+          result: 'restored';
+          administrator: Administrator;
+          /** True when no Administrator had the identifier, so a new one was created. */
+          created: boolean;
+          /** True when the Administrator had been deleted, and was restored. */
+          undeleted: boolean;
+          /** True when the User had been disabled, and was enabled. */
+          reenabled: boolean;
+          /** True when the User did not hold the SuperAdmin Role globally, and was given it. */
+          roleAssigned: boolean;
+      }
+    | { result: 'invalid-password'; message: string }
+```
+## AdministratorService
+
+<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="109" packageName="@vendure/core" />
 
 Contains methods relating to [Administrator](/reference/typescript-api/entities/administrator#administrator) entities.
 
 ```ts title="Signature"
 class AdministratorService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, listQueryBuilder: ListQueryBuilder, passwordCipher: PasswordCipher, userService: UserService, roleService: RoleService, roleAssignmentService: RoleAssignmentService, channelService: ChannelService, customFieldRelationService: CustomFieldRelationService, assetService: AssetService, eventBus: EventBus, requestContextService: RequestContextService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, listQueryBuilder: ListQueryBuilder, passwordCipher: PasswordCipher, userService: UserService, roleService: RoleService, roleAssignmentService: RoleAssignmentService, customFieldRelationService: CustomFieldRelationService, assetService: AssetService, eventBus: EventBus, requestContextService: RequestContextService, verificationTokenGenerator: VerificationTokenGenerator)
     setAvatar(ctx: RequestContext, administratorId: ID, upload: Promise<StoredMediaUpload> | StoredMediaUpload | null) => Promise<Administrator>;
     findAll(ctx: RequestContext, options?: ListQueryOptions<Administrator>, relations?: RelationPaths<Administrator>) => Promise<PaginatedList<Administrator>>;
     findOne(ctx: RequestContext, administratorId: ID, relations?: RelationPaths<Administrator>) => Promise<Administrator | undefined>;
@@ -20,6 +74,17 @@ class AdministratorService {
     resetPassword(ctx: RequestContext, passwordResetToken: string, password: string) => Promise<
         User | PasswordResetTokenExpiredError | PasswordResetTokenInvalidError | PasswordValidationError
     >;
+    restoreSuperAdminAccess(ctx: RequestContext, input: RestoreSuperAdminAccessInput) => Promise<RestoreSuperAdminAccessResult>;
+    findInviteByToken(ctx: RequestContext, token: string) => Promise<Administrator | AdministratorInviteTokenInvalidError | AdministratorInviteTokenExpiredError>;
+    acceptInvite(ctx: RequestContext, token: string, password: string) => Promise<
+        | User
+        | AdministratorInviteTokenInvalidError
+        | AdministratorInviteTokenExpiredError
+        | PasswordValidationError
+    >;
+    resendInvite(ctx: RequestContext, administratorId: ID) => Promise<Administrator>;
+    revokeInvite(ctx: RequestContext, administratorId: ID) => Promise<DeletionResponse>;
+    getInviteState(administrator: Administrator) => { status: AdministratorInviteStatus; invitedAt: Date; expiresAt: Date } | undefined;
     assignRole(ctx: RequestContext, administratorId: ID, roleId: ID) => Promise<Administrator>;
     softDelete(ctx: RequestContext, id: ID) => ;
 }
@@ -80,11 +145,19 @@ the authenticated principal of the request, and their permissions do not apply t
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateAdministratorInput) => Promise<<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>>`}   />
 
 Create a new Administrator.
+
+Without a `password`, the Administrator is invited instead. Their User is unverified, and the
+first configured `adminAuthenticationStrategy` which implements
+[AuthenticationStrategy](/reference/typescript-api/auth/authentication-strategy#authenticationstrategy)`.inviteAdministrator()` sends the invite. If none does, this
+throws.
 ### update
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateAdministratorInput) => Promise<<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>>`}   />
 
 Update an existing Administrator.
+
+`enabled` is written to the Administrator's User (`UserService.setEnabled`). Disabling
+ends the User's sessions. The ApiKeys the Administrator created are not affected.
 ### requestPasswordReset
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, emailAddress: string) => Promise<void>`}  since="3.8.0"  />
@@ -98,20 +171,88 @@ method. If no Administrator exists with the given email address, no action is ta
 
 Given a valid password reset token created by a call to the `requestPasswordReset()` method,
 this method will change the Administrator's password to that given as the `password` argument.
+### restoreSuperAdminAccess
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/services/administrator-service#restoresuperadminaccessinput'>RestoreSuperAdminAccessInput</a>) => Promise<<a href='/reference/typescript-api/services/administrator-service#restoresuperadminaccessresult'>RestoreSuperAdminAccessResult</a>>`}  since="4.0.0"  />
+
+Gives back SuperAdmin access when no Administrator who could grant it can log in. It finds
+the Administrator whose User has the given identifier, deleted ones included, or creates one
+when no Administrator has it. A Customer with the same identifier is left alone. Then it:
+
+- restores the Administrator and its User if they were deleted, and enables the User if it
+  was disabled,
+- marks the User as verified and completes a pending invite of the Administrator,
+- sets the password of the User's native login, adding a native login if the User has none,
+  and invalidates any pending password reset or verification token,
+- deletes every login session of the User, keeping the sessions of its API keys, and
+- assigns the User the SuperAdmin Role, unless it already holds it.
+
+The sessions are deleted in the database and in the session cache of the calling process. A
+running server whose session cache is in its own memory, as with the default cache, keeps
+accepting its cached copies until `sessionCacheTTL` expires. A shared cache, such as Redis, is
+cleared right away.
+
+Everything is written in one transaction. Afterwards it publishes an [AdministratorEvent](/reference/typescript-api/events/event-types#administratorevent),
+`created` or `updated`, and a [SuperAdminAccessRestoredEvent](/reference/typescript-api/events/event-types#superadminaccessrestoredevent), so that a recovery can be
+recorded.
+
+It performs no authorization. It is for the `vendure superadmin restore` command,
+whose caller already has the server and its database. Never call it to serve an API request.
+### findInviteByToken
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, token: string) => Promise<<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a> | AdministratorInviteTokenInvalidError | AdministratorInviteTokenExpiredError>`}  since="3.9.0"  />
+
+Returns the Administrator whose pending invite has the given token, without using the token
+up. Returns an error result if no pending invite has this token, or if it has expired.
+
+The token is the `verificationToken` which the [NativeAuthenticationStrategy](/reference/typescript-api/auth/native-authentication-strategy#nativeauthenticationstrategy) issues
+when it invites an Administrator.
+### acceptInvite
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, token: string, password: string) => Promise<         | <a href='/reference/typescript-api/entities/user#user'>User</a>         | AdministratorInviteTokenInvalidError         | AdministratorInviteTokenExpiredError         | PasswordValidationError     >`}  since="3.9.0"  />
+
+Accepts the pending invite with the given token: sets the Administrator's password, marks
+their User as verified and uses the token up. A password which fails validation leaves the
+token working, so the invitee can try again.
+### resendInvite
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, administratorId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>>`}  since="3.9.0"  />
+
+Sends a new invite to an Administrator whose invite is pending or has expired, through the
+same AuthenticationStrategy as `AdministratorService.create`. The previous invite
+stops working.
+### revokeInvite
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, administratorId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}  since="3.9.0"  />
+
+Deletes an Administrator whose invite is pending or has expired. Throws for an Administrator
+who has accepted their invite or was created with a password, so that revoking an invite
+which was accepted in the meantime cannot delete an active Administrator.
+### getInviteState
+
+<MemberInfo kind="method" type={`(administrator: <a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>) => { status: AdministratorInviteStatus; invitedAt: Date; expiresAt: Date } | undefined`}  since="3.9.0"  />
+
+Returns the status and expiry of the Administrator's invite, or `undefined` if they have no
+pending invite. The expiry is `invitedAt` plus the `verificationTokenDuration` auth option.
+A custom [VerificationTokenStrategy](/reference/typescript-api/auth/verification-token-strategy#verificationtokenstrategy) which uses a different lifetime makes this status
+disagree with whether the token still works.
 ### assignRole
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, administratorId: <a href='/reference/typescript-api/common/id#id'>ID</a>, roleId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>>`}   />
 
-Assigns a Role to the Administrator's User on the active Channel. The write goes
-through `RoleAssignmentService.assign`, so the active user must be permitted to
-grant the Role on the active Channel and a [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) is published.
+Assigns a Role to the Administrator's User in the request's Store, as in v3, or globally in a
+global context (see `RoleAssignmentService.getDeprecatedInputPairs`).
+Any other scope needs `RoleAssignmentService.assign` with an explicit scope. The write
+goes through
+`RoleAssignmentService.assign`, so the active user must be permitted to grant the
+Role at that scope and a [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) is published.
 ### softDelete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}   />
 
 Soft deletes an Administrator (sets the `deletedAt` field) and removes all of its
 User's RoleAssignments. The rows go because a deleted Administrator holds nothing:
-left in place they would keep counting towards the Channels a Role is assigned on
+left in place they would keep counting towards the Stores a Role is assigned on
 (see [RoleService](/reference/typescript-api/services/role-service#roleservice)), and so keep gating the Role for live administrators. One
 `removed` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) listing the removed assignments is published
 (`RoleAssignmentService.removeAllAssignmentsForUser`).

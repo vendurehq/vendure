@@ -5,6 +5,11 @@ export const optionGroupListDocument = graphql(`
         productOptionGroups(options: $options) {
             items {
                 id
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 createdAt
                 updatedAt
                 name
@@ -40,27 +45,6 @@ export const productsByOptionGroupDocument = graphql(`
                 slug
             }
             totalItems
-        }
-    }
-`);
-
-export const assignOptionGroupsToChannelDocument = graphql(`
-    mutation AssignOptionGroupsToChannel($input: AssignProductOptionGroupsToChannelInput!) {
-        assignProductOptionGroupsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeOptionGroupsFromChannelDocument = graphql(`
-    mutation RemoveOptionGroupsFromChannel($input: RemoveProductOptionGroupsFromChannelInput!) {
-        removeProductOptionGroupsFromChannel(input: $input) {
-            ... on ProductOptionGroup {
-                id
-            }
-            ... on ErrorResult {
-                message
-            }
         }
     }
 `);

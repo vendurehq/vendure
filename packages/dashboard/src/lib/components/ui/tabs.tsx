@@ -1,1 +1,7 @@
-export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from '@vendure-io/ui/components/atoms/tabs';
+export {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+    tabsListVariants,
+} from '@vendure-io/ui/components/atoms/tabs';
