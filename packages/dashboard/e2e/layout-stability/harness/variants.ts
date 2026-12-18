@@ -110,6 +110,25 @@ export function listVariant(variant: ListVariant): ResponseRewrite | undefined {
 }
 
 /**
+ * Gives the rows ids of their own in each sort order, so an answer in another order draws new rows.
+ * A row which both answers hold would move to its new place, which counts as a layout shift.
+ */
+export function rowsPerSort(rewrite?: ResponseRewrite): ResponseRewrite {
+    return (data, variables) =>
+        mapList(
+            rewrite ? rewrite(data, variables) : data,
+            list => ({
+                ...list,
+                items: list.items.map(item => ({
+                    ...item,
+                    id: `${item.id}-${JSON.stringify(variables?.options?.sort ?? {})}`,
+                })),
+            }),
+            variables,
+        );
+}
+
+/**
  * Answers each set of variables with the response it got first, then applies
  * `rewrite`. Other specs change the server's data while these run; a snapshot
  * keeps the rows of a scenario the same in every load and every release order.

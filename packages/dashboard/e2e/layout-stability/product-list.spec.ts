@@ -13,6 +13,7 @@ import {
     type ListVariant,
     listVariant,
     pageSize,
+    rowsPerSort,
 } from './harness/variants.js';
 
 /**
@@ -180,7 +181,7 @@ for (const viewport of VIEWPORTS) {
         });
 
         test('sorting a column', async ({ layout }) => {
-            layout.network.rewrite(LIST, frozen(listVariant('fullPage')));
+            layout.network.rewrite(LIST, frozen(rowsPerSort(listVariant('fullPage'))));
             await once(layout, {
                 name: 'sort by name',
                 prepare: openList,
