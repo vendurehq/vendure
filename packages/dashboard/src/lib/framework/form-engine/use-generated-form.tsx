@@ -17,6 +17,7 @@ import {
 } from './form-schema-tools.js';
 import {
     convertEmptyStringsToNull,
+    getChangedCustomFields,
     getChangedTopLevelFields,
     mergeStartingValues,
     removeEmptyIdFields,
@@ -43,6 +44,14 @@ export interface GeneratedFormSubmitMeta {
      * `undefined` when creating a new entity (there is no baseline to diff against).
      */
     changedFields?: ReadonlySet<string>;
+    /**
+     * @description
+     * The input names of the custom fields the user actually changed relative to the loaded entity,
+     * such as `color` or `brandId`. `undefined` when creating a new entity.
+     *
+     * @since 4.0.0
+     */
+    changedCustomFields?: ReadonlySet<string>;
 }
 
 // Stable empty array reference used as a fallback when the server config
@@ -340,10 +349,12 @@ export function useGeneratedForm<
                 // concurrent edits. Diff the raw values against the `values` memo,
                 // which is the exact baseline the form was last reset to. Only
                 // meaningful for updates (an existing entity provides the baseline).
+                const baseline = withoutUnsendableFields(values);
                 const meta: GeneratedFormSubmitMeta = {
                     changedFields: entity
-                        ? getChangedTopLevelFields(rawValues, withoutUnsendableFields(values), updateFields)
+                        ? getChangedTopLevelFields(rawValues, baseline, updateFields)
                         : undefined,
+                    changedCustomFields: entity ? getChangedCustomFields(rawValues, baseline) : undefined,
                 };
                 // Dev-time guard for the invariant `changedFields` depends on: it is computed on the
                 // raw values, but a consumer applies it to `processed` (after the transforms above).

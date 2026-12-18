@@ -230,7 +230,11 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
         act(() => root.unmount());
         expect(onSubmit).toHaveBeenCalledOnce();
         const [values, meta] = onSubmit.mock.calls[0];
-        return { values, changedFields: [...(meta?.changedFields ?? [])] };
+        return {
+            values,
+            changedFields: [...(meta?.changedFields ?? [])],
+            changedCustomFields: [...(meta?.changedCustomFields ?? [])],
+        };
     }
 
     const entityInAllStores = {
@@ -255,9 +259,12 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
     });
 
     it('does not count them as a change of the custom fields without a Store', async () => {
-        const { changedFields } = await submit(allStoresScope, entityInAllStores, { name: 'Laptop 2' });
+        const { changedFields, changedCustomFields } = await submit(allStoresScope, entityInAllStores, {
+            name: 'Laptop 2',
+        });
 
         expect(changedFields).toEqual(['name']);
+        expect(changedCustomFields).toEqual([]);
     });
 
     it('leaves the fields out of a create without a Store, also one with a default value', async () => {
@@ -275,7 +282,9 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
             customFields: { ...entityInAllStores.customFields, storeMinStock: 3 },
         };
         for (const scope of [storeScope, { scope: storeScope.scope }]) {
-            const { values } = await submit(scope, entity, { 'customFields.storeNote': 'Only here' });
+            const { values, changedCustomFields } = await submit(scope, entity, {
+                'customFields.storeNote': 'Only here',
+            });
 
             expect(values.customFields).toMatchObject({
                 color: 'red',
@@ -284,6 +293,7 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
                 storeAssetId: null,
                 storeAssetsIds: [],
             });
+            expect(changedCustomFields).toEqual(['storeNote']);
         }
     });
 });

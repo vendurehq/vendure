@@ -784,6 +784,41 @@ test.describe('Store-scoped custom fields', () => {
     });
 });
 
+// The server refuses an update of a shared product by the staff of a Store if it holds anything but the
+// custom fields of their Store. This product has no value in its list and struct fields.
+test('saves the value of the Store of a staff member on a shared product', async ({ browser }) => {
+    const name = `e2e-store-staff-${Date.now()}`;
+    const fixtures = await ScopeFixtures.open(browser);
+    try {
+        const { productId } = await fixtures.createProduct(name);
+        const username = await fixtures.createAdministratorWithRole(name, ['ReadCatalog', 'UpdateCatalog'], {
+            kind: 'STORE',
+            storeId: DEFAULT_STORE_ID,
+        });
+        const { page, close } = await fixtures.signIn(browser, username);
+        try {
+            await page.goto(`/products/${productId}`);
+            await detailPage(page)
+                .formItem('Store Note')
+                .getByRole('textbox')
+                .fill('Note of the staff member');
+            const [response] = await Promise.all([
+                page.waitForResponse(r => !!r.request().postData()?.includes('mutation UpdateProduct')),
+                page.getByRole('button', { name: 'Update', exact: true }).click(),
+            ]);
+            expect(response.request().postDataJSON().variables.input).toEqual({
+                id: productId,
+                customFields: { storeNote: 'Note of the staff member' },
+            });
+            await expect(page.getByText('Successfully updated product')).toBeVisible();
+        } finally {
+            await close();
+        }
+    } finally {
+        await fixtures.cleanUp();
+    }
+});
+
 // OSS-2005 — a Store-scoped custom field has no value in All Stores, where the server refuses any input for it
 test.describe('Store-scoped custom fields in All Stores', () => {
     test.describe.configure({ mode: 'serial' });

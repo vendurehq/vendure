@@ -409,31 +409,60 @@ export function getChangedTopLevelFields(
             changed.add(field.name);
         }
     }
-    const keys = new Set<string>([...Object.keys(submitted ?? {}), ...Object.keys(baseline ?? {})]);
-    for (const key of keys) {
-        if (!deepEqual(submitted?.[key], baseline?.[key])) {
-            changed.add(key);
-        }
+    for (const key of getChangedKeys(submitted, baseline)) {
+        changed.add(key);
     }
     return changed;
 }
 
 /**
  * @description
+ * Returns the input names of the custom fields whose value differs (deep) from the form's baseline,
+ * such as `color` or `brandId`. As for {@link getChangedTopLevelFields}, compare the raw form values.
+ *
+ * @since 4.0.0
+ */
+export function getChangedCustomFields(
+    submitted: Record<string, any>,
+    baseline: Record<string, any>,
+): Set<string> {
+    return new Set(getChangedKeys(submitted?.customFields, baseline?.customFields));
+}
+
+function getChangedKeys(
+    submitted: Record<string, any> | null | undefined,
+    baseline: Record<string, any> | null | undefined,
+): string[] {
+    const keys = new Set<string>([...Object.keys(submitted ?? {}), ...Object.keys(baseline ?? {})]);
+    return [...keys].filter(key => !deepEqual(submitted?.[key], baseline?.[key]));
+}
+
+/**
+ * @description
  * Narrows an update payload down to the top-level fields the user actually changed, as computed by
- * {@link getChangedTopLevelFields}. When `sendAll` is `true` (the default), or when no change set is
- * available, the payload is returned unchanged. Detail pages narrow the payload unless they set
+ * {@link getChangedTopLevelFields}, and its `customFields` to the changed ones, as computed by
+ * {@link getChangedCustomFields}. When `sendAll` is `true`, or when no change set is available, the
+ * payload is returned unchanged. Detail pages narrow the payload unless they set
  * `sendOnlyChangedFields: false`; they pass `sendAll: false` here.
  */
 export function pruneToChangedFields<T extends Record<string, any>>(
     values: T,
     changedFields: ReadonlySet<string> | undefined,
     sendAll = false,
+    changedCustomFields?: ReadonlySet<string>,
 ): T {
     if (sendAll || !changedFields) {
         return values;
     }
-    return Object.fromEntries(Object.entries(values).filter(([key]) => changedFields.has(key))) as T;
+    const pruned = pickKeys(values, changedFields);
+    if (changedCustomFields && isObject(pruned.customFields)) {
+        return { ...pruned, customFields: pickKeys(pruned.customFields, changedCustomFields) };
+    }
+    return pruned;
+}
+
+function pickKeys<T extends Record<string, any>>(values: T, keys: ReadonlySet<string>): T {
+    return Object.fromEntries(Object.entries(values).filter(([key]) => keys.has(key))) as T;
 }
 
 /**
