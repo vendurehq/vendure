@@ -1,3 +1,5 @@
+import { DEFAULT_STORE_ID } from '../constants.js';
+
 import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { TABLE, waitForList } from './harness/anchors.js';
 import { expect, test } from './harness/fixtures.js';
@@ -35,21 +37,42 @@ const tableRowsArrive = (operation: string): AllowRule => ({
     label: new RegExp(`^released: ${operation}$`),
 });
 
+/** The asset of a relation custom field, when its asset query returns. */
+const RELATION_ASSET_ARRIVES: AllowRule = {
+    node: /> img(:nth-child\(\d+\))?$/,
+    label: /^released: GetAssetsForRelationSelector$/,
+};
+
 /**
  * The detail pages to check, each opened from the first row of its list or at
  * its own path, with the moves that belong to other components. The Collection
  * page has its own spec (collection-detail.spec.ts). The Asset page is left out:
  * the e2e data has no assets.
  */
-const PAGES: Array<{ name: string; list?: string; path?: string; allow?: AllowRule[] }> = [
+const PAGES: Array<{
+    name: string;
+    list?: string;
+    /** The search params of the list, which the link to the page keeps. */
+    search?: string;
+    path?: string;
+    allow?: AllowRule[];
+}> = [
+    { name: 'Product', list: '/products', allow: [RELATION_ASSET_ARRIVES] },
+    // The top bar names the Store of the link
     {
-        name: 'Product',
+        name: 'Product in a Store',
         list: '/products',
-        // The asset of a relation custom field, when its asset query returns.
-        allow: [{ node: /> img(:nth-child\(\d+\))?$/, label: /^released: GetAssetsForRelationSelector$/ }],
+        search: `?store=${DEFAULT_STORE_ID}`,
+        allow: [RELATION_ASSET_ARRIVES],
     },
     // OSS-1710 — the assets are in the main card, and its skeleton keeps their place.
     { name: 'Product Variant', list: '/product-variants' },
+    // The Store picker in the top bar names the Store of the link
+    {
+        name: 'Product Variant in a Store',
+        list: '/product-variants',
+        search: `?store=${DEFAULT_STORE_ID}`,
+    },
     { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
     { name: 'Customer', list: '/customers' },
     { name: 'Administrator', list: '/administrators' },
@@ -80,14 +103,15 @@ test.describe('Detail page layout at 1440', () => {
     });
     test.describe.configure({ timeout: 300_000 });
 
-    for (const { name, list, path, allow } of PAGES) {
+    for (const { name, list, search = '', path, allow } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async ctx => {
                     const { pathname } = new URL(ctx.page.url());
                     if (path && !pathname.endsWith(path)) await openDetail(ctx, path);
-                    if (list && !pathname.startsWith(`${list}/`)) await openFirstDetail(ctx, list);
+                    if (list && !pathname.startsWith(`${list}/`))
+                        await openFirstDetail(ctx, `${list}${search}`);
                 },
                 trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
                 allow: [...(allow ?? []), ...BREADCRUMB_FONT_SWAP],

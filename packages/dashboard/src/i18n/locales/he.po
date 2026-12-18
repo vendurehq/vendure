@@ -6114,6 +6114,10 @@ msgstr "שם התצוגה שונה בהצלחה"
 msgid "Delete \"{name}\"?"
 msgstr ""
 
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. Pick a Store to edit it."
+msgstr "לכל חנות יש ערך משלה. בחרו חנות כדי לערוך אותו."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
 msgstr "רשימת תבליטים"
@@ -7869,7 +7873,10 @@ msgstr ""
 msgid "No results found."
 msgstr "לא נמצאו תוצאות."
 
+#: src/app/common/page-store-label.tsx
+#: src/app/common/settings-store/settings-store-label.tsx
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -8765,6 +8772,10 @@ msgstr "ערוך פריסה"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "קישור זה אינו תקף או שפג תוקפו"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can set it after you save."
+msgstr "לכל חנות יש ערך משלה. אפשר להגדיר אותו אחרי השמירה."
 
 #~ msgid "Insert link"
 #~ msgstr "הוסף קישור"
@@ -11512,6 +11523,7 @@ msgid "Metrics"
 msgstr "מדדים"
 
 #: src/lib/components/layout/nav-user.tsx
+#: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
 msgstr "שפה"
 

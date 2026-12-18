@@ -1,12 +1,12 @@
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { Button } from '@/vdb/components/ui/button.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
+
+import { CollectionVariantLink } from './collection-variant-link.js';
 
 export const collectionContentsDocument = graphql(`
     query CollectionContentsList($collectionId: ID!, $options: ProductVariantListOptions) {
@@ -69,16 +69,7 @@ export function CollectionContentsTable({ collectionId, title }: Readonly<Collec
                     // before the rows arrive.
                     meta: { contentInset: 'calc(var(--spacing) * 3.25 + 1px)' },
                     header: 'Variant name',
-                    cell: ({ row }) => {
-                        return (
-                            <Button
-                                render={<Link to={`../../product-variants/${row.original.id}`} />}
-                                variant="ghost"
-                            >
-                                {row.original.name}{' '}
-                            </Button>
-                        );
-                    },
+                    cell: ({ row }) => <CollectionVariantLink variant={row.original} />,
                 },
             }}
             page={page}

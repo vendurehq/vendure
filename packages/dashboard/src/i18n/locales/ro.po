@@ -6049,6 +6049,10 @@ msgstr "Vizualizare redenumită cu succes"
 msgid "Delete \"{name}\"?"
 msgstr ""
 
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. Pick a Store to edit it."
+msgstr "Fiecare magazin are propria valoare. Alegeți un magazin pentru a o edita."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
 msgstr "Listă cu marcatori"
@@ -7792,7 +7796,10 @@ msgstr ""
 msgid "No results found."
 msgstr "Nu s-au găsit rezultate."
 
+#: src/app/common/page-store-label.tsx
+#: src/app/common/settings-store/settings-store-label.tsx
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -8670,6 +8677,10 @@ msgstr "Editează aspectul"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "Acest link este invalid sau a expirat"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can set it after you save."
+msgstr "Fiecare magazin are propria valoare. O puteți seta după salvare."
 
 #~ msgid "Insert link"
 #~ msgstr "Inserează link"
@@ -11375,6 +11386,7 @@ msgid "Metrics"
 msgstr "Metrici"
 
 #: src/lib/components/layout/nav-user.tsx
+#: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
 msgstr "Limbă"
 

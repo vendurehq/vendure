@@ -87,8 +87,8 @@ export function PickAStorePrompt({ variant = 'inline', message }: Readonly<PickA
                         type="button"
                         variant="link"
                         size="sm"
-                        // eslint-disable-next-line vendure/button-repaint-syntax -- an inline text link: no Button size has the line height
-                        className="h-auto p-0 text-muted-foreground"
+                        // eslint-disable-next-line vendure/button-repaint-syntax -- an inline text link: no Button size has the line height, and its text wraps in a narrow field
+                        className="h-auto p-0 text-muted-foreground in-data-[slot=field]:text-start in-data-[slot=field]:whitespace-normal"
                         data-testid="pick-a-store-prompt"
                     />
                 }
