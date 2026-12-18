@@ -4,7 +4,9 @@ import path from 'node:path';
 
 import {
     AmbiguousVendureProjectError,
+    findCoreProjectCandidates,
     findCoreProjectDirectoryOf,
+    hasCoreDependency,
     resolveCoreProjectDirectory,
 } from '../utilities/monorepo-utils.js';
 
@@ -74,16 +76,19 @@ export function resolveSchemaProjectDirectory(
         }
     }
     // Neither names a project. A directory that is not a project itself, such as the root of a
-    // monorepo, has its one workspace project, or else says which to select.
-    try {
-        const projectDir = resolveCoreProjectDirectory(cwd, undefined, SCHEMA_PROJECT_FLAG);
-        return path.resolve(projectDir) === path.resolve(cwd) ? undefined : projectDir;
-    } catch (e) {
-        if (e instanceof AmbiguousVendureProjectError) {
-            throw e;
-        }
+    // monorepo, has its one project, or else says which to select. The projects are found
+    // without a `workspaces` field too, so the first of several is never picked.
+    if (hasCoreDependency(cwd)) {
         return undefined;
     }
+    const candidates = findCoreProjectCandidates(cwd);
+    if (candidates.length > 1) {
+        throw new AmbiguousVendureProjectError(
+            `Multiple Vendure projects found in "${cwd}": ${candidates.join(', ')}. ` +
+                `Use ${SCHEMA_PROJECT_FLAG} <dir> to select one.`,
+        );
+    }
+    return candidates.length === 1 ? path.resolve(cwd, candidates[0]) : undefined;
 }
 
 /**

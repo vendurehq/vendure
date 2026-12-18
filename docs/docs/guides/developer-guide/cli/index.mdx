@@ -427,6 +427,9 @@ In a monorepo with several Vendure projects, you can run `vendure schema` from t
 project with `--project`, or point `--config` at its config file. The command then uses the project that the config
 file belongs to. Without either option, the command reports the projects it found and asks you to select one.
 
+`--project` is a directory here. In `vendure console`, `--project` names a Console Project, and `--dir` is the directory of
+the Vendure project. `vendure schema` already uses `--dir` for the output directory.
+
 The schema is written to the directory that you run the command from, unless you set `--dir`.
 
 ```bash

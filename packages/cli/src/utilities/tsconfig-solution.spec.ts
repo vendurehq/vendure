@@ -1,6 +1,7 @@
 import fs from 'fs-extra';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { ts } from 'ts-morph';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getTsMorphProject } from './ast-utils.js';
@@ -75,6 +76,24 @@ describe('solution tsconfig', () => {
             expect(resolveSolutionTsConfig(file('tsconfig.json'))).toBe(file('inner.json'));
         });
 
+        it('resolves to the referenced config that includes the given file', () => {
+            fs.outputFileSync(file('src/app.ts'), '');
+            fs.outputFileSync(file('server/main.ts'), '');
+            fs.outputJsonSync(file('tsconfig.app.json'), { include: ['src'] });
+            fs.outputJsonSync(file('tsconfig.server.json'), { include: ['server'] });
+            writeSolution(['./tsconfig.app.json', './tsconfig.server.json']);
+
+            expect(resolveSolutionTsConfig(file('tsconfig.json'), file('server/main.ts'))).toBe(
+                file('tsconfig.server.json'),
+            );
+            expect(resolveSolutionTsConfig(file('tsconfig.json'), file('src/app.ts'))).toBe(
+                file('tsconfig.app.json'),
+            );
+            expect(resolveSolutionTsConfig(file('tsconfig.json'), file('elsewhere.ts'))).toBe(
+                file('tsconfig.app.json'),
+            );
+        });
+
         it('returns any other config as it is, and survives a reference cycle', () => {
             fs.outputJsonSync(file('tsconfig.json'), { compilerOptions: {} });
             expect(resolveSolutionTsConfig(file('tsconfig.json'))).toBe(file('tsconfig.json'));
@@ -111,8 +130,8 @@ describe('solution tsconfig', () => {
             // The directory of the project, which a solution tsconfig with no files used to lack.
             expect(project.getDirectory('.')?.getPath()).toBe(dir);
             expect(tsConfigPath).toBe(file('tsconfig.json'));
-            expect(vendureTsConfig).toBe(file('tsconfig.app.json'));
-            expect(project.getCompilerOptions().target).toBeDefined();
+            expect(vendureTsConfig).toBe(file('tsconfig.json'));
+            expect(project.getCompilerOptions().target).toBe(ts.ScriptTarget.ES2020);
         });
     });
 });

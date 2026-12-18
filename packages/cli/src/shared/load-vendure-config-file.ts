@@ -95,7 +95,7 @@ async function prepareToRequireConfig(configFilePath: string, providedTsConfigPa
     if (nearestTsConfig) {
         // Prefer the nearest tsconfig (package-level config). A solution tsconfig has no compiler
         // options or path mappings of its own: they are in the config it references.
-        tsConfigPath = resolveSolutionTsConfig(nearestTsConfig);
+        tsConfigPath = resolveSolutionTsConfig(nearestTsConfig, configFilePath);
     } else if (providedTsConfigPath) {
         // Fall back to provided path
         tsConfigPath = path.resolve(providedTsConfigPath);

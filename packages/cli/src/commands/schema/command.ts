@@ -39,7 +39,7 @@ export const schemaCommandDef: CliCommandDefinition = {
         {
             long: '--project <dir>',
             description:
-                'The directory of the Vendure project, for a monorepo with several. Defaults to the project of --config, or the project at the current directory',
+                'The directory of the Vendure project, for a monorepo with several. Unlike in `vendure console`, it is not a Console Project. Defaults to the project of --config, or the project at the current directory',
             required: false,
         },
     ],

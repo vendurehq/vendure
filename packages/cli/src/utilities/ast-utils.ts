@@ -7,7 +7,7 @@ import { EntityRef } from '../shared/entity-ref.js';
 import { PackageJson } from '../shared/package-json-ref.js';
 
 import { detectMonorepoStructure, findTsConfigInDir } from './monorepo-utils.js';
-import { getSolutionReferences, resolveSolutionTsConfig } from './tsconfig-solution.js';
+import { getSolutionReferences } from './tsconfig-solution.js';
 
 export function selectTsConfigFile() {
     const tsConfigFiles = fs.readdirSync(process.cwd()).filter(f => /^tsconfig.*\.json$/.test(f));
@@ -54,14 +54,7 @@ export async function getTsMorphProject(options: ProjectOptions = {}, providedTs
 
     const { vendureTsConfig, rootTsConfig, isMonorepo } = detectTsConfigPaths(tsConfigPath, project);
 
-    return {
-        project,
-        tsConfigPath,
-        // For the compiler options, not the solution config that lists no files.
-        vendureTsConfig: resolveSolutionTsConfig(vendureTsConfig),
-        rootTsConfig,
-        isMonorepo,
-    };
+    return { project, tsConfigPath, vendureTsConfig, rootTsConfig, isMonorepo };
 }
 
 /**

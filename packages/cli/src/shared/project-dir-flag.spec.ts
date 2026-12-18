@@ -120,6 +120,13 @@ describe('schema project selection', () => {
             );
         });
 
+        it('does not pick one of several projects of a monorepo that declares no workspaces', () => {
+            addSecondProject();
+            fs.outputJsonSync(path.join(root, 'package.json'), {});
+
+            expect(() => resolveSchemaProjectDirectory(root, {})).toThrow(AmbiguousVendureProjectError);
+        });
+
         it('selects no project where there is none to find', () => {
             const empty = path.join(root, 'empty');
             fs.ensureDirSync(empty);

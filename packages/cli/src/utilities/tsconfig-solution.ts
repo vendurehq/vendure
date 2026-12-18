@@ -37,18 +37,49 @@ export function getSolutionReferences(tsConfigPath: string): string[] | undefine
 
 /**
  * The tsconfig that holds the compiler options and the source of a project. A solution tsconfig
- * has neither, so this is the config it references (the app config, else the first one), which is
- * followed through nested solution configs. Any other tsconfig, and a solution with no existing
- * reference, is returned as it is.
+ * has neither, so this is a config it references, followed through nested solution configs: the
+ * one that includes `sourceFile`, else the app config, else the first one. Any other tsconfig,
+ * and a solution with no existing reference, is returned as it is.
  */
-export function resolveSolutionTsConfig(tsConfigPath: string, seen = new Set<string>()): string {
+export function resolveSolutionTsConfig(
+    tsConfigPath: string,
+    sourceFile?: string,
+    seen = new Set<string>(),
+): string {
     const absolute = path.resolve(tsConfigPath);
     if (seen.has(absolute) || !fs.existsSync(absolute)) {
         return tsConfigPath;
     }
     seen.add(absolute);
     const references = getSolutionReferences(absolute);
-    return references?.length ? resolveSolutionTsConfig(references[0], seen) : tsConfigPath;
+    if (!references?.length) {
+        return tsConfigPath;
+    }
+    const owner = sourceFile ? references.find(reference => includesFile(reference, sourceFile)) : undefined;
+    return resolveSolutionTsConfig(owner ?? references[0], sourceFile, seen);
+}
+
+/** Whether a tsconfig, or a solution tsconfig through its references, includes a source file. */
+function includesFile(tsConfigPath: string, sourceFile: string, seen = new Set<string>()): boolean {
+    if (seen.has(tsConfigPath)) {
+        return false;
+    }
+    seen.add(tsConfigPath);
+    const references = getSolutionReferences(tsConfigPath);
+    if (references) {
+        return references.some(reference => includesFile(reference, sourceFile, seen));
+    }
+    try {
+        const parsed = ts.getParsedCommandLineOfConfigFile(
+            tsConfigPath,
+            {},
+            { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined },
+        );
+        const target = path.resolve(sourceFile);
+        return parsed?.fileNames.some(fileName => path.resolve(fileName) === target) ?? false;
+    } catch {
+        return false;
+    }
 }
 
 function isSolutionConfig(config: unknown): config is { files: []; references: unknown[] } {
