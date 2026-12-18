@@ -1295,6 +1295,61 @@ describe('PageLayout', () => {
         expect(getRenderedActionBarIds(markup)).toEqual(['store-picker', 'save-button']);
     });
 
+    describe('extension items at an item with showOnMobile', () => {
+        const storePicker = (
+            <ActionBarItem key="store" itemId="store-picker" showOnMobile>
+                <button type="button" data-testid="action-bar-store-picker" />
+            </ActionBarItem>
+        );
+        const saveButton = (
+            <ActionBarItem key="save" itemId="save-button">
+                <button type="button" data-testid="action-bar-save-button" />
+            </ActionBarItem>
+        );
+        const renderOnMobile = (children: React.ReactNode) =>
+            getRenderedActionBarIds(renderActionBar(children, { isDesktop: false }));
+
+        it.each([
+            { order: 'before' as const, ids: ['placed', 'store-picker', 'other', 'save-button'] },
+            { order: 'after' as const, ids: ['store-picker', 'placed', 'other', 'save-button'] },
+            { order: 'replace' as const, ids: ['placed', 'other', 'save-button'] },
+        ])('keeps an item placed "$order" beside it on mobile', ({ order, ids }) => {
+            registerActionBarItem('other');
+            registerActionBarItem('placed', { itemId: 'store-picker', order });
+
+            expect(renderOnMobile([storePicker, saveButton])).toEqual(ids);
+        });
+
+        it('keeps an item placed at another extension item beside it on mobile', () => {
+            registerActionBarItem('other');
+            registerActionBarItem('placed', { itemId: 'store-picker', order: 'replace' });
+            registerActionBarItem('second', { itemId: 'placed', order: 'after' });
+
+            expect(renderOnMobile([storePicker, saveButton])).toEqual([
+                'placed',
+                'second',
+                'other',
+                'save-button',
+            ]);
+        });
+
+        it('shows the only item of a page when that is a Store picker', () => {
+            expect(renderOnMobile([storePicker])).toEqual(['store-picker']);
+        });
+
+        it.each([true, false])(
+            'does not demote an item that replaces the only action beside a Store picker (desktop: %s)',
+            isDesktop => {
+                registerActionBarItem('replacement', { itemId: 'save-button', order: 'replace' });
+
+                const markup = renderActionBar([storePicker, saveButton], { isDesktop });
+
+                expect(getRenderedActionBarIds(markup)).toEqual(['store-picker', 'replacement']);
+                expect(markup).not.toContain('[--primary:var(--secondary)]');
+            },
+        );
+    });
+
     // OSS-1238 — the entity info sits in the one ⋯ menu instead of its own header button
     it('shows one ⋯ menu for the entity info, with no separate info button', () => {
         hasPermissionsMock.mockReturnValue(true);

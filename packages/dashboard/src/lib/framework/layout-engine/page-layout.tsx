@@ -229,7 +229,7 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
     return createPortal(
         <div
             ref={containerRef}
-            className="flex shrink-0 items-center ps-0.5 max-sm:w-full max-sm:justify-end sm:max-md:ms-auto sm:max-md:h-11"
+            className="flex shrink-0 items-center ps-0.5 max-md:max-w-full max-sm:w-full max-sm:justify-end sm:max-md:ms-auto sm:max-md:min-h-11 sm:max-md:py-1"
             data-slot="page-actions"
         >
             {children}
@@ -639,11 +639,11 @@ export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>
  *
  * You can add action bar items by including {@link ActionBarItem} components as direct children.
  *
- * **Mobile behavior:** On mobile viewports, only the last inline {@link ActionBarItem} is
- * shown (the primary action), and those with `showOnMobile`. The other inline items and plain
- * children are hidden to prevent overflow. Extension items, the dropdown menu and entity info
- * remain visible on all viewports. Items with `showOnMobile` come first, and get their own row
- * when they don't fit beside the actions.
+ * **Mobile behavior:** On mobile viewports, the bar shows the {@link ActionBarItem}s with
+ * `showOnMobile`, and the last one without it (the primary action). The other inline items and
+ * plain children are hidden to prevent overflow. Extension items, the dropdown menu and entity
+ * info remain visible on all viewports. Items with `showOnMobile` come first, with the extension
+ * items placed at them, and get their own row when they don't fit beside the actions.
  *
  * @example
  * ```tsx
@@ -711,18 +711,20 @@ export function PageActionBar({
     // On mobile, show only the primary inline action (e.g. Update/Save/Create) and the extension
     // items beside the menu, to prevent overflow. The inline items which a page keeps on mobile,
     // such as its Store picker, are no action: they come before these, in their own group.
-    const mobileItems = isMobile ? mergedItems.filter(isShownOnMobile) : [];
-    const primaryItem = mergedItems.filter(item => item.type === 'inline' && !isShownOnMobile(item)).pop();
+    const pageActions = mergedItems.filter(item => item.type === 'inline' && !item.showOnMobile);
+    const primaryItem = pageActions.at(-1);
+    const mobileItems = isMobile ? mergedItems.filter(item => item.showOnMobile) : [];
     const visibleMergedItems = isMobile
-        ? mergedItems.filter(item => item.type === 'extension' || item === primaryItem)
+        ? mergedItems.filter(
+              item => !item.showOnMobile && (item.type === 'extension' || item === primaryItem),
+          )
         : mergedItems;
 
     // When the page provides its own actions, the primary slot is taken (e.g. Update/Save),
     // so extension buttons are demoted and may not render as primary. Checks mergedItems
     // rather than the raw children so that an extension which *replaces* the page action
-    // is allowed to take over its primary styling.
-    const hasPageProvidedActions =
-        mergedItems.some(mergedItem => mergedItem.type === 'inline') || plainChildren.length > 0;
+    // is allowed to take over its primary styling. A Store picker or label is no action.
+    const hasPageProvidedActions = pageActions.length > 0 || plainChildren.length > 0;
 
     const renderMergedItem = (mergedItem: MergedActionBarItem, index: number) => {
         if (mergedItem.type === 'inline') {
@@ -745,14 +747,14 @@ export function PageActionBar({
     };
 
     return (
-        <div className={cn('flex justify-end gap-2', isMobile && 'flex-wrap max-sm:flex-1')}>
+        <div className={cn('flex justify-end gap-2', isMobile && 'min-w-0 flex-wrap max-sm:flex-1')}>
             {mobileItems.length > 0 && (
-                <div className="me-auto flex min-w-0 items-center gap-2 empty:hidden">
+                <div className="me-auto flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
                     {mobileItems.map((mergedItem, index) => renderMergedItem(mergedItem, index))}
                 </div>
             )}
             {hasRightContent && (
-                <div className="flex justify-end gap-2 empty:hidden">
+                <div className={cn('flex justify-end gap-2 empty:hidden', isMobile && 'flex-wrap')}>
                     {/* Plain children only on desktop */}
                     {!isMobile &&
                         plainChildren.map((child, index) => (
@@ -775,21 +777,19 @@ function isActionBarItem(child: unknown): child is React.ReactElement<ActionBarI
 }
 
 /**
- * Checks if a page keeps an inline item visible on mobile, beside its primary action.
- */
-function isShownOnMobile(item: MergedActionBarItem) {
-    return item.type === 'inline' && !!item.element.props.showOnMobile;
-}
-
-/**
  * Represents a merged action bar item that can be either inline (ActionBarItem child) or from an extension.
  * Used internally for sorting and rendering.
+ *
+ * `showOnMobile` puts it in the first group of the bar on mobile. An extension item takes it from the
+ * item it is placed at, so that it stays beside that item.
  */
-type MergedActionBarItem =
+type MergedActionBarItem = { showOnMobile?: boolean } & (
     | { type: 'inline'; element: React.ReactElement<ActionBarItemProps> }
-    | { type: 'extension'; item: DashboardActionBarItem };
+    | { type: 'extension'; item: DashboardActionBarItem }
+);
 
 type PositionedExtensionActionBarItem = {
+    showOnMobile?: boolean;
     type: 'extension';
     item: DashboardActionBarItem & { position: ActionBarItemPosition };
 };
@@ -812,7 +812,11 @@ function mergeAndSortActionBarItems(
 
     // Treat inline ActionBarItem children and extension items as the same kind of sortable node.
     // This lets position.itemId target either an inline ActionBarItem.itemId or another extension item's id.
-    const inlineItems: MergedActionBarItem[] = inlineElements.map(element => ({ type: 'inline', element }));
+    const inlineItems: MergedActionBarItem[] = inlineElements.map(element => ({
+        type: 'inline',
+        element,
+        showOnMobile: element.props.showOnMobile,
+    }));
     const extensionActionItems: MergedActionBarItem[] = extensionItems.map(item => ({
         type: 'extension',
         item,
@@ -860,24 +864,20 @@ function mergeAndSortActionBarItems(
                   return orderPriority[a.item.position.order] - orderPriority[b.item.position.order];
               })
             : [];
-        const hasReplacement = extensions.some(ext => ext.item.position.order === 'replace');
+        const renderExtensions = (order: ActionBarItemPosition['order']) => {
+            for (const extension of extensions.filter(ext => ext.item.position.order === order)) {
+                renderItem({ ...extension, showOnMobile: item.showOnMobile });
+            }
+        };
 
         // Render positioned items in before / replace / after order around their target.
-        for (const extension of extensions.filter(ext => ext.item.position.order === 'before')) {
-            renderItem(extension);
-        }
-
-        if (hasReplacement) {
-            for (const extension of extensions.filter(ext => ext.item.position.order === 'replace')) {
-                renderItem(extension);
-            }
+        renderExtensions('before');
+        if (extensions.some(ext => ext.item.position.order === 'replace')) {
+            renderExtensions('replace');
         } else {
             result.push(item);
         }
-
-        for (const extension of extensions.filter(ext => ext.item.position.order === 'after')) {
-            renderItem(extension);
-        }
+        renderExtensions('after');
     }
 
     for (const item of rootItems) {
