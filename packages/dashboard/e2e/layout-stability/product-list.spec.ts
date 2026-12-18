@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../constants.js';
+
 import type { AllowRule } from './harness/analyze.js';
 import { EVERY_ROW, LIST_PAGE_ANCHORS, TABLE, waitForList } from './harness/anchors.js';
 import { test, VIEWPORTS } from './harness/fixtures.js';
@@ -80,6 +82,21 @@ for (const viewport of VIEWPORTS) {
                 });
             });
         }
+
+        // The Store picker of the page names the Store from the first frame
+        test('cold reload, in the Store of the link', async ({ layout }) => {
+            const path = `/products?store=${DEFAULT_STORE_ID}`;
+            await forEachOrder(layout, {
+                name: 'cold reload (Store of the link)',
+                prepare: async ctx => {
+                    if (ctx.page.url().endsWith(path)) return;
+                    await ctx.page.goto(path);
+                    await waitForList(ctx.page);
+                    await settle(ctx);
+                },
+                trigger: ({ page }) => page.reload({ waitUntil: 'commit' }),
+            });
+        });
 
         test('navigation from another page', async ({ layout }) => {
             await forEachOrder(layout, {
