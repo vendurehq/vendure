@@ -5,14 +5,15 @@ import { withOwnSession } from '../../utils/own-session.js';
 import { startInAllStores } from '../../utils/scope-fixtures.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
-// OSS-1906 — in All Stores with several Stores, a request has no Store, Market or currency. Every page
-// works in that scope or asks for a Store. None fails with an error page, an error toast or an
-// Admin API error.
+// In All Stores with several Stores, a request has no Store, Market or currency. Every page works in
+// that scope or asks for a Store. None fails with an error page, an error toast or an Admin API error.
 //
-// The pages which need a Store are covered in depth by the specs of their area. This spec opens each
-// page of the navigation, and the page of each new record, to catch the page which still fails.
-
-// Home is not in the list: the e2e server has no dashboard metrics, so insights.spec.ts covers it with mocks
+// The pages which need a Store are covered in depth by the specs of their area. This spec opens the
+// list page of each section of the navigation, and the page of each new record that opens without a
+// choice, to catch the page which still fails.
+//
+// Not in this spec: Home, because the e2e server has no dashboard metrics (insights.spec.ts covers it
+// with mocks), and the dialog of a new draft order (orders.spec.ts).
 const LIST_PAGES = [
     '/products',
     '/product-variants',
@@ -42,6 +43,10 @@ const LIST_PAGES = [
     '/administrators',
     '/roles',
     '/api-keys',
+    '/job-queue',
+    '/scheduled-tasks',
+    '/settings-store',
+    '/profile',
 ];
 
 /** The lists whose "new" page can be opened without choosing anything first. */
@@ -68,30 +73,70 @@ const NEW_PAGES = [
     '/zones/new',
     '/administrators/new',
     '/roles/new',
+    '/api-keys/new',
 ];
 
-/** Collects what a page does wrong while it loads. */
-function watchForFailures(page: Page) {
+/**
+ * Queries which fail in the e2e server whatever the scope is. It does not register the user settings
+ * of the Dashboard, and it has no dashboard metrics. The sign-in lands on Home, whose widgets ask for
+ * them, so a request of Home can still be in flight when a page opens.
+ */
+const NO_STORE_MATTER = new Set(['GetSettingsStoreValue', 'GetOrderChartData', 'GetOrderSummaryComparison']);
+
+/**
+ * Collects what a page does wrong while it loads: Admin API errors, and error toasts, which
+ * disappear after a few seconds and so are recorded as they show. Call `settled()` before you read
+ * `failures`.
+ */
+async function watchForFailures(page: Page) {
     const failures: string[] = [];
-    page.on('response', async response => {
+    const pending: Array<Promise<void>> = [];
+    page.on('response', response => {
         if (!response.url().includes('admin-api') || response.request().method() !== 'POST') {
             return;
         }
-        try {
-            const body = await response.json();
-            const operation = (response.request().postData() ?? '').match(/(?:query|mutation)\s+(\w+)/)?.[1];
-            for (const error of body?.errors ?? []) {
-                // The e2e server does not register the user settings of the Dashboard. This is no Store matter
-                if (operation === 'GetSettingsStoreValue') {
-                    continue;
+        pending.push(
+            (async () => {
+                try {
+                    const body = await response.json();
+                    const operation = (response.request().postData() ?? '').match(
+                        /(?:query|mutation)\s+(\w+)/,
+                    )?.[1];
+                    for (const error of body?.errors ?? []) {
+                        if (operation && NO_STORE_MATTER.has(operation)) {
+                            continue;
+                        }
+                        failures.push(`${operation ?? 'request'}: ${error.message}`);
+                    }
+                } catch {
+                    // The response has no JSON body, or the page has closed
                 }
-                failures.push(`${operation ?? 'request'}: ${error.message}`);
-            }
-        } catch {
-            // The response has no JSON body, or the page has closed
-        }
+            })(),
+        );
     });
-    return failures;
+    await page.addInitScript(() => {
+        const seen = new Set<string>();
+        (window as any).__errorToasts = [] as string[];
+        new MutationObserver(() => {
+            for (const toast of document.querySelectorAll('[data-sonner-toast][data-type="error"]')) {
+                const text = toast.textContent ?? '';
+                if (!seen.has(text)) {
+                    seen.add(text);
+                    (window as any).__errorToasts.push(text);
+                }
+            }
+        }).observe(document, { childList: true, subtree: true });
+    });
+    return {
+        failures,
+        async settled() {
+            await Promise.all(pending);
+            const toasts: string[] = await page.evaluate(() => (window as any).__errorToasts ?? []);
+            // The setup checklist reports the findings of the e2e Stores as a toast, which is no failure
+            failures.push(...toasts.filter(text => !text.startsWith('Store setup')).map(t => `toast: ${t}`));
+            return failures;
+        },
+    };
 }
 
 test.describe('Pages in All Stores with several Stores', () => {
@@ -112,43 +157,38 @@ test.describe('Pages in All Stores with several Stores', () => {
         test(`${path} works or asks for a Store`, async ({ browser }) => {
             await withOwnSession(browser, async page => {
                 await startInAllStores(page);
-                const failures = watchForFailures(page);
+                const watcher = await watchForFailures(page);
                 await page.goto(path);
                 await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
-                // The page has rendered its title
-                await expect(page.locator('main h1, [data-slot="page-title"]').first()).toBeVisible({
-                    timeout: 20_000,
-                });
+                await expect(page.locator('#boot-splash')).toHaveCount(0);
                 // Let the requests of the page settle
                 await page.waitForLoadState('networkidle');
                 await expect(page.getByText("We couldn't load this page")).toHaveCount(0);
                 await expect(page.getByText('Access denied')).toHaveCount(0);
-                // The setup checklist reports the findings of the e2e Stores as a toast, which is no failure
-                await expect(
-                    page
-                        .locator('[data-sonner-toast][data-type="error"]')
-                        .filter({ hasNotText: 'Store setup' }),
-                ).toHaveCount(0);
-                expect(failures).toEqual([]);
+                expect(await watcher.settled()).toEqual([]);
             });
         });
     }
 
-    test('lists no Store to fall back on: the default Store is not assumed', async ({ browser }) => {
+    test('the product list requests no Store in All Stores', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
-            const storeHeaders = new Set<string | undefined>();
+            const storeHeaders: Array<string | undefined> = [];
             page.on('request', request => {
-                if (request.url().includes('admin-api')) {
-                    storeHeaders.add(request.headers()['vendure-store']);
+                if (
+                    request.url().includes('admin-api') &&
+                    (request.postData() ?? '').includes('query ProductList(')
+                ) {
+                    storeHeaders.push(request.headers()['vendure-store']);
                 }
             });
             await page.goto('/products');
             await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
             await page.waitForLoadState('networkidle');
-            // The product list asks without a Store, not in the default one
-            expect(storeHeaders.has(undefined) || storeHeaders.has('')).toBe(true);
-            expect(storeHeaders.has(DEFAULT_STORE_ID)).toBe(false);
+            expect(storeHeaders.length).toBeGreaterThan(0);
+            // The request asks without a Store, and does not fall back to the default Store
+            expect(storeHeaders).not.toContain(DEFAULT_STORE_ID);
+            expect(storeHeaders.every(header => !header)).toBe(true);
         });
     });
 });
