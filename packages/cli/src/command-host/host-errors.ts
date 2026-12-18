@@ -29,8 +29,7 @@ export const hostErrors = {
         exit: 1,
         message: ({ message }) => message,
     }),
-    // Without it, a command that waits on a promise that never settles ends with exit code 0, as if
-    // it had succeeded, because Node.js exits when nothing is left to do.
+    // A command still running when the process has nothing left to do. See executeWithCancellation.
     unfinished: defineError<{ command: string }>({
         code: 'cli.unfinished',
         exit: 1,

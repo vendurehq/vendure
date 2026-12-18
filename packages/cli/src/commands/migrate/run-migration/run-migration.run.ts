@@ -28,10 +28,14 @@ export async function run(input: { config?: string }, ctx: CommandContext) {
     } catch (e) {
         return fail(runFailed, { message: e instanceof Error ? e.message : String(e) });
     }
-    // Pending migrations would be invisible, so "nothing ran" must not read as "up to date".
+    // Pending migrations would be invisible, so "nothing ran" must not read as "up to date". The
+    // message keeps the other diagnostics, such as schema drift, found in the same run.
     const unmatched = diagnostics.find(d => d.code === 'no-migrations-matched');
     if (unmatched) {
-        return fail(noMigrationsMatched, { detail: unmatched.lines.join('\n') });
+        const others = diagnostics.filter(d => d !== unmatched);
+        return fail(noMigrationsMatched, {
+            detail: [unmatched, ...others].map(d => d.lines.join('\n')).join('\n\n'),
+        });
     }
     return {
         migrationsRan,

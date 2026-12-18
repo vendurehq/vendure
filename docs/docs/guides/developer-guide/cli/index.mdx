@@ -359,12 +359,13 @@ Each of them exits with a non-zero code and an error code when it cannot do its 
 | Error code                      | Cause                                                                                                     |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `migrate.config-unreadable`     | The Vendure config could not be found or loaded. The message gives the cause.                             |
+| `config.resolver-failed`        | A config resolver of the project or of an enabled package failed.                                         |
+| `migrate.generate-failed`       | `migrate generate` only: generating the migration failed.                                                 |
+| `migrate.run-failed`            | `migrate run` only: running a migration failed, or the database could not be reached.                     |
 | `migrate.no-migrations-matched` | `migrate run` only: the `migrations` patterns match no file, but the database has applied migrations. This happens when the patterns point at compiled output that has not been built. |
+| `migrate.database-unreadable`   | `migrate revert` only: the last applied migration could not be read from the database.                    |
+| `migrate.revert-failed`         | `migrate revert` only: reverting the migration failed, for example because its file is missing.           |
 | `cli.unfinished`                | The command stopped while it was still waiting, for example on a plugin of the config whose setup never finishes. |
-
-The commands load `@vendure/core` and TypeORM from your project, and compile the config with the CLI's own
-TypeScript, so they work when the CLI runs with `npx` from outside the project, whatever TypeScript version
-the project uses.
 
 #### Migrate Command Options
 
