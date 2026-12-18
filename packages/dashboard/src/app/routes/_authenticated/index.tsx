@@ -51,6 +51,7 @@ import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z } from '@/vdb/lib/zod.js';
@@ -458,10 +459,11 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
     const hasPickerOptions = hiddenWidgets.length > 0 || multiInstanceWidgets.length > 0;
 
     const isMobile = useIsMobile();
-    const { scope, coverage, setScope, stores } = useScope();
+    const { scope, coverage, setScope } = useScope();
+    const storeCount = useStoreCount();
     // An array, not a fragment, so PageActionBar sees each ActionBarItem.
     const filterControls = [
-        ...(canPickHomeStore({ coverage, storeCount: stores.totalItems })
+        ...(canPickHomeStore({ coverage, storeCount })
             ? [
                   <ActionBarItem key="store-picker" itemId="store-picker">
                       <StorePicker

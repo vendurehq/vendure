@@ -7,6 +7,7 @@ import { expect, test } from './harness/fixtures.js';
 import type { ResponseRewrite } from './harness/network.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
+import { WITH_TWO_STORES } from './harness/variants.js';
 
 /**
  * A detail page loads into a skeleton of its own layout: the columns of its
@@ -75,13 +76,6 @@ const WITHOUT_ADDRESSES: ResponseRewrite = data => ({
     customer: { ...data.customer, addresses: [] },
 });
 
-/** A second Store, so a Store-scoped custom field names the Store whose value it holds. */
-const WITH_TWO_STORES: ResponseRewrite = data => {
-    const [store] = data.stores.items;
-    const items = [store, { ...store, id: 'T_second', code: 'second-store' }];
-    return { ...data, stores: { items, totalItems: items.length } };
-};
-
 /**
  * The detail pages to check, each opened from the first row of its list or at
  * its own path, with the moves that belong to other components. The Collection
@@ -108,7 +102,8 @@ const PAGES: Array<{
     },
     // OSS-1710 — the assets are in the main card, and its skeleton keeps their place.
     { name: 'Product Variant', list: '/product-variants' },
-    // The Store picker in the top bar names the Store of the link
+    // The Store picker in the top bar names the Store of the link. With two Stores, a Store-scoped
+    // custom field names the Store whose value it holds.
     {
         name: 'Product Variant in a Store',
         list: '/product-variants',

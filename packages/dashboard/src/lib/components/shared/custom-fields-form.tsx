@@ -13,13 +13,13 @@ import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { isWithoutStore } from '@/vdb/utils/scope.js';
 import { hasTranslatedCustomField } from '@/vdb/utils/translated-custom-fields.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useRememberedListTotal } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { ResultOf } from 'gql.tada';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -479,14 +479,8 @@ function CustomFieldFormItem({
     children,
 }: Readonly<CustomFieldFormItemProps>) {
     const fieldId = `field-${fieldPath}`;
-    const { store, stores, isLoading } = useScope();
-    // The Stores load after the form. The number of Stores of the last visit keeps the hint's line
-    // until then, so the cards below do not move.
-    const rememberedStoreCount = useRememberedListTotal(
-        'scope-stores',
-        stores.isLoading ? null : stores.totalItems,
-    );
-    const storeCount = stores.isLoading ? (rememberedStoreCount ?? 0) : stores.totalItems;
+    const { store, isLoading } = useScope();
+    const storeCount = useStoreCount();
     // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
     // the value of the active Store. Only worth saying when there is more than one Store.
     const showStoreScopedHint =
