@@ -42,12 +42,16 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: { kind: 'STORE', storeId: '1' },
         store: { id: '1', code: 'default-store' },
+        stores: { items: [] },
         market: { currencyCode: 'USD' },
         isGlobal: false,
     }),
 }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => ({ settings: { displayLanguage: 'en', contentLanguage: 'en' } }),
+}));
+vi.mock('@/vdb/hooks/use-content-languages.js', () => ({
+    useContentLanguages: () => ({ contentLanguage: 'en', languages: [] }),
 }));
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });

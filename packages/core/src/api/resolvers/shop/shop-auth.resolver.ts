@@ -348,7 +348,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         }
         const verify = await this.authService.verifyUserPassword(ctx, ctx.activeUserId, args.password);
         if (isGraphQlErrorResult(verify)) {
-            return verify as InvalidCredentialsError;
+            return verify;
         }
         const result = await this.customerService.requestUpdateEmailAddress(
             ctx,

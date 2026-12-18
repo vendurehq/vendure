@@ -22,7 +22,10 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 
-import { RoleOwnerPicker } from '../_roles/components/role-owner-picker.js';
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwnerScope } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import { DuplicatePriceListInCurrency } from './components/duplicate-price-list-in-currency.js';
 import { PriceListEntriesTable } from './components/price-list-entries-table.js';
@@ -31,10 +34,15 @@ import { useDuplicatePriceList } from './hooks/use-duplicate-price-list.js';
 import { PRICE_LIST_DETAIL_PAGE_ID, usePriceListDetail } from './hooks/use-price-list-detail.js';
 import { priceListDetailDocument } from './price-lists.graphql.js';
 
+/** A price list is shared, or owned by a Store or a Seller. */
+const OWNER_KINDS = ['GLOBAL', 'STORE', 'SELLER'] as const;
+
 export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/$id')({
     component: PriceListDetailPage,
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId: PRICE_LIST_DETAIL_PAGE_ID,
+        localScope: getLocationStoreScope,
         queryDocument: priceListDetailDocument,
         breadcrumb: (isNew, entity) => [
             { path: '/price-lists', label: <Trans>Price lists</Trans> },
@@ -50,10 +58,18 @@ export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/
  * redesign replaces this file and the components in `./components`, never a hook or a document.
  */
 function PriceListDetailPage() {
+    return (
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <PriceListDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const { t } = useLingui();
-    const detail = usePriceListDetail(params.id);
-    const { form, submitHandler, entity, isPending, isNew, owner, newOwner, markets, currencies } = detail;
+    const detail = usePriceListDetail(params.id, newOwner);
+    const { form, submitHandler, entity, isPending, isNew, owner, markets, currencies } = detail;
     const { rules, canEdit } = detail;
     const duplicate = useDuplicatePriceList(entity ?? undefined);
 
@@ -70,11 +86,11 @@ function PriceListDetailPage() {
                     <Button
                         type="submit"
                         disabled={
+                            !newOwner.isComplete ||
                             !canEdit ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
-                            isPending ||
-                            (isNew && !newOwner.isComplete)
+                            isPending
                         }
                     >
                         {isNew ? <Trans>Create</Trans> : <Trans>Update</Trans>}
@@ -97,14 +113,8 @@ function PriceListDetailPage() {
                     />
                 </PageBlock>
                 <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
-                    {isNew && newOwner.canPickOwner && (
-                        <RoleOwnerPicker
-                            owner={newOwner.owner}
-                            onKindChange={newOwner.setOwnerKind}
-                            onChange={newOwner.setOwner}
-                        />
-                    )}
-                    {owner && (
+                    {newOwner.canPickOwner && <NewEntityOwnerPicker newOwner={newOwner} />}
+                    {owner && !newOwner.canPickOwner && (
                         <p className="text-sm text-muted-foreground mt-2" data-testid="price-list-owner">
                             <OwnerLabel owner={owner} globalLabel={t`Shared`} />
                         </p>

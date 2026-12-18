@@ -1,15 +1,17 @@
-import { setupI18n } from '@lingui/core';
+import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import React from 'react';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { TranslatableFormFieldWrapper } from '../../components/shared/translatable-form-field.js';
 import { ServerConfigContext, type ServerConfig } from '../../providers/server-config.js';
 import { UserSettingsContext, type UserSettingsContextType } from '../../providers/user-settings.js';
 import type { ActionBarItemPosition } from '../extension-api/types/layout.js';
+import { DetailPageSkeletonBlocks } from '../page/detail-page-skeleton.js';
 import { globalRegistry } from '../registry/global-registry.js';
 
 import { ActionBarItem } from './action-bar-item-wrapper.js';
@@ -49,6 +51,44 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => ({
         permissionsLoaded: permissionsMock.loaded,
     }),
 }));
+
+// The page's content language, which `setContentLanguage` changes for every component that reads it
+const contentLanguagesMock = vi.hoisted(() => {
+    const listeners = new Set<() => void>();
+    const mock = {
+        languages: [
+            { code: 'de', label: 'German' },
+            { code: 'en', label: 'English' },
+        ],
+        contentLanguage: 'en',
+        setContentLanguage: (language: string) => {
+            mock.contentLanguage = language;
+            listeners.forEach(listener => listener());
+        },
+        subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+    };
+    return mock;
+});
+
+vi.mock('@/vdb/hooks/use-content-languages.js', async () => {
+    const { useSyncExternalStore } = await import('react');
+    return {
+        useContentLanguages: () => {
+            const contentLanguage = useSyncExternalStore(
+                contentLanguagesMock.subscribe,
+                () => contentLanguagesMock.contentLanguage,
+            );
+            return { ...contentLanguagesMock, contentLanguage };
+        },
+    };
+});
+
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({}) }));
 
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({
     useLocalFormat: () => ({
@@ -1668,5 +1708,230 @@ describe('Page actions in the header bar', () => {
         await act(async () => root.unmount());
         slot.remove();
         host.remove();
+    });
+});
+
+describe('The language select of a block with translated fields', () => {
+    let host: HTMLElement;
+    let root: ReturnType<typeof createRoot>;
+
+    beforeEach(() => {
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        globalRegistry.get('dashboardPageBlockRegistry').clear();
+        // The fallback text of a translated field uses the instance which the app activates
+        globalI18n.loadAndActivate({ locale: 'en', messages: {} });
+        contentLanguagesMock.contentLanguage = 'de';
+        contentLanguagesMock.languages = [
+            { code: 'de', label: 'German' },
+            { code: 'en', label: 'English' },
+        ];
+        host = document.createElement('div');
+        document.body.append(host);
+        root = createRoot(host);
+    });
+
+    afterEach(async () => {
+        await act(async () => root.unmount());
+        host.remove();
+        globalRegistry.get('dashboardPageBlockRegistry').clear();
+    });
+
+    function TranslatedForm({ children }: { children: React.ReactNode }) {
+        const form = useForm({
+            defaultValues: {
+                translations: [
+                    { languageCode: 'en', name: 'Hat' },
+                    { languageCode: 'de', name: 'Hut' },
+                ],
+            },
+        });
+        return <FormProvider {...form}>{children}</FormProvider>;
+    }
+
+    function NameField() {
+        return (
+            <TranslatableFormFieldWrapper
+                name="name"
+                label="Name"
+                render={({ field }) => <input data-testid="name-input" {...field} />}
+            />
+        );
+    }
+
+    const render = (page: React.ReactNode) =>
+        act(async () => {
+            const contextValue = {
+                settings: { devMode: false, displayUiExtensionPoints: false },
+            } as unknown as UserSettingsContextType;
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <UserSettingsContext.Provider value={contextValue}>
+                        <PageContext.Provider value={{ pageId: 'product-detail' }}>
+                            <TranslatedForm>{page}</TranslatedForm>
+                        </PageContext.Provider>
+                    </UserSettingsContext.Provider>
+                </I18nProvider>,
+            );
+        });
+
+    it("shows the select on an extension's own block which holds a translated field, and edits the page's language", async () => {
+        await render(
+            <PageLayout>
+                <PageBlock column="main" blockId="my-extension-block">
+                    <div data-page-block-id="my-extension-block">
+                        <NameField />
+                    </div>
+                </PageBlock>
+                <PageBlock column="main" blockId="plain">
+                    <div data-page-block-id="plain">
+                        <input name="plain" />
+                    </div>
+                </PageBlock>
+            </PageLayout>,
+        );
+        expect(host.querySelectorAll('[data-testid="page-language-select"]')).toHaveLength(1);
+        expect(host.querySelector<HTMLInputElement>('[data-testid="name-input"]')?.value).toBe('Hut');
+    });
+
+    it('shows the select on a registered extension block which holds a translated field', async () => {
+        registerDashboardPageBlock({
+            id: 'translated-extension',
+            title: 'Translated extension',
+            location: {
+                pageId: 'product-detail',
+                column: 'main',
+                position: { blockId: 'main-form', order: 'after' },
+            },
+            component: () => <NameField />,
+        });
+        await render(
+            <PageLayout>
+                <PageBlock column="main" blockId="main-form">
+                    <input name="main" />
+                </PageBlock>
+            </PageLayout>,
+        );
+        expect(host.querySelectorAll('[data-testid="page-language-select"]')).toHaveLength(1);
+        expect(host.textContent).toContain('Translated extension');
+    });
+
+    it('shows one select on every block with translated fields, all with the same language', async () => {
+        await render(
+            <PageLayout>
+                <PageBlock column="main" blockId="first">
+                    <NameField />
+                </PageBlock>
+                <PageBlock column="side" blockId="second">
+                    <NameField />
+                </PageBlock>
+            </PageLayout>,
+        );
+        expect(host.querySelectorAll('[data-testid="page-language-select"]')).toHaveLength(2);
+        expect(selectedLanguages()).toEqual(['German', 'German']);
+    });
+
+    it("switches the fields of every block when one block's select picks another language", async () => {
+        // The test DOM has no CSS.escape, which the open Select uses
+        vi.stubGlobal('CSS', { escape: (value: string) => value });
+        await render(
+            <PageLayout>
+                <PageBlock column="main" blockId="first">
+                    <NameField />
+                </PageBlock>
+                <PageBlock column="side" blockId="second">
+                    <NameField />
+                </PageBlock>
+            </PageLayout>,
+        );
+        expect(nameValues()).toEqual(['Hut', 'Hut']);
+
+        const secondSelect = host.querySelectorAll<HTMLElement>('[data-testid="page-language-select"]')[1];
+        await act(async () => secondSelect.click());
+        const english = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+            option => option.textContent === 'English',
+        );
+        expect(english).toBeDefined();
+        // A Select takes an option only after the pointer went down on it
+        await act(async () => {
+            english!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            english!.click();
+        });
+
+        expect(selectedLanguages()).toEqual(['English', 'English']);
+        expect(nameValues()).toEqual(['Hat', 'Hat']);
+        vi.unstubAllGlobals();
+    });
+
+    /** The language each block's select shows, from its SelectValue. */
+    const selectedLanguages = () =>
+        [...host.querySelectorAll('[data-testid="page-language-select"]')].map(
+            select => select.querySelector('[data-slot="select-value"]')?.textContent,
+        );
+
+    const nameValues = () =>
+        [...host.querySelectorAll<HTMLInputElement>('[data-testid="name-input"]')].map(input => input.value);
+
+    it('keeps the place of the select in the skeleton of a page with translated fields', async () => {
+        const skeletonHeaders = async (translated: boolean) => {
+            await render(
+                <DetailPageSkeletonBlocks
+                    layout={{ blocks: [{ column: 'main', blockId: 'main-form', translated }] }}
+                />,
+            );
+            expect(host.querySelector('[data-testid="page-language-select"]')).toBeNull();
+            return host.querySelectorAll('[data-slot="card-header"] [data-slot="skeleton"]').length;
+        };
+        expect(await skeletonHeaders(true)).toBe(1);
+        expect(await skeletonHeaders(false)).toBe(0);
+
+        contentLanguagesMock.languages = [{ code: 'de', label: 'German' }];
+        expect(await skeletonHeaders(true)).toBe(0);
+    });
+
+    it('keeps the place of the select in the skeleton of custom fields, for a translated field on any tab', async () => {
+        const skeletonHeaders = async (type: string, tab?: string) => {
+            const field = { list: false, nullable: true };
+            const customFields = [
+                { ...field, name: 'note', type: 'string' },
+                { ...field, name: 'title', type, ui: { tab } },
+            ];
+            const serverConfig = {
+                entityCustomFields: [{ entityName: 'Role', customFields }],
+            } as unknown as ServerConfig;
+            await render(
+                <ServerConfigContext.Provider value={serverConfig}>
+                    <DetailPageSkeletonBlocks
+                        layout={{
+                            blocks: [
+                                {
+                                    column: 'main',
+                                    blockId: 'custom-fields',
+                                    content: 'custom-fields',
+                                    entityType: 'Role',
+                                },
+                            ],
+                        }}
+                    />
+                </ServerConfigContext.Provider>,
+            );
+            expect(host.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
+            return host.querySelectorAll('[data-slot="card-header"] [data-slot="skeleton"]').length;
+        };
+        expect(await skeletonHeaders('localeString')).toBe(1);
+        expect(await skeletonHeaders('localeText', 'SEO')).toBe(1);
+        expect(await skeletonHeaders('string')).toBe(0);
+    });
+
+    it('shows no select, and no empty header, when the page has one language', async () => {
+        contentLanguagesMock.languages = [{ code: 'de', label: 'German' }];
+        await render(
+            <PageLayout>
+                <PageBlock column="main" blockId="only">
+                    <NameField />
+                </PageBlock>
+            </PageLayout>,
+        );
+        expect(host.querySelector('[data-testid="page-language-select"]')).toBeNull();
+        expect(host.querySelector('[data-slot="card-header"]')).toBeNull();
     });
 });

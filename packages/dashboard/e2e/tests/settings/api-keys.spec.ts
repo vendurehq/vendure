@@ -34,7 +34,7 @@ test.describe('API keys', () => {
     });
 
     // API keys are granted roles per scope via roleAssignments
-    test('should create an API key with a role on the active scope', async ({ page }) => {
+    test('should create an API key with a role for all Stores', async ({ page }) => {
         await startInAllStores(page);
         const dp = detailPage(page);
         await dp.gotoNew();
@@ -42,8 +42,8 @@ test.describe('API keys', () => {
 
         await dp.fillInput('Name', API_KEY_NAME);
 
-        // The add row is open on a new API key, and a shared role starts on the active scope:
-        // All Stores.
+        // The add row is open on a new API key, and a shared role starts on All Stores for a
+        // global admin, whatever the sidebar's scope.
         // The SuperAdmin role cannot be granted to an API key, so it is not offered.
         const roleCombobox = page.getByRole('combobox', { name: 'Select a role' });
         await roleCombobox.click();

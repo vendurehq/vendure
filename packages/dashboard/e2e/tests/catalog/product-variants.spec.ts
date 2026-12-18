@@ -1,10 +1,16 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -2267,6 +2273,307 @@ test.describe('purchasable status of variants', () => {
             } finally {
                 await close();
             }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2003 — the selected variants of the variant list open in the price editor
+test.describe('Edit prices from the variant list', () => {
+    const variantRows = (page: Page) =>
+        page.locator('table tbody tr').filter({ has: page.locator('a[href*="/product-variants/"]') });
+    const variantId = (row: Locator) =>
+        row
+            .locator('a[href*="/product-variants/"]')
+            .first()
+            .getAttribute('href')
+            .then(href => href?.split('/').pop());
+    const editorSource = (page: Page) => new URL(page.url()).searchParams.get('source');
+    const openVariantList = async (page: Page) => {
+        const list = new BaseListPage(page, {
+            path: '/product-variants',
+            title: 'Product Variants',
+            newButtonLabel: 'New product variant',
+        });
+        await list.goto();
+        await list.expectLoaded();
+        // A stable order, so the next page holds other variants while other tests edit some.
+        await list.clickColumnSort('SKU');
+        await expect(variantRows(page)).toHaveCount(10);
+        return list;
+    };
+    const openEditPrices = async (page: Page, selected: number) => {
+        const bulk = page.getByRole('toolbar', { name: 'Bulk actions' });
+        await expect(bulk.getByText(`${selected} selected`)).toBeVisible();
+        await bulk.getByRole('button', { name: 'Actions', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+        await expect(page.getByTestId('price-editor')).toBeVisible();
+    };
+
+    test('opens the price editor on the selected variants', async ({ page }) => {
+        await openVariantList(page);
+        const ids = [await variantId(variantRows(page).nth(0)), await variantId(variantRows(page).nth(2))];
+        await variantRows(page).nth(0).getByRole('checkbox').click();
+        await variantRows(page).nth(2).getByRole('checkbox').click();
+        await openEditPrices(page, 2);
+
+        expect(editorSource(page)?.replace('variants:', '').split(',').sort()).toEqual(ids.sort());
+        await expect(page.getByRole('rowheader')).toHaveCount(2);
+    });
+
+    test('keeps the variants selected on other pages', async ({ page }) => {
+        const list = await openVariantList(page);
+        const first = await variantId(variantRows(page).first());
+        await variantRows(page).first().getByRole('checkbox').click();
+        await list.clickNextPage();
+        await expect.poll(() => variantId(variantRows(page).first())).not.toBe(first);
+        const second = await variantId(variantRows(page).first());
+        await variantRows(page).first().getByRole('checkbox').click();
+        await openEditPrices(page, 2);
+
+        expect(editorSource(page)?.replace('variants:', '').split(',').sort()).toEqual(
+            [first, second].sort(),
+        );
+        await expect(page.getByRole('rowheader')).toHaveCount(2);
+    });
+
+    test('is not offered to a role that cannot change prices', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-no-price-edit-${Date.now()}`,
+                ['ReadCatalog', 'UpdateProduct', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/product-variants');
+                await variantRows(page).first().getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await expect(page.getByRole('menuitem', { name: 'Edit facet values' })).toBeVisible();
+                await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2005 — prices and stock show for the Store which the list or the table picks
+test.describe('the Store whose prices the variants show', () => {
+    async function pickStore(page: Page, picker: Locator, storeCode: string) {
+        await picker.click();
+        await page.getByPlaceholder('Search stores...').fill(storeCode);
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+    }
+
+    async function pickAllStores(page: Page, picker: Locator) {
+        await picker.click();
+        // A search for Stores leaves "All Stores" out, so it is picked from the first page
+        await page.getByRole('option', { name: 'All Stores', exact: true }).click();
+    }
+
+    test('shows the prices of the Store picked on the variant list', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-variants-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const variantName = `Sold In Vase ${suffix}`;
+            await fixtures.createProduct(variantName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await page.goto(`/product-variants?store=${storeId}`);
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await lp.expectLoaded();
+                await lp.search(variantName);
+                const row = lp.getRows().filter({ hasText: variantName });
+                await expect(row).toHaveCount(1, { timeout: 15_000 });
+                await expect(row.getByTestId('pick-a-store-prompt')).toHaveCount(0);
+                await expect(row).toContainText('$');
+                await expect(page.getByTestId('store-picker')).toContainText('Sold in');
+                await expect(page.getByTestId('store-picker')).toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-8-variants-sold-in-store');
+
+                // All Stores has no prices: the cells ask for a Store, which the list then shows
+                await pickAllStores(page, page.getByTestId('store-picker'));
+                await expect(page).toHaveURL(/[?&]store=all\b/);
+                await expect(row.getByTestId('pick-a-store-prompt').first()).toBeVisible({ timeout: 15_000 });
+                await pickStore(page, page.getByTestId('store-picker'), storeCode);
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(row.getByTestId('pick-a-store-prompt')).toHaveCount(0, { timeout: 15_000 });
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test("picks the Store of the variants table on the product page, not the Dashboard's", async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-table-${suffix}`;
+            await fixtures.createStore(storeCode);
+            const productName = `Sold In Bowl ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.goto(`/products/${productId}`);
+                // The variants table is the one table of the page, and has the one Store picker
+                const row = page.locator('tbody tr').filter({ hasText: productName });
+                await expect(row.getByTestId('pick-a-store-prompt').first()).toBeVisible({ timeout: 15_000 });
+
+                await pickStore(page, page.getByTestId('store-picker'), storeCode);
+                await expect(row.getByTestId('pick-a-store-prompt')).toHaveCount(0, { timeout: 15_000 });
+                await expect(row).toContainText('$');
+                await expect(page).not.toHaveURL(/[?&]store=/);
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await row.evaluate(element => element.scrollIntoView({ block: 'center' }));
+                await saveScreenshot(page, 'oss-2005-8-product-variants-table-store');
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a variant of the Store picked opens in that Store, and the page saves its stock there
+    test('opens a variant of the Store picked in that Store and saves its stock there', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `variant-open-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Variant Open Mug ${suffix}`;
+            const { variantId } = await fixtures.createProduct(productName, {
+                salesChannelToken: storeCode,
+                stockOnHand: 5,
+            });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/product-variants?store=${storeId}`,
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().locator(`a[href*="/product-variants/${variantId}"]`).click();
+
+                await expect(page).toHaveURL(
+                    new RegExp(`/product-variants/${variantId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                const onHand = page.getByRole('spinbutton', { name: /^On hand at / });
+                await expect(onHand).toHaveValue('5', { timeout: 15_000 });
+                await onHand.fill('42');
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('UpdateProductVariant'),
+                    ),
+                    page.getByRole('button', { name: 'Update' }).click(),
+                ]);
+                // The page saves in the Store of its link: the Dashboard's Store has no such variant
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await saveScreenshot(page, 'oss-2005-8-variant-page-in-store');
+            });
+
+            const { productVariant } = await fixtures.gql(
+                `query ($id: ID!) { productVariant(id: $id) { stockLevels { stockOnHand } } }`,
+                { id: variantId },
+                storeCode,
+            );
+            expect(productVariant.stockLevels[0].stockOnHand).toBe(42);
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — the Store picker of the variant page sets the Store of its prices, stock and Stores block
+    test('runs the variant page in the Store picked, while the Dashboard stays on All Stores', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `variant-page-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const productName = `Variant Page Jug ${suffix}`;
+            const { productId, variantId } = await fixtures.createProduct(productName, {
+                salesChannelToken: storeCode,
+            });
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.goto(`/product-variants/${variantId}`);
+                const stores = page.getByTestId('variant-stores-block');
+                // All Stores lists every Store, and has no Store to inherit the stock settings from
+                await expect(stores.getByTestId('store-listing-row-default-store')).toBeVisible({
+                    timeout: 15_000,
+                });
+                const trackInventory = page.locator('#field-trackInventory');
+                await expect(trackInventory).toContainText('Inherit from Store');
+                await expect(trackInventory).not.toContainText('Inherit from Store (');
+
+                const detailRequest = page.waitForRequest(
+                    request =>
+                        request.url().includes('/admin-api') &&
+                        (request.postData() ?? '').includes('productVariant(') &&
+                        request.headers()['vendure-store'] === storeId,
+                );
+                const picker = page.getByTestId('store-picker');
+                await expect(picker).toContainText('Store');
+                await pickStore(page, picker, storeCode);
+                await detailRequest;
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(picker).toContainText(storeCode);
+                // The Stores block and the stock settings are those of the Store picked
+                await expect(stores.getByTestId(`store-listing-row-${storeCode}`)).toBeVisible({
+                    timeout: 15_000,
+                });
+                await expect(stores.getByTestId('store-listing-row-default-store')).toHaveCount(0);
+                await expect(trackInventory).toContainText('Inherit from Store (');
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-9-variant-page-store');
+                await stores.evaluate(element => element.scrollIntoView({ block: 'end' }));
+                await saveScreenshot(page, 'oss-2005-9-variant-page-store-blocks');
+
+                // A reload keeps the Store of the link
+                await page.reload();
+                await expect(page.getByTestId('store-picker')).toContainText(storeCode, { timeout: 15_000 });
+                await expect(stores.getByTestId('store-listing-row-default-store')).toHaveCount(0);
+
+                // The product of the variant opens in the same Store
+                await page
+                    .getByRole('navigation', { name: 'breadcrumb' })
+                    .locator(`a[href*="/products/${productId}"]`)
+                    .click();
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+            });
         } finally {
             await fixtures.cleanUp();
         }

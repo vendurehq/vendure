@@ -108,6 +108,8 @@ export type PriceCell =
     | { kind: 'price'; entry: EditorEntry; amount: number }
     | { kind: 'percentage'; entry: EditorEntry; percentage: number }
     | { kind: 'tiered'; entry: EditorEntry }
+    /** A tier row without its own entry: the list's nearest tier below it applies. */
+    | { kind: 'lowerTier'; entry: EditorEntry }
     | { kind: 'inherited'; amount: number; from: VariantPriceList }
     | { kind: 'listWide'; percentage: number }
     | { kind: 'missing' }
@@ -131,24 +133,12 @@ export function priceCell(
     reach: ColumnReach,
     sharedDefaults: VariantPriceList[],
 ): PriceCell {
-    const tiers = variant.entries
-        .filter(item => item.priceListId === list.id && isStored(item))
-        .sort((a, b) => a.minQuantity - b.minQuantity);
-    const entry = tiers.find(item => item.minQuantity === 1);
-    if (entry?.type === 'PERCENTAGE_DISCOUNT' && entry.percentage != null) {
-        return { kind: 'percentage', entry, percentage: entry.percentage };
+    const tiers = storedTiers(variant, list);
+    const own = ownCell(tiers, 1);
+    if (own) {
+        return own;
     }
-    if (entry?.type === 'FIXED_PRICE' && entry.price != null) {
-        return { kind: 'price', entry, amount: entry.price };
-    }
-    // The reach of a Seller list, or of a list beyond the Stores the editor read, is unknown. Such a
-    // list is taken to apply to every variant that some Store lists.
-    const reached = reach.storeIds.size > 0;
-    const known = reach.complete && list.owner?.kind !== 'SELLER';
-    if (
-        !variant.storeIds.length ||
-        (known && reached && !variant.storeIds.some(id => reach.storeIds.has(id)))
-    ) {
+    if (!appliesTo(variant, list, reach)) {
         return { kind: 'notListed' };
     }
     const amounts = new Map<string, number>();
@@ -173,10 +163,70 @@ export function priceCell(
     if (tiers.length) {
         return { kind: 'tiered', entry: tiers[0] };
     }
-    if (list.isBase && reached) {
+    if (list.isBase && reach.storeIds.size > 0) {
         return { kind: 'missing' };
     }
     return { kind: 'notSet' };
+}
+
+/**
+ * The cell of a variant's quantity tier in a list: the list's entry at that minimum quantity.
+ * Without one, buyers who order that many get the list's nearest tier below it, else the list-wide
+ * adjustment, else the next list that applies.
+ */
+export function tierCell(
+    variant: EditorVariant,
+    list: VariantPriceList,
+    reach: ColumnReach,
+    minQuantity: number,
+): PriceCell {
+    const tiers = storedTiers(variant, list);
+    const own = ownCell(tiers, minQuantity);
+    if (own) {
+        return own;
+    }
+    if (!appliesTo(variant, list, reach)) {
+        return { kind: 'notListed' };
+    }
+    const below = tiers.filter(item => item.minQuantity < minQuantity);
+    if (below.length) {
+        return { kind: 'lowerTier', entry: below[below.length - 1] };
+    }
+    if (list.percentageAdjustment != null) {
+        return { kind: 'listWide', percentage: list.percentageAdjustment };
+    }
+    return { kind: 'notSet' };
+}
+
+/** The entries of a variant in a list that hold a value, from the lowest minimum quantity. */
+function storedTiers(variant: EditorVariant, list: VariantPriceList) {
+    return variant.entries
+        .filter(item => item.priceListId === list.id && isStored(item))
+        .sort((a, b) => a.minQuantity - b.minQuantity);
+}
+
+/** The cell of the list's own entry at a minimum quantity, if it has one. */
+function ownCell(tiers: EditorEntry[], minQuantity: number): PriceCell | undefined {
+    const entry = tiers.find(item => item.minQuantity === minQuantity);
+    if (entry?.type === 'PERCENTAGE_DISCOUNT' && entry.percentage != null) {
+        return { kind: 'percentage', entry, percentage: entry.percentage };
+    }
+    if (entry?.type === 'FIXED_PRICE' && entry.price != null) {
+        return { kind: 'price', entry, amount: entry.price };
+    }
+}
+
+/**
+ * Whether a list reaches a Store that lists the variant. The reach of a Seller list, or of a list
+ * beyond the Stores the editor read, is unknown. Such a list is taken to apply to every variant
+ * that some Store lists.
+ */
+function appliesTo(variant: EditorVariant, list: VariantPriceList, reach: ColumnReach) {
+    const known = reach.complete && list.owner?.kind !== 'SELLER';
+    return (
+        variant.storeIds.length > 0 &&
+        (!known || !reach.storeIds.size || variant.storeIds.some(id => reach.storeIds.has(id)))
+    );
 }
 
 /** The stored entry of a variant in a list from a quantity, as a change to it expects to find it. */
@@ -271,9 +321,12 @@ export function columnLoaded(
     return [list, ...shared].every(item => loadedListIds.has(item.id));
 }
 
-/** The cell of each variant in a column: loading, too many entries to show, or its price. */
+/**
+ * The cell of each row in a column, by row key: loading, too many entries to show, or the price of
+ * the variant at the row's minimum quantity.
+ */
 export function columnCells(
-    variants: Array<EditorVariant & { overflow: boolean }>,
+    rows: Array<{ key: string; minQuantity: number; variant: EditorVariant & { overflow: boolean } }>,
     list: VariantPriceList,
     reach: ColumnReach,
     sharedDefaults: VariantPriceList[],
@@ -281,13 +334,15 @@ export function columnCells(
 ) {
     const loaded = columnLoaded(list, sharedDefaults, loadedListIds);
     return new Map<string, PriceCell>(
-        variants.map(variant => [
-            variant.id,
+        rows.map(({ key, minQuantity, variant }) => [
+            key,
             !loaded
                 ? { kind: 'loading' }
                 : variant.overflow
                   ? { kind: 'overflow' }
-                  : priceCell(variant, list, reach, sharedDefaults),
+                  : minQuantity === 1
+                    ? priceCell(variant, list, reach, sharedDefaults)
+                    : tierCell(variant, list, reach, minQuantity),
         ]),
     );
 }

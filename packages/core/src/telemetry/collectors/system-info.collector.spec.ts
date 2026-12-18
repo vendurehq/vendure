@@ -142,7 +142,7 @@ describe('SystemInfoCollector', () => {
         });
 
         it('leaves cpuCount undefined when os.cpus() reports none', () => {
-            vi.mocked(mockOs.cpus).mockReturnValue([] as any);
+            vi.mocked(mockOs.cpus).mockReturnValue([]);
             expect(collector.collect().runtime.cpuCount).toBeUndefined();
         });
     });

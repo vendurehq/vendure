@@ -31,6 +31,10 @@ msgstr "选择项目"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Saved selections"
+msgstr "已保存的选择"
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
 msgstr ""
@@ -90,6 +94,10 @@ msgstr "客户 · {id}"
 msgid "Product options"
 msgstr "商品选项"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
+msgstr "订购 {variantName} 至少达到此数量的买家按此阶梯的价格购买。请在新行中输入价格。"
+
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "New Tax Rate"
 msgstr "新税率"
@@ -106,6 +114,10 @@ msgstr "新密码"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "New role"
 msgstr "新角色"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "This price list no longer exists"
+msgstr "此价目表已不存在"
 
 #. placeholder {0}: row.pendingSellerListings
 #: src/lib/components/shared/store-listings-block.tsx
@@ -147,6 +159,10 @@ msgstr "没有渠道允许此市场"
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Add products to create a test order"
 msgstr "添加商品以创建测试订单"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Percentage"
+msgstr "百分比"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create address"
@@ -217,6 +233,10 @@ msgstr "项目"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "New store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
 msgstr ""
 
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -293,6 +313,10 @@ msgstr "成功删除"
 #~ msgid "Remove from current channel"
 #~ msgstr "从当前渠道中删除"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
+msgstr "此价目表中没有数量 {minQuantity} 起的价格。买家获得下一个适用的价目表。"
+
 #: src/app/common/delete-bulk-action.tsx
 msgid "Delete {count} {entityName}?"
 msgstr ""
@@ -325,6 +349,8 @@ msgstr "类型"
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: group.name
+#. placeholder {0}: variant.name
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
@@ -444,6 +470,10 @@ msgstr ""
 msgid "No matching Markets"
 msgstr "没有匹配的市场"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "This Market no longer exists"
+msgstr "此市场已不存在"
+
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Auto refresh: {0}"
@@ -497,6 +527,10 @@ msgstr "文件大小"
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{before} becomes {after}"
+msgstr "{before} 变为 {after}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -570,6 +604,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -699,6 +737,10 @@ msgstr "姓"
 #~ msgid "Link title"
 #~ msgstr "链接标题"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, other {已粘贴 # 个价格}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "已成功更新客户组"
@@ -727,6 +769,12 @@ msgstr ""
 msgid "No widgets to add"
 msgstr "没有可添加的小部件"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{minQuantity} or more"
+msgstr "{minQuantity} 件及以上"
+
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "卖家报价"
@@ -740,6 +788,7 @@ msgstr "未检查：检查失败"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -819,6 +868,7 @@ msgstr ""
 msgid "More"
 msgstr "更多"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
@@ -901,6 +951,10 @@ msgstr ""
 msgid "{count} filters"
 msgstr "{count} 个筛选器"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Choose a password to finish setting up your administrator account."
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "无法加载订单"
@@ -970,6 +1024,10 @@ msgstr "税率"
 msgid "Remove {0} from {1} scopes?"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
 msgstr "订单草稿尚未准备就绪"
@@ -1023,6 +1081,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "设置税务区域"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, other {# 个单元格为只读}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "未检查：无法加载市场"
@@ -1045,6 +1107,7 @@ msgstr "城市"
 msgid "Default billing"
 msgstr ""
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
@@ -1090,6 +1153,10 @@ msgstr "分 {parts} 部分保存 {count} 项价格更改"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "A selection with this name exists. Choose another name."
+msgstr "已有同名的选择。请换一个名称。"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "All countries"
@@ -1144,8 +1211,8 @@ msgid "Choose an allowed Market for visits without a Market code. Leave blank to
 msgstr "为不带市场代码的访问选择一个允许的市场。留空则在允许时使用店铺默认市场，否则使用第一个允许的市场。"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-msgid "Switch to this Store to view its settings."
-msgstr "切换到此店铺以查看其设置。"
+#~ msgid "Switch to this Store to view its settings."
+#~ msgstr "切换到此店铺以查看其设置。"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The Store has no Market to sell in. <0>Add a Market</0>."
@@ -1185,6 +1252,10 @@ msgstr ""
 msgid "Manage global saved views that are visible to all users"
 msgstr "管理对所有用户可见的全局保存视图"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Could not delete {name}"
+msgstr "无法删除 {name}"
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -1210,6 +1281,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite expired"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1286,6 +1361,18 @@ msgstr "在之后"
 msgid "Successfully updated product option"
 msgstr "成功更新产品选项"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The previous link no longer works."
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored discount off the base price, from quantity {minQuantity}"
+msgstr "已保存的基础价格折扣，数量 {minQuantity} 起"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, other {# 个值超出表格范围，已丢弃}}"
+
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
@@ -1299,6 +1386,10 @@ msgstr "正在添加..."
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "请输入大于或等于 2 的整数。"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
@@ -1365,6 +1456,10 @@ msgstr "登录"
 
 #: src/lib/components/shared/table-cell/order-table-cell-components.tsx
 msgid "Order {code}"
+msgstr ""
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
 msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -1616,6 +1711,10 @@ msgstr "确认导航"
 msgid "Complete draft"
 msgstr "完成草稿"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "This deletes the administrator. They can no longer use the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Could not filter by purchasable status"
 msgstr ""
@@ -1636,6 +1735,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1794,6 +1894,10 @@ msgstr "折扣"
 msgid "Enter refund note"
 msgstr "输入退款备注"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite revoked"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
 msgstr "订单行已删除"
@@ -1805,6 +1909,11 @@ msgstr "市场价格保持优先级 {MARKET_PRICE_PRIORITY}。要更改生效的
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Adjust prices"
+msgstr "调整价格"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
@@ -1862,6 +1971,10 @@ msgstr "每个部分要么全部保存，要么都不保存。如果某个部分
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
 msgstr "库存：{stock}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to resend the invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2027,10 +2140,13 @@ msgid "Saleable"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/login-form.tsx
 msgid "Password"
 msgstr "密码"
@@ -2039,9 +2155,17 @@ msgstr "密码"
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+msgid "Ranked by"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "更新时将移除数量为 {minQuantity} 时的价格。"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
+msgstr "{count, plural, other {显示 {variantName} 的 # 个数量阶梯}}"
 
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to create customer pool"
@@ -2168,6 +2292,7 @@ msgstr ""
 #~ msgid "Failed to cancel order items"
 #~ msgstr "取消订单商品失败"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Too many decimals"
 msgstr "小数位数过多"
@@ -2184,6 +2309,11 @@ msgstr "交易 ID"
 msgid "Allocated"
 msgstr "已分配"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
+msgstr "{variantName} 在 {listName} 中的价格，数量 {minQuantity} 起"
+
 #~ msgid "Add another option group"
 #~ msgstr "添加另一个选项组"
 
@@ -2191,6 +2321,10 @@ msgstr "已分配"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set coupon code for order: {0}"
 msgstr "为订单设置优惠券代码失败：{0}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -2462,6 +2596,7 @@ msgid "Not in this sales channel"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "电子邮件地址"
@@ -2494,6 +2629,10 @@ msgstr "从源字段重新生成 slug"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Failed to load listings"
+msgstr ""
+
+#: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
+msgid "Stock threshold"
 msgstr ""
 
 #~ msgid "Inherit from global settings"
@@ -2623,8 +2762,8 @@ msgid "Open the Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored price, from quantity 1"
-msgstr "已保存的价格，数量 1 起"
+#~ msgid "Stored price, from quantity 1"
+#~ msgstr "已保存的价格，数量 1 起"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -2809,6 +2948,10 @@ msgstr "项目已添加到订单"
 #~ msgid "Inherit from channel (Do not track)"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Every administrator"
+msgstr "所有管理员"
+
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
@@ -2833,6 +2976,10 @@ msgstr "{productCount, plural, one {此选项组被另一个产品使用。更�
 msgid "My Saved Views"
 msgstr "我的保存视图"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by an amount"
+msgstr "按金额提高"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "New Customer Pool"
 msgstr ""
@@ -2854,6 +3001,10 @@ msgstr "配置{0}的复制设置"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "没有与当前筛选条件匹配的变体。"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent by"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -3141,6 +3292,8 @@ msgstr "导航快捷键可用。请按高亮显示的按键。"
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
@@ -3155,6 +3308,10 @@ msgstr "删除"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Not checked yet."
 msgstr "尚未检查。"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Changed"
+msgstr "已更改"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
@@ -3357,6 +3514,10 @@ msgstr ""
 msgid "Failed to unset billing address for order: {0}"
 msgstr "取消订单账单地址失败：{0}"
 
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pools-global-scope.tsx
+msgid "Only an administrator of all Stores can manage customer pools."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
 #~ msgstr ""
@@ -3437,6 +3598,10 @@ msgstr "搜索价目表…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3540,6 +3705,7 @@ msgstr "新税务类别"
 msgid "Listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
 msgstr "选择店铺"
@@ -3560,6 +3726,10 @@ msgstr "保存时移除。之后："
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Leave blank to keep the default sales channel's token."
 msgstr "留空以保留默认销售渠道的令牌。"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invited"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Unsaved. This list has no price for it yet."
@@ -3615,7 +3785,9 @@ msgstr "未进行修改"
 msgid "Set up a Market with a currency first."
 msgstr "请先设置市场并指定货币。"
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, other {# 个值不是价格}}"
@@ -3646,8 +3818,16 @@ msgstr "原因:"
 msgid "Update view"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored price, from quantity {minQuantity}"
+msgstr "已保存的价格，数量 {minQuantity} 起"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "They choose their own password. The link works once."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
@@ -3708,6 +3888,10 @@ msgstr "无法执行计划任务"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "Customer Groups"
 msgstr ""
+
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "该客户组将加入此店铺的客户池。"
 
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
@@ -3989,6 +4173,7 @@ msgstr "备注已添加"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "选择要履行的数量并配置履行处理器"
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
@@ -4135,6 +4320,10 @@ msgstr "更新资源失败"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product"
 msgstr "选择商品"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Active"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -4606,6 +4795,11 @@ msgstr "重试次数"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "销售渠道"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "卖家"
 
@@ -4648,6 +4842,11 @@ msgstr "状态"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "库存水平"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4962,6 +5161,11 @@ msgstr "无法开始重建搜索索引"
 msgid "Select order"
 msgstr "选择订单"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No prices changed"
+msgstr "没有价格发生变化"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
 msgstr "配送地址"
@@ -5246,6 +5450,10 @@ msgstr ""
 msgid "Uploading..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
 msgstr "这将移除此产品的所有选项组并返回变体设置选择。"
@@ -5261,6 +5469,10 @@ msgstr "账单地址"
 msgid "Add facet value"
 msgstr "添加属性值"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "How will they sign in?"
+msgstr ""
+
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
 msgstr "您没有权限查看此页面。"
@@ -5272,6 +5484,10 @@ msgstr "请选择目标集合"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Review the changes before applying them to the order."
 msgstr "在将更改应用到订单之前，请先查看更改。"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-create-draft-order.ts
+msgid "Failed to create draft order"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
@@ -5288,6 +5504,10 @@ msgstr "选择一个角色"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order cancelled"
 msgstr "订单已取消"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent"
+msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Available in {channelName}"
@@ -5322,9 +5542,17 @@ msgstr "只有草稿订单可以完成"
 msgid "Failed to update product"
 msgstr "更新商品失败"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "For scripts, seeding, or shops without email set up."
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
 msgstr "添加集合筛选器"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Deleted {name}"
+msgstr "已删除 {name}"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Resumed # product in selected Stores} other {Resumed # products in selected Stores}}"
@@ -5373,6 +5601,7 @@ msgstr "复制"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Amount"
 msgstr "金额"
 
@@ -5445,6 +5674,10 @@ msgstr "市场价格当前为 {0}。"
 #: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
 msgstr "移除 {name}"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set password and sign in"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5526,6 +5759,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "Pick a Store to create this in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product variants"
@@ -5549,6 +5786,10 @@ msgstr "系统"
 msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
 msgstr "已在 {markets, plural, other {# 个市场}} 中检查 {checked, plural, other {# 个买家价格}}。"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Keeps the rows, the price lists, the filter and the search. Prices are not saved."
+msgstr "保存行、价目表、筛选和搜索。不保存价格。"
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
 msgstr "每位客户使用限制"
@@ -5563,6 +5804,10 @@ msgstr ""
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "We couldn't load the orders summary"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Send invite"
 msgstr ""
 
 #: src/lib/components/data-input/select-with-options.tsx
@@ -5612,6 +5857,7 @@ msgstr "删除全局视图"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -5815,6 +6061,7 @@ msgstr "另外 {hiddenCount} 个"
 msgid "Failed to update store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "This tier already exists. Choose another quantity."
 msgstr "此数量阶梯已存在。请选择其他数量。"
@@ -5867,6 +6114,10 @@ msgstr "视图已成功重命名"
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Delete \"{name}\"?"
 msgstr ""
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. Pick a Store to edit it."
+msgstr "每个店铺都有自己的值。选择一个店铺即可编辑。"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -5972,6 +6223,10 @@ msgstr ""
 msgid "Add customer"
 msgstr "添加客户"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{changed, plural, one {Adjusted # price} other {Adjusted # prices}}"
+msgstr "{changed, plural, other {已调整 # 个价格}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
@@ -6029,6 +6284,7 @@ msgstr "适用市场未知"
 msgid "Inherit from Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "Open this page from a price list or from the missing prices of a Market."
 msgstr "请从价目表或市场的缺少价格页面打开此页面。"
@@ -6248,6 +6504,11 @@ msgstr "更新焦点失败"
 msgid "Successfully updated zone"
 msgstr "已成功更新区域"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite"
+msgstr ""
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "州/省"
@@ -6311,6 +6572,10 @@ msgstr "简单产品"
 msgid "Job Queue"
 msgstr "作业队列"
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
+msgid "The draft order is created in this Store, with its products, prices and customers."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "More actions for {name}"
 msgstr "{name} 的更多操作"
@@ -6336,6 +6601,7 @@ msgstr "税"
 #~ msgstr "确认删除"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "修改订单失败"
@@ -6367,8 +6633,16 @@ msgstr "请联系店铺管理员为不同的本地价格创建单独的市场。
 msgid "Select display language"
 msgstr "选择显示语言"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Every administrator loses this selection. Prices do not change."
+msgstr "所有管理员都将失去此选择。价格不变。"
+
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {count} {entityName}"
+msgstr ""
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
 msgstr ""
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
@@ -6398,6 +6672,10 @@ msgstr "认证方式"
 #: src/lib/components/data-table/data-table-filter-chip-label.tsx
 msgid "start"
 msgstr "开始"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Show rows"
+msgstr "显示行"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Failed to rotate API key"
@@ -6526,6 +6804,10 @@ msgstr "所有市场"
 msgid "This server cannot check the store setup."
 msgstr "此服务器无法检查店铺设置。"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Type a number, such as 5 or 2.5."
+msgstr "请输入数字，例如 5 或 2.5。"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
 msgstr "已成功创建卖家"
@@ -6647,6 +6929,7 @@ msgstr "可用语言"
 msgid "No price for this variant. The list-wide adjustment applies."
 msgstr "此变体没有价格。适用整个价目表的调整。"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Expires"
 msgstr ""
@@ -6719,6 +7002,10 @@ msgstr "订单总数"
 msgid "No eligible shipping methods found for this order."
 msgstr "未找到此订单的符合条件的配送方式。"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
+msgstr "{tooLarge, plural, other {# 个价格将过大}}"
+
 #: src/app/routes/_authenticated/_products/components/product-options-table.tsx
 msgid "Add product option"
 msgstr "添加商品选项"
@@ -6779,6 +7066,7 @@ msgid "Select a country"
 msgstr "选择一个国家"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
@@ -6858,6 +7146,10 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "An amount needs prices in one currency. These are in {currencyList}."
+msgstr "按金额调整要求价格使用同一种货币。这些价格使用 {currencyList}。"
+
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
@@ -6934,6 +7226,10 @@ msgstr ""
 
 #~ msgid "e.g. Size"
 #~ msgstr "例如：尺寸"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
+msgstr "{belowZero, plural, other {# 个价格将低于零}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
@@ -7017,6 +7313,12 @@ msgstr ""
 msgid "Listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+#: src/app/routes/_authenticated/_products/products.tsx
+msgid "Sold in"
+msgstr "销售门店"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "New product"
@@ -7076,6 +7378,8 @@ msgstr "低库存小部件"
 msgid "Search API keys..."
 msgstr "搜索 API 密钥..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Passwords do not match"
 msgstr "密码不匹配"
@@ -7119,6 +7423,7 @@ msgstr ""
 msgid "Other prices in this Market"
 msgstr "此市场中的其他价格"
 
+#: src/app/common/owner/new-entity-owner-scope.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -7209,9 +7514,11 @@ msgid "Select Available Languages"
 msgstr "选择可用语言"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Edit prices"
 msgstr "编辑价格"
 
@@ -7244,6 +7551,7 @@ msgstr "税费总计"
 msgid "Draft order status"
 msgstr "草稿订单状态"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "已过期"
@@ -7299,6 +7607,7 @@ msgid "{percentage}% markup list-wide"
 msgstr "整个价目表加价 {percentage}%"
 
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "Customer pools"
@@ -7324,6 +7633,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Some prices are unsaved."
 msgstr "部分价格尚未保存。"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Tax basis"
@@ -7387,6 +7700,10 @@ msgstr "此次保存中的另一个价格未能保存。"
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Only fixed prices change."
+msgstr "只有固定价格会改变。"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -7549,6 +7866,10 @@ msgstr "优先级 {0}，而非 {MARKET_PRICE_PRIORITY}"
 msgid "Failed to create customer group"
 msgstr "创建客户组失败"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend"
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 #~ msgid "stock locations"
 #~ msgstr "库存位置"
@@ -7558,11 +7879,16 @@ msgstr "创建客户组失败"
 msgid "No results found."
 msgstr "未找到结果。"
 
+#: src/app/common/page-store-label.tsx
+#: src/app/common/settings-store/settings-store-label.tsx
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7644,6 +7970,7 @@ msgstr ""
 msgid "Add option group"
 msgstr "添加选项组"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "All"
 msgstr "全部"
@@ -7723,6 +8050,10 @@ msgstr "{entityIdsLength, plural, other {无法更新 # 个商品的属性值}}"
 msgid "No items match your current filters. Try clearing them to see more."
 msgstr "没有符合当前筛选条件的项目。请尝试清除筛选条件以查看更多。"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by an amount"
+msgstr "按金额降低"
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Filter variants..."
 msgstr "筛选变体..."
@@ -7756,6 +8087,10 @@ msgstr "退款 #{0} 已转换到 {1}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Customers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Delete {removingName}?"
+msgstr "删除 {removingName}？"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 4"
@@ -7902,6 +8237,12 @@ msgstr "描述"
 msgid "Price in {0}"
 msgstr "{0} 市场的价格"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Save selection"
+msgstr "保存选择"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
@@ -7909,6 +8250,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Market"
 msgstr "无市场"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Your password is set. Signing you in…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -7925,6 +8270,7 @@ msgstr "还有更多渠道需要检查"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 #: src/lib/providers/format-messages.ts
@@ -7973,6 +8319,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "本周"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Change"
+msgstr "变更"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Other Stores"
@@ -8204,6 +8554,10 @@ msgstr ""
 msgid "List in Store…"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "The customer joins the customer pool of this Store."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "所有可能的订单状态及其转换。当前状态已高亮显示。"
@@ -8384,6 +8738,7 @@ msgid "Remove price"
 msgstr "移除价格"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
 msgstr ""
@@ -8428,6 +8783,10 @@ msgstr "编辑布局"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "此链接无效或已过期"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can set it after you save."
+msgstr "每个店铺都有自己的值。您可以在保存后设置。"
 
 #~ msgid "Insert link"
 #~ msgstr "插入链接"
@@ -8607,8 +8966,8 @@ msgid "Show granted only"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored discount off the base price, from quantity 1"
-msgstr "已保存的基础价格折扣，数量 1 起"
+#~ msgid "Stored discount off the base price, from quantity 1"
+#~ msgstr "已保存的基础价格折扣，数量 1 起"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Could not load prices"
@@ -8660,6 +9019,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "Reset selection"
 msgstr "重置选择"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by a percentage"
+msgstr "按百分比降低"
 
 #: src/app/routes/_authenticated/_orders/components/order-address.tsx
 msgid "No address"
@@ -8750,6 +9113,15 @@ msgstr "将视图保存为\"全局\"以使其对所有用户可用。"
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
+msgstr ""
+
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "That Store isn't available. Pick another Store."
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to revoke the invite"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -8880,6 +9252,10 @@ msgstr "地区"
 msgid "Drop files here to upload"
 msgstr "将文件拖放到此处上传"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by a percentage"
+msgstr "按百分比提高"
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
 msgstr ""
@@ -8913,6 +9289,7 @@ msgstr "新建选项组"
 #~ msgid "Last updated {0}"
 #~ msgstr "上次更新 {0}"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -9138,6 +9515,10 @@ msgstr "公开"
 msgid "Successfully updated tax category"
 msgstr "已成功更新税务类别"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Saved {name}"
+msgstr "已保存 {name}"
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Move"
 msgstr "移动"
@@ -9327,6 +9708,10 @@ msgstr "支付详情"
 msgid "Leave empty to allow all current and future Markets of this Store."
 msgstr "留空以允许此店铺当前和未来的所有市场。"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # product} other {Select up to # products}}"
+msgstr "{max, plural, other {最多选择 # 个商品}}"
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
 msgstr "重建搜索索引"
@@ -9399,6 +9784,11 @@ msgstr ""
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "对表格应用筛选器，然后点击\"保存视图\"开始。"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-search-box.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-search-box.tsx
+msgid "Search by name or SKU"
+msgstr "按名称或 SKU 搜索"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -9672,6 +10062,11 @@ msgstr ""
 msgid "Pause in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Remove tier"
+msgstr "移除数量阶梯"
+
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
 msgstr "已选择 {selectedCount} 项"
@@ -9780,6 +10175,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "标识符"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Overrides"
+msgstr "覆盖"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
@@ -9974,6 +10373,10 @@ msgstr "无法加载此变体的市场价格"
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{count, plural, one {Adjust # price} other {Adjust # prices}}"
+msgstr "{count, plural, other {调整 # 个价格}}"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
 msgstr "将全局视图转换为个人视图失败"
@@ -10084,6 +10487,10 @@ msgstr "从组中移除客户失败"
 
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
 msgid "Change state"
+msgstr ""
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set up your account"
 msgstr ""
 
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
@@ -10200,6 +10607,10 @@ msgstr "无法保存市场价格。"
 msgid "Refund transitioned"
 msgstr "退款已转换"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No variants match"
+msgstr "没有匹配的变体"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using native authentication strategy"
 msgstr "使用本地身份验证策略"
@@ -10212,6 +10623,7 @@ msgstr "已存在"
 msgid "Log in as customer"
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -10291,6 +10703,10 @@ msgstr "搜索集合..."
 msgid "Use a shared color marker to make Stores easier to recognize."
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "This invite link is invalid or has expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "将选项组添加到商品"
@@ -10366,6 +10782,10 @@ msgstr "无法检查已配置的价格计算。"
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Search stores..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "The selection is deleted. Prices do not change."
+msgstr "此选择将被删除。价格不变。"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} sales channels of this Store are listed."
@@ -10444,6 +10864,7 @@ msgstr ""
 msgid "Successfully updated administrator"
 msgstr "成功更新管理员"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -10471,6 +10892,7 @@ msgstr "删除全局视图失败"
 msgid "Default language"
 msgstr "默认语言"
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -10534,6 +10956,10 @@ msgstr "二进制"
 msgid "Successfully updated option group"
 msgstr "选项组更新成功"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Check the variants whose prices you want to adjust."
+msgstr "勾选要调整价格的变体。"
+
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "The discounts the order was paid with were kept"
 msgstr ""
@@ -10575,6 +11001,14 @@ msgstr "未更改"
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Errors"
+msgstr "错误"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Show all tiers"
+msgstr "显示所有数量阶梯"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "A discount is above 0% and at most 100%."
@@ -10639,6 +11073,10 @@ msgstr "只读"
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
 msgstr "转换到选定状态"
+
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "Pick a Seller to create this for."
+msgstr ""
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -10928,9 +11366,17 @@ msgstr "请选择要设置价格的店铺。"
 msgid "Could not load the variants"
 msgstr "无法加载变体"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Email them an invite link"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
 msgstr "创建您的第一个客户"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Could not save the selection"
+msgstr "无法保存选择"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
 #~ msgid "Use a shared color marker to make channels easier to recognize."
@@ -11027,6 +11473,10 @@ msgstr ""
 msgid "As the Market sets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # variant} other {Select up to # variants}}"
+msgstr "{max, plural, other {最多选择 # 个变体}}"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -11042,13 +11492,22 @@ msgstr ""
 msgid "less than"
 msgstr "小于"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Filters cover this page only. Narrow the selection to filter everything."
+msgstr "筛选仅作用于本页。缩小选择范围以筛选全部。"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "We could not load the Stores of this variant."
 msgstr "无法加载此变体的店铺。"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Missing"
 msgstr "缺失"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity}. Buyers get the price from quantity {from}."
+msgstr "没有数量 {minQuantity} 起的价格。买家获得数量 {from} 起的价格。"
 
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
@@ -11084,15 +11543,21 @@ msgstr "无法加载搜索结果"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
+#: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
 msgstr "指标"
 
 #: src/lib/components/layout/nav-user.tsx
+#: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
 msgstr "语言"
 
 #~ msgid "1 item"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Visible to"
+msgstr "可见范围"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"
@@ -11189,6 +11654,10 @@ msgstr "创建配送方式失败"
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "They stay in the other channels they are assigned to."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Hide # quantity tier of {variantName}} other {Hide # quantity tiers of {variantName}}}"
+msgstr "{count, plural, other {隐藏 {variantName} 的 # 个数量阶梯}}"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "New registrations in the selected period"
@@ -11465,6 +11934,10 @@ msgstr "查看订单流程"
 msgid "Failed to duplicate view"
 msgstr "复制视图失败"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{skipped, plural, one {# selected cell is skipped: it is empty, inherited, read-only or a discount.} other {# selected cells are skipped: they are empty, inherited, read-only or discounts.}}"
+msgstr "{skipped, plural, other {已跳过 # 个所选单元格：它们为空、继承而来、只读或为折扣。}}"
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default shipping address"
 msgstr "用作默认配送地址"
@@ -11638,6 +12111,13 @@ msgstr "继续"
 msgid "Promotions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Add quantity tier"
+msgstr "添加数量阶梯"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Pick a Store to see stock"
@@ -11709,6 +12189,11 @@ msgstr "选择属性"
 #. placeholder {2}: row.variants.notListed
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "{0} listed, {1} paused, {2} not listed"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Confirm password"
 msgstr ""
 
 #~ msgid "Set link"
@@ -11878,6 +12363,10 @@ msgstr "浏览并选择一个或多个资源"
 msgid "Loading collections..."
 msgstr "正在加载集合..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Only you"
+msgstr "仅自己"
+
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Successfully updated facet value"
 msgstr "已成功更新属性值"
@@ -12041,6 +12530,11 @@ msgstr ""
 msgid "Search..."
 msgstr "搜索..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite sent to {emailAddress}"
+msgstr ""
+
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Language: {0}"
 #~ msgstr "语言：{0}"
@@ -12077,6 +12571,7 @@ msgstr "{0, plural, other {# 个商品}}"
 msgid "Remove option group {name}"
 msgstr "移除选项组 {name}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Minimum quantity"
@@ -12135,6 +12630,11 @@ msgstr ""
 msgid "Saved the price"
 msgstr ""
 
+#. placeholder {0}: daysLeft(invite.expiresAt)
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "{0, plural, one {# day left} other {# days left}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
 msgstr "退款已完成"
@@ -12158,6 +12658,10 @@ msgstr "查看项目"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
 msgstr "新建选项组"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Set a password now"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -12185,8 +12689,8 @@ msgid "This variant has no prices in any price list."
 msgstr ""
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
-msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
-msgstr ""
+#~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
@@ -12465,6 +12969,10 @@ msgstr "选项"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
 msgid "Up to {max} price lists. Remove one to add another."
 msgstr "最多 {max} 个价格表。移除一个以添加另一个。"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

@@ -21,7 +21,19 @@ import { Route as ProductVariantListRoute } from '../../_product-variants/produc
 import { ProductVariantsTable } from './product-variants-table.js';
 
 vi.mock('@/vdb/hooks/use-page.js', () => ({ usePage: () => ({ pageId: 'product-detail' }) }));
-vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: { kind: 'GLOBAL' } }) }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: { kind: 'GLOBAL' }, coverage: { global: false, storeIds: [], sellerIds: [] } }),
+}));
+// The table and the list pick their Store in their own scope
+vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
+    ...(await importOriginal()),
+    LocalScopeProvider: ({ children }: { children: unknown }) => children,
+}));
+// The list renders outside a route match, where the `store` search param cannot be read
+vi.mock('../../../../common/store-search-scope.js', () => ({
+    StoreSearchScope: ({ children }: { children: unknown }) => children,
+    useLocalStoreSearch: () => undefined,
+}));
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: () => ({}) }));
 vi.mock('@/vdb/hooks/use-owner-column.js', () => ({

@@ -6,7 +6,7 @@ import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-en
 import { isFieldDisabled } from '@/vdb/framework/form-engine/utils.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z, type ZodObject } from '@/vdb/lib/zod.js';
 import { i18n } from '@lingui/core';
@@ -214,7 +214,8 @@ export function SlugInput({
 }: SlugInputProps & { placeholder?: string }) {
     const { t } = useLingui();
     const form = useFormContext();
-    const { contentLanguage } = useUserSettings().settings;
+    // The page's content language, whose translation the form edits
+    const { contentLanguage } = useContentLanguages();
     const isFormReadonly = isFieldDisabled(disabled, fieldDef);
     const [isManuallyReadonly, setIsManuallyReadonly] = useState(defaultReadonly);
     const isReadonly = isFormReadonly || isManuallyReadonly;

@@ -31,6 +31,10 @@ msgstr "Öğe seç"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Saved selections"
+msgstr "Kayıtlı seçimler"
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
 msgstr ""
@@ -90,6 +94,10 @@ msgstr "Müşteri · {id}"
 msgid "Product options"
 msgstr "Ürün seçenekleri"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
+msgstr "{variantName} ürününden en az bu kadar sipariş veren alıcılar kademenin fiyatlarını öder. Fiyatları yeni satıra yazın."
+
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "New Tax Rate"
 msgstr "Yeni Vergi Oranı"
@@ -106,6 +114,10 @@ msgstr "Yeni şifre"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "New role"
 msgstr "Yeni rol"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "This price list no longer exists"
+msgstr "Bu fiyat listesi artık yok"
 
 #. placeholder {0}: row.pendingSellerListings
 #: src/lib/components/shared/store-listings-block.tsx
@@ -147,6 +159,10 @@ msgstr "Hiçbir kanal bu pazara izin vermiyor"
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Add products to create a test order"
 msgstr "Test siparişi oluşturmak için ürün ekleyin"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Percentage"
+msgstr "Yüzde"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create address"
@@ -217,6 +233,10 @@ msgstr "Projeler"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "New store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
 msgstr ""
 
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -293,6 +313,10 @@ msgstr "Başarıyla silindi"
 #~ msgid "Remove from current channel"
 #~ msgstr "Mevcut kanaldan kaldır"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
+msgstr "Bu listede {minQuantity} adetten itibaren fiyat yok. Alıcılar geçerli olan sonraki listeyi alır."
+
 #: src/app/common/delete-bulk-action.tsx
 msgid "Delete {count} {entityName}?"
 msgstr ""
@@ -325,6 +349,8 @@ msgstr "Tür"
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: group.name
+#. placeholder {0}: variant.name
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
@@ -444,6 +470,10 @@ msgstr ""
 msgid "No matching Markets"
 msgstr "Eşleşen pazar yok"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "This Market no longer exists"
+msgstr "Bu pazar artık yok"
+
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Auto refresh: {0}"
@@ -497,6 +527,10 @@ msgstr "Dosya boyutu"
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{before} becomes {after}"
+msgstr "{before}, {after} olur"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -570,6 +604,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -699,6 +737,10 @@ msgstr "Soyad"
 #~ msgid "Link title"
 #~ msgstr "Bağlantı başlığı"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {# fiyat yapıştırıldı} other {# fiyat yapıştırıldı}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Müşteri grubu başarıyla güncellendi"
@@ -727,6 +769,12 @@ msgstr ""
 msgid "No widgets to add"
 msgstr "Eklenecek widget yok"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{minQuantity} or more"
+msgstr "{minQuantity} veya daha fazla"
+
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "Satıcı teklifleri"
@@ -740,6 +788,7 @@ msgstr "Kontrol edilmedi: kontrol başarısız oldu"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -819,6 +868,7 @@ msgstr ""
 msgid "More"
 msgstr "Daha fazla"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
@@ -901,6 +951,10 @@ msgstr ""
 msgid "{count} filters"
 msgstr "{count} filtre"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Choose a password to finish setting up your administrator account."
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "Siparişler yüklenemedi"
@@ -970,6 +1024,10 @@ msgstr "Vergi oranı"
 msgid "Remove {0} from {1} scopes?"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
 msgstr "Sipariş taslağı tamamlanmaya hazır değil"
@@ -1023,6 +1081,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Vergi bölgesini belirle"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# hücre salt okunurdu} other {# hücre salt okunurdu}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Kontrol edilmedi: pazarlar yüklenemedi"
@@ -1045,6 +1107,7 @@ msgstr "Şehir"
 msgid "Default billing"
 msgstr ""
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
@@ -1090,6 +1153,10 @@ msgstr "{count} fiyat değişikliğini {parts} bölümde kaydet"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "A selection with this name exists. Choose another name."
+msgstr "Bu adda bir seçim zaten var. Başka bir ad seçin."
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "All countries"
@@ -1144,8 +1211,8 @@ msgid "Choose an allowed Market for visits without a Market code. Leave blank to
 msgstr "Pazar kodu olmayan ziyaretler için izin verilen bir pazar seçin. Boş bırakırsanız izin veriliyorsa mağazanın varsayılan pazarı, aksi halde izin verilen ilk pazar kullanılır."
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-msgid "Switch to this Store to view its settings."
-msgstr "Ayarlarını görmek için bu mağazaya geçin."
+#~ msgid "Switch to this Store to view its settings."
+#~ msgstr "Ayarlarını görmek için bu mağazaya geçin."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The Store has no Market to sell in. <0>Add a Market</0>."
@@ -1185,6 +1252,10 @@ msgstr ""
 msgid "Manage global saved views that are visible to all users"
 msgstr "Tüm kullanıcılar tarafından görülebilen genel kaydedilmiş görünümleri yönetin"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Could not delete {name}"
+msgstr "{name} silinemedi"
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -1210,6 +1281,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite expired"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1286,6 +1361,18 @@ msgstr "sonrasında"
 msgid "Successfully updated product option"
 msgstr "Ürün seçeneği başarıyla güncellendi"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The previous link no longer works."
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored discount off the base price, from quantity {minQuantity}"
+msgstr "Taban fiyattan kayıtlı indirim, {minQuantity} adetten itibaren"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# değer sığmadı ve atıldı} other {# değer sığmadı ve atıldı}}"
+
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
@@ -1299,6 +1386,10 @@ msgstr "Ekleniyor..."
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "2 veya daha büyük bir tam sayı girin."
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
@@ -1365,6 +1456,10 @@ msgstr "Oturum aç"
 
 #: src/lib/components/shared/table-cell/order-table-cell-components.tsx
 msgid "Order {code}"
+msgstr ""
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
 msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -1616,6 +1711,10 @@ msgstr "Gezinmeyi onayla"
 msgid "Complete draft"
 msgstr "Taslağı tamamla"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "This deletes the administrator. They can no longer use the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Could not filter by purchasable status"
 msgstr ""
@@ -1636,6 +1735,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1794,6 +1894,10 @@ msgstr "İndirimler"
 msgid "Enter refund note"
 msgstr "İade notu girin"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite revoked"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
 msgstr "Sipariş satırı kaldırıldı"
@@ -1805,6 +1909,11 @@ msgstr "Pazar fiyatı {MARKET_PRICE_PRIORITY} önceliğini korur. Hangi fiyatın
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Adjust prices"
+msgstr "Fiyatları ayarla"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
@@ -1862,6 +1971,10 @@ msgstr "Her bölüm ya tamamen kaydedilir ya da hiç kaydedilmez. Bir bölüm ba
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
 msgstr "Stok: {stock}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to resend the invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2027,10 +2140,13 @@ msgid "Saleable"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/login-form.tsx
 msgid "Password"
 msgstr "Şifre"
@@ -2039,9 +2155,17 @@ msgstr "Şifre"
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+msgid "Ranked by"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "Güncelleme sırasında {minQuantity} adet için belirlenen fiyatı kaldır."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
+msgstr "{count, plural, one {{variantName} için # miktar kademesini göster} other {{variantName} için # miktar kademesini göster}}"
 
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to create customer pool"
@@ -2168,6 +2292,7 @@ msgstr ""
 #~ msgid "Failed to cancel order items"
 #~ msgstr "Sipariş öğeleri iptal edilemedi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Too many decimals"
 msgstr "Çok fazla ondalık basamak"
@@ -2184,6 +2309,11 @@ msgstr "İşlem ID"
 msgid "Allocated"
 msgstr "Tahsis edildi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
+msgstr "{listName} içinde {variantName} fiyatı, {minQuantity} adetten itibaren"
+
 #~ msgid "Add another option group"
 #~ msgstr "Başka bir seçenek grubu ekle"
 
@@ -2191,6 +2321,10 @@ msgstr "Tahsis edildi"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set coupon code for order: {0}"
 msgstr "Sipariş için kupon kodu ayarlanamadı: {0}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -2462,6 +2596,7 @@ msgid "Not in this sales channel"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "E-posta adresi"
@@ -2494,6 +2629,10 @@ msgstr "Kaynak alandan slug'ı yeniden oluştur"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Failed to load listings"
+msgstr ""
+
+#: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
+msgid "Stock threshold"
 msgstr ""
 
 #~ msgid "Inherit from global settings"
@@ -2623,8 +2762,8 @@ msgid "Open the Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored price, from quantity 1"
-msgstr "Kayıtlı fiyat, 1 adetten itibaren"
+#~ msgid "Stored price, from quantity 1"
+#~ msgstr "Kayıtlı fiyat, 1 adetten itibaren"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -2809,6 +2948,10 @@ msgstr "Ürün siparişe eklendi"
 #~ msgid "Inherit from channel (Do not track)"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Every administrator"
+msgstr "Tüm yöneticiler"
+
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
@@ -2833,6 +2976,10 @@ msgstr "{productCount, plural, one {Bu seçenek grubu başka bir ürün tarafın
 msgid "My Saved Views"
 msgstr "Kaydedilmiş Görünümlerim"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by an amount"
+msgstr "Tutar ile artır"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "New Customer Pool"
 msgstr ""
@@ -2854,6 +3001,10 @@ msgstr "{0}s için çoğaltma ayarlarını yapılandırın"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "Geçerli filtreyle eşleşen varyant yok."
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent by"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -3141,6 +3292,8 @@ msgstr "Gezinme kısayolları kullanılabilir. Vurgulanan bir tuşa basın."
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
@@ -3155,6 +3308,10 @@ msgstr "Sil"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Not checked yet."
 msgstr "Henüz kontrol edilmedi."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Changed"
+msgstr "Değişenler"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
@@ -3357,6 +3514,10 @@ msgstr ""
 msgid "Failed to unset billing address for order: {0}"
 msgstr "Siparişin fatura adresi kaldırılamadı: {0}"
 
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pools-global-scope.tsx
+msgid "Only an administrator of all Stores can manage customer pools."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
 #~ msgstr ""
@@ -3437,6 +3598,10 @@ msgstr "Fiyat listelerinde ara…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3540,6 +3705,7 @@ msgstr "Yeni vergi kategorisi"
 msgid "Listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
 msgstr "Bir mağaza seçin"
@@ -3560,6 +3726,10 @@ msgstr "Kaydettiğinizde kaldırılır. Ardından:"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Leave blank to keep the default sales channel's token."
 msgstr "Varsayılan satış kanalının token'ını korumak için boş bırakın."
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invited"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Unsaved. This list has no price for it yet."
@@ -3615,7 +3785,9 @@ msgstr "Değişiklik yapılmadı"
 msgid "Set up a Market with a currency first."
 msgstr "Önce bir pazar ve para birimi belirleyin."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# değer fiyat değil} other {# değer fiyat değil}}"
@@ -3646,8 +3818,16 @@ msgstr "Sebep:"
 msgid "Update view"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored price, from quantity {minQuantity}"
+msgstr "Kayıtlı fiyat, {minQuantity} adetten itibaren"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "They choose their own password. The link works once."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
@@ -3708,6 +3888,10 @@ msgstr "Zamanlanmış görev çalıştırılamadı"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "Customer Groups"
 msgstr ""
+
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "Müşteri grubu, bu mağazanın müşteri havuzuna eklenir."
 
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
@@ -3989,6 +4173,7 @@ msgstr "Not eklendi"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "Teslim edilecek miktarları seçin ve teslimat işleyicisini yapılandırın"
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
@@ -4135,6 +4320,10 @@ msgstr "Varlık güncellenemedi"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product"
 msgstr "Ürün seçin"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Active"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -4606,6 +4795,11 @@ msgstr "Yeniden denemeler"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "Satış kanalı"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "Satıcı"
 
@@ -4648,6 +4842,11 @@ msgstr "Durum"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "Stok seviyeleri"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4962,6 +5161,11 @@ msgstr "Arama indeksi yeniden oluşturma başlatılamadı"
 msgid "Select order"
 msgstr "Sipariş seçin"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No prices changed"
+msgstr "Hiçbir fiyat değişmedi"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
 msgstr "Kargo Adresi"
@@ -5246,6 +5450,10 @@ msgstr ""
 msgid "Uploading..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
 msgstr "Bu, bu üründeki tüm seçenek gruplarını kaldıracak ve varyant kurulum seçimine geri dönecektir."
@@ -5261,6 +5469,10 @@ msgstr "Fatura adresi"
 msgid "Add facet value"
 msgstr "Özellik değeri ekle"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "How will they sign in?"
+msgstr ""
+
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
 msgstr "Bu sayfayı görüntüleme izniniz yok."
@@ -5272,6 +5484,10 @@ msgstr "Lütfen hedef koleksiyon seçin"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Review the changes before applying them to the order."
 msgstr "Değişiklikleri siparişe uygulamadan önce gözden geçirin."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-create-draft-order.ts
+msgid "Failed to create draft order"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
@@ -5288,6 +5504,10 @@ msgstr "Bir rol seçin"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order cancelled"
 msgstr "Sipariş iptal edildi"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent"
+msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Available in {channelName}"
@@ -5322,9 +5542,17 @@ msgstr "Yalnızca taslak siparişler tamamlanabilir"
 msgid "Failed to update product"
 msgstr "Ürün güncellenemedi"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "For scripts, seeding, or shops without email set up."
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
 msgstr "Koleksiyon filtresi ekle"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Deleted {name}"
+msgstr "{name} silindi"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Resumed # product in selected Stores} other {Resumed # products in selected Stores}}"
@@ -5373,6 +5601,7 @@ msgstr "Kopyala"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Amount"
 msgstr "Tutar"
 
@@ -5445,6 +5674,10 @@ msgstr "Pazar fiyatı şu anda {0}."
 #: src/lib/providers/format-messages.ts
 msgid "Remove {name}"
 msgstr "{name} öğesini kaldır"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set password and sign in"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5526,6 +5759,10 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "Pick a Store to create this in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product variants"
@@ -5549,6 +5786,10 @@ msgstr "Sistem"
 msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
 msgstr "{markets, plural, one {# pazar} other {# pazar}} içinde {checked, plural, one {# alıcı fiyatı} other {# alıcı fiyatı}} kontrol edildi."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Keeps the rows, the price lists, the filter and the search. Prices are not saved."
+msgstr "Satırları, fiyat listelerini, filtreyi ve aramayı saklar. Fiyatlar kaydedilmez."
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
 msgstr "Müşteri başına kullanım sınırı"
@@ -5563,6 +5804,10 @@ msgstr ""
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "We couldn't load the orders summary"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Send invite"
 msgstr ""
 
 #: src/lib/components/data-input/select-with-options.tsx
@@ -5612,6 +5857,7 @@ msgstr "Genel Görünümü Sil"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -5815,6 +6061,7 @@ msgstr "+{hiddenCount} daha"
 msgid "Failed to update store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "This tier already exists. Choose another quantity."
 msgstr "Bu kademe zaten var. Başka bir miktar seçin."
@@ -5867,6 +6114,10 @@ msgstr "Görünüm başarıyla yeniden adlandırıldı"
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Delete \"{name}\"?"
 msgstr ""
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. Pick a Store to edit it."
+msgstr "Her mağazanın kendi değeri vardır. Düzenlemek için bir mağaza seçin."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -5972,6 +6223,10 @@ msgstr ""
 msgid "Add customer"
 msgstr "Müşteri ekle"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{changed, plural, one {Adjusted # price} other {Adjusted # prices}}"
+msgstr "{changed, plural, one {# fiyat ayarlandı} other {# fiyat ayarlandı}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
@@ -6029,6 +6284,7 @@ msgstr "Hangi pazarların kapsandığı bilinmiyor"
 msgid "Inherit from Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "Open this page from a price list or from the missing prices of a Market."
 msgstr "Bu sayfayı bir fiyat listesinden veya bir pazarın eksik fiyatlarından açın."
@@ -6248,6 +6504,11 @@ msgstr "Odak noktası güncellenemedi"
 msgid "Successfully updated zone"
 msgstr "Bölge başarıyla güncellendi"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite"
+msgstr ""
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "İl/Bölge"
@@ -6311,6 +6572,10 @@ msgstr "Basit ürün"
 msgid "Job Queue"
 msgstr "İş Kuyruğu"
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
+msgid "The draft order is created in this Store, with its products, prices and customers."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "More actions for {name}"
 msgstr "{name} için diğer işlemler"
@@ -6336,6 +6601,7 @@ msgstr "Vergi"
 #~ msgstr "Silmeyi onayla"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Sipariş değiştirilemedi"
@@ -6367,8 +6633,16 @@ msgstr "Farklı bir yerel fiyat için ayrı bir pazar oluşturması amacıyla bi
 msgid "Select display language"
 msgstr "Görüntüleme dili seçin"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Every administrator loses this selection. Prices do not change."
+msgstr "Tüm yöneticiler bu seçimi kaybeder. Fiyatlar değişmez."
+
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {count} {entityName}"
+msgstr ""
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
 msgstr ""
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
@@ -6398,6 +6672,10 @@ msgstr "Kimlik doğrulama yöntemleri"
 #: src/lib/components/data-table/data-table-filter-chip-label.tsx
 msgid "start"
 msgstr "başlangıç"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Show rows"
+msgstr "Satırları göster"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Failed to rotate API key"
@@ -6526,6 +6804,10 @@ msgstr "Tüm pazarlar"
 msgid "This server cannot check the store setup."
 msgstr "Bu sunucu mağaza kurulumunu kontrol edemiyor."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Type a number, such as 5 or 2.5."
+msgstr "5 veya 2,5 gibi bir sayı yazın."
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
 msgstr "Satıcı başarıyla oluşturuldu"
@@ -6647,6 +6929,7 @@ msgstr "Mevcut diller"
 msgid "No price for this variant. The list-wide adjustment applies."
 msgstr "Bu varyantın fiyatı yok. Listenin tamamına uygulanan düzenleme geçerlidir."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Expires"
 msgstr ""
@@ -6719,6 +7002,10 @@ msgstr "Toplam Sipariş"
 msgid "No eligible shipping methods found for this order."
 msgstr "Bu sipariş için uygun kargo yöntemi bulunamadı."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
+msgstr "{tooLarge, plural, one {# fiyat çok büyük olur} other {# fiyat çok büyük olur}}"
+
 #: src/app/routes/_authenticated/_products/components/product-options-table.tsx
 msgid "Add product option"
 msgstr "Ürün seçeneği ekle"
@@ -6779,6 +7066,7 @@ msgid "Select a country"
 msgstr "Bir ülke seçin"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
@@ -6858,6 +7146,10 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "An amount needs prices in one currency. These are in {currencyList}."
+msgstr "Tutar için fiyatların tek bir para biriminde olması gerekir. Bunlar şu para birimlerinde: {currencyList}."
+
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
@@ -6934,6 +7226,10 @@ msgstr ""
 
 #~ msgid "e.g. Size"
 #~ msgstr "örn. Beden"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
+msgstr "{belowZero, plural, one {# fiyat sıfırın altına düşer} other {# fiyat sıfırın altına düşer}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
@@ -7017,6 +7313,12 @@ msgstr ""
 msgid "Listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+#: src/app/routes/_authenticated/_products/products.tsx
+msgid "Sold in"
+msgstr "Satıldığı mağaza"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "New product"
@@ -7076,6 +7378,8 @@ msgstr "Düşük stok widget'ı"
 msgid "Search API keys..."
 msgstr "API anahtarı ara..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Passwords do not match"
 msgstr "Şifreler eşleşmiyor"
@@ -7119,6 +7423,7 @@ msgstr ""
 msgid "Other prices in this Market"
 msgstr "Bu pazardaki diğer fiyatlar"
 
+#: src/app/common/owner/new-entity-owner-scope.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -7209,9 +7514,11 @@ msgid "Select Available Languages"
 msgstr "Mevcut Dilleri Seç"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/edit-prices-bulk-action.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Edit prices"
 msgstr "Fiyatları düzenle"
 
@@ -7244,6 +7551,7 @@ msgstr "Toplam vergi"
 msgid "Draft order status"
 msgstr "Taslak sipariş durumu"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Süresi doldu"
@@ -7299,6 +7607,7 @@ msgid "{percentage}% markup list-wide"
 msgstr "Listenin tamamına %{percentage} artış"
 
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "Customer pools"
@@ -7324,6 +7633,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Some prices are unsaved."
 msgstr "Bazı fiyatlar kaydedilmedi."
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Tax basis"
@@ -7387,6 +7700,10 @@ msgstr "Bu kaydetmedeki başka bir fiyat kaydedilemedi."
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Only fixed prices change."
+msgstr "Yalnızca sabit fiyatlar değişir."
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -7549,6 +7866,10 @@ msgstr "{MARKET_PRICE_PRIORITY} yerine {0} önceliği"
 msgid "Failed to create customer group"
 msgstr "Müşteri grubu oluşturulamadı"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend"
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 #~ msgid "stock locations"
 #~ msgstr "stok konumu"
@@ -7558,11 +7879,16 @@ msgstr "Müşteri grubu oluşturulamadı"
 msgid "No results found."
 msgstr "Sonuç bulunamadı."
 
+#: src/app/common/page-store-label.tsx
+#: src/app/common/settings-store/settings-store-label.tsx
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7644,6 +7970,7 @@ msgstr ""
 msgid "Add option group"
 msgstr "Seçenek grubu ekle"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "All"
 msgstr "Tümü"
@@ -7723,6 +8050,10 @@ msgstr "{entityIdsLength, plural, one {# ürün için özellik değerleri günce
 msgid "No items match your current filters. Try clearing them to see more."
 msgstr "Mevcut filtrelerinizle eşleşen öğe yok. Daha fazlasını görmek için filtreleri temizlemeyi deneyin."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by an amount"
+msgstr "Tutar ile azalt"
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Filter variants..."
 msgstr "Varyantları filtrele..."
@@ -7756,6 +8087,10 @@ msgstr "İade #{0}, {1} durumuna geçti"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Customers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Delete {removingName}?"
+msgstr "{removingName} silinsin mi?"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 4"
@@ -7902,6 +8237,12 @@ msgstr "Açıklama"
 msgid "Price in {0}"
 msgstr "{0} pazarındaki fiyat"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Save selection"
+msgstr "Seçimi kaydet"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
@@ -7909,6 +8250,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "No Market"
 msgstr "Pazar yok"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Your password is set. Signing you in…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -7925,6 +8270,7 @@ msgstr "Kontrol edilecek başka kanallar var"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 #: src/lib/providers/format-messages.ts
@@ -7973,6 +8319,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "Bu hafta"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Change"
+msgstr "Değişiklik"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Other Stores"
@@ -8204,6 +8554,10 @@ msgstr ""
 msgid "List in Store…"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "The customer joins the customer pool of this Store."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Tüm olası sipariş durumları ve geçişleri. Mevcut durum vurgulanmıştır."
@@ -8384,6 +8738,7 @@ msgid "Remove price"
 msgstr "Fiyatı kaldır"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
 msgstr ""
@@ -8428,6 +8783,10 @@ msgstr "Düzeni düzenle"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "Bu bağlantı geçersiz veya süresi dolmuş"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can set it after you save."
+msgstr "Her mağazanın kendi değeri vardır. Kaydettikten sonra ayarlayabilirsiniz."
 
 #~ msgid "Insert link"
 #~ msgstr "Bağlantı ekle"
@@ -8607,8 +8966,8 @@ msgid "Show granted only"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored discount off the base price, from quantity 1"
-msgstr "Taban fiyattan kayıtlı indirim, 1 adetten itibaren"
+#~ msgid "Stored discount off the base price, from quantity 1"
+#~ msgstr "Taban fiyattan kayıtlı indirim, 1 adetten itibaren"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Could not load prices"
@@ -8660,6 +9019,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "Reset selection"
 msgstr "Seçimi sıfırla"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by a percentage"
+msgstr "Yüzde ile azalt"
 
 #: src/app/routes/_authenticated/_orders/components/order-address.tsx
 msgid "No address"
@@ -8750,6 +9113,15 @@ msgstr "Tüm kullanıcıların erişimine açmak için bir görünümü \"Genel\
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
+msgstr ""
+
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "That Store isn't available. Pick another Store."
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to revoke the invite"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -8880,6 +9252,10 @@ msgstr "Bölgeler"
 msgid "Drop files here to upload"
 msgstr "Yüklemek için dosyaları buraya bırakın"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by a percentage"
+msgstr "Yüzde ile artır"
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
 msgstr ""
@@ -8913,6 +9289,7 @@ msgstr "Yeni seçenek grubu"
 #~ msgid "Last updated {0}"
 #~ msgstr "Son güncelleme {0}"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -9138,6 +9515,10 @@ msgstr "genel"
 msgid "Successfully updated tax category"
 msgstr "Vergi kategorisi başarıyla güncellendi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Saved {name}"
+msgstr "{name} kaydedildi"
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Move"
 msgstr "Taşı"
@@ -9327,6 +9708,10 @@ msgstr "Ödeme detayları"
 msgid "Leave empty to allow all current and future Markets of this Store."
 msgstr "Bu mağazanın mevcut ve gelecekteki tüm pazarlarına izin vermek için boş bırakın."
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # product} other {Select up to # products}}"
+msgstr "{max, plural, one {En fazla # ürün seçin} other {En fazla # ürün seçin}}"
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
 msgstr "Arama indeksini yeniden oluştur"
@@ -9399,6 +9784,11 @@ msgstr ""
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "Tabloya filtre uygulayın ve başlamak için \"Görünümü Kaydet\"e tıklayın."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-search-box.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-search-box.tsx
+msgid "Search by name or SKU"
+msgstr "Ad veya SKU ile ara"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -9672,6 +10062,11 @@ msgstr ""
 msgid "Pause in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Remove tier"
+msgstr "Kademeyi kaldır"
+
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} seçili"
@@ -9780,6 +10175,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "Tanımlayıcı"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Overrides"
+msgstr "Geçersiz kılmalar"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
@@ -9974,6 +10373,10 @@ msgstr "Bu varyantın pazar fiyatı yüklenemedi"
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{count, plural, one {Adjust # price} other {Adjust # prices}}"
+msgstr "{count, plural, one {# fiyatı ayarla} other {# fiyatı ayarla}}"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
 msgstr "Genel görünüm kişisel görünüme dönüştürülemedi"
@@ -10084,6 +10487,10 @@ msgstr "Müşteriler gruptan kaldırılamadı"
 
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
 msgid "Change state"
+msgstr ""
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set up your account"
 msgstr ""
 
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
@@ -10200,6 +10607,10 @@ msgstr "Pazar fiyatı kaydedilemedi."
 msgid "Refund transitioned"
 msgstr "İade geçiş yaptı"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No variants match"
+msgstr "Eşleşen varyant yok"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using native authentication strategy"
 msgstr "Yerel kimlik doğrulama stratejisi kullanılıyor"
@@ -10212,6 +10623,7 @@ msgstr "Mevcut"
 msgid "Log in as customer"
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -10291,6 +10703,10 @@ msgstr "Koleksiyon ara..."
 msgid "Use a shared color marker to make Stores easier to recognize."
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "This invite link is invalid or has expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "Ürüne seçenek grubu ekle"
@@ -10366,6 +10782,10 @@ msgstr "Yapılandırılmış fiyat hesaplaması kontrol edilemedi."
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Search stores..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "The selection is deleted. Prices do not change."
+msgstr "Seçim silinir. Fiyatlar değişmez."
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} sales channels of this Store are listed."
@@ -10444,6 +10864,7 @@ msgstr ""
 msgid "Successfully updated administrator"
 msgstr "Yönetici başarıyla güncellendi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -10471,6 +10892,7 @@ msgstr "Genel görünüm silinemedi"
 msgid "Default language"
 msgstr "Varsayılan dil"
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -10534,6 +10956,10 @@ msgstr "İkili"
 msgid "Successfully updated option group"
 msgstr "Seçenek grubu başarıyla güncellendi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Check the variants whose prices you want to adjust."
+msgstr "Fiyatlarını ayarlamak istediğiniz varyantları işaretleyin."
+
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "The discounts the order was paid with were kept"
 msgstr ""
@@ -10575,6 +11001,14 @@ msgstr "Değişmedi"
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Errors"
+msgstr "Hatalar"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Show all tiers"
+msgstr "Tüm kademeleri göster"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "A discount is above 0% and at most 100%."
@@ -10639,6 +11073,10 @@ msgstr "Salt okunur"
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
 msgstr "Seçili duruma geç"
+
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "Pick a Seller to create this for."
+msgstr ""
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
@@ -10928,9 +11366,17 @@ msgstr "Fiyatını belirlemek istediğiniz mağazayı seçin."
 msgid "Could not load the variants"
 msgstr "Varyantlar yüklenemedi"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Email them an invite link"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
 msgstr "İlk müşterinizi oluşturun"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Could not save the selection"
+msgstr "Seçim kaydedilemedi"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
 #~ msgid "Use a shared color marker to make channels easier to recognize."
@@ -11027,6 +11473,10 @@ msgstr ""
 msgid "As the Market sets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # variant} other {Select up to # variants}}"
+msgstr "{max, plural, one {En fazla # varyant seçin} other {En fazla # varyant seçin}}"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -11042,13 +11492,22 @@ msgstr ""
 msgid "less than"
 msgstr "küçüktür"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Filters cover this page only. Narrow the selection to filter everything."
+msgstr "Filtreler yalnızca bu sayfayı kapsar. Her şeyi filtrelemek için seçimi daraltın."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "We could not load the Stores of this variant."
 msgstr "Bu varyantın mağazaları yüklenemedi."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Missing"
 msgstr "Eksik"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity}. Buyers get the price from quantity {from}."
+msgstr "{minQuantity} adetten itibaren fiyat yok. Alıcılar {from} adetten itibaren geçerli fiyatı alır."
 
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
@@ -11084,15 +11543,21 @@ msgstr "Arama sonuçları yüklenemedi"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
+#: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
 msgstr "Metrikler"
 
 #: src/lib/components/layout/nav-user.tsx
+#: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
 msgstr "Dil"
 
 #~ msgid "1 item"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Visible to"
+msgstr "Görebilenler"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"
@@ -11189,6 +11654,10 @@ msgstr "Kargo yöntemi oluşturulamadı"
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "They stay in the other channels they are assigned to."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Hide # quantity tier of {variantName}} other {Hide # quantity tiers of {variantName}}}"
+msgstr "{count, plural, one {{variantName} için # miktar kademesini gizle} other {{variantName} için # miktar kademesini gizle}}"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "New registrations in the selected period"
@@ -11465,6 +11934,10 @@ msgstr "Sipariş sürecini görüntüle"
 msgid "Failed to duplicate view"
 msgstr "Görünüm çoğaltılamadı"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{skipped, plural, one {# selected cell is skipped: it is empty, inherited, read-only or a discount.} other {# selected cells are skipped: they are empty, inherited, read-only or discounts.}}"
+msgstr "{skipped, plural, one {Seçili # hücre atlanır: boş, devralınmış, salt okunur veya indirim.} other {Seçili # hücre atlanır: boş, devralınmış, salt okunur veya indirim.}}"
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default shipping address"
 msgstr "Varsayılan kargo adresi olarak kullan"
@@ -11638,6 +12111,13 @@ msgstr "Devam et"
 msgid "Promotions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Add quantity tier"
+msgstr "Miktar kademesi ekle"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Pick a Store to see stock"
@@ -11709,6 +12189,11 @@ msgstr "Özellikleri seçin"
 #. placeholder {2}: row.variants.notListed
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "{0} listed, {1} paused, {2} not listed"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Confirm password"
 msgstr ""
 
 #~ msgid "Set link"
@@ -11878,6 +12363,10 @@ msgstr "Bir veya daha fazla varlığa göz atın ve seçin"
 msgid "Loading collections..."
 msgstr "Koleksiyonlar yükleniyor..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Only you"
+msgstr "Yalnızca siz"
+
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Successfully updated facet value"
 msgstr "Özellik değeri başarıyla güncellendi"
@@ -12041,6 +12530,11 @@ msgstr ""
 msgid "Search..."
 msgstr "Ara..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite sent to {emailAddress}"
+msgstr ""
+
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Language: {0}"
 #~ msgstr "Dil: {0}"
@@ -12077,6 +12571,7 @@ msgstr "{0, plural, one {# ürün} other {# ürün}}"
 msgid "Remove option group {name}"
 msgstr "{name} seçenek grubunu kaldır"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Minimum quantity"
@@ -12135,6 +12630,11 @@ msgstr ""
 msgid "Saved the price"
 msgstr ""
 
+#. placeholder {0}: daysLeft(invite.expiresAt)
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "{0, plural, one {# day left} other {# days left}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
 msgstr "İade tamamlandı"
@@ -12158,6 +12658,10 @@ msgstr "Projeyi görüntüle"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
 msgstr "Yeni Seçenek Grubu"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Set a password now"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -12185,8 +12689,8 @@ msgid "This variant has no prices in any price list."
 msgstr ""
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
-msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
-msgstr ""
+#~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
@@ -12465,6 +12969,10 @@ msgstr "Seçenek"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
 msgid "Up to {max} price lists. Remove one to add another."
 msgstr "En fazla {max} fiyat listesi. Başka bir tane eklemek için birini kaldırın."
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

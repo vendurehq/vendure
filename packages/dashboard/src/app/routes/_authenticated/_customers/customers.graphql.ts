@@ -104,6 +104,7 @@ export const customerOrderListDocument = graphql(`
                     total
                     totalWithTax
                     currencyCode
+                    storeId
                 }
                 totalItems
             }

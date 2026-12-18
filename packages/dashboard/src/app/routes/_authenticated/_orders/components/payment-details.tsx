@@ -16,10 +16,10 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -46,6 +46,7 @@ type PaymentDetailsProps = {
 };
 
 export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<PaymentDetailsProps>) {
+    const scopedApi = useScopedApi();
     const { formatCurrency, formatDate } = useLocalFormat();
     const { t } = useLingui();
     const { getTranslatedPaymentState, getTranslatedRefundState } = useDynamicTranslations();
@@ -53,7 +54,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
     const [selectedRefundId, setSelectedRefundId] = useState<string | null>(null);
 
     const settlePaymentMutation = useMutation({
-        mutationFn: api.mutate(settlePaymentDocument),
+        mutationFn: scopedApi.mutate(settlePaymentDocument),
         onSuccess: (result: ResultOf<typeof settlePaymentDocument>) => {
             if (result.settlePayment.__typename === 'Payment') {
                 toast.success(t`Payment settled successfully`);
@@ -68,7 +69,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
     });
 
     const transitionPaymentMutation = useMutation({
-        mutationFn: api.mutate(transitionPaymentToStateDocument),
+        mutationFn: scopedApi.mutate(transitionPaymentToStateDocument),
         onSuccess: (result: ResultOf<typeof transitionPaymentToStateDocument>) => {
             if (result.transitionPaymentToState.__typename === 'Payment') {
                 toast.success(t`Payment state updated successfully`);
@@ -83,7 +84,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
     });
 
     const cancelPaymentMutation = useMutation({
-        mutationFn: api.mutate(cancelPaymentDocument),
+        mutationFn: scopedApi.mutate(cancelPaymentDocument),
         onSuccess: (result: ResultOf<typeof cancelPaymentDocument>) => {
             if (result.cancelPayment.__typename === 'Payment') {
                 toast.success(t`Payment cancelled successfully`);
@@ -98,7 +99,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
     });
 
     const settleRefundMutation = useMutation({
-        mutationFn: api.mutate(settleRefundDocument),
+        mutationFn: scopedApi.mutate(settleRefundDocument),
         onSuccess: (result: ResultOf<typeof settleRefundDocument>) => {
             if (result.settleRefund.__typename === 'Refund') {
                 toast.success(t`Refund settled successfully`);

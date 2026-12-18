@@ -18,7 +18,7 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { Client } from 'pg';
-import { PostgresDataSourceOptions } from 'typeorm/driver/postgres/PostgresDataSourceOptions';
+import { DataSourceOptions } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { pollUntil } from './utils/poll-until';
@@ -145,8 +145,10 @@ describe.skipIf(process.env.DB !== 'postgres')('PgNotifyJobQueueStrategy', () =>
         await sleep(POLL_INTERVAL * 1.5);
         const connection = server.app.get(TransactionalConnection);
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-        const { host, port, username, password, database } = connection.rawConnection
-            .options as PostgresDataSourceOptions;
+        const { host, port, username, password, database } = connection.rawConnection.options as Extract<
+            DataSourceOptions,
+            { type: 'postgres' }
+        >;
         const observer = new Client({ host, port, user: username, password: password as string, database });
         const notified: string[] = [];
         observer.on('notification', message => notified.push(message.payload ?? ''));

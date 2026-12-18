@@ -1,6 +1,7 @@
-import { api } from '@/vdb/graphql/api.js';
 import { storeMarketsDocument } from '@/vdb/graphql/scope.graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
 
 /**
@@ -12,6 +13,7 @@ const MARKET_PICKER_LIMIT = 100;
  * @description
  * The Markets of the active Store and the means to pick one, without rendering. `isVisible` is
  * true only when the Store has more than one Market. It lists up to 100 Markets, by code.
+ * Inside a {@link LocalScopeProvider} it lists and picks the Markets of the page's Store.
  *
  * @docsCategory hooks
  * @docsPage useMarketPicker
@@ -19,11 +21,14 @@ const MARKET_PICKER_LIMIT = 100;
  */
 export function useMarketPicker() {
     const { scope, market, setMarket } = useScope();
+    // The page's Store can be one the Dashboard's scope can't read
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
     const storeId = scope?.storeId;
     const { data } = useQuery({
-        queryKey: ['storeMarkets', storeId],
+        queryKey: ['storeMarkets', storeId, localQueryKey],
         queryFn: () =>
-            api.query(storeMarketsDocument, {
+            scopedApi.query(storeMarketsDocument, {
                 id: storeId as string,
                 options: { take: MARKET_PICKER_LIMIT, sort: { code: 'ASC' } },
             }),

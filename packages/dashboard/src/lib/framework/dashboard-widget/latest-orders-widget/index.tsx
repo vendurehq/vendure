@@ -8,6 +8,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { useLingui } from '@lingui/react/macro';
@@ -35,6 +36,13 @@ export function LatestOrdersWidget() {
     ]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(tableSettings?.pageSize ?? 10);
+    // Another Store of the Insights page starts at the first page, without the orders of the Store before
+    const { queryKey: scopeKey } = useInsightsWidgetScope();
+    const [pageScopeKey, setPageScopeKey] = useState(scopeKey);
+    if (pageScopeKey !== scopeKey) {
+        setPageScopeKey(scopeKey);
+        setPage(1);
+    }
 
     // Update page size if user settings change
     useEffect(() => {
@@ -58,6 +66,7 @@ export function LatestOrdersWidget() {
                 body must be cancelled for the bands to run edge to edge. */}
             <div className="-ms-(--card-ps) -me-(--card-px)">
                 <PaginatedListDataTable
+                    key={scopeKey ?? 'dashboard-scope'}
                     frame="plain"
                     page={page}
                     transformVariables={variables => ({

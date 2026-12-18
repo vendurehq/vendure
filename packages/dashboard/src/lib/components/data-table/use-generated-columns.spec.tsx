@@ -7,8 +7,11 @@ import { PageBlockContext } from '@/vdb/framework/layout-engine/page-block-provi
 import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CellContext, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { getByRole } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
+import { parse } from 'graphql';
 import { act, type ReactNode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -21,6 +24,22 @@ import { useGeneratedColumns } from './use-generated-columns.js';
 vi.mock('virtual:admin-api-schema', () => {
     return import('../../framework/document-introspection/testing-utils.js').then(m => m.getMockSchemaInfo());
 });
+
+const apiMutate = vi.hoisted(() => vi.fn());
+const localScope = vi.hoisted(() => ({ value: undefined as unknown }));
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { mutate: apiMutate } }));
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => localScope.value }));
+vi.mock('@/vdb/hooks/use-paginated-list.js', () => ({
+    usePaginatedList: () => ({ refetchPaginatedList: vi.fn() }),
+}));
+// The row's Delete item, without its confirmation dialog
+vi.mock('./data-table-bulk-action-item.js', () => ({
+    DataTableBulkActionItem: ({ label, onClick }: { label: ReactNode; onClick: () => void }) => (
+        <button type="button" role="menuitem" onClick={onClick}>
+            {label}
+        </button>
+    ),
+}));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -522,6 +541,66 @@ it('gives the row actions button an accessible name', async () => {
 
         expect(getByRole(container, 'button', { name: 'Row actions', exact: true })).toBeTruthy();
     } finally {
+        await act(async () => root.unmount());
+        container.remove();
+    }
+});
+
+// OSS-2005 — a row of a list in a page's scope is deleted in that scope, which the list reads
+it("deletes a row in the page's scope", async () => {
+    // jsdom has no CSS.escape or PointerEvent, which the design system's menu uses
+    globalThis.CSS ??= {} as typeof CSS;
+    CSS.escape ??= (value: string) => value.replace(/[^\w-]/g, char => `\\${char}`);
+    globalThis.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
+    localScope.value = { requestHeaders: { 'vendure-store': '2' }, queryKey: 'local-scope:STORE:2::' };
+    apiMutate.mockResolvedValue({ deleteProduct: { result: 'DELETED', message: '' } });
+    const deleteMutation = parse(
+        'mutation DeleteProduct($id: ID!) { deleteProduct(id: $id) { result message } }',
+    ) as any;
+
+    function ActionsCell() {
+        const { columns } = useGeneratedColumns({
+            fields: [],
+            deleteMutation,
+            includeSelectionColumn: false,
+        });
+        const column = columns.find(c => c.id === 'actions')!;
+        return (
+            <>{flexRender(column.cell, { ...cellContext, row: { id: '0', original: { id: '7' } } } as any)}</>
+        );
+    }
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    const user = userEvent.setup();
+    try {
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={new QueryClient()}>
+                    <I18nProvider i18n={i18n}>
+                        <PageContext.Provider value={{ pageId: 'test-delete-in-page-scope' }}>
+                            <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
+                                <ActionsCell />
+                            </PageBlockContext.Provider>
+                        </PageContext.Provider>
+                    </I18nProvider>
+                </QueryClientProvider>,
+            );
+        });
+        await user.click(getByRole(container, 'button', { name: 'Row actions', exact: true }));
+        // The menu finishes opening in animation frames
+        for (let i = 0; i < 5; i++) {
+            await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+        }
+        const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+            element => element.textContent === 'Delete',
+        );
+        await user.click(item!);
+        await act(() => vi.waitFor(() => expect(apiMutate).toHaveBeenCalled()));
+
+        expect(apiMutate).toHaveBeenCalledWith(deleteMutation, { id: '7' }, { 'vendure-store': '2' });
+    } finally {
+        localScope.value = undefined;
         await act(async () => root.unmount());
         container.remove();
     }

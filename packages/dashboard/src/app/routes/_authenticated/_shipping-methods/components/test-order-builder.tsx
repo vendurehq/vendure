@@ -7,9 +7,9 @@ import { AccordionContent, AccordionItem, AccordionTrigger } from '@/vdb/compone
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { LS_KEY_SHIPPING_TEST_ORDER } from '@/vdb/constants.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { getShippingTestOrderStorageKey } from '@/vdb/storage-keys.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {
     ColumnDef,
@@ -38,9 +38,14 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
     const { market, store } = useScope();
+    // The panel mounts this once its Store and Market are known, and again when they change, so
+    // the key is read once
+    const [storageKey] = useState(() =>
+        getShippingTestOrderStorageKey({ storeId: store?.id, marketCode: market?.code }),
+    );
     const [lines, setLines] = useState<TestOrderLine[]>(() => {
         try {
-            const stored = localStorage.getItem(LS_KEY_SHIPPING_TEST_ORDER);
+            const stored = localStorage.getItem(storageKey);
             return stored ? JSON.parse(stored) : [];
         } catch {
             return [];
@@ -53,12 +58,12 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
 
     useEffect(() => {
         try {
-            localStorage.setItem(LS_KEY_SHIPPING_TEST_ORDER, JSON.stringify(lines));
+            localStorage.setItem(storageKey, JSON.stringify(lines));
         } catch {
             // Ignore localStorage errors
         }
         onOrderLinesChange(lines);
-    }, [lines, onOrderLinesChange]);
+    }, [storageKey, lines, onOrderLinesChange]);
 
     const addProduct = (product: Parameters<ProductVariantSelectorProps['onProductVariantSelect']>[0]) => {
         if (!lines.find(l => l.id === product.productVariantId)) {

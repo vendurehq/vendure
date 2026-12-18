@@ -87,8 +87,8 @@ as `disabled`, as above, so the input cannot be changed.
 
 For a **readonly** relation custom field, the component also receives the related entity as `props.relatedEntity`,
 or an array of them for a `list: true` field. It holds the related entity's scalar fields, not its relations, so
-use it to render the relation (e.g. `relatedEntity?.name`). It is `null` when the relation is not set, and
-`undefined` on a create form.
+use it to render the relation (e.g. `relatedEntity?.name`). When the relation is not set, it is `null`, or an
+empty array for a `list: true` field. It is `undefined` on a create form.
 :::
 
 ### Multi Selection

@@ -10,11 +10,11 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -38,6 +38,7 @@ type FulfillmentDetailsProps = {
 };
 
 export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<FulfillmentDetailsProps>) {
+    const scopedApi = useScopedApi();
     const { formatDate } = useLocalFormat();
     const { t } = useLingui();
     const { getTranslatedFulfillmentState } = useDynamicTranslations();
@@ -52,7 +53,7 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
     const orderLinesMap = new Map(order.lines.map(line => [line.id, line]));
 
     const transitionFulfillmentMutation = useMutation({
-        mutationFn: api.mutate(transitionFulfillmentToStateDocument),
+        mutationFn: scopedApi.mutate(transitionFulfillmentToStateDocument),
         onSuccess: (result: ResultOf<typeof transitionFulfillmentToStateDocument>) => {
             const fulfillment = result.transitionFulfillmentToState;
             if (fulfillment.__typename === 'Fulfillment') {

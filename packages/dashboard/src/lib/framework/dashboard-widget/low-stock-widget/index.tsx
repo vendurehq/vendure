@@ -1,8 +1,8 @@
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
-import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
-import { api } from '@/vdb/graphql/api.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -38,14 +38,16 @@ interface LowStockWidgetConfig extends Record<string, unknown> {
 }
 
 export function LowStockWidget() {
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const [config, setConfig] = useWidgetConfig<LowStockWidgetConfig>();
     const threshold = config.threshold;
 
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'low-stock-widget'],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'low-stock-widget', scopeKey],
+        placeholderData,
         queryFn: () =>
-            api.query(lowStockVariantsQuery, {
+            scopedApi.query(lowStockVariantsQuery, {
                 options: {
                     take: CANDIDATE_POOL_SIZE,
                 },
@@ -64,18 +66,17 @@ export function LowStockWidget() {
             title={t`Low Stock`}
             description={t`Saleable stock at or below ${threshold}, from a sample of ${CANDIDATE_POOL_SIZE} variants`}
             actions={
-                <Tabs
+                <SegmentedControl
                     value={String(threshold)}
                     onValueChange={value => setConfig({ threshold: Number(value) })}
+                    aria-label={t`Stock threshold`}
                 >
-                    <TabsList>
-                        {THRESHOLD_OPTIONS.map(option => (
-                            <TabsTrigger key={option} value={String(option)}>
-                                {`≤ ${option}`}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </Tabs>
+                    {THRESHOLD_OPTIONS.map(option => (
+                        <SegmentedControlItem key={option} value={String(option)}>
+                            {`≤ ${option}`}
+                        </SegmentedControlItem>
+                    ))}
+                </SegmentedControl>
             }
         >
             {isPending ? (

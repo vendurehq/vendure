@@ -188,7 +188,8 @@ function ReturnLink({ from, storeId }: Readonly<{ from?: 'setup' | 'store'; stor
     const { hasPermissions } = usePermissions();
     if (from === 'setup') {
         return (
-            <Button variant="outline" render={<Link to="/" search={{ setup: true }} />}>
+            // Home shows the checklist of the Market's Store
+            <Button variant="outline" render={<Link to="/" search={{ setup: true, store: storeId }} />}>
                 <Trans>Back to store setup</Trans>
             </Button>
         );

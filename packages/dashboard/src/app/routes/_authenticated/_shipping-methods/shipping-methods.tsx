@@ -8,6 +8,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { useNewRecordSearch } from '../../../common/owner/use-new-record-search.js';
+
 import { DeleteShippingMethodsBulkAction } from './components/shipping-method-bulk-actions.js';
 import { TestShippingMethodsSheet } from './components/test-shipping-methods-sheet.js';
 import { shippingMethodListQuery } from './shipping-methods.graphql.js';
@@ -19,6 +21,7 @@ export const Route = createFileRoute('/_authenticated/_shipping-methods/shipping
 
 function ShippingMethodListPage() {
     const owner = useOwnerColumn();
+    const newRecordSearch = useNewRecordSearch();
     const { t } = useLingui();
     return (
         <ListPage
@@ -62,7 +65,7 @@ function ShippingMethodListPage() {
                 <TestShippingMethodsSheet />
             </ActionBarItem>
             <ActionBarItem itemId="create-button" requiresPermission={['CreateShippingMethod']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={newRecordSearch} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Shipping Method</Trans>
                 </Button>

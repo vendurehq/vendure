@@ -426,7 +426,7 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
             }
             const result = await handler.handle(
                 event as any,
-                globalTemplateVars as { [key: string]: any },
+                globalTemplateVars,
                 injector,
             );
             if (!result) {

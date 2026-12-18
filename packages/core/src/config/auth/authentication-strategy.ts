@@ -2,6 +2,7 @@ import { DocumentNode } from 'graphql';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
+import { Administrator } from '../../entity/administrator/administrator.entity';
 import { User } from '../../entity/user/user.entity';
 
 /**
@@ -80,4 +81,30 @@ export interface AuthenticationStrategy<Data = unknown> extends InjectableStrate
      * related to the user logging out with the external provider.
      */
     onLogOut?(ctx: RequestContext, user: User): Promise<void>;
+
+    /**
+     * @description
+     * Invites an Administrator who was created without a password, so that they can set up
+     * their own way of signing in. Only Admin API strategies use this method.
+     *
+     * Vendure calls it after the `createAdministrator` mutation saves an Administrator without a
+     * password, and again for each `resendAdministratorInvite`. By then the Administrator and their
+     * User are saved, the Roles are assigned, and `administrator.invitedAt` and
+     * `administrator.invitedBy` are set. The User has `verified: false` and no authentication
+     * methods unless an earlier invite added one.
+     *
+     * A resent invite must stop the previous one from working.
+     *
+     * The Dashboard offers to invite an Administrator only when one of the configured
+     * `adminAuthenticationStrategy` strategies implements this method. If several do, Vendure
+     * uses the first one.
+     *
+     * The {@link NativeAuthenticationStrategy} implements this by giving the User a native
+     * credential with no password and a verification token, and publishing an
+     * {@link AdministratorInvitedEvent}.
+     *
+     * @experimental
+     * @since 3.9.0
+     */
+    inviteAdministrator?(ctx: RequestContext, administrator: Administrator): Promise<void>;
 }

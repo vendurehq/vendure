@@ -26,7 +26,13 @@ export function StoreDefaultMarket({ market, storeId, variantId }: Readonly<Stor
             <p>
                 {canOpen ? (
                     <TextLink
-                        render={<Link to="/markets/$id" params={{ id: market.id }} search={{ variantId }} />}
+                        render={
+                            <Link
+                                to="/markets/$id"
+                                params={{ id: market.id }}
+                                search={{ variantId, storeId }}
+                            />
+                        }
                     >
                         {market.code}
                     </TextLink>

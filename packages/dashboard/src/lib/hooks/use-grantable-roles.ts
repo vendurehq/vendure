@@ -104,12 +104,13 @@ export function useGrantableRoles(options: GrantOptions = {}) {
     );
 
     /**
-     * The scopes picked when the Role is picked.
+     * The scopes picked when the Role is picked (see `defaultGrantScopes`). They never come from
+     * the Dashboard's scope.
      */
     const defaultScopesFor = useCallback(
-        (roleId: string, activeScope: RoleScope | undefined): RoleScope[] => {
+        (roleId: string): RoleScope[] => {
             const role = roleById(roleId);
-            return role ? defaultGrantScopes(role, activeScope, scopes, scopesByName, grantOptions) : [];
+            return role ? defaultGrantScopes(role, scopes, scopesByName, grantOptions) : [];
         },
         [roleById, scopes, scopesByName, grantOptions],
     );

@@ -13,9 +13,10 @@ import { FieldError, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js'
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
-import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -86,10 +87,13 @@ export function AddProductVariantDialog({
     onSuccess?: () => void;
 }) {
     const [open, setOpen] = useState(false);
+    // The page's scope, such as the Store of the product page's link
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
 
     const { data: productData } = useQuery({
-        queryKey: ['productOptionGroups', productId],
-        queryFn: () => api.query(getProductOptionGroupsDocument, { productId }),
+        queryKey: ['productOptionGroups', productId, localQueryKey],
+        queryFn: () => scopedApi.query(getProductOptionGroupsDocument, { productId }),
     });
 
     if (!productData?.product) return null;
@@ -123,10 +127,11 @@ export function AddProductVariantDialog({
 
 // The dialog content mounts on each open, so every open starts with a new form.
 function AddProductVariantForm({ productId, onCreated }: { productId: string; onCreated: () => void }) {
-    const { market, store } = useScope();
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const defaultLanguageCode = useDefaultLanguageCode();
     const pricing = useVariantPricing(productId);
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
     const [duplicateVariantError, setDuplicateVariantError] = useState<string | null>(null);
     const [nameTouched, setNameTouched] = useState(false);
 
@@ -137,8 +142,8 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
         refetch,
         isFetchedAfterMount,
     } = useQuery({
-        queryKey: ['productOptionGroups', productId],
-        queryFn: () => api.query(getProductOptionGroupsDocument, { productId }),
+        queryKey: ['productOptionGroups', productId, localQueryKey],
+        queryFn: () => scopedApi.query(getProductOptionGroupsDocument, { productId }),
         refetchOnMount: 'always',
     });
 
@@ -231,7 +236,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
     });
 
     const createProductOptionMutation = useMutation({
-        mutationFn: api.mutate(createProductOptionDocument),
+        mutationFn: scopedApi.mutate(createProductOptionDocument),
         onSuccess: (
             result: ResultOf<typeof createProductOptionDocument>,
             variables: VariablesOf<typeof createProductOptionDocument>,

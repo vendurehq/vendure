@@ -26,7 +26,18 @@ vi.mock('virtual:admin-api-schema', async () => {
 });
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
 vi.mock('@/vdb/hooks/use-page.js', () => ({ usePage: () => ({ pageId: 'product-detail' }) }));
-vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: { kind: 'GLOBAL' } }) }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: { kind: 'GLOBAL' }, coverage: { global: false, storeIds: [], sellerIds: [] } }),
+}));
+// The table picks its Store in its own scope: the stand-in keeps the props it gets
+const localScopeProps = vi.hoisted(() => ({ current: undefined as any }));
+vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
+    ...(await importOriginal()),
+    LocalScopeProvider: (props: { children: unknown }) => {
+        localScopeProps.current = props;
+        return props.children;
+    },
+}));
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => ({ setTableSettings: () => undefined }),
@@ -190,6 +201,18 @@ describe('ProductVariantsTable', () => {
         expect(table()?.textContent).toBe('Laptop 8GB');
         show(TABLET);
         expect(table()?.textContent).toBe('Tablet 32GB');
+    });
+
+    // OSS-2005 — the Store picked for one product is not the next product's
+    it('forgets the Store picked in the table when the product changes', async () => {
+        show(LAPTOP);
+        expect(localScopeProps.current.scope).toBeUndefined();
+
+        act(() => localScopeProps.current.onScopeChange({ kind: 'STORE', storeId: '2' }));
+        expect(localScopeProps.current.scope).toEqual({ kind: 'STORE', storeId: '2' });
+
+        show(TABLET);
+        expect(localScopeProps.current.scope).toBeUndefined();
     });
 
     it('clears the selection and the page when the product changes', async () => {

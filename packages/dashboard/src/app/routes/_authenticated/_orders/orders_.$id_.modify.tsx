@@ -1,4 +1,5 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
@@ -11,9 +12,9 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { getDetailQueryOptions, useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { type CreateAddressInput } from '@/vdb/graphql/common-operations.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -25,7 +26,12 @@ import { AddSurchargeForm } from './components/add-surcharge-form.js';
 import { CustomerAddressSelector } from './components/customer-address-selector.js';
 import { EditOrderTable } from './components/edit-order-table.js';
 import { OrderAddress } from './components/order-address.js';
-import { OrderModificationPreviewDialog } from './components/order-modification-preview-dialog.js';
+import {
+    type ModifyOrderInput,
+    OrderModificationPreviewDialog,
+    type OrderFragment,
+    type SavedModification,
+} from './components/order-modification-preview-dialog.js';
 import { OrderModificationSummary } from './components/order-modification-summary.js';
 import {
     ManuallySelectNextState,
@@ -33,8 +39,9 @@ import {
 } from './components/use-transition-order-to-state.js';
 import { draftOrderEligibleShippingMethodsDocument, orderDetailDocument } from './orders.graphql.js';
 import { loadModifyingOrder } from './utils/order-detail-loaders.js';
+import { useOrderSearch, validateOrderSearch } from './utils/order-scope.js';
 import { AddressFragment } from './utils/order-types.js';
-import { computePendingOrder } from './utils/order-utils.js';
+import { computePendingOrder, hasUnsettledModifications } from './utils/order-utils.js';
 import { useModifyOrder } from './utils/use-modify-order.js';
 
 const pageId = 'order-modify';
@@ -53,23 +60,36 @@ export const Route = createFileRoute('/_authenticated/_orders/orders_/$id_/modif
             ],
         },
     },
-    loader: async ({ context, params }) => loadModifyingOrder(context, params),
+    validateSearch: validateOrderSearch,
+    loaderDeps: ({ search }) => ({ store: search.store }),
+    loader: async ({ context, params, deps }) => loadModifyingOrder(context, params, deps.store),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
 function ModifyOrderPage() {
     const params = Route.useParams();
+    const { scope } = Route.useLoaderData();
     // The router reuses the page when only the order ID changes. The key makes the pending
     // modifications, and all other state on the page, belong to one order.
-    return <ModifyOrder key={params.id} />;
+    return (
+        <LocalScopeProvider scope={scope}>
+            <ModifyOrder key={params.id} />
+        </LocalScopeProvider>
+    );
 }
 
 function ModifyOrder() {
+    const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const params = Route.useParams();
     const navigate = useNavigate({ from: '/orders/$id/modify' });
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const { form, submitHandler, entity } = useDetailPage({
+    const {
+        form,
+        submitHandler,
+        entity: detailEntity,
+    } = useDetailPage({
         pageId,
         queryDocument: addCustomFields(orderDetailDocument, {
             includeNestedFragments: ['OrderLine', 'Fulfillment', 'OrderAddress'],
@@ -92,6 +112,12 @@ function ModifyOrder() {
         },
     });
 
+    // The order a saved modification returned, while the order page cannot move the order on. The
+    // page works from it until the order query holds that modification, so a refetch which has not
+    // caught up neither brings back the saved changes nor prices the next ones from before them.
+    const [savedOrder, setSavedOrder] = useState<SavedModification['order'] | null>(null);
+    const entity = useMemo(() => withSavedOrder(detailEntity, savedOrder), [detailEntity, savedOrder]);
+
     const {
         data: eligibleShippingMethods,
         isLoading: isLoadingShippingMethods,
@@ -99,7 +125,8 @@ function ModifyOrder() {
         refetch: refetchShippingMethods,
     } = useQuery({
         queryKey: ['eligibleShippingMethods', entity?.id],
-        queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
+        queryFn: () =>
+            scopedApi.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
         // The key carries the order id, so the app-wide keepPreviousData default would
         // show one order's shipping methods on another. An explicit undefined is needed
@@ -130,6 +157,7 @@ function ModifyOrder() {
         setNote,
         setRecalculateShipping,
         setRecalculateTax,
+        discardSavedChanges,
         hasModifications,
     } = useModifyOrder(entity);
 
@@ -182,10 +210,19 @@ function ModifyOrder() {
     }
 
     const [previewOpen, setPreviewOpen] = useState(false);
+    // From Confirm until the result. The preview stays open, so no change is made on the page meanwhile.
+    const [confirming, setConfirming] = useState(false);
+    // The modification the server saved, and the order it was previewed against, while the page moves
+    // the order on. Its changes have left the pending ones. The preview keeps showing it and stays
+    // open, so it is neither previewed nor sent again, and no change is made on the page meanwhile.
+    const [submission, setSubmission] = useState<{ input: ModifyOrderInput; order: OrderFragment } | null>(
+        null,
+    );
+    const locked = confirming || !!submission;
     // A refetch of the order can save the last change while the preview is open. Nothing is left to
     // preview then, so it closes in the same render, before it could request an empty preview, and a
     // later change does not open it again.
-    if (previewOpen && !hasModifications) {
+    if (previewOpen && !hasModifications && !locked) {
         setPreviewOpen(false);
     }
 
@@ -205,7 +242,7 @@ function ModifyOrder() {
     const onSuccess = async () => {
         const queryKey = getDetailQueryOptions(orderDetailDocument, { id: entity.id }).queryKey;
         await queryClient.invalidateQueries({ queryKey });
-        await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
+        await navigate({ to: `/orders/$id`, params: { id: entity?.id }, search: orderSearch });
     };
 
     const handleCancelModificationClick = async () => {
@@ -217,22 +254,42 @@ function ModifyOrder() {
         }
     };
 
-    const handleModificationSubmit = async (priceDifference?: number) => {
-        if (priceDifference === undefined) {
-            // the preview was cancelled
-            setPreviewOpen(false);
+    const handleModificationSubmit = async (saved?: SavedModification) => {
+        if (!saved) {
+            // the preview was cancelled, which the dialog allows only before Confirm
+            if (!locked) setPreviewOpen(false);
         } else {
-            const transitionError =
-                priceDifference > 0
-                    ? await transitionToState('ArrangingAdditionalPayment')
-                    : await transitionToPreModifyingState();
+            setSubmission({ input: saved.input, order: entity });
+            setConfirming(false);
+            setSavedOrder(saved.order);
+            discardSavedChanges(saved.input, { couponCodes: saved.order.couponCodes });
+            // A modification which still waits for its payment, this one or an earlier one which
+            // could not move the order on, needs the order to arrange the payment
+            const needsPayment = hasUnsettledModifications(saved.order);
+            const transitionError = needsPayment
+                ? await transitionToState('ArrangingAdditionalPayment')
+                : await transitionToPreModifyingState();
             if (!transitionError) {
+                // The order route takes the order's details from the cache when it holds them. The
+                // cached order is still in Modifying, so it is dropped in each scope which holds it, and
+                // the route fetches the order. Leaving waits for no refetch on this page.
+                const queryKey = getDetailQueryOptions(orderDetailDocument, { id: entity.id }).queryKey;
+                queryClient.removeQueries({ queryKey });
+                setPreviewOpen(false);
+                try {
+                    await navigate({ to: `/orders/$id`, params: { id: entity?.id }, search: orderSearch });
+                } catch {
+                    // The page stays. The saved modification spent its preview, so the dialog closes.
+                    setSubmission(null);
+                }
+            } else {
+                // The modification stays saved although the order did not move on. Its preview closes,
+                // and the changes made since stay pending.
+                setPreviewOpen(false);
+                setSubmission(null);
+                selectNextState({ onSuccess, initialError: transitionError });
                 const queryKey = getDetailQueryOptions(orderDetailDocument, { id: entity.id }).queryKey;
                 await queryClient.invalidateQueries({ queryKey });
-                setPreviewOpen(false);
-                await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
-            } else {
-                selectNextState({ onSuccess, initialError: transitionError });
             }
         }
     };
@@ -241,7 +298,7 @@ function ModifyOrder() {
     const billingAddress = modifyOrderInput.updateBillingAddress ?? entity.billingAddress;
 
     return (
-        <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
+        <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={detailEntity}>
             <PageTitle>
                 <Trans>Modify order</Trans>
             </PageTitle>
@@ -275,7 +332,11 @@ function ModifyOrder() {
                 </PageBlock>
 
                 <PageBlock column="main" blockId="add-surcharge" title={<Trans>Add surcharge</Trans>}>
-                    <AddSurchargeForm onAddSurcharge={addSurcharge} taxDescriptions={taxDescriptions} />
+                    <AddSurchargeForm
+                        onAddSurcharge={addSurcharge}
+                        taxDescriptions={taxDescriptions}
+                        currencyCode={entity.currencyCode}
+                    />
                 </PageBlock>
 
                 <PageBlock
@@ -302,22 +363,28 @@ function ModifyOrder() {
                         <Button
                             type="button"
                             onClick={() => setPreviewOpen(true)}
-                            disabled={!hasModifications}
+                            disabled={!hasModifications || locked}
                         >
                             <Trans>Preview changes</Trans>
                         </Button>
                     </div>
                     <OrderModificationPreviewDialog
-                        open={previewOpen}
-                        onOpenChange={setPreviewOpen}
-                        orderSnapshot={entity}
-                        modifyOrderInput={modifyOrderInput}
+                        open={previewOpen || locked}
+                        onOpenChange={open => {
+                            if (open || !locked) setPreviewOpen(open);
+                        }}
+                        orderSnapshot={submission?.order ?? entity}
+                        modifyOrderInput={submission?.input ?? modifyOrderInput}
+                        onConfirmingChange={setConfirming}
                         onResolve={handleModificationSubmit}
                     />
                 </PageBlock>
                 <PageBlock column="side" blockId="customer" title={<Trans>Customer</Trans>}>
                     {entity.customer ? (
-                        <Button variant="outline" render={<Link to={`/customers/${entity?.customer?.id}`} />}>
+                        <Button
+                            variant="outline"
+                            render={<Link to={`/customers/${entity?.customer?.id}`} search={orderSearch} />}
+                        >
                             <User className="w-4 h-4" />
                             {entity?.customer?.firstName} {entity?.customer?.lastName}
                         </Button>
@@ -397,4 +464,22 @@ function ModifyOrder() {
             <ManuallySelectNextState {...nextStateDialogProps} availableStates={entity.nextStates} />
         </Page>
     );
+}
+
+/**
+ * The order to work from: the order which a saved modification returned, over the order of the
+ * page, until the order of the page holds that modification. Its other fields, those which
+ * extensions add among them, stay those of the order of the page.
+ */
+function withSavedOrder<T extends { id: string; modifications?: Array<{ id: string }> }>(
+    detail: T | undefined,
+    saved: SavedModification['order'] | null,
+): T | undefined {
+    if (!detail || saved?.id !== detail.id) {
+        return detail;
+    }
+    const caughtUp = saved.modifications.every(modification =>
+        detail.modifications?.some(m => m.id === modification.id),
+    );
+    return caughtUp ? detail : { ...detail, ...saved };
 }

@@ -74,6 +74,48 @@ describe('parseValue', () => {
         expect(parseValue(set('1.234'), base, 2)).toEqual({ ok: false, error: 'decimals' });
     });
 
+    it('reads thousands separators, and reads nothing it would have to guess', () => {
+        const amount = (value: string, precision = 2) => parseValue(set(value), base, precision);
+        // With both separators, the last one is the decimal point
+        expect(amount('1,234.50')).toEqual({ ok: true, amount: 123450 });
+        expect(amount('1.234,50')).toEqual({ ok: true, amount: 123450 });
+        expect(amount('1,234,567.89')).toEqual({ ok: true, amount: 123456789 });
+        // Several of one separator group thousands, in groups of three
+        expect(amount('1,234,567')).toEqual({ ok: true, amount: 123456700 });
+        expect(amount('1.234.567')).toEqual({ ok: true, amount: 123456700 });
+        expect(amount('12,34.5')).toEqual({ ok: false, error: 'notANumber' });
+        expect(amount('1,23,456')).toEqual({ ok: false, error: 'notANumber' });
+        // One comma is a decimal comma, unless more digits follow than the money precision allows
+        expect(amount('12,5')).toEqual({ ok: true, amount: 1250 });
+        expect(amount('1,234')).toEqual({ ok: false, error: 'notANumber' });
+        expect(amount('1,23', 3)).toEqual({ ok: true, amount: 1230 });
+        expect(amount('1,2345', 4)).toEqual({ ok: true, amount: 12345 });
+        // Three digits after one comma, at a precision of three or more, could be either
+        expect(amount('1,234', 3)).toEqual({ ok: false, error: 'notANumber' });
+        expect(amount('1,234', 4)).toEqual({ ok: false, error: 'notANumber' });
+        // One dot is the decimal point
+        expect(amount('1.234', 3)).toEqual({ ok: true, amount: 1234 });
+    });
+
+    it('reads one comma in a discount as a decimal comma, whatever the precision', () => {
+        const discount = (value: string, precision: number) =>
+            parseValue(set(value, 'PERCENTAGE_DISCOUNT'), sale, precision);
+        expect(discount('12,5', 2)).toEqual({ ok: true, amount: 12.5 });
+        expect(discount('12,5', 0)).toEqual({ ok: true, amount: 12.5 });
+        expect(discount('33,333', 2)).toEqual({ ok: true, amount: 33.333 });
+        expect(discount('33,333', 0)).toEqual({ ok: true, amount: 33.333 });
+        expect(discount('12.5', 0)).toEqual({ ok: true, amount: 12.5 });
+    });
+
+    it('reads a long cell quickly', () => {
+        const long = '1'.repeat(100_000);
+        const started = performance.now();
+        expect(parseValue(set(`${long}x`), base, 2)).toEqual({ ok: false, error: 'notANumber' });
+        expect(parseValue(set(`${long}.5x`), base, 2)).toEqual({ ok: false, error: 'notANumber' });
+        expect(parseValue(set(long), base, 2)).toEqual({ ok: false, error: 'notANumber' });
+        expect(performance.now() - started).toBeLessThan(100);
+    });
+
     it('takes a discount above 0% and at most 100%, only in a list that allows one', () => {
         expect(parseValue(set('20', 'PERCENTAGE_DISCOUNT'), sale, 2)).toEqual({ ok: true, amount: 20 });
         expect(parseValue(set('0', 'PERCENTAGE_DISCOUNT'), sale, 2)).toEqual({

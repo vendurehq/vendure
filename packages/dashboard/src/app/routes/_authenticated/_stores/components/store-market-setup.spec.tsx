@@ -1,3 +1,4 @@
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -72,7 +73,7 @@ describe('Store Market and channel settings', () => {
         container.remove();
     });
 
-    async function render() {
+    async function render(dashboardScope: DashboardScope = { kind: 'STORE', storeId: '7' }) {
         const parent = createRootRoute();
         const route = createRoute({ getParentRoute: () => parent, path: 'stores/$id' });
         const router = createRouter({
@@ -85,7 +86,12 @@ describe('Store Market and channel settings', () => {
                 <RouterContextProvider router={router}>
                     <QueryClientProvider client={client}>
                         <I18nProvider i18n={i18n}>
-                            <StoreMarketsTable storeId="7" defaultMarketId={de.id} variantId="42" />
+                            <StoreMarketsTable
+                                storeId="7"
+                                defaultMarketId={de.id}
+                                variantId="42"
+                                dashboardScope={dashboardScope}
+                            />
                             <StoreSalesChannelsTable storeId="7" defaultMarket={de} variantId="42" />
                             <ReturnToVariant variantId="42" />
                         </I18nProvider>
@@ -114,11 +120,15 @@ describe('Store Market and channel settings', () => {
         expect(defaultParseSearch(add.search)).toEqual({ storeId: '7', variantId: '42' });
         const open = markets.getByRole<HTMLAnchorElement>('link', { name: 'DE' });
         expect(open.pathname).toBe('/markets/1');
-        expect(defaultParseSearch(open.search)).toEqual({ variantId: '42' });
+        // OSS-2005 — the Market page works in the Store's scope, whatever the Dashboard's
+        expect(defaultParseSearch(open.search)).toEqual({ variantId: '42', storeId: '7' });
         expect(screen.getByRole('link', { name: 'Return to variant' }).getAttribute('href')).toBe(
             '/product-variants/42',
         );
         const channels = within(screen.getByTestId('store-sales-channels'));
+        const openChannel = channels.getByRole<HTMLAnchorElement>('link', { name: 'Web' });
+        expect(openChannel.pathname).toBe('/sales-channels/3');
+        expect(defaultParseSearch(openChannel.search)).toEqual({ variantId: '42', storeId: '7' });
         expect(channels.getByText('All markets')).toBeTruthy();
         expect(channels.getByText('DE')).toBeTruthy();
         expect(channels.getByText('Storefront unverified')).toBeTruthy();
@@ -215,7 +225,7 @@ describe('Store Market and channel settings', () => {
                 root.render(
                     <QueryClientProvider client={client}>
                         <I18nProvider i18n={i18n}>
-                            <StorePriceCoverage storeId={storeId} />
+                            <StorePriceCoverage storeId={storeId} dashboardScope={{ kind: 'GLOBAL' }} />
                         </I18nProvider>
                     </QueryClientProvider>,
                 );
@@ -294,5 +304,29 @@ describe('Store Market and channel settings', () => {
         await flush();
         const link = screen.getByRole('link', { name: 'Show variants' });
         expect(link.getAttribute('href')).toBe('/markets/2/missing-prices?from=store');
+    });
+
+    // OSS-2005 — the price lists and missing prices pages work in the Dashboard's scope, which can
+    // be another Store than the one the page shows
+    it("hides the price pages' links while the Dashboard works in another Store", async () => {
+        permissions.add('ReadProduct');
+        permissions.add('ReadPriceList');
+        query.mockResolvedValue({
+            store,
+            markets: { items: [market], totalItems: 1 },
+            salesChannels: { items: [], totalItems: 0 },
+        });
+        await render();
+        expect(screen.getByRole('link', { name: 'Price lists' })).toBeTruthy();
+
+        await render({ kind: 'STORE', storeId: '1' });
+        const message = '2 variants in the AT Market have no EUR price.';
+        const gap = { code: 'store.market.missing-prices', message, missingPrices: { marketId: at.id } };
+        query.mockResolvedValue({ storeReadiness: { findings: [gap] } });
+        await act(async () => screen.getByRole('button', { name: 'Check for missing prices' }).click());
+        await flush();
+        expect(screen.getByText(message)).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'Show variants' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Price lists' })).toBeNull();
     });
 });

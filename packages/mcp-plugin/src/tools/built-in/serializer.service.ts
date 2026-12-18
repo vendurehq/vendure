@@ -26,6 +26,7 @@ import {
     ID,
     idsAreEqual,
     isGraphQlErrorResult,
+    normalizeStructCustomFieldValue,
     Order,
     OrderLine,
     OrderLineGroup,
@@ -540,6 +541,8 @@ export class McpToolSerializerService {
                 readable[config.name] = Array.isArray(value)
                     ? value.map((date: Date) => this.isoDate(date))
                     : this.isoDate(value as Date | null);
+            } else if (config.type === 'struct') {
+                readable[config.name] = value == null ? null : normalizeStructCustomFieldValue(config, value);
             } else {
                 readable[config.name] = value;
             }

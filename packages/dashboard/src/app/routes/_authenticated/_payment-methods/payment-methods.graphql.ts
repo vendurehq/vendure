@@ -37,6 +37,10 @@ export const paymentMethodDetailDocument = graphql(
         query PaymentMethodDetail($id: ID!) {
             paymentMethod(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                }
                 createdAt
                 updatedAt
                 name

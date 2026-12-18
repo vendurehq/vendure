@@ -11,13 +11,14 @@ import {
     ComboboxList,
     useComboboxAnchor,
 } from '@/vdb/components/ui/combobox.js';
-import { api } from '@/vdb/graphql/api.js';
 import {
     type Facet,
     type FacetValue,
     getFacetValueListDocument,
     useFacetValueBrowser,
 } from '@/vdb/hooks/use-facet-value-browser.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
@@ -118,10 +119,13 @@ export function FacetValueFacetedFilter<TData, TValue>({
 
     // Fetch facet value details for selected IDs not yet in knownValues (e.g. after page reload)
     const unknownSelectedIds = Array.from(selectedIds).filter(id => !knownValues.has(id));
+    // The facet values of the page's scope, such as the Store of the list
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
     useQuery({
-        queryKey: ['facetValuesFilter', 'resolve', unknownSelectedIds],
+        queryKey: ['facetValuesFilter', 'resolve', unknownSelectedIds, localQueryKey],
         queryFn: async () => {
-            const result = await api.query(getFacetValueListDocument, {
+            const result = await scopedApi.query(getFacetValueListDocument, {
                 options: { filter: { id: { in: unknownSelectedIds } } },
             });
             const items = result.facetValues.items ?? [];

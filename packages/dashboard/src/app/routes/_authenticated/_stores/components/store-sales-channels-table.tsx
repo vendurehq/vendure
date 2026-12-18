@@ -58,7 +58,8 @@ export function StoreSalesChannelsTable({
                                             <Link
                                                 to="/sales-channels/$id"
                                                 params={{ id: channel.id }}
-                                                search={{ variantId }}
+                                                // The sales channel page reads the channel in its Store
+                                                search={{ variantId, storeId }}
                                                 preload={false}
                                             />
                                         }

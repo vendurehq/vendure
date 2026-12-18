@@ -17,6 +17,17 @@ export function storeOwnerValue(storeId: string): string {
     return `${STORE_OWNER_PREFIX}${storeId}`;
 }
 
+/**
+ * The Store of an Owner filter value for one Store, or undefined for any other value.
+ */
+export function storeIdOfOwnerValue(value: unknown): string | undefined {
+    return typeof value === 'string' &&
+        value.startsWith(STORE_OWNER_PREFIX) &&
+        value.length > STORE_OWNER_PREFIX.length
+        ? value.slice(STORE_OWNER_PREFIX.length)
+        : undefined;
+}
+
 type Filter = Record<string, unknown>;
 
 /**
@@ -29,8 +40,9 @@ export function ownerFilterCondition(value: string): Filter | undefined {
     if (value === SELLER_OWNER_VALUE) {
         return { ownerSellerId: { isNull: false } };
     }
-    if (value.startsWith(STORE_OWNER_PREFIX) && value.length > STORE_OWNER_PREFIX.length) {
-        return { ownerStoreId: { eq: value.slice(STORE_OWNER_PREFIX.length) } };
+    const storeId = storeIdOfOwnerValue(value);
+    if (storeId) {
+        return { ownerStoreId: { eq: storeId } };
     }
     return undefined;
 }

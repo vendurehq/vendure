@@ -11,6 +11,7 @@ import { Trans } from '@lingui/react/macro';
 import { FlaskConical } from 'lucide-react';
 import { useState } from 'react';
 
+import { ShippingTestScope } from './shipping-test-scope.js';
 import { TestShippingMethods } from './test-shipping-methods.js';
 
 export function TestShippingMethodsSheet() {
@@ -31,8 +32,10 @@ export function TestShippingMethodsSheet() {
                         <Trans>Test your shipping methods by simulating a new order.</Trans>
                     </SheetDescription>
                 </SheetHeader>
-                <div className="mt-6">
-                    <TestShippingMethods />
+                <div className="mt-6 space-y-4">
+                    <ShippingTestScope>
+                        <TestShippingMethods />
+                    </ShippingTestScope>
                 </div>
             </SheetContent>
         </Sheet>

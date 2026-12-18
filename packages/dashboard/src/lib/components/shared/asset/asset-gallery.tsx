@@ -25,10 +25,10 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from '@/vdb/components/ui/pagination.js';
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { ToggleGroup, ToggleGroupItem } from '@/vdb/components/ui/toggle-group.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { PageActionBar } from '@/vdb/framework/layout-engine/page-layout.js';
@@ -575,23 +575,18 @@ export function AssetGallery({
                                     />
                                 )}
                                 {onViewModeChange && (
-                                    <ToggleGroup
-                                        value={[viewMode]}
-                                        onValueChange={values => {
-                                            if (values.length > 0) {
-                                                onViewModeChange(values[0] as AssetViewMode);
-                                            }
-                                        }}
-                                        variant="outline"
+                                    <SegmentedControl
+                                        value={viewMode}
+                                        onValueChange={next => onViewModeChange(next as AssetViewMode)}
                                         aria-label={t`View`}
                                     >
-                                        <ToggleGroupItem value="grid" aria-label={t`Grid view`}>
+                                        <SegmentedControlItem value="grid" iconOnly aria-label={t`Grid view`}>
                                             <LayoutGrid className="h-4 w-4" />
-                                        </ToggleGroupItem>
-                                        <ToggleGroupItem value="list" aria-label={t`List view`}>
+                                        </SegmentedControlItem>
+                                        <SegmentedControlItem value="list" iconOnly aria-label={t`List view`}>
                                             <LayoutList className="h-4 w-4" />
-                                        </ToggleGroupItem>
-                                    </ToggleGroup>
+                                        </SegmentedControlItem>
+                                    </SegmentedControl>
                                 )}
                                 <PageActionBar>
                                     <ActionBarItem itemId="upload-assets-button">
@@ -1196,7 +1191,9 @@ function AssetListDataTable({
                         header: t`Size`,
                         cell: ({ row }) => (
                             <span className="text-muted-foreground">
-                                <bdi dir="ltr">{row.original.fileSize ? formatFileSize(row.original.fileSize) : '-'}</bdi>
+                                <bdi dir="ltr">
+                                    {row.original.fileSize ? formatFileSize(row.original.fileSize) : '-'}
+                                </bdi>
                             </span>
                         ),
                     },
@@ -1222,9 +1219,11 @@ function AssetListDataTable({
                         meta: { dependencies: ['width', 'height'] },
                         cell: ({ row }) => (
                             <span className="text-muted-foreground">
-                                <bdi dir="ltr">{row.original.width && row.original.height
-                                    ? `${row.original.width} \u00d7 ${row.original.height}`
-                                    : '-'}</bdi>
+                                <bdi dir="ltr">
+                                    {row.original.width && row.original.height
+                                        ? `${row.original.width} \u00d7 ${row.original.height}`
+                                        : '-'}
+                                </bdi>
                             </span>
                         ),
                     },

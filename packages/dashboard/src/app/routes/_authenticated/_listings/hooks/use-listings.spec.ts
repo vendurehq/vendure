@@ -92,3 +92,5 @@ describe('buildListingFilterVariables', () => {
         });
     });
 });
+
+// OSS-2005 — the Store of the Listings page is picked on the page

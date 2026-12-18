@@ -19,10 +19,15 @@ import { ListRestart, PlusIcon } from 'lucide-react';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
 
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
+
 import {
     AssignFacetValuesToProductsBulkAction,
     DeleteProductsBulkAction,
     DuplicateProductsBulkAction,
+    EditProductPricesBulkAction,
     ListProductsInStoreBulkAction,
     PauseProductsInStoreBulkAction,
     ResumeProductsInStoreBulkAction,
@@ -32,6 +37,8 @@ import { productListDocument, reindexDocument } from './products.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_products/products')({
     component: ProductListPage,
+    // The Store which sells the products listed, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Products</Trans> }),
 });
 
@@ -39,13 +46,31 @@ function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
     return <IdentifierDisplay value={getValue() as string} />;
 }
 
+/** The link to a product. With a Store picked, it carries that Store, and the product opens in it. */
+function ProductNameCell({ row }: Readonly<{ row: { original: { id: string; name: string } } }>) {
+    const storeSearch = useLocalStoreSearch();
+    return <DetailPageButton id={row.original.id} label={row.original.name} search={storeSearch} />;
+}
+
 // The thumbnail and its loading block have one size, so a loading row, a row
 // with an image and a row without one have one height.
 const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
 
+/** The product list works in the Store of its `store` search param, which its "Sold in" picker sets. */
 function ProductListPage() {
+    return (
+        <StoreSearchScope>
+            <ProductList />
+        </StoreSearchScope>
+    );
+}
+
+function ProductList() {
     const owner = useOwnerColumn();
     const { t } = useLingui();
+    // Links to a product, or to a new product, carry the picked Store. The product opens and is
+    // created in that Store.
+    const storeSearch = useLocalStoreSearch();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
         onSuccess: () => {
@@ -91,7 +116,7 @@ function ProductListPage() {
                     // The one column without a width: it takes the rest of the row, and
                     // keeps a readable minimum on a narrow screen.
                     meta: { minWidth: '10rem' },
-                    cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
+                    cell: ProductNameCell,
                 },
                 slug: {
                     meta: { width: '14rem' },
@@ -145,7 +170,7 @@ function ProductListPage() {
                 // height before that, so the empty state does not grow when it appears.
                 <div className="flex min-h-8.5 items-center justify-center">
                     <PermissionGuard requires={['CreateProduct', 'CreateCatalog']}>
-                        <Button render={<Link to="./new" />}>
+                        <Button render={<Link to="./new" search={storeSearch ?? {}} />}>
                             <PlusIcon className="mr-2 h-4 w-4" />
                             <Trans>Create your first product</Trans>
                         </Button>
@@ -158,14 +183,18 @@ function ProductListPage() {
                     { component: PauseProductsInStoreBulkAction, order: 110 },
                     { component: ResumeProductsInStoreBulkAction, order: 120 },
                     { component: UnlistProductsFromStoreBulkAction, order: 130 },
+                    { component: EditProductPricesBulkAction, order: 200 },
                     { component: AssignFacetValuesToProductsBulkAction, order: 300 },
                     { component: DuplicateProductsBulkAction, order: 400 },
                 ],
                 [{ component: DeleteProductsBulkAction }],
             ]}
         >
+            <ActionBarItem itemId="store-picker">
+                <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+            </ActionBarItem>
             <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={storeSearch ?? {}} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Product</Trans>
                 </Button>

@@ -1,6 +1,7 @@
 import { TooltipProvider } from '@/vdb/components/ui/tooltip.js';
 import { CustomProviders } from '@/vdb/framework/extension-api/custom-providers.js';
 import { QUERY_RETRY_DELAY_MS, shouldRetryQuery } from '@/vdb/graphql/query-retry.js';
+import { useDefaultContentLanguageReset } from '@/vdb/hooks/use-default-content-language-reset.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
 import { FormatBridge } from '@/vdb/providers/format-bridge.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
@@ -31,6 +32,12 @@ export const queryClient = new QueryClient({
     },
 });
 
+/** Keeps the user's default content language in the Market of the Dashboard's own scope. */
+function DefaultContentLanguageReset() {
+    useDefaultContentLanguageReset();
+    return null;
+}
+
 export function AppProviders({ children }: { children: React.ReactNode }) {
     return (
         <I18nProvider>
@@ -41,6 +48,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
                             <ServerConfigProvider>
                                 <FormatBridge>
                                     <ScopeProvider>
+                                        {/* Here, outside every page's own scope, which must not change the default */}
+                                        <DefaultContentLanguageReset />
                                         {/* One provider, so moving between triggers opens the next tooltip at once. */}
                                         <TooltipProvider>
                                             <CustomProviders location={'app'}>{children}</CustomProviders>

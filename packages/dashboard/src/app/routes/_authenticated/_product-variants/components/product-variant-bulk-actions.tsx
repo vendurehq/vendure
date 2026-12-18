@@ -4,6 +4,7 @@ import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-ta
 import { api } from '@/vdb/graphql/api.js';
 import { setProductVariantsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,6 +12,8 @@ import { PauseIcon, PlayIcon, StoreIcon, TagIcon, XCircleIcon } from 'lucide-rea
 import { useState } from 'react';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
+import { EditPricesBulkActionItem } from '../../_price-lists/components/price-editor/edit-prices-bulk-action.js';
+import { MAX_SOURCE_IDS } from '../../_price-lists/utils/price-editor-search.js';
 import { AssignFacetValuesDialog } from '../../_products/components/assign-facet-values-dialog.js';
 import {
     deleteProductVariantsDocument,
@@ -201,6 +204,8 @@ export const AssignFacetValuesToProductVariantsBulkAction: BulkActionComponent<a
 }) => {
     const { refetchPaginatedList } = usePaginatedList();
     const [dialogOpen, setDialogOpen] = useState(false);
+    // The rows are those of the page's scope, such as the Store of the list's picker
+    const scopedApi = useScopedApi();
 
     const handleSuccess = () => {
         refetchPaginatedList();
@@ -220,11 +225,29 @@ export const AssignFacetValuesToProductVariantsBulkAction: BulkActionComponent<a
                 onOpenChange={setDialogOpen}
                 entityIds={selectedRowIds}
                 entityType="variants"
-                queryFn={variables => api.query(getProductVariantsWithFacetValuesByIdsDocument, variables)}
-                mutationFn={api.mutate(updateProductVariantsDocument)}
+                queryFn={variables =>
+                    scopedApi.query(getProductVariantsWithFacetValuesByIdsDocument, variables)
+                }
+                mutationFn={scopedApi.mutate(updateProductVariantsDocument)}
                 detailDocument={productVariantDetailDocument}
                 onSuccess={handleSuccess}
             />
         </>
+    );
+};
+
+/**
+ * Opens the price editor on the selected variants, up to `MAX_SOURCE_IDS` variants.
+ * See `EditPricesBulkActionItem`.
+ */
+export const EditProductVariantPricesBulkAction: BulkActionComponent<any> = ({ selectedRowIds }) => {
+    // A readable name for the number in the message that translators see
+    const max = MAX_SOURCE_IDS;
+    return (
+        <EditPricesBulkActionItem
+            kind="variants"
+            ids={selectedRowIds}
+            limitMessage={<Plural value={max} one="Select up to # variant" other="Select up to # variants" />}
+        />
     );
 };

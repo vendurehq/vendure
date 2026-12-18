@@ -6,6 +6,7 @@ import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
@@ -17,9 +18,14 @@ import { useDebounce } from '@uidotdev/usehooks';
 import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
+
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
+    EditProductVariantPricesBulkAction,
     ListProductVariantsInStoreBulkAction,
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
@@ -29,7 +35,9 @@ import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-fil
 import { productVariantListDocument } from './product-variants.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
-    component: ProductListPage,
+    component: ProductVariantListPage,
+    // The Store which sells the variants listed, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Product Variants</Trans> }),
 });
 
@@ -47,7 +55,19 @@ const PickAStoreForPurchasableCell = () => (
 );
 const disabledColumn = { meta: { disabled: true } };
 
-function ProductListPage() {
+/**
+ * The variant list works in the Store of its `store` search param, which its "Sold in" picker and
+ * its "Pick a Store" prompts set. Prices, stock and purchasable status then show for that Store.
+ */
+function ProductVariantListPage() {
+    return (
+        <StoreSearchScope>
+            <ProductVariantList />
+        </StoreSearchScope>
+    );
+}
+
+function ProductVariantList() {
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
     const [searchTerm, setSearchTerm] = useState('');
@@ -57,6 +77,8 @@ function ProductListPage() {
     const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    // A variant or product of the picked Store opens in that Store, which can read it
+    const storeSearch = useLocalStoreSearch();
 
     const filterBanner = purchasableFilter.error ? (
         <Alert variant="destructive" data-testid="purchasable-filter-error">
@@ -132,6 +154,7 @@ function ProductListPage() {
                     { component: PauseProductVariantsInStoreBulkAction, order: 110 },
                     { component: ResumeProductVariantsInStoreBulkAction, order: 120 },
                     { component: UnlistProductVariantsFromStoreBulkAction, order: 130 },
+                    { component: EditProductVariantPricesBulkAction, order: 200 },
                     { component: AssignFacetValuesToProductVariantsBulkAction, order: 300 },
                 ],
                 [{ component: DeleteProductVariantsBulkAction }],
@@ -144,6 +167,7 @@ function ProductListPage() {
                         <DetailPageButton
                             id={original.id}
                             label={original.name}
+                            search={storeSearch}
                             className="inline-block text-balance wrap-anywhere whitespace-normal"
                         />
                     ),
@@ -156,6 +180,7 @@ function ProductListPage() {
                         <DetailPageButton
                             href={`/products/${original.product.id}`}
                             label={original.product.name}
+                            search={storeSearch}
                         />
                     ),
                 },
@@ -247,6 +272,10 @@ function ProductListPage() {
                     : {}
             }
             route={Route}
-        ></ListPage>
+        >
+            <ActionBarItem itemId="store-picker">
+                <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+            </ActionBarItem>
+        </ListPage>
     );
 }

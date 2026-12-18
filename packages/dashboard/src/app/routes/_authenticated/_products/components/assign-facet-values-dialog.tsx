@@ -13,6 +13,7 @@ import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -62,10 +63,12 @@ export function AssignFacetValuesDialog({
     const [removedFacetValues, setRemovedFacetValues] = useState<Set<string>>(new Set());
     const queryClient = useQueryClient();
     const entityIdsLength = entityIds.length;
+    // The entities of the page's scope have their own cache entry
+    const localQueryKey = useLocalScope()?.queryKey;
 
     // Fetch existing facet values for the entities
     const { data: entitiesData, isLoading } = useQuery({
-        queryKey: [`${entityType}WithFacetValues`, entityIds],
+        queryKey: [`${entityType}WithFacetValues`, entityIds, localQueryKey],
         queryFn: () => queryFn({ ids: entityIds }),
         enabled: open && entityIds.length > 0,
     });

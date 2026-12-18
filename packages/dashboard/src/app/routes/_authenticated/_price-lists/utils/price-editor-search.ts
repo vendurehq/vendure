@@ -1,3 +1,4 @@
+import { validateStoreSearch } from '../../../../common/store-search.js';
 import { PRICE_LIST_PERMISSIONS } from '../../_product-variants/utils/variant-prices.js';
 
 /** Variants per page of the price editor. */
@@ -19,12 +20,33 @@ export type PriceEditorSource =
     | { kind: 'list'; id: string }
     | { kind: 'missing'; marketId: string };
 
+/** The longest name or SKU search the editor sends. */
+export const MAX_SEARCH_LENGTH = 100;
+
+/**
+ * The filters of the editor's rows. Missing and Overrides read the stored prices, so a row stays
+ * while its prices change. Changed and Errors read the drafts.
+ */
+export const PRICE_EDITOR_FILTERS = ['missing', 'overrides', 'changed', 'errors'] as const;
+export type PriceEditorFilter = (typeof PRICE_EDITOR_FILTERS)[number];
+
 export interface PriceEditorSearch {
     /** The source, as `sourceParam` writes it. */
     source?: string;
     /** The ids of the price lists shown as columns, in order, comma separated. */
     lists?: string;
+    /** The rows shown. Without it, every row of the source. */
+    filter?: PriceEditorFilter;
+    /** A name or SKU the rows contain. Only selected variants and products can be searched. */
+    q?: string;
+    /** `all` shows the quantity tiers of every variant. */
+    tiers?: 'all';
     page?: number;
+    /**
+     * The Store the editor reads and writes in, such as the Store of the list it was opened from.
+     * Without it, the editor works in the Dashboard's scope.
+     */
+    store?: string;
 }
 
 // Entity ids are numbers or UUIDs. Anything else in the URL is dropped.
@@ -61,6 +83,26 @@ export function parseSource(value: unknown): PriceEditorSource | undefined {
     }
 }
 
+/**
+ * Whether the rows of a source can be searched by name or SKU. The variants of a price list or of a
+ * Market's missing prices come from pages of another query, which has no such filter.
+ */
+export function canSearch(source: PriceEditorSource | undefined) {
+    return source?.kind === 'variants' || source?.kind === 'products';
+}
+
+export function parseFilter(value: unknown): PriceEditorFilter | undefined {
+    return PRICE_EDITOR_FILTERS.find(filter => filter === value);
+}
+
+/** The search as the editor sends it: trimmed, at most `MAX_SEARCH_LENGTH` characters, or none. */
+export function parseSearchTerm(value: unknown) {
+    if (typeof value !== 'string' && typeof value !== 'number') {
+        return;
+    }
+    return String(value).trim().slice(0, MAX_SEARCH_LENGTH).trim() || undefined;
+}
+
 export function sourceParam(source: PriceEditorSource) {
     switch (source.kind) {
         case 'variants':
@@ -74,8 +116,9 @@ export function sourceParam(source: PriceEditorSource) {
 }
 
 /**
- * The search of the price editor. Only known values pass, ids are capped, and the source is
- * written again in its normal form, so one view has one URL.
+ * The search of the price editor. Only known values pass, ids and the search are capped, and the
+ * source is written again in its normal form, so one view has one URL. A source that can't be
+ * searched drops the search.
  */
 export function validatePriceEditorSearch(search: Record<string, unknown>): PriceEditorSearch {
     const source = parseSource(search.source);
@@ -84,7 +127,11 @@ export function validatePriceEditorSearch(search: Record<string, unknown>): Pric
     return {
         source: source && sourceParam(source),
         lists: lists.length ? lists.join(',') : undefined,
+        filter: parseFilter(search.filter),
+        q: canSearch(source) ? parseSearchTerm(search.q) : undefined,
+        tiers: search.tiers === 'all' ? 'all' : undefined,
         page: Number.isSafeInteger(page) && page > 1 ? page : undefined,
+        store: validateStoreSearch({ store: search.store }).store,
     };
 }
 
@@ -101,7 +148,10 @@ export function canEditPrices(hasPermissions: (permissions: string[]) => boolean
     return hasPermissions(PRICE_LIST_PERMISSIONS);
 }
 
-/** The link that opens the price editor on a source. */
-export function priceEditorLink(source: PriceEditorSource) {
-    return { to: '/price-lists/edit-prices', search: { source: sourceParam(source) } } as const;
+/** The link that opens the price editor on a source, in the Store of `store` when given. */
+export function priceEditorLink(source: PriceEditorSource, store?: string) {
+    return {
+        to: '/price-lists/edit-prices',
+        search: { source: sourceParam(source), ...(store ? { store } : {}) },
+    } as const;
 }

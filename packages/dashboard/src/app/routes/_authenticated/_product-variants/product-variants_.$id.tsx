@@ -36,11 +36,13 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import type { DetailPageSkeletonLayout } from '@/vdb/framework/page/detail-page-skeleton.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -50,6 +52,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
 import { useVariantPricesSettled } from '../_price-lists/hooks/use-variant-price-lists.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
@@ -86,7 +95,7 @@ const pendingSkeleton: DetailPageSkeletonLayout = {
     blocks: [
         { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
         // The assets are in the main-form card, under the name and SKU.
-        { column: 'main', blockId: 'main-form', media: true },
+        { column: 'main', blockId: 'main-form', media: true, translated: true },
         {
             column: 'main',
             blockId: 'custom-fields',
@@ -102,7 +111,7 @@ const pendingSkeleton: DetailPageSkeletonLayout = {
 };
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants_/$id')({
-    component: ProductVariantDetailPage,
+    component: ProductVariantDetailRoute,
     staticData: {
         // OSS-1725: the trail while the variant loads. The breadcrumb of the loader fills in
         // the product and the variant.
@@ -112,13 +121,16 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
         },
         pendingSkeleton,
     },
+    // The Store of the page's picker, or of a link from a list of another Store
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: () =>
             addCustomFields(productVariantDetailDocument, {
                 includeNestedFragments: ['ProductVariantPrice'],
             }),
-        breadcrumb(isNew, entity) {
+        breadcrumb(isNew, entity, location) {
             // A new variant has no parent entity yet, so fall back to the variants list.
             if (isNew) {
                 return [
@@ -130,7 +142,11 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
             // entry point (?from=product or the standalone variants list).
             return [
                 { path: '/products', label: <Trans>Products</Trans> },
-                { path: `/products/${entity?.product.id}`, label: entity?.product.name ?? '' },
+                {
+                    path: `/products/${entity?.product.id}`,
+                    label: entity?.product.name ?? '',
+                    search: getLocationStoreSearch(location),
+                },
                 entity?.name,
             ];
         },
@@ -138,10 +154,24 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/**
+ * The variant page runs in the Store of its `store` search param, which its Store picker sets: the
+ * prices, stock, Store listings and availability are that Store's. Without one, the page works in
+ * the Dashboard's scope.
+ */
+function ProductVariantDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <ProductVariantDetailPage />
+        </StoreSearchScope>
+    );
+}
+
 type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['input']['prices']>[number];
 
 function ProductVariantDetailPage() {
     const { id } = Route.useParams();
+    const { store } = Route.useSearch();
     // The price editor is in the Price and tax card, and its height depends on the prices.
     // Keep the skeleton until they load, so the cards below do not move when they arrive.
     // Once drawn, the page stays: a later reload of the prices shows in the editor.
@@ -153,7 +183,8 @@ function ProductVariantDetailPage() {
     if (!pricesSettled && drawn !== id) {
         return <DetailPageSkeleton layout={pendingSkeleton} />;
     }
-    return <ProductVariantForm key={id} />;
+    // Another Store is another form: its prices, stock and drafts
+    return <ProductVariantForm key={`${id}:${store ?? ''}`} />;
 }
 
 function ProductVariantForm() {
@@ -168,10 +199,13 @@ function ProductVariantForm() {
     // server-side — gate the create-new path so it fails with a clear message, not a toast.
     const canUpdateVariant = hasPermissions(['UpdateProduct', 'UpdateCatalog']);
     const canCreateOptions = hasPermissions(['CreateProduct', 'CreateCatalog']);
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
+    const storeSearch = useLocalStoreSearch();
 
     const { data: stockLocationsData } = useQuery({
-        queryKey: ['stockLocations'],
-        queryFn: () => api.query(stockLocationsQueryDocument, {}),
+        queryKey: ['stockLocations', localQueryKey],
+        queryFn: () => scopedApi.query(stockLocationsQueryDocument, {}),
     });
 
     // Free-text value per option group (the source of truth for the option comboboxes).
@@ -256,7 +290,12 @@ function ProductVariantForm() {
             setSavedRevision(revision => revision + 1);
             resetForm();
             if (creatingNewEntity) {
-                navigate({ to: `../${(data as any)?.[0]?.id}`, from: Route.id });
+                navigate({
+                    to: `../${(data as any)?.[0]?.id}`,
+                    from: Route.id,
+                    // The new variant opens in the Store it was created in
+                    search: storeSearch ?? {},
+                });
             }
         },
         onError: err => {
@@ -296,7 +335,7 @@ function ProductVariantForm() {
         }
         return Array.from(new Set(codes));
     }, [markets, market?.currencyCode]);
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const defaultLanguageCode = useDefaultLanguageCode();
     const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const [
         prices,
@@ -385,14 +424,14 @@ function ProductVariantForm() {
             : null;
 
     const createProductOptionMutation = useMutation({
-        mutationFn: api.mutate(createProductOptionDocument),
+        mutationFn: scopedApi.mutate(createProductOptionDocument),
     });
 
     const createOption = async (group: (typeof optionGroups)[number], name: string) => {
         try {
             // Generate the option code with the server's canonical, uniqueness-checked
             // normalization instead of an ad-hoc slug that ignores punctuation/accents.
-            const slugResult = await api.query(productOptionSlugForEntityDocument, {
+            const slugResult = await scopedApi.query(productOptionSlugForEntityDocument, {
                 input: { entityName: 'ProductOption', fieldName: 'code', inputValue: name },
             });
             const result = await createProductOptionMutation.mutateAsync({
@@ -698,6 +737,9 @@ function ProductVariantForm() {
                 {creatingNewEntity ? <Trans>New product variant</Trans> : (entity?.name ?? '')}
             </PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker />
+                </ActionBarItem>
                 <ActionBarItem
                     itemId="save-button"
                     requiresPermission={
@@ -770,6 +812,7 @@ function ProductVariantForm() {
                             )}
                             <Link
                                 to={`/products/${entity.product.id}/variants`}
+                                search={storeSearch ?? {}}
                                 className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                             >
                                 <Settings2 className="h-3.5 w-3.5" />

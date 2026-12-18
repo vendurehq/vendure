@@ -17,16 +17,25 @@ type CustomerCellData = {
         firstName: string;
         lastName: string;
     } | null;
+    storeId?: string | null;
 };
 
+/**
+ * The customer of an order. With the order's `storeId`, the link opens the customer in that Store,
+ * which reads the customer in its customer pool.
+ */
 export const CustomerCell: DataTableCellComponent<CustomerCellData> = ({ row }) => {
-    const value = row.original.customer;
+    const { customer: value, storeId } = row.original;
     if (!value) {
         return null;
     }
     // A plain link: in a list row it sits above the row link, so it opens the customer.
     return (
-        <Link to={`/customers/${value.id}`} className="underline-offset-4 hover:underline">
+        <Link
+            to={`/customers/${value.id}`}
+            search={storeId ? { store: storeId } : undefined}
+            className="underline-offset-4 hover:underline"
+        >
             {value.firstName} {value.lastName}
         </Link>
     );
@@ -34,15 +43,22 @@ export const CustomerCell: DataTableCellComponent<CustomerCellData> = ({ row }) 
 
 /**
  * The order code is the name of an order row and the value a user copies. The row link carries
- * the name for screen readers; the visible code is a copy chip on row hover.
+ * the name for screen readers; the visible code is a copy chip on row hover. With a `storeId`,
+ * the link opens the order in that Store.
  */
-export const OrderCodeCell: DataTableCellComponent<{ id: string; code: string }> = ({ row }) => {
+export const OrderCodeCell: DataTableCellComponent<{
+    id: string;
+    code: string;
+    storeId?: string | null;
+}> = ({ row }) => {
     const { t } = useLingui();
-    const { id, code } = row.original;
+    const { id, code, storeId } = row.original;
     return (
         <>
             <DetailPageButton
                 href={`/orders/${id}`}
+                // The order opens in its own Store, whichever Store the Dashboard is in
+                search={storeId ? { store: storeId } : undefined}
                 label={<span className="sr-only">{t`Order ${code}`}</span>}
             />
             <IdentifierDisplay value={code} />

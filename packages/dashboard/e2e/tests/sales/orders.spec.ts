@@ -1094,6 +1094,43 @@ test.describe('Orders', () => {
         }
     });
 
+    test('should show the error and keep the preview open when confirming a modification fails', async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await confirmQuantityChangeAnsweredWith(page, {
+            data: null,
+            errors: [{ message: 'ERP unavailable' }],
+        });
+
+        await expect(page.getByText('Failed to modify order')).toBeVisible({ timeout: 5_000 });
+        await expect(page.getByText('ERP unavailable')).toBeVisible();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/orders/${orderId}/modify`));
+    });
+
+    test('should show the error and keep the preview open when confirming a modification returns an error result', async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await confirmQuantityChangeAnsweredWith(page, {
+            data: {
+                modifyOrder: {
+                    __typename: 'NoChangesSpecifiedError',
+                    errorCode: 'NO_CHANGES_SPECIFIED_ERROR',
+                    message: 'No changes were specified',
+                },
+            },
+        });
+
+        await expect(page.getByText('Failed to modify order')).toBeVisible({ timeout: 5_000 });
+        await expect(page.getByText('No changes were specified')).toBeVisible();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/orders/${orderId}/modify`));
+    });
+
     // #3389 — existing tax descriptions should be available when adding a surcharge
     test('should suggest existing tax descriptions when adding a surcharge', async ({ page }) => {
         test.setTimeout(60_000);
@@ -2803,6 +2840,111 @@ test.describe('Orders', () => {
         });
     });
 
+    // OSS-2005 — the order list works in the Store picked or in All Stores, and a draft order is
+    // created in the Store chosen
+    test.describe('Stores', () => {
+        test('lists the orders of the Store picked, and creates a draft order in the Store chosen', async ({
+            browser,
+            page,
+        }) => {
+            test.setTimeout(60_000);
+            const fixtures = await ScopeFixtures.open(browser);
+            const storeCode = 'e2e-order-list-store';
+            const drafts: Array<{ id: string; token: string }> = [];
+            const createDraft = async (token: string) => {
+                const { createDraftOrder } = await fixtures.gql(
+                    `mutation { createDraftOrder { id code } }`,
+                    undefined,
+                    token,
+                );
+                drafts.push({ id: createDraftOrder.id, token });
+                return createDraftOrder as { id: string; code: string };
+            };
+            try {
+                const storeId = await fixtures.createStore(storeCode);
+                const storeOrder = await createDraft(storeCode);
+                const defaultStoreOrder = await createDraft(DEFAULT_STORE_SALES_CHANNEL_TOKEN);
+                const lp = listPage(page);
+                const storeRow = lp.getRows().filter({ hasText: storeOrder.code });
+                const defaultStoreRow = lp.getRows().filter({ hasText: defaultStoreOrder.code });
+
+                await test.step('All Stores lists the orders of every Store, with their Store', async () => {
+                    await page.goto('/orders?store=all');
+                    await lp.expectLoaded();
+                    await expect(page.getByTestId('store-picker')).toContainText('All Stores');
+                    await expect(storeRow).toContainText(storeCode, { timeout: 15_000 });
+                    await expect(defaultStoreRow).toBeVisible();
+                });
+
+                await test.step('Picking a Store lists its orders only, and keeps it in the URL', async () => {
+                    await page.getByTestId('store-picker').click();
+                    await page.getByRole('option', { name: storeCode }).click();
+                    await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                    await expect(page.getByTestId('store-picker')).toContainText(storeCode);
+                    await expect(storeRow).toBeVisible({ timeout: 15_000 });
+                    await expect(defaultStoreRow).toBeHidden();
+                    // An order opens in its own Store
+                    await expect(
+                        storeRow.getByRole('link', { name: `Order ${storeOrder.code}` }),
+                    ).toHaveAttribute('href', new RegExp(`/orders/${storeOrder.id}\\?store=${storeId}$`));
+                });
+
+                await test.step('A new draft order in All Stores asks for its Store', async () => {
+                    await page.goto('/orders?store=all');
+                    await lp.expectLoaded();
+                    await lp.newButton.click();
+                    const dialog = page.getByTestId('store-picker-dialog');
+                    await expect(dialog).toBeVisible();
+                    await expect(page.getByTestId('store-picker-confirm')).toBeDisabled();
+                    await page.getByTestId(`store-picker-option-${storeCode}`).click();
+                    await page.getByTestId('store-picker-confirm').click();
+                    await expect(page).toHaveURL(new RegExp(`/orders/draft/[^/?]+\\?store=${storeId}$`), {
+                        timeout: 15_000,
+                    });
+                    await deleteCurrentDraft(page);
+                });
+            } finally {
+                for (const draft of drafts) {
+                    await fixtures.gql(
+                        `mutation ($id: ID!) { deleteDraftOrder(orderId: $id) { result } }`,
+                        { id: draft.id },
+                        draft.token,
+                    );
+                }
+                await fixtures.cleanUp();
+            }
+        });
+
+        test('offers no "All Stores" to an administrator of several Stores', async ({ browser }) => {
+            const fixtures = await ScopeFixtures.open(browser);
+            try {
+                const firstStoreId = await fixtures.createStore('e2e-order-list-first');
+                const secondStoreId = await fixtures.createStore('e2e-order-list-second');
+                const roleId = await fixtures.createRole({
+                    code: 'e2e-order-list-role',
+                    description: 'Order list',
+                    permissions: ['ReadOrder', 'CreateOrder'],
+                });
+                await fixtures.createAdministrator('e2e-order-list-admin', [
+                    { roleId, scope: { kind: 'STORE', storeId: firstStoreId } },
+                    { roleId, scope: { kind: 'STORE', storeId: secondStoreId } },
+                ]);
+                const { page, close } = await fixtures.signIn(browser, 'e2e-order-list-admin@test.com');
+                try {
+                    await page.goto('/orders');
+                    await expect(page.getByTestId('store-picker')).toBeVisible({ timeout: 15_000 });
+                    await page.getByTestId('store-picker').click();
+                    await expect(page.getByRole('option', { name: 'e2e-order-list-second' })).toBeVisible();
+                    await expect(page.getByRole('option', { name: 'All Stores' })).toHaveCount(0);
+                } finally {
+                    await close();
+                }
+            } finally {
+                await fixtures.cleanUp();
+            }
+        });
+    });
+
     test.describe('Seller orders', () => {
         test('a two-seller order shows two seller orders named by Seller, opens the seller order page, and filters by Seller on the order list', async ({
             browser,
@@ -2902,6 +3044,85 @@ test.describe('Orders', () => {
                     await expect(boltRow).toBeHidden({ timeout: 15_000 });
                 });
             } finally {
+                await fixtures.cleanUp();
+            }
+        });
+    });
+
+    // OSS-2005 — the customer of an order opens in the order's Store, which reads the customer in
+    // the customer pool of that Store
+    test.describe('Customer pools', () => {
+        test("opens the customer of an order in the order's Store", async ({ browser }) => {
+            test.setTimeout(60_000);
+            const fixtures = await ScopeFixtures.open(browser);
+            const suffix = Date.now().toString(36);
+            const storeCode = `e2e-pool-orders-${suffix}`;
+            const customerName = `Pool Customer${suffix}`;
+            let draftId: string | undefined;
+            let customerId: string | undefined;
+            try {
+                const poolId = await fixtures.createCustomerPool(`e2e-pool-orders-${suffix}`);
+                const storeId = await fixtures.createStore(storeCode, { poolId });
+                const defaultStoreId = await fixtures.defaultStoreId();
+                const { createDraftOrder } = await fixtures.gql(
+                    `mutation { createDraftOrder { id } }`,
+                    undefined,
+                    storeCode,
+                );
+                draftId = createDraftOrder.id as string;
+                const { setCustomerForDraftOrder } = await fixtures.gql(
+                    `mutation ($orderId: ID!, $input: CreateCustomerInput!) {
+                        setCustomerForDraftOrder(orderId: $orderId, input: $input) {
+                            ... on Order { customer { id } }
+                            ... on ErrorResult { message }
+                        }
+                    }`,
+                    {
+                        orderId: draftId,
+                        input: {
+                            firstName: 'Pool',
+                            lastName: `Customer${suffix}`,
+                            emailAddress: `pool-orders-${suffix}@test.com`,
+                        },
+                    },
+                    storeCode,
+                );
+                customerId = setCustomerForDraftOrder.customer.id as string;
+                // An administrator of both Stores works in the default Store, whose pool is another
+                const roleId = await fixtures.createRole({
+                    code: `e2e-pool-orders-${suffix}`,
+                    description: 'Orders and customers',
+                    permissions: ['ReadOrder', 'UpdateOrder', 'ReadCustomer'],
+                });
+                await fixtures.createAdministrator(`e2e-pool-orders-${suffix}`, [
+                    { roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+                    { roleId, scope: { kind: 'STORE', storeId } },
+                ]);
+                const { page, close } = await fixtures.signIn(browser, `e2e-pool-orders-${suffix}@test.com`);
+                try {
+                    await page.goto(`/orders/draft/${draftId}?store=${storeId}`);
+                    await page.getByRole('link', { name: customerName }).click();
+
+                    await expect(page).toHaveURL(new RegExp(`/customers/${customerId}\\?store=`));
+                    await expect(page.getByRole('heading', { name: customerName })).toBeVisible();
+                } finally {
+                    await close();
+                }
+            } finally {
+                if (draftId) {
+                    await fixtures.gql(
+                        `mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`,
+                        { orderId: draftId },
+                        storeCode,
+                    );
+                }
+                if (customerId) {
+                    await fixtures.gql(
+                        `mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`,
+                        { id: customerId },
+                        storeCode,
+                    );
+                }
                 await fixtures.cleanUp();
             }
         });
@@ -3356,6 +3577,36 @@ async function createModifyingOrder(page: Page): Promise<string> {
     `,
         { id: orderId },
     );
+
+    return orderId;
+}
+
+async function confirmQuantityChangeAnsweredWith(page: Page, confirmResponse: object): Promise<string> {
+    const orderId = await createModifyingOrder(page);
+
+    await page.route('**/admin-api**', async route => {
+        const postData = route.request().postData() ?? '';
+        if (postData.includes('mutation ModifyOrder(') && postData.includes('"dryRun":false')) {
+            await route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify(confirmResponse),
+            });
+            return;
+        }
+        await route.fallback();
+    });
+
+    await page.goto(`/orders/${orderId}/modify`);
+    await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+
+    const quantityInput = page.getByTestId('order-line-quantity').first();
+    await quantityInput.fill('2');
+    await quantityInput.press('Enter');
+    await page.getByRole('button', { name: /Preview/i }).click();
+
+    const confirmButton = page.getByRole('dialog').getByRole('button', { name: 'Confirm' });
+    await expect(confirmButton).toBeEnabled({ timeout: 10_000 });
+    await confirmButton.click();
 
     return orderId;
 }

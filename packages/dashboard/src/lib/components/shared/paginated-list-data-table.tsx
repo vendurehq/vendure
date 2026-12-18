@@ -10,6 +10,7 @@ import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useExtendedListQuery } from '@/vdb/hooks/use-extended-list-query.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { Trans } from '@lingui/react/macro';
@@ -711,6 +712,8 @@ export function PaginatedListDataTable<
           }
         : undefined;
 
+    // Inside a LocalScopeProvider the list is read in the page's scope, which has its own cache entry
+    const localScope = useLocalScope();
     const defaultQueryKey = [
         PaginatedListDataTableKey,
         minimalListQuery,
@@ -720,10 +723,16 @@ export function PaginatedListDataTable<
         sorting,
         filter,
         debouncedSearchTerm,
+        ...(localScope?.queryKey ? [localScope.queryKey] : []),
     ];
     const queryKey = transformQueryKey ? transformQueryKey(defaultQueryKey) : defaultQueryKey;
+    // While a query loads, the table keeps the rows it shows, but never those of another page
+    // scope, such as the Store picked before: their prices and stock are that scope's
+    const localScopeKey = localScope?.queryKey;
+    const rowsScopeKey = React.useRef(localScopeKey);
+    const keepsRows = rowsScopeKey.current === localScopeKey;
 
-    const { data, isFetching, isError, error, refetch } = useQuery({
+    const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
         queryFn: () => {
             // Always invoke onSearchTermChange so callers can use it as a
             // state-sync hook (e.g. collections.tsx gates drag-and-drop on the
@@ -745,12 +754,17 @@ export function PaginatedListDataTable<
             } as V;
 
             const transformedVariables = transformVariables ? transformVariables(variables) : variables;
-            return api.query(minimalListQuery, transformedVariables);
+            return api.query(minimalListQuery, transformedVariables, localScope?.requestHeaders);
         },
         queryKey,
         enabled: queryEnabled,
-        placeholderData: queryEnabled ? keepPreviousData : undefined,
+        placeholderData: queryEnabled && keepsRows ? keepPreviousData : undefined,
     });
+    React.useEffect(() => {
+        if (data !== undefined && !isPlaceholderData) {
+            rowsScopeKey.current = localScopeKey;
+        }
+    }, [data, isPlaceholderData, localScopeKey]);
     let listData = data as any;
     for (const path of paginatedListObjectPath) {
         listData = listData?.[path];

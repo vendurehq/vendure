@@ -9,6 +9,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { useNewRecordSearch } from '../../../common/owner/use-new-record-search.js';
+
 import { DeletePaymentMethodsBulkAction } from './components/payment-method-bulk-actions.js';
 import { paymentMethodListQuery } from './payment-methods.graphql.js';
 
@@ -19,6 +21,7 @@ export const Route = createFileRoute('/_authenticated/_payment-methods/payment-m
 
 function PaymentMethodListPage() {
     const owner = useOwnerColumn();
+    const newRecordSearch = useNewRecordSearch();
     const { t } = useLingui();
     return (
         <ListPage
@@ -71,7 +74,7 @@ function PaymentMethodListPage() {
             ]}
         >
             <ActionBarItem itemId="create-button" requiresPermission={['CreatePaymentMethod']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={newRecordSearch} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Payment Method</Trans>
                 </Button>

@@ -939,7 +939,8 @@ input CreateAddressInput {
   firstName: String!
   lastName: String!
   emailAddress: String!
-  password: String!
+  """Leave out to invite the Administrator instead of setting their password."""
+  password: String
   """Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments."""
   roleIds: [ID!]
   """The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds."""

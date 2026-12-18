@@ -24,7 +24,13 @@ import { TriangleAlert } from 'lucide-react';
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
-import { useSettingsStore } from '../../../common/settings-store/settings-store.js';
+import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
+import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import {
+    getSettingsPageScope,
+    SettingsStore,
+    validateStoreIdSearch,
+} from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
 import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
 import { validateSetupSearch } from '../_stores/utils/market-setup.js';
@@ -63,6 +69,13 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
     },
     loader: detailPageRouteLoader({
         pageId,
+        // The scope of the page's SettingsStoreScope
+        localScope: (location, scopes) =>
+            getSettingsPageScope({
+                scopes,
+                record: 'SalesChannel',
+                storeId: validateStoreIdSearch(location.search).storeId,
+            }),
         queryDocument: salesChannelDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -75,10 +88,18 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
 });
 
 function SalesChannelDetailPage() {
+    const search = Route.useSearch();
+    return (
+        <SettingsStoreScope record="SalesChannel" pickedStoreId={search.storeId}>
+            {settingsStore => <SalesChannelDetail settingsStore={settingsStore} />}
+        </SettingsStoreScope>
+    );
+}
+
+function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
-    const settingsStore = useSettingsStore(search.storeId);
     const { variantId } = search;
     const { t } = useLingui();
     const {
@@ -264,6 +285,9 @@ function SalesChannelDetailPage() {
                 ) : storeId ? (
                     <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
+                            {settingsStore.storeId && !settingsStore.needsStore ? (
+                                <SettingsStoreLabel storeId={settingsStore.storeId} />
+                            ) : null}
                             <PermissionGuard requires={['ReadStore']}>
                                 <TextLink
                                     render={

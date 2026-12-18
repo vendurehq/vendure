@@ -5,7 +5,7 @@ import { getDatabaseType } from './database-type';
 
 describe('getDatabaseType()', () => {
     it('reads the type from DataSourceOptions', () => {
-        expect(getDatabaseType({ type: 'postgres' } as DataSourceOptions)).toBe('postgres');
+        expect(getDatabaseType({ type: 'postgres' })).toBe('postgres');
     });
 
     it('reads the type from a DataSource', () => {

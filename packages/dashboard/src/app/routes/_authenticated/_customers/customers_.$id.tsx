@@ -31,9 +31,9 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -41,6 +41,11 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwnerScope } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
@@ -92,8 +97,12 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
             ],
         },
     },
+    // A customer is in the customer pool of a Store. A link from a page of another Store, such as
+    // an order's, gives that Store, so that the page reads the customer in its pool.
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: () =>
             addCustomFields(customerDetailDocument, {
                 includeNestedFragments: ['Address'],
@@ -106,16 +115,33 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** A new Customer is created in a Store: it joins the Store's customer pool and is linked to it. */
+const CUSTOMER_STORE_KINDS = ['STORE'] as const;
+
 function CustomerDetailPage() {
+    return (
+        <NewEntityOwnerScope kinds={CUSTOMER_STORE_KINDS}>
+            {newOwner => <CustomerDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
+    const search = Route.useSearch();
+    const scopedApi = useScopedApi();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
     const { store } = useScope();
     // With several customer pools, a Customer belongs to the pool of the Store it is created in.
-    // Creating one in the default Store is rarely what is meant.
+    // Creating one in the default Store is rarely what is meant. A global administrator picks the
+    // Store on the page instead.
     const creatingInDefaultCustomerBase =
-        creatingNewEntity && hasSeveralCustomerPools && store?.code === V3_DEFAULT_CHANNEL_CODE;
+        creatingNewEntity &&
+        !newOwner.canPickOwner &&
+        hasSeveralCustomerPools &&
+        store?.code === V3_DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);
@@ -154,7 +180,11 @@ function CustomerDetailPage() {
                 );
                 resetForm();
                 if (creatingNewEntity) {
-                    await navigate({ to: `../$id`, params: { id: data.id } });
+                    await navigate({
+                        to: `../$id`,
+                        params: { id: data.id },
+                        search: newOwner.createdSearch ?? search,
+                    });
                 } else {
                     await queryClient.invalidateQueries({ queryKey: customerHistoryQueryKey(data.id) });
                 }
@@ -172,7 +202,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: createAddress } = useMutation({
-        mutationFn: api.mutate(createCustomerAddressDocument),
+        mutationFn: scopedApi.mutate(createCustomerAddressDocument),
         onSuccess: () => {
             setNewAddressOpen(false);
             refreshEntity();
@@ -183,7 +213,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: addCustomerToGroup } = useMutation({
-        mutationFn: api.mutate(addCustomerToGroupDocument),
+        mutationFn: scopedApi.mutate(addCustomerToGroupDocument),
         onSuccess: () => {
             refreshEntity();
         },
@@ -193,7 +223,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: removeCustomerFromGroup } = useMutation({
-        mutationFn: api.mutate(removeCustomerFromGroupDocument),
+        mutationFn: scopedApi.mutate(removeCustomerFromGroupDocument),
         onSuccess: () => {
             refreshEntity();
         },
@@ -233,13 +263,28 @@ function CustomerDetailPage() {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateCustomer']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            !newOwner.isComplete ||
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            isPending
+                        }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.canPickOwner && (
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                        {hasSeveralCustomerPools && (
+                            <p className="text-sm text-muted-foreground mt-2">
+                                <Trans>The customer joins the customer pool of this Store.</Trans>
+                            </p>
+                        )}
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
                     {creatingInDefaultCustomerBase && (
                         <Alert className="mb-4">
@@ -281,7 +326,9 @@ function CustomerDetailPage() {
                             control={form.control}
                             name="phoneNumber"
                             label={<Trans>Phone number</Trans>}
-                            render={({ field }) => <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} />}
+                            render={({ field }) => (
+                                <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} />
+                            )}
                         />
                         {/* Not a FormFieldWrapper: the generated form is built from
                             CreateCustomerInput, which has no password field. */}
@@ -406,6 +453,7 @@ function CustomerDetailPage() {
  */
 function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; onVerified: () => void }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string>();
@@ -416,7 +464,7 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
     }
 
     const { mutate: verifyCustomer, isPending } = useMutation({
-        mutationFn: api.mutate(verifyCustomerAccountDocument),
+        mutationFn: scopedApi.mutate(verifyCustomerAccountDocument),
         onSuccess: ({ verifyCustomerAccount: result }: ResultOf<typeof verifyCustomerAccountDocument>) => {
             if (result.__typename !== 'Customer') {
                 setError(errorResultDescription(result));
@@ -499,10 +547,11 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
 
 function ResetPasswordDialog({ customerId, onSent }: { customerId: string; onSent: () => void }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
 
     const { mutate: requestPasswordReset, isPending } = useMutation({
-        mutationFn: api.mutate(requestCustomerPasswordResetDocument),
+        mutationFn: scopedApi.mutate(requestCustomerPasswordResetDocument),
         onSuccess: () => {
             toast.success(t`Password reset requested`);
             setOpen(false);
@@ -549,9 +598,10 @@ function ResetPasswordDialog({ customerId, onSent }: { customerId: string; onSen
  */
 function LogInAsCustomerDialog({ customerId, customerName }: { customerId: string; customerName: string }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
     const { mutateAsync: createCode, isPending } = useMutation({
-        mutationFn: api.mutate(createCustomerImpersonationCodeDocument),
+        mutationFn: scopedApi.mutate(createCustomerImpersonationCodeDocument),
     });
 
     async function logIn() {
