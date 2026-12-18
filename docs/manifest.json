@@ -195,7 +195,7 @@
           "title": "Email",
           "slug": "email",
           "file": "docs/guides/core-concepts/email/index.mdx",
-          "lastModified": "2026-12-17T13:07:45+01:00"
+          "lastModified": "2026-12-18T15:17:21+01:00"
         },
         {
           "title": "Shipping",
@@ -360,7 +360,7 @@
               "lastModified": "2026-12-18T14:44:01+01:00"
             }
           ],
-          "lastModified": "2026-12-18T14:44:01+01:00"
+          "lastModified": "2026-12-18T15:17:21+01:00"
         },
         {
           "title": "Worker & Job Queue",
