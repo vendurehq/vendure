@@ -707,10 +707,15 @@ export class McpOauthService {
                 );
             }
         }
-        // The grant is kept, as on the bearer-token path, so that it works again once the User is
-        // enabled. The refresh token is not rotated.
+        // As on the bearer-token path: the grant of a deleted User is revoked, and the grant of a
+        // disabled User is kept, without rotating the refresh token, so that it works again once
+        // the User is enabled.
         const user = await this.userService.getUserById(ctx, grant.actorId);
-        if (user && !user.enabled) {
+        if (!user || user.deletedAt) {
+            await this.grantSessions.revokeGrant(ctx, grant);
+            throw new McpOauthError('invalid_grant', 'Vendure user no longer exists');
+        }
+        if (!user.enabled) {
             throw new McpOauthError('invalid_grant', 'Vendure user is disabled');
         }
 
