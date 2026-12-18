@@ -127,6 +127,7 @@ export interface ActionBarItemProps {
      * not on an action.
      *
      * @default false
+     * @since 4.0.0
      */
     showOnMobile?: boolean;
 }
