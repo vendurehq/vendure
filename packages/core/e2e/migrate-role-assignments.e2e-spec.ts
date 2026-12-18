@@ -337,11 +337,13 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         await expect(assertRoleAssignmentDataMigrated(queryRunner)).rejects.toThrow(
             'The pre-v4 user_roles_role table still holds role grants',
         );
-        await expect(checkV4DataMigrations(queryRunner)).resolves.toContainEqual({
-            check: 'role-assignments',
-            severity: 'refusal',
-            message: expect.stringContaining('The pre-v4 user_roles_role table still holds role grants'),
-        });
+        await expect(checkV4DataMigrations(queryRunner, { checks: ['role-assignments'] })).resolves.toEqual([
+            {
+                check: 'role-assignments',
+                severity: 'refusal',
+                message: expect.stringContaining('The pre-v4 user_roles_role table still holds role grants'),
+            },
+        ]);
     });
 
     it('previewRoleAssignmentMigration lists the administrators with grants on the default channel', async () => {

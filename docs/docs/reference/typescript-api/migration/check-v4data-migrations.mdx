@@ -1,0 +1,123 @@
+---
+title: "CheckV4DataMigrations"
+generated: true
+---
+## checkV4DataMigrations
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_data_migration_checks.ts" sourceLine="115" packageName="@vendure/core" since="4.0.0" />
+
+Checks that the v4 data migrations have run on a database upgraded from v3, and returns what is
+missing. These are the checks with which Vendure v4 refuses to start, in the order it runs them:
+the stock settings, the order pricing snapshot, the CustomerPools, the Stores of the Orders, the
+Stores, Markets and SalesChannels of the Channels, the role assignments, the catalog and the
+prices. A database which v4 created, or which is fully migrated, gives no findings.
+
+It only reads, so it is safe to run against production, for example after the migration has run.
+A check refuses with a [V4DataMigrationRefusal](/reference/typescript-api/migration/check-v4data-migrations#v4datamigrationrefusal). Any other error, such as a failed query, is
+thrown. After a refusal, a failed query ends the checks instead, since the checks which follow
+need the tables of the earlier migration steps; the refusals found so far are returned.
+
+Pass `checks` to run only some of the checks, in the same order.
+
+Vendure does not migrate data on startup. Upgrade the database with
+`npx vendure migrate upgrade`, or call `migrateChannelsFromV3()` from your own v4 migration.
+
+*Example*
+
+```ts
+import { checkV4DataMigrations } from '@vendure/core';
+
+const queryRunner = dataSource.createQueryRunner();
+try {
+    for (const finding of await checkV4DataMigrations(queryRunner)) {
+        console.log(`${finding.severity} (${finding.check}): ${finding.message}`);
+    }
+} finally {
+    await queryRunner.release();
+}
+```
+
+```ts title="Signature"
+function checkV4DataMigrations(queryRunner: QueryRunner, options: { checks?: V4DataMigrationCheck[] } = {}): Promise<V4DataMigrationFinding[]>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`{ checks?: <a href='/reference/typescript-api/migration/check-v4data-migrations#v4datamigrationcheck'>V4DataMigrationCheck</a>[] }`} />
+
+## V4DataMigrationCheck
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_data_migration_checks.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+
+The data migration which a [V4DataMigrationFinding](/reference/typescript-api/migration/check-v4data-migrations#v4datamigrationfinding) is about.
+
+```ts title="Signature"
+type V4DataMigrationCheck = | 'stock-settings'
+    | 'order-pricing'
+    | 'customer-pools'
+    | 'order-stores'
+    | 'stores'
+    | 'role-assignments'
+    | 'catalog'
+    | 'prices'
+```
+## V4DataMigrationFinding
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_data_migration_checks.ts" sourceLine="67" packageName="@vendure/core" since="4.0.0" />
+
+A result of [checkV4DataMigrations](/reference/typescript-api/migration/check-v4data-migrations#checkv4datamigrations).
+
+```ts title="Signature"
+interface V4DataMigrationFinding {
+    check: V4DataMigrationCheck;
+    severity: 'refusal' | 'warning';
+    message: string;
+}
+```
+
+<div className="members-wrapper">
+
+### check
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/check-v4data-migrations#v4datamigrationcheck'>V4DataMigrationCheck</a>`}   />
+
+
+### severity
+
+<MemberInfo kind="property" type={`'refusal' | 'warning'`}   />
+
+
+### message
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## V4DataMigrationRefusal
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_data_migration_refusal.ts" sourceLine="10" packageName="@vendure/core" since="4.0.0" />
+
+Thrown by a startup check of the v4 data migrations when a data migration has not run. Any
+other error from a check is a failure of the check itself, not a refusal.
+
+```ts title="Signature"
+class V4DataMigrationRefusal extends Error {
+    constructor(message: string)
+}
+```
+* Extends: Error
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>

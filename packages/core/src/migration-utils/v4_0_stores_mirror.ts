@@ -17,6 +17,7 @@ import {
     StoreMirrorDrift,
     writeStoreMirror,
 } from './store-mirror';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import { hasRows } from './v4_0_stores_catalog_rows';
 
 export { DeletedStoreMirrorOrphan, StoreMirrorDrift };
@@ -158,7 +159,7 @@ export async function migrateChannelsToStores(
 export async function assertStoreMirrorWritten(queryRunner: QueryRunner): Promise<void> {
     const missingTables = await findMissingTables(queryRunner);
     if (missingTables.length) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             `The table(s) ${missingTables.join(', ')} of the Store, Market, SalesChannel and ` +
                 'CustomerPool entities do not exist. Generate and run the v4 migration, which ' +
                 'creates them and calls migrateChannelsToStores(). See ' +
@@ -171,7 +172,7 @@ export async function assertStoreMirrorWritten(queryRunner: QueryRunner): Promis
         return;
     }
     if ((await isStoreMirrorEmpty(manager)) && (await hasRows(queryRunner, channelTable))) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             'No Stores, Markets or SalesChannels have been written for the Channels yet. Call ' +
                 'migrateChannelsToStores() from a migration. See ' +
                 'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels',

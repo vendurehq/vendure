@@ -3,11 +3,11 @@ import { DataSource, EntityMetadata, QueryRunner, Table, TableColumn } from 'typ
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { CustomerGroup } from '../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../entity/customer/customer.entity';
 import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
 import { escTable, qualifiedTableName } from './migration-sql';
 import { V3Channel } from './v3-channels';
@@ -29,6 +29,7 @@ import {
     SplitStopForTest,
     Sql,
 } from './v4_0_customer_pools_split';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 
 // The v4 upgrade of the customer accounts: v4 puts every Customer and CustomerGroup (and any other
 // pool-scoped entity) on a CustomerPool, with a NOT NULL poolId. The generated migration adds the
@@ -736,7 +737,7 @@ export async function assertCustomerPoolsMigrated(queryRunner: QueryRunner): Pro
         }
         const poolColumn = table.findColumnByName(column.databaseName);
         if (!poolColumn) {
-            throw new Error(
+            throw new V4DataMigrationRefusal(
                 `The ${metadata.tablePath} table has no ${column.databaseName} column. ${MIGRATION_HELP}`,
             );
         }
@@ -748,7 +749,9 @@ export async function assertCustomerPoolsMigrated(queryRunner: QueryRunner): Pro
             `SELECT 1 AS ${esc('found')} FROM ${escTable(queryRunner, metadata.tablePath)} WHERE ${esc(column.databaseName)} IS NULL LIMIT 1`,
         );
         if (rows.length) {
-            throw new Error(`Some rows of ${metadata.tablePath} have no CustomerPool. ${MIGRATION_HELP}`);
+            throw new V4DataMigrationRefusal(
+                `Some rows of ${metadata.tablePath} have no CustomerPool. ${MIGRATION_HELP}`,
+            );
         }
     }
 }

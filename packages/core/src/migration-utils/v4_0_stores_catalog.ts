@@ -3,6 +3,7 @@ import { QueryRunner } from 'typeorm';
 import { Logger } from '../config/logger/vendure-logger';
 
 import { qualifiedTableName } from './migration-sql';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import {
     convertStoreCatalog,
     isStoreCatalogConversionPending,
@@ -510,7 +511,7 @@ async function findAllRowsWithoutStore(queryRunner: QueryRunner) {
 export async function assertCatalogAssignmentsMigrated(queryRunner: QueryRunner): Promise<void> {
     const pending = await findPendingLegacyTables(queryRunner);
     if (pending.length) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             `The assignments in ${pending.join(' and ')} have not been copied to their Stores. Call ` +
                 'migrateCatalogAssignmentsToStores() and migrateStoreCatalog() from a migration, after ' +
                 'migrateChannelsToStores(). See ' +
@@ -518,7 +519,7 @@ export async function assertCatalogAssignmentsMigrated(queryRunner: QueryRunner)
         );
     }
     if (await isStoreCatalogConversionPending(queryRunner)) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             `The Store catalog has not been migrated: the v3 ${LEGACY_VARIANT_TABLE} table exists, and ` +
                 'migrateStoreCatalog() has not recorded that it ran. Call migrateStoreCatalog() from a ' +
                 'migration, after migrateCatalogAssignmentsToStores(). See ' +

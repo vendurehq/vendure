@@ -17,6 +17,7 @@ import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 
 // Imported from here by other helpers
 export { escTable, qualifiedTableName };
@@ -854,7 +855,7 @@ export async function assertRoleAssignmentDataMigrated(queryRunner: QueryRunner)
         return;
     }
     const t = getTableNames(queryRunner);
-    throw new Error(
+    throw new V4DataMigrationRefusal(
         `The pre-v4 ${t.userRoles} table still holds role grants, so they have not been ` +
             `migrated to the ${t.roleAssignment} table, or the migration did not finish. Run ` +
             'migrateRoleAssignmentData() from a database migration before starting Vendure v4, ' +

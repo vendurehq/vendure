@@ -11,6 +11,7 @@ import { globalDefaultPriceListCode } from '../service/helpers/price-list/global
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { findPureSellerChannelIds } from './seller-channel-record';
 import { loadMirroredChannels, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import { hasRows } from './v4_0_stores_catalog_rows';
 
 const LEGACY_TABLE = 'product_variant_price';
@@ -308,7 +309,7 @@ export function hasLegacyProductVariantPriceTable(queryRunner: QueryRunner): Pro
  */
 export async function assertProductVariantPricesMigrated(queryRunner: QueryRunner): Promise<void> {
     if (await hasPendingPrices(queryRunner)) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             `The prices in ${qualifiedTableName(queryRunner, LEGACY_TABLE)} have not been copied to PriceLists. ` +
                 'Call migrateProductVariantPricesToPriceLists() from a migration, after migrateChannelsToStores(). ' +
                 'See https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-variant-prices',

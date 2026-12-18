@@ -195,37 +195,20 @@ In code, [`checkV4DataMigrations`](/reference/typescript-api/migration/check-v4d
 
 Once `migrateChannelsToStores` has run, Vendure writes on startup the Store, Market and SalesChannel of a Channel that a v3 server created during a rolling deployment, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
 
-#### If you already started v4 with `synchronize: true`
+#### If a v4 preview release synchronized the database
 
-The schema has then been synchronized, so `npx vendure migrate generate` finds no changes and creates no file. Vendure refuses to start and lists the data migrations that have not run. Create a migration by hand which only calls the data-migration helpers, and run it with `npx vendure migrate run`:
+Vendure v4 refuses to synchronize a v3 database, but a 4.0 preview release did not. If one synchronized your database, its schema is already v4, so `npx vendure migrate generate` finds no changes and creates no file, and Vendure refuses to start and lists the data migrations that have not run. Create a migration by hand which calls `migrateChannelsFromV3`, with the options you would pass in the generated migration, and run it with `npx vendure migrate run`. It runs every Channel data-migration helper, including the customer pools, role assignment, catalog, price and Order Store helpers:
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import {
-    migrateCatalogAssignmentsToStores,
-    migrateChannelsToStores,
-    migrateOutOfStockThresholdToChannels,
-    migrateProductVariantPricesToPriceLists,
-    migrateRoleAssignmentData,
-    migrateStoreCatalog,
-    migrateTrackInventoryToChannels,
-    narrowApiKeyRoleAssignments,
-    prepareEntityIdForeignKeys,
-    removeLegacyRoleData,
-} from '@vendure/core';
+import { migrateChannelsFromV3, prepareEntityIdForeignKeys } from '@vendure/core';
 
 export class V4DataMigration1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
         await prepareEntityIdForeignKeys(queryRunner);
-        await migrateTrackInventoryToChannels(queryRunner);
-        await migrateOutOfStockThresholdToChannels(queryRunner);
-        await migrateChannelsToStores(queryRunner);
-        await migrateRoleAssignmentData(queryRunner);
-        await narrowApiKeyRoleAssignments(queryRunner);
-        await removeLegacyRoleData(queryRunner);
-        await migrateCatalogAssignmentsToStores(queryRunner);
-        await migrateStoreCatalog(queryRunner);
-        await migrateProductVariantPricesToPriceLists(queryRunner);
+        await migrateChannelsFromV3(queryRunner, {
+            defaultChannelAssignments: 'global',
+        });
     }
 
     public async down(queryRunner: QueryRunner): Promise<any> {
@@ -233,6 +216,8 @@ export class V4DataMigration1234567890 implements MigrationInterface {
     }
 }
 ```
+
+The order pricing backfill has its own migration. See [Order pricing](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data).
 
 With seller Orders in the database, `synchronize` has dropped the `sellerChannelId` column of `order_line`, which recorded the seller of each line, so the Seller of those lines can't be found any more. `migrateOrderLineSellers` then throws. Restore the v3 backup and follow [With migrations](#with-migrations).
 

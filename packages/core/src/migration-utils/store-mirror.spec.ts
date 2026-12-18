@@ -617,7 +617,7 @@ describe('store mirror', () => {
         const storesFindings = async () => {
             const queryRunner = dataSource.createQueryRunner();
             try {
-                return (await checkV4DataMigrations(queryRunner)).filter(f => f.check === 'stores');
+                return checkV4DataMigrations(queryRunner, { checks: ['stores'] });
             } finally {
                 await queryRunner.release();
             }
@@ -646,6 +646,19 @@ describe('store mirror', () => {
                     message: expect.stringContaining('Call migrateChannelsToStores() from a migration'),
                 },
             ]);
+        });
+
+        it('throws an error of a check which is not a refusal', async () => {
+            await saveChannel('a');
+            const queryRunner = dataSource.createQueryRunner();
+            vi.spyOn(queryRunner, 'hasTable').mockRejectedValue(new TypeError('a bug in the check'));
+            try {
+                await expect(checkV4DataMigrations(queryRunner, { checks: ['stores'] })).rejects.toThrow(
+                    TypeError,
+                );
+            } finally {
+                await queryRunner.release();
+            }
         });
 
         it('writes the Stores of the Channels which a v3 server created since', async () => {
