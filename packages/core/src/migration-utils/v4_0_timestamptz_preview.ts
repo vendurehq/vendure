@@ -237,7 +237,7 @@ export function wallTimeToInstant(col: string, zone: string) {
  * zone`, it gives the `timestamptz` of the wall-clock time in the zone that wrote the value. That
  * is the session timezone for a column which the database fills (`filledByDatabase`, such as
  * `createdAt`), and the timezone of this process for the others. Other columns and databases keep
- * the expression.
+ * the expression, as does a zone that Postgres does not know.
  *
  * Pre-v4 Vendure wrote the two kinds of column in different zones, so a comparison of their raw
  * values is off by the difference of the two zones when they differ.
@@ -264,9 +264,16 @@ export async function readAsInstants(
         return keep;
     }
     const [{ tz: sessionTimezone }] = await queryRunner.query(`SELECT current_setting('TimeZone') AS tz`);
-    const zone = await resolveZone(
-        queryRunner,
-        filledByDatabase ? sessionTimezone : Intl.DateTimeFormat().resolvedOptions().timeZone,
-    );
+    let zone: string;
+    try {
+        zone = await resolveZone(
+            queryRunner,
+            filledByDatabase ? sessionTimezone : Intl.DateTimeFormat().resolvedOptions().timeZone,
+        );
+    } catch {
+        // A zone that Postgres does not list, such as a POSIX zone: the timestamptz conversion
+        // refuses it and needs the zones as options, so the raw values are as good a guess here
+        return keep;
+    }
     return expression => wallTimeToInstant(`(${expression})`, zone);
 }

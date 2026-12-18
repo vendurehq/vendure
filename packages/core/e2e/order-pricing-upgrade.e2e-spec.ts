@@ -468,9 +468,8 @@ describe('Order pricing upgrade from v3', () => {
                         await queryRunner.query(
                             `UPDATE "order" SET "pricingUpdatedAt" = "pricingUpdatedAt" + interval '1 day'`,
                         );
-                        const { preview, migration } = await count();
-                        expect(preview).toBeGreaterThan(0);
-                        expect(migration).toBe(preview);
+                        // The one partly cancelled line with an item promotion
+                        expect(await count()).toEqual({ preview: 1, migration: 1 });
                     } finally {
                         if (previousTimezone === undefined) {
                             delete process.env.TZ;
