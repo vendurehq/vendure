@@ -52,6 +52,9 @@ and the processes it starts, to stderr:
 | `incomplete` | The command needs something before it can run. `needs` lists it                               | 3         |
 | `error`      | The command could not run. `error` holds a `code`, a `message` and structured `fixes`         | 1 or more |
 
+A command that stops while it is still waiting on something that can no longer happen, such as a promise in the
+project's config that never settles, ends with the `cli.unfinished` error and exit code 1, not with exit code 0.
+
 A need is one of:
 
 - `input`: a required field is missing. It names the `field`, and lists the valid `choices` when the
@@ -350,6 +353,19 @@ npx vendure migrate generate initial --from-empty
 
 `generate`, `run` and `revert` support `--json`, which writes one JSON document to stdout. The older
 flags `-g <name>` and `-r` run the same commands as `generate` and `run`.
+
+Each of them exits with a non-zero code and an error code when it cannot do its work:
+
+| Error code                      | Cause                                                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `migrate.config-unreadable`     | The Vendure config could not be found or loaded. The message gives the cause.                             |
+| `config.resolver-failed`        | A config resolver of the project or of an enabled package failed.                                         |
+| `migrate.generate-failed`       | `migrate generate` only: generating the migration failed.                                                 |
+| `migrate.run-failed`            | `migrate run` only: running a migration failed, or the database could not be reached.                     |
+| `migrate.no-migrations-matched` | `migrate run` only: the `migrations` patterns match no file, but the database has applied migrations. This happens when the patterns point at compiled output that has not been built. |
+| `migrate.database-unreadable`   | `migrate revert` only: the last applied migration could not be read from the database.                    |
+| `migrate.revert-failed`         | `migrate revert` only: reverting the migration failed, for example because its file is missing.           |
+| `cli.unfinished`                | The command stopped while it was still waiting, for example on a plugin of the config whose setup never finishes. |
 
 #### Migrate Command Options
 
