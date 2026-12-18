@@ -46,6 +46,12 @@ function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
     return <IdentifierDisplay value={getValue() as string} />;
 }
 
+/** The link to a product. With a Store picked, it carries that Store, and the product opens in it. */
+function ProductNameCell({ row }: Readonly<{ row: { original: { id: string; name: string } } }>) {
+    const storeSearch = useLocalStoreSearch();
+    return <DetailPageButton id={row.original.id} label={row.original.name} search={storeSearch} />;
+}
+
 // The thumbnail and its loading block have one size, so a loading row, a row
 // with an image and a row without one have one height.
 const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
@@ -110,13 +116,7 @@ function ProductList() {
                     // The one column without a width: it takes the rest of the row, and
                     // keeps a readable minimum on a narrow screen.
                     meta: { minWidth: '10rem' },
-                    cell: ({ row }) => (
-                        <DetailPageButton
-                            id={row.original.id}
-                            label={row.original.name}
-                            search={storeSearch}
-                        />
-                    ),
+                    cell: ProductNameCell,
                 },
                 slug: {
                     meta: { width: '14rem' },
