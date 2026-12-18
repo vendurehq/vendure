@@ -33,6 +33,7 @@ import {
     makeMetadataQueryPortable,
     readUpgradeDecisions,
     splitChannelsMigrationStatements,
+    validateUpgradeDecisions,
     withDatabase,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
@@ -856,7 +857,11 @@ describe('the migration of a v3 database with Channels', () => {
             const schemaFile = await generateMigration(cfg, {
                 name: 'v4-upgrade',
                 outputDir,
-                v4Upgrade: { customerPools: 'per-seller', defaultChannelAssignments: 'store' },
+                v4Upgrade: {
+                    customerPools: 'per-seller',
+                    defaultChannelAssignments: 'store',
+                    defaultChannelIsStorefront: false,
+                },
             });
             const files = fs.readdirSync(outputDir);
             const names = files.map(file => file.replace(/^\d+-/, ''));
@@ -877,7 +882,16 @@ describe('the migration of a v3 database with Channels', () => {
             expect(read(1)).not.toContain('migrateChannelsFromV3');
             expect(read(2)).toContain('poolForChannel: customerPoolPreset("per-seller"),');
             expect(read(2)).toContain('defaultChannelAssignments: "store",');
-            expect(read(3)).toContain('await removeLegacyChannelTables(queryRunner);');
+            // removeLegacyChannelTables() copies the Store links added since, as migrateChannelsFromV3() did
+            expect(read(2)).toContain('defaultChannelIsStorefront: false,');
+            expect(read(3)).toContain(
+                [
+                    '        await removeLegacyChannelTables(queryRunner, {',
+                    '            // From vendure-v4-upgrade.json, when this migration was generated',
+                    '            defaultChannelIsStorefront: false,',
+                    '        });',
+                ].join('\n'),
+            );
             for (const i of [0, 1, 2, 3]) {
                 expect(read(i)).toContain('Restore the backup of the database taken before the upgrade.');
             }
@@ -885,11 +899,27 @@ describe('the migration of a v3 database with Channels', () => {
             // A rolling deployment keeps the v3 tables: there is no fourth file
             fs.removeSync(outputDir);
             await generateMigration(cfg, { name: 'v4-upgrade', outputDir, v4Upgrade: { rolling: true } });
-            expect(fs.readdirSync(outputDir).map(file => file.replace(/^\d+-/, ''))).toEqual([
+            const rollingFiles = fs.readdirSync(outputDir);
+            expect(rollingFiles.map(file => file.replace(/^\d+-/, ''))).toEqual([
                 'v4-upgrade-1-prepare.ts',
                 'v4-upgrade-2-schema.ts',
                 'v4-upgrade-3-data.ts',
             ]);
+            // Its lines are kept as a comment, as a later generate can't write them again
+            expect(fs.readFileSync(path.join(outputDir, rollingFiles[2]), 'utf-8')).toMatch(
+                /^ {8}\/\/ await removeLegacyChannelTables\(queryRunner\);$/m,
+            );
+
+            // A decision of the option is checked before any file is written
+            fs.removeSync(outputDir);
+            await expect(
+                generateMigration(cfg, {
+                    name: 'v4-upgrade',
+                    outputDir,
+                    v4Upgrade: { customerPools: 'per-brand' as any },
+                }),
+            ).rejects.toThrow('"customerPools" in the v4Upgrade option must be one of');
+            expect(fs.existsSync(outputDir)).toBe(false);
         } finally {
             fs.removeSync(tmpDir);
         }
@@ -951,10 +981,23 @@ describe('the migration of a v3 database with Channels', () => {
 
     it('says in the data migration of a rolling deployment that the v3 tables stay', () => {
         const template = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002, {
-            decisions: { rolling: true },
+            decisions: { rolling: true, defaultChannelIsStorefront: true },
+            deferredStatements: [formatted[2]],
         });
         expect(template).toContain('A rolling deployment ("rolling": true in vendure-v4-upgrade.json)');
-        expect(template).not.toContain('await removeLegacyChannelTables');
+        // The lines of the later migration, as a comment
+        expect(template).toContain(
+            [
+                '        // // Generated with the schema: these drop the v3 join tables which migrateChannelsFromV3() read',
+                '        // await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);',
+                '        // await removeLegacyChannelTables(queryRunner, {',
+                '        //     // From vendure-v4-upgrade.json, when this migration was generated',
+                '        //     defaultChannelIsStorefront: true,',
+                '        // });',
+            ].join('\n'),
+        );
+        expect(template).not.toMatch(/^ {8}await removeLegacyChannelTables/m);
+        expect(template).not.toContain('import { removeLegacyChannelTables');
     });
 
     it('drops the v3 join tables after migrateChannelsFromV3, and then calls removeLegacyChannelTables', () => {
@@ -1170,6 +1213,19 @@ describe('readUpgradeDecisions()', () => {
         write({ customerPools: 'per-brand' });
         expect(() => readUpgradeDecisions()).toThrow(
             '"customerPools" in vendure-v4-upgrade.json must be one of "shared", "per-channel", "per-seller", but is "per-brand"',
+        );
+    });
+
+    it('refuses an unknown key, such as a typo, which would generate the defaults', () => {
+        write({ $schema: './schema.json', customerPool: 'per-seller', rollling: true });
+        expect(() => readUpgradeDecisions()).toThrow(
+            'vendure-v4-upgrade.json has unknown keys: "customerPool", "rollling".',
+        );
+    });
+
+    it('checks the decisions of the option, and names it', () => {
+        expect(() => validateUpgradeDecisions({ rolling: 'yes' }, 'the v4Upgrade option')).toThrow(
+            '"rolling" in the v4Upgrade option must be true or false, but is "yes"',
         );
     });
 

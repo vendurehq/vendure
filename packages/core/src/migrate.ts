@@ -546,7 +546,11 @@ export async function writeMigrationFiles(
     let schemaFile: string | undefined;
     if (upSqls.length) {
         const decisions =
-            channelsUpgrade || pricingUpgrade ? (options.v4Upgrade ?? readUpgradeDecisions()) : undefined;
+            channelsUpgrade || pricingUpgrade
+                ? options.v4Upgrade
+                    ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
+                    : readUpgradeDecisions()
+                : undefined;
         const entityMapping = channelsUpgrade ? readChannelsEntityMapping(decisions) : undefined;
         const channelStatements = channelsUpgrade
             ? splitChannelsMigrationStatements(
@@ -574,7 +578,11 @@ export async function writeMigrationFiles(
         if (channelStatements) {
             channelFiles.push(
                 nextFile('3-data', (name, ts) =>
-                    getChannelsDataTemplate(name, ts, { decisions, entityMapping }),
+                    getChannelsDataTemplate(name, ts, {
+                        decisions,
+                        entityMapping,
+                        deferredStatements: channelStatements.afterComposer,
+                    }),
                 ),
             );
             if (!decisions?.rolling) {
@@ -583,6 +591,7 @@ export async function writeMigrationFiles(
                         getChannelsDeferredSchemaTemplate(name, ts, {
                             statements: channelStatements.afterComposer,
                             entityMapping,
+                            decisions,
                         }),
                     ),
                 );
@@ -592,7 +601,8 @@ export async function writeMigrationFiles(
         if (pricingUpgrade) {
             if (decisions?.v38RescaleRan === true && pricingUpgrade.v37) {
                 throw new Error(
-                    `${UPGRADE_DECISIONS_FILE} says that the Vendure 3.8 migration rescaleOrderLinePromotionAdjustments() ` +
+                    `${options.v4Upgrade ? 'The v4Upgrade option' : UPGRADE_DECISIONS_FILE} says that the Vendure 3.8 ` +
+                        `migration rescaleOrderLinePromotionAdjustments() ` +
                         `ran (v38RescaleRan: true), but this database is from before Vendure 3.8.`,
                 );
             }
@@ -1274,42 +1284,68 @@ function readEntityMapping(): Record<string, unknown> | undefined {
     return readProjectJsonObject(ENTITY_MAPPING_FILE, 'entity names and their v4 shapes');
 }
 
+/** The keys of {@link V4UpgradeDecisions}, and `$schema`, which an editor reads. */
+const UPGRADE_DECISION_KEYS = [
+    '$schema',
+    'customerPools',
+    'defaultChannelAssignments',
+    'defaultChannelIsStorefront',
+    'sellerChannels',
+    'entities',
+    'importedOrders',
+    'v38RescaleRan',
+    'rolling',
+];
+
 /**
- * The decisions of `vendure-v4-upgrade.json` in the project root, if it has the file. The values
- * which the generator writes into the migrations are checked here, so that a typo fails before
- * any file is written. The others are checked by the helpers.
+ * The decisions of `vendure-v4-upgrade.json` in the project root, if it has the file, checked by
+ * {@link validateUpgradeDecisions}.
  *
  * @internal
  */
 export function readUpgradeDecisions(): V4UpgradeDecisions | undefined {
     const decisions = readProjectJsonObject(UPGRADE_DECISIONS_FILE, 'upgrade decisions');
-    if (!decisions) {
-        return;
+    return decisions && validateUpgradeDecisions(decisions, UPGRADE_DECISIONS_FILE);
+}
+
+/**
+ * Checks the decisions of an upgrade before any file is written, so that a typo does not generate
+ * the defaults: an unknown key, and a value of the wrong type, fail. The values of `entities` and
+ * `sellerChannels` are checked by the helpers. `source` names where the decisions came from.
+ *
+ * @internal
+ */
+export function validateUpgradeDecisions(decisions: object, source: string): V4UpgradeDecisions {
+    const values = decisions as Record<string, unknown>;
+    const unknownKeys = Object.keys(values).filter(key => !UPGRADE_DECISION_KEYS.includes(key));
+    if (unknownKeys.length) {
+        throw new Error(
+            `${source} has unknown keys: ${unknownKeys.map(key => JSON.stringify(key)).join(', ')}. ` +
+                `The known keys are ${UPGRADE_DECISION_KEYS.filter(key => key !== '$schema').join(', ')}.`,
+        );
     }
     const fail = (key: string, expected: string) =>
-        new Error(
-            `"${key}" in ${UPGRADE_DECISIONS_FILE} must be ${expected}, but is ${JSON.stringify(decisions[key])}`,
-        );
-    const oneOf = (key: string, values: readonly string[]) => {
-        if (decisions[key] !== undefined && !values.includes(decisions[key] as string)) {
-            throw fail(key, `one of ${values.map(v => JSON.stringify(v)).join(', ')}`);
+        new Error(`"${key}" in ${source} must be ${expected}, but is ${JSON.stringify(values[key])}`);
+    const oneOf = (key: string, allowed: readonly string[]) => {
+        if (values[key] !== undefined && !allowed.includes(values[key] as string)) {
+            throw fail(key, `one of ${allowed.map(v => JSON.stringify(v)).join(', ')}`);
         }
     };
     oneOf('customerPools', CUSTOMER_POOL_PRESETS);
     oneOf('defaultChannelAssignments', ['global', 'store']);
     oneOf('importedOrders', ['none']);
     for (const key of ['defaultChannelIsStorefront', 'v38RescaleRan', 'rolling']) {
-        if (decisions[key] !== undefined && typeof decisions[key] !== 'boolean') {
+        if (values[key] !== undefined && typeof values[key] !== 'boolean') {
             throw fail(key, 'true or false');
         }
     }
     for (const key of ['sellerChannels', 'entities']) {
-        const value = decisions[key];
+        const value = values[key];
         if (value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value))) {
             throw fail(key, 'an object');
         }
     }
-    return decisions;
+    return values;
 }
 
 /** The entity mapping of the upgrade, and the file it came from. */
@@ -1429,7 +1465,13 @@ export function getChannelsDataTemplate(
     {
         decisions = {},
         entityMapping,
-    }: { decisions?: V4UpgradeDecisions; entityMapping?: EntityMappingOfUpgrade } = {},
+        deferredStatements = [],
+    }: {
+        decisions?: V4UpgradeDecisions;
+        entityMapping?: EntityMappingOfUpgrade;
+        /** With a rolling deployment, written as a comment, for the migration which runs later. */
+        deferredStatements?: string[];
+    } = {},
 ): string {
     const fromDecisions = `            // From ${UPGRADE_DECISIONS_FILE}, when this migration was generated`;
     const decided: string[] = [
@@ -1469,18 +1511,23 @@ export function getChannelsDataTemplate(
     ];
     const imports = [...(preset === 'shared' ? [] : ['customerPoolPreset']), 'migrateChannelsFromV3'];
     const rolling = decisions.rolling
-        ? `
-        // A rolling deployment ("rolling": true in ${UPGRADE_DECISIONS_FILE}): the v3 tables stay, so
-        // that the v3 servers keep working. Once the last one has stopped, drop them in a later
-        // migration with removeLegacyChannelTables(), after the generated statements which drop
-        // the v3 join tables.`
+        ? [
+              '',
+              `        // A rolling deployment ("rolling": true in ${UPGRADE_DECISIONS_FILE}): the v3 tables stay, so`,
+              `        // that the v3 servers keep working. Once the last one has stopped, move the lines below into`,
+              `        // the up() of a new migration, with removeLegacyChannelTables imported from "@vendure/core", and`,
+              `        // run it. A later "migrate generate" does not write them again.`,
+              ...getDeferredSchemaLines(deferredStatements, entityMapping, decisions).map(line =>
+                  line.replace(/^ {8}/, '        // '),
+              ),
+          ].join('\n')
         : '';
     return `import { ${imports.join(', ')} } from "@vendure/core";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 // The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with their
 // role assignments, catalog, prices and Orders. It checks the result against the counts that the
-// preview ("npx vendure migrate channels") predicts, and throws if they differ. Each step skips the
+// preview ("npx vendure migrate upgrade preview") predicts, and throws if they differ. Each step skips the
 // work which is done, so if this migration stops, running the migrations again continues it.
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
@@ -1497,23 +1544,51 @@ ${RESTORE_BACKUP_DOWN}
 }
 
 /**
+ * The body of the last migration of the Channels: the generated statements which drop the v3 join
+ * tables, and the call of `removeLegacyChannelTables()`, with the options it shares with
+ * `migrateChannelsFromV3()`, so that both treat the default Channel alike.
+ */
+function getDeferredSchemaLines(
+    statements: string[],
+    entityMapping: EntityMappingOfUpgrade | undefined,
+    decisions: V4UpgradeDecisions,
+): string[] {
+    const options = [
+        ...(decisions.defaultChannelIsStorefront !== undefined
+            ? [
+                  `            // From ${UPGRADE_DECISIONS_FILE}, when this migration was generated`,
+                  `            defaultChannelIsStorefront: ${String(decisions.defaultChannelIsStorefront)},`,
+              ]
+            : []),
+        ...(entityMapping ? formatEntityMappingOption(entityMapping) : []),
+    ];
+    return [
+        ...(statements.length
+            ? [
+                  `        // Generated with the schema: these drop the v3 join tables which migrateChannelsFromV3() read`,
+                  ...statements,
+              ]
+            : []),
+        ...formatCall('removeLegacyChannelTables', options).split('\n'),
+    ];
+}
+
+/**
  * The last migration of the Channels of a v3 database: the generated statements which drop the
  * v3 join tables that `migrateChannelsFromV3()` reads, and `removeLegacyChannelTables()`. With a
- * rolling deployment it is generated later, once the last v3 server has stopped.
+ * rolling deployment it is not written: the `3-data` migration holds its lines as a comment.
  *
  * @internal
  */
 export function getChannelsDeferredSchemaTemplate(
     name: string,
     timestamp: number,
-    { statements, entityMapping }: { statements: string[]; entityMapping?: EntityMappingOfUpgrade },
+    {
+        statements,
+        entityMapping,
+        decisions = {},
+    }: { statements: string[]; entityMapping?: EntityMappingOfUpgrade; decisions?: V4UpgradeDecisions },
 ): string {
-    const generated = statements.length
-        ? [
-              `        // Generated with the schema: these drop the v3 join tables which migrateChannelsFromV3() read`,
-              ...statements,
-          ]
-        : [];
     return `import { removeLegacyChannelTables } from "@vendure/core";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
@@ -1523,7 +1598,7 @@ import { MigrationInterface, QueryRunner } from "typeorm";
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
-${[...generated, formatCall('removeLegacyChannelTables', entityMapping ? formatEntityMappingOption(entityMapping) : [])].join('\n')}
+${getDeferredSchemaLines(statements, entityMapping, decisions).join('\n')}
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
