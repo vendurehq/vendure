@@ -80,7 +80,8 @@ test.describe('The money arguments of a record which a Store owns', () => {
     });
 
     test.afterAll(async () => {
-        for (const { type, id } of records) {
+        // Emptied, as a worker which runs this hook again keeps the list
+        for (const { type, id } of records.splice(0)) {
             await fixtures.gql(
                 `mutation ($id: ID!) { delete${type}(id: $id) { result } }`,
                 { id },

@@ -3,11 +3,11 @@ import { expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores, startInStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
-// SalesChannels (phase 10, P10-2). The list shows the active Store's SalesChannels, so the CRUD
-// suite works in a Store of its own, in sessions of their own: deleting the Store deletes the
+// SalesChannels (phase 10, P10-2). The list shows the SalesChannels of the Store picked on the page,
+// so the CRUD suite works in a Store of its own, in sessions of their own: deleting the Store deletes the
 // sessions in it.
 
 const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
@@ -42,7 +42,8 @@ test.describe('Sales channels', () => {
         ],
         updateFields: [{ label: 'Code', value: 'e2e-test-sales-channel-updated' }],
         hasBulkDelete: true,
-        ownSession: { preparePage: page => startInStore(page, crudStoreId) },
+        search: () => `?storeId=${crudStoreId}`,
+        ownSession: { preparePage: startInAllStores },
     });
 });
 
@@ -51,7 +52,7 @@ test.describe('Sales channel assortment', () => {
 
     test('should offer only the listed products under an ONLY assortment', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInStore(page, storeId);
+            await startInAllStores(page);
             const code = `e2e-only-${suffix}`;
             const { createSalesChannel } = await fixtures.gql(
                 `mutation ($input: CreateSalesChannelInput!) { createSalesChannel(input: $input) { id } }`,
@@ -128,15 +129,14 @@ test.describe('Sales channels in the All Stores scope', () => {
     });
 });
 
-// OSS-2005 — an administrator of all Stores picks the Store on the page, whatever the Dashboard's
-// scope, and another Store's SalesChannel opens in the global scope with that Store's Markets
-test.describe('Sales channels with the Dashboard on a Store', () => {
+// OSS-2005 — an administrator of all Stores picks another Store on the page than the one of the
+// link, and that Store's SalesChannel opens with that Store's Markets
+test.describe('Sales channels of another Store', () => {
     test("should list and open another Store's SalesChannels", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInStore(page, crudStoreId);
-            await page.goto('/sales-channels');
+            await startInAllStores(page);
+            await page.goto(`/sales-channels?storeId=${crudStoreId}`);
             const picker = page.getByTestId('store-picker');
-            // The Dashboard's Store is the default
             await expect(picker).toContainText(`e2e-sales-channels-crud-${suffix}`, { timeout: 10_000 });
 
             await picker.click();
@@ -158,7 +158,7 @@ test.describe('Sales channels with the Dashboard on a Store', () => {
                 timeout: 10_000,
             });
             await expect(page.getByText('Could not load market choices')).toHaveCount(0);
-            await saveScreenshot(page, 'oss-2005-3d-sales-channel-global-admin-in-store');
+            await saveScreenshot(page, 'oss-2005-3d-sales-channel-global-admin');
         });
     });
 });

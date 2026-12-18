@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { E2E_ADMIN_PASSWORD, ScopeFixtures, startInStore } from '../../utils/scope-fixtures.js';
+import {
+    E2E_ADMIN_PASSWORD,
+    ScopeFixtures,
+    startInAllStores,
+    startInStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 test.describe('Listings', () => {
@@ -10,7 +14,6 @@ test.describe('Listings', () => {
 
     test('a Seller admin creates a Listing, a Store admin approves it, and it shows Approved', async ({
         browser,
-        page,
     }) => {
         const fixtures = await ScopeFixtures.open(browser);
         let sellerProductId: string | undefined;
@@ -105,6 +108,9 @@ test.describe('Listings', () => {
                         const row = sellerPage.locator('tbody tr').filter({ hasText: 'B3 Listing Mug' });
                         await expect(row).toBeVisible({ timeout: 15_000 });
                         await expect(row.getByTestId('listing-status-pending')).toBeVisible();
+                        const headers = sellerPage.locator('thead th');
+                        await expect(headers.filter({ hasText: /^Seller$/ })).toHaveCount(0);
+                        await expect(headers.filter({ hasText: /^Store$/ })).toBeVisible();
 
                         await saveScreenshot(sellerPage, 'b3-seller-my-listings');
                     },
@@ -157,54 +163,23 @@ test.describe('Listings', () => {
                 );
             });
 
-            await test.step('Visiting Seller or Store scope first does not persist hidden columns into Global scope', async () => {
-                const setScope = async (
-                    activeScope:
-                        | { kind: 'GLOBAL' }
-                        | { kind: 'STORE'; storeId: string }
-                        | { kind: 'SELLER'; sellerId: string },
-                ) => {
-                    await page.evaluate(
-                        ({ key, settingsKey, nextScope }) => {
-                            localStorage.setItem(key, JSON.stringify(nextScope));
-                            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-                            localStorage.setItem(
-                                settingsKey,
-                                JSON.stringify({ ...settings, activeScope: nextScope }),
-                            );
-                        },
-                        {
-                            key: LS_KEY_ACTIVE_SCOPE,
-                            settingsKey: LS_KEY_USER_SETTINGS,
-                            nextScope: activeScope,
-                        },
-                    );
-                };
+            await test.step('Visiting a Store first does not persist its hidden columns into All Stores', async () => {
+                await withOwnSession(browser, async page => {
+                    await startInAllStores(page);
+                    await page.goto(`/listings?store=${storeId}`);
+                    await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
+                        timeout: 15_000,
+                    });
+                    await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
+                    await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
 
-                await page.goto('/');
-                await setScope({ kind: 'SELLER', sellerId });
-                await page.goto('/listings');
-                await expect(page.getByRole('heading', { name: 'My listings', exact: true })).toBeVisible({
-                    timeout: 15_000,
+                    await page.goto('/listings');
+                    await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
+                        timeout: 15_000,
+                    });
+                    await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
+                    await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
                 });
-                await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toHaveCount(0);
-                await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
-
-                await setScope({ kind: 'STORE', storeId });
-                await page.goto('/listings');
-                await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
-                    timeout: 15_000,
-                });
-                await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
-                await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
-
-                await setScope({ kind: 'GLOBAL' });
-                await page.goto('/listings');
-                await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
-                    timeout: 15_000,
-                });
-                await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
-                await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
             });
         } finally {
             if (sellerProductId) {
@@ -235,8 +210,8 @@ test.describe('Listings', () => {
             }
 
             await withOwnSession(browser, async page => {
-                await startInStore(page, defaultStoreId);
-                await page.goto('/listings');
+                await startInAllStores(page);
+                await page.goto(`/listings?store=${defaultStoreId}`);
                 await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
                     timeout: 15_000,
                 });
@@ -254,7 +229,7 @@ test.describe('Listings', () => {
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });
                 await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
 
-                // The approval runs in the picked Store, while the Dashboard stays in its own
+                // The approval runs in the picked Store, while the Dashboard stays on All Stores
                 const approval = page.waitForRequest(
                     request =>
                         request.url().includes('/admin-api') &&

@@ -1,22 +1,23 @@
-import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
+import { type BrowserContextOptions, expect, type Locator, type Page, test } from '@playwright/test';
 
-import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import {
-    ScopeFixtures,
-    setDashboardScope,
-    startInAllStores,
-    startInDefaultStore,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
+/** The currency codes a currency select offers. They load after the page, so poll them. */
+const currencyOptions = async (select: Locator) => {
+    const values = await select
+        .locator('option')
+        .evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
+    return values.filter(Boolean).sort();
+};
+
 /**
- * The price list editor. Each run creates its own Store with a USD and an EUR Market, and the
- * Dashboard works in that Store's scope, so the lists don't touch the other suites. The suite signs
- * in with its own session: a request in the Store makes it the session's active Store, and
- * deleting the Store at the end deletes that session, which must not be the one the other suites
- * share.
+ * The price list editor. Each run creates its own Store with a USD and an EUR Market, which owns the
+ * lists, so they don't touch the other suites. The suite signs in with its own session: a request in
+ * the Store makes it the session's active Store, and deleting the Store at the end deletes that
+ * session, which must not be the one the other suites share.
  */
 test.describe('price lists', () => {
     test.describe.configure({ mode: 'serial' });
@@ -100,17 +101,7 @@ test.describe('price lists', () => {
     });
 
     test.beforeEach(async ({ page }) => {
-        // Saved as a switch saves it: for the request headers, and in the user settings, which win.
-        // Both are in this browser context's localStorage only, so the other suites keep their scope.
-        await page.addInitScript(
-            ({ key, settingsKey, id }) => {
-                const scope = { kind: 'STORE', storeId: id };
-                localStorage.setItem(key, JSON.stringify(scope));
-                const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-                localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: scope }));
-            },
-            { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, id: storeId },
-        );
+        await startInAllStores(page);
     });
 
     const entriesTable = (page: Page) => page.getByTestId('price-list-entries');
@@ -120,6 +111,11 @@ test.describe('price lists', () => {
     }) => {
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        // A list for a customer group belongs to a Store: a shared list is for every buyer
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
         const field = (label: string) =>
             page.locator('[data-slot="field"]').filter({ hasText: label }).first();
         await field('Name').getByRole('textbox').fill('E2E contract');
@@ -270,14 +266,16 @@ test.describe('price lists', () => {
 
     test("lists the Store's lists, and a base list can't be deleted", async ({ page }) => {
         const list = new BaseListPage(page, {
-            path: '/price-lists',
+            // All Stores also lists the price lists of the other suites' Stores
+            path: '/price-lists?perPage=100',
             title: 'Price lists',
             newButtonLabel: 'New price list',
         });
         await list.goto();
         await list.expectLoaded();
         await expect(list.getRows().filter({ hasText: 'E2E contract' })).toHaveCount(2);
-        const baseRow = list.getRows().filter({ hasText: 'base-usd' });
+        // All Stores lists the base lists of every Store
+        const baseRow = list.getRows().filter({ hasText: 'base-usd' }).filter({ hasText: storeCode });
         await expect(baseRow).toContainText('Base');
         await saveScreenshot(page, 'c2-price-lists');
 
@@ -302,13 +300,16 @@ test.describe('price lists', () => {
         const indices: number[] = [];
         for (let i = 0; i < count; i++) {
             const text = await rows.nth(i).innerText();
-            if (text.includes('base-usd') || text.includes('E2E contract (EUR)')) {
+            if (
+                (text.includes('base-usd') && text.includes(storeCode)) ||
+                text.includes('E2E contract (EUR)')
+            ) {
                 indices.push(i);
             }
         }
         await list.bulkDelete(indices);
         await expect(list.getRows().filter({ hasText: 'E2E contract' })).toHaveCount(1);
-        await expect(list.getRows().filter({ hasText: 'base-usd' })).toHaveCount(1);
+        await expect(baseRow).toHaveCount(1);
     });
 
     test("shows the variant's prices across Markets on the variant page", async ({ page }) => {
@@ -337,7 +338,6 @@ test.describe('price lists', () => {
 
     // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
     test('picks the owner of a new list in All Stores', async ({ page }) => {
-        await startInAllStores(page);
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
         const ownerKind = page.getByRole('combobox', { name: 'Owner' });
@@ -356,27 +356,12 @@ test.describe('price lists', () => {
         await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
         // The currencies are those of the Markets of the Store picked
         const currency = page.getByLabel('Currency', { exact: true });
-        await expect
-            .poll(async () =>
-                (
-                    await currency
-                        .locator('option')
-                        .evaluateAll(options => options.map(o => (o as HTMLOptionElement).value))
-                )
-                    .filter(Boolean)
-                    .sort(),
-            )
-            .toEqual(['EUR', 'USD']);
+        await expect.poll(() => currencyOptions(currency)).toEqual(['EUR', 'USD']);
         await saveScreenshot(page, 'oss-2005-3b-price-list-owner-store');
     });
 
-    // OSS-2005 — a shared new list can have the currencies of every Store, also with the Dashboard
-    // on one Store, whose Markets it doesn't read
-    test('offers a shared new list the currencies of every Store, with the Dashboard on a Store', async ({
-        page,
-        browser,
-    }) => {
-        await startInDefaultStore(page, browser);
+    // OSS-2005 — a shared new list can have the currencies of every Store
+    test('offers a shared new list the currencies of every Store', async ({ page }) => {
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('GLOBAL');
@@ -447,12 +432,9 @@ test.describe('price lists of a Seller', () => {
             // The currencies are those of the Seller's Markets, and the picker offers those of the
             // list's currency
             const currency = page.getByLabel('Currency', { exact: true });
-            const currencies = await currency
-                .locator('option')
-                .evaluateAll(options =>
-                    options.map(option => (option as HTMLOptionElement).value).filter(Boolean),
-                );
-            expect(currencies.sort()).toEqual([...new Set(storeMarkets.map(m => m.currencyCode))].sort());
+            await expect
+                .poll(() => currencyOptions(currency))
+                .toEqual([...new Set(storeMarkets.map(m => m.currencyCode))].sort());
             await currency.selectOption('EUR');
             // The form settles after the change of currency, which would close the picker
             await page.waitForLoadState('networkidle');

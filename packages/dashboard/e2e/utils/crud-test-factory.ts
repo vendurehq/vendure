@@ -14,6 +14,13 @@ export interface CrudTestConfig {
     listPath: string;
     /** List entry URL when it needs search parameters. Detail paths still use listPath. */
     listUrl?: string;
+    /**
+     * The search params of the list and of the "new" page, such as the Store to work in. Read when a
+     * test runs, so it can use what a `beforeAll` hook creates.
+     */
+    search?: () => string;
+    /** The search params of the detail page that the entity is updated on, such as `?store=T_1`. */
+    updateSearch?: string;
     /** Text of the page heading, e.g. 'Tax Categories' */
     listTitle: string;
     /** Label on the "New" button, e.g. 'New Tax Category' */
@@ -86,17 +93,17 @@ export function createCrudTestSuite(config: CrudTestConfig) {
     const updatedSearchTerm =
         (updateFields.find(f => f.type !== 'switch')?.value as string) ?? `${searchTerm} Updated`;
 
-    const listConfig: ListPageConfig = {
-        path: listUrl,
+    const listConfig = (): ListPageConfig => ({
+        path: `${listUrl}${config.search?.() ?? ''}`,
         title: listTitle,
         newButtonLabel,
-    };
+    });
 
-    const detailConfig = {
-        newPath: `${listPath}/new`,
+    const detailConfig = () => ({
+        newPath: `${listPath}/new${config.search?.() ?? ''}`,
         pathPrefix: `${listPath}/`,
         newTitle: newPageTitle,
-    };
+    });
 
     /** Runs a test body in the shared page, or in a session of its own. */
     function inPage(run: (page: Page) => Promise<void>) {
@@ -112,11 +119,11 @@ export function createCrudTestSuite(config: CrudTestConfig) {
     }
 
     function getListPage(page: Page) {
-        return new BaseListPage(page, listConfig);
+        return new BaseListPage(page, listConfig());
     }
 
     function getDetailPage(page: Page) {
-        return new BaseDetailPage(page, detailConfig);
+        return new BaseDetailPage(page, detailConfig());
     }
 
     /** Narrow the list via search if supported, otherwise just wait for rows to load. */
@@ -245,6 +252,9 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                 await narrowList(listPage, searchTerm);
                 await openCreatedEntity(listPage);
                 await expect(page).toHaveURL(new RegExp(`${listPath}/[^/]+$`));
+                if (config.updateSearch) {
+                    await page.goto(`${new URL(page.url()).pathname}${config.updateSearch}`);
+                }
 
                 // Update the fields
                 const detail = getDetailPage(page);
