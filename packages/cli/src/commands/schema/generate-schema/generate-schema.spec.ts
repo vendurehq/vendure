@@ -1,6 +1,6 @@
 import { log } from '@clack/prompts';
 import { VendurePlugin } from '@vendure/core';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import {
 } from '../../../shared/__tests__/project-tree.js';
 import { loadVendureConfigFile } from '../../../shared/load-vendure-config-file.js';
 import { resolveCommandManifests } from '../../../shared/resolve-cli-plugins.js';
+import { VendureConfigRef } from '../../../shared/vendure-config-ref.js';
 
 import { generateSchema } from './generate-schema.js';
 
@@ -185,6 +186,110 @@ describe('generateSchema()', () => {
         expect(schema).toContain('composedChild: ComposedChildType');
         expect(schema).toMatch(/type ComposedChildType \{[^}]*parentField: String/);
         expect(schema).toContain('composedChildField: String');
+    });
+});
+
+describe('generateSchema() in a monorepo', () => {
+    const core = JSON.stringify({ dependencies: { '@vendure/core': '4.0.0' } });
+    let originalCwd: string;
+    let root: string;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        originalCwd = process.cwd();
+        root = realpathSync(
+            createProjectTree({
+                'package.json': JSON.stringify({ workspaces: ['apps/*'] }),
+                'apps/server/package.json': core,
+                'apps/server/src/vendure-config.ts': '',
+                'apps/other/package.json': core,
+                'apps/other/src/vendure-config.ts': '',
+            }),
+        );
+        process.chdir(root);
+    });
+
+    afterEach(() => {
+        process.chdir(originalCwd);
+        removeProjectTrees();
+    });
+
+    /** Records the working directory when the config is loaded, as the project's modules are required from it. */
+    function recordWorkingDirectory() {
+        const seen: { cwd?: string; config?: string } = {};
+        vi.mocked(loadVendureConfigFile).mockImplementation(() => {
+            seen.cwd = process.cwd();
+            return Promise.resolve({
+                apiOptions: {},
+                authOptions: {},
+                dbConnectionOptions: { type: 'better-sqlite3' },
+                plugins: [],
+            } as any);
+        });
+        vi.mocked(VendureConfigRef).mockImplementation(function (_project: unknown, config?: string) {
+            seen.config = config;
+            return {
+                getPathRelativeToProjectRoot: () => 'vendure-config.ts',
+                sourceFile: { getFilePath: () => '/project/vendure-config.ts' },
+            } as any;
+        } as any);
+        return seen;
+    }
+
+    it('runs in the project that --project selects, and writes the schema where it was run', async () => {
+        const seen = recordWorkingDirectory();
+
+        await generateSchema({ api: 'admin', project: 'apps/other' });
+
+        expect(seen.cwd).toBe(path.join(root, 'apps/other'));
+        expect(process.cwd()).toBe(root);
+        expect(readFileSync(path.join(root, 'schema.graphql'), 'utf-8')).toContain('type Query');
+    });
+
+    it('runs in the project of --config, and finds the config file from where the command was run', async () => {
+        mkdirSync(path.join(root, 'out'));
+        const seen = recordWorkingDirectory();
+
+        await generateSchema({
+            api: 'admin',
+            config: 'apps/server/src/vendure-config.ts',
+            outputDir: 'out',
+        });
+
+        expect(seen.cwd).toBe(path.join(root, 'apps/server'));
+        expect(seen.config).toBe(path.join(root, 'apps/server/src/vendure-config.ts'));
+        expect(process.cwd()).toBe(root);
+        expect(readFileSync(path.join(root, 'out/schema.graphql'), 'utf-8')).toContain('type Query');
+    });
+
+    it('stays in the working directory when it is a project', async () => {
+        process.chdir(path.join(root, 'apps/server'));
+        const seen = recordWorkingDirectory();
+
+        await generateSchema({ api: 'admin' });
+
+        expect(seen.cwd).toBe(path.join(root, 'apps/server'));
+        expect(log.info).not.toHaveBeenCalledWith(expect.stringContaining('Using the Vendure project'));
+    });
+
+    it('names --project when several projects are found and none is selected', async () => {
+        const seen = recordWorkingDirectory();
+
+        await expect(generateSchema({ api: 'admin' })).rejects.toMatchObject({ exitCode: 1 });
+
+        expect(log.error).toHaveBeenCalledWith(
+            expect.stringMatching(/Multiple Vendure projects found .*Use --project <dir> to select one/),
+        );
+        expect(seen.cwd).toBeUndefined();
+        expect(process.cwd()).toBe(root);
+    });
+
+    it('reports a --project that is not a Vendure project', async () => {
+        await expect(generateSchema({ api: 'admin', project: 'apps' })).rejects.toMatchObject({
+            exitCode: 1,
+        });
+
+        expect(log.error).toHaveBeenCalledWith(expect.stringContaining('Invalid --project directory'));
     });
 });
 

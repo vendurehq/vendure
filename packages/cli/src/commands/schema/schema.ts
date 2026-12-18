@@ -18,6 +18,11 @@ export interface SchemaOptions {
     outputDir?: string;
     /** Specify the path to a custom Vendure config file */
     config?: string;
+    /**
+     * The directory of the Vendure project, for a monorepo with several. Defaults to the project
+     * of `config`, or else the project at the working directory.
+     */
+    project?: string;
 }
 
 /**
@@ -33,7 +38,7 @@ export async function schemaCommand(options?: SchemaOptions) {
     }
 
     // Interactive mode (original behavior)
-    await handleInteractiveMode(options?.config);
+    await handleInteractiveMode(options);
 }
 
 async function handleNonInteractiveMode(options: SchemaOptions) {
@@ -50,7 +55,7 @@ async function handleNonInteractiveMode(options: SchemaOptions) {
     }
 }
 
-async function handleInteractiveMode(configFile?: string) {
+async function handleInteractiveMode(options?: SchemaOptions) {
     if (abortIfNonInteractive('vendure schema', schemaExamples)) {
         return;
     }
@@ -119,7 +124,8 @@ async function handleInteractiveMode(configFile?: string) {
             format,
             fileName,
             outputDir,
-            config: configFile,
+            config: options?.config,
+            project: options?.project,
         });
         outro('✅ Done!');
     } catch (e: unknown) {

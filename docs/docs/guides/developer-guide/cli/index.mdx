@@ -418,6 +418,31 @@ npx vendure schema --api shop --format json
 | `-d` | `--dir <dir>`         | Select the output dir (defaults to current dir) | `vendure schema --api admin --dir ../..`                       |
 | `-n` | `--file-name <name>`  | The name of the generated file                  | `vendure schema --api admin --file-name introspection.graphql` |
 | `-f` | `--format <sdl,json>` | The output format (defaults to SDL)             | `vendure schema --api admin --format json`                     |
+|      | `--config <path>`     | The path to a custom Vendure config file        | `vendure schema --api admin --config src/vendure-config.ts`    |
+|      | `--project <dir>`     | The directory of the Vendure project (monorepo) | `vendure schema --api admin --project apps/server`             |
+
+#### Schema Command in a Monorepo
+
+In a monorepo with several Vendure projects, you can run `vendure schema` from the root of the monorepo. Select the
+project with `--project`, or point `--config` at its config file. The command then uses the project that the config
+file belongs to. Without either option, the command reports the projects it found and asks you to select one.
+
+`--project` is a directory here. In `vendure console`, `--project` names a Console Project, and `--dir` is the directory of
+the Vendure project. `vendure schema` already uses `--dir` for the output directory.
+
+The schema is written to the directory that you run the command from, unless you set `--dir`.
+
+```bash
+# Select the project by its directory
+npx vendure schema --api admin --project apps/server
+
+# Select the project by its config file
+npx vendure schema --api shop --config apps/server/src/vendure-config.ts
+```
+
+The command also works from a project whose `tsconfig.json` is a
+[solution-style config](https://www.typescriptlang.org/docs/handbook/project-references.html) that lists no files and only
+references other configs, such as `tsconfig.app.json`. The command reads the source files of the referenced configs.
 
 ## The Doctor Command
 

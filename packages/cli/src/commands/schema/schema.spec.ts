@@ -48,6 +48,43 @@ describe('schemaCommand()', () => {
         expect(process.env.VENDURE_RUNNING_IN_CLI).toBeUndefined();
     });
 
+    it('declares --project, which --dir cannot be because it names the output directory', () => {
+        const longs = schemaCommandDef.options?.map(option => option.long);
+
+        expect(longs).toContain('--project <dir>');
+        expect(longs).toContain('--dir <dir>');
+    });
+
+    it('passes the project and the config to the generator', async () => {
+        await expect(
+            schemaCommandDef.action({
+                api: 'shop',
+                dir: 'out',
+                project: 'apps/server',
+                config: 'apps/server/src/vendure-config.ts',
+            }),
+        ).resolves.toBe(0);
+
+        expect(generateSchema).toHaveBeenCalledWith({
+            api: 'shop',
+            dir: 'out',
+            outputDir: 'out',
+            project: 'apps/server',
+            config: 'apps/server/src/vendure-config.ts',
+        });
+    });
+
+    it('passes the project to the generator in interactive mode', async () => {
+        vi.mocked(select).mockResolvedValueOnce('admin').mockResolvedValueOnce('sdl');
+        vi.mocked(text).mockResolvedValueOnce('/tmp').mockResolvedValueOnce('schema.graphql');
+
+        await schemaCommand({ project: 'apps/server' } as any);
+
+        expect(generateSchema).toHaveBeenCalledWith(
+            expect.objectContaining({ api: 'admin', project: 'apps/server' }),
+        );
+    });
+
     it('cleans up the CLI env var when schema generation throws', async () => {
         vi.mocked(generateSchema).mockRejectedValueOnce(new Error('schema failed'));
 

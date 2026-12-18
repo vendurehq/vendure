@@ -11,12 +11,54 @@ import {
     loadProjectConfig,
 } from '../../../shared/load-project-config.js';
 import { requireFromProjectCore, requireProjectCore } from '../../../shared/project-core.js';
+import { resolveSchemaProjectDirectory } from '../../../shared/project-dir-flag.js';
 import { openAnalyzedProject } from '../../../shared/shared-prompts.js';
 import { type SchemaOptions } from '../schema.js';
 
 const cancelledMessage = 'Generate schema cancelled';
 
 export async function generateSchema(options: SchemaOptions) {
+    // The project is found from the working directory, so the command works from inside the
+    // selected project. Paths the user gave are relative to where they ran the command.
+    const invocationDir = process.cwd();
+    let enteredProject = false;
+    try {
+        const projectDir = resolveSchemaProjectDirectory(invocationDir, options);
+        if (projectDir && path.resolve(projectDir) !== path.resolve(invocationDir)) {
+            process.chdir(projectDir);
+            enteredProject = true;
+            log.info(`Using the Vendure project in ${projectDir}`);
+        }
+    } catch (e: unknown) {
+        log.error(describeConfigError(e));
+        exitCliCommand(1);
+    }
+    try {
+        await generateSchemaInProject({
+            ...options,
+            config: absoluteIfExists(invocationDir, options.config),
+            outputDir: path.resolve(invocationDir, options.outputDir ?? '.'),
+        });
+    } finally {
+        if (enteredProject) {
+            process.chdir(invocationDir);
+        }
+    }
+}
+
+/**
+ * The absolute path of a file that exists relative to `cwd`. Any other value is returned as it
+ * is, because it may be the end of the path of a config file in the project.
+ */
+function absoluteIfExists(cwd: string, file: string | undefined): string | undefined {
+    if (file === undefined) {
+        return undefined;
+    }
+    const absolute = path.resolve(cwd, file);
+    return fs.existsSync(absolute) ? absolute : file;
+}
+
+async function generateSchemaInProject(options: SchemaOptions) {
     // The project's own Vendure. `setConfig` and `getConfig` read and write a
     // singleton held inside the package, and the project's `vendure-config.ts`
     // is compiled against the copy installed in the project. Loading a

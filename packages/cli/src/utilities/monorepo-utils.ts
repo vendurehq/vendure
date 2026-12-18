@@ -1,6 +1,8 @@
 import fs from 'fs-extra';
 import path from 'node:path';
 
+import { walkUp } from '../shared/project-validation.js';
+
 /**
  * Common monorepo directory names (e.g., Nx, Turborepo, Lerna conventions)
  * - packages: Most common, used by most tools for shared libraries
@@ -181,6 +183,34 @@ export function findProjectDirectoryHints(cwd: string): string[] {
     return [...directories].map(dir => path.relative(cwd, dir)).sort((a, b) => a.localeCompare(b));
 }
 
+/**
+ * The directories under `rootDir` that are Core projects: the workspace members and the packages
+ * in the conventional monorepo directories, such as `apps`, that depend on `@vendure/core`. It
+ * does not look at `rootDir` itself. Relative to `rootDir`, sorted and without duplicates.
+ */
+export function findCoreProjectCandidates(rootDir: string): string[] {
+    const directories = new Set(
+        findWorkspacePackageJsonsWithDependency(rootDir, '@vendure/core').map(file => path.dirname(file)),
+    );
+    for (const dir of MONOREPO_PACKAGE_DIRS) {
+        const monorepoDir = path.join(rootDir, dir);
+        if (fs.existsSync(monorepoDir) && fs.statSync(monorepoDir).isDirectory()) {
+            for (const subDir of fs.readdirSync(monorepoDir)) {
+                const child = path.join(monorepoDir, subDir);
+                if (hasNamedDependency(path.join(child, 'package.json'), '@vendure/core')) {
+                    directories.add(child);
+                }
+            }
+        }
+    }
+    return [...directories].map(dir => path.relative(rootDir, dir)).sort((a, b) => a.localeCompare(b));
+}
+
+/** Whether the package.json in `dir` has a dependency on `@vendure/core`. */
+export function hasCoreDependency(dir: string): boolean {
+    return hasNamedDependency(path.join(dir, 'package.json'), '@vendure/core');
+}
+
 /** A workspace has multiple Core projects and needs an explicit selection. */
 export class AmbiguousVendureProjectError extends Error {}
 
@@ -224,6 +254,17 @@ export function resolveCoreProjectDirectory(
         );
     }
     return path.dirname(packageJsonPath);
+}
+
+/**
+ * The directory of the Core project that a file belongs to: the nearest directory at or above the
+ * file whose package.json has an `@vendure/core` dependency. Returns `undefined` when there is
+ * none, such as for a config file kept in a library that does not depend on Core.
+ */
+export function findCoreProjectDirectoryOf(file: string): string | undefined {
+    return walkUp(path.dirname(path.resolve(file)), dir =>
+        hasNamedDependency(path.join(dir, 'package.json'), '@vendure/core'),
+    );
 }
 
 /**
