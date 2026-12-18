@@ -18,6 +18,7 @@ import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { isWithoutStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useRememberedListTotal } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { ResultOf } from 'gql.tada';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -480,10 +481,17 @@ function CustomFieldFormItem({
 }: Readonly<CustomFieldFormItemProps>) {
     const fieldId = `field-${fieldPath}`;
     const { store, stores, isLoading } = useScope();
+    // The Stores load after the form. The number of Stores of the last visit keeps the hint's line
+    // until then, so the cards below do not move.
+    const rememberedStoreCount = useRememberedListTotal(
+        'scope-stores',
+        stores.isLoading ? null : stores.totalItems,
+    );
+    const storeCount = stores.isLoading ? (rememberedStoreCount ?? 0) : stores.totalItems;
     // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
     // the value of the active Store. Only worth saying when there is more than one Store.
     const showStoreScopedHint =
-        'scope' in fieldDef && fieldDef.scope === 'store' && !!store && stores.totalItems > 1;
+        'scope' in fieldDef && fieldDef.scope === 'store' && !!store && storeCount > 1;
     return (
         <Field data-invalid={fieldState?.invalid || undefined}>
             <FieldLabel htmlFor={fieldId}>{getTranslation(fieldDef.label) ?? fieldDef.name}</FieldLabel>
