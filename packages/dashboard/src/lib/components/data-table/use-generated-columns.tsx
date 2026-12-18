@@ -54,6 +54,7 @@ import {
 import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { DataTableColumnHeader } from './data-table-column-header.js';
+import { isDateField } from './date-field.js';
 import { getRowLabel } from './row-label.js';
 
 /**
@@ -166,12 +167,14 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
                 meta: {
                     fieldInfo,
                     isCustomField,
+                    displayComponentId,
                     // The default cell of a Boolean is a StatusBadge. A declared inset lines the
                     // header up with the badge text while the skeleton shows too, so the column
                     // does not widen when the rows arrive.
                     ...(fieldInfo.type === 'Boolean' && typeof customCell !== 'function'
                         ? { contentInset: 'status-badge' as const }
                         : {}),
+                    ...(typeof customCell === 'function' ? { hasCustomCell: true } : {}),
                     ...(meta ?? {}),
                 },
                 enableColumnFilter,
@@ -468,6 +471,16 @@ function withDisplayComponentOverride(
     return wrapped;
 }
 
+/** As tall as a date, so that a row has the same height with and without one. */
+function EmptyDate() {
+    return (
+        <div className="flex flex-col" aria-hidden="true">
+            <span className="h-lh text-sm" />
+            <span className="h-lh text-xs" />
+        </div>
+    );
+}
+
 function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: FieldInfo }) {
     // Before the empty check: without an image, the asset display draws its placeholder.
     if (fieldInfo.type === 'Asset') {
@@ -475,7 +488,7 @@ function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: 
     }
     // Any other empty cell stays blank.
     if (value === null || value === undefined || value === '') {
-        return null;
+        return isDateField(fieldInfo) ? <EmptyDate /> : null;
     }
     if (fieldInfo.list && Array.isArray(value) && fieldInfo.isScalar) {
         return value.join(', ');

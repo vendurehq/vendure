@@ -32,12 +32,6 @@ const DETAIL_ANCHORS: AnchorSpec[] = [
     },
 ];
 
-/** Layout shifts inside a DataTable when its rows arrive: its column widths and footer. The DataTable work owns them. */
-const tableRowsArrive = (operation: string): AllowRule => ({
-    node: /(data-slot="(table-head|card-footer)"\]|th(:nth-child\(\d+\))?)$/,
-    label: new RegExp(`^released: ${operation}$`),
-});
-
 /** The asset of a relation custom field, when its asset query returns. */
 const RELATION_ASSET_ARRIVES: AllowRule = {
     node: /> img(:nth-child\(\d+\))?$/,
@@ -102,7 +96,7 @@ const PAGES: Array<{
         list: '/product-variants',
         search: `?store=${DEFAULT_STORE_ID}`,
     },
-    { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
+    { name: 'Facet', list: '/facets' },
     {
         name: 'Customer',
         list: '/customers',

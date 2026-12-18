@@ -4,7 +4,7 @@ generated: true
 ---
 ## DataTable
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table.tsx" sourceLine="355" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table.tsx" sourceLine="357" packageName="@vendure/dashboard" since="3.4.0" />
 
 A data table which includes sorting, filtering, pagination, bulk actions, column controls etc.
 
@@ -196,8 +196,10 @@ selection lasts until the table unmounts.
 Remembers the list's total item count, in local storage under this key. The
 next first load draws as many skeleton rows as the page will have, so the
 table keeps its height when the rows arrive, also after a reload. The total
-is read once, when the table mounts, so the key must be known then: name the
-list, and leave out anything that loads later, such as the active scope.
+is read when the table mounts and when the key changes. Name the list, and the
+Store of the page when the total depends on it (`queryKey` of
+[useLocalScope](/reference/dashboard/hooks/use-local-scope#uselocalscope)). Leave out anything that loads later, such as the active
+scope of the Dashboard.
 Without it the first load draws one full page of skeleton rows.
 ### skeletonCells
 

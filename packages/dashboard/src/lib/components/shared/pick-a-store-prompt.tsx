@@ -87,8 +87,10 @@ export function PickAStorePrompt({ variant = 'inline', message }: Readonly<PickA
                         type="button"
                         variant="link"
                         size="sm"
+                        // Without the padding, the text starts 1px (the border) into the button. A table
+                        // cell lines it up with its header by this inset.
                         // eslint-disable-next-line vendure/button-repaint-syntax -- an inline text link: no Button size has the line height, and its text wraps in a narrow field
-                        className="h-auto p-0 text-muted-foreground in-data-[slot=field]:text-start in-data-[slot=field]:whitespace-normal"
+                        className="h-auto p-0 [--content-inset:1px] text-muted-foreground in-data-[slot=field]:text-start in-data-[slot=field]:whitespace-normal"
                         data-testid="pick-a-store-prompt"
                     />
                 }
