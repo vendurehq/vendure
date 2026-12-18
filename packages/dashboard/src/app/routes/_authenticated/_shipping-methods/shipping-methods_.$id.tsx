@@ -25,6 +25,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { OwnerStoreScope } from '../../../common/owner/owner-store-scope.js';
 import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
 import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
@@ -222,30 +223,34 @@ function ShippingMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner 
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="ShippingMethod" control={form.control} />
                 <PageBlock column="main" blockId="conditions" title={<Trans>Conditions</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="checker"
-                        render={({ field }) => (
-                            <ShippingEligibilityCheckerSelector
-                                value={field.value}
-                                onChange={field.onChange}
-                                onValidityChange={setCheckerArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="checker"
+                            render={({ field }) => (
+                                <ShippingEligibilityCheckerSelector
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onValidityChange={setCheckerArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
                 <PageBlock column="main" blockId="calculator" title={<Trans>Calculator</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="calculator"
-                        render={({ field }) => (
-                            <ShippingCalculatorSelector
-                                value={field.value}
-                                onChange={field.onChange}
-                                onValidityChange={setCalculatorArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="calculator"
+                            render={({ field }) => (
+                                <ShippingCalculatorSelector
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onValidityChange={setCalculatorArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
             </PageLayout>
         </Page>

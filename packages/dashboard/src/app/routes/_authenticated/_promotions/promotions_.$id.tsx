@@ -28,6 +28,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { OwnerStoreScope } from '../../../common/owner/owner-store-scope.js';
 import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
 import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
@@ -269,30 +270,34 @@ function PromotionDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Promotion" control={form.control} />
                 <PageBlock column="main" blockId="conditions" title={<Trans>Conditions</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="conditions"
-                        render={({ field }) => (
-                            <PromotionConditionsSelector
-                                value={field.value ?? []}
-                                onChange={field.onChange}
-                                onValidityChange={setConditionsArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="conditions"
+                            render={({ field }) => (
+                                <PromotionConditionsSelector
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    onValidityChange={setConditionsArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
                 <PageBlock column="main" blockId="actions" title={<Trans>Actions</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="actions"
-                        render={({ field }) => (
-                            <PromotionActionsSelector
-                                value={field.value ?? []}
-                                onChange={field.onChange}
-                                onValidityChange={setActionsArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="actions"
+                            render={({ field }) => (
+                                <PromotionActionsSelector
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    onValidityChange={setActionsArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
             </PageLayout>
         </Page>
