@@ -437,15 +437,16 @@ jobs:
                   restore-keys: |
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Runs every entry, then fails when one failed or when it ran fewer entries than the plan
-            # has. Vitest fails when a filter finds no test file.
             # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
-            # ones it needs when they are missing (tools/e2e/v3-fixtures).
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
             - name: Cache the v3 fixture databases
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/**') }}
+                  key: v3-fixtures-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            # Runs every entry, then fails when one failed or when it ran fewer entries than the plan
+            # has. Vitest fails when a filter finds no test file.
             - name: e2e tests
               env:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
@@ -510,12 +511,13 @@ jobs:
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
             # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
-            # ones it needs when they are missing (tools/e2e/v3-fixtures).
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
             - name: Cache the v3 fixture databases
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/**') }}
+                  key: v3-fixtures-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: e2e tests
               env:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
@@ -592,12 +594,13 @@ jobs:
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
             # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
-            # ones it needs when they are missing (tools/e2e/v3-fixtures).
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
             - name: Cache the v3 fixture databases
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-mariadb-${{ hashFiles('tools/e2e/v3-fixtures/**') }}
+                  key: v3-fixtures-mariadb-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: e2e tests
               env:
                   E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
@@ -686,12 +689,13 @@ jobs:
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
             # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
-            # ones it needs when they are missing (tools/e2e/v3-fixtures).
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
             - name: Cache the v3 fixture databases
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-mysql-${{ hashFiles('tools/e2e/v3-fixtures/**') }}
+                  key: v3-fixtures-mysql-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: e2e tests
               env:
                   E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
@@ -763,12 +767,13 @@ jobs:
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
             # The databases that Vendure 3 releases wrote, for the upgrade specs. A spec builds the
-            # ones it needs when they are missing (tools/e2e/v3-fixtures).
+            # ones it needs when they are missing (tools/e2e/v3-fixtures). The key hashes the files of
+            # getHarnessHash().
             - name: Cache the v3 fixture databases
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-postgres-${{ hashFiles('tools/e2e/v3-fixtures/**') }}
+                  key: v3-fixtures-postgres-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: e2e tests
               env:
                   E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}

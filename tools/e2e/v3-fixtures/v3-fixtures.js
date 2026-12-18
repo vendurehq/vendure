@@ -15,14 +15,16 @@ const VERSIONS = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'versions.jso
 const DB_TYPES = ['sqlite', 'postgres', 'mysql', 'mariadb'];
 /** The session timezone of the v3 server on Postgres: not UTC, and with daylight saving time. */
 const POSTGRES_TIMEZONE = 'America/New_York';
-const LOCK_STALE_MS = 20 * 60_000;
 /**
  * The time for a spec's setup that may build a fixture: an npm install of the release, and a
  * minute or two to write the database.
  */
 const V3_FIXTURE_BUILD_TIMEOUT_MS = 10 * 60_000;
 
-/** The folder of the dumps and their manifests. Git ignores it. CI caches it by the harness hash. */
+/**
+ * The folder of the dumps and their manifests. Git ignores it. CI caches it by the files that
+ * `getHarnessHash()` reads.
+ */
 function cacheDir() {
     return process.env.V3_FIXTURES_CACHE_DIR || path.join(FIXTURE_DIR, '__cache__');
 }
@@ -33,21 +35,16 @@ function installRoot() {
 }
 
 /**
- * The version of the dump files that this file writes. Change it when a change to the dumps or the
- * database setup below must rebuild the fixtures.
- */
-const DUMP_FORMAT = 1;
-
-/**
- * The hash of everything that decides what a fixture holds: the seed, the pinned releases and the
- * dump format. A change to any of them gives new file names, so a stale dump is never loaded.
+ * The hash of everything that decides what a fixture holds: the seed, the pinned releases, and this
+ * file, which sets up the databases and dumps them. A change to any of them gives new file names,
+ * so a stale dump is never loaded. The CI cache key of `build_and_test.yml` hashes the same files.
  */
 let harnessHash;
 function getHarnessHash() {
     if (!harnessHash) {
         const hash = crypto.createHash('sha256');
-        hash.update(`dump-format-${DUMP_FORMAT}`);
         const files = [
+            __filename,
             path.join(FIXTURE_DIR, 'versions.json'),
             ...fs
                 .readdirSync(SEED_DIR)
@@ -96,15 +93,15 @@ function fixtureFiles(minor, db) {
     };
 }
 
-/**
- * The connection to the database server of the e2e tests. The ports come from the same env vars
- * as in CI, so that a local run can point at other ports too.
- */
 /** The options of the pg and mysql2 clients for TypeORM connection options. */
 function clientOptions({ type, username, ...options }) {
     return { ...options, user: username };
 }
 
+/**
+ * The connection to the database server of the e2e tests. The ports come from the same env vars
+ * as in CI, so that a local run can point at other ports too.
+ */
 function serverConnection(db) {
     switch (db) {
         case 'postgres':
@@ -200,12 +197,27 @@ function run(command, args, options = {}) {
     return result.stdout;
 }
 
-/** Installs the release from npm into a folder of its own, once. */
-function ensureInstall(version) {
-    const dir = path.join(installRoot(), 'install', version);
+/**
+ * Installs the release from npm into a folder of its own, once. npm resolves every package as the
+ * registry stood at `registryDate` of versions.json, so a later publish of a dependency, such as a
+ * TypeORM release, does not change what the fixture holds.
+ */
+async function ensureInstall(version) {
+    // No colons in the folder name: npm puts its `node_modules/.bin` on the PATH
+    const registryDate = VERSIONS.registryDate.replace(/[^\dA-Za-z]/g, '');
+    const dir = path.join(installRoot(), 'install', `${version}-${registryDate}`);
     const corePackage = path.join(dir, 'node_modules', '@vendure', 'core', 'package.json');
-    const installed = fs.existsSync(corePackage) && JSON.parse(fs.readFileSync(corePackage, 'utf8')).version;
-    if (installed !== version) {
+    const isInstalled = () =>
+        fs.existsSync(corePackage) && JSON.parse(fs.readFileSync(corePackage, 'utf8')).version === version;
+    if (isInstalled()) {
+        return dir;
+    }
+    fs.mkdirSync(installRoot(), { recursive: true });
+    const release = await acquireLock(`${dir}.lock`);
+    try {
+        if (isInstalled()) {
+            return dir;
+        }
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(
             path.join(dir, 'package.json'),
@@ -220,14 +232,17 @@ function ensureInstall(version) {
                 '--no-fund',
                 '--loglevel=error',
                 '--no-package-lock',
+                `--before=${VERSIONS.registryDate}`,
                 `@vendure/core@${version}`,
                 `@vendure/common@${version}`,
                 ...drivers,
             ],
             { cwd: dir },
         );
+        return dir;
+    } finally {
+        release();
     }
-    return dir;
 }
 
 function hasCommand(command) {
@@ -320,9 +335,9 @@ async function buildV3Fixture(minor, db, { log = console.log } = {}) {
     const version = releaseOf(minor);
     const started = Date.now();
     log(`v3 fixture ${files.key}: installing @vendure/core@${version}`);
-    const installDir = ensureInstall(version);
+    const installDir = await ensureInstall(version);
     const installMs = Date.now() - started;
-    const workRoot = path.join(installDir, 'work');
+    const workRoot = path.join(installDir, 'work', files.key);
     fs.mkdirSync(workRoot, { recursive: true });
     fs.mkdirSync(cacheDir(), { recursive: true });
 
@@ -403,33 +418,86 @@ function readManifest(minor, db) {
 async function ensureV3Fixture(minor, db, { force = false, log } = {}) {
     const files = fixtureFiles(minor, db);
     fs.mkdirSync(cacheDir(), { recursive: true });
+    const cached = !force && readManifest(minor, db);
+    if (cached) {
+        return cached;
+    }
+    const release = await acquireLock(files.lock);
+    try {
+        // Another process may have built it while this one waited
+        return (!force && readManifest(minor, db)) || (await buildV3Fixture(minor, db, { log }));
+    } finally {
+        release();
+    }
+}
+
+/**
+ * Waits for the lock file and takes it. The file holds the process id of its owner, so that a
+ * lock that a crashed process left behind is taken over. The fixtures are built on one machine,
+ * so the process id is enough.
+ *
+ * @return {Promise<() => void>} releases the lock.
+ */
+async function acquireLock(lockFile) {
     for (;;) {
-        const manifest = !force && readManifest(minor, db);
-        if (manifest) {
-            return manifest;
-        }
-        let lock;
         try {
-            lock = fs.openSync(files.lock, 'wx');
+            fs.writeFileSync(lockFile, String(process.pid), { flag: 'wx' });
+            return () => fs.rmSync(lockFile, { force: true });
         } catch (e) {
             if (e.code !== 'EEXIST') {
                 throw e;
             }
-            const age = Date.now() - fs.statSync(files.lock, { throwIfNoEntry: false })?.mtimeMs;
-            if (age > LOCK_STALE_MS) {
-                fs.rmSync(files.lock, { force: true });
-            } else {
-                await new Promise(resolve => setTimeout(resolve, 1000));
-            }
-            continue;
         }
+        removeLockOfExitedProcess(lockFile);
+        await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+}
+
+/**
+ * Removes the lock file when its process has exited. The file is renamed first, so that of two
+ * processes that both see the dead owner, only one removes it. When the renamed file has another
+ * owner, a third process took the lock in the meantime, and the file goes back.
+ */
+function removeLockOfExitedProcess(lockFile) {
+    const owner = lockOwner(lockFile);
+    if (owner === undefined || isRunning(owner)) {
+        return;
+    }
+    const aside = `${lockFile}.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
+    try {
+        fs.renameSync(lockFile, aside);
+    } catch {
+        // Another process removed it
+        return;
+    }
+    if (lockOwner(aside) !== owner) {
         try {
-            fs.writeSync(lock, String(process.pid));
-            return await buildV3Fixture(minor, db, { log });
-        } finally {
-            fs.closeSync(lock);
-            fs.rmSync(files.lock, { force: true });
+            fs.linkSync(aside, lockFile);
+        } catch {
+            // The lock was taken again
         }
+    }
+    fs.rmSync(aside, { force: true });
+}
+
+/** The process id in the lock file, or undefined when the file is missing or not yet written. */
+function lockOwner(lockFile) {
+    let content;
+    try {
+        content = fs.readFileSync(lockFile, 'utf8');
+    } catch {
+        return undefined;
+    }
+    const pid = Number(content);
+    return Number.isInteger(pid) && pid > 0 ? pid : undefined;
+}
+
+function isRunning(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (e) {
+        return e.code === 'EPERM';
     }
 }
 

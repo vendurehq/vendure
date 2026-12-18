@@ -3,7 +3,11 @@
 // arguments: it must not import anything from this repository's packages.
 import fs from 'node:fs';
 
-/** A v4 config that upgrades the fixture declares them too, as their v4 counterparts. */
+/**
+ * The custom fields of the v3 server. custom-fields.json holds each one in its v3 form and in its
+ * v4 form. `V3_FIXTURE_CUSTOM_FIELDS` of v3-fixtures.js exports the v4 form, which a v4 config
+ * that upgrades the fixture declares.
+ */
 const customFields = JSON.parse(fs.readFileSync(new URL('./custom-fields.json', import.meta.url), 'utf8')).v3;
 
 export const SELLER_PAYMENT_METHOD_CODE = 'v3fx-connect';
