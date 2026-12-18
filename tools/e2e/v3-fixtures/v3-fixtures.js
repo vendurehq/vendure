@@ -212,7 +212,7 @@ async function ensureInstall(version) {
     if (isInstalled()) {
         return dir;
     }
-    fs.mkdirSync(installRoot(), { recursive: true });
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
     const release = await acquireLock(`${dir}.lock`);
     try {
         if (isInstalled()) {
