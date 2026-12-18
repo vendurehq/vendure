@@ -113,19 +113,25 @@ test.describe('Store settings', () => {
         }
     });
 
-    test('should show the default market and the sales channel of the store', async ({ page }) => {
-        await openStore(page);
-        await expect(page.getByTestId('store-default-market')).toContainText(storeCode);
-        await expect(page.getByTestId('store-markets').getByRole('link', { name: storeCode })).toBeVisible();
-        await expect(
-            page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
-        ).toBeVisible();
-        await page.getByTestId('store-markets').scrollIntoViewIfNeeded();
-        await saveScreenshot(page, 'a4-store-detail');
+    // It ends on a page in the Store, which is deleted afterwards, so it runs in a session of its own
+    test('should show the default market and the sales channel of the store', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            await openStore(page);
+            await expect(page.getByTestId('store-default-market')).toContainText(storeCode);
+            await expect(
+                page.getByTestId('store-markets').getByRole('link', { name: storeCode }),
+            ).toBeVisible();
+            await expect(
+                page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
+            ).toBeVisible();
+            await page.getByTestId('store-markets').scrollIntoViewIfNeeded();
+            await saveScreenshot(page, 'a4-store-detail');
 
-        await page.getByTestId('store-markets').getByRole('link', { name: storeCode }).click();
-        await expect(page).toHaveURL(/\/markets\/[^/]+$/);
-        await expect(page.getByTestId('page-heading')).toContainText(storeCode);
+            await page.getByTestId('store-markets').getByRole('link', { name: storeCode }).click();
+            await expect(page).toHaveURL(/\/markets\/[^/]+$/);
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode);
+        });
     });
 
     test('should set the global catalog of the store and persist it', async ({ page }) => {

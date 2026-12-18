@@ -14,7 +14,6 @@ test.describe('Listings', () => {
 
     test('a Seller admin creates a Listing, a Store admin approves it, and it shows Approved', async ({
         browser,
-        page,
     }) => {
         const fixtures = await ScopeFixtures.open(browser);
         let sellerProductId: string | undefined;
@@ -165,19 +164,22 @@ test.describe('Listings', () => {
             });
 
             await test.step('Visiting a Store first does not persist its hidden columns into All Stores', async () => {
-                await page.goto(`/listings?store=${storeId}`);
-                await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
-                    timeout: 15_000,
-                });
-                await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
-                await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
+                await withOwnSession(browser, async page => {
+                    await startInAllStores(page);
+                    await page.goto(`/listings?store=${storeId}`);
+                    await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
+                        timeout: 15_000,
+                    });
+                    await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
+                    await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
 
-                await page.goto('/listings');
-                await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
-                    timeout: 15_000,
+                    await page.goto('/listings');
+                    await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
+                        timeout: 15_000,
+                    });
+                    await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
+                    await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
                 });
-                await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toBeVisible();
-                await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
             });
         } finally {
             if (sellerProductId) {
