@@ -232,7 +232,7 @@
           "title": "CLI",
           "slug": "cli",
           "file": "docs/guides/developer-guide/cli/index.mdx",
-          "lastModified": "2026-12-18T10:15:04+01:00"
+          "lastModified": "2026-12-18T10:15:33+01:00"
         },
         {
           "title": "AI-assisted Development",
@@ -2444,7 +2444,7 @@
                   "title": "User",
                   "slug": "user",
                   "file": "docs/reference/typescript-api/entities/user.mdx",
-                  "lastModified": "2026-09-09T08:40:56Z"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 },
                 {
                   "title": "VendureEntity",
@@ -4442,7 +4442,7 @@
                   "title": "AdministratorService",
                   "slug": "administrator-service",
                   "file": "docs/reference/typescript-api/services/administrator-service.mdx",
-                  "lastModified": "2026-12-18T08:14:38Z"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 },
                 {
                   "title": "ApplyCollectionFiltersJobData",
@@ -4460,7 +4460,7 @@
                   "title": "AuthService",
                   "slug": "auth-service",
                   "file": "docs/reference/typescript-api/services/auth-service.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 },
                 {
                   "title": "BuyerIdentityService",
@@ -4718,7 +4718,7 @@
                   "title": "RoleAssignmentService",
                   "slug": "role-assignment-service",
                   "file": "docs/reference/typescript-api/services/role-assignment-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 },
                 {
                   "title": "RoleService",
@@ -4856,7 +4856,7 @@
                   "title": "UserService",
                   "slug": "user-service",
                   "file": "docs/reference/typescript-api/services/user-service.mdx",
-                  "lastModified": "2026-12-17T16:32:07Z"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 },
                 {
                   "title": "ValidatedPriceListEntryChanges",
@@ -5932,7 +5932,7 @@
               "title": "vendure superadmin",
               "slug": "superadmin",
               "file": "docs/reference/cli/superadmin.mdx",
-              "lastModified": "2026-12-18T08:14:38Z"
+              "lastModified": "2026-12-18T09:15:49Z"
             }
           ],
           "lastModified": "2026-12-18T08:14:38Z"
@@ -5956,7 +5956,7 @@
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-17T16:32:07Z"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 },
                 {
                   "title": "Mutations",
@@ -5974,7 +5974,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-17T16:32:07Z"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6012,7 +6012,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-18T09:15:49Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
