@@ -143,9 +143,13 @@ ids, so `navSections` functions, the command palette and the breadcrumbs work as
   (payment and shipping methods, stock locations, taxes, zones, countries) and Organization (Administrators, Roles,
   Sellers, Global Settings).
 - **Every other section with several items**, such as `system` or a section of your plugin, is one group titled
-  after the section, in section order.
+  after the section, in section order. The sidebar counts the items you register, so a page keeps its group for an
+  administrator who may see only that page.
 - **More**, the last group, holds items you add to the `settings` section, sections with one item, and `'bottom'`
   items without a section.
+
+A `shortcut` on a `'bottom'` item works from every page. Its key shows in the command palette, not in the sidebar:
+holding G shows the main level. The key `s` is reserved for Settings.
 
 ### Placement Examples
 
