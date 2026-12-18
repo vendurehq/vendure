@@ -1237,6 +1237,7 @@ test.describe('the Store which sells the products of the list', () => {
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(picker).toContainText(storeCode);
+                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
                 await expectRowAbove(picker, newButton);
                 await saveScreenshot(page, 'oss-2005-10b-products-narrow', { fullPage: false });
 
