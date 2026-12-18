@@ -3,12 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { VITE_PORT } from '../../constants.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { setDashboardScope } from '../../utils/scope-fixtures.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const authFile = path.join(__dirname, `../../.auth/admin-${VITE_PORT}.json`);
 
-setup('authenticate as admin', async ({ page, browser }) => {
+setup('authenticate as admin', async ({ page }) => {
     await page.goto('/login');
     await page.getByPlaceholder('Email').fill('superadmin');
     await page.getByPlaceholder('Password').fill('superadmin');
@@ -16,17 +16,12 @@ setup('authenticate as admin', async ({ page, browser }) => {
 
     // Wait until redirected away from login
     await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
-    // The tests work in the default Store unless they switch to All Stores. A global admin of a
-    // single Store would start in All Stores, so the Store is selected here.
-    const fixtures = await ScopeFixtures.open(browser);
-    try {
-        await setDashboardScope(page, { kind: 'STORE', storeId: await fixtures.defaultStoreId() });
-    } finally {
-        await fixtures.cleanUp();
-    }
+    // A global administrator works in All Stores. A test that needs a Store opens its page in that
+    // Store: with the `store` or `storeId` search param, or with the page's Store picker.
+    await setDashboardScope(page, { kind: 'GLOBAL' });
     await expect
         .poll(() => page.evaluate(() => localStorage.getItem('vendure-active-scope')), { timeout: 15_000 })
-        .toContain('"kind":"STORE"');
+        .toContain('"kind":"GLOBAL"');
 
     await page.context().storageState({ path: authFile });
 });

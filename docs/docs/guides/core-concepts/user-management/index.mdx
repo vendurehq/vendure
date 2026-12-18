@@ -101,6 +101,9 @@ while another enabled SuperAdmin exists. If none is left, for example after a ch
 the database, Vendure enables the built-in superadmin again on startup and gives it back the
 SuperAdmin role, so that someone can log in.
 
+If no SuperAdmin can log in for any other reason, run `vendure superadmin restore <identifier>` on the
+server. It also enables the administrator with that identifier if they are disabled.
+
 ## Customers
 
 A Customer represents someone who shops in the storefront. A registered customer relates to a User

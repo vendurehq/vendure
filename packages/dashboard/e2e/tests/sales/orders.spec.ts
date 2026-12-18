@@ -1,10 +1,11 @@
 import { type Page, type Response, expect, test } from '@playwright/test';
 
-import { DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
+import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
+import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore, type SettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
@@ -31,13 +32,16 @@ function mutationResponse(page: Page, name: string) {
 test.describe('Orders', () => {
     test.describe.configure({ mode: 'serial' });
 
-    const listPage = (page: Page) =>
+    const listPage = (page: Page, path = '/orders') =>
         new BaseListPage(page, {
-            path: '/orders',
+            path,
             title: 'Orders',
             newButtonLabel: 'Draft order',
             newButtonRole: 'button',
         });
+
+    /** The orders of the default Store. "Draft order" creates the order in it, without asking for a Store. */
+    const defaultStoreListPage = (page: Page) => listPage(page, `/orders?store=${DEFAULT_STORE_ID}`);
 
     test('should display the orders list page', async ({ page }) => {
         const lp = listPage(page);
@@ -151,7 +155,7 @@ test.describe('Orders', () => {
         test.setTimeout(60_000); // Draft order flow involves multiple mutations
 
         // Step 1: Create a draft order from the list page
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -334,7 +338,7 @@ test.describe('Orders', () => {
 
         let draftCreated = false;
         try {
-            const lp = listPage(page);
+            const lp = defaultStoreListPage(page);
             await lp.goto();
             await lp.expectLoaded();
             await lp.newButton.click();
@@ -522,7 +526,7 @@ test.describe('Orders', () => {
 
     test('should create and delete a draft order', async ({ page }) => {
         // Create a new draft
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -577,7 +581,7 @@ test.describe('Orders', () => {
         );
 
         // Create a draft order and select the customer
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -648,7 +652,7 @@ test.describe('Orders', () => {
             },
         );
 
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -710,7 +714,7 @@ test.describe('Orders', () => {
         await client.login();
 
         // Create a draft order
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -743,7 +747,7 @@ test.describe('Orders', () => {
         await client.login();
 
         // Create a draft order with a customer already set
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -826,7 +830,7 @@ test.describe('Orders', () => {
             },
         );
 
-        const lp = listPage(page);
+        const lp = defaultStoreListPage(page);
         await lp.goto();
         await lp.expectLoaded();
         await lp.newButton.click();
@@ -2843,76 +2847,78 @@ test.describe('Orders', () => {
     // OSS-2005 — the order list works in the Store picked or in All Stores, and a draft order is
     // created in the Store chosen
     test.describe('Stores', () => {
+        // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
         test('lists the orders of the Store picked, and creates a draft order in the Store chosen', async ({
             browser,
-            page,
         }) => {
-            test.setTimeout(60_000);
-            const fixtures = await ScopeFixtures.open(browser);
-            const storeCode = 'e2e-order-list-store';
-            const drafts: Array<{ id: string; token: string }> = [];
-            const createDraft = async (token: string) => {
-                const { createDraftOrder } = await fixtures.gql(
-                    `mutation { createDraftOrder { id code } }`,
-                    undefined,
-                    token,
-                );
-                drafts.push({ id: createDraftOrder.id, token });
-                return createDraftOrder as { id: string; code: string };
-            };
-            try {
-                const storeId = await fixtures.createStore(storeCode);
-                const storeOrder = await createDraft(storeCode);
-                const defaultStoreOrder = await createDraft(DEFAULT_STORE_SALES_CHANNEL_TOKEN);
-                const lp = listPage(page);
-                const storeRow = lp.getRows().filter({ hasText: storeOrder.code });
-                const defaultStoreRow = lp.getRows().filter({ hasText: defaultStoreOrder.code });
-
-                await test.step('All Stores lists the orders of every Store, with their Store', async () => {
-                    await page.goto('/orders?store=all');
-                    await lp.expectLoaded();
-                    await expect(page.getByTestId('store-picker')).toContainText('All Stores');
-                    await expect(storeRow).toContainText(storeCode, { timeout: 15_000 });
-                    await expect(defaultStoreRow).toBeVisible();
-                });
-
-                await test.step('Picking a Store lists its orders only, and keeps it in the URL', async () => {
-                    await page.getByTestId('store-picker').click();
-                    await page.getByRole('option', { name: storeCode }).click();
-                    await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
-                    await expect(page.getByTestId('store-picker')).toContainText(storeCode);
-                    await expect(storeRow).toBeVisible({ timeout: 15_000 });
-                    await expect(defaultStoreRow).toBeHidden();
-                    // An order opens in its own Store
-                    await expect(
-                        storeRow.getByRole('link', { name: `Order ${storeOrder.code}` }),
-                    ).toHaveAttribute('href', new RegExp(`/orders/${storeOrder.id}\\?store=${storeId}$`));
-                });
-
-                await test.step('A new draft order in All Stores asks for its Store', async () => {
-                    await page.goto('/orders?store=all');
-                    await lp.expectLoaded();
-                    await lp.newButton.click();
-                    const dialog = page.getByTestId('store-picker-dialog');
-                    await expect(dialog).toBeVisible();
-                    await expect(page.getByTestId('store-picker-confirm')).toBeDisabled();
-                    await page.getByTestId(`store-picker-option-${storeCode}`).click();
-                    await page.getByTestId('store-picker-confirm').click();
-                    await expect(page).toHaveURL(new RegExp(`/orders/draft/[^/?]+\\?store=${storeId}$`), {
-                        timeout: 15_000,
-                    });
-                    await deleteCurrentDraft(page);
-                });
-            } finally {
-                for (const draft of drafts) {
-                    await fixtures.gql(
-                        `mutation ($id: ID!) { deleteDraftOrder(orderId: $id) { result } }`,
-                        { id: draft.id },
-                        draft.token,
+            await withOwnSession(browser, async page => {
+                test.setTimeout(60_000);
+                const fixtures = await ScopeFixtures.open(browser);
+                const storeCode = 'e2e-order-list-store';
+                const drafts: Array<{ id: string; token: string }> = [];
+                const createDraft = async (token: string) => {
+                    const { createDraftOrder } = await fixtures.gql(
+                        `mutation { createDraftOrder { id code } }`,
+                        undefined,
+                        token,
                     );
+                    drafts.push({ id: createDraftOrder.id, token });
+                    return createDraftOrder as { id: string; code: string };
+                };
+                try {
+                    const storeId = await fixtures.createStore(storeCode);
+                    const storeOrder = await createDraft(storeCode);
+                    const defaultStoreOrder = await createDraft(DEFAULT_STORE_SALES_CHANNEL_TOKEN);
+                    const lp = listPage(page);
+                    const storeRow = lp.getRows().filter({ hasText: storeOrder.code });
+                    const defaultStoreRow = lp.getRows().filter({ hasText: defaultStoreOrder.code });
+
+                    await test.step('All Stores lists the orders of every Store, with their Store', async () => {
+                        await page.goto('/orders?store=all');
+                        await lp.expectLoaded();
+                        await expect(page.getByTestId('store-picker')).toContainText('All Stores');
+                        await expect(storeRow).toContainText(storeCode, { timeout: 15_000 });
+                        await expect(defaultStoreRow).toBeVisible();
+                    });
+
+                    await test.step('Picking a Store lists its orders only, and keeps it in the URL', async () => {
+                        await page.getByTestId('store-picker').click();
+                        await page.getByRole('option', { name: storeCode }).click();
+                        await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                        await expect(page.getByTestId('store-picker')).toContainText(storeCode);
+                        await expect(storeRow).toBeVisible({ timeout: 15_000 });
+                        await expect(defaultStoreRow).toBeHidden();
+                        // An order opens in its own Store
+                        await expect(
+                            storeRow.getByRole('link', { name: `Order ${storeOrder.code}` }),
+                        ).toHaveAttribute('href', new RegExp(`/orders/${storeOrder.id}\\?store=${storeId}$`));
+                    });
+
+                    await test.step('A new draft order in All Stores asks for its Store', async () => {
+                        await page.goto('/orders?store=all');
+                        await lp.expectLoaded();
+                        await lp.newButton.click();
+                        const dialog = page.getByTestId('store-picker-dialog');
+                        await expect(dialog).toBeVisible();
+                        await expect(page.getByTestId('store-picker-confirm')).toBeDisabled();
+                        await page.getByTestId(`store-picker-option-${storeCode}`).click();
+                        await page.getByTestId('store-picker-confirm').click();
+                        await expect(page).toHaveURL(new RegExp(`/orders/draft/[^/?]+\\?store=${storeId}$`), {
+                            timeout: 15_000,
+                        });
+                        await deleteCurrentDraft(page);
+                    });
+                } finally {
+                    for (const draft of drafts) {
+                        await fixtures.gql(
+                            `mutation ($id: ID!) { deleteDraftOrder(orderId: $id) { result } }`,
+                            { id: draft.id },
+                            draft.token,
+                        );
+                    }
+                    await fixtures.cleanUp();
                 }
-                await fixtures.cleanUp();
-            }
+            });
         });
 
         test('offers no "All Stores" to an administrator of several Stores', async ({ browser }) => {

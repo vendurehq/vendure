@@ -1,9 +1,8 @@
 import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
 
-import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { LoginPage } from '../../page-objects/login-page.js';
 import { serveSettingsStore } from '../../utils/saved-views.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -26,6 +25,8 @@ test.describe('price editor', () => {
     // Enough EUR lists to fill the 20 columns, with one more to try past the limit
     const extraIds: string[] = [];
     let variantIds: string[];
+    /** The SKU of the last variant. */
+    let lastSku: string;
     let laptopId: string;
     let ownSession: NonNullable<BrowserContextOptions['storageState']>;
 
@@ -45,11 +46,12 @@ test.describe('price editor', () => {
         storeId = await fixtures.createStore(storeCode);
         marketId = await fixtures.createMarket(storeCode, `${storeCode}-eur`, 'EUR');
         const { products } = await fixtures.gql(
-            `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id variants { id } } } }`,
+            `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id variants { id sku } } } }`,
         );
         const laptop = products.items[0];
         laptopId = laptop.id;
         variantIds = laptop.variants.map((variant: { id: string }) => variant.id);
+        lastSku = laptop.variants.at(-1).sku;
         await fixtures.gql(
             `mutation ($input: SetProductsStoreListingInput!) {
                 setProductsStoreListing(input: $input) { storeId }
@@ -120,23 +122,16 @@ test.describe('price editor', () => {
     });
 
     test.beforeEach(async ({ page }) => {
-        await page.addInitScript(
-            ({ key, settingsKey, id }) => {
-                const scope = { kind: 'STORE', storeId: id };
-                localStorage.setItem(key, JSON.stringify(scope));
-                const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-                localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: scope }));
-            },
-            { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, id: storeId },
-        );
+        await startInAllStores(page);
     });
 
     const grid = (page: Page) => page.getByRole('grid', { name: 'Prices' });
     const status = (page: Page) => page.getByTestId('price-editor-status');
+    /** Opens the editor in the suite's Store, or in All Stores with `store` set to `all`. */
+    const openEditor = (page: Page, source: string, lists: string[] = [], store = storeId) =>
+        page.goto(`/price-lists/edit-prices?store=${store}&source=${source}&lists=${lists.join(',')}`);
     const openVariants = (page: Page, lists: string[]) =>
-        page.goto(
-            `/price-lists/edit-prices?source=variants:${variantIds.join(',')}&lists=${lists.join(',')}`,
-        );
+        openEditor(page, `variants:${variantIds.join(',')}`, lists);
 
     // OSS-2003 — the missing prices of a Market open in the price editor, with the Store's base list
     test('opens the missing prices of a Market', async ({ page }) => {
@@ -279,7 +274,7 @@ test.describe('price editor', () => {
 
     // OSS-2003 — an unknown source shows no rows
     test('shows no variants for an unknown source', async ({ page }) => {
-        await page.goto('/price-lists/edit-prices?source=orders:1');
+        await openEditor(page, 'orders:1');
         await expect(page.getByText('No variants to price')).toBeVisible();
     });
 
@@ -545,9 +540,7 @@ test.describe('price editor', () => {
     test('pastes values from a spreadsheet, and says what it left out', async ({ page }) => {
         // A variant that the Store does not list: its cells are read-only
         const { variantId: unlistedId } = await fixtures.createProduct(`E2E editor unlisted ${suffix}`);
-        await page.goto(
-            `/price-lists/edit-prices?source=variants:${[...variantIds, unlistedId].join(',')}&lists=${eurBaseId},${contractId}`,
-        );
+        await openEditor(page, `variants:${[...variantIds, unlistedId].join(',')}`, [eurBaseId, contractId]);
         const unlisted = variantIds.length;
         await expect(cell(page, unlisted, 0)).toHaveAttribute('data-cell-kind', 'notListed');
 
@@ -650,17 +643,7 @@ test.describe('price editor', () => {
         const otherBaseId = priceLists.items.find((list: any) => list.owner?.storeId === otherStoreId).id;
         await setPrices(eurBaseId, storeCode, [200000, 99950]);
         await setPrices(otherBaseId, otherCode, [1999, 100]);
-        await page.addInitScript(
-            ({ key, settingsKey }) => {
-                const scope = { kind: 'GLOBAL' };
-                localStorage.setItem(key, JSON.stringify(scope));
-                const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-                localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: scope }));
-            },
-            { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS },
-        );
-
-        await openVariants(page, [eurBaseId, otherBaseId]);
+        await openEditor(page, `variants:${variantIds.join(',')}`, [eurBaseId, otherBaseId], 'all');
         await expect(cell(page, 0, 0)).toContainText('2,000.00');
         await expect(cell(page, 1, 1)).toContainText('1.00');
         await cell(page, 0, 0).click();
@@ -867,14 +850,14 @@ test.describe('price editor', () => {
     test('filters and searches the rows, and keeps the drafts of hidden rows', async ({ page }) => {
         await deleteTiers(eurBaseId);
         await setPrices(eurBaseId, storeCode, [200000, 99950]);
-        // The last two variants miss an EUR base price
+        // All but the first two variants miss an EUR base price
         await deletePrices(eurBaseId, variantIds.slice(2));
         await openVariants(page, [eurBaseId]);
         await expect(rowHeaders(page)).toHaveCount(variantIds.length);
 
         await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
         await expect(page).toHaveURL(/filter=missing/);
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length - 2);
         await expect(cell(page, 0, 0)).toHaveAttribute('data-cell-kind', 'missing');
 
         // A draft does not change what Missing shows: it reads the stored prices
@@ -882,7 +865,7 @@ test.describe('price editor', () => {
         await page.keyboard.type('500');
         await page.keyboard.press('Enter');
         await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'set');
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length - 2);
         const drafted = (await rowHeaders(page).first().textContent()) ?? '';
         await saveScreenshot(page, 'price-editor-filter-missing');
 
@@ -929,9 +912,10 @@ test.describe('price editor', () => {
         await deletePrices(eurBaseId, variantIds.slice(2));
         await openVariants(page, [eurBaseId, contractId]);
         await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
-        await searchBox(page).fill('L22');
-        await expect(page).toHaveURL(/q=L22/);
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length - 2);
+        await searchBox(page).fill(lastSku);
+        await expect(page).toHaveURL(new RegExp(`q=${lastSku}`));
+        await expect(rowHeaders(page)).toHaveCount(1);
         await saveSelection(page, name);
 
         // A second selection of the same name is refused, and nothing is saved
@@ -952,8 +936,9 @@ test.describe('price editor', () => {
         await savedSelections(page).click();
         await page.getByRole('menuitem', { name }).click();
         await expect(page).toHaveURL(/filter=missing/);
-        await expect(searchBox(page)).toHaveValue('L22');
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(searchBox(page)).toHaveValue(lastSku);
+        await expect(rowHeaders(page)).toHaveCount(1);
+        await expect(rowHeaders(page)).toContainText(lastSku);
         await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
 
         // The Delete submenu lists the selections. The keyboard opens it on its first item.
@@ -972,6 +957,9 @@ test.describe('price editor', () => {
         await savedSelections(page).click();
         await expect(page.getByRole('menuitem', { name })).toHaveCount(1);
         await page.getByRole('menuitem', { name: 'Delete' }).press('ArrowRight');
+        await expect(
+            page.getByRole('menu', { name: 'Delete' }).getByRole('menuitem', { name }),
+        ).toBeFocused();
         await page.keyboard.press('Enter');
         await confirm.getByRole('button', { name: 'Delete' }).click();
         await expect(page.getByText(`Deleted ${name}`)).toBeVisible();
@@ -1000,7 +988,7 @@ test.describe('price editor', () => {
         let deleted = false;
         try {
             await setPrices(temporary.id, storeCode, [100]);
-            await page.goto(`/price-lists/edit-prices?source=list:${temporary.id}`);
+            await openEditor(page, `list:${temporary.id}`);
             await expect(rowHeaders(page)).toHaveCount(1);
             await saveSelection(page, name);
 
@@ -1009,9 +997,7 @@ test.describe('price editor', () => {
             });
             deleted = true;
             // A column of a deleted list drops out, and the other columns load
-            await page.goto(
-                `/price-lists/edit-prices?source=variants:${variantIds.join(',')}&lists=${temporary.id},${eurBaseId}`,
-            );
+            await openVariants(page, [temporary.id, eurBaseId]);
             await expect(grid(page).getByRole('columnheader')).toHaveCount(2);
             await savedSelections(page).click();
             await page.getByRole('menuitem', { name }).click();

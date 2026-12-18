@@ -1,14 +1,10 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import {
-    ScopeFixtures,
-    setDashboardScope,
-    startInAllStores,
-    startInDefaultStore,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Promotions require ConfigurableOperationMultiSelectors for conditions and actions.
@@ -28,7 +24,7 @@ test.describe('Promotions CRUD', () => {
 
     const detailPage = (page: Page) =>
         new BaseDetailPage(page, {
-            newPath: '/promotions/new',
+            newPath: `/promotions/new?store=${DEFAULT_STORE_ID}`,
             pathPrefix: '/promotions/',
             newTitle: 'New promotion',
         });
@@ -147,6 +143,7 @@ test.describe('Promotions CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('E2E Updated Promotion');
+        await lp.expectOnlyRows('E2E Updated Promotion');
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
@@ -344,50 +341,36 @@ test.describe('The owner of a new Promotion', () => {
         await fixtures.cleanUp();
     });
 
-    test('creates a Promotion in the Store picked', async ({ page }) => {
-        await startInAllStores(page);
-        const dp = await fillPromotion(page, `E2E Store-owned promotion ${stamp}`);
+    // The page ends in the Store, which the suite deletes, so the test runs in a session of its own
+    test('creates a Promotion in the Store picked', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            const name = `E2E Store-owned promotion ${stamp}`;
+            const dp = await fillPromotion(page, name);
 
-        // With several Stores, Create waits for one
-        await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
-        await expect(dp.createButton).toBeDisabled();
-        await saveScreenshot(page, 'oss-2005-3a-promotion-owner-store-pending');
+            // With several Stores, Create waits for one
+            await expect(page.getByTestId('new-entity-owner-note')).toHaveText(
+                'Pick a Store to create this in.',
+            );
+            await expect(dp.createButton).toBeDisabled();
+            await saveScreenshot(page, 'oss-2005-3a-promotion-owner-store-pending');
 
-        await page.getByRole('combobox', { name: 'Select Stores' }).click();
-        await page.getByRole('option', { name: storeCode, exact: true }).click();
-        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
-        await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
-        await saveScreenshot(page, 'oss-2005-3a-promotion-owner-store-picked');
+            await page.getByRole('combobox', { name: 'Select Stores' }).click();
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+            await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
+            await saveScreenshot(page, 'oss-2005-3a-promotion-owner-store-picked');
 
-        await dp.clickCreate();
-        await dp.expectSuccessToast(/Successfully created promotion/);
-        await dp.expectNavigatedToExisting();
-        const id = idOf(page);
-        promotionIds.push(id);
-        await expect(page).toHaveURL(storeSearch(storeId));
-        expect(await ownerOf(id)).toEqual({ kind: 'STORE', storeId, sellerId: null });
-    });
-
-    test("opens a Promotion created in another Store than the Dashboard's", async ({ page, browser }) => {
-        await startInDefaultStore(page, browser);
-        const name = `E2E other-Store promotion ${stamp}`;
-        const dp = await fillPromotion(page, name);
-
-        // The Dashboard's Store is the default owner
-        await expect(page.getByTestId('role-owner-picked')).toHaveText('default-store');
-        await expect(dp.createButton).toBeEnabled();
-        await page.getByRole('combobox', { name: 'Select Stores' }).click();
-        await page.getByRole('option', { name: storeCode, exact: true }).click();
-        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
-
-        await dp.clickCreate();
-        await dp.expectSuccessToast(/Successfully created promotion/);
-        await dp.expectNavigatedToExisting();
-        promotionIds.push(idOf(page));
-        // The default Store can't read it: the page reads it in its own Store
-        await expect(page).toHaveURL(storeSearch(storeId));
-        await expect(page.getByRole('heading', { name })).toBeVisible();
-        await saveScreenshot(page, 'oss-2005-3a-promotion-created-in-other-store');
+            await dp.clickCreate();
+            await dp.expectSuccessToast(/Successfully created promotion/);
+            await dp.expectNavigatedToExisting();
+            const id = idOf(page);
+            promotionIds.push(id);
+            // The page reads the new Promotion in its own Store
+            await expect(page).toHaveURL(storeSearch(storeId));
+            await expect(page.getByRole('heading', { name })).toBeVisible();
+            expect(await ownerOf(id)).toEqual({ kind: 'STORE', storeId, sellerId: null });
+        });
     });
 
     test('creates a Seller-owned Promotion', async ({ page }) => {

@@ -3,12 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
-import {
-    ScopeFixtures,
-    setDashboardScope,
-    startInAllStores,
-    startInDefaultStore,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 const detailPage = (page: Page) =>
@@ -587,15 +582,6 @@ test.describe('Role owners and assignment scopes', () => {
         await expect(scopeSelect).toHaveValue('SELLER');
         await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
         await expect(page.getByTestId('add-role-assignment')).toContainText(sellerName);
-    });
-
-    test('a new role is shared for a global admin with the sidebar on a Store', async ({ page, browser }) => {
-        await startInDefaultStore(page, browser);
-        const dp = detailPage(page);
-        await dp.gotoNew();
-        await dp.expectNewPageLoaded();
-        await expect(page.getByRole('combobox', { name: 'Owner' })).toHaveValue('GLOBAL');
-        await expect(page.getByTestId('role-owner-note')).toContainText('This role will be shared');
     });
 });
 

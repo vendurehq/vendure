@@ -4,7 +4,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
 import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
-import { ScopeFixtures, startInDefaultStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -346,11 +346,6 @@ test.describe('Administrator role assignments at scale', () => {
         await fixtures?.cleanUp();
     });
 
-    // The sidebar is on the default Store, which must not pick the scope of an assignment
-    test.beforeEach(async ({ page, browser }) => {
-        await startInDefaultStore(page, browser);
-    });
-
     const roleRow = (page: Page) =>
         page.getByTestId('role-assignment-row').filter({ hasText: roleDescription });
 
@@ -448,11 +443,6 @@ test.describe('Administrator role assignment scopes', () => {
         await fixtures?.cleanUp();
     });
 
-    // The sidebar is on the default Store, which must not pick the scope of an assignment
-    test.beforeEach(async ({ page, browser }) => {
-        await startInDefaultStore(page, browser);
-    });
-
     const roleRow = (page: Page) =>
         page.getByTestId('role-assignment-row').filter({ hasText: roleDescription });
     const scopeSelect = (page: Page) => page.getByRole('combobox', { name: 'Scope' });
@@ -484,7 +474,6 @@ test.describe('Administrator role assignment scopes', () => {
         await openAddRow(page);
         await expect(scopeSelect(page)).toHaveValue('GLOBAL');
         await scopeSelect(page).selectOption('STORE');
-        await expect(page.getByRole('button', { name: 'Remove default-store' })).toHaveCount(0);
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByPlaceholder('Search Stores...').fill(storeCode);
         // The search is debounced, so wait for the unfiltered page of Stores to go
