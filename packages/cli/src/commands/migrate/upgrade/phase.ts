@@ -54,7 +54,11 @@ export async function detectUpgradeState(db: SchemaReader): Promise<UpgradeState
     const states = {} as Record<UpgradeStep, UpgradeStepState>;
     if (db.type === 'postgres') {
         const createdAt = await db.column('product', 'createdAt');
-        states.timestamptz = createdAt?.type === 'timestamp without time zone' ? 'pending' : 'done';
+        // TypeORM reports the type as Postgres names it, which is the long form of `timestamp`
+        states.timestamptz =
+            createdAt && ['timestamp', 'timestamp without time zone'].includes(createdAt.type)
+                ? 'pending'
+                : 'done';
     } else {
         states.timestamptz = 'not-applicable';
     }

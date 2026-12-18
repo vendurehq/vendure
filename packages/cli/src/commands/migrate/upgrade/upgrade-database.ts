@@ -247,7 +247,7 @@ export class QueryRunnerSchemaReader implements SchemaReader {
         if (this.type === 'postgres') {
             rows = await this.queryRunner.query(
                 `SELECT table_name AS name FROM information_schema.tables
-                 WHERE table_schema = COALESCE($1, current_schema()) AND table_type = 'BASE TABLE'`,
+                 WHERE table_schema = COALESCE($1::text, current_schema()) AND table_type = 'BASE TABLE'`,
                 [this.options.schema ?? null],
             );
         } else if (this.type === 'sqlite') {
