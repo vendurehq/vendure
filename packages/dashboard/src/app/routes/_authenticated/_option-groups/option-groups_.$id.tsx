@@ -44,7 +44,7 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
         pendingSkeleton: {
             pageId,
             blocks: [
-                { column: 'main', blockId: 'main-form' },
+                { column: 'main', blockId: 'main-form', translated: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',

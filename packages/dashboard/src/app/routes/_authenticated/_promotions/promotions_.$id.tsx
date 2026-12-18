@@ -52,7 +52,7 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$i
             pageId,
             blocks: [
                 { column: 'side', blockId: 'enabled', content: 'list', rows: 2 },
-                { column: 'main', blockId: 'main-form', rows: 3, editor: true },
+                { column: 'main', blockId: 'main-form', rows: 3, editor: true, translated: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',

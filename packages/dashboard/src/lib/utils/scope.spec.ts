@@ -12,8 +12,10 @@ import {
     isScopeCovered,
     isWithoutStore,
     pickLastScope,
+    readPageStore,
     readStoredScope,
     ScopeCoverage,
+    writePageStore,
     writeStoredScope,
 } from './scope.js';
 
@@ -243,6 +245,24 @@ describe('stored scope', () => {
         writeStoredScope(undefined);
         expect(readStoredScope()).toBeUndefined();
     });
+
+    it('keeps the id and code of the last page Store until there is no active scope, as at logout', () => {
+        expect(readPageStore()).toBeUndefined();
+        const berlin = { id: '30', code: 'berlin', trackInventory: true };
+        writePageStore(berlin);
+        writeStoredScope({ kind: 'GLOBAL' });
+        expect(readPageStore()).toEqual({ id: '30', code: 'berlin' });
+        writeStoredScope(undefined);
+        expect(readPageStore()).toBeUndefined();
+    });
+
+    it.each(['not json', 'null', '{"id":30,"code":"berlin"}', '{"id":"30"}'])(
+        'reads no page Store from %s',
+        value => {
+            localStorage.setItem('vendure-page-store', value);
+            expect(readPageStore()).toBeUndefined();
+        },
+    );
 });
 
 describe('pickLastScope()', () => {
