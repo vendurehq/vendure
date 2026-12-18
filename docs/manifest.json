@@ -1417,6 +1417,12 @@
                   "lastModified": "2026-11-05T13:13:02+01:00"
                 },
                 {
+                  "title": "ConfigDefSource",
+                  "slug": "config-def-source",
+                  "file": "docs/reference/typescript-api/configurable-operation-def/config-def-source.mdx",
+                  "lastModified": "2026-12-18T11:21:07Z"
+                },
+                {
                   "title": "ConfigurableOperationDefOptions",
                   "slug": "configurable-operation-def-options",
                   "file": "docs/reference/typescript-api/configurable-operation-def/configurable-operation-def-options.mdx",
