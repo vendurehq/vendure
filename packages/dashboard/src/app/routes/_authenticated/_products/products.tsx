@@ -62,7 +62,8 @@ function ProductListPage() {
 function ProductList() {
     const owner = useOwnerColumn();
     const { t } = useLingui();
-    // A product of the picked Store opens in that Store, which can read it
+    // Links to a product, or to a new product, carry the picked Store. The product opens and is
+    // created in that Store.
     const storeSearch = useLocalStoreSearch();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
