@@ -1,7 +1,6 @@
 import { requireGeneratedCode, SlugInput } from '@/vdb/components/data-input/index.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
-import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -20,8 +19,6 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { getDetailQueryOptions, useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
-import { getScopeCoverage } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, ParsedLocation, useLocation, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
@@ -29,22 +26,17 @@ import { toast } from 'sonner';
 
 import { PageStoreLabel } from '../../../common/page-store-label.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
-import {
-    getLocationStoreScope,
-    getLocationStoreSearch,
-    storeSearchRouteOptions,
-    validateStoreListSearch,
-} from '../../../common/store-search.js';
+import { storeSearchRouteOptions, validateStoreListSearch } from '../../../common/store-search.js';
 import { ProductOptionsTable } from '../_products/components/product-options-table.js';
 import { SharedOptionGroupWarning } from '../_products/components/shared-option-group-warning.js';
 import {
     createProductOptionGroupDocument,
-    productIdNameDocument,
     productOptionGroupDetailDocument,
     updateProductOptionGroupDocument,
 } from '../_products/product-option-groups.graphql.js';
 
 import { OptionGroupProductsBlock } from './components/option-group-products-block.js';
+import { loadOptionPageLocation } from './utils/load-option-page-location.js';
 
 const pageId = 'option-group-detail';
 
@@ -86,14 +78,7 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
             addCustomFields(productOptionGroupDetailDocument),
             pageId,
         );
-        // The same scope as the page's StoreSearchScope, so the page reads this query
-        const scopeRequest = await loadLocalScope(
-            context.queryClient,
-            getLocationStoreScope(location),
-            getScopeCoverage(context.auth?.scopes),
-            !!context.auth?.isAuthenticated,
-        );
-        const storeSearch = getLocationStoreSearch(location);
+        const { scopeRequest, product } = await loadOptionPageLocation(context, location, pageId);
         const result = isNew
             ? null
             : await context.queryClient.ensureQueryData(
@@ -104,26 +89,12 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
             throw new Error(`ProductOptionGroup with the ID ${params.id} was not found`);
         }
 
-        const search = location.search as Record<string, string>;
-        if (search.from === 'product' && search.productId) {
-            const productResult = await context.queryClient.fetchQuery({
-                queryKey: [pageId, 'productIdName', search.productId, scopeRequest?.queryKey],
-                queryFn: () =>
-                    api.query(productIdNameDocument, { id: search.productId }, scopeRequest?.requestHeaders),
-            });
+        if (product) {
             return {
                 breadcrumb: [
                     { path: '/products', label: <Trans>Products</Trans> },
-                    {
-                        path: `/products/${search.productId}`,
-                        label: productResult.product.name,
-                        search: storeSearch,
-                    },
-                    {
-                        path: `/products/${search.productId}`,
-                        label: <Trans>Option Groups</Trans>,
-                        search: storeSearch,
-                    },
+                    { ...product.link, label: product.name },
+                    { ...product.link, label: <Trans>Option Groups</Trans> },
                     isNew ? <Trans>New option group</Trans> : result?.productOptionGroup?.name,
                 ],
             };
