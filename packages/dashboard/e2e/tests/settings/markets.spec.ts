@@ -3,11 +3,12 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores, startInStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
-// Markets (phase 10, P10-2). The list shows the active Store's Markets, so the CRUD suite works in
-// a Store of its own, in sessions of their own: deleting the Store deletes the sessions in it.
+// Markets (phase 10, P10-2). The list shows the Markets of the Store picked on the page, so the CRUD
+// suite works in a Store of its own, in sessions of their own: deleting the Store deletes the sessions
+// in it.
 
 const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
 let fixtures: ScopeFixtures;
@@ -42,7 +43,8 @@ test.describe('Markets', () => {
         ],
         updateFields: [{ label: 'Code', value: 'e2e-test-market-updated' }],
         hasBulkDelete: true,
-        ownSession: { preparePage: page => startInStore(page, crudStoreId) },
+        search: () => `?storeId=${crudStoreId}`,
+        ownSession: { preparePage: startInAllStores },
     });
 });
 
@@ -62,15 +64,22 @@ test.describe('Market settings', () => {
     // The Store page's Markets table and the sidebar Market picker once shared a query key, so in
     // the Store's own scope the table read the picker's data and showed no rows
     test("should list a store's markets on its page in the store's own scope", async ({ browser }) => {
-        await withOwnSession(browser, async page => {
-            await startInStore(page, storeId);
+        const email = await fixtures.createAdministratorWithRole(
+            `e2e-markets-store-admin-${suffix}`,
+            ['ReadStore', 'ReadSettings', 'ReadMarket'],
+            { kind: 'STORE', storeId },
+        );
+        const { page, close } = await fixtures.signIn(browser, email);
+        try {
             await page.goto(`/stores/${storeId}`);
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
             await expect(
                 page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
             ).toBeVisible();
-        });
+        } finally {
+            await close();
+        }
     });
 
     test('should add a second market to a store from the store page', async ({ browser }) => {
@@ -216,15 +225,14 @@ test.describe('Markets in the All Stores scope', () => {
     });
 });
 
-// OSS-2005 — an administrator of all Stores picks the Store on the page, whatever the Dashboard's
-// scope, and another Store's Market opens in the global scope
-test.describe('Markets with the Dashboard on a Store', () => {
+// OSS-2005 — an administrator of all Stores picks another Store on the page than the one of the
+// link, and that Store's Market opens
+test.describe('Markets of another Store', () => {
     test("should list and open another Store's Markets", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInStore(page, crudStoreId);
-            await page.goto('/markets');
+            await startInAllStores(page);
+            await page.goto(`/markets?storeId=${crudStoreId}`);
             const picker = page.getByTestId('store-picker');
-            // The Dashboard's Store is the default
             await expect(picker).toContainText(`e2e-markets-crud-${suffix}`, { timeout: 10_000 });
 
             await picker.click();
@@ -234,12 +242,11 @@ test.describe('Markets with the Dashboard on a Store', () => {
             const row = page.locator('tbody').getByText(storeCode, { exact: true });
             await expect(row).toBeVisible({ timeout: 10_000 });
             await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
-            await saveScreenshot(page, 'oss-2005-3d-markets-global-admin-in-store');
+            await saveScreenshot(page, 'oss-2005-3d-markets-global-admin');
 
             await row.click();
             await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
             await expect(page.getByTestId('catalog-item-list-product').getByText('None')).toBeVisible();
-            await expect(page.getByTestId('scope-switcher')).toContainText(`e2e-markets-crud-${suffix}`);
         });
     });
 

@@ -1,6 +1,6 @@
 import { type Browser, type Locator, type Page, expect, test } from '@playwright/test';
 
-import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
+import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
@@ -15,9 +15,9 @@ import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 // IMPORTANT: All tests share a single "Laptop" product, so the outer describe
 // must be serial to prevent concurrent mutations.
 
-const listPage = (page: Page) =>
+const listPage = (page: Page, search = '') =>
     new BaseListPage(page, {
-        path: '/products',
+        path: `/products${search}`,
         title: 'Products',
         newButtonLabel: 'New Product',
     });
@@ -29,9 +29,12 @@ const detailPage = (page: Page) =>
         newTitle: 'New product',
     });
 
-/** Navigate to the first seeded product's detail page and wait for the form to load. */
-async function goToFirstProduct(page: Page) {
-    const lp = listPage(page);
+/**
+ * Navigate to the first seeded product's detail page and wait for the form to load. `search` holds the
+ * search params of the list, which the link to the product keeps, such as `?store=`.
+ */
+async function goToFirstProduct(page: Page, search?: string) {
+    const lp = listPage(page, search);
     await lp.goto();
     await lp.expectLoaded();
     await lp.search('Laptop');
@@ -774,8 +777,10 @@ test.describe('Store-scoped custom fields', () => {
     });
 
     test('does not mark ordinary custom fields as Store-scoped', async ({ page }) => {
-        await goToFirstProduct(page);
-        await expect(detailPage(page).formItem('Info URL').getByTestId('store-scoped-hint')).toHaveCount(0);
+        await goToFirstProduct(page, `?store=${DEFAULT_STORE_ID}`);
+        const dp = detailPage(page);
+        await expect(dp.formItem('Store Note').getByTestId('store-scoped-hint')).toBeVisible();
+        await expect(dp.formItem('Info URL').getByTestId('store-scoped-hint')).toHaveCount(0);
     });
 });
 

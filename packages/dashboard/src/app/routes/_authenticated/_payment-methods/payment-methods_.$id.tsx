@@ -50,7 +50,7 @@ export const Route = createFileRoute('/_authenticated/_payment-methods/payment-m
             pageId,
             blocks: [
                 { column: 'side', blockId: 'enabled', content: 'list', rows: 2 },
-                { column: 'main', blockId: 'main-form', editor: true },
+                { column: 'main', blockId: 'main-form', editor: true, translated: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',

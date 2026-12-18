@@ -1,17 +1,11 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
-
-// `search()` returns on any admin-api 200, not on the filtered list. Another response can arrive first,
-// while the table still shows every payment method. Wait for the one filtered row before a bulk
-// action selects anything.
-async function expectOnlyRow(lp: BaseListPage, name: string) {
-    await expect(lp.getRows()).toHaveCount(1);
-    await expect(lp.getRows().first()).toContainText(name);
-}
 
 // Payment Methods require ConfigurableOperation handler selectors.
 // The eligibility checker is optional; only the handler is required.
@@ -28,7 +22,7 @@ test.describe('Payment Methods CRUD', () => {
 
     const detailPage = (page: Page) =>
         new BaseDetailPage(page, {
-            newPath: '/payment-methods/new',
+            newPath: `/payment-methods/new?store=${DEFAULT_STORE_ID}`,
             pathPrefix: '/payment-methods/',
             newTitle: 'New payment method',
         });
@@ -110,7 +104,7 @@ test.describe('Payment Methods CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('E2E Updated Payment');
-        await expectOnlyRow(lp, 'E2E Updated Payment');
+        await lp.expectOnlyRows('E2E Updated Payment');
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
@@ -133,7 +127,7 @@ test.describe('Payment method eligibility checker', () => {
 
     const detailPage = (page: Page) =>
         new BaseDetailPage(page, {
-            newPath: '/payment-methods/new',
+            newPath: `/payment-methods/new?store=${DEFAULT_STORE_ID}`,
             pathPrefix: '/payment-methods/',
             newTitle: 'New payment method',
         });
@@ -205,7 +199,7 @@ test.describe('Payment method eligibility checker', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search(renamedName);
-        await expectOnlyRow(lp, renamedName);
+        await lp.expectOnlyRows(renamedName);
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
     });
@@ -235,38 +229,43 @@ test.describe('The Store of a new payment method', () => {
         await fixtures.cleanUp();
     });
 
-    test('creates a payment method in the Store picked', async ({ page }) => {
-        await startInAllStores(page);
-        const dp = new BaseDetailPage(page, {
-            newPath: '/payment-methods/new',
-            pathPrefix: '/payment-methods/',
-            newTitle: 'New payment method',
+    // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
+    test('creates a payment method in the Store picked', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            const dp = new BaseDetailPage(page, {
+                newPath: '/payment-methods/new',
+                pathPrefix: '/payment-methods/',
+                newTitle: 'New payment method',
+            });
+            await dp.gotoNew();
+            await dp.expectNewPageLoaded();
+            await dp.fillInput('Name', `E2E Store payment ${stamp}`);
+            await dp.fillInput('Code', `e2e-store-payment-${stamp}`);
+            await page.getByRole('button', { name: 'Select Payment Handler' }).click();
+            await page.getByRole('menuitem', { name: /dummy payment/i }).click();
+
+            // A payment method is always owned by a Store, so only the Store is asked for
+            await expect(page.getByRole('combobox', { name: 'Owner' })).toHaveCount(0);
+            await expect(page.getByTestId('new-entity-owner-note')).toHaveText(
+                'Pick a Store to create this in.',
+            );
+            await expect(dp.createButton).toBeDisabled();
+            await page.getByRole('combobox', { name: 'Select Stores' }).click();
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await saveScreenshot(page, 'oss-2005-3a-payment-method-owner-store-picked');
+
+            await dp.clickCreate();
+            await dp.expectSuccessToast(/Successfully created payment method/);
+            await dp.expectNavigatedToExisting();
+            paymentMethodId = new URL(page.url()).pathname.split('/').pop() as string;
+            // The page reads it in its own Store
+            await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
+            const { paymentMethod } = await fixtures.gql(
+                `query ($id: ID!) { paymentMethod(id: $id) { owner { kind storeId } } }`,
+                { id: paymentMethodId },
+            );
+            expect(paymentMethod.owner).toEqual({ kind: 'STORE', storeId });
         });
-        await dp.gotoNew();
-        await dp.expectNewPageLoaded();
-        await dp.fillInput('Name', `E2E Store payment ${stamp}`);
-        await dp.fillInput('Code', `e2e-store-payment-${stamp}`);
-        await page.getByRole('button', { name: 'Select Payment Handler' }).click();
-        await page.getByRole('menuitem', { name: /dummy payment/i }).click();
-
-        // A payment method is always owned by a Store, so only the Store is asked for
-        await expect(page.getByRole('combobox', { name: 'Owner' })).toHaveCount(0);
-        await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
-        await expect(dp.createButton).toBeDisabled();
-        await page.getByRole('combobox', { name: 'Select Stores' }).click();
-        await page.getByRole('option', { name: storeCode, exact: true }).click();
-        await saveScreenshot(page, 'oss-2005-3a-payment-method-owner-store-picked');
-
-        await dp.clickCreate();
-        await dp.expectSuccessToast(/Successfully created payment method/);
-        await dp.expectNavigatedToExisting();
-        paymentMethodId = new URL(page.url()).pathname.split('/').pop() as string;
-        // The page reads it in its own Store
-        await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
-        const { paymentMethod } = await fixtures.gql(
-            `query ($id: ID!) { paymentMethod(id: $id) { owner { kind storeId } } }`,
-            { id: paymentMethodId },
-        );
-        expect(paymentMethod.owner).toEqual({ kind: 'STORE', storeId });
     });
 });

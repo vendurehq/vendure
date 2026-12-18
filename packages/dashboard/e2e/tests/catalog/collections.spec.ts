@@ -1,11 +1,15 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
+
+// The form of a collection requires a value of a Store, the "Store Note", so the tests edit it in one
+const IN_DEFAULT_STORE = `?store=${DEFAULT_STORE_ID}`;
 
 // #4388 — When navigating to a collection detail page and back, the previously
 // expanded collection rows should be re-expanded. The fix persists expanded IDs
@@ -153,6 +157,7 @@ createCrudTestSuite({
     listTitle: 'Collections',
     newButtonLabel: 'New Collection',
     newPageTitle: 'New collection',
+    updateSearch: IN_DEFAULT_STORE,
     createFields: [{ label: 'Name', value: 'E2E Test Collection' }],
     afterFillCreate: async (_page, detail) => {
         await expect(detail.formItem('Slug').getByRole('textbox')).not.toHaveValue('', { timeout: 5_000 });
@@ -239,7 +244,7 @@ test.describe('Issue #4389: Collection form dirty state with filters', () => {
     });
 
     async function goToCollection(page: Page) {
-        await page.goto(`/collections/${collectionId}`);
+        await page.goto(`/collections/${collectionId}${IN_DEFAULT_STORE}`);
         // Wait for the filter sentence to render — confirms the detail page loaded
         await expect(page.getByText('Filter by facet values')).toBeVisible({ timeout: 10_000 });
     }
@@ -581,7 +586,7 @@ test.describe('Collection tree toggles, search subtitles & detail breadcrumb', (
     // window is too short to catch reliably (it made the test flaky). We assert the
     // stable start (preview) and end (real contents) states instead.
     test('editing a filter previews, then resolves to real contents on save', async ({ page }) => {
-        await page.goto(`/collections/${filterCollectionId}`);
+        await page.goto(`/collections/${filterCollectionId}${IN_DEFAULT_STORE}`);
         await expect(page.getByText('Filter by facet values')).toBeVisible({ timeout: 10_000 });
         const dp = new BaseDetailPage(page, {
             newPath: '/collections/new',
@@ -745,7 +750,7 @@ test.describe('collection update sends only changed fields (OSS-567)', () => {
             pathPrefix: '/collections/',
             newTitle: 'New collection',
         });
-        await page.goto(`/collections/${collectionId}`);
+        await page.goto(`/collections/${collectionId}${IN_DEFAULT_STORE}`);
         await expect(dp.formItem('Name').getByRole('textbox')).toBeVisible({ timeout: 10_000 });
         const newName = `OSS567 Collection ${Date.now()}`;
         await dp.fillInput('Name', newName);

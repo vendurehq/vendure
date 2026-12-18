@@ -18,6 +18,11 @@ export const LS_KEY_USER_SETTINGS = 'vendure-user-settings';
 export const LS_KEY_SELECTED_CHANNEL_TOKEN = 'vendure-selected-channel-token';
 /** The active scope (Store, Seller and Market), which `api.ts` sends as request headers. */
 export const LS_KEY_ACTIVE_SCOPE = 'vendure-active-scope';
+/**
+ * The id and code of the Store a page last worked in, so that the page names it from its first frame
+ * after a reload. Not re-exported by `constants.ts`: only `scope.ts` uses it.
+ */
+export const LS_KEY_PAGE_STORE = 'vendure-page-store';
 export const LS_KEY_SHIPPING_TEST_ORDER = 'vendure-shipping-test-order';
 export const LS_KEY_SHIPPING_TEST_ADDRESS = 'vendure-shipping-test-address';
 /**

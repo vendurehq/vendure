@@ -10,6 +10,7 @@ import {
     getScopeRefusal,
     isScopeCovered,
     ScopeCoverage,
+    writePageStore,
 } from '@/vdb/utils/scope.js';
 import { QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
@@ -335,6 +336,12 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
 
     const data = resolved.data;
     const isPending = resolved.isPending;
+    const pageStore = data?.store;
+    React.useEffect(() => {
+        if (pageStore) {
+            writePageStore(pageStore);
+        }
+    }, [pageStore]);
     const value = React.useMemo<ScopeContextValue>(
         () =>
             activeScope

@@ -1,9 +1,15 @@
 import { expect, type Page, type Request, test } from '@playwright/test';
 
+import { showOnlyDefaultStore } from '../../utils/scope-fixtures.js';
+
 /**
  * OSS-1947: the answer of the store setup check can arrive after the widgets. It must not replace
  * the widgets, send their queries again or move them.
+ *
+ * Every page here sees the default Store only. Home checks the setup of one Store, and a Store which
+ * another suite creates or deletes while Home loads can change which Store that is.
  */
+test.beforeEach(({ page }) => showOnlyDefaultStore(page));
 
 const WIDGET_OPERATIONS = [
     'GetLatestCustomers',
@@ -472,34 +478,35 @@ test('the message comes above a control that has the focus', async ({ page }) =>
     await expect(page.getByTestId('setup-checklist')).toHaveCount(1);
 });
 
+const LANGUAGES_READ = 'GlobalSettingsLanguages';
 const LANGUAGE_SAVE = 'UpdateGlobalSettingsLanguages';
 
 /**
  * Holds the save of the language settings until `release`, then answers it here: the server keeps
- * its settings. `saves` counts the saves that were held.
+ * its settings. `saves` counts the saves that were held. The settings are read as English only, as
+ * another suite adds German to those of the server.
  */
 async function holdLanguageSave(page: Page) {
     let release!: () => void;
     const released = new Promise<void>(resolve => (release = resolve));
     let saves = 0;
     await page.route('**/admin-api**', async route => {
-        if (operationOf(route.request()) !== LANGUAGE_SAVE) {
+        const operation = operationOf(route.request());
+        const globalSettings = { __typename: 'GlobalSettings', id: '1' };
+        if (operation === LANGUAGES_READ) {
+            return route.fulfill({
+                json: { data: { globalSettings: { ...globalSettings, availableLanguages: ['en'] } } },
+            });
+        }
+        if (operation !== LANGUAGE_SAVE) {
             return route.fallback();
         }
         saves++;
         await released;
         await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-                data: {
-                    updateGlobalSettings: {
-                        __typename: 'GlobalSettings',
-                        id: '1',
-                        availableLanguages: ['en', 'de'],
-                    },
-                },
-            }),
+            json: {
+                data: { updateGlobalSettings: { ...globalSettings, availableLanguages: ['en', 'de'] } },
+            },
         });
     });
     return { release, saves: () => saves };
