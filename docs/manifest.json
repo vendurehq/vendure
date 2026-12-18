@@ -6828,7 +6828,7 @@
               "title": "Products",
               "slug": "products",
               "file": "docs/user-guide/catalog/products.mdx",
-              "lastModified": "2026-11-18T10:53:30+01:00"
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Facets",
@@ -6869,7 +6869,7 @@
           "title": "Customers",
           "slug": "customers",
           "file": "docs/user-guide/customers/index.mdx",
-          "lastModified": "2026-12-18T02:04:35+01:00"
+          "lastModified": "2026-12-18T12:18:15+01:00"
         },
         {
           "title": "Promotions",
@@ -6886,19 +6886,19 @@
               "title": "Global Settings",
               "slug": "global-settings",
               "file": "docs/user-guide/settings/global-settings.mdx",
-              "lastModified": "2026-12-17T22:09:56+01:00"
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Administrators & Roles",
               "slug": "administrators-roles",
               "file": "docs/user-guide/settings/administrators-roles.mdx",
-              "lastModified": "2026-12-17T21:25:38+01:00"
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Stores, Markets and Sales Channels",
               "slug": "stores",
               "file": "docs/user-guide/settings/stores.mdx",
-              "lastModified": "2026-12-18T10:30:00+01:00"
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Countries & Zones",
@@ -6925,7 +6925,7 @@
               "lastModified": "2026-12-17T18:23:40+01:00"
             }
           ],
-          "lastModified": "2026-02-12T16:47:03+01:00"
+          "lastModified": "2026-12-18T12:18:15+01:00"
         },
         {
           "title": "Localization",
