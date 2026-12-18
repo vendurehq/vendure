@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
 import {
     AdministratorInviteStatus,
     CreateAdministratorInput,
@@ -115,7 +114,6 @@ export class AdministratorService {
         private assetService: AssetService,
         private eventBus: EventBus,
         private requestContextService: RequestContextService,
-        private moduleRef: ModuleRef,
         private verificationTokenGenerator: VerificationTokenGenerator,
     ) {}
 
@@ -563,7 +561,7 @@ export class AdministratorService {
      * - marks the User as verified and completes a pending invite of the Administrator,
      * - sets the password of the User's native login, adding a native login if the User has none,
      *   and invalidates any pending password reset or verification token,
-     * - deletes every session of the User, and
+     * - deletes every login session of the User, keeping the sessions of its API keys, and
      * - assigns the User the SuperAdmin Role, unless it already holds it.
      *
      * The sessions are deleted in the database and in the session cache of the calling process. A
@@ -650,10 +648,8 @@ export class AdministratorService {
                     .save(new NativeAuthenticationMethod({ identifier, passwordHash, user }));
                 user.authenticationMethods = [...(user.authenticationMethods ?? []), createdAuthMethod];
             }
-            // Dynamic import to avoid the circular dependency of SessionService
-            await this.moduleRef
-                .get((await import('./session.service.js')).SessionService)
-                .deleteSessionsByUser(txCtx, user);
+            // API-key sessions are kept: deleting them would make the User's API keys unusable.
+            await this.userService.deleteSessionsAfterPasswordChange(txCtx, user.id);
 
             const assignments = await this.roleAssignmentService.getAssignmentsForUser(txCtx, user.id);
             // The SuperAdmin Role can only be assigned globally, so any row of it is the global one.
@@ -1050,7 +1046,10 @@ export class AdministratorService {
         } else {
             qb.where('user.identifier = :identifier', { identifier });
         }
-        const administrators = await qb.orderBy('administrator.id', 'ASC').getMany();
+        const administrators = await qb
+            .orderBy('administrator.createdAt', 'ASC')
+            .addOrderBy('administrator.id', 'ASC')
+            .getMany();
         const live = administrators.find(administrator => administrator.deletedAt == null);
         if (live) {
             return live;

@@ -72,7 +72,7 @@ export async function run(
  * that logs administrators in through another provider only, gets the role and the restored
  * account, and is told the password does not apply.
  */
-function warnWithoutNativeAdminLogin(app: ProjectApp, core: ProjectCore, ctx: CommandContext) {
+export function warnWithoutNativeAdminLogin(app: ProjectApp, core: ProjectCore, ctx: CommandContext) {
     const strategies = app.get(core.ConfigService).authOptions.adminAuthenticationStrategy;
     if (!strategies.some(strategy => strategy.name === core.NATIVE_AUTH_STRATEGY_NAME)) {
         ctx.notice(
