@@ -93,6 +93,8 @@ export type RestoreSuperAdminAccessResult =
           created: boolean;
           /** True when the Administrator had been deleted, and was restored. */
           undeleted: boolean;
+          /** True when the User had been disabled, and was enabled. */
+          reenabled: boolean;
           /** True when the User did not hold the SuperAdmin Role globally, and was given it. */
           roleAssigned: boolean;
       }
@@ -634,11 +636,13 @@ export class AdministratorService {
                     ),
                     created: true,
                     undeleted: false,
+                    reenabled: false,
                     roleAssigned: true,
                 } as const;
             }
             const user = administrator.user;
             const undeleted = administrator.deletedAt != null || user.deletedAt != null;
+            const reenabled = !user.enabled;
             if (administrator.deletedAt != null) {
                 await this.connection
                     .getRepository(txCtx, Administrator)
@@ -686,7 +690,14 @@ export class AdministratorService {
             if (roleAssigned) {
                 await this.roleAssignmentService.createAssignments(txCtx, user.id, [superAdminPair]);
             }
-            return { result: 'restored', administrator, created: false, undeleted, roleAssigned } as const;
+            return {
+                result: 'restored',
+                administrator,
+                created: false,
+                undeleted,
+                reenabled,
+                roleAssigned,
+            } as const;
         });
         if (outcome.result === 'restored') {
             await this.eventBus.publish(

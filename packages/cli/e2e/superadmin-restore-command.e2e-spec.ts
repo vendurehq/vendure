@@ -115,6 +115,7 @@ describe('Restore SuperAdmin command E2E', { timeout: 120_000 }, () => {
             administratorId: expect.any(String),
             created: false,
             undeleted: false,
+            reenabled: false,
             roleAssigned: false,
         });
         expect(await passwordMatches('superadmin', 'new-password')).toBe(true);

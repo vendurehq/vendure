@@ -207,7 +207,9 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
             password: 'new-password',
         });
 
-        expect(result).toMatchObject({ result: 'restored', undeleted: false });
+        expect(result).toMatchObject({ result: 'restored', undeleted: false, reenabled: true });
+        // The published events carry this entity, so it must show the written state
+        expect(result.result === 'restored' && result.administrator.user.enabled).toBe(true);
         expect(await canLogIn('disabled@example.com', 'new-password')).toBe(true);
     });
 
