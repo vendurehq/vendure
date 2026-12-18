@@ -1,4 +1,5 @@
 import type { PersonNeed } from '@vendure/common/lib/command';
+import type { SellerChannelKind } from '@vendure/core';
 
 import { DECISIONS_FILE_NAME, UpgradeDecisions } from '../decisions-file.js';
 import type { Finding } from '../preflight.js';
@@ -43,7 +44,7 @@ const DOCS_DATABASE_MIGRATION = `${DOCS}/database-migration`;
 export interface PreviewDecisions {
     decisions: UpgradeDecisions;
     defaultChannelAssignments?: 'global' | 'store';
-    sellerChannels?: Record<string, 'store' | 'seller' | 'seller-and-store'>;
+    sellerChannels?: Record<string, SellerChannelKind>;
 }
 
 function decide(key: string, description: string, message: string, code: string, docs: string): Finding {
@@ -332,25 +333,41 @@ export function previewCounts(previews: Previews): Record<string, number> {
     return counts;
 }
 
+/** The section of a count: the first part of its name, such as `channels` of `channels.after.stores`. */
+function sectionOf(count: string): string {
+    return count.split('.')[0];
+}
+
 /**
- * Compares the counts of a saved preview with those of this one. Only the counts that both have
- * are compared: the others belong to a section that only one of them ran.
+ * Compares the counts of a saved preview with those of this one, section by section. A section
+ * that both previews ran is compared in full: a count that only one of them has is a difference,
+ * as when a v3 table is gone. The counts of a section that only one of them ran are not compared.
+ * Every section has counts, so the sections a preview ran are those its counts name. The previews
+ * match only when they share a section and no count differs.
  */
 export function compareCounts(
     saved: Record<string, number>,
     current: Record<string, number>,
 ): Omit<NonNullable<UpgradePreviewOutput['comparison']>, 'file'> {
-    const differences: Array<{ count: string; saved: number; current: number }> = [];
+    const savedSections = new Set(Object.keys(saved).map(sectionOf));
+    const currentSections = new Set(Object.keys(current).map(sectionOf));
+    const differences: Array<{ count: string; saved: number | null; current: number | null }> = [];
     const notCompared: string[] = [];
+    let compared = 0;
     for (const name of new Set([...Object.keys(saved), ...Object.keys(current)])) {
-        if (!(name in saved) || !(name in current)) {
+        const section = sectionOf(name);
+        if (!savedSections.has(section) || !currentSections.has(section)) {
             notCompared.push(name);
-        } else if (saved[name] !== current[name]) {
-            differences.push({ count: name, saved: saved[name], current: current[name] });
+            continue;
+        }
+        compared++;
+        if (saved[name] !== current[name]) {
+            differences.push({ count: name, saved: saved[name] ?? null, current: current[name] ?? null });
         }
     }
     return {
-        matches: differences.length === 0,
+        matches: compared > 0 && differences.length === 0,
+        compared,
         differences,
         notCompared: [...notCompared].sort((x, y) => x.localeCompare(y)),
     };

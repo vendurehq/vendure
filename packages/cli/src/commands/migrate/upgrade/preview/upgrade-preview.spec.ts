@@ -262,6 +262,24 @@ describe('vendure migrate upgrade preview', () => {
         });
     });
 
+    it('fails --compare when the two previews share no section', async () => {
+        await createV3Database(file);
+        writeJson('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'global',
+            customerPools: 'shared',
+        });
+        await preview({ only: ['role-assignments'], output: 'roles.json' });
+
+        const { envelope, exitCode } = await preview({ only: ['stock-settings'], compare: 'roles.json' });
+
+        expect(envelope.status).toBe('failed');
+        expect(exitCode).toBe(1);
+        expect((envelope.output as UpgradePreviewOutput).comparison).toMatchObject({
+            matches: false,
+            compared: 0,
+        });
+    });
+
     it('refuses a --compare file without counts', async () => {
         writeJson('other.json', { hello: 1 });
         const { envelope } = await preview({ compare: 'other.json' });
@@ -320,11 +338,32 @@ describe('vendure migrate upgrade preview', () => {
 });
 
 describe('the counts of a preview', () => {
-    it('compares only the counts that both previews have', () => {
-        expect(compareCounts({ a: 1, b: 2, c: 3 }, { a: 1, b: 5, d: 4 })).toEqual({
+    it('compares the sections that both previews ran, in full', () => {
+        expect(
+            compareCounts(
+                { 'channels.a': 1, 'channels.b': 2, 'channels.gone': 3, slugConflicts: 0 },
+                { 'channels.a': 1, 'channels.b': 5, 'orderPricing.orders': 4 },
+            ),
+        ).toEqual({
             matches: false,
-            differences: [{ count: 'b', saved: 2, current: 5 }],
-            notCompared: ['c', 'd'],
+            compared: 3,
+            differences: [
+                { count: 'channels.b', saved: 2, current: 5 },
+                // Its v3 table is gone, so the current preview has no count
+                { count: 'channels.gone', saved: 3, current: null },
+            ],
+            notCompared: ['orderPricing.orders', 'slugConflicts'],
+        });
+    });
+
+    it('does not match previews that share no section', () => {
+        expect(
+            compareCounts({ 'roleAssignments.users': 1 }, { 'stockSettings.channelsToOverwrite': 0 }),
+        ).toEqual({
+            matches: false,
+            compared: 0,
+            differences: [],
+            notCompared: ['roleAssignments.users', 'stockSettings.channelsToOverwrite'],
         });
     });
 

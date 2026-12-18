@@ -148,7 +148,10 @@ export function formatChannelsMigrationReport(report: ChannelsMigrationReport): 
             '  Plugin entity rows whose Channels are on two CustomerPools (left as they are):',
             (review.poolConflicts ?? []).map(c => `    ${c.entity} ${c.id}: ${c.pools.join(', ')}`),
             // The command can't call the project's poolForChannel, so it can't tell
-            review.poolConflicts ? '  none' : '  none: every Store is on the shared pool',
+            review.poolConflicts
+                ? '  none'
+                : '  none: without customerPools, every Store is on the shared pool. A poolForChannel of your ' +
+                      'own in the migration makes other pools, which the preview cannot show',
         ),
     ];
 }
@@ -288,9 +291,16 @@ export function formatSummary(output: UpgradePreviewOutput): string[] {
     }
     if (output.comparison) {
         const c = output.comparison;
+        const value = (n: number | null) => (n === null ? 'none' : String(n));
+        let heading = `The counts differ from those of ${c.file}:`;
+        if (c.compared === 0) {
+            heading = `Nothing was compared: this preview and ${c.file} share no section.`;
+        } else if (c.matches) {
+            heading = `The counts match those of ${c.file}.`;
+        }
         lines.push(
-            c.matches ? `The counts match those of ${c.file}.` : `The counts differ from those of ${c.file}:`,
-            ...c.differences.map(d => `  ${d.count}: ${d.saved} saved, ${d.current} now`),
+            heading,
+            ...c.differences.map(d => `  ${d.count}: ${value(d.saved)} saved, ${value(d.current)} now`),
         );
     }
     lines.push(

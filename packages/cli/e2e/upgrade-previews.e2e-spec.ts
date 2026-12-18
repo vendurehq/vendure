@@ -192,9 +192,18 @@ describe('the upgrade previews bundled into the CLI', () => {
     // The role assignment preview before the upgrade: the command runs against the unchanged v3
     // database of a project which still has its v3 packages, and cannot write, whatever the
     // synchronize setting of the config
-    it.each([false, true])(
-        'run "vendure migrate upgrade preview --only role-assignments" in a v3 project (synchronize: %s)',
-        async synchronize => {
+    it.each([
+        // The decision is open, so a person answers it in the decisions file
+        {
+            synchronize: false,
+            status: 'incomplete',
+            exitCode: 3,
+            code: 'decision-default-channel-assignments',
+        },
+        { synchronize: true, status: 'failed', exitCode: 1, code: 'synchronize-on' },
+    ])(
+        'run "vendure migrate upgrade preview --only role-assignments" in a v3 project (synchronize: $synchronize)',
+        async ({ synchronize, status, exitCode, code }) => {
             const database = path.join(projectDir, 'vendure.sqlite');
             await createV3Database(database, [
                 `INSERT INTO "role" ("code", "description", "permissions") VALUES ('catalog', 'Catalog', 'Authenticated,ReadCatalog')`,
@@ -205,7 +214,7 @@ describe('the upgrade previews bundled into the CLI', () => {
             writeConfig(projectDir, synchronize);
             const before = sha256(database);
 
-            const { envelope, exitCode } = runCli(projectDir, [
+            const result = runCli(projectDir, [
                 'migrate',
                 'upgrade',
                 'preview',
@@ -213,23 +222,14 @@ describe('the upgrade previews bundled into the CLI', () => {
                 'role-assignments',
             ]);
 
-            expect(envelope.output.previews.roleAssignments.defaultChannelGrants).toEqual({
+            expect(result.exitCode).toBe(exitCode);
+            expect(result.envelope.status).toBe(status);
+            expect(result.envelope.output.findings.map((f: { code: string }) => f.code)).toContain(code);
+            expect(result.envelope.output.previews.roleAssignments.defaultChannelGrants).toEqual({
                 defaultChannelAssignments: 'global',
                 assignmentCount: 1,
                 users: [{ userId: '1', identifier: 'head-office@example.com', roleCodes: ['catalog'] }],
             });
-            if (synchronize) {
-                expect(envelope.status).toBe('failed');
-                expect(envelope.output.findings[0].code).toBe('synchronize-on');
-            } else {
-                // The decision is open, so a person answers it in the decisions file
-                expect(envelope.status).toBe('incomplete');
-                expect(exitCode).toBe(3);
-                expect(envelope.needs[0]).toMatchObject({
-                    kind: 'person',
-                    code: 'decision-default-channel-assignments',
-                });
-            }
             expect(sha256(database)).toBe(before);
         },
     );

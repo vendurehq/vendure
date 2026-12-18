@@ -344,11 +344,22 @@ export const output = z.object({
     comparison: z
         .object({
             file: z.string(),
-            matches: z.boolean(),
-            differences: z.array(z.object({ count: z.string(), saved: z.number(), current: z.number() })),
+            matches: z
+                .boolean()
+                .describe('True when the previews share a section, and no count of a shared section differs'),
+            compared: z.number().describe('The counts of the sections that both previews ran'),
+            differences: z
+                .array(
+                    z.object({
+                        count: z.string(),
+                        saved: z.number().nullable(),
+                        current: z.number().nullable(),
+                    }),
+                )
+                .describe('The counts that differ. Null when only one of the previews has the count'),
             notCompared: z
                 .array(z.string())
-                .describe('The counts that only one of the two previews has, because their sections differ'),
+                .describe('The counts of the sections that only one of the two previews ran'),
         })
         .optional()
         .describe('The comparison with the preview of --compare'),

@@ -6,7 +6,7 @@ import {
     incomplete,
     isErrorResult,
 } from '@vendure/common/lib/command';
-import type { UpgradePreviewOptions } from '@vendure/core';
+import type { SellerChannelKind, UpgradePreviewOptions } from '@vendure/core';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -197,8 +197,6 @@ export function readSavedCounts(file: string) {
     }
     return counts as Record<string, number>;
 }
-
-type SellerChannelKind = 'store' | 'seller' | 'seller-and-store';
 
 /**
  * The `sellerChannels` option of `migrateChannelsFromV3()` from the flags, one Channel code per

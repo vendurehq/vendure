@@ -18,6 +18,7 @@ import {
     openUpgradeConnection,
     SchemaReader,
 } from './upgrade-database.js';
+import { targetConnectionOptions } from './upgrade-target.js';
 import { migrateUpgradeDefinitions } from './upgrade.commands.js';
 
 const projectCore = vi.hoisted(() => ({ version: '3.9.1' as string | undefined }));
@@ -527,5 +528,52 @@ describe('the phases that are not implemented yet', () => {
         expect(exitCode).toBe(1);
         expect(envelope.error?.code).toBe('migrate.upgrade-phase-not-implemented');
         expect(envelope.error?.message).toContain(`vendure migrate upgrade ${phase}`);
+    });
+});
+
+describe('targetConnectionOptions()', () => {
+    const configured = {
+        type: 'postgres',
+        host: 'localhost',
+        entityPrefix: 'shop_',
+        schema: 'v3',
+        migrations: ['migrations/*.ts'],
+        migrationsTableName: 'shop_migrations',
+        synchronize: false,
+    } as never;
+
+    it('reads the --db-url database with the prefix, migrations and schema of the config', () => {
+        expect(
+            targetConnectionOptions(configured, { type: 'postgres', url: 'postgres://reader@db/shop' }),
+        ).toEqual({
+            type: 'postgres',
+            url: 'postgres://reader@db/shop',
+            entityPrefix: 'shop_',
+            schema: 'v3',
+            migrations: ['migrations/*.ts'],
+            migrationsTableName: 'shop_migrations',
+        });
+    });
+
+    it('keeps the schema that the URL names', () => {
+        expect(
+            targetConnectionOptions(configured, {
+                type: 'postgres',
+                url: 'postgres://reader@db/shop?schema=live',
+                schema: 'live',
+            } as never),
+        ).toMatchObject({ schema: 'live' });
+    });
+
+    it('takes the config schema only for Postgres', () => {
+        expect(
+            targetConnectionOptions(configured, { type: 'mysql', url: 'mysql://reader@db/shop' }),
+        ).not.toHaveProperty('schema');
+    });
+
+    it('uses the config without --db-url, and the URL without a config', () => {
+        expect(targetConnectionOptions(configured, undefined)).toBe(configured);
+        const fromUrl = { type: 'better-sqlite3', database: 'shop.sqlite' } as const;
+        expect(targetConnectionOptions(undefined, fromUrl)).toBe(fromUrl);
     });
 });
