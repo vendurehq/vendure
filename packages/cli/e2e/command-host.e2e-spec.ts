@@ -426,6 +426,8 @@ describe('Command host E2E', () => {
                 'migrate_run',
                 'migrate_upgrade_status',
                 'migrate_upgrade_preview',
+                'migrate_upgrade_generate',
+                'migrate_upgrade_run',
                 'migrate_upgrade_verify',
                 'migrate_upgrade_finish',
                 'seed',
