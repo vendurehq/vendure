@@ -1,4 +1,5 @@
 import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
+import { type ServerConfig, ServerConfigContext } from '@/vdb/providers/server-config.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -453,6 +454,20 @@ describe('variant generation field names', () => {
             expect(toast.error).toHaveBeenLastCalledWith(title, { description: hint });
         },
     );
+
+    it('names the added variant in the first available language in All Stores', async () => {
+        useScope.mockReturnValue(allStores);
+        const shopWithoutEnglish = { availableLanguages: ['de', 'fr'] } as ServerConfig;
+        await render(
+            <ServerConfigContext.Provider value={shopWithoutEnglish}>
+                <AddProductVariantDialog productId={product.productId} />
+            </ServerConfigContext.Provider>,
+        );
+        await act(async () => screen.getByRole('button', { name: 'Add variant' }).click());
+        await flush();
+        const { input } = await fillAndCreate('add');
+        expect(input[0].translations).toEqual([{ languageCode: 'de', name: 'T-shirt' }]);
+    });
 
     it('rejects stock that is negative or not a whole number in the add dialog', async () => {
         useScope.mockReturnValue(vienna);

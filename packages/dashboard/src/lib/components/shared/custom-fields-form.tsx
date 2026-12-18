@@ -11,6 +11,7 @@ import { toRelationIdValue } from '@/vdb/framework/form-engine/relation-id-value
 import { useTranslatedFieldInPageBlock } from '@/vdb/framework/layout-engine/page-block-provider.js';
 import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
@@ -254,10 +255,9 @@ function CustomFieldItem({
     } = useUserSettings();
     // The page's content language, whose translation the locale fields edit
     const { contentLanguage } = useContentLanguages();
-    const { market, store } = useScope();
     const { watch } = useFormContext();
     const translations = watch('translations');
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode;
+    const defaultLanguageCode = useDefaultLanguageCode();
 
     const getTranslation = (
         input: string | Array<{ languageCode: string; value: string }> | null | undefined,

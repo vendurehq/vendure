@@ -1,3 +1,4 @@
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
@@ -6,16 +7,15 @@ import { useEffect } from 'react';
 /**
  * The content language codes of the scope it is called in: the languages of its Market, or the
  * languages of the GlobalSettings without one, as in a global scope or a Seller scope outside a
- * Store. `fallback` is the Market's default language, or the first language.
+ * Store. `fallback` is the scope's default language.
  */
 export function useScopeContentLanguageCodes() {
     const { scope, market } = useScope();
     const serverConfig = useServerConfig();
     const marketLanguages = scope?.kind === 'GLOBAL' ? undefined : market?.availableLanguageCodes;
-    const codes = marketLanguages ?? serverConfig?.availableLanguages;
     return {
-        codes,
-        fallback: marketLanguages ? market?.defaultLanguageCode : codes?.[0],
+        codes: marketLanguages ?? serverConfig?.availableLanguages,
+        fallback: useDefaultLanguageCode(),
     };
 }
 
