@@ -34,3 +34,31 @@ test.describe('Dashboard Insights', () => {
         await expect(page.getByRole('button', { name: 'Edit layout' })).toBeVisible();
     });
 });
+
+// #6215 - both widgets must request the browser timezone even with a UTC server.
+test.describe('Insights timezone', () => {
+    test.use({ timezoneId: 'America/Santiago' });
+    test('sends browser timezone for chart and summary metrics', async ({ page }) => {
+        const requests: { query: string; variables: Record<string, unknown> }[] = [];
+        page.on('request', request => {
+            if (request.method() !== 'POST') return;
+            try {
+                const body = request.postDataJSON();
+                if (body.query?.includes('dashboardMetricSummary')) requests.push(body);
+            } catch {
+                /* Other requests need not contain JSON. */
+            }
+        });
+        await page.goto('/');
+        await expect(page.getByTestId('page-heading')).toBeVisible();
+        await expect
+            .poll(() => requests.filter(request => request.query.includes('GetOrderChartData')).length)
+            .toBeGreaterThan(0);
+        await expect
+            .poll(() => requests.filter(request => request.query.includes('GetOrderSummaryMetrics')).length)
+            .toBeGreaterThan(0);
+        expect(requests.every(request => request.variables.timeZone === 'America/Santiago')).toBe(true);
+        await expect(page.getByText('Metrics', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Orders Summary', { exact: true }).first()).toBeVisible();
+    });
+});

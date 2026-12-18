@@ -1,5 +1,6 @@
 {
   "error": {
+    "invalid-metrics-timezone": "Invalid metrics timezone: { timeZone }",
     "active-user-does-not-have-sufficient-permissions": "Active user does not have sufficient permissions",
     "administrator-has-no-pending-invite": "This administrator has no pending invite",
     "administrator-invite-requires-email-address": "An administrator can only be invited with an email address",
