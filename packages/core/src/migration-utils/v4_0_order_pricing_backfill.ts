@@ -1082,10 +1082,18 @@ async function countRescaledLines(qr: QueryRunner, t: BackfillTables, since: Dat
  * a column v3.8 added and sets on each pricing run. Without the column, the shop never ran 3.8.
  * With the column but no value, it ran 3.8 and priced no order since, so every cancellation is
  * from before it.
+ *
+ * The cutoff is truncated to the second. On SQLite, v3 writes `history_entry.createdAt` to the
+ * second, while `pricingUpdatedAt` has milliseconds, so a cancellation in the same second as the
+ * first 3.8 pricing run would read as one from before 3.8. The truncation errs towards "after
+ * 3.8", and is wrong only for a cancellation made on v3.7 less than a second before the cutoff,
+ * that is, the shop was upgraded, restarted and priced an order within the same second as it.
+ * The other way, every such shop would have to decide `v38RescaleRan`, and lines cancelled on 3.8
+ * would be read as not rescaled.
  */
 async function v38Cutoff(qr: QueryRunner, t: BackfillTables, options: RunOptions): Promise<V38Cutoff> {
     if (options.v38UpgradedAt) {
-        return { ran: true, since: options.v38UpgradedAt };
+        return { ran: true, since: toWholeSecond(options.v38UpgradedAt) };
     }
     if (!(await t.hasColumn(t.order, 'pricingUpdatedAt'))) {
         return { ran: false };
@@ -1093,7 +1101,13 @@ async function v38Cutoff(qr: QueryRunner, t: BackfillTables, options: RunOptions
     const [row] = await qr.query(
         `SELECT MIN(${t.col(t.order, 'pricingUpdatedAt')}) AS ${t.esc('since')} FROM ${t.table(t.order)}`,
     );
-    return { ran: true, since: t.date(t.order, 'pricingUpdatedAt', row?.since) };
+    const since = t.date(t.order, 'pricingUpdatedAt', row?.since);
+    return { ran: true, since: since && toWholeSecond(since) };
+}
+
+/** The date without its milliseconds. Time zone offsets are whole minutes, so this is the same in any of them. */
+function toWholeSecond(date: Date): Date {
+    return new Date(Math.floor(date.getTime() / 1000) * 1000);
 }
 
 /**

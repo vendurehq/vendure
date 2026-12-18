@@ -1,6 +1,8 @@
 import { HistoryEntryType } from '@vendure/common/lib/generated-types';
 import type { QueryRunner } from 'typeorm';
 
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
+
 import { MigrationSql } from './migration-sql';
 
 // What a v3 database holds that the v4 order pricing migration depends on, read with SQL rather
@@ -175,7 +177,7 @@ export async function previewOrderPricingUpgrade(
  */
 async function countRescaledLines(sql: MigrationSql): Promise<number> {
     const { esc, tbl } = sql;
-    const since = `(SELECT MIN(${esc('pricingUpdatedAt')}) FROM ${tbl('order')})`;
+    const since = toWholeSecondSql(sql, `(SELECT MIN(${esc('pricingUpdatedAt')}) FROM ${tbl('order')})`);
     const [row] = await sql.rows<{ n: unknown }>(
         `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl('order_line')} ol
          WHERE ol.${esc('quantity')} > 0 AND ol.${esc('quantity')} < ol.${esc('orderPlacedQuantity')}
@@ -194,6 +196,23 @@ async function countRescaledLines(sql: MigrationSql): Promise<number> {
         { cancellation: HistoryEntryType.ORDER_CANCELLATION },
     );
     return Number(row?.n ?? 0);
+}
+
+/**
+ * The date of the expression truncated to the second, as the backfill truncates its 3.8 cutoff
+ * (`v38Cutoff()`): on SQLite, v3 writes `history_entry.createdAt` to the second, while
+ * `pricingUpdatedAt` has milliseconds.
+ */
+function toWholeSecondSql(sql: MigrationSql, expression: string): string {
+    const type = sql.queryRunner.connection.options.type;
+    if (isPostgresDatabase(type)) {
+        return `date_trunc('second', ${expression})`;
+    }
+    if (isMysqlDatabase(type)) {
+        return `CAST(DATE_FORMAT(${expression}, '%Y-%m-%d %H:%i:%s') AS DATETIME)`;
+    }
+    // SQLite stores dates as text, which compares in order
+    return `strftime('%Y-%m-%d %H:%M:%S', ${expression})`;
 }
 
 async function readUpgradePluginLayout(

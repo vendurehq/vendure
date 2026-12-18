@@ -132,6 +132,11 @@ export async function loadMirroredChannels(manager: EntityManager, ids?: ID[]): 
     }
     const { driver } = manager.connection;
     const esc = (name: string) => driver.escape(name);
+    const tablePath = qualifiedTableName(manager, 'channel');
+    // No v3 release has `taxCountryCode`: a pre-release v4 Channel added it. A v3 Channel's
+    // tax-inclusive prices include the rate of its default tax Zone, and v3 has no country rates,
+    // so its Market gets no tax country, which keeps that: with none, only the zone rate applies.
+    const hasTaxCountryCode = await hasColumn(manager, tablePath, 'taxCountryCode');
     const columns = [
         'id',
         'code',
@@ -141,13 +146,13 @@ export async function loadMirroredChannels(manager: EntityManager, ids?: ID[]): 
         'defaultCurrencyCode',
         'availableCurrencyCodes',
         'pricesIncludeTax',
-        'taxCountryCode',
+        ...(hasTaxCountryCode ? ['taxCountryCode'] : []),
         'trackInventory',
         'outOfStockThreshold',
         'defaultTaxZoneId',
         'defaultShippingZoneId',
     ];
-    const table = escTable(manager, qualifiedTableName(manager, 'channel'));
+    const table = escTable(manager, tablePath);
     const [query, parameters] = escapeQueryWithParameters(
         driver,
         `SELECT ${columns.map(c => `${esc(c)} AS ${esc(c)}`).join(', ')} FROM ${table}` +
@@ -171,6 +176,18 @@ export async function loadMirroredChannels(manager: EntityManager, ids?: ID[]): 
         defaultTaxZone: row.defaultTaxZoneId == null ? null : { id: row.defaultTaxZoneId },
         defaultShippingZone: row.defaultShippingZoneId == null ? null : { id: row.defaultShippingZoneId },
     }));
+}
+
+/** Whether the table has the column, read in the manager's transaction if it has one. */
+async function hasColumn(manager: EntityManager, tablePath: string, column: string): Promise<boolean> {
+    const queryRunner = manager.queryRunner ?? manager.connection.createQueryRunner();
+    try {
+        return await queryRunner.hasColumn(tablePath, column);
+    } finally {
+        if (!manager.queryRunner) {
+            await queryRunner.release();
+        }
+    }
 }
 
 /** The rows of a table, with only the columns it has, so that the schema may be behind the entities. */
