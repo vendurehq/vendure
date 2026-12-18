@@ -66,7 +66,8 @@ const RECORDS = [
     },
 ];
 
-// OSS-2005 — All Stores has no currency, so the money arguments of a Store's record had none
+// Money arguments show the currency of the owner Store's default Market when the page works in
+// All Stores
 test.describe('The money arguments of a record which a Store owns', () => {
     const storeCode = `owner-currency-${Date.now()}`;
     const records: Array<{ type: string; id: string }> = [];

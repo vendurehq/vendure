@@ -19,7 +19,6 @@ import { OwnerStoreScope } from './owner-store-scope.js';
 const GLOBAL = { kind: 'GLOBAL' };
 const storeOwner = { kind: 'STORE', storeId: '3' };
 
-// OSS-2005
 describe('OwnerStoreScope', () => {
     beforeEach(() => {
         mocks.providerScope = 'not rendered';
@@ -40,6 +39,7 @@ describe('OwnerStoreScope', () => {
             storeOwner,
             undefined,
         ],
+        ['a record of a Store without an id', GLOBAL, { kind: 'STORE', storeId: null }, undefined],
         ['a record of a Seller', GLOBAL, { kind: 'SELLER', storeId: null }, undefined],
         ['a record of every Store', GLOBAL, { kind: 'GLOBAL', storeId: null }, undefined],
         ['a new record', GLOBAL, undefined, undefined],
