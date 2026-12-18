@@ -393,7 +393,7 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
 
         it(
             'upgrades the copy, and reports the order pricing backfill as estimated and as measured',
-            async () => {
+            () => {
                 const rehearsed = project.rehearse(urlOf(project.copy.dbConnectionOptions));
 
                 expect(
@@ -408,6 +408,9 @@ describe(`vendure migrate upgrade rehearse, on a Vendure ${MINOR} database (${DB
                 ).toEqual(expectedParts);
                 // The orders of the fixture, which the backfill converts
                 const orders = project.copy.manifest.tables.order;
+                // Enough orders for 1,000 orders to be a small extrapolation, and for the rounding of
+                // the times to stay under the tolerance below
+                expect(orders).toBeGreaterThanOrEqual(10);
                 expect(output.orderPricing).toMatchObject({
                     orders,
                     estimate: {

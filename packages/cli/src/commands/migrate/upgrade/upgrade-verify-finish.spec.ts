@@ -94,7 +94,6 @@ beforeEach(() => {
     // The functions of generate and run, which a v4 core has too
     project.core.generateMigration = vi.fn();
     project.core.generateV4UpgradeSchemaMigration = vi.fn();
-    project.core.previewOrderPricingBackfillOfDatabase = vi.fn();
     project.core.generateV4UpgradeFinishMigration = vi.fn(
         (_config: unknown, options: { name: string; outputDir: string }) => {
             const written = path.join(options.outputDir, `1700000000000-${options.name}.ts`);

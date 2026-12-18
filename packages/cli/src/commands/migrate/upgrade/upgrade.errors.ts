@@ -1,5 +1,10 @@
 import { defineError } from '@vendure/common/lib/command';
 
+/** The message of a thrown value, for the details of a coded error. */
+export function errorMessage(e: unknown): string {
+    return e instanceof Error ? e.message : String(e);
+}
+
 /** `--db-url` is not a URL of a database the upgrade supports. */
 export const dbUrlInvalid = defineError<{ message: string }>({
     code: 'migrate.upgrade-db-url-invalid',

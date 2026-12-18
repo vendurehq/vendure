@@ -359,7 +359,7 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 | ----- | ---- | ----------- |
 | `database` | object | The copy that was rehearsed on, without credentials. |
 | `nothingToDo` | boolean | True when the copy had been upgraded already, so only the checks of verify ran on it. |
-| `rolling` | boolean | Whether the rehearsal kept the v3 tables, and ran finish to remove them as a last step. |
+| `rolling` | boolean | Whether the upgrade kept the v3 tables for a rolling deployment, so that the rehearsal ran finish to remove them as a last step. |
 | `generated` | array of string | The upgrade migrations this run wrote, before it ran them. |
 | `migrationsRan` | array of string | The migrations that ran on the copy, in order. |
 | `migrationSeconds` | array of object | How long each migration took, in the order they ran. |

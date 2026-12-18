@@ -62,6 +62,6 @@ export function timed(
     };
 }
 
-function round(value: number): number {
+export function round(value: number): number {
     return Math.round(value * 1000) / 1000;
 }

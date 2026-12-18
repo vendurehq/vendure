@@ -14,6 +14,7 @@ import type { Finding } from './preflight.js';
 import { upgradeRehearseDefinition } from './rehearse/upgrade-rehearse.command.js';
 import { REHEARSE_CODES } from './rehearse/upgrade-rehearse.findings.js';
 import type { UpgradeRehearseOutput } from './rehearse/upgrade-rehearse.schema.js';
+import { upgradeRunDefinition } from './run/upgrade-run.command.js';
 import { findUpgradeFiles } from './upgrade-files.js';
 import { VERIFY_CODES } from './verify/upgrade-verify.findings.js';
 
@@ -376,8 +377,8 @@ describe('vendure migrate upgrade rehearse', () => {
         expect(tables).not.toContain('store');
         expect(tables).not.toContain('migrations');
         // Every call of the core of the project got the copy
-        expect(databasesUsed.length).toBeGreaterThan(4);
-        expect(new Set(databasesUsed)).toEqual(new Set([copyFile]));
+        // The generator, the two runs of the migrations around the estimate, and the checks
+        expect(databasesUsed).toEqual([copyFile, copyFile, copyFile, copyFile, copyFile]);
         // The copy was upgraded
         expect(executedMigrations(copyFile)).toHaveLength(5);
     });
@@ -567,19 +568,55 @@ describe('vendure migrate upgrade rehearse', () => {
         expect(new Set(databasesUsed)).toEqual(new Set([copyFile]));
     });
 
-    it('fails when the counts of the copy differ from the preview of the copy', async () => {
+    it('warns when the counts of the copy differ from the preview of the copy', async () => {
         project.previews.counts = { ...PREDICTED_COUNTS, 'channels.after.stores': 5 };
 
         const { envelope, exitCode } = await rehearse();
 
+        // A difference is a warning of verify, as it is there: the rehearsal still succeeds
+        expect(exitCode).toBe(0);
         const output = envelope.output as UpgradeRehearseOutput;
         expect(output.verify?.comparison).toMatchObject({
             file: 'the copy, before the upgrade',
             matches: false,
             differences: [{ count: 'channels.after.stores', saved: 5, current: 2 }],
         });
-        expect(output.findings.map(f => f.code)).toContain(VERIFY_CODES.countsDiffer);
-        expect(exitCode).toBe(output.findings.some(f => f.severity === 'blocker') ? 1 : 0);
+        expect(output.findings).toContainEqual(
+            expect.objectContaining({ code: VERIFY_CODES.countsDiffer, severity: 'warning' }),
+        );
+    });
+
+    it('declares the consents of the steps it runs', () => {
+        expect(Object.keys(upgradeRehearseDefinition.consents ?? {}).sort()).toEqual(
+            ['regenerateSchema', 'rehearseCopy'].sort(),
+        );
+        // The schema migration of run, which asks for a consent when an earlier run stopped part way
+        expect(Object.keys(upgradeRunDefinition.consents ?? {})).toContain('regenerateSchema');
+    });
+
+    it('checks the copy after finish refused, and fails on what verify finds', async () => {
+        // finish refuses on a blocker of the checks it makes before it writes its migration
+        project.core.verifyV4UpgradeOfDatabase = vi.fn(() =>
+            Promise.resolve(
+                cleanVerification({
+                    dataMigrations: [
+                        { check: 'prices', severity: 'refusal', message: 'The prices have not been copied.' },
+                    ],
+                }),
+            ),
+        );
+
+        const { envelope, exitCode } = await rehearse({ rolling: true });
+
+        expect(exitCode).toBe(1);
+        const output = envelope.output as UpgradeRehearseOutput;
+        expect(output.rolling).toBe(true);
+        expect(output.finish).toEqual({ migrationFile: null, migrationsRan: [], notApplied: [] });
+        expect(output.verify).toMatchObject({ phase: 'finish-pending' });
+        expect(output.findings).toContainEqual(
+            expect.objectContaining({ code: VERIFY_CODES.dataMigrationRefusal, severity: 'blocker' }),
+        );
+        expect(project.core.generateV4UpgradeFinishMigration).not.toHaveBeenCalled();
     });
 
     it('fails when the checks of verify find a refusal', async () => {

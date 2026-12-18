@@ -17,6 +17,7 @@ import {
 import { detectUpgradeState } from '../phase.js';
 import { runPreflight } from '../preflight.js';
 import { openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
+import { errorMessage } from '../upgrade.errors.js';
 
 import { compareInvalid, outputUnwritable, previewFailed, previewNotV3 } from './upgrade-preview.errors.js';
 import {
@@ -167,10 +168,6 @@ function previewResult(output: UpgradePreviewOutput) {
     }
     const open = output.findings.filter(f => f.severity === 'decision');
     return open.length ? incomplete(open.map(decisionNeed), output) : output;
-}
-
-function errorMessage(e: unknown): string {
-    return e instanceof Error ? e.message : String(e);
 }
 
 /**

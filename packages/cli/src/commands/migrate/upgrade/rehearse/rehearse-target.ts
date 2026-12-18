@@ -3,6 +3,7 @@ import { CommandContext, ErrorResult, fail, isErrorResult } from '@vendure/commo
 import { configOfTarget } from '../upgrade-core.js';
 import { databaseIdentity } from '../upgrade-database.js';
 import { openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
+import { databaseUnreadable, dbUrlInvalid } from '../upgrade.errors.js';
 
 import { isSameDatabase } from './same-database.js';
 import { rehearseSameDatabase } from './upgrade-rehearse.errors.js';
@@ -26,8 +27,11 @@ export async function openRehearsalTarget(
         configWithDbUrl: true,
         // Before any connection opens: the database of the config is never connected to
         beforeConnect: ({ configured, options, project: loaded }) => {
-            if (!configured || !loaded || !input.dbUrl) {
-                throw new Error('A rehearsal needs the config of the project and --db-url');
+            if (!input.dbUrl) {
+                return fail(dbUrlInvalid, { message: 'a rehearsal needs the copy to run on' });
+            }
+            if (!configured || !loaded) {
+                return fail(databaseUnreadable, { message: 'the config of the project has no database' });
             }
             const used = configOfTarget({ config: loaded, connectionOptions: options }).dbConnectionOptions;
             return used === configured || isSameDatabase(configured, used, ctx.cwd)
@@ -41,7 +45,7 @@ export async function openRehearsalTarget(
     const { project } = target;
     if (!project) {
         await target.connection.close();
-        throw new Error('A rehearsal needs the config of the project');
+        return fail(databaseUnreadable, { message: 'the config of the project was not loaded' });
     }
     return { ...target, project };
 }

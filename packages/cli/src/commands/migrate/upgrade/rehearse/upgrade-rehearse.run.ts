@@ -19,13 +19,19 @@ import { previewFailed } from '../preview/upgrade-preview.errors.js';
 import { readPreviews } from '../preview/upgrade-preview.run.js';
 import type { UpgradePreviewOutput } from '../preview/upgrade-preview.schema.js';
 import { runUpgrade, RunUpgradeHooks, RunUpgradeOutput } from '../run/upgrade-run.run.js';
-import { configOfTarget, loadV4ProjectCore, V4ProjectCore } from '../upgrade-core.js';
+import { configOfTarget, loadV4RehearseCore, V4ProjectCore } from '../upgrade-core.js';
 import { openUpgradeTarget } from '../upgrade-target.js';
-import { databaseUnreadable } from '../upgrade.errors.js';
+import { databaseUnreadable, errorMessage } from '../upgrade.errors.js';
 import { hasBlocker, readUpgradedDatabase, verifyUpgradedDatabase } from '../verify/verify-upgrade.js';
 
 import { openRehearsalTarget, RehearsalTarget } from './rehearse-target.js';
-import { alreadyUpgraded, backfillOptions, estimateUnavailable, timed } from './upgrade-rehearse.findings.js';
+import {
+    alreadyUpgraded,
+    backfillOptions,
+    estimateUnavailable,
+    round,
+    timed,
+} from './upgrade-rehearse.findings.js';
 import type { UpgradeRehearseInput, UpgradeRehearseOutput } from './upgrade-rehearse.schema.js';
 
 /** The class name of the order pricing backfill migration, which the estimate is taken before. */
@@ -40,6 +46,8 @@ interface Rehearsal {
     log: UpgradeRehearseOutput['log'];
     findings: Finding[];
     estimate?: OrderPricingBackfillPreview;
+    /** Whether the upgrade kept the v3 tables, so that finish had to remove them. */
+    rolling: boolean;
     finish: UpgradeRehearseOutput['finish'];
     nothingToDo: boolean;
 }
@@ -59,7 +67,7 @@ export async function run(input: UpgradeRehearseInput, ctx: CommandContext) {
     if (isErrorResult(target)) {
         return target;
     }
-    const core = loadV4ProjectCore('rehearse', target, ctx.cwd);
+    const core = loadV4RehearseCore('rehearse', target, ctx.cwd);
     if (isErrorResult(core)) {
         await target.connection.close();
         return core;
@@ -76,6 +84,7 @@ export async function run(input: UpgradeRehearseInput, ctx: CommandContext) {
         migrationSeconds: [],
         log: [],
         findings: [],
+        rolling: false,
         finish: null,
         nothingToDo: false,
     };
@@ -121,7 +130,8 @@ export async function run(input: UpgradeRehearseInput, ctx: CommandContext) {
         ran = second.output;
     }
 
-    if (ran.phase === 'finish-pending') {
+    rehearsal.rolling = ran.phase === 'finish-pending';
+    if (rehearsal.rolling) {
         ctx.progress('Removing the v3 tables of the copy');
         const finished = await runFinish(
             {
@@ -261,7 +271,7 @@ function outputOf(
     return {
         database: rehearsal.database,
         nothingToDo: rehearsal.nothingToDo,
-        rolling: rehearsal.finish !== null,
+        rolling: rehearsal.rolling,
         generated: [...rehearsal.generated, ...(partial?.generated ?? [])],
         migrationsRan: [...rehearsal.migrationsRan, ...(partial?.migrationsRan ?? [])],
         migrationSeconds: rehearsal.migrationSeconds,
@@ -284,12 +294,4 @@ function outputOf(
         verify,
         findings,
     };
-}
-
-function round(value: number): number {
-    return Math.round(value * 1000) / 1000;
-}
-
-function errorMessage(e: unknown): string {
-    return e instanceof Error ? e.message : String(e);
 }

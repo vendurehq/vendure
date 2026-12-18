@@ -45,7 +45,9 @@ export const output = z.object({
         .describe('True when the copy had been upgraded already, so only the checks of verify ran on it'),
     rolling: z
         .boolean()
-        .describe('Whether the rehearsal kept the v3 tables, and ran finish to remove them as a last step'),
+        .describe(
+            'Whether the upgrade kept the v3 tables for a rolling deployment, so that the rehearsal ran finish to remove them as a last step',
+        ),
     generated: z.array(z.string()).describe('The upgrade migrations this run wrote, before it ran them'),
     migrationsRan: z.array(z.string()).describe('The migrations that ran on the copy, in order'),
     migrationSeconds: z
