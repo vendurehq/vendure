@@ -9,6 +9,9 @@ import { CachedSession } from '../../config/session-cache/session-cache-strategy
 import { Order } from '../../entity/order/order.entity';
 import { AnonymousSession } from '../../entity/session/anonymous-session.entity';
 import { User } from '../../entity/user/user.entity';
+import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
+import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
+import { RoleEvent } from '../../event-bus/events/role-event';
 
 import { SessionService } from './session.service';
 
@@ -257,6 +260,56 @@ describe('SessionService active order caching', () => {
         await expect(service.afterTransactionCommit(event)).resolves.toBeUndefined();
         expect(error).toHaveBeenCalledWith(expect.stringContaining('Delete failed'));
     });
+});
+
+// An app that closes right after its work, such as the one `vendure superadmin restore` bootstraps,
+// must not close the database while an eviction started by an event still queries it.
+describe('SessionService shutdown', () => {
+    const cases: Array<{ name: string; eventType: unknown; event: unknown }> = [
+        { name: 'RoleAssignmentEvent', eventType: RoleAssignmentEvent, event: { user: { id: 1 } } },
+        { name: 'RoleEvent', eventType: RoleEvent, event: { type: 'updated' } },
+        { name: 'CustomerStoreEvent', eventType: CustomerStoreEvent, event: { customerId: 1 } },
+    ];
+
+    it.each(cases)(
+        'waits for an eviction started by a $name delivered after shutdown began',
+        async ({ eventType, event }) => {
+            const events = new Subject<unknown>();
+            const pendingWork = deferred();
+            // Each eviction resolves to what its caller iterates or checks: sessions, a Customer, or nothing.
+            const evictionWork = vi.fn(() =>
+                pendingWork.promise.then(() => (eventType === RoleAssignmentEvent ? [] : null)),
+            );
+            const service = new SessionService(
+                {
+                    rawConnection: {
+                        subscribers: [],
+                        getRepository: () => ({ findOne: evictionWork, find: evictionWork }),
+                    },
+                } as any,
+                {
+                    authOptions: { sessionCacheStrategy: { clear: evictionWork }, sessionDuration: '1h' },
+                } as any,
+                {} as any,
+                {} as any,
+                {} as any,
+                {} as any,
+                { ofType: (type: unknown) => (type === eventType ? events : new Subject()) } as any,
+            );
+            // The EventBus delivers the event of a committed transaction one macrotask after the commit.
+            setTimeout(() => events.next(event), 0);
+
+            let shutDown = false;
+            const shutdown = service.beforeApplicationShutdown().then(() => (shutDown = true));
+            await new Promise(resolve => setTimeout(resolve, 10));
+
+            expect(evictionWork).toHaveBeenCalled();
+            expect(shutDown).toBe(false);
+            pendingWork.resolve();
+            await shutdown;
+            expect(shutDown).toBe(true);
+        },
+    );
 });
 
 describe('SessionService.createNewAuthenticatedSession()', () => {

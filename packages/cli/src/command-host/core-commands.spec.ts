@@ -51,6 +51,7 @@ describe('core command definitions', () => {
             'seed',
             'store check',
             'store merge',
+            'superadmin restore',
         ]);
     });
 
