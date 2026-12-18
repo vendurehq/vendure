@@ -31,6 +31,13 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import {
@@ -45,7 +52,7 @@ import { CollectionFiltersSelector } from './components/collection-filters-selec
 const pageId = 'collection-detail';
 
 export const Route = createFileRoute('/_authenticated/_collections/collections_/$id')({
-    component: CollectionDetailPage,
+    component: CollectionDetailRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -63,10 +70,12 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
             ],
         },
     },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: collectionDetailDocument,
-        breadcrumb: (isNew, entity) => {
+        localScope: getLocationStoreScope,
+        breadcrumb: (isNew, entity, location) => {
             const breadcrumb: PageBreadcrumb[] = [
                 { path: '/collections', label: <Trans>Collections</Trans> },
             ];
@@ -79,6 +88,7 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
                     ...ancestors.map(ancestor => ({
                         path: `/collections/${ancestor.id}`,
                         label: ancestor.name,
+                        search: getLocationStoreSearch(location),
                     })),
                     entity.name,
                 );
@@ -89,9 +99,19 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** The collection page reads and saves the collection in the Store of its `store` search param. */
+function CollectionDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <CollectionDetailPage />
+        </StoreSearchScope>
+    );
+}
+
 function CollectionDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
+    const storeSearch = useLocalStoreSearch();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const queryClient = useQueryClient();
@@ -152,10 +172,7 @@ function CollectionDetailPage() {
                 startPolling();
             }
             if (creatingNewEntity) {
-                await navigate({
-                    to: `../$id`,
-                    params: { id: data.id },
-                });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: storeSearch ?? {} });
             }
         },
         onError: err => {
@@ -181,6 +198,9 @@ function CollectionDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New collection</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem
                     itemId="save-button"
                     requiresPermission={['UpdateCollection', 'UpdateCatalog']}

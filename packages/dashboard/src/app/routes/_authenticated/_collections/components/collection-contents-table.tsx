@@ -8,6 +8,8 @@ import { Link } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
+
 export const collectionContentsDocument = graphql(`
     query CollectionContentsList($collectionId: ID!, $options: ProductVariantListOptions) {
         collection(id: $collectionId) {
@@ -33,6 +35,7 @@ export interface CollectionContentsTableProps {
 
 export function CollectionContentsTable({ collectionId, title }: Readonly<CollectionContentsTableProps>) {
     const { t } = useLingui();
+    const storeSearch = useLocalStoreSearch();
     const [sorting, setSorting] = useState<SortingState>([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -72,7 +75,12 @@ export function CollectionContentsTable({ collectionId, title }: Readonly<Collec
                     cell: ({ row }) => {
                         return (
                             <Button
-                                render={<Link to={`../../product-variants/${row.original.id}`} />}
+                                render={
+                                    <Link
+                                        to={`../../product-variants/${row.original.id}`}
+                                        search={storeSearch ?? {}}
+                                    />
+                                }
                                 variant="ghost"
                             >
                                 {row.original.name}{' '}
