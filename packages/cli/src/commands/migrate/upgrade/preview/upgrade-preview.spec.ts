@@ -1,4 +1,4 @@
-import { runUpgradePreviews } from '@vendure/core';
+import { customerPoolPreset, runUpgradePreviews } from '@vendure/core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,7 +23,7 @@ const project = vi.hoisted(() => {
 });
 const bundle = vi.hoisted(() => ({
     runUpgradePreviews: vi.fn(),
-    customerPoolPreset: undefined as undefined | ((preset: string) => unknown),
+    customerPoolPreset: vi.fn(),
 }));
 
 vi.mock('../../migration-project.js', () => ({
@@ -93,7 +93,7 @@ describe('vendure migrate upgrade preview', () => {
         file = path.join(project.dir, 'shop.sqlite');
         project.config = { dbConnectionOptions: { type: 'better-sqlite3', database: file } };
         bundle.runUpgradePreviews.mockReset().mockImplementation(runUpgradePreviews);
-        bundle.customerPoolPreset = undefined;
+        bundle.customerPoolPreset.mockReset().mockImplementation(customerPoolPreset);
     });
 
     afterEach(() => {
@@ -186,10 +186,8 @@ describe('vendure migrate upgrade preview', () => {
         });
     });
 
-    it('applies the customerPools preset of the decisions file when the previews have it', async () => {
+    it("applies the customerPools preset of the decisions file with core's customerPoolPreset", async () => {
         await createV3Database(file);
-        const poolForChannel = (channel: { code: string }) => channel.code;
-        bundle.customerPoolPreset = vi.fn(() => poolForChannel);
         writeJson('vendure-v4-upgrade.json', {
             customerPools: 'per-channel',
             defaultChannelAssignments: 'global',
@@ -198,23 +196,9 @@ describe('vendure migrate upgrade preview', () => {
         const { envelope } = await preview({ only: ['channels'] });
 
         expect(bundle.customerPoolPreset).toHaveBeenCalledWith('per-channel');
-        expect(bundle.runUpgradePreviews.mock.calls[0][1].poolForChannel).toBe(poolForChannel);
+        expect(bundle.runUpgradePreviews.mock.calls[0][1].poolForChannel).toEqual(expect.any(Function));
         expect((envelope.output as UpgradePreviewOutput).previews.channels?.pools).toEqual(
             expect.arrayContaining(['__default_channel__', 'uk']),
-        );
-    });
-
-    it('warns that the pools are not previewed when the previews have no customerPools preset', async () => {
-        await createV3Database(file);
-        writeJson('vendure-v4-upgrade.json', {
-            customerPools: 'per-channel',
-            defaultChannelAssignments: 'global',
-        });
-
-        const { envelope } = await preview({ only: ['channels'] });
-
-        expect((envelope.output as UpgradePreviewOutput).findings.map(f => f.code)).toContain(
-            PREVIEW_CODES.customerPoolsNotPreviewed,
         );
     });
 

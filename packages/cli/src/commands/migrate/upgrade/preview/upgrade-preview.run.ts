@@ -125,10 +125,7 @@ async function readPreviews(
         database: target.database,
         sections,
         previews,
-        findings: [
-            ...preflight.findings,
-            ...previewFindings(previews, answered, module.customerPoolPreset !== undefined),
-        ],
+        findings: [...preflight.findings, ...previewFindings(previews, answered)],
         counts: previewCounts(previews),
         decisions: {
             file: target.decisions.file,
@@ -145,10 +142,9 @@ function previewOptions(
     module: UpgradePreviewModule,
 ): UpgradePreviewOptions {
     const { decisions } = answered;
-    const poolForChannel =
-        decisions.customerPools && module.customerPoolPreset
-            ? module.customerPoolPreset(decisions.customerPools)
-            : undefined;
+    const poolForChannel = decisions.customerPools
+        ? module.customerPoolPreset(decisions.customerPools)
+        : undefined;
     return {
         only: sections.map(section => PREVIEW_SECTIONS[section]),
         ...(answered.defaultChannelAssignments

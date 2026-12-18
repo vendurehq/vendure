@@ -20,8 +20,6 @@ export const PREVIEW_CODES = {
     customerPools: 'decision-customer-pools',
     /** Order lines were rescaled in 3.8, and `v38RescaleRan` is not decided. */
     v38RescaleRan: 'decision-v38-rescale-ran',
-    /** This version of the CLI cannot apply the `customerPools` of the decisions file to the preview. */
-    customerPoolsNotPreviewed: 'customer-pools-not-previewed',
     /** Customers lose access to Channels. */
     customersLosingAccess: 'customers-losing-access',
     /** The Customer role carried permissions besides `Authenticated`, which Customers lose. */
@@ -65,18 +63,13 @@ function plural(n: number, one: string, many = `${one}s`): string {
 
 /**
  * The findings of the previews that ran: the decisions they need that are not answered, and what
- * to check. `canPreviewCustomerPools` is whether the preview applied the `customerPools` decision.
+ * to check.
  */
-export function previewFindings(
-    previews: Previews,
-    answered: PreviewDecisions,
-    canPreviewCustomerPools: boolean,
-): Finding[] {
+export function previewFindings(previews: Previews, answered: PreviewDecisions): Finding[] {
     const checks = [
         defaultChannelAssignmentsFinding(previews, answered),
         sellerChannelsFinding(previews, answered),
         customerPoolsFinding(previews, answered),
-        customerPoolsNotPreviewedFinding(previews, answered, canPreviewCustomerPools),
         customersLosingAccessFinding(previews),
         customerRolePermissionsFinding(previews),
         globalOnlyPermissionsFinding(previews),
@@ -141,25 +134,6 @@ function customerPoolsFinding(previews: Previews, answered: PreviewDecisions) {
         PREVIEW_CODES.customerPools,
         DOCS_DATABASE_MIGRATION,
     );
-}
-
-function customerPoolsNotPreviewedFinding(
-    previews: Previews,
-    answered: PreviewDecisions,
-    canPreviewCustomerPools: boolean,
-): Finding | undefined {
-    const preset = answered.decisions.customerPools;
-    if (!previews.channels || !preset || preset === 'shared' || canPreviewCustomerPools) {
-        return undefined;
-    }
-    return {
-        code: PREVIEW_CODES.customerPoolsNotPreviewed,
-        severity: 'warning',
-        message:
-            `The decisions file sets customerPools to "${preset}", but this version of the CLI previews ` +
-            'the shared pool only. The CustomerPools, and the role assignments of their Customers, differ ' +
-            'from the preview.',
-    };
 }
 
 function customersLosingAccessFinding(previews: Previews): Finding | undefined {
