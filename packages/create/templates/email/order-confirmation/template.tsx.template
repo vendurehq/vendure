@@ -1,0 +1,66 @@
+// Ejected from @vendure/email. Edit freely: this file is now owned by the project.
+import {
+    AddressBlock,
+    defineEmailTemplate,
+    EmailBranding,
+    EmailHeading,
+    EmailLayout,
+    EmailOrder,
+    EmailSection,
+    EmailShippingLine,
+    EmailText,
+    EmailTitle,
+    OrderHighlights,
+    orderHighlightsContent,
+    OrderSummary,
+    orderSummaryContent,
+    orderVariables,
+    useEmailContent,
+} from '@vendure/email';
+
+export interface OrderConfirmationProps {
+    order: EmailOrder;
+    shippingLines: EmailShippingLine[];
+    branding?: EmailBranding;
+}
+
+export const OrderConfirmationTemplate = defineEmailTemplate<OrderConfirmationProps>({
+    content: {
+        subject: { label: 'Subject', default: 'Order confirmation for #{{ orderCode }}' },
+        preview: { label: 'Inbox preview text', default: 'Thanks for your order {{ orderCode }}' },
+        title: { label: 'Title', default: 'Thanks for your order' },
+        intro: {
+            label: 'Introduction',
+            default:
+                'We have received your order and are getting it ready. We will email you again when it ships.',
+            multiline: true,
+        },
+        summaryHeading: { label: 'Order summary heading', default: 'Order summary' },
+        addressHeading: { label: 'Address heading', default: 'Shipping to' },
+        ...orderHighlightsContent,
+        ...orderSummaryContent,
+    },
+    variables: orderVariables(),
+    body: ({ order, shippingLines, branding }) => {
+        const content = useEmailContent();
+        return (
+            <EmailLayout title={content.title} preview={content.preview} branding={branding}>
+                <EmailSection>
+                    <EmailTitle>{content.title}</EmailTitle>
+                    <EmailText>{content.intro}</EmailText>
+                </EmailSection>
+                <OrderHighlights order={order} />
+                <EmailSection>
+                    <EmailHeading>{content.summaryHeading}</EmailHeading>
+                    <OrderSummary order={order} shippingLines={shippingLines} />
+                </EmailSection>
+                {order.shippingAddress ? (
+                    <EmailSection>
+                        <EmailHeading>{content.addressHeading}</EmailHeading>
+                        <AddressBlock address={order.shippingAddress} />
+                    </EmailSection>
+                ) : null}
+            </EmailLayout>
+        );
+    },
+});

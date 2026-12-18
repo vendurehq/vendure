@@ -1,7 +1,16 @@
 import { defineCloudConfig, defineVendureExtension } from '@vendure/cloud';
 import { DefaultSearchPlugin, dummyPaymentHandler } from '@vendure/core';
+import { EmailPlugin } from '@vendure/email';
 import { McpPlugin } from '@vendure/mcp-plugin';
 import { randomBytes } from 'node:crypto';
+import path from 'node:path';
+
+import { emails } from './email';
+
+const isProduction = process.env.NODE_ENV === 'production';
+// Where the storefront and the server are served, for the links in the emails. Set both in production.
+const storefrontUrl = process.env.STOREFRONT_URL ?? 'http://localhost:3001';
+const serverUrl = process.env.SERVER_URL ?? 'http://localhost:3000';
 
 // The store's own plugins and migrations. The first `vendure dev` writes the initial migration
 // into ./migrations and runs it. Commit it, together with every later migration.
@@ -10,7 +19,35 @@ import { randomBytes } from 'node:crypto';
 // the JavaScript ones a build emits.
 const store = defineVendureExtension({
     id: 'store',
-    plugins: [DefaultSearchPlugin.init({ bufferUpdates: false, indexStockStatus: true })],
+    plugins: [
+        DefaultSearchPlugin.init({ bufferUpdates: false, indexStockStatus: true }),
+        // Sends the emails in ./email, such as the order confirmation. In development, nothing is
+        // sent: the emails are saved, and System > Emails in the Dashboard previews them and lists
+        // the ones the server has "sent". `vendure email` uses the same dev endpoints.
+        // In production, set a `transport` for a real email service, such as SMTP, instead. Until
+        // then no email is sent. See https://docs.vendure.io/guides/core-concepts/email/
+        EmailPlugin.init({
+            emails,
+            defaultFrom: '"My Shop" <noreply@example.com>',
+            globalTemplateVars: {
+                // The pages of the storefront that the account emails link to.
+                verifyEmailAddressUrl: `${storefrontUrl}/verify`,
+                passwordResetUrl: `${storefrontUrl}/password-reset`,
+                changeEmailAddressUrl: `${storefrontUrl}/verify-email-address-change`,
+                adminPasswordResetUrl: `${serverUrl}/dashboard/reset-password`,
+                adminInviteUrl: `${serverUrl}/dashboard/accept-invite`,
+                // The shop name, logo, colours and footer of every email.
+                branding: { name: 'My Shop', footerText: 'My Shop' },
+            },
+            ...(isProduction
+                ? { transport: { type: 'none' as const } }
+                : {
+                      devMode: true as const,
+                      route: 'mailbox',
+                      outputPath: path.join(__dirname, '../.vendure/email'),
+                  }),
+        }),
+    ],
     migrations: ['./migrations/*'],
 });
 

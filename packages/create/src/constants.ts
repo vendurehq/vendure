@@ -46,6 +46,15 @@ export const NESTJS_GRAPHQL_VERSION = '~14.0.0';
  */
 export const NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE = '^5.5.0 || ^6.0.0';
 /**
+ * The project's own email templates are `.tsx` files, which import the React JSX runtime. pnpm's
+ * strict `node_modules` does not expose the `react` and `@types/react` that `@vendure/email`
+ * depends on, so every project declares them. The ranges must stay equal to the ones
+ * `@vendure/email` declares, so that the package manager keeps a single copy, which a test in
+ * project-files.spec.ts enforces.
+ */
+export const REACT_VERSION = '^19.2.4';
+export const TYPES_REACT_VERSION = '^19.2.0';
+/**
  * The Dashboard build that `vendure dev` runs needs `vite` as a direct dependency, because strict
  * (non-hoisting) package managers like pnpm don't expose transitive deps. The range tracks
  * @vendure/dashboard's declaration, so the project stays on the same Vite major as the Dashboard.

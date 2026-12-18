@@ -8,7 +8,9 @@ import {
     CLOUD_PACKAGE_RANGE,
     NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE,
     NESTJS_GRAPHQL_VERSION,
+    REACT_VERSION,
     TYPEORM_VERSION,
+    TYPES_REACT_VERSION,
     TYPESCRIPT_VERSION,
 } from './constants.js';
 import { getPackageManagerInfo } from './package-manager.js';
@@ -50,9 +52,11 @@ describe('getServerPackageJson()', () => {
     it('writes a Cloud Config app: dev, build and typecheck, and @vendure/cloud as a CLI plugin', () => {
         const pkg = getServerPackageJson(serverInput) as any;
         expect(pkg.scripts).toEqual({ dev: 'vendure dev', build: 'tsc', typecheck: 'tsc --noEmit' });
-        expect(pkg.vendure).toEqual({ cli: { plugins: ['@vendure/cloud'] } });
+        // `@vendure/email` adds the `vendure email` commands.
+        expect(pkg.vendure).toEqual({ cli: { plugins: ['@vendure/cloud', '@vendure/email'] } });
         expect(pkg.dependencies).toMatchObject({
             '@vendure/cloud': CLOUD_PACKAGE_RANGE,
+            '@vendure/email': '4.0.0',
             '@vendure/mcp-plugin': '4.0.0',
         });
         expect(pkg.devDependencies).toMatchObject({ '@vendure/cli': '4.0.0', '@vendure/dashboard': '4.0.0' });
@@ -110,6 +114,21 @@ describe('getServerPackageJson()', () => {
             (getServerPackageJson({ ...serverInput, packageManager: 'pnpm' }) as any).dependencies.typeorm,
         ).toBe(TYPEORM_VERSION);
         expect((getServerPackageJson(serverInput) as any).dependencies.typeorm).toBeUndefined();
+    });
+
+    // The project's email templates are .tsx files, so they import the React JSX runtime. The ranges
+    // must match @vendure/email's, so that the package manager keeps a single copy of React.
+    it('declares react and @types/react with the ranges @vendure/email uses', () => {
+        const emailPackageJson = JSON.parse(
+            fs.readFileSync(path.join(import.meta.dirname, '../../email/package.json'), 'utf-8'),
+        );
+        expect(REACT_VERSION).toBe(emailPackageJson.dependencies.react);
+        expect(TYPES_REACT_VERSION).toBe(emailPackageJson.dependencies['@types/react']);
+        for (const packageManager of ['npm', 'pnpm', 'yarn', 'bun'] as const) {
+            const pkg = getServerPackageJson({ ...serverInput, packageManager }) as any;
+            expect(pkg.dependencies.react).toBe(REACT_VERSION);
+            expect(pkg.dependencies['@types/react']).toBe(TYPES_REACT_VERSION);
+        }
     });
 
     it('adds the scenario package and the feature set dependencies', () => {
@@ -202,8 +221,16 @@ describe('the Cloud Config template', () => {
         expect(source).toMatch(/issuer: process\.env\.MCP_ISSUER/);
     });
 
+    it('sends the project emails in dev mode, and nothing in production until a transport is set', () => {
+        expect(source).toContain("import { emails } from './email';");
+        expect(source).toContain("import { EmailPlugin } from '@vendure/email';");
+        expect(source).toMatch(/EmailPlugin\.init\(\{\s*emails,/);
+        expect(source).toMatch(/devMode: true as const,\s*route: 'mailbox',\s*outputPath:/);
+        expect(source).toContain("transport: { type: 'none' as const }");
+    });
+
     it('sets nothing the Cloud runtime owns', () => {
-        expect(source).not.toMatch(/dbConnectionOptions|superadminCredentials|port:|logger:/);
+        expect(source).not.toMatch(/dbConnectionOptions|superadminCredentials|\bport:|logger:/);
     });
 });
 
