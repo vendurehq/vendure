@@ -331,6 +331,21 @@ test.describe('Product detail features', () => {
             await cleanupVariantEditorProduct(client, productId, optionGroupId);
         }
     });
+
+    // #5080 - a whitespace-only name must be rejected by the form instead of being saved
+    test('blocks creating a product with a blank name', async ({ page }) => {
+        await page.goto('/products/new');
+        const field = page
+            .getByRole('main')
+            .locator('[data-slot="field"]')
+            .filter({
+                has: page.locator('[data-slot="field-label"]').getByText('Product name', { exact: true }),
+            });
+        await field.getByRole('textbox').fill('   ');
+
+        await expect(field.getByText('This field cannot be blank')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
+    });
 });
 
 // Provisions a throwaway product with a single "Size" option group (Small/Large) via the

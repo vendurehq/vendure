@@ -64,9 +64,9 @@ export interface CustomerSelectorProps {
 
 const createCustomerFormSchema = z.object({
     title: z.string().optional(),
-    firstName: z.string().min(1, { message: 'First name is required' }),
+    firstName: z.string().regex(/\S/, { message: 'First name is required' }),
     lastName: z.string().min(1, { message: 'Last name is required' }),
-    emailAddress: z.string().min(1, { message: 'Email address is required' }).email(),
+    emailAddress: z.string().regex(/\S/, { message: 'Email address is required' }).email(),
     phoneNumber: z.string().optional(),
     customFields: z.any().optional(),
 });
@@ -233,7 +233,15 @@ function CreateCustomerForm({
                         control={form.control}
                         name="phoneNumber"
                         label={<Trans>Phone number</Trans>}
-                        render={({ field }) => <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} value={field.value || ''} />}
+                        render={({ field }) => (
+                            <Input
+                                type="tel"
+                                dir="ltr"
+                                className="text-left rtl:text-right"
+                                {...field}
+                                value={field.value || ''}
+                            />
+                        )}
                     />
                 </div>
                 <CustomFieldsForm entityType="Customer" control={form.control} />

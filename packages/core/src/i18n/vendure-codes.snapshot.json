@@ -98,6 +98,7 @@
         "core.entity-with-id-not-found",
         "core.facet-in-use-error",
         "core.facetfilterinput-invalid-input",
+        "core.field-cannot-be-blank",
         "core.field-invalid-datetime-range-max",
         "core.field-invalid-datetime-range-min",
         "core.field-invalid-no-permission",

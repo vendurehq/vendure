@@ -279,7 +279,7 @@ type Mutation {
 input AuthenticationInput
 
 input RegisterCustomerInput {
-    emailAddress: String!
+    emailAddress: String! @nonBlank
     title: String
     firstName: String
     lastName: String

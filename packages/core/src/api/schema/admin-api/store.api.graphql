@@ -73,9 +73,9 @@ type ActiveScope {
 
 input CreateStoreInput {
     "Also the code of the Store's default Market and SalesChannel"
-    code: String!
+    code: String! @nonBlank
     "The token of the Store's default SalesChannel"
-    token: String!
+    token: String! @nonBlank
     defaultLanguageCode: LanguageCode!
     "The currency of the Store's default Market"
     currencyCode: CurrencyCode!
@@ -99,9 +99,9 @@ input CreateStoreInput {
 input UpdateStoreInput {
     id: ID!
     "The Store's own code. The codes of its Markets and SalesChannels are not changed."
-    code: String
+    code: String @nonBlank
     "The token of the Store's default SalesChannel"
-    token: String
+    token: String @nonBlank
     "Also the default language of the Store's default Market"
     defaultLanguageCode: LanguageCode
     "Only available in a global context"

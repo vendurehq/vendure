@@ -38,7 +38,7 @@ type Mutation {
 }
 
 input CreateZoneInput {
-    name: String!
+    name: String! @nonBlank
     memberIds: [ID!]
     "The owner of the Zone. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0"
     owner: OwnerInput
@@ -46,5 +46,5 @@ input CreateZoneInput {
 
 input UpdateZoneInput {
     id: ID!
-    name: String
+    name: String @nonBlank
 }

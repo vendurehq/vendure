@@ -196,7 +196,7 @@ describe('CustomerPool Admin API', () => {
             adminClient.query(updatePoolDocument, { input: { id: poolId, code: 'default' } }),
         ).rejects.toThrow('A CustomerPool with the code "default" already exists');
         await expect(adminClient.query(createPoolDocument, { input: { code: '  ' } })).rejects.toThrow(
-            'The code of a CustomerPool cannot be blank',
+            'The "code" field cannot be blank',
         );
     });
 

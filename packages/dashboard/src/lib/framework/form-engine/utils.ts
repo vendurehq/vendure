@@ -292,6 +292,31 @@ function isPersisted(entry: any): boolean {
 }
 
 /**
+ * Whether a translation row will be submitted, read from its values alone, for the form schema,
+ * which has no dirty state. It is the value-based counterpart of the rule in
+ * `stripUntouchedTranslations`: a row is saved, or the user entered a value in it, also in a
+ * custom field. The rows which the form seeds for other languages hold only empty values.
+ */
+export function isSubmittedTranslationRow(row: unknown): boolean {
+    return isPersisted(row) || hasEnteredValue(row, ['id', 'languageCode']);
+}
+
+function hasEnteredValue(value: unknown, ignoredKeys: string[] = []): boolean {
+    if (value == null || value === '' || value === false) {
+        return false;
+    }
+    if (Array.isArray(value)) {
+        return value.some(item => hasEnteredValue(item));
+    }
+    if (typeof value === 'object') {
+        return Object.entries(value).some(
+            ([key, item]) => !ignoredKeys.includes(key) && hasEnteredValue(item),
+        );
+    }
+    return true;
+}
+
+/**
  * @description
  * Merges `setValuesForCreate` values into the form's default values. Objects such as `customFields`
  * are merged key by key. Each translation row is merged onto the default row of the same language,

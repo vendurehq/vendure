@@ -14,7 +14,11 @@ import {
     StructCustomFieldConfig,
     StructField,
 } from '@/vdb/framework/form-engine/form-engine-types.js';
-import { isStringFieldWithOptions, isStructCustomFieldConfig } from '@/vdb/framework/form-engine/utils.js';
+import {
+    isStringFieldWithOptions,
+    isStructCustomFieldConfig,
+    isSubmittedTranslationRow,
+} from '@/vdb/framework/form-engine/utils.js';
 import { z, ZodRawShape, ZodType, ZodTypeAny } from '@/vdb/lib/zod.js';
 
 /**
@@ -27,6 +31,7 @@ const VALIDATION_MESSAGES = {
     max: (max: number) => `Value must be at most ${max}`,
     dateAfter: (date: string) => `Date must be after ${date}`,
     dateBefore: (date: string) => `Date must be before ${date}`,
+    nonBlank: 'This field cannot be blank',
 } as const;
 
 function mapGraphQLCustomFieldToConfig(field: StructField) {
@@ -323,11 +328,35 @@ function processCustomFieldsSchema(
     return customFieldsSchema;
 }
 
+/**
+ * Creates the Zod schema of a form from the fields of its GraphQL input type.
+ *
+ * A top-level `String` field with the `@nonBlank` directive must contain a non-whitespace
+ * character when it holds a string. In a list of translations, only the rows which will be
+ * submitted are checked. Other nested inputs are not checked, because a form often holds a
+ * seeded row for them which it never renders or submits.
+ */
 export function createFormSchemaFromFields(
     fields: FieldInfo[],
     customFieldConfigs?: CustomFieldConfig[],
     isTranslationContext = false,
     isCreateForm = false,
+) {
+    return buildFormSchema(
+        fields,
+        customFieldConfigs,
+        isTranslationContext,
+        isCreateForm,
+        !isTranslationContext,
+    );
+}
+
+function buildFormSchema(
+    fields: FieldInfo[],
+    customFieldConfigs: CustomFieldConfig[] | undefined,
+    isTranslationContext: boolean,
+    isCreateForm: boolean,
+    checkNonBlank: boolean,
 ) {
     const schemaConfig: ZodRawShape = {};
 
@@ -336,7 +365,10 @@ export function createFormSchemaFromFields(
         const isEnum = isEnumType(field.type);
 
         if ((isScalar || isEnum) && field.name !== 'customFields') {
-            schemaConfig[field.name] = getZodTypeFromField(field);
+            schemaConfig[field.name] =
+                checkNonBlank && isNonBlankStringField(field)
+                    ? getNonBlankZodType(field)
+                    : getZodTypeFromField(field);
         } else if (field.name === 'customFields') {
             const customFieldsSchema =
                 customFieldConfigs && customFieldConfigs.length > 0
@@ -348,11 +380,12 @@ export function createFormSchemaFromFields(
             schemaConfig[field.name] = z.object(customFieldsSchema).passthrough().optional();
         } else if (field.typeInfo) {
             const isNestedTranslationContext = field.name === 'translations' || isTranslationContext;
-            let nestedType: ZodType = createFormSchemaFromFields(
+            let nestedType: ZodType = buildFormSchema(
                 field.typeInfo,
                 customFieldConfigs,
                 isNestedTranslationContext,
                 isCreateForm,
+                false,
             );
 
             if (field.nullable) {
@@ -360,6 +393,9 @@ export function createFormSchemaFromFields(
             }
             if (field.list) {
                 nestedType = z.array(nestedType);
+                if (checkNonBlank && isTranslationsField(field)) {
+                    nestedType = refineNonBlankTranslations(nestedType, field.typeInfo);
+                }
             }
 
             schemaConfig[field.name] = nestedType;
@@ -367,6 +403,59 @@ export function createFormSchemaFromFields(
     }
 
     return z.object(schemaConfig);
+}
+
+function isNonBlankStringField(field: FieldInfo): boolean {
+    return !!field.nonBlank && field.type === 'String' && !field.list;
+}
+
+function isBlank(value: unknown): boolean {
+    return typeof value === 'string' && !/\S/.test(value);
+}
+
+function getNonBlankZodType(field: FieldInfo): ZodTypeAny {
+    const zodType = z.string().refine(value => !isBlank(value), { message: VALIDATION_MESSAGES.nonBlank });
+    return field.nullable ? zodType.optional().nullable() : zodType;
+}
+
+/**
+ * Detected like in `stripUntouchedTranslations`, which removes the rows this check skips.
+ */
+function isTranslationsField(field: FieldInfo): boolean {
+    return !!field.typeInfo?.some(f => f.name === 'languageCode');
+}
+
+/**
+ * Checks the `@nonBlank` fields of the translation rows which will be submitted. When no row
+ * will be, as in an untouched create form, `stripUntouchedTranslations` keeps every row, so all
+ * of them are checked. The error then shows on the row of the language being edited.
+ */
+function refineNonBlankTranslations(schema: ZodType, rowFields: FieldInfo[]): ZodTypeAny {
+    const nonBlankNames = rowFields.filter(isNonBlankStringField).map(f => f.name);
+    if (!nonBlankNames.length) {
+        return schema;
+    }
+    return schema.superRefine((rows, ctx) => {
+        if (!Array.isArray(rows)) {
+            return;
+        }
+        const submitted = rows.map(isSubmittedTranslationRow);
+        const checkAll = !submitted.some(Boolean);
+        rows.forEach((row, index) => {
+            if (!row || !(checkAll || submitted[index])) {
+                return;
+            }
+            for (const name of nonBlankNames) {
+                if (isBlank(row[name])) {
+                    ctx.addIssue({
+                        code: z.ZodIssueCode.custom,
+                        path: [index, name],
+                        message: VALIDATION_MESSAGES.nonBlank,
+                    });
+                }
+            }
+        });
+    });
 }
 
 export function getDefaultValuesFromFields(

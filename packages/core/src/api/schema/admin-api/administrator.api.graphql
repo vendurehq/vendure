@@ -44,9 +44,9 @@ type Mutation {
 input AdministratorListOptions
 
 input CreateAdministratorInput {
-    firstName: String!
-    lastName: String!
-    emailAddress: String!
+    firstName: String! @nonBlank
+    lastName: String! @nonBlank
+    emailAddress: String! @nonBlank
     "Leave out to invite the Administrator instead of setting their password."
     password: String
     "Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments."
@@ -60,9 +60,9 @@ input CreateAdministratorInput {
 
 input UpdateAdministratorInput {
     id: ID!
-    firstName: String
-    lastName: String
-    emailAddress: String
+    firstName: String @nonBlank
+    lastName: String @nonBlank
+    emailAddress: String @nonBlank
     password: String
     """
     Disables or re-enables the Administrator's User. Disabling ends its sessions. ApiKeys it
@@ -85,8 +85,8 @@ input UpdateAdministratorInput {
 }
 
 input UpdateActiveAdministratorInput {
-    firstName: String
-    lastName: String
-    emailAddress: String
+    firstName: String @nonBlank
+    lastName: String @nonBlank
+    emailAddress: String @nonBlank
     password: String
 }

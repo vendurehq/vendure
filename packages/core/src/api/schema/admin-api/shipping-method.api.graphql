@@ -37,7 +37,7 @@ input ShippingMethodListOptions
 input ShippingMethodTranslationInput {
     id: ID
     languageCode: LanguageCode!
-    name: String
+    name: String @nonBlank
     description: String
 }
 
@@ -46,8 +46,8 @@ input CreateShippingMethodInput {
     owner: OwnerInput
     "Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0"
     availableToSellers: Boolean
-    code: String!
-    fulfillmentHandler: String!
+    code: String! @nonBlank
+    fulfillmentHandler: String! @nonBlank
     checker: ConfigurableOperationInput!
     calculator: ConfigurableOperationInput!
     translations: [ShippingMethodTranslationInput!]!
@@ -59,8 +59,8 @@ input UpdateShippingMethodInput {
     "Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0"
     availableToSellers: Boolean
     id: ID!
-    code: String
-    fulfillmentHandler: String
+    code: String @nonBlank
+    fulfillmentHandler: String @nonBlank
     checker: ConfigurableOperationInput
     calculator: ConfigurableOperationInput
     translations: [ShippingMethodTranslationInput!]!

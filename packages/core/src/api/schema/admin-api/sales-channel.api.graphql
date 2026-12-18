@@ -66,9 +66,9 @@ input SalesChannelListOptions
 input CreateSalesChannelInput {
     "The Store of the SalesChannel, in a global context. Defaults to the context's Store"
     storeId: ID
-    code: String!
+    code: String! @nonBlank
     "A random token is generated when none is given"
-    token: String
+    token: String @nonBlank
     """
     One of the allowed Markets. Defaults to the Store's default Market if it is allowed, and
     otherwise to the first allowed Market
@@ -84,8 +84,8 @@ input CreateSalesChannelInput {
 
 input UpdateSalesChannelInput {
     id: ID!
-    code: String
-    token: String
+    code: String @nonBlank
+    token: String @nonBlank
     defaultMarketId: ID
     "Markets of the Store. Empty means every Market of the Store"
     allowedMarketIds: [ID!]

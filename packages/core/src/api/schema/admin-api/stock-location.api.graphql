@@ -19,7 +19,7 @@ type StockLocationList implements PaginatedList {
 }
 
 input CreateStockLocationInput {
-    name: String!
+    name: String! @nonBlank
     description: String
     """
     The owner of the location: a Store or a Seller. Defaults to the context's Store. A location is
@@ -31,7 +31,7 @@ input CreateStockLocationInput {
 
 input UpdateStockLocationInput {
     id: ID!
-    name: String
+    name: String @nonBlank
     description: String
 }
 

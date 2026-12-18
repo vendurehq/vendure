@@ -53,6 +53,7 @@
     "entity-with-id-not-found": "No { entityName } with the id \"{ id }\" could be found",
     "no-authentication-strategy-can-invite-administrators": "A password is required, because none of the configured admin authentication strategies can invite administrators",
     "facetfilterinput-invalid-input": "A FacetValueFilterInput object may not specify the 'and' and 'or' fields simultaneously",
+    "field-cannot-be-blank": "The \"{ fieldName }\" field cannot be blank",
     "modify-order-shipping-method-arguments-conflict": "Provide at most one of 'shippingMethodIds' and 'shippingMethods'",
     "modify-order-freeze-promotions-coupon-codes-conflict": "The coupon codes of an Order cannot be changed while its promotions are frozen",
     "shipping-country-not-in-market": "The Order can't be shipped to \"{ countryCode }\": it is not a country of its Market \"{ marketCode }\"",
