@@ -256,6 +256,20 @@ export const e2ePaymentMethodEligibilityCheckers = [
         args: {},
         check: () => true,
     }),
+    // Has a money argument, as the checker of a plugin can
+    new PaymentMethodEligibilityChecker({
+        code: 'e2e-order-minimum',
+        description: [{ languageCode: LanguageCode.en, value: 'Order minimum' }],
+        args: {
+            orderMinimum: {
+                type: 'int',
+                defaultValue: 0,
+                ui: { component: 'currency-form-input' },
+                label: [{ languageCode: LanguageCode.en, value: 'Order minimum' }],
+            },
+        },
+        check: (ctx, order, args) => order.subTotalWithTax >= args.orderMinimum,
+    }),
 ];
 
 /**

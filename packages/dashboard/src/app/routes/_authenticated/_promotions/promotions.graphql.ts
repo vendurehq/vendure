@@ -32,6 +32,10 @@ export const promotionDetailDocument = graphql(
         query PromotionDetail($id: ID!) {
             promotion(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                }
                 createdAt
                 updatedAt
                 name

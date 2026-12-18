@@ -26,6 +26,7 @@ import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { OwnerStoreScope } from '../../../common/owner/owner-store-scope.js';
 import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
 import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
@@ -225,33 +226,37 @@ function PaymentMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }
                     blockId="payment-eligibility-checker"
                     title={<Trans>Payment eligibility checker</Trans>}
                 >
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="checker"
-                        render={({ field }) => (
-                            <PaymentEligibilityCheckerSelector
-                                value={field.value}
-                                // `undefined` would fall back to the loaded checker in the form, and the
-                                // update would leave the stored checker as it is. The server clears the
-                                // checker only on `null`.
-                                onChange={value => field.onChange(value ?? null)}
-                                onValidityChange={setCheckerArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="checker"
+                            render={({ field }) => (
+                                <PaymentEligibilityCheckerSelector
+                                    value={field.value}
+                                    // `undefined` would fall back to the loaded checker in the form, and the
+                                    // update would leave the stored checker as it is. The server clears the
+                                    // checker only on `null`.
+                                    onChange={value => field.onChange(value ?? null)}
+                                    onValidityChange={setCheckerArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
                 <PageBlock column="main" blockId="payment-handler" title={<Trans>Calculator</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="handler"
-                        render={({ field }) => (
-                            <PaymentHandlerSelector
-                                value={field.value}
-                                onChange={field.onChange}
-                                onValidityChange={setHandlerArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="handler"
+                            render={({ field }) => (
+                                <PaymentHandlerSelector
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onValidityChange={setHandlerArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
             </PageLayout>
         </Page>
