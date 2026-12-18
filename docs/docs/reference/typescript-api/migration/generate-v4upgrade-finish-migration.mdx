@@ -1,0 +1,62 @@
+---
+title: "GenerateV4UpgradeFinishMigration"
+generated: true
+---
+## generateV4UpgradeFinishMigration
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="699" packageName="@vendure/core" since="4.0.0" />
+
+Writes the last migration of an upgrade from v3 with a rolling deployment, once no v3 server is
+left: the statements which drop the v3 join tables that the generated schema migration left,
+and [removeLegacyChannelTables](/reference/typescript-api/migration/migrate-channels-from-v3#removelegacychanneltables). It is the migration that `vendure migrate generate` writes
+as `…-4-deferred-schema.ts` when `rolling` is not set. Returns the path of the file, or
+`undefined` when the v3 `channel` table is gone, so there is nothing to remove. It only reads
+the database. `vendure migrate upgrade finish` writes it and runs it.
+
+```ts title="Signature"
+function generateV4UpgradeFinishMigration(userConfig: Partial<VendureConfig>, options: V4UpgradeFinishMigrationOptions): Promise<string | undefined>
+```
+Parameters
+
+### userConfig
+
+<MemberInfo kind="parameter" type={`Partial<<a href='/reference/typescript-api/configuration/vendure-config#vendureconfig'>VendureConfig</a>>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/generate-v4upgrade-finish-migration#v4upgradefinishmigrationoptions'>V4UpgradeFinishMigrationOptions</a>`} />
+
+## V4UpgradeFinishMigrationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="672" packageName="@vendure/core" since="4.0.0" />
+
+Options for [generateV4UpgradeFinishMigration](/reference/typescript-api/migration/generate-v4upgrade-finish-migration#generatev4upgradefinishmigration).
+
+```ts title="Signature"
+interface V4UpgradeFinishMigrationOptions {
+    name: string;
+    outputDir?: string;
+    v4Upgrade?: V4UpgradeDecisions;
+}
+```
+
+<div className="members-wrapper">
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### outputDir
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### v4Upgrade
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/v4upgrade-decisions#v4upgradedecisions'>V4UpgradeDecisions</a>`}   />
+
+
+
+
+</div>

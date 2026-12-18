@@ -1,0 +1,101 @@
+---
+title: "VerifyV4UpgradeOfDatabase"
+generated: true
+---
+## verifyV4UpgradeOfDatabase
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="555" packageName="@vendure/core" since="4.0.0" />
+
+Opens the database of the config and checks the upgrade from v3 after its migrations have run:
+whether the schema matches the entities, the checks of [checkV4DataMigrations](/reference/typescript-api/migration/check-v4data-migrations#checkv4datamigrations), the counts
+that [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration) predicts and [findSkuConflicts](/reference/typescript-api/migration/find-sku-conflicts#findskuconflicts). It only reads, so
+it is safe to run against production. `vendure migrate upgrade verify` reports it.
+
+```ts title="Signature"
+function verifyV4UpgradeOfDatabase(userConfig: Partial<VendureConfig>, options: V4UpgradeVerificationOptions = {}): Promise<V4UpgradeVerification>
+```
+Parameters
+
+### userConfig
+
+<MemberInfo kind="parameter" type={`Partial<<a href='/reference/typescript-api/configuration/vendure-config#vendureconfig'>VendureConfig</a>>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/verify-v4upgrade-of-database#v4upgradeverificationoptions'>V4UpgradeVerificationOptions</a>`} />
+
+## V4UpgradeVerification
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="513" packageName="@vendure/core" since="4.0.0" />
+
+The result of [verifyV4UpgradeOfDatabase](/reference/typescript-api/migration/verify-v4upgrade-of-database#verifyv4upgradeofdatabase): what the database still lacks after the upgrade
+migrations from v3 have run.
+
+```ts title="Signature"
+interface V4UpgradeVerification {
+    schemaChanges: string[];
+    deferredSchemaChanges: string[];
+    timestampColumns: number;
+    dataMigrations: V4DataMigrationFinding[];
+    counts: ChannelsMigrationCounts | null;
+    skuConflicts: SkuConflict[] | null;
+}
+```
+
+<div className="members-wrapper">
+
+### schemaChanges
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### deferredSchemaChanges
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### timestampColumns
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### dataMigrations
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/check-v4data-migrations#v4datamigrationfinding'>V4DataMigrationFinding</a>[]`}   />
+
+
+### counts
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/preview-channels-migration#channelsmigrationcounts'>ChannelsMigrationCounts</a> | null`}   />
+
+
+### skuConflicts
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/sku-conflict#skuconflict'>SkuConflict</a>[] | null`}   />
+
+
+
+
+</div>
+## V4UpgradeVerificationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="580" packageName="@vendure/core" since="4.0.0" />
+
+Options for [verifyV4UpgradeOfDatabase](/reference/typescript-api/migration/verify-v4upgrade-of-database#verifyv4upgradeofdatabase).
+
+```ts title="Signature"
+interface V4UpgradeVerificationOptions {
+    v4Upgrade?: V4UpgradeDecisions;
+}
+```
+
+<div className="members-wrapper">
+
+### v4Upgrade
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/v4upgrade-decisions#v4upgradedecisions'>V4UpgradeDecisions</a>`}   />
+
+
+
+
+</div>

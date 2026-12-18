@@ -30,3 +30,15 @@ export const databaseUnreadable = defineError<{ message: string }>({
     exit: 1,
     message: ({ message }) => `Could not read the database: ${message}`,
 });
+
+/**
+ * The phase calls the project's `@vendure/core`, and it is not v4: the project's packages have
+ * not been upgraded yet.
+ */
+export const needsV4Packages = defineError<{ phase: string; version: string | undefined }>({
+    code: 'migrate.upgrade-needs-v4-packages',
+    exit: 1,
+    message: ({ phase, version }) =>
+        `"vendure migrate upgrade ${phase}" runs with the project's @vendure/core, which must be v4` +
+        `${version ? `, and the project has ${version}` : ''}. Upgrade the project's Vendure packages to v4 first.`,
+});
