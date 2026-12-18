@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { render, toPlainText } from '@react-email/render';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { Injector, RequestContext } from '@vendure/core';
+import { ConfigService, getMoneyPrecision, Injector, RequestContext } from '@vendure/core';
 import { createElement } from 'react';
 
 import { EMAIL_DATA_TABLE_CLASS } from './components/order-blocks';
@@ -40,7 +40,7 @@ export interface RenderEmailInput {
     from: string;
     templateVars: Record<string, any>;
     languageCode?: LanguageCode | string;
-    channelCode?: string;
+    storeCode?: string;
     /** Render this template instead of resolving one. */
     template?: EmailTemplate;
     /** Unsaved text for content slots, e.g. from the Dashboard editor. Beats stored overrides. */
@@ -85,10 +85,13 @@ export class EmailRenderService {
 
     async render(ctx: RequestContext, input: RenderEmailInput): Promise<RenderedEmail> {
         const languageCode = (input.languageCode ?? ctx.languageCode) as LanguageCode;
-        const channelCode = input.channelCode ?? ctx.channel?.code;
+        const storeCode = input.storeCode ?? ctx.store?.code;
+        const moneyPrecision = getMoneyPrecision(
+            this.moduleRef.get(ConfigService, { strict: false }).entityOptions.moneyStrategy,
+        );
         const { template, origin } = input.template
             ? { template: input.template, origin: 'override' as const }
-            : await this.resolveTemplate(ctx, { type: input.type, languageCode, channelCode });
+            : await this.resolveTemplate(ctx, { type: input.type, languageCode, storeCode });
         const vars = input.templateVars;
         const overrides = template.content
             ? await this.contentService?.getOverrides(ctx, input.type, languageCode)
@@ -96,13 +99,13 @@ export class EmailRenderService {
         const content = resolveEmailContent(
             template,
             vars,
-            { languageCode, channelCode },
+            { languageCode, storeCode, moneyPrecision },
             overrides,
             input.contentDraft,
         );
         const element = createElement(
             EmailRenderReactContext.Provider,
-            { value: { type: input.type, languageCode, channelCode } },
+            { value: { type: input.type, languageCode, storeCode, moneyPrecision } },
             createElement(
                 EmailContentReactContext.Provider,
                 { value: input.editable ? editableTokens(content.raw) : content.values },
@@ -138,7 +141,11 @@ export class EmailRenderService {
         };
     }
 
-    private resolveSubject(template: EmailTemplate, vars: Record<string, any>, content: Record<string, string>) {
+    private resolveSubject(
+        template: EmailTemplate,
+        vars: Record<string, any>,
+        content: Record<string, string>,
+    ) {
         if (template.content?.subject) {
             return content.subject;
         }
@@ -150,7 +157,7 @@ export class EmailRenderService {
 
     async resolveTemplate(
         ctx: RequestContext,
-        input: { type: string; languageCode: LanguageCode; channelCode: string },
+        input: { type: string; languageCode: LanguageCode; storeCode?: string },
     ): Promise<{ template: EmailTemplate; origin: EmailTemplateOrigin }> {
         const injector = new Injector(this.moduleRef);
         for (const loader of this.options.templateLoaders) {

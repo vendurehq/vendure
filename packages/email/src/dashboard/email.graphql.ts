@@ -19,7 +19,13 @@ export interface OrderEmailList {
 }
 
 export interface OrderEmailPreviewResult {
-    previewOrderEmail: { recipient: string; from: string; subject: string; html: string; templateOrigin: string };
+    previewOrderEmail: {
+        recipient: string;
+        from: string;
+        subject: string;
+        html: string;
+        templateOrigin: string;
+    };
 }
 
 export const orderEmailsQuery = graphql(`
@@ -64,7 +70,13 @@ export const sendOrderEmailMutation = graphql(`
 export interface EmailOverviewResult {
     emailOverview: {
         devMode: boolean;
-        emails: Array<{ type: string; label: string; event: string; hasSample: boolean; canSendFromOrder: boolean }>;
+        emails: Array<{
+            type: string;
+            label: string;
+            event: string;
+            hasSample: boolean;
+            canSendFromOrder: boolean;
+        }>;
     };
 }
 
@@ -72,7 +84,7 @@ export interface EmailPreviewResult {
     previewEmail: {
         type: string;
         languageCode: string;
-        channelCode: string;
+        storeCode?: string | null;
         recipient: string;
         from: string;
         subject: string;
@@ -118,7 +130,7 @@ export const previewEmailQuery = graphql(`
         previewEmail(input: $input) {
             type
             languageCode
-            channelCode
+            storeCode
             recipient
             from
             subject
@@ -147,7 +159,7 @@ export const emailOutboxQuery = graphql(`
     }
 `);
 
-export type EmailContentScope = 'CHANNEL' | 'ALL_CHANNELS';
+export type EmailContentScope = 'STORE' | 'ALL_STORES';
 
 export interface EmailContentData {
     type: string;

@@ -7,7 +7,9 @@ import { findSampleOrderWithTarget, loadOrderForEmail } from '../order-helpers';
 import { OrderRefundedTemplate } from './template';
 
 function allRefunds(order: Order) {
-    return (order.payments ?? []).flatMap(payment => (payment.refunds ?? []).map(refund => ({ payment, refund })));
+    return (order.payments ?? []).flatMap(payment =>
+        (payment.refunds ?? []).map(refund => ({ payment, refund })),
+    );
 }
 
 function targets(order: Order): OrderEmailTarget[] {

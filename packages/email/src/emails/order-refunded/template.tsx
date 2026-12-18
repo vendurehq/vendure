@@ -39,7 +39,8 @@ export const OrderRefundedTemplate = defineEmailTemplate<OrderRefundedProps>({
         amountLabel: { label: 'Amount label', default: 'Refund amount' },
         note: {
             label: 'Note',
-            default: 'Depending on your bank, it can take 5 to 10 business days for the money to reach your account.',
+            default:
+                'Depending on your bank, it can take 5 to 10 business days for the money to reach your account.',
             multiline: true,
         },
     },
@@ -47,7 +48,8 @@ export const OrderRefundedTemplate = defineEmailTemplate<OrderRefundedProps>({
         ...orderVariables<OrderRefundedProps>(),
         refundAmount: {
             label: 'Refund amount',
-            value: ({ order, refund }, { languageCode }) => formatMoney(refund.total, order.currencyCode, languageCode),
+            value: ({ order, refund }, { languageCode, moneyPrecision }) =>
+                formatMoney(refund.total, order.currencyCode, languageCode, moneyPrecision),
         },
         refundReason: { label: 'Refund reason', value: ({ refund }) => refund.reason },
         paymentMethod: { label: 'Payment method', value: ({ refund }) => refund.method },

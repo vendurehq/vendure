@@ -21,7 +21,10 @@ export interface PaymentFailedProps {
 export const PaymentFailedTemplate = defineEmailTemplate<PaymentFailedProps>({
     content: {
         subject: { label: 'Subject', default: 'Payment for your order #{{ orderCode }} failed' },
-        preview: { label: 'Inbox preview text', default: 'We could not take payment for order {{ orderCode }}' },
+        preview: {
+            label: 'Inbox preview text',
+            default: 'We could not take payment for order {{ orderCode }}',
+        },
         title: { label: 'Title', default: 'Your payment did not go through' },
         intro: {
             label: 'Introduction',
@@ -36,8 +39,8 @@ export const PaymentFailedTemplate = defineEmailTemplate<PaymentFailedProps>({
         ...orderVariables<PaymentFailedProps>(),
         paymentAmount: {
             label: 'Payment amount',
-            value: ({ order, payment }, { languageCode }) =>
-                formatMoney(payment.amount, order.currencyCode, languageCode),
+            value: ({ order, payment }, { languageCode, moneyPrecision }) =>
+                formatMoney(payment.amount, order.currencyCode, languageCode, moneyPrecision),
         },
         paymentMethod: { label: 'Payment method', value: ({ payment }) => payment.method },
     },

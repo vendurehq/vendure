@@ -148,7 +148,7 @@ function EmailRow({
                         <Trans>Send</Trans>
                     </Button>
                 ) : (
-                    <Badge variant="secondary">
+                    <Badge variant="default">
                         <Trans>Not applicable</Trans>
                     </Badge>
                 )}

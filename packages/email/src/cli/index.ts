@@ -47,7 +47,7 @@ const commonOptions: Option[] = [
 
 const emailOptions: Option[] = [
     { long: '-l, --language <code>', description: 'Language code of the email, e.g. de' },
-    { long: '-c, --channel <code>', description: 'Channel code. Defaults to the default channel' },
+    { long: '-s, --store <code>', description: 'Store code. Required when there are several Stores' },
     {
         long: '-a, --arg <key=value...>',
         description: 'Arguments for the sample event, e.g. --arg order=ABC123 or --arg email=jo@example.com',
@@ -113,7 +113,7 @@ export const emailCliCommands: Command[] = [
                     ok: true,
                     type: result.type,
                     languageCode: result.languageCode,
-                    channelCode: result.channelCode,
+                    storeCode: result.storeCode,
                     sampleArgs: result.sampleArgs,
                     email: { ...email, htmlPath, textPath },
                     ...(options.vars ? { templateVars: result.templateVars } : {}),
@@ -249,7 +249,7 @@ export const emailCliCommands: Command[] = [
         options: [
             ...commonOptions,
             { long: '-l, --language <codes>', description: 'Comma-separated language codes, e.g. en,de' },
-            { long: '-c, --channel <code>', description: 'Channel code. Defaults to the default channel' },
+            { long: '-s, --store <code>', description: 'Store code. Required when there are several Stores' },
             { long: '-t, --type <types>', description: 'Comma-separated email types to check' },
         ],
         action: async (...args) => {
@@ -257,7 +257,7 @@ export const emailCliCommands: Command[] = [
             return run(options, async client => {
                 const result = await client.post('/check', {
                     languageCodes: splitList(options.language),
-                    channelCode: options.channel,
+                    storeCode: options.store,
                     types: splitList(options.type),
                 });
                 print(options, result, () =>
@@ -363,12 +363,12 @@ function toEmailRequest(type: string, options: Options) {
         const [key, ...rest] = String(pair).split('=');
         args[key] = rest.join('=');
     }
-    return { type, languageCode: options.language, channelCode: options.channel, args };
+    return { type, languageCode: options.language, storeCode: options.store, args };
 }
 
 function storedContentLine(origins: Record<string, string> | undefined): string[] {
     const stored = Object.entries(origins ?? {}).filter(
-        ([, origin]) => origin === 'channel' || origin === 'all-channels',
+        ([, origin]) => origin === 'store' || origin === 'all-stores',
     );
     if (!stored.length) {
         return [];
@@ -387,8 +387,8 @@ function mailboxUrl(options: Options) {
 
 function previewUrlFor(options: Options, type: string, languageCode: string, args: Record<string, string>) {
     const query = new URLSearchParams({ ...args, language: languageCode });
-    if (options.channel) {
-        query.set('channel', options.channel);
+    if (options.store) {
+        query.set('store', options.store);
     }
     return `${mailboxUrl(options)}/preview/${encodeURIComponent(type)}/html?${query.toString()}`;
 }

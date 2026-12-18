@@ -8,6 +8,8 @@ import {
     User,
 } from '@vendure/core';
 
+import { requireStore } from './order-helpers';
+
 /*
  * Helpers for the sample events of the account emails. Changes made to the loaded entities (such as
  * sample tokens) are never saved.
@@ -15,15 +17,20 @@ import {
 
 type SampleInput = { ctx: RequestContext; injector: Injector; args: Record<string, string> };
 
-export async function findSampleCustomerUser({ ctx, injector, args }: SampleInput): Promise<User | undefined> {
+export async function findSampleCustomerUser({
+    ctx,
+    injector,
+    args,
+}: SampleInput): Promise<User | undefined> {
     const qb = injector
         .get(TransactionalConnection)
         .getRepository(ctx, Customer)
         .createQueryBuilder('customer')
-        .innerJoin('customer.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
         .innerJoinAndSelect('customer.user', 'user')
         .leftJoinAndSelect('user.authenticationMethods', 'authenticationMethod')
-        .where('customer.deletedAt IS NULL')
+        // The Customers of the Store's CustomerPool
+        .where('customer.poolId = :poolId', { poolId: requireStore(ctx).poolId })
+        .andWhere('customer.deletedAt IS NULL')
         .orderBy('customer.createdAt', 'DESC');
     if (args.email) {
         qb.andWhere('customer.emailAddress = :email', { email: args.email });

@@ -18,7 +18,10 @@ class TestEvent extends VendureEvent {
     }
 }
 
-const ctx = RequestContext.deserialize({ _channel: { code: 'default' }, _languageCode: LanguageCode.en } as any);
+const ctx = RequestContext.deserialize({
+    _store: { code: 'default' },
+    _languageCode: LanguageCode.en,
+} as any);
 const testTemplate = defineEmailTemplate<{ when: string }>({ subject: 'Hi', body: () => null });
 
 const email = defineEmail({
@@ -51,7 +54,7 @@ describe('prepareEmail()', () => {
             recipient: 'a@test.com',
             cc: 'b@test.com',
             languageCode: 'de',
-            channelCode: 'default',
+            storeCode: 'default',
             metadata: { orderId: 1 },
             templateVars: { shop: 'Test', when: '2026-01-01T00:00:00.000Z' },
         });
@@ -88,8 +91,13 @@ describe('vendure email eject', () => {
             expect(template).not.toContain("'../../");
             expect(template).toContain("from '@vendure/email';");
             expect(template).toContain('export const OrderShippedTemplate = defineEmailTemplate');
-            const definition = fs.readFileSync(path.join(dir, 'src/email/order-shipped/definition.ts'), 'utf-8');
-            expect(definition).toContain("import { defineEmail, orderShippedEmail as packageDefault } from '@vendure/email';");
+            const definition = fs.readFileSync(
+                path.join(dir, 'src/email/order-shipped/definition.ts'),
+                'utf-8',
+            );
+            expect(definition).toContain(
+                "import { defineEmail, orderShippedEmail as packageDefault } from '@vendure/email';",
+            );
             expect(definition).toContain('...packageDefault,');
             await expect(ejectTemplate('order-shipped', 'src/email', false)).rejects.toThrow('--force');
             await expect(ejectTemplate('nope', 'src/email', false)).rejects.toThrow('Available: ');

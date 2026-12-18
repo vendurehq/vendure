@@ -90,7 +90,13 @@ export class OrderEmailResolver {
         @Ctx() ctx: RequestContext,
         @Args()
         args: {
-            input: { orderId: ID; type: string; targetId: string; languageCode?: LanguageCode; recipient?: string };
+            input: {
+                orderId: ID;
+                type: string;
+                targetId: string;
+                languageCode?: LanguageCode;
+                recipient?: string;
+            };
         },
     ) {
         return this.orderEmailService.send(ctx, args.input);

@@ -31,7 +31,8 @@ export function orderVariables<Props extends { order: EmailOrder }>(): Record<st
         },
         orderTotal: {
             label: 'Order total',
-            value: ({ order }, { languageCode }) => formatMoney(order.totalWithTax, order.currencyCode, languageCode),
+            value: ({ order }, { languageCode, moneyPrecision }) =>
+                formatMoney(order.totalWithTax, order.currencyCode, languageCode, moneyPrecision),
         },
         orderDate: {
             label: 'Order date',

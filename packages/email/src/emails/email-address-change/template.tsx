@@ -1,4 +1,11 @@
-import { EmailButton, EmailLayout, EmailMutedText, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
+import {
+    EmailButton,
+    EmailLayout,
+    EmailMutedText,
+    EmailSection,
+    EmailText,
+    EmailTitle,
+} from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
 import { useEmailContent } from '../../template/email-content';
@@ -18,7 +25,8 @@ export const EmailAddressChangeTemplate = defineEmailTemplate<EmailAddressChange
         title: { label: 'Title', default: 'Confirm your new email address' },
         intro: {
             label: 'Introduction',
-            default: 'We received a request to change the email address of your account to this one. Confirm it to finish the change.',
+            default:
+                'We received a request to change the email address of your account to this one. Confirm it to finish the change.',
             multiline: true,
         },
         buttonLabel: { label: 'Button label', default: 'Confirm email address' },
@@ -35,7 +43,10 @@ export const EmailAddressChangeTemplate = defineEmailTemplate<EmailAddressChange
                 <EmailSection>
                     <EmailTitle>{content.title}</EmailTitle>
                     <EmailText>{content.intro}</EmailText>
-                    <EmailButton href={urlWithToken(changeEmailAddressUrl, identifierChangeToken)} fallbackLink>
+                    <EmailButton
+                        href={urlWithToken(changeEmailAddressUrl, identifierChangeToken)}
+                        fallbackLink
+                    >
                         {content.buttonLabel}
                     </EmailButton>
                     <EmailMutedText>{content.note}</EmailMutedText>

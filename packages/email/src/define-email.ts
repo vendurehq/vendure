@@ -4,13 +4,7 @@ import { Injector, Order, RequestContext } from '@vendure/core';
 
 import { serializeAttachments } from './attachment-utils';
 import { EmailTemplate } from './template/email-template';
-import {
-    EmailAttachment,
-    EmailJobData,
-    EmailMetadata,
-    EventWithContext,
-    GlobalTemplateVars,
-} from './types';
+import { EmailAttachment, EmailJobData, EmailMetadata, EventWithContext, GlobalTemplateVars } from './types';
 
 /**
  * @description
@@ -117,7 +111,10 @@ export type SampleEventFn<Event> = (input: {
  * @docsPage defineEmail
  * @since 4.0.0
  */
-export interface EmailDefinition<Event extends EventWithContext = EventWithContext, Data extends object = any> {
+export interface EmailDefinition<
+    Event extends EventWithContext = EventWithContext,
+    Data extends object = any,
+> {
     /** Unique name of the email, e.g. `'order-confirmation'`. */
     type: string;
     /** Human-readable name for the dashboard and CLI, e.g. "Order confirmation". */
@@ -131,7 +128,9 @@ export interface EmailDefinition<Event extends EventWithContext = EventWithConte
      * receives the result merged with the global template variables, after JSON serialisation.
      */
     data?: (input: { event: Event; ctx: RequestContext; injector: Injector }) => Data | Promise<Data>;
-    recipient: (input: EmailFnInput<Event, Data>) => string | EmailAddresses | Promise<string | EmailAddresses>;
+    recipient: (
+        input: EmailFnInput<Event, Data>,
+    ) => string | EmailAddresses | Promise<string | EmailAddresses>;
     /** The language of the email. Defaults to the language of the event's RequestContext. */
     languageCode?: (input: EmailFnInput<Event, Data>) => LanguageCode | undefined;
     /** Overrides the plugin's `defaultFrom`. May contain `{{ path }}` placeholders. */
@@ -231,7 +230,7 @@ export async function prepareEmail(
             replyTo: addresses.replyTo,
             templateVars: { ...options.globals, ...data },
             languageCode,
-            channelCode: ctx.channel.code,
+            storeCode: ctx.store?.code,
             attachments,
             metadata,
         },

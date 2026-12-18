@@ -85,7 +85,9 @@ export function EmailOutboxBlock() {
                             <TableCell>{entry.recipient}</TableCell>
                             <TableCell>
                                 {entry.subject}
-                                {entry.error ? <div className="text-xs text-destructive">{entry.error}</div> : null}
+                                {entry.error ? (
+                                    <div className="text-xs text-destructive">{entry.error}</div>
+                                ) : null}
                             </TableCell>
                         </TableRow>
                     ))}

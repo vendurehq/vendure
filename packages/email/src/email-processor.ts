@@ -1,7 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { HistoryEntryType } from '@vendure/common/lib/generated-types';
-import { EventBus, HistoryService, Injector, Logger, RequestContext } from '@vendure/core';
+import {
+    EventBus,
+    HistoryService,
+    Injector,
+    Logger,
+    RequestContext,
+    RequestContextService,
+} from '@vendure/core';
 import fs from 'fs-extra';
 
 import { deserializeAttachments } from './attachment-utils';
@@ -42,7 +49,8 @@ export class EmailProcessor {
     }
 
     async process(data: EmailJobData) {
-        const ctx = RequestContext.deserialize(data.ctx);
+        // With the full Store, Market and SalesChannel, which the job data leaves out
+        const ctx = await this.moduleRef.get(RequestContextService, { strict: false }).deserialize(data.ctx);
         let email: EmailDetails = {} as any;
         let templateOrigin: EmailTemplateOrigin | undefined;
         try {
@@ -51,7 +59,7 @@ export class EmailProcessor {
                 from: data.from,
                 templateVars: data.templateVars,
                 languageCode: data.languageCode,
-                channelCode: data.channelCode,
+                storeCode: data.storeCode,
             });
             templateOrigin = rendered.templateOrigin;
             email = {
@@ -138,7 +146,7 @@ export class EmailProcessor {
                 })),
                 metadata: data.metadata,
                 languageCode: data.languageCode,
-                channelCode: data.channelCode,
+                storeCode: data.storeCode,
                 correlationId: data.devCorrelationId,
                 templateOrigin,
                 error: toOutboxError(error),

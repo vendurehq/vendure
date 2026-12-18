@@ -63,7 +63,11 @@ export const paymentFailedEmail = defineEmail({
         const { payment } = event;
         return {
             order,
-            payment: { amount: payment.amount, method: payment.method, errorMessage: payment.errorMessage ?? null },
+            payment: {
+                amount: payment.amount,
+                method: payment.method,
+                errorMessage: payment.errorMessage ?? null,
+            },
         };
     },
     recipient: ({ data }) => data.order.customer?.emailAddress ?? '',

@@ -35,7 +35,7 @@ export interface DevOutboxEntry {
     attachments: Array<{ filename?: string }>;
     metadata?: Record<string, any>;
     languageCode?: string;
-    channelCode?: string;
+    storeCode?: string;
     templateOrigin?: string;
     error?: { message: string; stack?: string };
     /**

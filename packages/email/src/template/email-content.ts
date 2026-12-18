@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import { EmailTemplate } from './email-template';
+import { EmailTemplate, EmailVariableContext } from './email-template';
 import { interpolateTemplateString } from './interpolate';
 
 /**
@@ -8,15 +8,15 @@ import { interpolateTemplateString } from './interpolate';
  * Where the text of a content slot came from:
  *
  * - `draft`: unsaved text passed to a preview
- * - `channel`: an override stored for this channel and language
- * - `all-channels`: an override stored for all channels in this language
+ * - `store`: an override stored for this Store and language
+ * - `all-stores`: an override stored for all Stores in this language
  * - `default`: the default text of the template
  *
  * @docsCategory core plugins/Email
  * @docsPage EmailContent
  * @since 4.0.0
  */
-export type EmailContentOrigin = 'draft' | 'channel' | 'all-channels' | 'default';
+export type EmailContentOrigin = 'draft' | 'store' | 'all-stores' | 'default';
 
 /**
  * @description
@@ -56,26 +56,26 @@ export function useEmailContent(): Record<string, string> {
 
 /**
  * @description
- * The stored overrides that apply to one email, in one language and channel.
+ * The stored overrides that apply to one email, in one language and Store.
  *
  * @docsCategory core plugins/Email
  * @docsPage EmailContent
  * @since 4.0.0
  */
 export interface EmailContentOverrides {
-    channel?: Record<string, string>;
-    allChannels?: Record<string, string>;
+    store?: Record<string, string>;
+    allStores?: Record<string, string>;
 }
 
 /**
- * Resolves the text of every content slot of a template: the draft, then the channel override, then
- * the all-channels override, then the default. Empty strings count as "not set". `raw` is the text with
+ * Resolves the text of every content slot of a template: the draft, then the Store override, then
+ * the all-stores override, then the default. Empty strings count as "not set". `raw` is the text with
  * its `{{ variables }}`, `values` has them filled in.
  */
 export function resolveEmailContent(
     template: EmailTemplate,
     props: Record<string, any>,
-    context: { languageCode: string; channelCode: string },
+    context: EmailVariableContext,
     overrides: EmailContentOverrides = {},
     draft: Record<string, string> = {},
 ): {
@@ -90,13 +90,12 @@ export function resolveEmailContent(
     for (const [name, slot] of Object.entries(template.content ?? {})) {
         const candidates: Array<[EmailContentOrigin, string | undefined]> = [
             ['draft', draft[name]],
-            ['channel', overrides.channel?.[name]],
-            ['all-channels', overrides.allChannels?.[name]],
+            ['store', overrides.store?.[name]],
+            ['all-stores', overrides.allStores?.[name]],
         ];
-        const [origin, text] = candidates.find(([, value]) => typeof value === 'string' && value.trim() !== '') ?? [
-            'default',
-            slot.default,
-        ];
+        const [origin, text] = candidates.find(
+            ([, value]) => typeof value === 'string' && value.trim() !== '',
+        ) ?? ['default', slot.default];
         raw[name] = text ?? '';
         values[name] = interpolateTemplateString(text ?? '', variables);
         origins[name] = origin;
@@ -110,7 +109,7 @@ export function resolveEmailContent(
 export function computeEmailVariables(
     template: EmailTemplate,
     props: Record<string, any>,
-    context: { languageCode: string; channelCode: string },
+    context: EmailVariableContext,
 ): Record<string, string> {
     const result: Record<string, string> = {};
     const all = { ...builtInEmailVariables, ...template.variables };

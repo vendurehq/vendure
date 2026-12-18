@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 /**
  * @description
- * A piece of text in an email that admins can change in the Dashboard, per language and channel,
+ * A piece of text in an email that admins can change in the Dashboard, per language and Store,
  * without touching the design. The template reads the resolved text with {@link useEmailContent}.
  *
  * The text may contain `{{ variableName }}` placeholders for the template's `variables`.
@@ -32,10 +32,22 @@ export interface EmailContentSlot {
 export interface EmailVariable<Props = any> {
     /** Shown in the Dashboard, e.g. "Order code". */
     label: string;
-    value: (
-        props: Props,
-        context: { languageCode: string; channelCode: string },
-    ) => string | number | null | undefined;
+    value: (props: Props, context: EmailVariableContext) => string | number | null | undefined;
+}
+
+/**
+ * @description
+ * The second argument of {@link EmailVariable}.`value()`.
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage EmailTemplate
+ * @since 4.0.0
+ */
+export interface EmailVariableContext {
+    languageCode: string;
+    storeCode?: string;
+    /** The number of decimal places of money amounts. Pass it to {@link formatMoney}. */
+    moneyPrecision: number;
 }
 
 /**

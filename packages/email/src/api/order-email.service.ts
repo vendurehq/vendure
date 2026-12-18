@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    EntityNotFoundError,
     ID,
     Injector,
     Order,
+    OrderService,
     RequestContext,
     RequestContextService,
     TransactionalConnection,
@@ -50,7 +52,10 @@ export class OrderEmailService {
         private readonly connection: TransactionalConnection,
     ) {}
 
-    async listForOrder(ctx: RequestContext, orderId: ID): Promise<{ recipient?: string; emails: OrderEmailOption[] }> {
+    async listForOrder(
+        ctx: RequestContext,
+        orderId: ID,
+    ): Promise<{ recipient?: string; emails: OrderEmailOption[] }> {
         const order = await loadOrderForEmail(ctx, this.injector, orderId);
         const emails: OrderEmailOption[] = await Promise.all(
             this.emailService.emails
@@ -58,7 +63,11 @@ export class OrderEmailService {
                 .map(async definition => ({
                     type: definition.type,
                     label: definition.label ?? definition.type,
-                    targets: await this.orderSend(definition).targets({ ctx, injector: this.injector, order }),
+                    targets: await this.orderSend(definition).targets({
+                        ctx,
+                        injector: this.injector,
+                        order,
+                    }),
                 })),
         );
         return { recipient: order.customer?.emailAddress, emails };
@@ -71,7 +80,7 @@ export class OrderEmailService {
             from: job.from,
             templateVars: job.templateVars,
             languageCode: job.languageCode,
-            channelCode: job.channelCode,
+            storeCode: job.storeCode,
         });
         return {
             recipient: job.recipient,
@@ -87,7 +96,12 @@ export class OrderEmailService {
         const queued: EmailJobData = {
             ...job,
             recipient: input.recipient?.trim() || job.recipient,
-            metadata: { ...job.metadata, orderId: input.orderId, targetLabel: target.label, sentManually: true },
+            metadata: {
+                ...job.metadata,
+                orderId: input.orderId,
+                targetLabel: target.label,
+                sentManually: true,
+            },
         };
         await this.emailService.enqueue(queued);
         return { success: true, recipient: queued.recipient };
@@ -95,7 +109,7 @@ export class OrderEmailService {
 
     private async prepare(ctx: RequestContext, input: OrderEmailInput) {
         const definition = this.getOrderEmail(input.type);
-        const emailCtx = await this.createEmailContext(ctx, input.languageCode);
+        const emailCtx = await this.createEmailContext(ctx, input.orderId, input.languageCode);
         const order = await loadOrderForEmail(emailCtx, this.injector, input.orderId);
         const target = await this.getEligibleTarget(emailCtx, definition, order, input.targetId);
         const event = await this.orderSend(definition).createEvent({
@@ -132,27 +146,42 @@ export class OrderEmailService {
         const targets = await this.orderSend(definition).targets({ ctx, injector: this.injector, order });
         const target = targets.find(t => t.id === targetId);
         if (!target) {
-            throw new UserInputError(`"${definition.type}" cannot be sent for target "${targetId}" of this order`);
+            throw new UserInputError(
+                `"${definition.type}" cannot be sent for target "${targetId}" of this order`,
+            );
         }
         if (!target.eligible) {
-            throw new UserInputError(target.reason ?? `"${definition.type}" cannot be sent in the current state`);
+            throw new UserInputError(
+                target.reason ?? `"${definition.type}" cannot be sent in the current state`,
+            );
         }
         return target;
     }
 
     /**
-     * The admin's RequestContext carries the admin's UI language. Emails go to the customer, so they
-     * use the channel's default language unless one is given.
+     * The admin's RequestContext carries the admin's UI language and may be global. Emails go to the
+     * customer, so they are sent in the order's Store and Market, in the Market's default language
+     * unless one is given.
      */
-    private async createEmailContext(ctx: RequestContext, languageCode?: LanguageCode): Promise<RequestContext> {
+    private async createEmailContext(
+        ctx: RequestContext,
+        orderId: ID,
+        languageCode?: LanguageCode,
+    ): Promise<RequestContext> {
+        // Read with the admin's own context, so that only an order the admin can see is found.
+        const order = await this.injector.get(OrderService).findOne(ctx, orderId, ['market']);
+        if (!order) {
+            throw new EntityNotFoundError('Order', orderId);
+        }
         const user = ctx.activeUserId
             ? await this.connection.getRepository(ctx, User).findOne({ where: { id: ctx.activeUserId } })
             : undefined;
         return this.requestContextService.create({
             req: ctx.req,
             apiType: 'admin',
-            channelOrToken: ctx.channel,
-            languageCode: languageCode ?? ctx.channel.defaultLanguageCode,
+            store: order.storeId,
+            marketCode: order.market?.code,
+            languageCode,
             user: user ?? undefined,
         });
     }

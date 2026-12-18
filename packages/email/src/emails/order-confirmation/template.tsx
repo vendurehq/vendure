@@ -24,7 +24,8 @@ export const OrderConfirmationTemplate = defineEmailTemplate<OrderConfirmationPr
         title: { label: 'Title', default: 'Thanks for your order' },
         intro: {
             label: 'Introduction',
-            default: 'We have received your order and are getting it ready. We will email you again when it ships.',
+            default:
+                'We have received your order and are getting it ready. We will email you again when it ships.',
             multiline: true,
         },
         summaryHeading: { label: 'Order summary heading', default: 'Order summary' },

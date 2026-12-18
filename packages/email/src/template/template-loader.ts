@@ -13,13 +13,14 @@ import { EmailTemplate } from './email-template';
 export interface LoadEmailTemplateInput {
     type: string;
     languageCode: LanguageCode;
-    channelCode: string;
+    /** Not set in a global context of an installation with several Stores. */
+    storeCode?: string;
 }
 
 /**
  * @description
  * Supplies a template that overrides the template of an email definition, e.g. one stored in the
- * database per channel and language. Return `undefined` to pass to the next loader, and finally to
+ * database per Store and language. Return `undefined` to pass to the next loader, and finally to
  * the definition's own template.
  *
  * @docsCategory core plugins/Email

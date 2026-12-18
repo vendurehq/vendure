@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID, RequestContext, TransactionalConnection, UserInputError } from '@vendure/core';
-import { IsNull } from 'typeorm';
+import { FindOptionsWhere, IsNull } from 'typeorm';
 
 import { EmailContentOverride } from './entities/email-content-override.entity';
 import { EmailContentOverrides, validateEmailContent } from './template/email-content';
@@ -9,13 +9,13 @@ import { EmailTemplate } from './template/email-template';
 
 /**
  * @description
- * Whether stored text applies to the active channel only, or to all channels.
+ * Whether stored text applies to the active Store only, or to all Stores.
  *
  * @docsCategory core plugins/Email
  * @docsPage EmailContent
  * @since 4.0.0
  */
-export type EmailContentScope = 'channel' | 'all-channels';
+export type EmailContentScope = 'store' | 'all-stores';
 
 /**
  * @description
@@ -32,18 +32,25 @@ export class EmailContentService {
 
     /**
      * @description
-     * The overrides that apply to an email in a language, for the context's channel.
+     * The overrides that apply to an email in a language, for the context's Store.
      */
-    async getOverrides(ctx: RequestContext, type: string, languageCode: string): Promise<EmailContentOverrides> {
-        const rows = await this.connection.getRepository(ctx, EmailContentOverride).find({
-            where: [
-                { type, languageCode: languageCode as LanguageCode, channelId: ctx.channelId },
-                { type, languageCode: languageCode as LanguageCode, channelId: IsNull() },
-            ],
-        });
+    async getOverrides(
+        ctx: RequestContext,
+        type: string,
+        languageCode: string,
+    ): Promise<EmailContentOverrides> {
+        const where: Array<FindOptionsWhere<EmailContentOverride>> = [
+            { type, languageCode: languageCode as LanguageCode, storeId: IsNull() },
+        ];
+        // A global context in an installation with several Stores has no Store, so only the text
+        // for all Stores applies.
+        if (ctx.store) {
+            where.push({ type, languageCode: languageCode as LanguageCode, storeId: ctx.store.id });
+        }
+        const rows = await this.connection.getRepository(ctx, EmailContentOverride).find({ where });
         return {
-            channel: rows.find(r => r.channelId != null)?.content,
-            allChannels: rows.find(r => r.channelId == null)?.content,
+            store: rows.find(r => r.storeId != null)?.content,
+            allStores: rows.find(r => r.storeId == null)?.content,
         };
     }
 
@@ -53,14 +60,14 @@ export class EmailContentService {
         languageCode: LanguageCode,
         scope: EmailContentScope,
     ): Promise<Record<string, string>> {
-        const row = await this.findRow(ctx, type, languageCode, this.channelIdFor(ctx, scope));
+        const row = await this.findRow(ctx, type, languageCode, this.storeIdFor(ctx, scope));
         return row?.content ?? {};
     }
 
     /**
      * @description
      * Stores the text of the given slots. An empty string removes a slot's override, so it uses the
-     * default (or the all-channels text) again. Slots not in `content` are left as they are.
+     * default (or the all-stores text) again. Slots not in `content` are left as they are.
      */
     async update(
         ctx: RequestContext,
@@ -76,9 +83,9 @@ export class EmailContentService {
         if (problems.length) {
             throw new UserInputError(problems.join('\n'));
         }
-        const channelId = this.channelIdFor(ctx, input.scope);
+        const storeId = this.storeIdFor(ctx, input.scope);
         const repository = this.connection.getRepository(ctx, EmailContentOverride);
-        const existing = await this.findRow(ctx, input.type, input.languageCode, channelId);
+        const existing = await this.findRow(ctx, input.type, input.languageCode, storeId);
         const merged: Record<string, string> = { ...existing?.content };
         for (const [name, text] of Object.entries(input.content)) {
             if (typeof text === 'string' && text.trim() !== '') {
@@ -101,7 +108,7 @@ export class EmailContentService {
                 new EmailContentOverride({
                     type: input.type,
                     languageCode: input.languageCode,
-                    channelId,
+                    storeId,
                     content: merged,
                 }),
             );
@@ -109,13 +116,19 @@ export class EmailContentService {
         return merged;
     }
 
-    private findRow(ctx: RequestContext, type: string, languageCode: LanguageCode, channelId: ID | null) {
+    private findRow(ctx: RequestContext, type: string, languageCode: LanguageCode, storeId: ID | null) {
         return this.connection.getRepository(ctx, EmailContentOverride).findOne({
-            where: { type, languageCode, channelId: channelId ?? IsNull() },
+            where: { type, languageCode, storeId: storeId ?? IsNull() },
         });
     }
 
-    private channelIdFor(ctx: RequestContext, scope: EmailContentScope): ID | null {
-        return scope === 'channel' ? ctx.channelId : null;
+    private storeIdFor(ctx: RequestContext, scope: EmailContentScope): ID | null {
+        if (scope !== 'store') {
+            return null;
+        }
+        if (!ctx.store) {
+            throw new UserInputError('Choose a Store to read or save the text of one Store.');
+        }
+        return ctx.store.id;
     }
 }

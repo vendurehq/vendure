@@ -33,7 +33,9 @@ export function markEditableContent(
             if (inTitle) {
                 return segment.replace(TOKEN, (_m, name: string) => escapeHtml(raw[name] ?? ''));
             }
-            return segment.replace(TOKEN, (_m, name: string) => slotSpan(name, raw[name] ?? '', multiline.has(name)));
+            return segment.replace(TOKEN, (_m, name: string) =>
+                slotSpan(name, raw[name] ?? '', multiline.has(name)),
+            );
         })
         .join('');
 }

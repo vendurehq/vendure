@@ -1,12 +1,12 @@
-import type { EmailDefinition } from './define-email';
-import type { EmailSender } from './sender/email-sender';
-import type { EmailTemplateLoader } from './template/template-loader';
 import { Injector, RequestContext, SerializedRequestContext, VendureEvent } from '@vendure/core';
 import { Attachment } from 'nodemailer/lib/mailer';
 import SESTransport from 'nodemailer/lib/ses-transport';
 import SMTPPool from 'nodemailer/lib/smtp-pool';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
 
+import type { EmailDefinition } from './define-email';
+import type { EmailSender } from './sender/email-sender';
+import type { EmailTemplateLoader } from './template/template-loader';
 
 export type EventWithContext = VendureEvent & { ctx: RequestContext };
 
@@ -171,7 +171,7 @@ export interface EmailJobData {
     replyTo?: string;
     templateVars: Record<string, any>;
     languageCode: string;
-    channelCode: string;
+    storeCode?: string;
     attachments: SerializedAttachment[];
     metadata?: EmailMetadata;
     /** Set by the dev API so the caller can find the outbox entry of this send. */

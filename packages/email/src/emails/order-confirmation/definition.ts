@@ -7,7 +7,13 @@ import { findSampleOrder, loadOrderForEmail, shippingLinesWithMethod } from '../
 import { OrderConfirmationTemplate } from './template';
 
 /** Order states in which the order confirmation has been (or should have been) sent. */
-const CONFIRMED_STATES = new Set(['PaymentSettled', 'PartiallyShipped', 'Shipped', 'PartiallyDelivered', 'Delivered']);
+const CONFIRMED_STATES = new Set([
+    'PaymentSettled',
+    'PartiallyShipped',
+    'Shipped',
+    'PartiallyDelivered',
+    'Delivered',
+]);
 
 /**
  * @description

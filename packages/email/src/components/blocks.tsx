@@ -21,8 +21,7 @@ import { formatDate, formatMoney } from './formatting';
  * buttons and links only, so any brand colour works.
  */
 export const emailTheme = {
-    fontFamily:
-        "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
     pageBackground: '#f4f4f5',
     cardBackground: '#ffffff',
     subtleBackground: '#fafafa',
@@ -337,7 +336,14 @@ export function EmailButton({
                 {children}
             </Button>
             {fallbackLink ? (
-                <Text style={{ margin: '16px 0 0', fontSize: '13px', lineHeight: '20px', color: emailTheme.muted }}>
+                <Text
+                    style={{
+                        margin: '16px 0 0',
+                        fontSize: '13px',
+                        lineHeight: '20px',
+                        color: emailTheme.muted,
+                    }}
+                >
                     Or open this link:{' '}
                     <Link href={href} style={{ color: primaryColor, wordBreak: 'break-all' }}>
                         {href}
@@ -357,8 +363,8 @@ export function EmailButton({
  * @since 4.0.0
  */
 export function Money({ value, currencyCode }: Readonly<{ value: number; currencyCode?: string | null }>) {
-    const languageCode = useOptionalEmailContext()?.languageCode;
-    return <>{formatMoney(value, currencyCode, languageCode)}</>;
+    const context = useOptionalEmailContext();
+    return <>{formatMoney(value, currencyCode, context?.languageCode, context?.moneyPrecision)}</>;
 }
 
 /**

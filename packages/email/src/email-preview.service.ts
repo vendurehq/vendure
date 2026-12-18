@@ -2,11 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
-    Channel,
-    ChannelService,
     Injector,
     RequestContext,
     RequestContextService,
+    Store,
     TransactionalConnection,
 } from '@vendure/core';
 import { Request } from 'express';
@@ -19,7 +18,7 @@ import { EventWithContext } from './types';
 /**
  * @description
  * The stage at which previewing an email failed, so that the caller (often an agent) knows where to
- * look: `lookup` (unknown type), `context` (channel), `sample` (no sample data), `filter` (the
+ * look: `lookup` (unknown type), `context` (no such Store, or no Store chosen), `sample` (no sample data), `filter` (the
  * definition's filter rejected the sample), `data`/`recipient` (a definition function threw),
  * `render` (the template threw) or `queue`.
  *
@@ -27,7 +26,15 @@ import { EventWithContext } from './types';
  * @docsPage EmailPreviewService
  * @since 4.0.0
  */
-export type EmailPreviewStage = 'lookup' | 'context' | 'sample' | 'filter' | 'data' | 'recipient' | 'render' | 'queue';
+export type EmailPreviewStage =
+    | 'lookup'
+    | 'context'
+    | 'sample'
+    | 'filter'
+    | 'data'
+    | 'recipient'
+    | 'render'
+    | 'queue';
 
 /**
  * @docsCategory core plugins/Email
@@ -53,7 +60,7 @@ export class EmailPreviewError extends Error {
 export interface EmailPreviewInput {
     type: string;
     languageCode?: string;
-    channelCode?: string;
+    storeCode?: string;
     /** Passed to the definition's `sample()` function, e.g. `{ order: 'ABC123' }`. */
     args?: Record<string, string>;
     /** Unsaved text for content slots, shown instead of the stored text. */
@@ -98,7 +105,11 @@ export class EmailPreviewService {
         const definition = this.emailService.getDefinition(input.type);
         if (!definition) {
             const types = this.emailService.emails.map(e => e.type).join(', ');
-            throw new EmailPreviewError('lookup', `No email type "${input.type}". Available types: ${types}`, 404);
+            throw new EmailPreviewError(
+                'lookup',
+                `No email type "${input.type}". Available types: ${types}`,
+                404,
+            );
         }
         const args = input.args ?? {};
         const ctx = await this.runStage('context', () => this.createContext(input, req));
@@ -129,7 +140,7 @@ export class EmailPreviewService {
                 from: job.from,
                 templateVars: job.templateVars,
                 languageCode: job.languageCode,
-                channelCode: job.channelCode,
+                storeCode: job.storeCode,
                 contentDraft: input.contentDraft,
                 editable: input.editable,
             }),
@@ -139,7 +150,7 @@ export class EmailPreviewService {
             type: definition.type,
             label: definition.label ?? definition.type,
             languageCode: job.languageCode,
-            channelCode: job.channelCode,
+            storeCode: job.storeCode,
             sampleArgs,
             email: {
                 recipient: job.recipient,
@@ -163,7 +174,7 @@ export class EmailPreviewService {
      * Renders every email (or the given types) in each language. Missing sample data, or a sample the
      * filter rejects, is reported as skipped rather than failed.
      */
-    async check(input: { languageCodes?: string[]; channelCode?: string; types?: string[] }, req?: Request) {
+    async check(input: { languageCodes?: string[]; storeCode?: string; types?: string[] }, req?: Request) {
         const languageCodes = input.languageCodes?.length ? input.languageCodes : [undefined];
         const results: any[] = [];
         for (const definition of this.emailService.emails) {
@@ -173,7 +184,7 @@ export class EmailPreviewService {
             for (const languageCode of languageCodes) {
                 try {
                     const result = await this.render(
-                        { type: definition.type, languageCode, channelCode: input.channelCode },
+                        { type: definition.type, languageCode, storeCode: input.storeCode },
                         req,
                     );
                     results.push({
@@ -191,7 +202,13 @@ export class EmailPreviewService {
                         !e.cause &&
                         (error.stage === 'filter' || error.stage === 'sample');
                     const { ok: _ok, ...errorFields } = error;
-                    results.push({ type: definition.type, languageCode, ok: skipped, skipped, ...errorFields });
+                    results.push({
+                        type: definition.type,
+                        languageCode,
+                        ok: skipped,
+                        skipped,
+                        ...errorFields,
+                    });
                 }
             }
         }
@@ -223,26 +240,29 @@ export class EmailPreviewService {
 
     private async createContext(input: EmailPreviewInput, req?: Request): Promise<RequestContext> {
         const injector = new Injector(this.moduleRef);
-        let channel: Channel | undefined | null;
-        if (input.channelCode) {
-            const found = await injector
+        // Without a language, the context has the default language of the Store's default Market.
+        const languageCode = (input.languageCode as LanguageCode | undefined) || undefined;
+        if (input.storeCode) {
+            const store = await injector
                 .get(TransactionalConnection)
-                .rawConnection.getRepository(Channel)
-                .findOne({ where: { code: input.channelCode }, select: { id: true, token: true } });
-            if (!found) {
-                throw new EmailPreviewError('context', `No channel with code "${input.channelCode}"`, 404);
+                .rawConnection.getRepository(Store)
+                .findOne({ where: { code: input.storeCode }, select: { id: true } });
+            if (!store) {
+                throw new EmailPreviewError('context', `No Store with code "${input.storeCode}"`, 404);
             }
-            // The cached channel has the relations (e.g. the default tax zone) that pricing needs.
-            channel = await injector.get(ChannelService).getChannelFromToken(found.token);
-        } else {
-            channel = await injector.get(ChannelService).getDefaultChannel();
+            return injector
+                .get(RequestContextService)
+                .create({ req, apiType: 'admin', store: store.id, languageCode });
         }
-        return injector.get(RequestContextService).create({
-            req,
-            apiType: 'admin',
-            channelOrToken: channel,
-            languageCode: (input.languageCode as LanguageCode) ?? channel.defaultLanguageCode,
-        });
+        // A global context has the Store when there is only one.
+        const ctx = await injector.get(RequestContextService).create({ req, apiType: 'admin', languageCode });
+        if (!ctx.store) {
+            throw new EmailPreviewError(
+                'context',
+                'There are several Stores, so choose the Store to preview the email in (`--store <code>`).',
+            );
+        }
+        return ctx;
     }
 
     private async runStage<T>(stage: EmailPreviewStage, fn: () => Promise<T>): Promise<T> {

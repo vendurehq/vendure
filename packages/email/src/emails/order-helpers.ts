@@ -7,6 +7,7 @@ import {
     OrderService,
     RequestContext,
     ShippingLine,
+    Store,
     TransactionalConnection,
 } from '@vendure/core';
 
@@ -22,7 +23,11 @@ import { OrderEmailTarget } from '../define-email';
  * @docsPage Order email helpers
  * @since 4.0.0
  */
-export async function loadOrderForEmail(ctx: RequestContext, injector: Injector, orderId: ID): Promise<Order> {
+export async function loadOrderForEmail(
+    ctx: RequestContext,
+    injector: Injector,
+    orderId: ID,
+): Promise<Order> {
     const order = await injector.get(OrderService).findOne(ctx, orderId);
     if (!order) {
         throw new Error(`No order with id "${String(orderId)}"`);
@@ -31,6 +36,7 @@ export async function loadOrderForEmail(ctx: RequestContext, injector: Injector,
         relations: [
             'lines.featuredAsset',
             'shippingLines.shippingMethod',
+            'surcharges',
             'payments',
             'payments.refunds',
             'fulfillments',
@@ -75,7 +81,17 @@ export function toAbsoluteAssetUrls(ctx: RequestContext, order: Order, injector:
 }
 
 /**
- * Finds the most recent placed order with a customer in the context's channel, or the order with the
+ * The Store of the context, for the sample data, which is read from one Store.
+ */
+export function requireStore(ctx: RequestContext): Store {
+    if (!ctx.store) {
+        throw new Error('Sample data is read from one Store, and this context has none. Choose a Store.');
+    }
+    return ctx.store;
+}
+
+/**
+ * Finds the most recent placed order with a customer in the context's Store, or the order with the
  * given code or id. Used by the sample events.
  */
 export async function findSampleOrder(
@@ -87,15 +103,16 @@ export async function findSampleOrder(
     const orderService = injector.get(OrderService);
     if (args.order) {
         const found =
-            (await orderService.findOneByCode(ctx, args.order)) ?? (await orderService.findOne(ctx, args.order));
+            (await orderService.findOneByCode(ctx, args.order)) ??
+            (await orderService.findOne(ctx, args.order));
         return found ? loadOrderForEmail(ctx, injector, found.id) : undefined;
     }
     const qb = injector
         .get(TransactionalConnection)
         .getRepository(ctx, Order)
         .createQueryBuilder('order')
-        .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
-        .where('order.orderPlacedAt IS NOT NULL')
+        .where('order.storeId = :storeId', { storeId: requireStore(ctx).id })
+        .andWhere('order.orderPlacedAt IS NOT NULL')
         .andWhere('order.customerId IS NOT NULL')
         .orderBy('order.orderPlacedAt', 'DESC')
         .select(['order.id']);
@@ -118,7 +135,9 @@ export async function findSampleOrderWithTarget(
     const pick = (order: Order, anyState: boolean) => {
         const all = targets(order);
         const fallback = anyState ? all[0] : undefined;
-        const wanted = args.target ? all.find(t => t.id === args.target) : (all.find(t => t.eligible) ?? fallback);
+        const wanted = args.target
+            ? all.find(t => t.id === args.target)
+            : (all.find(t => t.eligible) ?? fallback);
         return wanted ? { order, targetId: wanted.id } : undefined;
     };
     if (args.order) {
@@ -131,8 +150,8 @@ export async function findSampleOrderWithTarget(
         .get(TransactionalConnection)
         .getRepository(ctx, Order)
         .createQueryBuilder('order')
-        .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
-        .where('order.customerId IS NOT NULL')
+        .where('order.storeId = :storeId', { storeId: requireStore(ctx).id })
+        .andWhere('order.customerId IS NOT NULL')
         .orderBy('order.updatedAt', 'DESC')
         .select(['order.id'])
         .limit(50)

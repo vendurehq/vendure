@@ -15,7 +15,7 @@ const order = {
     lines: [],
     customer: { firstName: 'Ada', lastName: 'Lovelace' },
 };
-const context = { languageCode: 'en', channelCode: 'default' };
+const context = { languageCode: 'en', storeCode: 'default' };
 
 describe('resolveEmailContent()', () => {
     const props = {
@@ -24,27 +24,27 @@ describe('resolveEmailContent()', () => {
         branding: { name: 'Shop' },
     };
 
-    it('uses the draft, then the channel text, then the all-channels text, then the default', () => {
+    it('uses the draft, then the Store text, then the all-stores text, then the default', () => {
         const { values, origins } = resolveEmailContent(
             OrderShippedTemplate,
             props,
             context,
-            { channel: { title: 'Channel title' }, allChannels: { title: 'All title', intro: 'All intro' } },
+            { store: { title: 'Store title' }, allStores: { title: 'All title', intro: 'All intro' } },
             { subject: 'Draft {{ orderCode }}' },
         );
         expect(values.subject).toBe('Draft T_1');
         expect(origins.subject).toBe('draft');
-        expect(values.title).toBe('Channel title');
-        expect(origins.title).toBe('channel');
+        expect(values.title).toBe('Store title');
+        expect(origins.title).toBe('store');
         expect(values.intro).toBe('All intro');
-        expect(origins.intro).toBe('all-channels');
+        expect(origins.intro).toBe('all-stores');
         expect(values.shipmentHeading).toBe('In this shipment');
         expect(origins.shipmentHeading).toBe('default');
     });
 
     it('treats empty text as not set', () => {
         const { origins } = resolveEmailContent(OrderShippedTemplate, props, context, {
-            channel: { title: '  ' },
+            store: { title: '  ' },
         });
         expect(origins.title).toBe('default');
     });
@@ -105,46 +105,46 @@ describe('validateEmailContent()', () => {
 });
 
 describe('rendering with content', () => {
-    function service(overrides: { channel?: Record<string, string>; allChannels?: Record<string, string> }) {
+    function service(overrides: { store?: Record<string, string>; allStores?: Record<string, string> }) {
         const contentService = { getOverrides: () => Promise.resolve(overrides) };
         return new EmailRenderService(
             { emails: [orderRefundedEmail], templateLoaders: [] } as any,
-            {} as any,
+            { get: () => ({ entityOptions: { moneyStrategy: {} } }) } as any,
             contentService as any,
         );
     }
 
     it('uses stored text for the subject and body, and reports where each slot came from', async () => {
         const result = await service({
-            allChannels: { subject: 'Money back for {{ orderCode }}', title: 'Refund!' },
+            allStores: { subject: 'Money back for {{ orderCode }}', title: 'Refund!' },
         }).render(RequestContext.empty(), {
             type: 'order-refunded',
             from: 'x',
             templateVars: { order, refund: { total: 5000 } },
             languageCode: LanguageCode.en,
-            channelCode: 'default',
+            storeCode: 'default',
             contentDraft: { note: 'Draft note' },
         });
         expect(result.subject).toBe('Money back for T_1');
         expect(result.html).toContain('Refund!');
         expect(result.html).toContain('Draft note');
         expect(result.contentOrigins).toMatchObject({
-            subject: 'all-channels',
-            title: 'all-channels',
+            subject: 'all-stores',
+            title: 'all-stores',
             note: 'draft',
             intro: 'default',
         });
     });
 
     it('marks the text for editing and shows variables in curly brackets', async () => {
-        const result = await service({ allChannels: { title: 'Money back for {{ orderCode }}' } }).render(
+        const result = await service({ allStores: { title: 'Money back for {{ orderCode }}' } }).render(
             RequestContext.empty(),
             {
                 type: 'order-refunded',
                 from: 'x',
                 templateVars: { order, refund: { total: 5000 } },
                 languageCode: LanguageCode.en,
-                channelCode: 'default',
+                storeCode: 'default',
                 editable: true,
             },
         );

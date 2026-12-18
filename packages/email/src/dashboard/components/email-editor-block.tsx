@@ -11,7 +11,7 @@ import {
     NativeSelect,
     NativeSelectOption,
     toast,
-    useChannel,
+    useScope,
     useMutation,
     usePermissions,
     useQuery,
@@ -67,7 +67,7 @@ export interface EmailEditorView {
 export const defaultEmailEditorView: EmailEditorView = {
     mode: 'edit',
     width: 'desktop',
-    scope: 'ALL_CHANNELS',
+    scope: 'ALL_STORES',
 };
 
 export function EmailEditorBlock({
@@ -83,12 +83,16 @@ export function EmailEditorBlock({
 }>) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const { activeChannel } = useChannel();
+    // In a global scope of an installation with several Stores, there is no Store: the preview
+    // then asks for one, and text can only be saved for all Stores.
+    const { store, market } = useScope();
     const { hasPermissions } = usePermissions();
     const canEdit = hasPermissions(['UpdateSettings']);
-    const languages: string[] = activeChannel?.availableLanguageCodes ?? [];
-    const { mode, width, scope } = view;
-    const languageCode = view.languageCode ?? activeChannel?.defaultLanguageCode ?? 'en';
+    const languages: string[] = market?.availableLanguageCodes ?? [];
+    const { mode, width } = view;
+    const scope: EmailContentScope = store ? view.scope : 'ALL_STORES';
+    const languageCode =
+        view.languageCode ?? market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
     const updateView = (change: Partial<EmailEditorView>) =>
         onViewChange(current => ({ ...current, ...change }));
     const [orderCode, setOrderCode] = useState(initialOrderCode ?? '');
@@ -100,8 +104,8 @@ export function EmailEditorBlock({
     const [previewVersion, setPreviewVersion] = useState(0);
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const lastTarget = useRef<
-        { kind: 'field'; name: string; element: HTMLInputElement } | { kind: 'preview' }
-    >();
+        { kind: 'field'; name: string; element: HTMLInputElement } | { kind: 'preview' } | undefined
+    >(undefined);
 
     const contentVariables = { type: email.type, languageCode, scope };
     const contentQuery = useQuery<{ emailContent: EmailContentData }>({
@@ -133,7 +137,7 @@ export function EmailEditorBlock({
     const previewBase = {
         type: email.type,
         languageCode,
-        channelCode: activeChannel?.code,
+        storeCode: store?.code,
         sampleArgs: email.canSendFromOrder && appliedOrderCode ? { order: appliedOrderCode } : undefined,
         editable: editing,
     };
@@ -224,7 +228,7 @@ export function EmailEditorBlock({
                     languages={languages.length ? languages : [languageCode]}
                     languageCode={languageCode}
                     scope={scope}
-                    channelCode={activeChannel?.code ?? ''}
+                    storeCode={store?.code}
                     onChange={updateView}
                 />
                 {canEdit ? <ModeToggle mode={mode} onChange={switchMode} /> : null}
@@ -333,13 +337,13 @@ function TextSettings({
     languages,
     languageCode,
     scope,
-    channelCode,
+    storeCode,
     onChange,
 }: Readonly<{
     languages: string[];
     languageCode: string;
     scope: EmailContentScope;
-    channelCode: string;
+    storeCode?: string;
     onChange: (change: Partial<EmailEditorView>) => void;
 }>) {
     const { t } = useLingui();
@@ -370,8 +374,10 @@ function TextSettings({
                     value={scope}
                     onChange={e => onChange({ scope: e.target.value as EmailContentScope })}
                 >
-                    <NativeSelectOption value="ALL_CHANNELS">{t`All channels`}</NativeSelectOption>
-                    <NativeSelectOption value="CHANNEL">{t`This channel only (${channelCode})`}</NativeSelectOption>
+                    <NativeSelectOption value="ALL_STORES">{t`All Stores`}</NativeSelectOption>
+                    {storeCode ? (
+                        <NativeSelectOption value="STORE">{t`This Store only (${storeCode})`}</NativeSelectOption>
+                    ) : null}
                 </NativeSelect>
             </div>
         </>

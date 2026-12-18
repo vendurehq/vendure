@@ -26,7 +26,12 @@ export const orderCancelledEmail = defineEmail({
     metadata: ({ data }) => ({ orderId: data.order.id }),
     template: markPackageDefault(OrderCancelledTemplate),
     sample: async ({ ctx, injector, args }) => {
-        const order = await findSampleOrder(ctx, injector, args, args.order ? undefined : { states: ['Cancelled'] });
+        const order = await findSampleOrder(
+            ctx,
+            injector,
+            args,
+            args.order ? undefined : { states: ['Cancelled'] },
+        );
         return order && new OrderStateTransitionEvent('PaymentSettled', 'Cancelled', ctx, order);
     },
     orderSend: {
@@ -35,9 +40,11 @@ export const orderCancelledEmail = defineEmail({
                 id: String(order.id),
                 label: `Order ${order.code}`,
                 eligible: order.state === 'Cancelled',
-                reason: order.state === 'Cancelled' ? undefined : `The order is "${order.state}", not cancelled.`,
+                reason:
+                    order.state === 'Cancelled' ? undefined : `The order is "${order.state}", not cancelled.`,
             },
         ],
-        createEvent: ({ ctx, order }) => new OrderStateTransitionEvent('PaymentSettled', 'Cancelled', ctx, order),
+        createEvent: ({ ctx, order }) =>
+            new OrderStateTransitionEvent('PaymentSettled', 'Cancelled', ctx, order),
     },
 });

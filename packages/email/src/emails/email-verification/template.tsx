@@ -1,4 +1,11 @@
-import { EmailButton, EmailLayout, EmailMutedText, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
+import {
+    EmailButton,
+    EmailLayout,
+    EmailMutedText,
+    EmailSection,
+    EmailText,
+    EmailTitle,
+} from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
 import { useEmailContent } from '../../template/email-content';

@@ -4,18 +4,35 @@
  * currency (e.g. cents), e.g. `formatMoney(1234, 'USD', 'en')` => `"$12.34"`. If no currency code
  * is given, the amount is formatted as a plain decimal number.
  *
+ * `precision` is the number of decimal places of the stored amounts, from the configured
+ * {@link MoneyStrategy}. With a currency code, every decimal place is shown, as the Dashboard
+ * does: `formatMoney(9595, 'EUR', 'en', 4)` => `"€0.9595"`. Templates get it from
+ * `useEmailContext().moneyPrecision`, and variables from their context.
+ *
  * @docsCategory core plugins/Email
  * @docsPage Email components
  * @since 4.0.0
  */
-export function formatMoney(amount: number, currencyCode?: string | null, locale?: string): string {
+export function formatMoney(
+    amount: number,
+    currencyCode?: string | null,
+    locale?: string,
+    precision = 2,
+): string {
     const resolvedLocale = toIntlLocale(locale);
+    const value = amount / 10 ** precision;
     if (!currencyCode) {
-        return new Intl.NumberFormat(resolvedLocale, { style: 'decimal' }).format(amount / 100);
+        return new Intl.NumberFormat(resolvedLocale, {
+            style: 'decimal',
+            maximumFractionDigits: precision,
+        }).format(value);
     }
-    return new Intl.NumberFormat(resolvedLocale, { style: 'currency', currency: currencyCode }).format(
-        amount / 100,
-    );
+    return new Intl.NumberFormat(resolvedLocale, {
+        style: 'currency',
+        currency: currencyCode,
+        minimumFractionDigits: precision,
+        maximumFractionDigits: precision,
+    }).format(value);
 }
 
 /**

@@ -1,4 +1,11 @@
-import { EmailButton, EmailLayout, EmailMutedText, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
+import {
+    EmailButton,
+    EmailLayout,
+    EmailMutedText,
+    EmailSection,
+    EmailText,
+    EmailTitle,
+} from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
 import { useEmailContent } from '../../template/email-content';
@@ -24,7 +31,8 @@ export const PasswordResetTemplate = defineEmailTemplate<PasswordResetProps>({
         buttonLabel: { label: 'Button label', default: 'Choose a new password' },
         note: {
             label: 'Note',
-            default: 'If you did not ask for this, you can ignore this email. Your password has not been changed.',
+            default:
+                'If you did not ask for this, you can ignore this email. Your password has not been changed.',
             multiline: true,
         },
     },

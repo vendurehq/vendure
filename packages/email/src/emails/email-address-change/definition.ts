@@ -29,7 +29,8 @@ export const emailAddressChangeEmail = defineEmail({
             return undefined;
         }
         const nativeAuth = user.getNativeAuthenticationMethod();
-        nativeAuth.identifierChangeToken = nativeAuth.identifierChangeToken ?? 'sample-identifier-change-token';
+        nativeAuth.identifierChangeToken =
+            nativeAuth.identifierChangeToken ?? 'sample-identifier-change-token';
         nativeAuth.pendingIdentifier =
             input.args.newEmail ?? nativeAuth.pendingIdentifier ?? `new.${nativeAuth.identifier}`;
         return new IdentifierChangeRequestEvent(input.ctx, user);

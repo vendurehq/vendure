@@ -32,7 +32,7 @@ export const emailAdminApiExtensions = gql`
     input EmailPreviewInput {
         type: String!
         languageCode: LanguageCode
-        channelCode: String
+        storeCode: String
         "Passed to the email's sample() function, e.g. { order: 'ABC123' }"
         sampleArgs: JSON
         "Unsaved text for content slots, by slot name. Shown instead of the stored text"
@@ -44,22 +44,23 @@ export const emailAdminApiExtensions = gql`
     type EmailPreview {
         type: String!
         languageCode: String!
-        channelCode: String!
+        "Not set in a global context of an installation with several Stores"
+        storeCode: String
         recipient: String!
         from: String!
         subject: String!
         html: String!
         text: String!
         templateOrigin: String!
-        "Where the text of each content slot came from: draft, channel, all-channels or default"
+        "Where the text of each content slot came from: draft, store, all-stores or default"
         contentOrigins: JSON!
     }
 
     enum EmailContentScope {
-        "Text for the active channel only"
-        CHANNEL
-        "Text for all channels. A channel's own text takes precedence"
-        ALL_CHANNELS
+        "Text for the active Store only"
+        STORE
+        "Text for all Stores. A Store's own text takes precedence"
+        ALL_STORES
     }
 
     type EmailContentField {
@@ -70,7 +71,7 @@ export const emailAdminApiExtensions = gql`
         defaultValue: String!
         "The text stored for this scope, or null when the slot falls back"
         value: String
-        "The text used when this scope has none: the all-channels text, or the default"
+        "The text used when this scope has none: the all-stores text, or the default"
         fallbackValue: String!
     }
 
@@ -115,7 +116,7 @@ export const emailAdminApiExtensions = gql`
         previewEmail(input: EmailPreviewInput!): EmailPreview!
         "Emails sent in dev mode, newest first. Empty when not in dev mode"
         emailOutbox(type: String, limit: Int): [EmailOutboxEntry!]!
-        "The editable text of an email in one language, for the active channel or all channels"
+        "The editable text of an email in one language, for the active Store or all Stores"
         emailContent(type: String!, languageCode: LanguageCode!, scope: EmailContentScope!): EmailContent!
     }
 
@@ -154,23 +155,30 @@ export class EmailAdminResolver {
             input: {
                 type: string;
                 languageCode?: string;
-                channelCode?: string;
+                storeCode?: string;
                 sampleArgs?: Record<string, any>;
                 content?: Record<string, any>;
                 editable?: boolean;
             };
         },
     ) {
-        const { type, languageCode, channelCode, sampleArgs, content, editable } = args.input;
+        const { type, languageCode, storeCode, sampleArgs, content, editable } = args.input;
         try {
             const result = await this.previewService.render(
-                { type, languageCode, channelCode, args: toStringRecord(sampleArgs), contentDraft: toStringRecord(content), editable: !!editable },
+                {
+                    type,
+                    languageCode,
+                    storeCode,
+                    args: toStringRecord(sampleArgs),
+                    contentDraft: toStringRecord(content),
+                    editable: !!editable,
+                },
                 req,
             );
             return {
                 type: result.type,
                 languageCode: result.languageCode,
-                channelCode: result.channelCode,
+                storeCode: result.storeCode,
                 ...result.email,
             };
         } catch (e: any) {
@@ -196,7 +204,7 @@ export class EmailAdminResolver {
     @Allow(Permission.ReadSettings)
     emailContent(
         @Ctx() ctx: RequestContext,
-        @Args() args: { type: string; languageCode: LanguageCode; scope: 'CHANNEL' | 'ALL_CHANNELS' },
+        @Args() args: { type: string; languageCode: LanguageCode; scope: 'STORE' | 'ALL_STORES' },
     ) {
         return this.getContent(ctx, args.type, args.languageCode, toScope(args.scope));
     }
@@ -211,7 +219,7 @@ export class EmailAdminResolver {
             input: {
                 type: string;
                 languageCode: LanguageCode;
-                scope: 'CHANNEL' | 'ALL_CHANNELS';
+                scope: 'STORE' | 'ALL_STORES';
                 content: Record<string, any>;
             };
         },
@@ -227,24 +235,29 @@ export class EmailAdminResolver {
         return this.getContent(ctx, type, languageCode, scope);
     }
 
-    private async getContent(ctx: RequestContext, type: string, languageCode: LanguageCode, scope: EmailContentScope) {
+    private async getContent(
+        ctx: RequestContext,
+        type: string,
+        languageCode: LanguageCode,
+        scope: EmailContentScope,
+    ) {
         const template = await this.getTemplate(ctx, type, languageCode);
         const stored = await this.contentService.getStored(ctx, type, languageCode, scope);
-        const allChannels =
-            scope === 'channel'
-                ? await this.contentService.getStored(ctx, type, languageCode, 'all-channels')
+        const allStores =
+            scope === 'store'
+                ? await this.contentService.getStored(ctx, type, languageCode, 'all-stores')
                 : {};
         return {
             type,
             languageCode,
-            scope: scope === 'channel' ? 'CHANNEL' : 'ALL_CHANNELS',
+            scope: scope === 'store' ? 'STORE' : 'ALL_STORES',
             fields: Object.entries(template.content ?? {}).map(([name, slot]) => ({
                 name,
                 label: slot.label,
                 multiline: !!slot.multiline,
                 defaultValue: slot.default,
                 value: stored[name] ?? null,
-                fallbackValue: allChannels[name] ?? slot.default,
+                fallbackValue: allStores[name] ?? slot.default,
             })),
             variables: listEmailVariables(template),
         };
@@ -255,7 +268,7 @@ export class EmailAdminResolver {
             const { template } = await this.renderService.resolveTemplate(ctx, {
                 type,
                 languageCode,
-                channelCode: ctx.channel.code,
+                storeCode: ctx.store?.code,
             });
             return template;
         } catch (e: any) {
@@ -264,8 +277,8 @@ export class EmailAdminResolver {
     }
 }
 
-function toScope(scope: 'CHANNEL' | 'ALL_CHANNELS'): EmailContentScope {
-    return scope === 'CHANNEL' ? 'channel' : 'all-channels';
+function toScope(scope: 'STORE' | 'ALL_STORES'): EmailContentScope {
+    return scope === 'STORE' ? 'store' : 'all-stores';
 }
 
 function toStringRecord(value: Record<string, any> | undefined): Record<string, string> {

@@ -48,6 +48,8 @@ export interface EmailOrderLine {
 export interface EmailShippingLine {
     priceWithTax: number;
     shippingMethod?: { name: string } | null;
+    /** The name of the chosen option, when the shipping method offers several. */
+    shippingOptionName?: string | null;
 }
 
 /**
@@ -63,6 +65,8 @@ export interface EmailOrder {
     totalWithTax: number;
     lines: EmailOrderLine[];
     discounts?: Array<{ description: string; amountWithTax: number }>;
+    /** Surcharges and fees. They are not part of the subtotal. */
+    surcharges?: Array<{ description: string; priceWithTax: number }>;
     shippingAddress?: EmailOrderAddress | null;
     customer?: { firstName?: string | null; lastName?: string | null } | null;
 }
@@ -138,7 +142,10 @@ export function OrderHighlights({ order }: Readonly<{ order: EmailOrder }>) {
  * @docsPage Email components
  * @since 4.0.0
  */
-export function AddressBlock({ heading, address }: Readonly<{ heading?: string; address?: EmailOrderAddress | null }>) {
+export function AddressBlock({
+    heading,
+    address,
+}: Readonly<{ heading?: string; address?: EmailOrderAddress | null }>) {
     if (!address) {
         return null;
     }
@@ -181,8 +188,18 @@ const cell: CSSProperties = {
     color: emailTheme.text,
     verticalAlign: 'middle',
 };
-const amountCell: CSSProperties = { ...cell, textAlign: 'right', whiteSpace: 'nowrap', color: emailTheme.heading };
-const totalsCell: CSSProperties = { padding: '4px 0', fontSize: '14px', lineHeight: '22px', color: emailTheme.text };
+const amountCell: CSSProperties = {
+    ...cell,
+    textAlign: 'right',
+    whiteSpace: 'nowrap',
+    color: emailTheme.heading,
+};
+const totalsCell: CSSProperties = {
+    padding: '4px 0',
+    fontSize: '14px',
+    lineHeight: '22px',
+    color: emailTheme.text,
+};
 const totalsAmount: CSSProperties = { ...totalsCell, textAlign: 'right', whiteSpace: 'nowrap' };
 
 function LineImage({ src, alt }: Readonly<{ src?: string | null; alt: string }>) {
@@ -225,9 +242,19 @@ function LineName({ name, quantity }: Readonly<{ name: string; quantity: number 
     );
 }
 
+function shippingLabel(shippingLine: EmailShippingLine): string {
+    const method = shippingLine.shippingMethod?.name;
+    if (!method) {
+        return 'Shipping';
+    }
+    return shippingLine.shippingOptionName
+        ? `Shipping (${method}: ${shippingLine.shippingOptionName})`
+        : `Shipping (${method})`;
+}
+
 /**
  * @description
- * The order lines with images, then the sub-total, discounts, shipping and total.
+ * The order lines with images, then the sub-total, discounts, shipping, surcharges and total.
  *
  * @docsCategory core plugins/Email
  * @docsPage Email components
@@ -292,11 +319,17 @@ export function OrderSummary({
                     ))}
                     {shippingLines.map(shippingLine => (
                         <tr key={shippingLine.shippingMethod?.name ?? 'shipping'}>
-                            <td style={totalsCell}>
-                                {shippingLine.shippingMethod ? `Shipping (${shippingLine.shippingMethod.name})` : 'Shipping'}
-                            </td>
+                            <td style={totalsCell}>{shippingLabel(shippingLine)}</td>
                             <td style={totalsAmount}>
                                 <Money value={shippingLine.priceWithTax} currencyCode={currencyCode} />
+                            </td>
+                        </tr>
+                    ))}
+                    {(order.surcharges ?? []).map((surcharge, index) => (
+                        <tr key={`${surcharge.description}-${index}`}>
+                            <td style={totalsCell}>{surcharge.description}</td>
+                            <td style={totalsAmount}>
+                                <Money value={surcharge.priceWithTax} currencyCode={currencyCode} />
                             </td>
                         </tr>
                     ))}
@@ -362,7 +395,9 @@ export function FulfillmentSummary({ fulfillment }: Readonly<{ fulfillment: Emai
                 {fulfillment.trackingCode ? (
                     <Column style={{ width: '50%', verticalAlign: 'top' }}>
                         <Text style={label}>Tracking number</Text>
-                        <Text style={{ ...value, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                        <Text
+                            style={{ ...value, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                        >
                             {fulfillment.trackingCode}
                         </Text>
                     </Column>

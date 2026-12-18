@@ -23,9 +23,16 @@ export interface EmailRenderContext {
     languageCode: LanguageCode;
     /**
      * @description
-     * The code of the Channel the email is being sent for.
+     * The code of the Store the email is being sent for. Not set for an email sent in a global
+     * context of an installation with several Stores, such as an administrator email.
      */
-    channelCode: string;
+    storeCode?: string;
+    /**
+     * @description
+     * The number of decimal places of money amounts, from the configured {@link MoneyStrategy}.
+     * {@link formatMoney} and the `Money` component use it.
+     */
+    moneyPrecision: number;
 }
 
 /** @internal */
@@ -34,7 +41,7 @@ export const EmailRenderReactContext = createContext<EmailRenderContext | undefi
 /**
  * @description
  * A React hook which returns the {@link EmailRenderContext} of the email being rendered. Use it
- * to translate a template or vary it by channel.
+ * to translate a template or vary it by Store.
  *
  * @example
  * ```tsx

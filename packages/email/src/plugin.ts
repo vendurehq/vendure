@@ -1,4 +1,10 @@
-import { Inject, MiddlewareConsumer, NestModule, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import {
+    Inject,
+    MiddlewareConsumer,
+    NestModule,
+    OnApplicationBootstrap,
+    OnApplicationShutdown,
+} from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import {
     EventBus,
@@ -26,7 +32,12 @@ import { EmailProcessor } from './email-processor';
 import { EmailRenderService } from './email-render.service';
 import { EmailService } from './email.service';
 import { EmailContentOverride } from './entities/email-content-override.entity';
-import { EmailPluginDevModeOptions, EmailPluginOptions, EventWithContext, InitializedEmailPluginOptions } from './types';
+import {
+    EmailPluginDevModeOptions,
+    EmailPluginOptions,
+    EventWithContext,
+    InitializedEmailPluginOptions,
+} from './types';
 
 /**
  * @description
@@ -84,7 +95,9 @@ import { EmailPluginDevModeOptions, EmailPluginOptions, EventWithContext, Initia
     },
     dashboard: '../src/dashboard/index.tsx',
     configuration: config => {
-        const hasLegacyPlugin = config.plugins.some(p => p !== EmailPlugin && (p as any).name === 'EmailPlugin');
+        const hasLegacyPlugin = config.plugins.some(
+            p => p !== EmailPlugin && (p as any).name === 'EmailPlugin',
+        );
         if (hasLegacyPlugin) {
             throw new Error(
                 'Both @vendure/email and @vendure/email-plugin are configured, so every email would be sent twice. ' +
@@ -93,7 +106,8 @@ import { EmailPluginDevModeOptions, EmailPluginOptions, EventWithContext, Initia
         }
         return config;
     },
-    compatibility: '^3.0.0',
+    // TODO(v4.0.0): '^4.0.0' once the workspace version is 4.x.
+    compatibility: '>=3.8.0 <5.0.0-0',
 })
 export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdown, NestModule {
     private static options: InitializedEmailPluginOptions;
@@ -137,7 +151,9 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
             await this.emailService.useJobQueue(this.emailProcessor);
         }
         for (const email of this.options.emails) {
-            this.eventBus.ofType(email.event).subscribe(event => this.handleEvent(email, event as EventWithContext));
+            this.eventBus
+                .ofType(email.event)
+                .subscribe(event => this.handleEvent(email, event as EventWithContext));
         }
     }
 

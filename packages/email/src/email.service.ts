@@ -83,7 +83,9 @@ export class EmailService {
         } else if (this.directProcessor) {
             await this.directProcessor.process(job);
         } else {
-            throw new Error('The EmailPlugin has not finished bootstrapping, so the email cannot be queued yet');
+            throw new Error(
+                'The EmailPlugin has not finished bootstrapping, so the email cannot be queued yet',
+            );
         }
     }
 }

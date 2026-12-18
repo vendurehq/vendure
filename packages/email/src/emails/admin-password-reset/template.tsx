@@ -1,4 +1,11 @@
-import { EmailButton, EmailLayout, EmailMutedText, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
+import {
+    EmailButton,
+    EmailLayout,
+    EmailMutedText,
+    EmailSection,
+    EmailText,
+    EmailTitle,
+} from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
 import { useEmailContent } from '../../template/email-content';
@@ -14,17 +21,22 @@ export interface AdminPasswordResetProps {
 export const AdminPasswordResetTemplate = defineEmailTemplate<AdminPasswordResetProps>({
     content: {
         subject: { label: 'Subject', default: 'Reset your Dashboard password' },
-        preview: { label: 'Inbox preview text', default: 'Choose a new password for your administrator account' },
+        preview: {
+            label: 'Inbox preview text',
+            default: 'Choose a new password for your administrator account',
+        },
         title: { label: 'Title', default: 'Reset your password' },
         intro: {
             label: 'Introduction',
-            default: 'We received a request to reset the password of your administrator account. Choose a new one below.',
+            default:
+                'We received a request to reset the password of your administrator account. Choose a new one below.',
             multiline: true,
         },
         buttonLabel: { label: 'Button label', default: 'Choose a new password' },
         note: {
             label: 'Note',
-            default: 'If you did not ask for this, you can ignore this email. Your password has not been changed.',
+            default:
+                'If you did not ask for this, you can ignore this email. Your password has not been changed.',
             multiline: true,
         },
     },

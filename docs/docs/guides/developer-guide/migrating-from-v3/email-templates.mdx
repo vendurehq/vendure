@@ -7,7 +7,7 @@ order: 7
 
 import { Callout } from '@vendure-io/docs-provider/components';
 
-Vendure v4 adds a new package, `@vendure/email`, which is the default for new projects. Each email is defined with `defineEmail()` and has a React template, rendered with [React Email](https://react.email/). See [Email & Notifications](/core-concepts/email/).
+Vendure v4 adds a new package, `@vendure/email`, which replaces `@vendure/email-plugin`. Each email is defined with `defineEmail()` and has a React template, rendered with [React Email](https://react.email/). See [Email & Notifications](/core-concepts/email/).
 
 The v3 package, `@vendure/email-plugin`, is unchanged on v4. It is deprecated, only receives security fixes, and will be removed in v5.
 
@@ -99,7 +99,7 @@ For each handler of your own, write a definition with `defineEmail()` and a temp
 | `.setMetadata(fn)` | `metadata: ({ event, data }) => metadata` |
 | `.setMockEvent(event)` | `sample: ({ ctx, injector, args }) => event`. Builds the event from your database. |
 | `.setPlainTextBody(fn)` | `text` of the template |
-| `.addTemplate()` per language or channel | `useEmailContext().languageCode` in the template, or an `EmailTemplateLoader` |
+| `.addTemplate()` per language or Store | `useEmailContext().languageCode` in the template, or an `EmailTemplateLoader` |
 | `.hbs` template file | `template: defineEmailTemplate({ subject, body, text? })` |
 
 `recipient`, `languageCode`, `attachments` and `metadata` receive `{ event, data, ctx, injector }`, where `data` is the result of `data()`.

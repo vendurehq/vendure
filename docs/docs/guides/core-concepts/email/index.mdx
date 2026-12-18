@@ -32,8 +32,7 @@ See [Email templates](/developer-guide/migrating-from-v3/email-templates) in the
 
 ### Setup
 
-Projects created with `@vendure/create` are already set up. To add the plugin to an existing project, install
-`@vendure/email` and add the `EmailPlugin` to your config:
+Install `@vendure/email` and add the `EmailPlugin` to your config:
 
 ```ts title="src/vendure-config.ts"
 import { VendureConfig } from '@vendure/core';
@@ -81,8 +80,8 @@ The options are:
 - `emailSender`: optional. Replaces the Nodemailer sender.
 - `orderHistory`: whether to add a private note to the order history for every email sent about an order. Defaults to `true`.
 
-Your `tsconfig.json` needs `"jsx": "react-jsx"`, and its `include` must cover `.tsx` files. Projects created with
-`@vendure/create` already have both.
+If your project has its own email templates, its `tsconfig.json` needs `"jsx": "react-jsx"`, and its `include`
+must cover `.tsx` files.
 
 :::warning
 Don't configure the `EmailPlugin` of `@vendure/email-plugin` as well. Every email would be sent twice, so the server
@@ -114,11 +113,13 @@ For many shops, setting `branding` is all the customization needed.
 | `email-verification` | `AccountRegistrationEvent` | A customer registers with an email address and password |
 | `password-reset` | `PasswordResetEvent` | A customer requests a password reset |
 | `admin-password-reset` | `AdministratorPasswordResetEvent` | An administrator requests a password reset |
+| `admin-invite` | `AdministratorInvitedEvent` | An administrator is invited, or the invite is resent |
 | `email-address-change` | `IdentifierChangeRequestEvent` | A customer requests to change their email address |
 
 The account emails link to the storefront pages set in `verifyEmailAddressUrl`, `passwordResetUrl` and
 `changeEmailAddressUrl`. The `admin-password-reset` email links to `adminPasswordResetUrl`, which should point to
-the password reset page of your Dashboard.
+the password reset page of your Dashboard. The `admin-invite` email links to `adminInviteUrl`, which should point
+to the accept-invite page of your Dashboard. See [Inviting administrators](/core-concepts/user-management/#inviting-administrators).
 
 Each default email is exported on its own, for example `orderConfirmationEmail`, together with its template, for
 example `OrderConfirmationTemplate`.
@@ -129,9 +130,15 @@ An email is a plain object created with `defineEmail()`. To change part of a def
 the fields you want to change. Everything you don't override, such as the event, filter and data logic, still comes
 from the package, so fixes to it reach your project when you update.
 
-#### Editing the scaffolded files
+#### Editing a copy of a default email
 
-`@vendure/create` copies every default email into your project:
+Copy a default email into your project with the CLI:
+
+```bash
+npx vendure email eject order-shipped
+```
+
+This writes the definition and the template of the email, and `src/email/index.ts` lists the emails of the project:
 
 ```
 src/email/
@@ -174,17 +181,7 @@ export const orderShippedEmail = defineEmail({
 
 Then add `loyaltyPoints` to the template's props.
 
-#### Ejecting a default email
-
-If your project does not have a copy of an email yet, for example because you use `defaultEmails`, copy it with the
-CLI:
-
-```bash
-npx vendure email eject order-shipped
-```
-
-This writes `src/email/order-shipped/definition.ts` and `template.tsx`, in the same form as above. Then use the
-ejected definition in place of the package default in your `emails` list.
+Use the ejected definition in place of the package default in your `emails` list.
 
 #### Spreading a default in your config
 
@@ -304,8 +301,9 @@ In **System > Emails**, select an email. The page has two modes:
 The design stays as it is in code.
 
 - **Language.** Text is stored per language. A language without stored text uses the template's default.
-- **Channel.** "Applies to" stores text for all channels, or for the active channel only. Text for a channel takes
-  precedence over text for all channels, which takes precedence over the default.
+- **Store.** "Applies to" stores text for all Stores, or for the active Store only. Text for a Store takes
+  precedence over text for all Stores, which takes precedence over the default. In a global scope of an
+  installation with several Stores, text can only be stored for all Stores, and the preview needs a Store.
 - **Use default.** The list of changed text below the preview has a "Use default" button for each piece of text,
   which removes the stored text so it falls back again.
 - **Validation.** Saving fails when the text uses a variable the email doesn't have.
@@ -412,7 +410,7 @@ The block uses these Admin API operations, which you can also call directly:
 ### Template loaders
 
 A template loader supplies a template in place of the one on the email definition, for example a template stored in
-the database per channel and language. For each email, the plugin uses the first of:
+the database per Store and language. For each email, the plugin uses the first of:
 
 1. The template returned by a configured `templateLoader`. Loaders are tried in order, and a loader returns
    `undefined` to pass to the next one.
@@ -424,8 +422,8 @@ import { EmailTemplateLoader } from '@vendure/email';
 class MyTemplateLoader implements EmailTemplateLoader {
     readonly name = 'my-loader';
 
-    async load(injector, ctx, { type, languageCode, channelCode }) {
-        if (type === 'order-confirmation' && channelCode === 'wholesale') {
+    async load(injector, ctx, { type, languageCode, storeCode }) {
+        if (type === 'order-confirmation' && storeCode === 'wholesale') {
             return WholesaleOrderConfirmationTemplate;
         }
         return undefined;
@@ -486,7 +484,7 @@ http://localhost:3000/mailbox/preview/order-confirmation/html?language=de&order=
 ```
 
 - `language`: the language code of the email.
-- `channel`: the channel code. Defaults to the default channel.
+- `store`: the Store code. Needed when there are several Stores.
 - Any other parameter is passed to the email's `sample` function, for example `order=CODE`.
 
 Set the browser width to 600px and 375px to check both layouts. `vendure email render <type> --preview` prints this
@@ -533,8 +531,7 @@ The command exits with code 1 if no email arrives in time.
 The commands talk to the dev mode endpoints of the running server. By default they use `http://localhost:3000/mailbox`.
 Set `--url` or the `VENDURE_MAILBOX_URL` environment variable if your server runs elsewhere.
 
-Enable the commands by adding `@vendure/email` to the CLI plugins in your `package.json`. Projects created with
-`@vendure/create` already have this:
+Enable the commands by adding `@vendure/email` to the CLI plugins in your `package.json`:
 
 ```json title="package.json"
 {
@@ -561,8 +558,7 @@ A typical loop for an agent is:
 3. Repeat until the email looks right.
 4. Run `npx vendure email check` for the shop's languages before finishing.
 
-Projects created with `@vendure/create` describe this loop in their `AGENTS.md`. The full guide for agents ships with
-the package, in `node_modules/@vendure/email/AGENTS.md`.
+The full guide for agents ships with the package, in `node_modules/@vendure/email/AGENTS.md`.
 
 ### Email integrations
 

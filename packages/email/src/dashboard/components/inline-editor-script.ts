@@ -82,7 +82,9 @@ function editorScript(source: string, dashboardOrigin: string) {
             post({ type: 'focus', slot });
         });
         // textContent, not innerText: innerText applies CSS such as text-transform: uppercase.
-        element.addEventListener('input', () => post({ type: 'input', slot, text: element.textContent ?? '' }));
+        element.addEventListener('input', () =>
+            post({ type: 'input', slot, text: element.textContent ?? '' }),
+        );
         element.addEventListener('keydown', event => {
             if (event.key === 'Enter') {
                 event.preventDefault();
