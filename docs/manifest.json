@@ -195,7 +195,7 @@
           "title": "Email",
           "slug": "email",
           "file": "docs/guides/core-concepts/email/index.mdx",
-          "lastModified": "2026-12-18T15:17:21+01:00"
+          "lastModified": "2026-12-18T16:37:41+01:00"
         },
         {
           "title": "Shipping",
@@ -3036,7 +3036,7 @@
                   "title": "MergeStores",
                   "slug": "merge-stores",
                   "file": "docs/reference/typescript-api/migration/merge-stores.mdx",
-                  "lastModified": "2026-12-18T14:42:30Z"
+                  "lastModified": "2026-12-18T15:37:30Z"
                 },
                 {
                   "title": "MigrateAssetTranslationData",
@@ -3288,7 +3288,7 @@
                   "title": "PreviewChannelsMigration",
                   "slug": "preview-channels-migration",
                   "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
-                  "lastModified": "2026-12-18T14:42:30Z"
+                  "lastModified": "2026-12-18T15:37:30Z"
                 },
                 {
                   "title": "PreviewGlobalStockSettings",
