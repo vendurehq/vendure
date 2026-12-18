@@ -1,6 +1,7 @@
 import { UserSettingsContext } from '@/vdb/providers/user-settings.js';
 import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import { fireEvent } from '@testing-library/dom';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -189,5 +190,49 @@ describe('DefaultRelationInput texts', () => {
         renderChip('Product', { id: '1', name: 'Boots', slug: 'boots', enabled: false });
         expect(subtitle()?.textContent).toBe('boots');
         expect(container.querySelector('[data-slot="status-badge"]')?.textContent).toBe('Disabled');
+    });
+});
+
+describe('DefaultRelationInput for an entity without a selector', () => {
+    let warn: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        container.remove();
+        warn.mockRestore();
+    });
+
+    it('sets the typed id, and null when the input is emptied', () => {
+        const supplierField = { name: 'supplier', type: 'relation', entity: 'Supplier', readonly: false };
+        const onChange = vi.fn();
+        act(() => {
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <UserSettingsContext.Provider value={userSettings}>
+                        <DefaultRelationInput
+                            fieldDef={supplierField as any}
+                            value="7"
+                            onChange={onChange}
+                            onBlur={vi.fn()}
+                            name="supplierId"
+                            ref={vi.fn()}
+                        />
+                    </UserSettingsContext.Provider>
+                </I18nProvider>,
+            );
+        });
+        const input = container.querySelector('input')!;
+
+        act(() => void fireEvent.change(input, { target: { value: '8' } }));
+        expect(onChange).toHaveBeenLastCalledWith('8');
+        act(() => void fireEvent.change(input, { target: { value: '' } }));
+        expect(onChange).toHaveBeenLastCalledWith(null);
     });
 });
