@@ -36,7 +36,7 @@
         "@vendure/asset-server-plugin": "3.9.0",
         "@vendure/common": "3.9.0",
         "@vendure/core": "3.9.0",
-        "@vendure/email-plugin": "3.9.0",
+        "@vendure/email": "3.9.0",
         "@vendure/mcp-plugin": "3.9.0"
     },
     "devDependencies": {
@@ -54,6 +54,13 @@
         "progress": "^2.0.3",
         "tsconfig-paths": "^4.2.0",
         "typescript": "~7.1.1-rc"
+    },
+    "vendure": {
+        "cli": {
+            "plugins": [
+                "@vendure/email"
+            ]
+        }
     },
     "nx": {
         "tags": [
