@@ -60,12 +60,17 @@ export default defineConfig({
             testMatch: /auth\.setup\.ts/,
         },
         {
+            name: 'second-store',
+            testMatch: /second-store\.setup\.ts/,
+            dependencies: ['setup'],
+        },
+        {
             name: 'chromium',
             use: {
                 ...devices['Desktop Chrome'],
                 storageState: authFile,
             },
-            dependencies: ['setup'],
+            dependencies: ['second-store'],
         },
         {
             // Layout shift specs (`e2e/layout-stability`): run with `bun run e2e:pw -- layout-stability`.

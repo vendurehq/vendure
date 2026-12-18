@@ -66,7 +66,8 @@ e2e/
 │   ├── marketing/     # Promotions
 │   ├── sales/         # Orders and order modification
 │   ├── settings/      # Stores, roles, payment methods, etc.
-│   └── system/        # Jobs, health checks, scheduled tasks
+│   ├── system/        # Jobs, health checks, scheduled tasks
+│   └── second-store.setup.ts  # Creates the second Store that all specs in tests/ run with
 ├── layout-stability/  # Layout shift specs (see below)
 ├── global-setup.ts
 ├── global-teardown.ts
