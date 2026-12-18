@@ -24,6 +24,14 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
+
 import {
     createFacetValueDocument,
     facetValueDetailDocument,
@@ -33,7 +41,7 @@ import {
 const pageId = 'facet-value-detail';
 
 export const Route = createFileRoute('/_authenticated/_facets/facets_/$facetId/values_/$id')({
-    component: FacetValueDetailPage,
+    component: FacetValueDetailRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -48,16 +56,25 @@ export const Route = createFileRoute('/_authenticated/_facets/facets_/$facetId/v
             ],
         },
     },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: facetValueDetailDocument,
-        breadcrumb(isNew, entity) {
+        localScope: getLocationStoreScope,
+        breadcrumb(isNew, entity, location) {
             const facetName = entity?.facet.name ?? 'Facet Value';
             const breadcrumb: PageBreadcrumb[] = [{ path: '/facets', label: <Trans>Facets</Trans> }];
             if (isNew) {
                 breadcrumb.push(<Trans>New facet value</Trans>);
             } else if (entity) {
-                breadcrumb.push({ path: `/facets/${entity?.facet.id}`, label: facetName }, entity.name);
+                breadcrumb.push(
+                    {
+                        path: `/facets/${entity?.facet.id}`,
+                        label: facetName,
+                        search: getLocationStoreSearch(location),
+                    },
+                    entity.name,
+                );
             }
             return breadcrumb;
         },
@@ -65,9 +82,19 @@ export const Route = createFileRoute('/_authenticated/_facets/facets_/$facetId/v
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** The facet value page reads and saves the facet value in the Store of its `store` search param. */
+function FacetValueDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <FacetValueDetailPage />
+        </StoreSearchScope>
+    );
+}
+
 function FacetValueDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
+    const storeSearch = useLocalStoreSearch();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
 
@@ -106,7 +133,11 @@ function FacetValueDetailPage() {
             resetForm();
             const created = Array.isArray(data) ? data[0] : data;
             if (creatingNewEntity && created) {
-                await navigate({ to: `../$id`, params: { id: (created as any).id } });
+                await navigate({
+                    to: `../$id`,
+                    params: { id: (created as any).id },
+                    search: storeSearch ?? {},
+                });
             }
         },
         onError: err => {
@@ -122,6 +153,9 @@ function FacetValueDetailPage() {
                 {creatingNewEntity ? <Trans>New facet value</Trans> : ((entity as any)?.name ?? '')}
             </PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <Button
                         type="submit"

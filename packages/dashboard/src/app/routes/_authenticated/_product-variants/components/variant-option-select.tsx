@@ -6,6 +6,8 @@ import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { ExternalLink } from 'lucide-react';
 
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
+
 interface VariantOption {
     id: string;
     code: string;
@@ -48,6 +50,7 @@ export function VariantOptionSelect({
     disabled,
 }: Readonly<VariantOptionSelectProps>) {
     const { t } = useLingui();
+    const storeSearch = useLocalStoreSearch();
     const fieldId = `variant-option-${group.id}`;
     const items = filterComboboxFreeTextItems<OptionItem>(
         group.options.map(option => ({ value: option.name, label: option.name, id: option.id })),
@@ -61,6 +64,7 @@ export function VariantOptionSelect({
             <FieldLabel htmlFor={fieldId}>
                 <Link
                     to={`/option-groups/${group.id}`}
+                    search={storeSearch ?? {}}
                     className="inline-flex items-center gap-1 hover:underline"
                     title={t`Go to option group`}
                 >

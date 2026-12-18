@@ -2,13 +2,15 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { EmptyState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { api } from '@/vdb/graphql/api.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { useState } from 'react';
 
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
 import { productsByOptionGroupDocument } from '../option-groups.graphql.js';
 
 const PAGE_SIZE = 10;
@@ -19,14 +21,17 @@ export function OptionGroupProductsBlock({
     optionGroupId: string;
 }>) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
+    const scopeKey = useLocalScope()?.queryKey;
+    const storeSearch = useLocalStoreSearch();
     const [searchTerm, setSearchTerm] = useState('');
     const [page, setPage] = useState(1);
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
     const { data, isFetching } = useQuery({
-        queryKey: ['optionGroupProducts', optionGroupId, debouncedSearchTerm, page],
+        queryKey: ['optionGroupProducts', optionGroupId, debouncedSearchTerm, page, scopeKey],
         queryFn: () =>
-            api.query(productsByOptionGroupDocument, {
+            scopedApi.query(productsByOptionGroupDocument, {
                 options: {
                     filter: {
                         optionGroupId: { eq: optionGroupId },
@@ -63,7 +68,12 @@ export function OptionGroupProductsBlock({
                 ) : (
                     items.map(item => (
                         <div key={item.id} className="px-1 py-0.5">
-                            <DetailPageButton id={item.id} label={item.name} href={`/products/${item.id}`} />
+                            <DetailPageButton
+                                id={item.id}
+                                label={item.name}
+                                href={`/products/${item.id}`}
+                                search={storeSearch}
+                            />
                         </div>
                     ))
                 )}

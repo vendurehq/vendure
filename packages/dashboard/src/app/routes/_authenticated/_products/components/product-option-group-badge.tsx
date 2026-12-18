@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@vendure-io/ui/components/molecules/confirm-dialo
 import { Edit2 } from 'lucide-react';
 import { useState } from 'react';
 
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
 import { useRemoveOptionGroup } from '../hooks/use-remove-option-group.js';
 
 import { ForceRemoveOptionGroupDialog } from './force-remove-option-group-dialog.js';
@@ -30,6 +31,7 @@ export function ProductOptionGroupBadge({
     onRemoved,
 }: Readonly<ProductOptionGroupBadgeProps>) {
     const { t } = useLingui();
+    const storeSearch = useLocalStoreSearch();
     const { hasPermissions, permissionsLoaded } = usePermissions();
     const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
     const { remove, forceRemove, inUseGroupId, clearInUseGroup, isPending } = useRemoveOptionGroup(
@@ -51,7 +53,7 @@ export function ProductOptionGroupBadge({
                     close to the remove button to tap at 390 wide. */}
                 <Link
                     to={`/option-groups/${id}`}
-                    search={{ from: 'product', productId }}
+                    search={{ from: 'product', productId, ...storeSearch }}
                     className="group/edit inline-flex max-w-full items-center gap-1 rounded-sm outline-none hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     aria-label={t`Edit option group ${name}`}
                 >

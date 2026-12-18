@@ -1,6 +1,7 @@
 import { requireGeneratedCode, SlugInput } from '@/vdb/components/data-input/index.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -20,11 +21,20 @@ import {
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { getDetailQueryOptions, useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
+import { getScopeCoverage } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, ParsedLocation, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+    validateStoreListSearch,
+} from '../../../common/store-search.js';
 import { SharedOptionGroupWarning } from '../_products/components/shared-option-group-warning.js';
 import {
     createProductOptionDocument,
@@ -37,7 +47,7 @@ import {
 const pageId = 'option-group-option-detail';
 
 export const Route = createFileRoute('/_authenticated/_option-groups/option-groups_/$groupId/options_/$id')({
-    component: OptionGroupOptionDetailPage,
+    component: OptionGroupOptionDetailRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -52,6 +62,9 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
             ],
         },
     },
+    // `from` and `productId` name the product which links to the page
+    validateSearch: validateStoreListSearch,
+    loaderDeps: storeSearchRouteOptions.loaderDeps,
     loader: async ({
         context,
         params,
@@ -69,10 +82,18 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
             addCustomFields(productOptionDetailDocument),
             pageId,
         );
+        // The same scope as the page's StoreSearchScope, so the page reads this query
+        const scopeRequest = await loadLocalScope(
+            context.queryClient,
+            getLocationStoreScope(location),
+            getScopeCoverage(context.auth?.scopes),
+            !!context.auth?.isAuthenticated,
+        );
+        const storeSearch = getLocationStoreSearch(location);
         const result = isNew
             ? null
             : await context.queryClient.ensureQueryData(
-                  getDetailQueryOptions(extendedQueryDocument, { id: params.id }),
+                  getDetailQueryOptions(extendedQueryDocument, { id: params.id }, {}, scopeRequest),
               );
 
         if (!isNew && !result?.productOption) {
@@ -83,8 +104,13 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
         let productCount = 0;
         if (isNew) {
             const optionGroupResult = await context.queryClient.fetchQuery({
-                queryKey: [pageId, 'optionGroupIdName', params.groupId],
-                queryFn: () => api.query(productOptionGroupIdNameDocument, { id: params.groupId }),
+                queryKey: [pageId, 'optionGroupIdName', params.groupId, scopeRequest?.queryKey],
+                queryFn: () =>
+                    api.query(
+                        productOptionGroupIdNameDocument,
+                        { id: params.groupId },
+                        scopeRequest?.requestHeaders,
+                    ),
             });
             optionGroupName = optionGroupResult.productOptionGroup?.name;
             productCount = optionGroupResult.productOptionGroup?.productCount ?? 0;
@@ -98,16 +124,25 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
 
         if (search.from === 'product' && search.productId) {
             const productResult = await context.queryClient.fetchQuery({
-                queryKey: [pageId, 'productIdName', search.productId],
-                queryFn: () => api.query(productIdNameDocument, { id: search.productId }),
+                queryKey: [pageId, 'productIdName', search.productId, scopeRequest?.queryKey],
+                queryFn: () =>
+                    api.query(productIdNameDocument, { id: search.productId }, scopeRequest?.requestHeaders),
             });
             return {
                 productCount,
                 breadcrumb: [
                     { path: '/products', label: <Trans>Products</Trans> },
-                    { path: `/products/${search.productId}`, label: productResult.product.name },
-                    { path: `/products/${search.productId}`, label: <Trans>Option Groups</Trans> },
-                    { path: `/option-groups/${groupId}`, label: optionGroupName },
+                    {
+                        path: `/products/${search.productId}`,
+                        label: productResult.product.name,
+                        search: storeSearch,
+                    },
+                    {
+                        path: `/products/${search.productId}`,
+                        label: <Trans>Option Groups</Trans>,
+                        search: storeSearch,
+                    },
+                    { path: `/option-groups/${groupId}`, label: optionGroupName, search: storeSearch },
                     isNew ? <Trans>New option</Trans> : result?.productOption?.name,
                 ],
             };
@@ -120,7 +155,11 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
                 ...(isNew
                     ? [<Trans>New option</Trans>]
                     : [
-                          { path: `/option-groups/${groupId}`, label: optionGroupName },
+                          {
+                              path: `/option-groups/${groupId}`,
+                              label: optionGroupName,
+                              search: storeSearch,
+                          },
                           result?.productOption?.name,
                       ]),
             ],
@@ -129,10 +168,20 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** The option page reads and saves the option in the Store of its `store` search param. */
+function OptionGroupOptionDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <OptionGroupOptionDetailPage />
+        </StoreSearchScope>
+    );
+}
+
 function OptionGroupOptionDetailPage() {
     const params = Route.useParams();
     const { productCount } = Route.useLoaderData();
     const navigate = useNavigate();
+    const storeSearch = useLocalStoreSearch();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
 
@@ -173,7 +222,11 @@ function OptionGroupOptionDetailPage() {
             resetForm();
             const created = Array.isArray(data) ? data[0] : data;
             if (creatingNewEntity && created) {
-                await navigate({ to: `../$id`, params: { id: (created as any).id } });
+                await navigate({
+                    to: `../$id`,
+                    params: { id: (created as any).id },
+                    search: storeSearch ?? {},
+                });
             }
         },
         onError: err => {
@@ -192,6 +245,9 @@ function OptionGroupOptionDetailPage() {
                 {creatingNewEntity ? <Trans>New product option</Trans> : ((entity as any)?.name ?? '')}
             </PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <Button
                         type="submit"
