@@ -201,7 +201,7 @@ function OrderList() {
                     : {}),
             }}
         >
-            <ActionBarItem itemId="store-picker">
+            <ActionBarItem itemId="store-picker" showOnMobile>
                 <ScopeStorePicker />
             </ActionBarItem>
             <ActionBarItem itemId="create-draft-button">

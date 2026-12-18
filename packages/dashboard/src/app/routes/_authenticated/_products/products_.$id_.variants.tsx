@@ -411,7 +411,7 @@ function ManageProductVariants() {
                 {productData.product.name} - <Trans>Manage variants</Trans>
             </PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="store-label">
+                <ActionBarItem itemId="store-label" showOnMobile>
                     <PageStoreLabel />
                 </ActionBarItem>
             </PageActionBar>

@@ -83,7 +83,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
             bulkActions={[{ component: DeleteMarketsBulkAction }]}
         >
             {settingsStore.needsStore ? (
-                <ActionBarItem itemId="store-picker">
+                <ActionBarItem itemId="store-picker" showOnMobile>
                     <StorePicker
                         value={storeId}
                         onChange={id =>
@@ -99,7 +99,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
                     />
                 </ActionBarItem>
             ) : settingsStore.storeId ? (
-                <ActionBarItem itemId="store-label">
+                <ActionBarItem itemId="store-label" showOnMobile>
                     <SettingsStoreLabel storeId={settingsStore.storeId} withHeading />
                 </ActionBarItem>
             ) : null}

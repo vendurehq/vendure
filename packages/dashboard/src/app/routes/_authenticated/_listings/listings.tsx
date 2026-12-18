@@ -200,7 +200,7 @@ function ListingList() {
                 },
             }}
         >
-            <ActionBarItem itemId="store-picker">
+            <ActionBarItem itemId="store-picker" showOnMobile>
                 <ScopeStorePicker />
             </ActionBarItem>
             {showPendingPreset ? (
