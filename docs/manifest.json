@@ -5388,7 +5388,7 @@
                   "title": "EmailEventHandlerWithAsyncData",
                   "slug": "email-event-handler-with-async-data",
                   "file": "docs/reference/core-plugins/email-plugin/email-event-handler-with-async-data.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-18T14:19:13Z"
                 },
                 {
                   "title": "EmailEventListener",
@@ -5433,7 +5433,7 @@
                   "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
-              "lastModified": "2026-12-10T09:08:37Z"
+              "lastModified": "2026-12-18T14:19:13Z"
             },
             {
               "title": "GraphiQLPlugin",
