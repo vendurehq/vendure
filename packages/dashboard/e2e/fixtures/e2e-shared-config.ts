@@ -240,6 +240,11 @@ export const e2eCustomFields: CustomFields = {
     Collection: [{ ...storeNoteField, nullable: false, defaultValue: 'Default note' }],
     Customer: [storeNoteField],
     StockLocation: [storeNoteField],
+    Asset: [storeNoteField],
+    Facet: [storeNoteField],
+    FacetValue: [storeNoteField],
+    ProductOptionGroup: [storeNoteField],
+    ProductOption: [storeNoteField],
     OrderLine: [{ name: 'giftFrom', type: 'relation', entity: Customer, nullable: true }],
     Address: [
         {

@@ -1,4 +1,4 @@
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type Browser, type Locator, type Page, expect, test } from '@playwright/test';
 
 import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
@@ -786,20 +786,25 @@ test.describe('Store-scoped custom fields in All Stores', () => {
     const storeCode = `e2e-store-note-${stamp}`;
     const PROMPT = 'Each Store has its own value. Pick a Store to edit it.';
     const NEW_RECORD_HINT = 'Each Store has its own value. You can set it after you save.';
+    const TINY_PNG = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+        'base64',
+    );
 
     /** A record with a Store-scoped custom field, and the field of its page which the tests change. */
     interface StoreNoteRecord {
         name: string;
-        path: string;
+        url: (id: string) => string;
         query: string;
         field: string;
         /** Reads the changed field from the record. */
         read: (record: any) => string;
     }
+    const ids: Record<string, string> = {};
     const records: StoreNoteRecord[] = [
         {
             name: 'product',
-            path: '/products',
+            url: id => `/products/${id}`,
             query: 'product(id: $id) { customFields { storeNote infoUrl } }',
             // Another custom field, so the page sends the `customFields` input
             field: 'Info URL',
@@ -807,38 +812,72 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         },
         {
             name: 'variant',
-            path: '/product-variants',
+            url: id => `/product-variants/${id}`,
             query: 'productVariant(id: $id) { sku customFields { storeNote } }',
             field: 'SKU',
             read: variant => variant.sku,
         },
         {
             name: 'collection',
-            path: '/collections',
+            url: id => `/collections/${id}`,
             query: 'collection(id: $id) { name customFields { storeNote } }',
             field: 'Name',
             read: collection => collection.name,
         },
         {
             name: 'customer',
-            path: '/customers',
+            url: id => `/customers/${id}`,
             query: 'customer(id: $id) { firstName customFields { storeNote } }',
             field: 'First name',
             read: customer => customer.firstName,
         },
         {
             name: 'stock location',
-            path: '/stock-locations',
+            url: id => `/stock-locations/${id}`,
             query: 'stockLocation(id: $id) { name customFields { storeNote } }',
             field: 'Name',
             read: location => location.name,
+        },
+        {
+            name: 'asset',
+            url: id => `/assets/${id}`,
+            query: 'asset(id: $id) { name customFields { storeNote } }',
+            field: 'Display name',
+            read: asset => asset.name,
+        },
+        {
+            name: 'facet',
+            url: id => `/facets/${id}`,
+            query: 'facet(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: facet => facet.name,
+        },
+        {
+            name: 'facet value',
+            url: id => `/facets/${ids.facet}/values/${id}`,
+            query: 'facetValue(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: value => value.name,
+        },
+        {
+            name: 'option group',
+            url: id => `/option-groups/${id}`,
+            query: 'productOptionGroup(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: group => group.name,
+        },
+        {
+            name: 'option',
+            url: id => `/option-groups/${ids['option group']}/options/${id}`,
+            query: 'productOption(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: option => option.name,
         },
     ];
 
     let fixtures: ScopeFixtures;
     let storeId = '';
     let sellerName = '';
-    const ids: Record<string, string> = {};
 
     const formItem = (page: Page, label: string) =>
         page.locator('[data-slot="field"]').filter({
@@ -922,16 +961,96 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         ids.collection = createCollection.id;
         ids.customer = createCustomer.id;
         ids['stock location'] = createStockLocation.id;
+
+        await createBaseData(browser);
     });
+
+    /** Creates a global asset, facet and option group, each with a note in the Store. */
+    async function createBaseData(browser: Browser) {
+        const code = `e2e-store-note-${stamp}`;
+        const translations = [{ languageCode: 'en', name: code }];
+        const { createFacet, createProductOptionGroup } = await fixtures.gql(
+            `mutation ($facet: CreateFacetInput!, $group: CreateProductOptionGroupInput!) {
+                createFacet(input: $facet) { id values { id } }
+                createProductOptionGroup(input: $group) { id options { id } }
+            }`,
+            {
+                facet: { code, isPrivate: false, translations, values: [{ code, translations }] },
+                group: { code, translations, options: [{ code, translations }] },
+            },
+        );
+        ids.facet = createFacet.id;
+        ids['facet value'] = createFacet.values[0].id;
+        ids['option group'] = createProductOptionGroup.id;
+        ids.option = createProductOptionGroup.options[0].id;
+        await fixtures.gql(
+            `mutation ($product: ID!, $group: ID!) {
+                addOptionGroupToProduct(productId: $product, optionGroupId: $group) { id }
+            }`,
+            { product: ids.product, group: ids['option group'] },
+        );
+
+        const page = await browser.newPage();
+        await startInAllStores(page);
+        await page.goto('/assets');
+        await page
+            .locator('input[type="file"]')
+            .setInputFiles({ name: `${code}.png`, mimeType: 'image/png', buffer: TINY_PNG });
+        await expect(page.getByRole('checkbox', { name: `Toggle selection for ${code}.png` })).toBeVisible();
+        await page.close();
+        const { assets } = await fixtures.gql(
+            `query ($name: String!) { assets(options: { filter: { name: { eq: $name } } }) { items { id } } }`,
+            { name: `${code}.png` },
+        );
+        ids.asset = assets.items[0].id;
+
+        const withNote = (name: string) => ({
+            id: ids[name],
+            customFields: { storeNote: 'Note in the Store' },
+        });
+        await fixtures.gql(
+            `mutation (
+                $asset: UpdateAssetInput!
+                $facet: UpdateFacetInput!
+                $value: UpdateFacetValueInput!
+                $group: UpdateProductOptionGroupInput!
+                $option: UpdateProductOptionInput!
+            ) {
+                updateAsset(input: $asset) { id }
+                updateFacet(input: $facet) { id }
+                updateFacetValue(input: $value) { id }
+                updateProductOptionGroup(input: $group) { id }
+                updateProductOption(input: $option) { id }
+            }`,
+            {
+                asset: withNote('asset'),
+                facet: withNote('facet'),
+                value: withNote('facet value'),
+                group: withNote('option group'),
+                option: withNote('option'),
+            },
+            storeCode,
+        );
+    }
 
     test.afterAll(async () => {
         await fixtures.gql(
-            `mutation ($collection: ID!, $customer: ID!, $location: ID!) {
+            `mutation ($collection: ID!, $customer: ID!, $location: ID!, $asset: ID!, $facet: ID!, $group: ID!) {
                 deleteCollection(id: $collection) { result }
                 deleteCustomer(id: $customer) { result }
                 deleteStockLocation(input: { id: $location }) { result }
+                deleteAsset(input: { assetId: $asset, force: true }) { result }
+                deleteFacet(id: $facet, force: true) { result }
+                deleteProductOptionGroup(id: $group, force: true) { result }
             }`,
-            { collection: ids.collection, customer: ids.customer, location: ids['stock location'] },
+            {
+                collection: ids.collection,
+                customer: ids.customer,
+                location: ids['stock location'],
+                asset: ids.asset,
+                facet: ids.facet,
+                group: ids['option group'],
+            },
         );
         await fixtures.cleanUp();
     });
@@ -945,7 +1064,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             const changed = `e2e-changed-${stamp}`;
             await withOwnSession(browser, async page => {
                 await startInAllStores(page);
-                await page.goto(`${record.path}/${id}`);
+                await page.goto(record.url(id));
                 await expect(noteInput(page)).toBeDisabled();
                 await expect(noteItem(page).getByRole('button', { name: PROMPT })).toBeVisible();
 
@@ -996,6 +1115,39 @@ test.describe('Store-scoped custom fields in All Stores', () => {
             await expect(page).not.toHaveURL(storeUrl());
             await expect(page.getByTestId('page-store-label')).toHaveCount(0);
             await expect(noteInput(page)).toBeDisabled();
+        });
+    });
+
+    test('keeps the picked Store on the way to a facet value and to an option', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            const main = page.getByRole('main');
+            const expectInStore = async (path: string) => {
+                await expect(page).toHaveURL(url => url.pathname.endsWith(path));
+                await expect(page).toHaveURL(storeUrl());
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+            };
+            const nameOf = async (name: string) => {
+                const record = records.find(r => r.name === name) as StoreNoteRecord;
+                return record.read(await readInStore(record, ids[name]));
+            };
+
+            await page.goto(`/facets/${ids.facet}?store=${storeId}`);
+            await main.getByRole('link', { name: await nameOf('facet value') }).click();
+            await expectInStore(`/facets/${ids.facet}/values/${ids['facet value']}`);
+            await page
+                .getByRole('navigation', { name: 'breadcrumb' })
+                .getByRole('link', { name: await nameOf('facet') })
+                .click();
+            await expectInStore(`/facets/${ids.facet}`);
+
+            await page.goto(`/products/${ids.product}?store=${storeId}`);
+            await main
+                .getByRole('link', { name: `Edit option group ${await nameOf('option group')}` })
+                .click();
+            await expectInStore(`/option-groups/${ids['option group']}`);
+            await main.getByRole('link', { name: await nameOf('option') }).click();
+            await expectInStore(`/option-groups/${ids['option group']}/options/${ids.option}`);
         });
     });
 
