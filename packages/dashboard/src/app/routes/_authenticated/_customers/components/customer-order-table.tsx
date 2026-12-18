@@ -26,6 +26,7 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
             listQuery={customerOrderListDocument}
             // The customer is a query variable, which the default key leaves out
             transformQueryKey={key => [...key, customerId]}
