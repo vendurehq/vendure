@@ -15,7 +15,7 @@ const order = {
     lines: [],
     customer: { firstName: 'Ada', lastName: 'Lovelace' },
 };
-const context = { languageCode: 'en', storeCode: 'default' };
+const context = { languageCode: 'en', storeCode: 'default', moneyPrecision: 2 };
 
 describe('resolveEmailContent()', () => {
     const props = {

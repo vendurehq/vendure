@@ -158,6 +158,14 @@ export type SendOrderEmailResult = ResultOf<typeof sendOrderEmailMutation>;
 export type EmailOverviewResult = ResultOf<typeof emailOverviewQuery>;
 export type EmailPreviewResult = ResultOf<typeof previewEmailQuery>;
 export type EmailOutboxResult = ResultOf<typeof emailOutboxQuery>;
+export const sendTestEmailMutation = graphql(`
+    mutation SendTestEmail($input: SendTestEmailInput!) {
+        sendTestEmail(input: $input) {
+            recipient
+        }
+    }
+`);
+
 export type UpdateEmailContentResult = ResultOf<typeof updateEmailContentMutation>;
 export type EmailContentData = ResultOf<typeof emailContentQuery>['emailContent'];
 export type EmailContentScope = EmailContentData['scope'];

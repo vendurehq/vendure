@@ -41,6 +41,7 @@ import {
 } from '../email.graphql';
 
 import { INLINE_EDITOR_SOURCE, withInlineEditor } from './inline-editor-script';
+import { SendTestEmailButton } from './send-test-email-dialog';
 
 type EmailInfo = EmailOverviewResult['emailOverview']['emails'][number];
 
@@ -252,6 +253,19 @@ export function EmailEditorBlock({
                 />
                 {canEdit && canPreview ? <ModeToggle mode={mode} onChange={switchMode} /> : null}
                 <div className="ml-auto flex gap-2">
+                    {canEdit && canPreview ? (
+                        <SendTestEmailButton
+                            label={email.label}
+                            input={{
+                                type: previewBase.type,
+                                languageCode: previewBase.languageCode,
+                                storeCode: previewBase.storeCode,
+                                sampleArgs: previewBase.sampleArgs,
+                                scope: previewBase.scope,
+                                content: dirtyNames.length ? draft : undefined,
+                            }}
+                        />
+                    ) : null}
                     <Button
                         type="button"
                         variant="outline"
