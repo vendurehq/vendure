@@ -3,10 +3,13 @@ import path from 'node:path';
 import { Project } from 'ts-morph';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { Prompter } from '../../../command-host/host.js';
+import { testCommand } from '../../../command-host/test-command.js';
 import { configResolverOwners, enabledManifests } from '../../../shared/load-project-config.js';
 import { openProject } from '../../../shared/open-project.js';
 import { VendureConfigRef } from '../../../shared/vendure-config-ref.js';
 
+import { addPluginDefinition } from './create-new-plugin.command.js';
 import { extensionNotFound, pluginListNotEditable } from './create-new-plugin.errors.js';
 import { run } from './create-new-plugin.run.js';
 
@@ -278,6 +281,17 @@ describe('vendure add plugin with several extensions and none is the default', (
         expect(project.getSourceFile('/app/src/plugins/reviews/reviews.plugin.ts')).toBeUndefined();
     });
 
+    it('reports a cancelled question as cli.cancelled with exit code 130, as the host declares it', async () => {
+        const project = openExtensions();
+        const prompter = { select: vi.fn(() => Promise.resolve(undefined)) } as unknown as Prompter;
+
+        const { envelope, exitCode } = await testCommand(addPluginDefinition, input, { prompter });
+
+        expect(envelope).toMatchObject({ status: 'error', error: { code: 'cli.cancelled' } });
+        expect(exitCode).toBe(130);
+        expect(configText(project)).toBe(extensions);
+    });
+
     it('does not ask when --extension is given', async () => {
         openExtensions();
         const { ctx, select } = contextAsking('erp');
@@ -296,9 +310,8 @@ describe('vendure add plugin with several extensions and none is the default', (
             code: 'add.plugin-list-not-editable',
             details: { location: 'src/vendure-config.ts:2', extensions: ['erp', 'crm'] },
         });
-        const error = pluginListNotEditable;
-        const details = (result as { details: Parameters<typeof error.message>[0] }).details;
-        expect(error.fix?.(details)).toEqual([
+        const details = (result as { details: Parameters<typeof pluginListNotEditable.message>[0] }).details;
+        expect(pluginListNotEditable.fix?.(details)).toEqual([
             {
                 description: 'Add the plugin to the extension "erp"',
                 path: ['add', 'plugin'],

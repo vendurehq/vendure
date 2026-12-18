@@ -1,4 +1,7 @@
 import { defineError } from '@vendure/common/lib/command';
+import type { z } from 'zod';
+
+import type { input } from './create-new-plugin.schema.js';
 
 export const vendureConfigNotFound = defineError<{ message: string }>({
     code: 'add.vendure-config-not-found',
@@ -7,14 +10,9 @@ export const vendureConfigNotFound = defineError<{ message: string }>({
 });
 
 /** What the command was given, so a fix can run it again with a choice added. */
-type PluginInput = { name: string; dir?: string; config?: string };
+type PluginInput = Omit<z.infer<typeof input>, 'extension'>;
 
-const withExtension = (input: PluginInput, extension: string) => ({
-    name: input.name,
-    ...(input.dir !== undefined ? { dir: input.dir } : {}),
-    ...(input.config !== undefined ? { config: input.config } : {}),
-    extension,
-});
+const withExtension = (given: PluginInput, extension: string) => ({ ...given, extension });
 
 export const pluginListNotEditable = defineError<{
     location: string;

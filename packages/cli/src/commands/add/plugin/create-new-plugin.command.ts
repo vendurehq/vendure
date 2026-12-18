@@ -1,5 +1,6 @@
 import { defineCommand } from '@vendure/common/lib/command';
 
+import { hostErrors } from '../../../command-host/host-errors.js';
 import { fileExists } from '../add.errors.js';
 
 import {
@@ -16,7 +17,13 @@ export const addPluginDefinition = defineCommand({
     requires: { project: true },
     schemas: () => import('./create-new-plugin.schema.js'),
     cli: { positional: ['name'], fields: { dir: { prompt: true } } },
-    errors: [fileExists, vendureConfigNotFound, pluginListNotEditable, extensionNotFound],
+    errors: [
+        fileExists,
+        vendureConfigNotFound,
+        pluginListNotEditable,
+        extensionNotFound,
+        hostErrors.cancelled,
+    ],
     examples: [
         'vendure add plugin reviews',
         'vendure add plugin reviews --dir ./src/plugins/reviews',
