@@ -7,6 +7,7 @@ import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor, Query
 import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
 import { Query } from 'typeorm/driver/Query';
 import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
+import { AbstractSqliteDriver } from 'typeorm/driver/sqlite-abstract/AbstractSqliteDriver';
 import { camelCase } from 'typeorm/util/StringUtils';
 
 import { preBootstrapConfig } from './bootstrap';
@@ -199,10 +200,54 @@ export async function runMigrations(
  */
 export async function logSchemaChanges(connection: DataSource): Promise<SqlInMemory> {
     const sqlInMemory = await connection.driver.createSchemaBuilder().log();
+    if (connection.driver instanceof AbstractSqliteDriver) {
+        sqlInMemory.upQueries = withoutStaleSqliteUniqueConstraints(
+            connection.entityMetadatas,
+            sqlInMemory.upQueries,
+        );
+    }
     const ownerChecks = await getMissingOwnerCheckQueries(connection);
     sqlInMemory.upQueries.push(...ownerChecks.upQueries);
     sqlInMemory.downQueries.push(...ownerChecks.downQueries);
     return sqlInMemory;
+}
+
+/**
+ * On SQLite, TypeORM changes a column by recreating its table, and the recreated table keeps every
+ * unique constraint it had, also the one of a column that is no longer unique: TypeORM sets
+ * `isUnique` of the column to `false` but does not remove its constraint. So a column which loses
+ * `unique: true`, such as `facet.code` in the upgrade from v3, keeps its constraint, and every
+ * later generate rebuilds the table again. This removes, from the `temporary_` tables of the
+ * recreations, each single-column unique constraint whose column the entity does not declare
+ * unique. The down queries recreate the table as it was, so they keep it.
+ *
+ * Exported for testing.
+ *
+ * @internal
+ */
+export function withoutStaleSqliteUniqueConstraints(
+    entityMetadatas: EntityMetadata[],
+    upQueries: Query[],
+): Query[] {
+    return upQueries.map(query => {
+        const table = /^\s*CREATE TABLE\s+"temporary_([^"]+)"/i.exec(query.query)?.[1];
+        // Several entities share a table with single-table inheritance
+        const metadatas = entityMetadatas.filter(metadata => metadata.tableName === table);
+        if (!metadatas.length) {
+            return query;
+        }
+        const isUnique = (column: string) =>
+            metadatas.some(metadata =>
+                metadata.uniques.some(
+                    unique => unique.columns.length === 1 && unique.columns[0].databaseName === column,
+                ),
+            );
+        const sql = query.query.replace(
+            /,\s*CONSTRAINT "[^"]+" UNIQUE \("([^"]+)"\)/g,
+            (constraint, column: string) => (isUnique(column) ? constraint : ''),
+        );
+        return sql === query.query ? query : new Query(sql, query.parameters);
+    });
 }
 
 async function checkMigrationStatus(connection: DataSource, report: (d: MigrationDiagnostic) => void) {

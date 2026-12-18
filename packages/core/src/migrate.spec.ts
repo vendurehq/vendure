@@ -3,7 +3,15 @@ import BetterSqlite3 from 'better-sqlite3';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
-import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterface } from 'typeorm';
+import {
+    Column,
+    DataSource,
+    DefaultNamingStrategy,
+    Entity,
+    Index,
+    NamingStrategyInterface,
+    PrimaryGeneratedColumn,
+} from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
 import { ScriptTarget } from 'typescript/ast';
 import { API, formatDiagnostics, ModuleKind, ModuleResolutionKind } from 'typescript/sync';
@@ -30,12 +38,14 @@ import {
     getTemplate,
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    logSchemaChanges,
     makeMetadataQueryPortable,
     readChannelsEntityMapping,
     readUpgradeDecisions,
     splitChannelsMigrationStatements,
     validateUpgradeDecisions,
     withDatabase,
+    withoutStaleSqliteUniqueConstraints,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
 import { V3Channel } from './migration-utils/v3-channels';
@@ -1584,5 +1594,78 @@ describe('deduplicateTranslations() with a missing column', () => {
                 'Cannot de-duplicate the thing_translation table: it has no column named "updatedAt"',
             );
         });
+    });
+});
+
+// A table whose `code` was unique on its own, as `facet.code` in v3, and is unique per owner after.
+@Entity('unique_code_thing')
+class UniqueCodeThingBefore {
+    @PrimaryGeneratedColumn() id: number;
+    @Column({ unique: true }) code: string;
+}
+
+@Entity('unique_code_thing')
+@Index(['code', 'owner'], { unique: true })
+class UniqueCodeThingAfter {
+    @PrimaryGeneratedColumn() id: number;
+    @Column() code: string;
+    @Column({ default: '' }) owner: string;
+}
+
+// On SQLite TypeORM recreates a table to change a column, and kept the unique constraint of a
+// column that is no longer unique, so every later generate rebuilt the table.
+describe('a column which is no longer unique on SQLite', () => {
+    it('loses its unique constraint, and a second generate finds nothing', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-migrate-stale-unique-'));
+        const database = path.join(tmpDir, 'test.sqlite');
+        try {
+            const before = await new DataSource({
+                type: 'better-sqlite3',
+                database,
+                entities: [UniqueCodeThingBefore],
+                synchronize: true,
+            }).initialize();
+            await before.query(`INSERT INTO "unique_code_thing" ("code") VALUES ('a')`);
+            await before.destroy();
+
+            const after = await new DataSource({
+                type: 'better-sqlite3',
+                database,
+                entities: [UniqueCodeThingAfter],
+            }).initialize();
+            try {
+                const { upQueries } = await logSchemaChanges(after);
+                expect(upQueries.some(q => q.query.includes('temporary_unique_code_thing'))).toBe(true);
+                expect(upQueries.some(q => /UNIQUE \("code"\)/.test(q.query))).toBe(false);
+                for (const query of upQueries) {
+                    await after.query(query.query, query.parameters);
+                }
+                // Two rows with the same code and different owners are allowed now
+                await after.query(`INSERT INTO "unique_code_thing" ("code", "owner") VALUES ('a', 'x')`);
+                expect((await logSchemaChanges(after)).upQueries).toEqual([]);
+            } finally {
+                await after.destroy();
+            }
+        } finally {
+            fs.removeSync(tmpDir);
+        }
+    });
+
+    it('keeps the unique constraint of a column which the entity declares unique', () => {
+        const metadata = {
+            tableName: 'thing',
+            uniques: [{ columns: [{ databaseName: 'code' }] }],
+        } as any;
+        const sql =
+            'CREATE TABLE "temporary_thing" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, ' +
+            '"sku" varchar NOT NULL, CONSTRAINT "UQ_1" UNIQUE ("code"), CONSTRAINT "UQ_2" UNIQUE ("sku"), ' +
+            'CONSTRAINT "UQ_3" UNIQUE ("code", "sku"))';
+        const [query] = withoutStaleSqliteUniqueConstraints([metadata], [new Query(sql)]);
+        expect(query.query).toBe(
+            'CREATE TABLE "temporary_thing" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, ' +
+                '"sku" varchar NOT NULL, CONSTRAINT "UQ_1" UNIQUE ("code"), CONSTRAINT "UQ_3" UNIQUE ("code", "sku"))',
+        );
+        const other = new Query(sql.replace('temporary_thing', 'temporary_other'));
+        expect(withoutStaleSqliteUniqueConstraints([metadata], [other])[0]).toBe(other);
     });
 });
