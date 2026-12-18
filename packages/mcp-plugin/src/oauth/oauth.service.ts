@@ -707,6 +707,12 @@ export class McpOauthService {
                 );
             }
         }
+        // The grant is kept, as on the bearer-token path, so that it works again once the User is
+        // enabled. The refresh token is not rotated.
+        const user = await this.userService.getUserById(ctx, grant.actorId);
+        if (user && !user.enabled) {
+            throw new McpOauthError('invalid_grant', 'Vendure user is disabled');
+        }
 
         const now = new Date();
         const accessPlaintext = randomToken();

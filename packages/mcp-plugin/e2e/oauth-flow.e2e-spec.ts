@@ -537,7 +537,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         ).rejects.toThrow(/invalid or expired/i);
     });
 
-    // OSS-1878 — a disabled administrator's MCP grant is refused, but kept, so that it works again
+    // A disabled administrator's MCP grant is refused, but kept, so that it works again
     // once the administrator is enabled. Disabling deletes the admin's sessions, so the next call
     // takes the re-creation path, which must not mint a session for the disabled account.
     it('refuses MCP access of a disabled administrator until they are enabled again', async () => {
@@ -562,7 +562,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
             roleIds: [superAdminRole.id],
         });
         await adminClient.asUserWithCredentials('disabled-mcp@test.com', 'test');
-        const { access_token } = await runAuthorizationCodeFlow({
+        const { access_token, refresh_token, client_id, resource } = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
@@ -577,12 +577,19 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         await expect(oauth.authenticateBearerToken(access_token, 'admin')).rejects.toThrow(
             'Vendure user is disabled',
         );
+        await expect(
+            oauth.exchangeToken({ grant_type: 'refresh_token', refresh_token, client_id, resource }),
+        ).rejects.toThrow('Vendure user is disabled');
         expect((await grantFor(ctx, access_token)).revokedAt).toBeFalsy();
 
         await administratorService.update(ctx, { id: disabledAdmin.id, enabled: true });
 
         const authenticated = await oauth.authenticateBearerToken(access_token, 'admin');
         expect(authenticated.grant.actorId).toBe(disabledAdmin.user.id);
+        // The refused refresh did not use the refresh token up
+        await expect(
+            oauth.exchangeToken({ grant_type: 'refresh_token', refresh_token, client_id, resource }),
+        ).resolves.toMatchObject({ access_token: expect.any(String) });
     });
 
     // W1-1: an authorization code outlives the account for up to its 60-second TTL. Core
