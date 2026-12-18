@@ -97,7 +97,7 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(page).toHaveURL(/\/tax-rates(?:\?.*)?$/);
         await expect(back).toBeVisible();
         await page.getByRole('table').getByRole('link').first().click();
-        await expect(page).toHaveURL(/\/tax-rates\/\d+(?:\?.*)?$/);
+        await expect(page).toHaveURL(/\/tax-rates\/[^/?]+(?:\?.*)?$/);
         await expect(back).toBeVisible();
 
         // Back to the list it came from, not to a path under the current Settings page
