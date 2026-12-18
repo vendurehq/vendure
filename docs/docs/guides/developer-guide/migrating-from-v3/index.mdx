@@ -75,17 +75,33 @@ Do this before the database migration: generating the migration loads your Vendu
 
 **Done when:** `rg "TODO\(vendure-v4\)"` finds nothing, and `npx tsc --noEmit` passes.
 
-### 5. Preview the data migrations
+### 5. Preview the database upgrade
 
-Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations). `npx vendure migrate upgrade preview` shows what each Channel becomes, including the Channels that Seller detection makes Sellers. See [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration). The order pricing preview runs on a copy of the production database, and estimates how long the store is down while the existing Orders are converted. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+Run the read-only checks and previews against your production data. `status` and `preview` also work while the project is on v3 packages, so you can run them before step 3.
 
-**Done when:** you have read each preview report and acted on any section marked "action needed".
+```bash
+npx vendure migrate upgrade status
+npx vendure migrate upgrade preview --output preview.json
+```
+
+`status` reads which phase of the upgrade the database is in, and runs the preflight checks. `preview` shows what each Channel becomes, including the Channels that Seller detection makes Sellers, and reports the role assignments, the date columns and the order pricing. A decision that it needs, such as where the grants on the default Channel go, stops it until you answer in `vendure-v4-upgrade.json`. See [Database migration](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations), [The decisions file](/developer-guide/migrating-from-v3/database-migration#the-decisions-file) and [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration).
+
+To time the conversion of the existing Orders, rehearse the upgrade on a copy of the production database. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy) and [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+
+**Done when:** `status` and `preview` report no blocker and no open decision, and you have read each warning.
 
 ### 6. Migrate your database
 
-Set `dbConnectionOptions.synchronize` to `false` for this step: Vendure v4 refuses to synchronize a v3 database, because the data must be moved by the migration. Generate and run the v4 migration. On a database with v3 Channels, it calls `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which migrates the Channels and keeps the v3 tables, then `removeLegacyChannelTables`, which drops them: in the same migration if you stop v3 first, or in a later one for a rolling deployment. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
+Set `dbConnectionOptions.synchronize` to `false` for this step. The preflight stops the upgrade while it is `true`, and Vendure v4 refuses to synchronize a v3 database, because the data must be moved by the migrations. Then run the upgrade:
 
-**Done when:** the migration has run, each data-migration helper logged its result, and Vendure v4 starts. For a rolling deployment, also once the migration that drops the v3 tables has run.
+```bash
+npx vendure migrate upgrade run
+npx vendure migrate upgrade verify --compare preview.json
+```
+
+`run` writes the migrations, asks you to confirm the backup, and runs them. To read or change the migrations first, run `npx vendure migrate upgrade generate`, edit the files, then run `run`. `verify` checks the result against the preview. If `run` fails, fix the cause and run it again: it continues where it stopped. For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, and run `npx vendure migrate upgrade finish` once the last v3 server has stopped. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration), [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
+
+**Done when:** `run` succeeded, `verify` reports no blocker, and Vendure v4 starts. For a rolling deployment, also once `finish` has run.
 
 ### 7. Update your storefront
 

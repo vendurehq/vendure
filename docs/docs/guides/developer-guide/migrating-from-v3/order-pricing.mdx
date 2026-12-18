@@ -201,7 +201,7 @@ Storefronts can read `Order.pricingStatus` and `Order.pricingProblems` to tell t
 
 ## Migrating the order data
 
-The v4 migration adds the new price columns and fills them for every existing Order. It's done by [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot/), which `vendure migrate generate` writes into a migration of its own. See [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations) for the order of the generated migrations.
+The v4 migration adds the new price columns and fills them for every existing Order. It's done by [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot/), which `npx vendure migrate upgrade run` writes into a migration of its own. See [Database migration](/developer-guide/migrating-from-v3/database-migration#the-migrations-the-command-writes) for the order of the generated migrations.
 
 ### What the backfill writes
 
@@ -214,25 +214,27 @@ The v4 migration adds the new price columns and fills them for every existing Or
 
 ### Imported orders
 
-An Order imported from another platform often has a stored `shipping` and no shipping line. Pass `isImportedOrder` to the backfill to say which Orders are imported, for example from a custom field. Without it, an Order with a stored `shipping` and no shipping line counts as imported. An imported Order:
+An Order imported from another platform often has a stored `shipping` and no shipping line. Pass `isImportedOrder` to the backfill to say which Orders are imported, for example from a custom field. Set `"importedOrders": "none"` in `vendure-v4-upgrade.json` if none is imported, and the generated migration passes `isImportedOrder: () => false`. For a rule, edit the call in the generated migration. Without it, an Order with a stored `shipping` and no shipping line counts as imported. An imported Order:
 
 - gets a shipping line with no ShippingMethod, from its stored `shipping` and `shippingWithTax`. Its price is fixed: later pricing runs keep it. The GraphQL field `ShippingLine.shippingMethod` is nullable for this reason;
 - puts any other difference into one "Imported order difference" surcharge, never a rounding one.
 
 ### The 3.8 rescale check
 
-Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the item promotions of lines that were partly cancelled before 3.8. The data can't show whether it ran. When the database has such a line, the backfill stops until you pass `v38RescaleRan: true` or `false`. The generated migration includes the option, commented out, when it is needed. On a shop that never ran 3.8, pass `false`.
+Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the item promotions of lines that were partly cancelled before 3.8. The data can't show whether it ran. When the database has such a line, the backfill stops until you pass `v38RescaleRan: true` or `false`. `npx vendure migrate upgrade preview` reports it as the decision `decision-v38-rescale-ran`, and `generate` and `run` write nothing until you set `v38RescaleRan` in `vendure-v4-upgrade.json`. On a shop that never ran 3.8, set `false`.
 
 ### Previewing the backfill
 
-Before you migrate production, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
+`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, rehearse the whole upgrade on a copy of the production database with `npx vendure migrate upgrade rehearse --db-url <copy>`. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
+
+To preview the backfill itself, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
 
 - the number of Orders to backfill, and of imported Orders;
 - each Order that would get a "v3 migration rounding", "v3 migration difference" or "Imported order difference" surcharge, with counts by size;
 - each Order whose stored values break a rule of the snapshot;
 - the estimated time of the backfill, measured on a sample of 20,000 Orders that it writes and rolls back.
 
-The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, change the generated backfill migration to call the preview and stop:
+The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, run `npx vendure migrate upgrade generate`, then change the generated backfill migration to call the preview and stop:
 
 ```ts
 import { previewOrderPricingBackfill } from '@vendure/core';
@@ -244,7 +246,7 @@ console.log(preview.result.differenceSurcharges, preview.result.violationOrders)
 throw new Error('Preview only');
 ```
 
-Then run `npx vendure migrate run` against the copy. The migrations before the backfill run, the preview prints its report, and the run stops. Throw the copy away afterwards, and undo the change to the migration.
+Then run `npx vendure migrate upgrade run` against the copy. The migrations before the backfill run, the preview prints its report, and the run stops. Throw the copy away afterwards, and undo the change to the migration.
 
 **Done when:** you know how long the backfill takes, you have checked the Orders that get a "v3 migration difference" surcharge, and you have chosen `isImportedOrder` and `v38RescaleRan`.
 
@@ -256,7 +258,7 @@ Most of the time is spent writing. As a guide, a production database of 784,369 
 
 ### With `synchronize: true`
 
-Vendure refuses to synchronize a database that has v3 Orders, because synchronizing would add the new columns with totals of 0. Set `synchronize` to `false` for the upgrade and run the migration. See [With `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true).
+Vendure refuses to synchronize a database that has v3 Orders, because synchronizing would add the new columns with totals of 0. Set `synchronize` to `false` for the upgrade and run `npx vendure migrate upgrade run`. See [With `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true).
 
 ## Startup checks
 
