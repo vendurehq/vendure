@@ -11,10 +11,8 @@
         "AGENTS.md"
     ],
     "vendure": {
-        "cliPlugin": "./lib/cli/index.js",
-        "cliCommands": [
-            "email"
-        ]
+        "commandManifest": "./lib/vendure-commands.json",
+        "commandDefinitions": "./lib/cli/index.js"
     },
     "repository": {
         "type": "git",
@@ -25,6 +23,9 @@
     "funding": "https://github.com/sponsors/michaelbromley",
     "publishConfig": {
         "access": "public"
+    },
+    "scripts": {
+        "build": "rimraf lib && tsc -p ./tsconfig.build.json && node build-command-manifest.mjs"
     },
     "dependencies": {
         "@react-email/body": "^0.3.0",
@@ -44,16 +45,17 @@
         "@react-email/text": "^0.1.6",
         "@types/nodemailer": "^8.0.1",
         "@types/react": "^19.2.0",
+        "@vendure/common": "3.8.3",
         "express": "^5.1.0",
         "fs-extra": "^11.2.0",
         "nodemailer": "^9.0.1",
         "react": "^19.2.4",
-        "react-dom": "^19.2.4"
+        "react-dom": "^19.2.4",
+        "zod": "^4.2.0"
     },
     "devDependencies": {
         "@types/express": "^5.0.1",
         "@types/fs-extra": "^11.0.4",
-        "@vendure/common": "3.8.3",
         "@vendure/core": "3.8.3",
         "rimraf": "^5.0.5",
         "typescript": "~7.1.1-rc"

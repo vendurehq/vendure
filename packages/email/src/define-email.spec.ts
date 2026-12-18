@@ -5,7 +5,7 @@ import os from 'os';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 
-import { ejectTemplate } from './cli';
+import { ejectTemplate } from './cli/eject';
 import { defineEmail, prepareEmail } from './define-email';
 import { defineEmailTemplate } from './template/email-template';
 

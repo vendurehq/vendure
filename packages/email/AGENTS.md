@@ -13,7 +13,7 @@ If `src/email/<type>/` does not exist, the server uses the package default. Copy
 
 ## The loop
 
-Run these while the server and the worker are running. Every command prints JSON when its output is not a terminal.
+Run these while the server and the worker are running. Add `--json` to any command to get one JSON document: `status` is `ok`, `failed` or `error`, and the result is in `output`.
 
 1. Edit `template.tsx` or `definition.ts`. The server restarts on save.
 2. `npx vendure email render <type> --preview`. It renders the email from real database data and prints `previewUrl`, which serves the rendered HTML without a login. Screenshot it with the browser 600px wide (desktop) and 375px wide (mobile). People use the Dashboard page System > Emails for the same preview.
@@ -21,7 +21,7 @@ Run these while the server and the worker are running. Every command prints JSON
 4. `npx vendure email check --language en,de` (use the shop's languages). It renders every email. Exit code 0 means no template threw.
 5. Optional: `npx vendure email send <type> --to you@example.com` sends through the real job queue and worker, and waits until the email is in the dev outbox.
 
-Exit codes: `0` success, `1` the email failed or nothing arrived in time, `2` the server is not reachable. On failure the JSON has a `stage`:
+Exit codes: `0` success, `1` the email failed or nothing arrived in time, `2` the server is not reachable (`email.unreachable`: start the server, or fix `--url`). A failed email has the error code `email.failed`, and its message names the stage it failed at:
 
 | Stage | Meaning | Where to look |
 |---|---|---|
@@ -31,7 +31,6 @@ Exit codes: `0` success, `1` the email failed or nothing arrived in time, `2` th
 | `data` / `recipient` | That function in the definition threw | `definition.ts` |
 | `render` | The template threw | `template.tsx` |
 | `queue` | Not queued, or no worker processed it | Start the worker |
-| `connect` | Server not running, or wrong `--url` | Start the server |
 
 Sample data arguments: `--arg order=CODE` for order emails, `--arg target=<fulfillment, payment or refund id>` for emails about one of those, `--arg email=x@y.com` for account emails.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatEmailList } from './index';
+import { formatEmailList } from './format';
 
 describe('formatEmailList()', () => {
     it('marks emails that can be sent from the order page and emails without sample data', () => {

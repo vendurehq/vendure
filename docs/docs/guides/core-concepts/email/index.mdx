@@ -545,11 +545,11 @@ Enable the commands by adding `@vendure/email` to the CLI plugins in your `packa
 
 #### Working with coding agents
 
-The commands are designed to be used by coding agents as well as people. When their output is not a terminal, they
-print JSON. A failure names the stage it happened at, for example `sample` if there is no matching data, `filter` if
-the definition's filter rejected the event, `render` if the template threw, or `queue` if no worker processed the
-email. Exit codes are `0` for success, `1` if the email failed or nothing arrived in time, and `2` if the server is
-not reachable.
+The commands are designed to be used by coding agents as well as people. With `--json`, they print one JSON document
+with the result. A failed email has the error code `email.failed`, and its message names the stage it failed at, for
+example `sample` if there is no matching data, `filter` if the definition's filter rejected the event, `render` if
+the template threw, or `queue` if no worker processed the email. Exit codes are `0` for success, `1` if the email
+failed or nothing arrived in time, and `2` if the server is not reachable.
 
 A typical loop for an agent is:
 
