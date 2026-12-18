@@ -60,7 +60,7 @@ export class V4Upgrade1234567890 implements MigrationInterface {
 
 Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and run the helpers from a migration as described above. You can switch `synchronize` back on afterwards.
 
-If you leave `synchronize` on, no data is lost: Vendure keeps the v3 columns (`global_settings.trackInventory` and `global_settings.outOfStockThreshold`) until the helpers have copied them, and refuses to start. The schema is then already synchronized, so a generated migration would be empty: write one by hand which only calls the helpers. See [If you already started v4 with `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#if-you-already-started-v4-with-synchronize-true).
+Vendure v4 refuses to synchronize a v3 database, so nothing is lost. On a database whose schema is already v4, Vendure keeps the v3 columns (`global_settings.trackInventory` and `global_settings.outOfStockThreshold`) until the helpers have copied them, and refuses to start. See [If a v4 preview release synchronized the database](/developer-guide/migrating-from-v3/database-migration#if-a-v4-preview-release-synchronized-the-database).
 
 ### Startup check
 

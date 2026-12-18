@@ -163,7 +163,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         listingApprovalStrategy: new DefaultListingApprovalStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
         variantComponentStrategy: new DefaultVariantComponentStrategy(),
-        storeCatalogMigration: { allStores: 'detect' },
         stockLocationStrategy: new MultiChannelStockLocationStrategy(),
     },
     assetOptions: {

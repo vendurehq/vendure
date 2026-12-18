@@ -20,7 +20,7 @@ import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/channe
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ensureCatalogAssignmentsMigrated } from '../../src/migration-utils/v4_0_stores_catalog';
+import { assertCatalogAssignmentsMigrated } from '../../src/migration-utils/v4_0_stores_catalog';
 import { FixtureDefinition, LoadedFixture, loadFixture } from '../fixtures/v3-channels';
 
 const silent = { info: () => undefined, warn: () => undefined };
@@ -76,18 +76,16 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
         });
 
         it('Vendure refuses to start before the helper has run', async () => {
-            await expect(
-                ensureCatalogAssignmentsMigrated(queryRunner, { synchronize: false }),
-            ).rejects.toThrow(/migrateStoreCatalog\(\)/);
+            await expect(assertCatalogAssignmentsMigrated(queryRunner)).rejects.toThrow(
+                /migrateStoreCatalog\(\)/,
+            );
         });
 
         it('migrates the catalog and reports the counts', async () => {
             result = await migrateStoreCatalog(queryRunner, { log: silent });
             expect(result.migrated).toBe(true);
             expect({ result, rows: await readRows(queryRunner) }).toMatchSnapshot();
-            expect(
-                await ensureCatalogAssignmentsMigrated(queryRunner, { synchronize: false }),
-            ).toBeUndefined();
+            expect(await assertCatalogAssignmentsMigrated(queryRunner)).toBeUndefined();
         });
 
         it('each Store lists what its Channel had', async () => {
@@ -136,9 +134,7 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
             const stores = esc('store');
             await queryRunner.query(`UPDATE ${stores} SET ${esc('globalCatalog')} = 'SELECTED'`);
             try {
-                expect(
-                    await ensureCatalogAssignmentsMigrated(queryRunner, { synchronize: false }),
-                ).toBeUndefined();
+                expect(await assertCatalogAssignmentsMigrated(queryRunner)).toBeUndefined();
                 expect((await migrateStoreCatalog(queryRunner, { log: silent })).migrated).toBe(false);
             } finally {
                 await queryRunner.query(

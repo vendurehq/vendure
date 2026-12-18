@@ -14,13 +14,13 @@ import {
     Store,
     TransactionalConnection,
 } from '@vendure/core';
-import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
+import { writeStoresOfNewChannels } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
 import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { ensureCatalogAssignmentsMigrated } from '../src/migration-utils/v4_0_stores_catalog';
+import { assertCatalogAssignmentsMigrated } from '../src/migration-utils/v4_0_stores_catalog';
 
 import {
     withV3ChannelTables,
@@ -248,45 +248,26 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         expect(await readProductRows()).toEqual(productRows);
     });
 
-    it('refuses to start until the rows are copied, unless synchronize is enabled', async () => {
+    it('refuses to start until the rows are copied, also with synchronize', async () => {
         const productRows = await readProductRows();
         const collectionRows = await readCollectionRows();
         await rewindToV3Tables();
 
-        await expect(ensureCatalogAssignmentsMigrated(queryRunner, { synchronize: false })).rejects.toThrow(
+        await expect(assertCatalogAssignmentsMigrated(queryRunner)).rejects.toThrow(
             /product_channels_channel and collection_channels_channel .*migrateCatalogAssignmentsToStores\(\)/,
         );
+        // Vendure does not copy them on startup: the reviewed migration does
+        expect(await readProductRows()).toEqual([]);
 
-        expect(await ensureCatalogAssignmentsMigrated(queryRunner, { synchronize: true })).toMatchObject({
+        expect(await migrateCatalogAssignmentsToStores(queryRunner)).toMatchObject({
             products: productRows.length,
             collections: collectionRows.length,
         });
         expect(await readProductRows()).toEqual(productRows);
         expect(await readCollectionRows()).toEqual(collectionRows);
         // Once copied, the check passes, even with the v3 tables still in place
-        expect(await ensureCatalogAssignmentsMigrated(queryRunner, { synchronize: false })).toBeUndefined();
+        await expect(assertCatalogAssignmentsMigrated(queryRunner)).resolves.toBeUndefined();
     });
-
-    // The server and the worker bootstrap at the same time, and both copy with synchronize.
-    // SQLite has one connection, so the two copies cannot overlap there.
-    it.skipIf(['sqljs', 'sqlite', undefined].includes(process.env.DB))(
-        'copies once when two processes start at the same time',
-        async () => {
-            const productRows = await readProductRows();
-            await rewindToV3Tables();
-            const rawConnection = server.app.get(TransactionalConnection).rawConnection;
-            const runners = [rawConnection.createQueryRunner(), rawConnection.createQueryRunner()];
-            try {
-                const results = await Promise.allSettled(
-                    runners.map(runner => ensureCatalogAssignmentsMigrated(runner, { synchronize: true })),
-                );
-                expect(results.map(r => r.status)).toEqual(['fulfilled', 'fulfilled']);
-            } finally {
-                await Promise.all(runners.map(runner => runner.release()));
-            }
-            expect(await readProductRows()).toEqual(productRows);
-        },
-    );
 
     /** Inserts a Channel with raw SQL, as a v3 server would: it has no Store yet. */
     async function insertV3Channel(code: string): Promise<string> {
@@ -367,7 +348,7 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         );
         const warnings: string[] = [];
 
-        await ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn: m => warnings.push(m) });
+        await writeStoresOfNewChannels(queryRunner, { warn: m => warnings.push(m) });
 
         const sortRows = (rows: Row[]) =>
             rows.sort((a, b) => `${a.entityId}-${a.storeId}`.localeCompare(`${b.entityId}-${b.storeId}`));

@@ -9,7 +9,7 @@ import {
     removeLegacyProductVariantPriceTable,
     TransactionalConnection,
 } from '@vendure/core';
-import { ensureProductVariantPricesMigrated } from '@vendure/core/dist/migration-utils/v4_0_stores_prices';
+import { assertProductVariantPricesMigrated } from '@vendure/core/dist/migration-utils/v4_0_stores_prices';
 import { BehaviourSnapshot, captureBehaviour } from '@vendure/testing';
 import { DataSource, IsNull, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -222,14 +222,12 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
             });
         }
 
-        it('refuses to start until the prices are copied, unless synchronize is enabled', async () => {
+        it('refuses to start until the prices are copied', async () => {
             await withQueryRunner(rawConnection, async qr => {
-                await expect(ensureProductVariantPricesMigrated(qr, { synchronize: false })).rejects.toThrow(
+                await expect(assertProductVariantPricesMigrated(qr)).rejects.toThrow(
                     'have not been copied to PriceLists',
                 );
-                expect(
-                    await ensureProductVariantPricesMigrated(qr, { synchronize: true, log: silentLog }),
-                ).toEqual({
+                expect(await migrateProductVariantPricesToPriceLists(qr, { log: silentLog })).toEqual({
                     // Each fixture price but the one already there, and the two GBP prices: the
                     // duplicates collapse into one
                     entries: v3.rows.length + 2 - 1,
@@ -239,7 +237,7 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
                     skippedChannelIds: [missingChannelId],
                     withoutVariantOrChannel: 1,
                 });
-                expect(await ensureProductVariantPricesMigrated(qr, { synchronize: false })).toBeUndefined();
+                await expect(assertProductVariantPricesMigrated(qr)).resolves.toBeUndefined();
             });
         });
 

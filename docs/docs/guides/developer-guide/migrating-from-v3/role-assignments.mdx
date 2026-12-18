@@ -50,11 +50,6 @@ console.log(formatRoleAssignmentMigrationPreview(preview));
 await queryRunner.release();
 ```
 
-<Callout type="warning">
-    With `synchronize: true`, starting Vendure v4 migrates the data straight away. Run the preview before you
-    start v4 for the first time.
-</Callout>
-
 The report has these sections:
 
 - **Migration:** how many Users get rows and how many rows the migration writes, with an estimated run time. The estimate comes from measurements on PostgreSQL. Time the migration on a copy of your production database before you plan the [migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
@@ -151,7 +146,7 @@ Successfully migrated 1240 role assignments to the role_assignment table in 0.8 
 
 **Done when:** the role assignment and user counts in that line match the preview's "Role assignments to be written" and "Users with role assignments".
 
-With `dbConnectionOptions.synchronize` enabled, there is no migration to call them from. Vendure runs both on the first v4 startup instead, in one transaction, after it has written the Stores, with the default `defaultChannelAssignments: 'global'`. Run the preview first all the same. To migrate with `'store'`, upgrade with `synchronize: false` and call the helpers from a migration.
+Vendure does not run them on startup, also not with `dbConnectionOptions.synchronize` enabled. Upgrade with `synchronize: false` and call them from a migration. See [With `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true).
 
 Table names use the `entityPrefix` of your connection options.
 

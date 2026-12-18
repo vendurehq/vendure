@@ -9,6 +9,7 @@ import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-orde
 
 import { escTable, MigrationSql, SELLER_ORDER_TYPE, withSqliteForeignKeysOff } from './migration-sql';
 import { storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import { chooseOrderChannel, getLineSellerChannelsSql } from './v4_0_order_counts';
 
 /**
@@ -282,7 +283,7 @@ export async function assertOrderStoresMigrated(
     }
     const storeColumn = table.findColumnByName(column.databaseName);
     if (!storeColumn) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             `The ${metadata.tablePath} table has no ${column.databaseName} column. Generate the v4 migration ` +
                 'with `vendure migrate generate <name>` against this database, and run it.',
         );
@@ -301,7 +302,7 @@ export async function assertOrderStoresMigrated(
         }
         return;
     }
-    throw new Error(
+    throw new V4DataMigrationRefusal(
         `order.storeId is nullable${withoutStore ? `, and ${withoutStore} Order(s) have no Store` : ''}, ` +
             'but the v3 tables from which migrateOrdersToStores() reads their Store are gone. Give every ' +
             'Order a Store and make the column NOT NULL.',

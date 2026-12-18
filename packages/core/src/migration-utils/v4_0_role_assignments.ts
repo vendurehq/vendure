@@ -17,7 +17,7 @@ import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
-import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 
 // Imported from here by other helpers
 export { escTable, qualifiedTableName };
@@ -855,12 +855,11 @@ export async function assertRoleAssignmentDataMigrated(queryRunner: QueryRunner)
         return;
     }
     const t = getTableNames(queryRunner);
-    throw new Error(
+    throw new V4DataMigrationRefusal(
         `The pre-v4 ${t.userRoles} table still holds role grants, so they have not been ` +
             `migrated to the ${t.roleAssignment} table, or the migration did not finish. Run ` +
             'migrateRoleAssignmentData() from a database migration before starting Vendure v4, ' +
-            'after migrateChannelsToStores(). With dbConnectionOptions.synchronize enabled, Vendure ' +
-            `runs it on startup instead. See ${MIGRATION_GUIDE_URL}`,
+            `after migrateChannelsToStores(). See ${MIGRATION_GUIDE_URL}`,
     );
 }
 
@@ -870,48 +869,6 @@ export async function assertRoleAssignmentDataMigrated(queryRunner: QueryRunner)
  */
 export function hasLegacyRoleTables(queryRunner: QueryRunner): Promise<boolean> {
     return queryRunner.hasTable(getTableNames(queryRunner).userRoles);
-}
-
-/**
- * Called on bootstrap, after the Stores of the Channels have been checked or written (see
- * `ensureStoreMirrorInSync`). With `synchronize` enabled there is no migration to call
- * {@link migrateRoleAssignmentData} and {@link removeLegacyRoleData} from, so unmigrated
- * pre-v4 grants are migrated here, both steps in one transaction, with the default
- * `defaultChannelAssignments` option. Otherwise this is {@link assertRoleAssignmentDataMigrated}.
- *
- * @returns whether a migration ran.
- */
-export async function ensureRoleAssignmentDataMigrated(
-    queryRunner: QueryRunner,
-    options: { synchronize: boolean },
-): Promise<boolean> {
-    if (!options.synchronize) {
-        await assertRoleAssignmentDataMigrated(queryRunner);
-        return false;
-    }
-    if (!(await hasUnmigratedRoleGrants(queryRunner))) {
-        return false;
-    }
-    await queryRunner.startTransaction();
-    try {
-        await migrateRoleAssignmentData(queryRunner);
-        // Keys keep no more reach than they had. The legacy tables are still there, which the
-        // narrowing needs. The schema sync leaves the api_key_channels_channel table in place
-        // although no entity maps it any more. If it is gone, the narrowing throws, and startup
-        // is refused while key Users hold assignments which could not be narrowed.
-        await narrowApiKeyRoleAssignments(queryRunner);
-        await removeLegacyRoleData(queryRunner);
-        await queryRunner.commitTransaction();
-        return true;
-    } catch (e: unknown) {
-        await queryRunner.rollbackTransaction();
-        // The server and the worker bootstrap at the same time. If the other process
-        // migrated first, this one failed on its drop step and has nothing left to do.
-        if (!(await hasUnmigratedRoleGrants(queryRunner))) {
-            return false;
-        }
-        throw e;
-    }
 }
 
 async function hasUnmigratedRoleGrants(queryRunner: QueryRunner): Promise<boolean> {

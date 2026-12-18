@@ -2,6 +2,7 @@
 import type { QueryRunner } from 'typeorm';
 
 import { qualifiedTableName } from './migration-sql';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 
 /**
  * A GlobalSettings column whose v3 value moves to every Channel in v4.0. The column keeps its
@@ -166,7 +167,7 @@ export async function assertGlobalStockSettingsMigrated(queryRunner: QueryRunner
         }
     }
     if (pending.length) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             'The v4 data migration of the stock settings has not run: GlobalSettings still holds the v3 ' +
                 `value of ${pending.map(s => s.column).join(' and ')}. Call ` +
                 `${pending.map(s => `${s.helper}()`).join(' and ')} from your v4 migration, after the ` +

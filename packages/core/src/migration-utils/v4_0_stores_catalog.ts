@@ -1,9 +1,9 @@
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { isWriteConflict } from '../service/helpers/utils/is-write-conflict';
 
 import { qualifiedTableName } from './migration-sql';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import {
     convertStoreCatalog,
     isStoreCatalogConversionPending,
@@ -498,119 +498,31 @@ async function findAllRowsWithoutStore(queryRunner: QueryRunner) {
 }
 
 /**
- * Checks that the catalog of a v3 database has been migrated: the Product and Collection
- * assignments copied to their Stores (a v3 table with rows next to an empty v4 table means that
- * `migrateCatalogAssignmentsToStores()` has not run), and the Store catalog converted (the v3
- * ProductVariant table exists and `migrateStoreCatalog()` has not recorded that it ran). Without
- * `synchronize` either is an error which names the helpers, since they belong in the reviewed v4
- * migration. With `synchronize` there is no migration to call them from, so they run here, one
- * process at a time.
- *
- * Call it after the Store mirror is in sync: the copied rows refer to the Stores.
- *
- * @returns The counts of the copy when it ran here, for tests. The helpers log what they do, so the
- * server ignores them.
+ * Throws if the catalog of a v3 database has not been migrated: the Product and Collection
+ * assignments not copied to their Stores (a v3 table with rows next to an empty v4 table means that
+ * `migrateCatalogAssignmentsToStores()` has not run), or the Store catalog not converted (the v3
+ * ProductVariant table exists and `migrateStoreCatalog()` has not recorded that it ran). The error
+ * names the helpers, which belong in the reviewed v4 migration. It only reads.
  *
  * @internal
  */
-export async function ensureCatalogAssignmentsMigrated(
-    queryRunner: QueryRunner,
-    options: { synchronize: boolean } & StoreCatalogMigrationOptions,
-): Promise<CatalogAssignmentsMigrationResult | undefined> {
+export async function assertCatalogAssignmentsMigrated(queryRunner: QueryRunner): Promise<void> {
     const pending = await findPendingLegacyTables(queryRunner);
-    const catalogPending = await isStoreCatalogConversionPending(queryRunner);
-    if (!pending.length && !catalogPending) {
-        return;
-    }
-    if (!options.synchronize) {
-        throw new Error(
-            pending.length
-                ? `The assignments in ${pending.join(' and ')} have not been copied to their Stores. Call ` +
-                      'migrateCatalogAssignmentsToStores() and migrateStoreCatalog() from a migration, after ' +
-                      'migrateChannelsToStores(). See ' +
-                      'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments'
-                : `The Store catalog has not been migrated: the v3 ${LEGACY_VARIANT_TABLE} table exists, and ` +
-                      'migrateStoreCatalog() has not recorded that it ran. Call migrateStoreCatalog() from a ' +
-                      'migration, after migrateCatalogAssignmentsToStores(). See ' +
-                      'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#the-store-catalog',
+    if (pending.length) {
+        throw new V4DataMigrationRefusal(
+            `The assignments in ${pending.join(' and ')} have not been copied to their Stores. Call ` +
+                'migrateCatalogAssignmentsToStores() and migrateStoreCatalog() from a migration, after ' +
+                'migrateChannelsToStores(). See ' +
+                'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments',
         );
     }
-    // The server and the worker bootstrap at the same time. On PostgreSQL, MySQL and MariaDB the
-    // second process waits for the first; SQLite allows one writer at a time anyway.
-    return withCatalogMigrationLock(queryRunner, () => migrateOnStartup(queryRunner, options));
-}
-
-async function migrateOnStartup(
-    queryRunner: QueryRunner,
-    options: StoreCatalogMigrationOptions,
-): Promise<CatalogAssignmentsMigrationResult | undefined> {
-    // A process which copies second, with no lock or after the other process timed out, fails on a
-    // duplicate key, or on MySQL and MariaDB is picked as a deadlock victim, possibly before the
-    // other has committed. It then checks again, and copies again if rows are still missing.
-    const maxAttempts = 3;
-    for (let attempt = 1; ; attempt++) {
-        await queryRunner.startTransaction();
-        try {
-            const result = await migrateCatalogAssignmentsToStores(queryRunner, { log: options.log });
-            if (await isStoreCatalogConversionPending(queryRunner)) {
-                await migrateStoreCatalog(queryRunner, { log: options.log, allStores: options.allStores });
-            }
-            await queryRunner.commitTransaction();
-            return result;
-        } catch (e: unknown) {
-            await queryRunner.rollbackTransaction();
-            if (
-                !(await findPendingLegacyTables(queryRunner)).length &&
-                !(await isStoreCatalogConversionPending(queryRunner))
-            ) {
-                return;
-            }
-            if (!isWriteConflict(e) || attempt >= maxAttempts) {
-                throw e;
-            }
-        }
-    }
-}
-
-/** The lock name: a MySQL lock name, and the key of a PostgreSQL advisory lock. */
-const CATALOG_MIGRATION_LOCK = 'vendure_store_catalog_migration';
-
-/**
- * Runs `work` while holding a session lock, so that two processes which start at the same time
- * do not convert the catalog twice. The lock is released when `work` ends, also on an error.
- */
-async function withCatalogMigrationLock<T>(queryRunner: QueryRunner, work: () => Promise<T>): Promise<T> {
-    const type = queryRunner.connection.options.type;
-    // A session lock needs one database session for the whole run. The Aurora Data API drivers
-    // may send each statement in another session, so they take no lock, as SQLite takes none.
-    const lock =
-        type === 'postgres'
-            ? {
-                  acquire: `SELECT pg_advisory_lock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
-                  release: `SELECT pg_advisory_unlock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
-              }
-            : type === 'mysql' || type === 'mariadb'
-              ? {
-                    acquire: `SELECT GET_LOCK('${CATALOG_MIGRATION_LOCK}', 300)`,
-                    release: `SELECT RELEASE_LOCK('${CATALOG_MIGRATION_LOCK}')`,
-                }
-              : undefined;
-    if (!lock) {
-        return work();
-    }
-    const [acquired] = await queryRunner.query(
-        `${lock.acquire} AS ${queryRunner.connection.driver.escape('acquired')}`,
-    );
-    // GET_LOCK returns 0 on a timeout, and NULL on an error
-    if (type !== 'postgres' && Number(acquired?.acquired) !== 1) {
-        throw new Error(
-            `Could not take the ${CATALOG_MIGRATION_LOCK} lock: another process has held it for 5 minutes.`,
+    if (await isStoreCatalogConversionPending(queryRunner)) {
+        throw new V4DataMigrationRefusal(
+            `The Store catalog has not been migrated: the v3 ${LEGACY_VARIANT_TABLE} table exists, and ` +
+                'migrateStoreCatalog() has not recorded that it ran. Call migrateStoreCatalog() from a ' +
+                'migration, after migrateCatalogAssignmentsToStores(). See ' +
+                'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#the-store-catalog',
         );
-    }
-    try {
-        return await work();
-    } finally {
-        await queryRunner.query(lock.release);
     }
 }
 
