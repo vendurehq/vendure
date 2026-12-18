@@ -67,8 +67,14 @@ function apiError(message: string, code: string) {
     });
 }
 const product = { productId: '1', productName: 'T-shirt' };
-const allStores = { scope: { kind: 'GLOBAL' }, isGlobal: true };
-const vienna = { scope: { kind: 'STORE', storeId: '2' }, isGlobal: false, store: { id: '2' } };
+const stores = { items: [] };
+const allStores = { scope: { kind: 'GLOBAL' }, isGlobal: true, stores };
+const vienna = {
+    scope: { kind: 'STORE', storeId: '2' },
+    isGlobal: false,
+    store: { id: '2', code: 'vienna' },
+    stores,
+};
 const optionGroups = [
     {
         id: '1',
@@ -98,7 +104,8 @@ describe('variant generation field names', () => {
         useScope.mockReturnValue({
             scope: { kind: 'GLOBAL' },
             isGlobal: true,
-            store: { id: '1' },
+            store: { id: '1', code: 'default-store' },
+            stores,
             market: { currencyCode: 'USD' },
         });
         mutate.mockReset().mockResolvedValue({ createProductVariants: [] });
