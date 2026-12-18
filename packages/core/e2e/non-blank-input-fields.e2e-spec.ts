@@ -11,6 +11,21 @@ import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 // #5080 — input fields marked with `@nonBlank` reject empty and whitespace-only strings
 describe('@nonBlank input fields', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
+    let originalValues: { facetCode: string; sku: string };
+
+    async function getStoredValues() {
+        const { facet, productVariant } = await adminClient.query(gql`
+            query {
+                facet(id: "T_1") {
+                    code
+                }
+                productVariant(id: "T_1") {
+                    sku
+                }
+            }
+        `);
+        return { facetCode: facet.code, sku: productVariant.sku };
+    }
 
     beforeAll(async () => {
         await server.init({
@@ -19,6 +34,7 @@ describe('@nonBlank input fields', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        originalValues = await getStoredValues();
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -333,18 +349,7 @@ describe('@nonBlank input fields', () => {
         });
 
         it('leaves the stored values unchanged after the rejected mutations', async () => {
-            const { facet, productVariant } = await adminClient.query(gql`
-                query {
-                    facet(id: "T_1") {
-                        code
-                    }
-                    productVariant(id: "T_1") {
-                        sku
-                    }
-                }
-            `);
-            expect(facet.code.trim()).not.toBe('');
-            expect(productVariant.sku.trim()).not.toBe('');
+            expect(await getStoredValues()).toEqual(originalValues);
         });
     });
 });

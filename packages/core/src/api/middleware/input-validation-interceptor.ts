@@ -1,9 +1,9 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
-import { GqlExecutionContext } from '@nestjs/graphql';
 import { GraphQLInputType, isInputObjectType, isListType, isNonNullType } from 'graphql';
 import { Observable } from 'rxjs';
 
 import { UserInputError } from '../../common/error/errors';
+import { GqlExecutionContext } from '../../common/nestjs-graphql-internals';
 import { parseContext } from '../common/parse-context';
 
 /**
