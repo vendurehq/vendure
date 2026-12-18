@@ -184,12 +184,22 @@ function poolColumns(dataSource: DataSource): Array<{ metadata: EntityMetadata; 
  * The poolId columns of the pool-scoped tables which exist without one: the tables of a database
  * from before v4.
  */
-async function poolColumnsMissing(queryRunner: QueryRunner): Promise<ColumnMetadata[]> {
+async function poolColumnsMissing(
+    queryRunner: QueryRunner,
+    includeNullable = false,
+): Promise<ColumnMetadata[]> {
     const missing: ColumnMetadata[] = [];
     for (const { metadata, column } of poolColumns(queryRunner.connection)) {
+        if (!(await queryRunner.hasTable(metadata.tablePath))) {
+            continue;
+        }
+        const existing = includeNullable
+            ? (await queryRunner.getTable(metadata.tablePath))?.findColumnByName(column.databaseName)
+            : undefined;
         if (
-            (await queryRunner.hasTable(metadata.tablePath)) &&
-            !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
+            existing
+                ? existing.isNullable
+                : !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
         ) {
             missing.push(column);
         }
@@ -200,18 +210,21 @@ async function poolColumnsMissing(queryRunner: QueryRunner): Promise<ColumnMetad
 /**
  * Runs `fn` with the poolId columns which the database lacks declared nullable, as the v4 schema
  * migration adds them to a v3 database. Columns which exist keep their definition, so a NOT NULL
- * column is never relaxed. The metadata is restored afterwards.
+ * column is never relaxed. With `includeNullable`, the columns which exist and are nullable stay
+ * nullable too, as a schema migration which stopped part way on MySQL or MariaDB left them. The
+ * metadata is restored afterwards.
  *
  * @internal
  */
 export async function withMissingPoolColumnsNullable<T>(
     dataSource: DataSource,
     fn: (columnsAdded: number) => Promise<T>,
+    { includeNullable = false }: { includeNullable?: boolean } = {},
 ): Promise<T> {
     const queryRunner = dataSource.createQueryRunner();
     let columns: ColumnMetadata[];
     try {
-        columns = await poolColumnsMissing(queryRunner);
+        columns = await poolColumnsMissing(queryRunner, includeNullable);
     } finally {
         await queryRunner.release();
     }

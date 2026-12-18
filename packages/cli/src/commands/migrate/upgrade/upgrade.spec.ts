@@ -521,7 +521,9 @@ describe('vendure migrate upgrade (SQLite)', () => {
 describe('the phases that are not implemented yet', () => {
     it.each(
         migrateUpgradeDefinitions
-            .filter(def => !['status', 'preview', 'verify', 'finish'].includes(def.path[2]))
+            .filter(
+                def => !['status', 'preview', 'generate', 'run', 'verify', 'finish'].includes(def.path[2]),
+            )
             .map(def => [def.path[2], def] as const),
     )('%s returns a coded error', async (phase, def) => {
         const { envelope, exitCode } = await runCommandInHarness(def, {});

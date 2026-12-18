@@ -9,8 +9,20 @@ import { needsV4Packages } from './upgrade.errors.js';
 /** The functions of the project's v4 `@vendure/core` that the phases after the upgrade call. */
 export type V4ProjectCore = Pick<
     typeof import('@vendure/core'),
-    'verifyV4UpgradeOfDatabase' | 'generateV4UpgradeFinishMigration' | 'runMigrations'
+    | 'verifyV4UpgradeOfDatabase'
+    | 'generateV4UpgradeFinishMigration'
+    | 'runMigrations'
+    | 'generateMigration'
+    | 'generateV4UpgradeSchemaMigration'
 >;
+
+const V4_CORE_FUNCTIONS: Array<keyof V4ProjectCore> = [
+    'verifyV4UpgradeOfDatabase',
+    'generateV4UpgradeFinishMigration',
+    'runMigrations',
+    'generateMigration',
+    'generateV4UpgradeSchemaMigration',
+];
 
 /**
  * The project's `@vendure/core`, when it is v4: one with `verifyV4UpgradeOfDatabase()`. A project
@@ -27,11 +39,7 @@ export function loadV4ProjectCore(
     } catch {
         return fail(needsV4Packages, { phase, version: target.coreVersion });
     }
-    if (
-        typeof core.verifyV4UpgradeOfDatabase !== 'function' ||
-        typeof core.generateV4UpgradeFinishMigration !== 'function' ||
-        typeof core.runMigrations !== 'function'
-    ) {
+    if (V4_CORE_FUNCTIONS.some(name => typeof core[name] !== 'function')) {
         return fail(needsV4Packages, { phase, version: target.coreVersion });
     }
     return core as V4ProjectCore;

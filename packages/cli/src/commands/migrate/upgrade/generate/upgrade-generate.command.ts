@@ -1,18 +1,41 @@
 import { defineCommand } from '@vendure/common/lib/command';
 
-import { phaseNotImplemented } from '../upgrade.errors.js';
+import { configResolverFailed } from '../../../../shared/config-resolver.errors.js';
+import { configUnreadable } from '../../migrate.errors.js';
+import { previewFailed, previewNotV3 } from '../preview/upgrade-preview.errors.js';
+import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, needsV4Packages } from '../upgrade.errors.js';
+
+import { generateFailed, upgradeDatabaseEmpty, upgradeFilesMissing } from './upgrade-generate.errors.js';
 
 export const upgradeGenerateDefinition = defineCommand({
     path: ['migrate', 'upgrade', 'generate'],
     description:
-        'Generate the migrations that upgrade a v3 database to v4, split where the upgrade can resume, with the options of the decisions file. It writes migration files only. Not implemented yet.',
+        'Generate the migrations that upgrade a v3 database to v4, split where the upgrade can resume, with ' +
+        'the options of the decisions file. It runs the checks of preview first, and writes nothing on a ' +
+        'blocker or on a decision that the decisions file does not answer. It writes migration files only, ' +
+        'and none when the folder has upgrade migrations that have not run. It needs the v4 packages in the project.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration'],
     behavior: 'mutating',
     requires: { project: true },
-    // Not offered as an MCP tool until it is implemented
-    expose: { mcp: false },
     schemas: () => import('./upgrade-generate.schema.js'),
-    errors: [phaseNotImplemented],
-    examples: ['vendure migrate upgrade generate'],
+    errors: [
+        configUnreadable,
+        configResolverFailed,
+        dbUrlInvalid,
+        decisionsInvalid,
+        databaseUnreadable,
+        needsV4Packages,
+        previewNotV3,
+        previewFailed,
+        upgradeDatabaseEmpty,
+        upgradeFilesMissing,
+        generateFailed,
+    ],
+    examples: [
+        'vendure migrate upgrade generate',
+        'vendure migrate upgrade generate --rolling',
+        'vendure migrate upgrade generate --output-dir src/migrations',
+    ],
     run: () => import('./upgrade-generate.run.js'),
+    render: () => import('./upgrade-generate.render.js'),
 });

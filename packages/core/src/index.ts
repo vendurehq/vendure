@@ -21,6 +21,7 @@ export * from './job-queue/index';
 export {
     generateMigration,
     generateV4UpgradeFinishMigration,
+    generateV4UpgradeSchemaMigration,
     mergeStoresOfDatabase,
     previewChannelsMigrationOfDatabase,
     previewStoreMergeOfDatabase,
@@ -32,6 +33,8 @@ export type {
     MigrationDiagnostic,
     RunMigrationsOptions,
     V4UpgradeFinishMigrationOptions,
+    V4UpgradeSchemaMigration,
+    V4UpgradeSchemaMigrationOptions,
     V4UpgradeVerification,
     V4UpgradeVerificationOptions,
 } from './migrate';

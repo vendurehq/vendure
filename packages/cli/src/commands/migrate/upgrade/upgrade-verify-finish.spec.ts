@@ -91,6 +91,9 @@ beforeEach(() => {
     dbFile = path.join(dir, 'shop.sqlite');
     project.config.dbConnectionOptions = { type: 'better-sqlite3', database: dbFile, synchronize: false };
     project.core.verifyV4UpgradeOfDatabase = vi.fn(() => Promise.resolve(cleanVerification()));
+    // The functions of generate and run, which a v4 core has too
+    project.core.generateMigration = vi.fn();
+    project.core.generateV4UpgradeSchemaMigration = vi.fn();
     project.core.generateV4UpgradeFinishMigration = vi.fn(
         (_config: unknown, options: { name: string; outputDir: string }) => {
             const written = path.join(options.outputDir, `1700000000000-${options.name}.ts`);

@@ -92,9 +92,10 @@ export async function run(input: UpgradePreviewInput, ctx: CommandContext) {
 
 /**
  * Runs the preflight and the previews of the sections on the open, read-only connection. It
- * refuses a database which is not a v3 database.
+ * refuses a database which is not a v3 database. `generate` runs it too, and refuses to write the
+ * migrations on a blocker or an open decision.
  */
-async function readPreviews(
+export async function readPreviews(
     target: UpgradeTarget,
     answered: PreviewDecisions,
     only: PreviewSection[] | undefined,

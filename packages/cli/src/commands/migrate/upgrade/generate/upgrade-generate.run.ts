@@ -1,8 +1,102 @@
-import { fail } from '@vendure/common/lib/command';
+import { CommandContext, fail, failed, incomplete, isErrorResult } from '@vendure/common/lib/command';
 
-import { phaseNotImplemented } from '../upgrade.errors.js';
+import { detectUpgradeState, UpgradeState } from '../phase.js';
+import type { Finding } from '../preflight.js';
+import { loadV4ProjectCore } from '../upgrade-core.js';
+import { pendingUpgradeFiles, UpgradeFile } from '../upgrade-files.js';
+import { openUpgradeTarget } from '../upgrade-target.js';
+import { databaseUnreadable } from '../upgrade.errors.js';
 
-/** Not implemented yet: it reports the coded error that says so. */
-export function run() {
-    return Promise.resolve(fail(phaseNotImplemented, { phase: 'generate' }));
+import {
+    checkBeforeGenerate,
+    generateRefusal,
+    isRolling,
+    upgradeOutputDir,
+    writeUpgradeMigrations,
+} from './generate-upgrade.js';
+import { upgradeDatabaseEmpty, upgradeFilesMissing } from './upgrade-generate.errors.js';
+import type { UpgradeGenerateInput, UpgradeGenerateOutput } from './upgrade-generate.schema.js';
+
+const RUN_NEXT = {
+    description: 'Run the upgrade migrations, after consent that the database has a backup',
+    path: ['migrate', 'upgrade', 'run'],
+    input: {},
+};
+
+/**
+ * Writes the migrations that upgrade a v3 database to v4, with the project's v4 core and the
+ * decisions file. It first runs the preflight and the previews, and writes nothing on a blocker or
+ * on a decision the decisions file does not answer. When the folder holds upgrade migrations which
+ * the database has not applied, it writes nothing and lists them, so running it again is safe. On
+ * a database whose upgrade has run, it does nothing.
+ */
+export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
+    const target = await openUpgradeTarget(input, ctx, { configWithDbUrl: true });
+    if (isErrorResult(target)) {
+        return target;
+    }
+    if (!target.project) {
+        await target.connection.close();
+        throw new Error('generate loads the config of the project');
+    }
+    const outputDir = upgradeOutputDir(input, ctx.cwd, target.project);
+    const rolling = isRolling(target, input);
+    let state: UpgradeState;
+    let executed: string[];
+    let pending: UpgradeFile[];
+    let findings: Finding[] = [];
+    try {
+        ctx.progress('Reading the database');
+        state = await detectUpgradeState(target.connection.reader);
+        executed = await target.connection.reader.executedMigrations();
+        pending = pendingUpgradeFiles(outputDir, executed);
+        if (state.phase === 'v3' && !pending.length) {
+            const checked = await checkBeforeGenerate(target, ctx);
+            if (isErrorResult(checked)) {
+                return checked;
+            }
+            findings = checked;
+        }
+    } catch (e) {
+        return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
+    } finally {
+        // Closed before the migrations are generated: on SQLite, an open read would block them
+        await target.connection.close();
+    }
+    const output = (files: UpgradeFile[], wrote: boolean): UpgradeGenerateOutput => ({
+        database: target.database,
+        phase: state.phase,
+        nothingToDo: false,
+        written: wrote,
+        outputDir,
+        files: files.map(f => f.file),
+        rolling,
+        findings,
+        next: files.length ? RUN_NEXT : null,
+    });
+    if (state.phase === 'empty') {
+        return fail(upgradeDatabaseEmpty, {});
+    }
+    if (pending.length) {
+        return output(pending, false);
+    }
+    if (state.phase === 'migrated' || state.phase === 'finish-pending') {
+        return { ...output([], false), nothingToDo: true, outputDir: null, next: state.next };
+    }
+    if (state.phase === 'in-progress') {
+        return fail(upgradeFilesMissing, { outputDir });
+    }
+    const refusal = generateRefusal(findings);
+    if (refusal) {
+        return 'blocked' in refusal
+            ? failed(output([], false))
+            : incomplete(refusal.needs, output([], false));
+    }
+    const core = loadV4ProjectCore('generate', target, ctx.cwd);
+    if (isErrorResult(core)) {
+        return core;
+    }
+    ctx.progress('Writing the upgrade migrations');
+    const written = await writeUpgradeMigrations(core, target, input, { outputDir, executed });
+    return isErrorResult(written) ? written : output(written, true);
 }
