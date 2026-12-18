@@ -18,7 +18,7 @@ const SHARDS = {
 };
 
 /** The projects that run only as a dependency of the projects in `SHARDS`. */
-const DEPENDENCY_PROJECTS = new Set(['setup']);
+const DEPENDENCY_PROJECTS = new Set(['setup', 'second-store']);
 
 /** @returns {Array<{ id: string, project: string, shard: string }>} */
 function planDashboardE2e() {
