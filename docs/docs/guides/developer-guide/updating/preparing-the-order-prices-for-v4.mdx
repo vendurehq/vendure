@@ -6,12 +6,12 @@ metaDescription: "Fill the v4 order price columns on a running Vendure 3.9 datab
 
 import { Callout } from '@vendure-io/docs-provider/components';
 
-Vendure v4 stores the price of every part of an Order, and every total, in new columns. The v4 migration fills them for every existing Order, and v4 refuses to start until it has finished, so the shop is down for that time. Most of it is spent writing. In one measurement, a production database of 784,369 Orders on PostgreSQL took about 80 seconds with 4 parallel workers and 220 seconds with one.
+Vendure v4 stores the price of every part of an Order, and every total, in new columns. The v4 migration fills them for every existing Order, and v4 refuses to start until it has finished, so the shop is down for that time. Most of it is spent writing. The time grows with the number of Orders. For example, a production database of 784,369 Orders on PostgreSQL took about 80 seconds with 4 parallel workers and 220 seconds with one, at a round trip of 1 ms to the database.
 
 If that downtime is too long for your shop, fill the columns on Vendure 3.9 while the shop keeps running. The v4 migration then only converts the Orders that changed since, which takes seconds. This guide shows how.
 
 <Callout type="info">
-This is optional. Without it, the v4 migration converts every Order itself. The v4 guide "Migrating from v3", in the page "Order Pricing", explains how to preview how long that takes.
+This is optional. Without it, the v4 migration converts every Order itself. The page "Order Pricing" of the Vendure 4 guide "Migrating from v3" explains how to preview how long that takes. It is part of the Vendure 4 documentation.
 </Callout>
 
 ## How it works
@@ -88,9 +88,11 @@ Four options change the values that are written. Give each run the same ones, an
 
 See [`OrderPricingPreBackfillOptions`](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#orderpricingprebackfilloptions) for every option.
 
-The run works in chunks of 500 Orders (`chunkSize`), one transaction each, on 4 parallel connections (`workers`). A chunk that deadlocks with the shop is retried once. Only one run works on a database at a time: a second one fails at the start. If a run stops, start it again. A stopped run leaves the high-water mark as it was, so the next run fills the Orders that are not filled yet and every Order that changed since that mark. The first run records its mark when it starts, so a first run that stops also leaves one. A run that was killed leaves its lease in `v4_upgrade_state`, so the next run fails until the lease is stale, after 10 minutes by default (`staleRunAfterMs`).
+The run works in chunks of 500 Orders (`chunkSize`), one transaction each, on 4 parallel connections (`workers`). A chunk that deadlocks with the shop is retried once. Only one run works on a database at a time: a second one fails at the start.
 
-**Done when:** the run logs its result, and `ordersLeftForV4` is what you expect (see below).
+If a run stops, start it again. A stopped run leaves the high-water mark as it was, so the next run fills the Orders that are not filled yet and every Order that changed since that mark. The first run records its mark when it starts, so a first run that stops also leaves one. A run that was killed leaves its lease in `v4_upgrade_state`, so the next run fails until the lease is stale, after 10 minutes by default (`staleRunAfterMs`).
+
+**Done when:** the run logs its result, and you have read `ordersLeftForV4` (see below).
 
 ### Orders left for the v4 migration
 
@@ -100,7 +102,7 @@ Some Orders need a row that 3.9 reads, so the plugin leaves them for the v4 migr
 - `newCancellationLines`: units cancelled before v3.9, which need a new `CancellationLine` row;
 - `changedCancellationPrices`: a `CancellationLine` whose stored price would change.
 
-The v4 migration converts them, so they add to its downtime in proportion to their number.
+The v4 migration converts them, so they add to its downtime in proportion to their number. A small count is normal. A count close to the number of Orders means that the reason in `ordersLeftForV4ByReason` applies to most of your Orders, for example because most of them are imported without a shipping line. In that case, the pre-backfill saves little time.
 
 ### What the result reports
 
@@ -126,7 +128,8 @@ Follow the "Migrating from v3" guide of Vendure 4. For the order prices:
 
 1. Remove `V4UpgradePlugin` from your config: a v4 server refuses to start with it.
 2. Generate the v4 migration with `npx vendure migrate generate`. It detects the plugin's columns and writes a migration that gives them their v4 names and keeps the prices they hold, before the backfill. If the database has only some of the plugin's columns, the command stops and lists the missing ones.
-3. Run the migrations. The backfill converts the Orders that changed since the last run and those left for it, and the migration that sets the constraints drops the plugin's tables.
+3. Open the generated migration `<timestamp>-v4-upgrade-order-pricing-backfill.ts` and pass the same four options to its call of `backfillOrderPricingSnapshot()` that you gave to `preBackfillOrderPricingSnapshot()`. The generated migration lists `v38RescaleRan` as a comment when the database needs it.
+4. Run the migrations. The backfill converts the Orders that changed since the last run and those left for it, and the migration that sets the constraints drops the plugin's tables.
 
 **Done when:** the migrations have run, and Vendure v4 starts.
 
