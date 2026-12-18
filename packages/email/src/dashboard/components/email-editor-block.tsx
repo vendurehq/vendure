@@ -88,6 +88,9 @@ export function EmailEditorBlock({
     const { store, market } = useScope();
     const { hasPermissions } = usePermissions();
     const canEdit = hasPermissions(['UpdateSettings']);
+    // A preview renders the email from real customer and order data. Without the permission to see
+    // it, all the text is edited in fields.
+    const canPreview = hasPermissions(['PreviewEmail']);
     const languages: string[] = market?.availableLanguageCodes ?? [];
     const { mode, width } = view;
     const scope: EmailContentScope = store ? view.scope : 'ALL_STORES';
@@ -97,7 +100,7 @@ export function EmailEditorBlock({
         onViewChange(current => ({ ...current, ...change }));
     const [orderCode, setOrderCode] = useState(initialOrderCode ?? '');
     const [appliedOrderCode, setAppliedOrderCode] = useState(initialOrderCode ?? '');
-    const editing = canEdit && mode === 'edit';
+    const editing = canEdit && (mode === 'edit' || !canPreview);
     const [values, setValues] = useState<Record<string, string>>({});
     // Bumped when the preview must re-render the body: after saving, discarding or resetting text.
     // Typing in the preview itself doesn't re-render it, so the cursor stays where it is.
@@ -150,6 +153,7 @@ export function EmailEditorBlock({
                     content: Object.keys(draftRef.current).length ? draftRef.current : undefined,
                 },
             }),
+        enabled: canPreview,
         retry: false,
         placeholderData: previous => previous,
     });
@@ -231,7 +235,7 @@ export function EmailEditorBlock({
                     storeCode={store?.code}
                     onChange={updateView}
                 />
-                {canEdit ? <ModeToggle mode={mode} onChange={switchMode} /> : null}
+                {canEdit && canPreview ? <ModeToggle mode={mode} onChange={switchMode} /> : null}
                 <div className="ml-auto flex gap-2">
                     <Button
                         type="button"
@@ -250,10 +254,10 @@ export function EmailEditorBlock({
                     </Button>
                 </div>
             </div>
-            {editing ? (
+            {editing || !canPreview ? (
                 <>
                     <TextFields
-                        fields={fields.filter(f => FIELD_SLOTS.has(f.name))}
+                        fields={canPreview ? fields.filter(f => FIELD_SLOTS.has(f.name)) : fields}
                         values={values}
                         disabled={!canEdit}
                         knownVariables={knownVariables}
@@ -270,55 +274,63 @@ export function EmailEditorBlock({
                 </>
             ) : null}
 
-            {preview.error ? (
-                <PreviewErrorAlert
-                    error={preview.error}
-                    orderCode={appliedOrderCode}
-                    onUseLatestOrder={() => {
-                        setOrderCode('');
-                        setAppliedOrderCode('');
-                    }}
-                />
-            ) : null}
+            {canPreview ? (
+                <>
+                    {preview.error ? (
+                        <PreviewErrorAlert
+                            error={preview.error}
+                            orderCode={appliedOrderCode}
+                            onUseLatestOrder={() => {
+                                setOrderCode('');
+                                setAppliedOrderCode('');
+                            }}
+                        />
+                    ) : null}
 
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-                {editing ? (
-                    <span className="flex items-center gap-1.5 text-muted-foreground">
-                        <MousePointerClickIcon className="h-4 w-4" />
-                        <Trans>
-                            Click any text in the email to change it. Use Preview to see the variables filled
-                            in.
-                        </Trans>
-                    </span>
-                ) : null}
-                {!editing && email.canSendFromOrder ? (
-                    <OrderPicker
-                        value={orderCode}
-                        onChange={setOrderCode}
-                        onApply={() => setAppliedOrderCode(orderCode.trim())}
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                        {editing ? (
+                            <span className="flex items-center gap-1.5 text-muted-foreground">
+                                <MousePointerClickIcon className="h-4 w-4" />
+                                <Trans>
+                                    Click any text in the email to change it. Use Preview to see the variables
+                                    filled in.
+                                </Trans>
+                            </span>
+                        ) : null}
+                        {!editing && email.canSendFromOrder ? (
+                            <OrderPicker
+                                value={orderCode}
+                                onChange={setOrderCode}
+                                onApply={() => setAppliedOrderCode(orderCode.trim())}
+                            />
+                        ) : null}
+                        <WidthToggle width={width} onChange={next => updateView({ width: next })} />
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPreviewVersion(v => v + 1)}
+                            title={t`Refresh`}
+                        >
+                            <RefreshCwIcon className={preview.isFetching ? 'animate-spin' : undefined} />
+                        </Button>
+                    </div>
+
+                    <PreviewFrame
+                        frameRef={iframeRef}
+                        srcDoc={rendered ? srcDoc : undefined}
+                        width={width}
+                        fetching={preview.isFetching}
                     />
-                ) : null}
-                <WidthToggle width={width} onChange={next => updateView({ width: next })} />
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setPreviewVersion(v => v + 1)}
-                    title={t`Refresh`}
-                >
-                    <RefreshCwIcon className={preview.isFetching ? 'animate-spin' : undefined} />
-                </Button>
-            </div>
 
-            <PreviewFrame
-                frameRef={iframeRef}
-                srcDoc={rendered ? srcDoc : undefined}
-                width={width}
-                fetching={preview.isFetching}
-            />
-
-            {rendered ? (
-                <EmailHeaders subject={rendered.subject} from={rendered.from} to={rendered.recipient} />
+                    {rendered ? (
+                        <EmailHeaders
+                            subject={rendered.subject}
+                            from={rendered.from}
+                            to={rendered.recipient}
+                        />
+                    ) : null}
+                </>
             ) : null}
 
             {changed.length ? (

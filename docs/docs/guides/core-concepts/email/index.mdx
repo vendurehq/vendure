@@ -308,7 +308,9 @@ The design stays as it is in code.
   which removes the stored text so it falls back again.
 - **Validation.** Saving fails when the text uses a variable the email doesn't have.
 
-Editing the text needs the `UpdateSettings` permission, and viewing it needs `ReadSettings`.
+Editing the text needs the `UpdateSettings` permission, and viewing it needs `ReadSettings`. The preview needs the
+`PreviewEmail` permission, which the plugin adds, because it shows real customer and order data. Without it, all the
+text is edited in fields, without a preview.
 
 The text is stored in the `email_content_override` table. Generate a migration for it when you add `@vendure/email`
 to an existing project.
@@ -472,7 +474,9 @@ text version, and where the template came from. In dev mode it also lists the em
 
 The Emails block on the order detail page links to this page, with that order selected.
 
-The page needs the `ReadSettings` permission.
+The page needs the `ReadSettings` permission, and its preview needs `PreviewEmail`. The preview of an email on the
+order detail page needs `PreviewEmail` and `ReadOrder`. Without `PreviewEmail`, an order email is sent without a
+preview.
 
 #### Rendered HTML for screenshots
 

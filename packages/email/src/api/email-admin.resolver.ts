@@ -11,6 +11,7 @@ import { DevOutbox, getDevOutboxDir } from '../dev/dev-outbox';
 import { EmailContentScope, EmailContentService } from '../email-content.service';
 import { EmailPreviewError, EmailPreviewService } from '../email-preview.service';
 import { EmailRenderService } from '../email-render.service';
+import { previewEmailPermission } from '../permissions';
 import { listEmailVariables } from '../template/email-content';
 import { InitializedEmailPluginOptions } from '../types';
 
@@ -112,7 +113,7 @@ export const emailAdminApiExtensions = gql`
 
     extend type Query {
         emailOverview: EmailOverview!
-        "Renders an email from database data, without sending it"
+        "Renders an email from database data, without sending it. Needs the PreviewEmail permission"
         previewEmail(input: EmailPreviewInput!): EmailPreview!
         "Emails sent in dev mode, newest first. Empty when not in dev mode"
         emailOutbox(type: String, limit: Int): [EmailOutboxEntry!]!
@@ -147,7 +148,7 @@ export class EmailAdminResolver {
     }
 
     @Query()
-    @Allow(Permission.ReadSettings)
+    @Allow(previewEmailPermission.Permission)
     async previewEmail(
         @Context('req') req: Request,
         @Args()

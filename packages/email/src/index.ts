@@ -11,6 +11,7 @@ export * from './email-render.service';
 export * from './email-send-event';
 export * from './email.service';
 export * from './emails';
+export * from './permissions';
 export * from './plugin';
 export * from './sender/email-sender';
 export * from './sender/nodemailer-email-sender';

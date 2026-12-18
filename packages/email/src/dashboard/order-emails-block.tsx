@@ -184,10 +184,14 @@ function SendEmailDialog({
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [recipient, setRecipient] = useState(defaultRecipient);
+    const { hasPermissions } = usePermissions();
+    // Without the permission, the email is sent without a preview.
+    const canPreview = hasPermissions(['PreviewEmail']);
     const input = { orderId, type: selected.type, targetId: selected.target.id };
     const preview = useQuery<OrderEmailPreviewResult>({
         queryKey: ['previewOrderEmail', input],
         queryFn: () => api.query(previewOrderEmailQuery, { input }),
+        enabled: canPreview,
     });
     const send = useMutation({
         mutationFn: () => api.mutate(sendOrderEmailMutation, { input: { ...input, recipient } }),
@@ -217,18 +221,23 @@ function SendEmailDialog({
                         <Trans>To</Trans>
                         <Input value={recipient} onChange={e => setRecipient(e.target.value)} />
                     </label>
-                    <PreviewContent
-                        isLoading={preview.isLoading}
-                        error={preview.error}
-                        subject={email?.subject}
-                        html={email?.html}
-                    />
+                    {canPreview ? (
+                        <PreviewContent
+                            isLoading={preview.isLoading}
+                            error={preview.error}
+                            subject={email?.subject}
+                            html={email?.html}
+                        />
+                    ) : null}
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>
                         <Trans>Cancel</Trans>
                     </Button>
-                    <Button disabled={!recipient || send.isPending || !email} onClick={() => send.mutate()}>
+                    <Button
+                        disabled={!recipient || send.isPending || (canPreview && !email)}
+                        onClick={() => send.mutate()}
+                    >
                         {send.isPending ? <Trans>Sending…</Trans> : <Trans>Send email</Trans>}
                     </Button>
                 </DialogFooter>

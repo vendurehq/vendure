@@ -32,6 +32,7 @@ import { EmailProcessor } from './email-processor';
 import { EmailRenderService } from './email-render.service';
 import { EmailService } from './email.service';
 import { EmailContentOverride } from './entities/email-content-override.entity';
+import { previewEmailPermission } from './permissions';
 import {
     EmailPluginDevModeOptions,
     EmailPluginOptions,
@@ -104,6 +105,7 @@ import {
                     'Remove EmailPlugin from @vendure/email-plugin.',
             );
         }
+        config.authOptions.customPermissions.push(previewEmailPermission);
         return config;
     },
     // TODO(v4.0.0): '^4.0.0' once the workspace version is 4.x.
