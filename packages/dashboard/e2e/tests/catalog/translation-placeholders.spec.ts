@@ -1,8 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -46,6 +47,10 @@ async function createEnglishOnlyCollection(page: Page, name: string, slug: strin
     );
     return createCollection.id;
 }
+
+/** Opens the collection in the default Store, as its form requires a value of a Store. */
+const openCollection = (page: Page, id: string) =>
+    collectionDetailPage(page).gotoExisting(`${id}?store=${DEFAULT_STORE_ID}`);
 
 async function deleteCollection(page: Page, id: string) {
     const client = new VendureAdminClient(page);
@@ -458,6 +463,7 @@ test.describe('Translation fallback placeholders', () => {
     test('a create page with starting values opened from an edit page creates the product', async ({
         page,
     }) => {
+        await showOnlyDefaultStore(page);
         const client = new VendureAdminClient(page);
         await client.login();
         const suffix = Date.now();
@@ -508,7 +514,7 @@ test.describe('Translation fallback placeholders', () => {
         const collectionId = await createEnglishOnlyCollection(page, name, `issue-5476-${stamp}`);
         try {
             const dp = collectionDetailPage(page);
-            await dp.gotoExisting(collectionId);
+            await openCollection(page, collectionId);
             await expect(dp.formItem('Name').getByRole('textbox')).toHaveValue(name, { timeout: 10_000 });
 
             await switchContentLanguage(page, 'de');
@@ -541,7 +547,7 @@ test.describe('Translation fallback placeholders', () => {
         const collectionId = await createEnglishOnlyCollection(page, name, slug);
         try {
             const dp = collectionDetailPage(page);
-            await dp.gotoExisting(collectionId);
+            await openCollection(page, collectionId);
             await expect(dp.formItem('Name').getByRole('textbox')).toHaveValue(name, { timeout: 10_000 });
 
             await dp.fillInput('Name', `${name} renamed`);

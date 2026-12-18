@@ -19,6 +19,8 @@ export interface CrudTestConfig {
      * test runs, so it can use what a `beforeAll` hook creates.
      */
     search?: () => string;
+    /** The search params of the detail page that the entity is updated on, such as `?store=T_1`. */
+    updateSearch?: string;
     /** Text of the page heading, e.g. 'Tax Categories' */
     listTitle: string;
     /** Label on the "New" button, e.g. 'New Tax Category' */
@@ -250,6 +252,9 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                 await narrowList(listPage, searchTerm);
                 await openCreatedEntity(listPage);
                 await expect(page).toHaveURL(new RegExp(`${listPath}/[^/]+$`));
+                if (config.updateSearch) {
+                    await page.goto(`${new URL(page.url()).pathname}${config.updateSearch}`);
+                }
 
                 // Update the fields
                 const detail = getDetailPage(page);
