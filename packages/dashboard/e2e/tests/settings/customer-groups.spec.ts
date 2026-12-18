@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
@@ -12,6 +13,8 @@ test.describe('Customer Groups', () => {
         entityName: 'customer group',
         entityNamePlural: 'customer groups',
         listPath: '/customer-groups',
+        // With several customer pools, a new group needs a Store
+        search: () => `?store=${DEFAULT_STORE_ID}`,
         listTitle: 'Customer Groups',
         newButtonLabel: 'New Customer Group',
         newPageTitle: 'New customer group',
