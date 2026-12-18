@@ -200,14 +200,14 @@ vendure migrate upgrade finish --output-dir src/migrations
 
 ## vendure migrate upgrade generate
 
-Generate the migrations that upgrade a v3 database to v4, split where the upgrade can resume, with the options of the decisions file. It writes migration files only. Not implemented yet.
+Generate the migrations that upgrade a v3 database to v4, split where the upgrade can resume, with the options of the decisions file. It runs the checks of preview first, and writes nothing on a blocker or on a decision that the decisions file does not answer. It writes migration files only, and none when the folder has upgrade migrations that have not run. It needs the v4 packages in the project.
 
 ```bash
 vendure migrate upgrade generate [options]
 ```
 
 - **Behavior:** `mutating`. Changes files, the database or the dev server.
-- **Developer MCP tool:** none. This command runs only on the command line.
+- **Developer MCP tool:** `migrate_upgrade_generate`
 
 ### Options
 
@@ -216,15 +216,44 @@ vendure migrate upgrade generate [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
+| `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
+| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables, so that v3 servers keep running during a rolling deployment. "vendure migrate upgrade finish" removes them once every v3 server has stopped. Overrides "rolling" of the decisions file. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `database` | object | The database that was read, without credentials. |
+| `phase` | `"empty"` or `"v3"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | empty: no Vendure tables. v3: the upgrade has not started. in-progress: part of it has run. finish-pending: only the removal of the v3 tables is left. migrated: nothing to do. |
+| `nothingToDo` | boolean | True when the database has been upgraded already, so no migration was written. |
+| `written` | boolean | True when this run wrote the migrations. False when they were in the folder already. |
+| `outputDir` | string or null | The folder of the upgrade migrations. |
+| `files` | array of string | The upgrade migrations which the database has not applied, in the order they run. |
+| `rolling` | boolean | Whether the migrations keep the v3 tables for a rolling deployment. |
+| `findings` | array of object | The findings of the preflight and the previews. A blocker stops the migrations being written. |
+| `next` | object or null | The command to run next. Null when there is nothing to do. |
 
 ### Errors
 
-- `migrate.upgrade-phase-not-implemented` (exit code 1)
+- `migrate.config-unreadable` (exit code 1)
+- `config.resolver-failed` (exit code 1)
+- `migrate.upgrade-db-url-invalid` (exit code 1)
+- `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-database-unreadable` (exit code 1)
+- `migrate.upgrade-needs-v4-packages` (exit code 1)
+- `migrate.upgrade-preview-not-v3` (exit code 1)
+- `migrate.upgrade-preview-failed` (exit code 1)
+- `migrate.upgrade-database-empty` (exit code 1)
+- `migrate.upgrade-files-missing` (exit code 1)
+- `migrate.upgrade-rolling-mismatch` (exit code 1)
+- `migrate.upgrade-generate-failed` (exit code 1)
 
 ### Examples
 
 ```bash
 vendure migrate upgrade generate
+vendure migrate upgrade generate --rolling
+vendure migrate upgrade generate --output-dir src/migrations
 ```
 
 <a name="migrate-upgrade-preview"></a>
@@ -327,14 +356,15 @@ vendure migrate upgrade rehearse
 
 ## vendure migrate upgrade run
 
-Run the upgrade migrations that have not run yet, after consent that the database has a backup. Not implemented yet.
+Take a v3 database to v4: write the upgrade migrations, as generate does, unless the folder has some that have not run, then run the migrations that have not run, after consent that the database has a backup. Running it again after a failure continues the upgrade. Then check the database with verify, and after a rolling deployment remove the v3 tables with finish. It needs the v4 packages in the project.
 
 ```bash
 vendure migrate upgrade run [options]
 ```
 
 - **Behavior:** `destructive`. Can destroy data. It asks for a named consent first.
-- **Developer MCP tool:** none. This command runs only on the command line.
+- **Developer MCP tool:** `migrate_upgrade_run`
+- Shows a preview of what it will do before it asks for consent.
 
 ### Options
 
@@ -343,15 +373,54 @@ vendure migrate upgrade run [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
+| `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
+| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables, so that v3 servers keep running during a rolling deployment. "vendure migrate upgrade finish" removes them once every v3 server has stopped. Overrides "rolling" of the decisions file. |
+
+### Consents
+
+Without the consent, the command returns `incomplete` with a preview and a digest. Pass the digest as the value of the consent to run it. `--yes` never grants a consent.
+
+- `--backup <digest>`: The database has a backup. The upgrade changes the schema and the data of the database, and it cannot be reverted: restoring the backup is the way back.
+- `--run-upgrade <digest>`: Run the upgrade migrations listed, or written into the folder named, on this database.
+- `--regenerate-schema <digest>`: Replace the schema migration of the upgrade, which stopped part way in an earlier run, with the statements that have not run, generated from the database. The old file is kept as \<file\>.orig.
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `database` | object | The database that was read, without credentials. |
+| `nothingToDo` | boolean | True when no upgrade migration was left to run, so nothing was written or run. |
+| `generated` | array of string | The upgrade migrations this run wrote, before it ran them. |
+| `regenerated` | object or null | The schema migration written again from the database, after an earlier run of it stopped part way on MySQL or MariaDB. Null when it was not. |
+| `migrationsRan` | array of string | The migrations that ran, in order. |
+| `log` | array of object | What the data migrations of the upgrade logged. |
+| `phase` | `"empty"` or `"v3"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | The phase after the run. |
+| `steps` | array of object | The parts of the upgrade, in the order they run, as the database shows them. |
+| `findings` | array of object | The findings of the checks before the run. A blocker stops it before anything runs. |
+| `next` | array of object | What to run next: verify, and finish once every v3 server has stopped after a rolling deployment. |
 
 ### Errors
 
-- `migrate.upgrade-phase-not-implemented` (exit code 1)
+- `migrate.config-unreadable` (exit code 1)
+- `config.resolver-failed` (exit code 1)
+- `migrate.upgrade-db-url-invalid` (exit code 1)
+- `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-database-unreadable` (exit code 1)
+- `migrate.upgrade-needs-v4-packages` (exit code 1)
+- `migrate.upgrade-preview-not-v3` (exit code 1)
+- `migrate.upgrade-preview-failed` (exit code 1)
+- `migrate.upgrade-database-empty` (exit code 1)
+- `migrate.upgrade-files-missing` (exit code 1)
+- `migrate.upgrade-rolling-mismatch` (exit code 1)
+- `migrate.upgrade-generate-failed` (exit code 1)
+- `migrate.upgrade-run-failed` (exit code 1)
+- `migrate.upgrade-run-not-loaded` (exit code 1)
 
 ### Examples
 
 ```bash
 vendure migrate upgrade run
+vendure migrate upgrade run --rolling
 ```
 
 <a name="migrate-upgrade-status"></a>

@@ -2,13 +2,14 @@
 title: "RunMigrationsOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="140" packageName="@vendure/core" since="3.7.4" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="141" packageName="@vendure/core" since="3.7.4" />
 
 Options for [runMigrations](/reference/typescript-api/migration/run-migrations#runmigrations).
 
 ```ts title="Signature"
 interface RunMigrationsOptions {
     onDiagnostic?: (diagnostic: MigrationDiagnostic) => void;
+    onMigration?: (event: { migration: string; state: 'started' | 'done' }) => void;
 }
 ```
 
@@ -22,6 +23,12 @@ Invoked for each [MigrationDiagnostic](/reference/typescript-api/migration/migra
 also printed to the console, unless the `VENDURE_RUNNING_IN_CLI` environment variable is
 set, which the Vendure CLI does so that it can render them itself. Passing this callback
 does not suppress that output.
+### onMigration
+
+<MemberInfo kind="property" type={`(event: { migration: string; state: 'started' | 'done' }) => void`}  since="4.0.0"  />
+
+Invoked when each migration starts and when it is done, with the name of its class. A
+migration that started and is not done when `runMigrations()` throws is the one that failed.
 
 
 </div>
