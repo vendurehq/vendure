@@ -52,9 +52,48 @@ The order pricing preview is the exception: it needs the columns that the schema
 Upgrade with `synchronize: false`, and run the previews before you migrate. See [With `synchronize: true`](#with-synchronize-true).
 </Callout>
 
+### Checking the upgrade status
+
+`npx vendure migrate upgrade status` reads the database and reports how far the upgrade has got: `v3` before it starts, `in-progress`, `finish-pending` when only the removal of the v3 tables is left, and `migrated` when there is nothing to do. It names the command to run next. It only reads, and it works on a project whose packages are still on v3. `--db-url postgres://…` (or `mysql://`, `mariadb://`, `sqlite:<file>`) reads another database, such as a read-only replica, without loading the Vendure config. `preview` takes `--db-url` too, but still loads the config.
+
+It also runs the preflight checks. Each finding has a stable code, which `--json` returns in `findings`:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `version-unsupported` | blocker | The project's `@vendure/core` is older than 3.7. Upgrade to the latest 3.x first. |
+| `version-unknown` | warning | The version of the project's `@vendure/core` could not be read. |
+| `synchronize-on` | blocker | The config has `synchronize: true`. |
+| `pending-v3-migrations` | blocker | Some migrations of the v3 project have not run. |
+| `migrations-unmatched` | blocker | The `migrations` patterns match no file, but the database has applied migrations. |
+| `migrations-unreadable` | warning | The migration files could not be loaded. |
+| `entities-mapping-missing` | blocker | A plugin entity has a v3 `*_channels_channel` table, but no v4 shape in the entity mapping. |
+| `backup-consent` | info | Back up the database before you run the upgrade migrations. |
+| `config-skipped` | info | `--db-url` was given, so the checks of the config did not run. |
+
+The command exits with 1 when a finding is a blocker.
+
+### The decisions file
+
+`vendure-v4-upgrade.json`, in the project root, holds the choices the upgrade needs. `vendure migrate upgrade status` and `preview` read it. Every key is optional, and a flag of `preview` overrides the key of the same name:
+
+```json
+{
+    "customerPools": "shared",
+    "defaultChannelAssignments": "global",
+    "defaultChannelIsStorefront": true,
+    "sellerChannels": { "bobs-parts": "seller" },
+    "entities": { "Brand": "StoreAware" },
+    "importedOrders": "none",
+    "v38RescaleRan": true,
+    "rolling": false
+}
+```
+
+`entities` takes the place of `vendure-v4-entities.json`, which is read from the project root only when the decisions file has no `entities` key. An unknown key or a wrong value is an error that names the key. `--decisions <file>` reads another file.
+
 ### The migration report
 
-`npx vendure migrate channels` prints the before and after counts of the Channels migration, then a report. Like the preview, it only reads the v3 tables, and `--json` gives it as `report` in the output. In code, call `buildChannelsMigrationReport(queryRunner, options)` with the options you will migrate with.
+`npx vendure migrate upgrade preview` prints the before and after counts of the Channels migration, then a report. Like the preview, it only reads the v3 tables, and `--json` gives it as `report` in the output. In code, call `buildChannelsMigrationReport(queryRunner, options)` with the options you will migrate with.
 
 The report has two parts:
 
@@ -121,7 +160,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
    Running `npx vendure migrate` without flags opens an interactive menu with the same options.
 2. On PostgreSQL, the command writes the date column conversion as a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`, which runs before the schema migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#with-migrations). With UUID ids on PostgreSQL or MariaDB 10.7+, delete the generated statements which drop and re-add id columns. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
    On a database with v3 orders, the command also writes the order pricing migrations after the schema migration: `<timestamp>-v4-upgrade-order-pricing-backfill.ts` fills the new price columns with [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot), and `<timestamp>-v4-upgrade-order-pricing-constraints.ts` then sets their constraints. The backfill runs outside a transaction on parallel connections, and resumes if it is run again. See [Migrating the order data](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data) for its options, such as `isImportedOrder` and `v38RescaleRan`, and how long it takes. If you prepared the database on 3.x with `@vendure/v4-upgrade-plugin`, a migration `<timestamp>-v4-upgrade-upgrade-plugin-layout.ts` runs before the backfill. It calls [`applyV4UpgradeLayout`](/reference/typescript-api/migration/apply-v4upgrade-layout), which gives the plugin's columns their v4 names and keeps the prices it filled in. The backfill then converts the orders that the plugin didn't fill, and those that changed after it filled them. The constraints migration drops the plugin's tables. If the database has only some of the plugin's columns, the command stops and lists the missing ones. On MySQL and MariaDB, if the layout migration stops partway, run the migrations again: it resumes where it stopped.
-3. On a database with v3 Channels, the command writes the data migration of the Channels into the generated schema migration, `<timestamp>-v4-upgrade.ts`: `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which calls every data-migration helper of the table above in order, and `removeLegacyChannelTables`, which drops the v3 tables. The statements that drop `api_key_channels_channel` go after `migrateChannelsFromV3`, which reads that table. If the project root has a `vendure-v4-entities.json` file, which `npx vendure codemod channels` writes, the migration passes its content as `entities`, the v4 shape of each plugin entity, copied into the call as it was when the migration was generated. If you change the file later, change the call too. Check the calls, and pass the options you need. The preview, `npx vendure migrate channels`, shows the CustomerPools without `poolForChannel`:
+3. On a database with v3 Channels, the command writes the data migration of the Channels into the generated schema migration, `<timestamp>-v4-upgrade.ts`: `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which calls every data-migration helper of the table above in order, and `removeLegacyChannelTables`, which drops the v3 tables. The statements that drop `api_key_channels_channel` go after `migrateChannelsFromV3`, which reads that table. If the project root has a `vendure-v4-entities.json` file, which `npx vendure codemod channels` writes, the migration passes its content as `entities`, the v4 shape of each plugin entity, copied into the call as it was when the migration was generated. If you change the file later, change the call too. Check the calls, and pass the options you need. The preview, `npx vendure migrate upgrade preview`, shows the CustomerPools without `poolForChannel`:
    ```ts
    import { MigrationInterface, QueryRunner } from 'typeorm';
    import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core';
@@ -137,7 +176,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
 
            // Migrates the Channels to Stores, Markets, SalesChannels and CustomerPools, with their
            // role assignments, catalog, prices and Orders. It checks the result against the counts
-           // that `npx vendure migrate channels` predicts, and throws if they differ.
+           // that `npx vendure migrate upgrade preview` predicts, and throws if they differ.
            await migrateChannelsFromV3(queryRunner, {
                // From vendure-v4-entities.json, when this migration was generated
                entities: {
@@ -160,7 +199,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        }
    }
    ```
-   `migrateChannelsFromV3` also takes `defaultChannelIsStorefront`, `onCustomerSplit` and `allStores`, which it passes to the helpers that take them. Every helper stays exported, so a migration which needs another order can call them one by one, as the table above lists them. Before migrating, preview what it will write with `npx vendure migrate channels`, which only reads the database.
+   `migrateChannelsFromV3` also takes `defaultChannelIsStorefront`, `onCustomerSplit` and `allStores`, which it passes to the helpers that take them. Every helper stays exported, so a migration which needs another order can call them one by one, as the table above lists them. Before migrating, preview what it will write with `npx vendure migrate upgrade preview`, which only reads the database.
 4. Run the migration:
    ```bash
    npx vendure migrate run
@@ -323,7 +362,7 @@ The conversion:
 - converts the role grants on the Seller's Channel, see [Role assignments](/developer-guide/migrating-from-v3/role-assignments);
 - for a pure Seller, moves its SalesChannel, with its token, to the Store where its Listings are, and limits it to the Seller's Products (an `ONLY` assortment). The Seller's Store and Markets are then removed. If the Store or its Markets still have rows that a Seller can't own, such as payment methods or Collections, the Store is kept, and the migration logs a warning that lists them. The migration finds these rows from the database's foreign keys and from the entities, before it deletes anything, so a table which only a foreign key links to the Store keeps it too.
 
-`npx vendure migrate channels` lists what each Channel becomes, with the signals it was detected from (see [Reading the preview](/developer-guide/migrating-from-v3/channels#reading-the-preview)). If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
+`npx vendure migrate upgrade preview` lists what each Channel becomes, with the signals it was detected from (see [Reading the preview](/developer-guide/migrating-from-v3/channels#reading-the-preview)). If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
 
 ```ts
 await migrateChannelsFromV3(queryRunner, {
@@ -332,7 +371,7 @@ await migrateChannelsFromV3(queryRunner, {
 ```
 
 ```bash
-npx vendure migrate channels --seller bobs-parts --seller-and-store alices-wares --store wholesale
+npx vendure migrate upgrade preview --seller bobs-parts --seller-and-store alices-wares --store wholesale
 ```
 
 Detection still runs, and an override replaces its result only for the Channel it names. The preview shows the detected kind and its signals next to the override. A code which is not a Channel, or a Channel named in two flags, is an error. So is an override of a Channel which an earlier run converted, unless it repeats that kind, and an override to a Seller kind once `removeLegacyChannelTables()` has dropped the v3 tables which the conversion reads. Only a Channel with a Seller of its own can be made a Seller. The migration records each converted Channel in the `v4_seller_channel` table, and a second run doesn't convert it again. The Store mirror leaves out pure Sellers, which have no Store.
