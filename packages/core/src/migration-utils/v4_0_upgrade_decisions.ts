@@ -12,7 +12,8 @@ import type { SellerChannelKind } from './v4_0_seller_channels';
  *   migration gets no `poolForChannel`.
  * - `per-channel`: each Channel's Store gets its own pool, named by the Channel's code.
  * - `per-seller`: the Stores of the Channels of one Seller share a pool, named `seller-<id>`. A
- *   Channel without a Seller gets a pool of its own, as with `per-channel`.
+ *   Channel without a Seller gets a pool of its own, named `channel-<code>`, so that it cannot share
+ *   the name of a Seller's pool.
  *
  * @docsCategory migration
  * @docsPage V4UpgradeDecisions
@@ -103,9 +104,10 @@ export function customerPoolPreset(preset: CustomerPoolPreset): ((channel: V3Cha
         case 'per-channel':
             return channel => channel.code;
         case 'per-seller':
-            // A Channel without a Seller gets a pool of its own
+            // A Channel without a Seller gets a pool of its own. The prefix keeps a Channel coded
+            // "seller-2" off the pool of Seller 2.
             return channel =>
-                channel.sellerId != null ? `seller-${String(channel.sellerId)}` : channel.code;
+                channel.sellerId != null ? `seller-${String(channel.sellerId)}` : `channel-${channel.code}`;
         default:
             throw new Error(
                 `Unknown customer pool preset "${String(preset)}". Use one of: ${CUSTOMER_POOL_PRESETS.join(', ')}.`,

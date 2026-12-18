@@ -369,7 +369,7 @@ export async function generateMigration(
  * Opens the database of the config and runs {@link previewChannelsMigration} on it: what the
  * v4.0 data migration of Channels will write, predicted from the v3 tables, with the
  * {@link buildChannelsMigrationReport} of the same data in `report`. It only reads, so it is safe
- * to run against production. `vendure migrate channels` calls it.
+ * to run against production. `vendure migrate upgrade preview` calls it.
  *
  * @docsCategory migration
  * @docsPage previewChannelsMigration
@@ -1284,6 +1284,9 @@ function readEntityMapping(): Record<string, unknown> | undefined {
     return readProjectJsonObject(ENTITY_MAPPING_FILE, 'entity names and their v4 shapes');
 }
 
+/** The values of `sellerChannels`: the kinds of {@link detectSellerChannels}. */
+const SELLER_CHANNEL_KINDS = ['store', 'seller', 'seller-and-store'];
+
 /** The keys of {@link V4UpgradeDecisions}, and `$schema`, which an editor reads. */
 const UPGRADE_DECISION_KEYS = [
     '$schema',
@@ -1345,18 +1348,37 @@ export function validateUpgradeDecisions(decisions: object, source: string): V4U
             throw fail(key, 'an object');
         }
     }
+    for (const [code, kind] of Object.entries((values.sellerChannels ?? {}) as Record<string, unknown>)) {
+        if (!SELLER_CHANNEL_KINDS.includes(kind as string)) {
+            throw new Error(
+                `The kind of Channel "${code}" in "sellerChannels" of ${source} must be one of ` +
+                    `${SELLER_CHANNEL_KINDS.map(k => JSON.stringify(k)).join(', ')}, but is ${JSON.stringify(kind)}`,
+            );
+        }
+    }
     return values;
 }
 
-/** The entity mapping of the upgrade, and the file it came from. */
-interface EntityMappingOfUpgrade {
+/**
+ * The entity mapping of the upgrade, and the file it came from.
+ *
+ * @internal
+ */
+export interface EntityMappingOfUpgrade {
     mapping: Record<string, unknown>;
     source: string;
 }
 
-/** The `entities` of the decisions, or else the content of `vendure-v4-entities.json`. */
-function readChannelsEntityMapping(decisions?: V4UpgradeDecisions): EntityMappingOfUpgrade | undefined {
-    if (decisions?.entities) {
+/**
+ * The `entities` of the decisions, or else the content of `vendure-v4-entities.json`.
+ *
+ * @internal
+ */
+export function readChannelsEntityMapping(
+    decisions?: V4UpgradeDecisions,
+): EntityMappingOfUpgrade | undefined {
+    // An empty mapping in the decisions says nothing, so the file is used
+    if (decisions?.entities && Object.keys(decisions.entities).length) {
         return { mapping: decisions.entities, source: UPGRADE_DECISIONS_FILE };
     }
     const mapping = readEntityMapping();

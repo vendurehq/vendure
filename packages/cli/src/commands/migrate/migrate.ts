@@ -9,14 +9,15 @@ const migrateExamples = [
     'vendure migrate generate my-migration',
     'vendure migrate run',
     'vendure migrate revert',
-    'vendure migrate channels',
+    'vendure migrate upgrade status',
 ];
+
+/** The command a choice of the menu runs, when it is not `migrate <choice>`. */
+const MENU_PATHS: Record<string, string[]> = { upgrade: ['migrate', 'upgrade', 'status'] };
 
 export interface MigrateOptions {
     generate?: string;
     run?: boolean;
-    /** Preview the data migration of v3 Channels */
-    channels?: boolean;
     outputDir?: string;
     /** Generate a baseline migration by diffing against an empty shadow database */
     fromEmpty?: boolean;
@@ -30,11 +31,7 @@ export interface MigrateOptions {
  * them runs `vendure migrate generate`, `run` or `revert` through the command host.
  */
 export async function migrateCommand(options: MigrateOptions = {}): Promise<number> {
-    const operations = [
-        options.generate && '--generate',
-        options.run && '--run',
-        options.channels && '--channels',
-    ].filter(Boolean);
+    const operations = [options.generate && '--generate', options.run && '--run'].filter(Boolean);
     if (operations.length > 1) {
         log.error(
             `The migrate command accepts only one operation at a time. Received: ${operations.join(', ')}.`,
@@ -61,9 +58,6 @@ export async function migrateCommand(options: MigrateOptions = {}): Promise<numb
     if (options.run) {
         return (await runCoreCommand(['migrate', 'run'], { config: options.config })).exitCode;
     }
-    if (options.channels) {
-        return (await runCoreCommand(['migrate', 'channels'], { config: options.config })).exitCode;
-    }
 
     if (abortIfNonInteractive('vendure migrate', migrateExamples)) {
         return 1;
@@ -79,7 +73,7 @@ export async function migrateCommand(options: MigrateOptions = {}): Promise<numb
                     { value: 'generate', label: 'Generate a new migration' },
                     { value: 'run', label: 'Run pending migrations' },
                     { value: 'revert', label: 'Revert the last migration' },
-                    { value: 'channels', label: 'Preview the data migration of v3 Channels' },
+                    { value: 'upgrade', label: 'Check the upgrade of a v3 database to v4' },
                 ],
             }),
         { examples: migrateExamples, helpCommands: ['vendure migrate --help'] },
@@ -88,9 +82,12 @@ export async function migrateCommand(options: MigrateOptions = {}): Promise<numb
         cancel('Migrate cancelled.');
         return 0;
     }
-    const { exitCode, envelope } = await runCoreCommand(['migrate', String(action)], {
-        config: options.config,
-    });
+    const { exitCode, envelope } = await runCoreCommand(
+        MENU_PATHS[String(action)] ?? ['migrate', String(action)],
+        {
+            config: options.config,
+        },
+    );
     // The host has already said that the command was cancelled.
     if (envelope.error?.code === hostErrors.cancelled.code) {
         return 0;

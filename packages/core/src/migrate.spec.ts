@@ -31,6 +31,7 @@ import {
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
     makeMetadataQueryPortable,
+    readChannelsEntityMapping,
     readUpgradeDecisions,
     splitChannelsMigrationStatements,
     validateUpgradeDecisions,
@@ -948,6 +949,8 @@ describe('the migration of a v3 database with Channels', () => {
         expect(template).toMatch(
             /^ {12}\/\/ poolForChannel: channel => String\(channel\.customFields\.region\),$/m,
         );
+        // The preview command of the CLI
+        expect(template).toContain('preview ("npx vendure migrate upgrade preview") predicts');
         expect(template).not.toMatch(/^ {12}poolForChannel/m);
         expect(template).not.toContain('vendure-v4-upgrade.json, when');
         expect(template).toContain('Restore the backup of the database taken before the upgrade.');
@@ -1229,6 +1232,32 @@ describe('readUpgradeDecisions()', () => {
         );
     });
 
+    it('takes vendure-v4-entities.json when the decisions have an empty entities mapping', () => {
+        fs.writeFileSync(
+            path.join(dir, 'vendure-v4-entities.json'),
+            JSON.stringify({ Review: 'PoolScoped' }),
+        );
+        try {
+            expect(readChannelsEntityMapping({ entities: {} })).toEqual({
+                mapping: { Review: 'PoolScoped' },
+                source: 'vendure-v4-entities.json',
+            });
+            expect(readChannelsEntityMapping({ entities: { Brand: 'StoreAware' } })).toEqual({
+                mapping: { Brand: 'StoreAware' },
+                source: 'vendure-v4-upgrade.json',
+            });
+        } finally {
+            fs.removeSync(path.join(dir, 'vendure-v4-entities.json'));
+        }
+    });
+
+    it('refuses an unknown kind of a seller Channel', () => {
+        write({ sellerChannels: { brand: 'seller-and-stor' } });
+        expect(() => readUpgradeDecisions()).toThrow(
+            'The kind of Channel "brand" in "sellerChannels" of vendure-v4-upgrade.json must be one of "store", "seller", "seller-and-store", but is "seller-and-stor"',
+        );
+    });
+
     it('refuses a decision of the wrong type', () => {
         write({ v38RescaleRan: 'yes' });
         expect(() => readUpgradeDecisions()).toThrow('must be true or false');
@@ -1255,7 +1284,9 @@ describe('customerPoolPreset()', () => {
         const poolOf = customerPoolPreset('per-seller');
         expect(poolOf?.(channel('eu', 2))).toBe('seller-2');
         expect(poolOf?.(channel('us', 2))).toBe('seller-2');
-        expect(poolOf?.(channel('solo', null))).toBe('solo');
+        expect(poolOf?.(channel('solo', null))).toBe('channel-solo');
+        // A Channel without a Seller never shares the pool of a Seller
+        expect(poolOf?.(channel('seller-2', null))).toBe('channel-seller-2');
     });
 });
 
