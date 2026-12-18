@@ -68,6 +68,18 @@ const MARKET_NOT_FOUND_CODE = 'core.market-code-not-found';
 const SCOPE_KINDS: readonly DashboardScopeKind[] = ['GLOBAL', 'STORE', 'SELLER'];
 
 /**
+ * True when a scope has no Store: All Stores with several Stores, or a Seller scope without a Store.
+ * `store` is the Store the server resolved, which it also does for All Stores with a single Store. A
+ * scope which names its Store has one while that Store is still loading.
+ */
+export function isWithoutStore({
+    scope,
+    store,
+}: Readonly<{ scope: DashboardScope | undefined; store: unknown }>): boolean {
+    return !store && !scope?.storeId;
+}
+
+/**
  * Returns the scope in a form which is equal for equal scopes, so that a change of scope can be
  * told from setting the same one again.
  */

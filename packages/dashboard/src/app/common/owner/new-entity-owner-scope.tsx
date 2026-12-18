@@ -7,6 +7,7 @@ import { useParams, useSearch } from '@tanstack/react-router';
 import { ReactNode } from 'react';
 
 import { RoleOwnerKind } from '../../routes/_authenticated/_roles/utils/role-owner.js';
+import { useSetStoreSearch } from '../store-search-scope.js';
 import { validateStoreSearch } from '../store-search.js';
 
 import { NewEntityOwnerPicker } from './new-entity-owner-picker.js';
@@ -15,7 +16,8 @@ import { NewEntityOwner, useNewEntityOwner, withRefusedPageScope } from './use-n
 /**
  * Wraps the detail page of a record that an administrator can create for another owner, such as a
  * Promotion. It holds the owner of a new record, and runs the page in the scope it works in: the
- * picked owner's, or the Store of the `store` search param. Use it with `storeSearchRouteOptions`.
+ * picked owner's, or the Store of the `store` search param. On the page of an existing record,
+ * `setScope()` sets that param. Use it with `storeSearchRouteOptions`.
  */
 export function NewEntityOwnerScope({
     kinds,
@@ -32,8 +34,13 @@ export function NewEntityOwnerScope({
     const { store } = validateStoreSearch(useSearch({ strict: false }));
     const isNew = id === NEW_ENTITY_PATH;
     const newOwner = useNewEntityOwner({ kinds, isNew, needsOwner, store });
+    const setStoreSearch = useSetStoreSearch();
     return (
-        <LocalScopeProvider scope={newOwner.pageScope}>
+        <LocalScopeProvider
+            scope={newOwner.pageScope}
+            // The owner of a new record sets the scope of its page
+            onScopeChange={isNew ? undefined : setStoreSearch}
+        >
             <PageScopeCheck newOwner={newOwner} isNew={isNew}>
                 {children}
             </PageScopeCheck>

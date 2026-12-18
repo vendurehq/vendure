@@ -6114,6 +6114,10 @@ msgstr "Vista rinominata con successo"
 msgid "Delete \"{name}\"?"
 msgstr ""
 
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. Pick a Store to edit it."
+msgstr "Ogni negozio ha il proprio valore. Scegli un negozio per modificarlo."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
 msgstr "Elenco puntato"
@@ -7869,7 +7873,10 @@ msgstr ""
 msgid "No results found."
 msgstr "Nessun risultato trovato."
 
+#: src/app/common/page-store-label.tsx
+#: src/app/common/settings-store/settings-store-label.tsx
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -8765,6 +8772,10 @@ msgstr "Modifica layout"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "Questo link non è valido o è scaduto"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can set it after you save."
+msgstr "Ogni negozio ha il proprio valore. Puoi impostarlo dopo il salvataggio."
 
 #~ msgid "Insert link"
 #~ msgstr "Inserisci link"
@@ -11512,6 +11523,7 @@ msgid "Metrics"
 msgstr "Metriche"
 
 #: src/lib/components/layout/nav-user.tsx
+#: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
 msgstr "Lingua"
 

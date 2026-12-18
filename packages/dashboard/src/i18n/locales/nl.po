@@ -6107,6 +6107,10 @@ msgstr "Weergave succesvol hernoemd"
 msgid "Delete \"{name}\"?"
 msgstr ""
 
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. Pick a Store to edit it."
+msgstr "Elke winkel heeft een eigen waarde. Kies een winkel om deze te bewerken."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
 msgstr "Opsommingslijst"
@@ -7862,7 +7866,10 @@ msgstr ""
 msgid "No results found."
 msgstr "Geen resultaten gevonden."
 
+#: src/app/common/page-store-label.tsx
+#: src/app/common/settings-store/settings-store-label.tsx
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -8758,6 +8765,10 @@ msgstr "Lay-out bewerken"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "Deze link is ongeldig of verlopen"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Each Store has its own value. You can set it after you save."
+msgstr "Elke winkel heeft een eigen waarde. Je kunt deze instellen nadat je hebt opgeslagen."
 
 #~ msgid "Insert link"
 #~ msgstr "Link invoegen"
@@ -11508,6 +11519,7 @@ msgid "Metrics"
 msgstr "Statistieken"
 
 #: src/lib/components/layout/nav-user.tsx
+#: src/lib/components/shared/page-language-select.tsx
 msgid "Language"
 msgstr "Taal"
 
