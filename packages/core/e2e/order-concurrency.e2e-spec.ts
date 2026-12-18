@@ -15,6 +15,7 @@ import {
     manualFulfillmentHandler,
     mergeConfig,
     OrderHistoryEntry,
+    OrderInterceptor,
     OrderProcess,
     PaymentMethodHandler,
     PaymentProcess,
@@ -282,6 +283,28 @@ const slowPaymentMethod = new PaymentMethodHandler({
     settlePayment: () => ({ success: true }),
 });
 
+/** The quantity of an item whose addition a test holds, see {@link heldAdd}. */
+const HELD_QUANTITY = 7;
+
+/**
+ * Set by a test to hold the next addition of {@link HELD_QUANTITY} units while the adding request
+ * holds the lock on its Order. `reached` is called once the request is held, and the request goes
+ * on once `release` resolves.
+ */
+let heldAdd: { reached: () => void; release: Promise<void> } | undefined;
+
+/** Holds the addition of an item, see {@link heldAdd}. */
+const holdingOrderInterceptor: OrderInterceptor = {
+    async willAddItemToOrder(ctx, order, { quantity }) {
+        const hold = heldAdd;
+        if (hold && quantity === HELD_QUANTITY) {
+            heldAdd = undefined;
+            hold.reached();
+            await hold.release;
+        }
+    },
+};
+
 /**
  * Concurrency regression tests for #4152.
  *
@@ -316,6 +339,7 @@ describeOnRealDb('Order concurrency', () => {
                     configureDefaultOrderProcess({ arrangingPaymentRequiresCustomer: false }),
                     misbehavingOrderProcess,
                 ],
+                orderInterceptors: [holdingOrderInterceptor],
             },
         }),
     );
@@ -736,6 +760,87 @@ describeOnRealDb('Order concurrency', () => {
         const { order } = await adminClient.query(getOrderPaymentsAndHistoryDocument, { id: guestOrderId });
         expect(order?.state).toBe('PaymentSettled');
         expect(order!.payments!.filter(p => p.state === 'Settled').length).toBe(1);
+    });
+
+    /**
+     * Resolves once a transaction of this test database is waiting for a row lock, or once `done`
+     * settles. This is how a test knows that a request has reached a lock which another one holds.
+     */
+    async function lockWaitOrSettled(done: Promise<unknown>): Promise<void> {
+        let settled = false;
+        void done.then(
+            () => (settled = true),
+            () => (settled = true),
+        );
+        const query =
+            process.env.DB === 'postgres'
+                ? `SELECT COUNT(*) AS "waiting" FROM pg_stat_activity
+                   WHERE datname = current_database() AND wait_event_type = 'Lock'`
+                : `SELECT COUNT(*) AS waiting FROM information_schema.INNODB_TRX t
+                   JOIN information_schema.PROCESSLIST p ON p.ID = t.trx_mysql_thread_id
+                   WHERE t.trx_state = 'LOCK WAIT' AND p.DB = DATABASE()`;
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        while (!settled) {
+            const [{ waiting }] = await connection.query(query);
+            if (Number(waiting) > 0) {
+                return;
+            }
+            // InnoDB refreshes INNODB_TRX only after 100 ms without a read of it, so a faster poll
+            // would keep reading the same stale copy.
+            await new Promise(resolve => setTimeout(resolve, 150));
+        }
+    }
+
+    // Logging in merges the guest Order into the Customer's Order and deletes it. An item which
+    // was added to the guest Order after the login had read its lines was deleted with it, while
+    // both requests reported success.
+    it('keeps an item added to the guest cart while logging in', async () => {
+        const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
+        const emailAddress = customers.items[1].emailAddress;
+        // The Customer already has an active Order, so logging in merges the guest Order into it.
+        const owner = await newShopClient();
+        await owner.query(attemptLoginDocument, { username: emailAddress, password: 'test' });
+        await owner.query(addItemToOrderDocument, { productVariantId: variantIds[3], quantity: 1 });
+
+        const guest = await newShopClient();
+        await guest.query(addItemToOrderDocument, { productVariantId: variantIds[0], quantity: 1 });
+
+        // The addition is held while it holds the lock on the guest Order. The login starts then,
+        // and the addition goes on only once the login waits for a lock: for the guest Order, or,
+        // without that lock, for the deletion of the guest Order after it has read its lines.
+        let releaseAdd!: () => void;
+        const addReached = new Promise<void>(resolve => {
+            heldAdd = { reached: resolve, release: new Promise<void>(r => (releaseAdd = r)) };
+        });
+        let addRequest, loginRequest;
+        try {
+            addRequest = guest.query(addItemToOrderDocument, {
+                productVariantId: variantIds[1],
+                quantity: HELD_QUANTITY,
+            });
+            await Promise.race([addReached, addRequest]);
+            loginRequest = guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' });
+            await lockWaitOrSettled(loginRequest);
+        } finally {
+            heldAdd = undefined;
+            releaseAdd();
+        }
+        const [added, login] = await Promise.all([addRequest, loginRequest]);
+
+        expect((added.addItemToOrder as any).errorCode).toBeUndefined();
+        expect((login.login as any).identifier).toBe(emailAddress);
+        const customer = await newShopClient();
+        await customer.query(attemptLoginDocument, { username: emailAddress, password: 'test' });
+        const { activeOrder } = await customer.query(getActiveOrderDocument);
+        const lines = activeOrder!.lines.map(l => ({ variant: l.productVariant.id, quantity: l.quantity }));
+        expect(lines).toHaveLength(3);
+        expect(lines).toEqual(
+            expect.arrayContaining([
+                { variant: variantIds[0], quantity: 1 },
+                { variant: variantIds[1], quantity: HELD_QUANTITY },
+                { variant: variantIds[3], quantity: 1 },
+            ]),
+        );
     });
 
     // #4152 — like a payment provider, a carrier must not register a second shipment because the
