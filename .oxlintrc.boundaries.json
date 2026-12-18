@@ -104,6 +104,19 @@
                 ]
             }
         },
+        // The upgrade previews of core, which the CLI bundles: see tools/oxlint/upgrade-preview-imports.mjs.
+        // The rule finds the modules of the previews itself, so it runs on every source file of core.
+        {
+            "files": [
+                "packages/core/src/**/*.ts"
+            ],
+            "excludeFiles": [
+                "**/*.spec.ts"
+            ],
+            "rules": {
+                "vendure/upgrade-preview-imports": "error"
+            }
+        },
         // The populate CLI imports the `@vendure/core` that the project installs, on purpose.
         {
             "files": [

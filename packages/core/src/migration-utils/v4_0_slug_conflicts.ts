@@ -1,12 +1,11 @@
 /* eslint-disable no-console */
-import { QueryRunner } from 'typeorm';
+import type { QueryRunner } from 'typeorm';
 
 import { getDataSource } from '../connection/get-data-source';
 
+import { escapeQueryWithParameters, escTable, qualifiedTableName } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
-import { escTable, qualifiedTableName } from './v4_0_role_assignments';
-import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
-import { CatalogEntity } from './v4_0_stores_catalog_rows';
+import { type CatalogEntity, findCatalogAssignmentTable } from './v4_0_catalog_assignment_tables';
 
 /**
  * @description
@@ -163,7 +162,8 @@ async function readImplicitSlugRows(
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
     const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
     const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
-    const [query, parameters] = queryRunner.connection.driver.escapeQueryWithParameters(
+    const [query, parameters] = escapeQueryWithParameters(
+        queryRunner.connection.driver,
         `SELECT b.${esc('id')} AS ${esc('id')}, s.${esc('id')} AS ${esc('channelId')},
                 b.${esc('ownerStoreId')} AS ${esc('ownerStoreId')},
                 b.${esc('ownerSellerId')} AS ${esc('ownerSellerId')},

@@ -12,7 +12,7 @@ import {
 } from '@vendure/common/lib/shared-constants';
 import { QueryRunner, Table } from 'typeorm';
 
-import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
+import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';

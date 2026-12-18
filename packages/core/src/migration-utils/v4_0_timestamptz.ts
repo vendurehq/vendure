@@ -9,25 +9,13 @@ import { EntityMetadata } from 'typeorm/metadata/EntityMetadata';
 import { isPostgresDatabase, isUtcTimezone } from '../connection/timezone-utils';
 import { isConvertedTimestampColumn } from '../entity/set-timestamp-column-types';
 
-/**
- * @description
- * One column that {@link migrateTimestampColumnsToTimestamptz} converts.
- *
- * @docsCategory migration
- */
-export interface TimestampColumnToMigrate {
-    /** The Postgres schema of the table. */
-    schema: string;
-    table: string;
-    column: string;
-    /**
-     * `true` for `createdAt`, `updatedAt` and other columns that the database fills with `now()` /
-     * `CURRENT_TIMESTAMP`. Pre-v4 these hold wall-clock time in the **Postgres session** timezone.
-     * All other columns hold wall-clock time in the **Node.js process** timezone.
-     */
-    filledByDatabase: boolean;
-    precision?: number;
-}
+import {
+    measureOffsetByMonth,
+    type OffsetTables,
+    quoteIdent,
+    type TimestampColumnToMigrate,
+    type TimestamptzMigrationPreview,
+} from './v4_0_timestamptz_preview';
 
 /**
  * @description
@@ -151,6 +139,14 @@ async function findColumns(
     return result.sort((a, b) =>
         `${a.schema}.${a.table}.${a.column}`.localeCompare(`${b.schema}.${b.table}.${b.column}`),
     );
+}
+
+/** The tables of `Order.orderPlacedAt` and `Payment.createdAt` while both columns are still `timestamp`. */
+function orderAndPaymentTables(columns: ColumnWithMetadata[]): OffsetTables {
+    return {
+        order: columns.find(c => c.metadata.name === 'Order' && c.column === 'orderPlacedAt'),
+        payment: columns.find(c => c.metadata.name === 'Payment' && c.column === 'createdAt'),
+    };
 }
 
 function stripMetadata({
@@ -394,38 +390,6 @@ async function convertColumns(
 
 /**
  * @description
- * The result of {@link previewTimestamptzMigration}.
- *
- * @docsCategory migration
- */
-export interface TimestamptzMigrationPreview {
-    /** The current session timezone of the migration connection. */
-    sessionTimezone: string;
-    columns: TimestampColumnToMigrate[];
-    /**
-     * For each month, the median difference between `order.orderPlacedAt` (written in the process
-     * timezone) and the `createdAt` of the order's first payment (written by the database in the
-     * session timezone, a few milliseconds earlier). The difference is the offset of the process
-     * timezone minus the offset of the session timezone, in hours. `0` everywhere means both were
-     * the same. A value that changes with daylight saving time (e.g. `1` in winter and `2` in
-     * summer) identifies a zone such as Europe/Vienna.
-     */
-    offsetByMonth: Array<{
-        month: string;
-        hours: number;
-        orders: number;
-        /**
-         * `false` when the median is not close to a whole quarter hour within ±14 hours, which a
-         * timezone offset would be. That happens when payments are not created as the order is
-         * placed, e.g. with an `OrderPlacedStrategy` which places orders before payment. Such months
-         * are not checked.
-         */
-        conclusive: boolean;
-    }>;
-}
-
-/**
- * @description
  * Lists the columns which {@link migrateTimestampColumnsToTimestamptz} would convert, and estimates
  * the difference between the timezone of the Node.js process and the timezone of Postgres from your
  * orders. Changes nothing, and does not abort a surrounding transaction.
@@ -438,54 +402,11 @@ export async function previewTimestamptzMigration(
 ): Promise<TimestamptzMigrationPreview> {
     const columns = await findColumns(queryRunner, 'timestamp without time zone');
     const [{ tz: sessionTimezone }] = await queryRunner.query(`SELECT current_setting('TimeZone') AS tz`);
-    const offsetByMonth = await measureOffsetByMonth(queryRunner, columns);
+    const offsetByMonth = await measureOffsetByMonth(queryRunner, orderAndPaymentTables(columns));
     return { sessionTimezone, columns: columns.map(stripMetadata), offsetByMonth };
 }
 
-/**
- * Per month, the median of `orderPlacedAt - first payment createdAt` in hours, rounded to 15 minutes.
- * Both columns must still be `timestamp`.
- */
-async function measureOffsetByMonth(
-    queryRunner: QueryRunner,
-    columns: ColumnWithMetadata[],
-): Promise<TimestamptzMigrationPreview['offsetByMonth']> {
-    const order = columns.find(c => c.metadata.name === 'Order' && c.column === 'orderPlacedAt');
-    const payment = columns.find(c => c.metadata.name === 'Payment' && c.column === 'createdAt');
-    if (!order || !payment) {
-        return [];
-    }
-    const orderTable = `${quoteIdent(order.schema)}.${quoteIdent(order.table)}`;
-    const paymentTable = `${quoteIdent(payment.schema)}.${quoteIdent(payment.table)}`;
-    const rows: Array<{ month: string; seconds: string; orders: string }> = await queryRunner.query(
-        `SELECT to_char(date_trunc('month', o."orderPlacedAt"), 'YYYY-MM') AS month,
-                percentile_cont(0.5) WITHIN GROUP (
-                    ORDER BY extract(epoch FROM (o."orderPlacedAt" - p."createdAt"))
-                ) AS seconds,
-                count(*) AS orders
-         FROM ${orderTable} o
-         JOIN (SELECT "orderId", min("createdAt") AS "createdAt" FROM ${paymentTable} GROUP BY "orderId") p
-           ON p."orderId" = o.id
-         WHERE o."orderPlacedAt" IS NOT NULL
-         GROUP BY 1 ORDER BY 1`,
-    );
-    return rows.map(r => {
-        const seconds = Number(r.seconds);
-        const hours = Math.round((seconds / 3600) * 4) / 4;
-        return {
-            month: r.month,
-            hours,
-            orders: Number(r.orders),
-            conclusive:
-                Math.abs(seconds - hours * 3600) <= MAX_SECONDS_FROM_QUARTER_HOUR && Math.abs(hours) <= 14,
-        };
-    });
-}
-
 const MIN_ORDERS_TO_VERIFY_A_MONTH = 3;
-/** Payments are created a few milliseconds to seconds before the order is placed. */
-const MAX_SECONDS_FROM_QUARTER_HOUR = 120;
-
 /**
  * Throws if the orders contradict the two zones. See `TimestamptzMigrationOptions.verify`.
  */
@@ -496,7 +417,10 @@ async function verifyTimezones(
     databaseTimezone: string,
 ) {
     const mismatches: string[] = [];
-    for (const { month, hours, orders, conclusive } of await measureOffsetByMonth(queryRunner, columns)) {
+    for (const { month, hours, orders, conclusive } of await measureOffsetByMonth(
+        queryRunner,
+        orderAndPaymentTables(columns),
+    )) {
         if (orders < MIN_ORDERS_TO_VERIFY_A_MONTH || !conclusive) {
             continue;
         }
@@ -607,10 +531,6 @@ function quote(value: string) {
     return `'${value.replace(/'/g, "''")}'`;
 }
 
-function quoteIdent(value: string) {
-    return `"${value.replace(/"/g, '""')}"`;
-}
-
 async function run(queryRunner: QueryRunner, sql: string, log = true) {
     const start = Date.now();
     await queryRunner.query(sql);
@@ -618,3 +538,9 @@ async function run(queryRunner: QueryRunner, sql: string, log = true) {
         console.log(`${sql} (${Date.now() - start} ms)`);
     }
 }
+
+export {
+    previewTimestamptzMigrationFromSchema,
+    type TimestampColumnToMigrate,
+    type TimestamptzMigrationPreview,
+} from './v4_0_timestamptz_preview';

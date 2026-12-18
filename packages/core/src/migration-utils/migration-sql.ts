@@ -1,4 +1,11 @@
-import { ObjectLiteral, QueryResult, QueryRunner, TableColumn, TableColumnOptions } from 'typeorm';
+import type {
+    Driver,
+    ObjectLiteral,
+    QueryResult,
+    QueryRunner,
+    TableColumn,
+    TableColumnOptions,
+} from 'typeorm';
 
 import { isPostgresDatabase } from '../connection/timezone-utils';
 
@@ -43,6 +50,29 @@ export function escTable(queryRunner: Pick<QueryRunner, 'connection'>, qualified
 }
 
 /**
+ * The driver's `escapeQueryWithParameters()`, which replaces the named parameters (`:name`,
+ * `:...names`) of a query with those of the driver. TypeORM 0.3 requires a third argument, the
+ * native parameters, which TypeORM 1 no longer has. The upgrade previews of the CLI run on the
+ * TypeORM 0.3 of a v3 project.
+ *
+ * @internal
+ */
+export function escapeQueryWithParameters(
+    driver: Driver,
+    sql: string,
+    parameters: ObjectLiteral,
+): [string, any[]] {
+    const v03Driver = driver as unknown as {
+        escapeQueryWithParameters(
+            sql: string,
+            parameters: ObjectLiteral,
+            nativeParameters: ObjectLiteral,
+        ): [string, any[]];
+    };
+    return v03Driver.escapeQueryWithParameters(sql, parameters, {});
+}
+
+/**
  * Raw SQL against the tables of the connection, with the `entityPrefix` and, on Postgres, the
  * `schema` of its options.
  *
@@ -80,7 +110,7 @@ export class MigrationSql {
     }
 
     private escape(sql: string, parameters: ObjectLiteral): [string, any[]] {
-        return this.queryRunner.connection.driver.escapeQueryWithParameters(sql, parameters);
+        return escapeQueryWithParameters(this.queryRunner.connection.driver, sql, parameters);
     }
 
     async exists(sql: string, parameters: ObjectLiteral = {}): Promise<boolean> {
