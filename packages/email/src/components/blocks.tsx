@@ -14,6 +14,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { EmailBranding, EmailBrandingContext, useEmailBranding, useOptionalEmailContext } from './branding';
 import { formatDate, formatMoney } from './formatting';
+import { useEmailLabel } from './labels';
 
 /*
  * Design tokens of the default emails. Email clients only support inline styles, so the components
@@ -253,7 +254,16 @@ export function EmailText({ children, style }: Readonly<{ children?: ReactNode; 
  */
 export function EmailMutedText({ children }: Readonly<{ children?: ReactNode }>) {
     return (
-        <Text style={{ margin: '0 0 12px', fontSize: '13px', lineHeight: '20px', color: emailTheme.muted }}>
+        <Text
+            style={{
+                margin: '0 0 12px',
+                fontSize: '13px',
+                lineHeight: '20px',
+                color: emailTheme.muted,
+                // Keeps the line breaks of multi-line text.
+                whiteSpace: 'pre-line',
+            }}
+        >
             {children}
         </Text>
     );
@@ -317,6 +327,7 @@ export function EmailButton({
     fallbackLink?: boolean;
 }>) {
     const { primaryColor, primaryTextColor } = useEmailBranding();
+    const openLinkLabel = useEmailLabel('labelOpenLink');
     return (
         <Section style={{ padding: '8px 0 16px' }}>
             <Button
@@ -344,7 +355,7 @@ export function EmailButton({
                         color: emailTheme.muted,
                     }}
                 >
-                    Or open this link:{' '}
+                    {openLinkLabel}{' '}
                     <Link href={href} style={{ color: primaryColor, wordBreak: 'break-all' }}>
                         {href}
                     </Link>

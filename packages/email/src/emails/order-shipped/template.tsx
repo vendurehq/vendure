@@ -1,5 +1,6 @@
 import { EmailHeading, EmailLayout, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
+import { fulfillmentSummaryContent } from '../../components/labels';
 import {
     AddressBlock,
     EmailFulfillment,
@@ -28,6 +29,7 @@ export const OrderShippedTemplate = defineEmailTemplate<OrderShippedProps>({
         },
         shipmentHeading: { label: 'Shipment heading', default: 'In this shipment' },
         addressHeading: { label: 'Address heading', default: 'Shipping to' },
+        ...fulfillmentSummaryContent,
     },
     variables: {
         ...orderVariables<OrderShippedProps>(),

@@ -8,6 +8,7 @@ import {
 } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
+import { emailButtonContent } from '../../components/labels';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -35,6 +36,7 @@ export const EmailAddressChangeTemplate = defineEmailTemplate<EmailAddressChange
             default: 'If you did not ask for this, you can ignore this email.',
             multiline: true,
         },
+        ...emailButtonContent,
     },
     body: ({ changeEmailAddressUrl, identifierChangeToken, branding }) => {
         const content = useEmailContent();

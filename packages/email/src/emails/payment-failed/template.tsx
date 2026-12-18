@@ -1,6 +1,7 @@
 import { EmailHeading, EmailLayout, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { formatMoney } from '../../components/formatting';
+import { orderSummaryContent } from '../../components/labels';
 import { EmailOrder, OrderSummary } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
 import { useEmailContent } from '../../template/email-content';
@@ -34,6 +35,7 @@ export const PaymentFailedTemplate = defineEmailTemplate<PaymentFailedProps>({
             multiline: true,
         },
         summaryHeading: { label: 'Order summary heading', default: 'Your order' },
+        ...orderSummaryContent,
     },
     variables: {
         ...orderVariables<PaymentFailedProps>(),

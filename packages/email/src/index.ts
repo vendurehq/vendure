@@ -2,6 +2,7 @@ export * from './api/order-email.service';
 export * from './components/blocks';
 export * from './components/branding';
 export * from './components/formatting';
+export * from './components/labels';
 export * from './components/order-blocks';
 export * from './components/order-variables';
 export * from './define-email';

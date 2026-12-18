@@ -8,6 +8,7 @@ import {
 } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
+import { emailButtonContent } from '../../components/labels';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -44,6 +45,7 @@ export const AdminInviteTemplate = defineEmailTemplate<AdminInviteProps>({
                 "The link works once and expires in {{ inviteLinkLifetime }}. If you weren't expecting this email, you can ignore it.",
             multiline: true,
         },
+        ...emailButtonContent,
     },
     variables: {
         firstName: { label: 'First name', value: ({ firstName }) => firstName },

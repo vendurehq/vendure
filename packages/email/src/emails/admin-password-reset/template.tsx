@@ -8,6 +8,7 @@ import {
 } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
+import { emailButtonContent } from '../../components/labels';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -39,6 +40,7 @@ export const AdminPasswordResetTemplate = defineEmailTemplate<AdminPasswordReset
                 'If you did not ask for this, you can ignore this email. Your password has not been changed.',
             multiline: true,
         },
+        ...emailButtonContent,
     },
     body: ({ adminPasswordResetUrl, passwordResetToken, branding }) => {
         const content = useEmailContent();

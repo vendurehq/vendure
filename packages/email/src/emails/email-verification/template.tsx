@@ -8,6 +8,7 @@ import {
 } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { urlWithToken } from '../../components/formatting';
+import { emailButtonContent } from '../../components/labels';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -34,6 +35,7 @@ export const EmailVerificationTemplate = defineEmailTemplate<EmailVerificationPr
             default: 'If you did not create an account, you can ignore this email.',
             multiline: true,
         },
+        ...emailButtonContent,
     },
     body: ({ verifyEmailAddressUrl, verificationToken, branding }) => {
         const content = useEmailContent();

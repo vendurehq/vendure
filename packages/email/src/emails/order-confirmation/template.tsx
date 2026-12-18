@@ -1,5 +1,6 @@
 import { EmailHeading, EmailLayout, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
+import { orderHighlightsContent, orderSummaryContent } from '../../components/labels';
 import {
     AddressBlock,
     EmailOrder,
@@ -30,6 +31,8 @@ export const OrderConfirmationTemplate = defineEmailTemplate<OrderConfirmationPr
         },
         summaryHeading: { label: 'Order summary heading', default: 'Order summary' },
         addressHeading: { label: 'Address heading', default: 'Shipping to' },
+        ...orderHighlightsContent,
+        ...orderSummaryContent,
     },
     variables: orderVariables(),
     body: ({ order, shippingLines, branding }) => {

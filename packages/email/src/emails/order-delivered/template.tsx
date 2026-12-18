@@ -1,5 +1,6 @@
 import { EmailHeading, EmailLayout, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
+import { fulfillmentSummaryContent } from '../../components/labels';
 import { EmailFulfillment, EmailOrder, FulfillmentSummary } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
 import { useEmailContent } from '../../template/email-content';
@@ -22,6 +23,7 @@ export const OrderDeliveredTemplate = defineEmailTemplate<OrderDeliveredProps>({
             multiline: true,
         },
         itemsHeading: { label: 'Items heading', default: 'Delivered items' },
+        ...fulfillmentSummaryContent,
     },
     variables: {
         ...orderVariables<OrderDeliveredProps>(),

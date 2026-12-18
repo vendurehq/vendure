@@ -6,6 +6,7 @@ import { Text } from '@react-email/text';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { emailTheme, FormattedDate, Money } from './blocks';
+import { useEmailLabel } from './labels';
 
 export const EMAIL_DATA_TABLE_CLASS = 'email-data-table';
 
@@ -110,21 +111,24 @@ function Box({ children }: Readonly<{ children?: ReactNode }>) {
  * @since 4.0.0
  */
 export function OrderHighlights({ order }: Readonly<{ order: EmailOrder }>) {
+    const orderNumberLabel = useEmailLabel('labelOrderNumber');
+    const dateLabel = useEmailLabel('labelDate');
+    const totalLabel = useEmailLabel('labelTotal');
     return (
         <Box>
             <Row>
                 <Column style={{ width: '40%', verticalAlign: 'top' }}>
-                    <Text style={label}>Order number</Text>
+                    <Text style={label}>{orderNumberLabel}</Text>
                     <Text style={value}>{order.code}</Text>
                 </Column>
                 <Column style={{ width: '30%', verticalAlign: 'top' }}>
-                    <Text style={label}>Date</Text>
+                    <Text style={label}>{dateLabel}</Text>
                     <Text style={value}>
                         <FormattedDate value={order.orderPlacedAt} />
                     </Text>
                 </Column>
                 <Column style={{ width: '30%', verticalAlign: 'top', textAlign: 'right' }}>
-                    <Text style={label}>Total</Text>
+                    <Text style={label}>{totalLabel}</Text>
                     <Text style={value}>
                         <Money value={order.totalWithTax} currencyCode={order.currencyCode} />
                     </Text>
@@ -233,23 +237,26 @@ function LineImage({ src, alt }: Readonly<{ src?: string | null; alt: string }>)
 }
 
 function LineName({ name, quantity }: Readonly<{ name: string; quantity: number }>) {
+    const quantityLabel = useEmailLabel('labelQuantity');
     return (
         <>
             <span style={{ fontWeight: 600, color: emailTheme.heading }}>{name}</span>
             <br />
-            <span style={{ fontSize: '13px', color: emailTheme.muted }}>{`Qty ${quantity}`}</span>
+            <span
+                style={{ fontSize: '13px', color: emailTheme.muted }}
+            >{`${quantityLabel} ${quantity}`}</span>
         </>
     );
 }
 
-function shippingLabel(shippingLine: EmailShippingLine): string {
+function shippingLabel(shipping: string, shippingLine: EmailShippingLine): string {
     const method = shippingLine.shippingMethod?.name;
     if (!method) {
-        return 'Shipping';
+        return shipping;
     }
     return shippingLine.shippingOptionName
-        ? `Shipping (${method}: ${shippingLine.shippingOptionName})`
-        : `Shipping (${method})`;
+        ? `${shipping} (${method}: ${shippingLine.shippingOptionName})`
+        : `${shipping} (${method})`;
 }
 
 /**
@@ -268,6 +275,9 @@ export function OrderSummary({
     shippingLines?: EmailShippingLine[];
 }>) {
     const currencyCode = order.currencyCode;
+    const subtotalLabel = useEmailLabel('labelSubtotal');
+    const shippingText = useEmailLabel('labelShipping');
+    const totalLabel = useEmailLabel('labelTotal');
     return (
         <>
             <table
@@ -304,7 +314,7 @@ export function OrderSummary({
             >
                 <tbody>
                     <tr>
-                        <td style={totalsCell}>Subtotal</td>
+                        <td style={totalsCell}>{subtotalLabel}</td>
                         <td style={totalsAmount}>
                             <Money value={order.subTotalWithTax} currencyCode={currencyCode} />
                         </td>
@@ -319,7 +329,7 @@ export function OrderSummary({
                     ))}
                     {shippingLines.map(shippingLine => (
                         <tr key={shippingLine.shippingMethod?.name ?? 'shipping'}>
-                            <td style={totalsCell}>{shippingLabel(shippingLine)}</td>
+                            <td style={totalsCell}>{shippingLabel(shippingText, shippingLine)}</td>
                             <td style={totalsAmount}>
                                 <Money value={shippingLine.priceWithTax} currencyCode={currencyCode} />
                             </td>
@@ -344,7 +354,7 @@ export function OrderSummary({
                                 color: emailTheme.heading,
                             }}
                         >
-                            Total
+                            {totalLabel}
                         </td>
                         <td
                             style={{
@@ -385,16 +395,18 @@ export interface EmailFulfillment {
  * @since 4.0.0
  */
 export function FulfillmentSummary({ fulfillment }: Readonly<{ fulfillment: EmailFulfillment }>) {
+    const shippingMethodLabel = useEmailLabel('labelShippingMethod');
+    const trackingNumberLabel = useEmailLabel('labelTrackingNumber');
     return (
         <>
             <Row style={{ marginBottom: '16px' }}>
                 <Column style={{ width: '50%', verticalAlign: 'top' }}>
-                    <Text style={label}>Shipping method</Text>
+                    <Text style={label}>{shippingMethodLabel}</Text>
                     <Text style={value}>{fulfillment.method}</Text>
                 </Column>
                 {fulfillment.trackingCode ? (
                     <Column style={{ width: '50%', verticalAlign: 'top' }}>
-                        <Text style={label}>Tracking number</Text>
+                        <Text style={label}>{trackingNumberLabel}</Text>
                         <Text
                             style={{ ...value, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
                         >
