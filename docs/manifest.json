@@ -3012,13 +3012,19 @@
                   "title": "GenerateMigration",
                   "slug": "generate-migration",
                   "file": "docs/reference/typescript-api/migration/generate-migration.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "GenerateV4UpgradeFinishMigration",
                   "slug": "generate-v4upgrade-finish-migration",
                   "file": "docs/reference/typescript-api/migration/generate-v4upgrade-finish-migration.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
+                },
+                {
+                  "title": "GenerateV4UpgradeSchemaMigration",
+                  "slug": "generate-v4upgrade-schema-migration",
+                  "file": "docs/reference/typescript-api/migration/generate-v4upgrade-schema-migration.mdx",
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "GlobalStockSettingPreview",
@@ -3048,7 +3054,7 @@
                   "title": "MergeStores",
                   "slug": "merge-stores",
                   "file": "docs/reference/typescript-api/migration/merge-stores.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "MigrateAssetTranslationData",
@@ -3078,7 +3084,7 @@
                   "title": "MigrateCustomersToPools",
                   "slug": "migrate-customers-to-pools",
                   "file": "docs/reference/typescript-api/migration/migrate-customers-to-pools.mdx",
-                  "lastModified": "2026-12-18T16:38:04+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "MigrateCustomerStoreLinks",
@@ -3186,13 +3192,13 @@
                   "title": "MigrationDiagnostic",
                   "slug": "migration-diagnostic",
                   "file": "docs/reference/typescript-api/migration/migration-diagnostic.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "MigrationOptions",
                   "slug": "migration-options",
                   "file": "docs/reference/typescript-api/migration/migration-options.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "NarrowApiKeyRoleAssignments",
@@ -3282,7 +3288,7 @@
                   "title": "Plugin Entity Migrations",
                   "slug": "plugin-entity-migrations",
                   "file": "docs/reference/typescript-api/migration/plugin-entity-migrations.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "PrepareEntityIdForeignKeys",
@@ -3300,7 +3306,7 @@
                   "title": "PreviewChannelsMigration",
                   "slug": "preview-channels-migration",
                   "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "PreviewGlobalStockSettings",
@@ -3402,7 +3408,7 @@
                   "title": "RevertLastMigration",
                   "slug": "revert-last-migration",
                   "file": "docs/reference/typescript-api/migration/revert-last-migration.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "RevertOrderPricingSnapshotColumns",
@@ -3426,13 +3432,13 @@
                   "title": "RunMigrations",
                   "slug": "run-migrations",
                   "file": "docs/reference/typescript-api/migration/run-migrations.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "RunMigrationsOptions",
                   "slug": "run-migrations-options",
                   "file": "docs/reference/typescript-api/migration/run-migrations-options.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 },
                 {
                   "title": "RunUpgradePreviews",
@@ -3576,7 +3582,7 @@
                   "title": "VerifyV4UpgradeOfDatabase",
                   "slug": "verify-v4upgrade-of-database",
                   "file": "docs/reference/typescript-api/migration/verify-v4upgrade-of-database.mdx",
-                  "lastModified": "2026-12-18T20:06:35+01:00"
+                  "lastModified": "2026-12-18T21:58:19Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5980,7 +5986,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-18T20:06:35+01:00"
+              "lastModified": "2026-12-18T21:58:19Z"
             },
             {
               "title": "vendure seed",
@@ -6001,7 +6007,7 @@
               "lastModified": "2026-12-18T09:15:49Z"
             }
           ],
-          "lastModified": "2026-12-18T20:06:35+01:00"
+          "lastModified": "2026-12-18T21:58:19Z"
         },
         {
           "title": "GraphQL API",
