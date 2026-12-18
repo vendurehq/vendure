@@ -6,7 +6,7 @@ Databases that real Vendure 3 releases from npm wrote, for the tests of the upgr
 
 One database per release (`versions.json`: 3.7, 3.8 and 3.9) and database type (SQLite, Postgres, MySQL, MariaDB), with the same shop in each (`seed/seed-shop.mjs`):
 
-- Channels of each pattern that the v4 migration detects: regions (`de`, `at`, `ch` with a second currency), touchpoints (`web`, `app`), B2B segments (`wholesale`, `trade`, net prices), tenants (`acme`, `globex`, a customer email in both), a pure Seller (`bobs-parts`) and a Seller with a storefront (`alices-wares`).
+- Channels of each pattern that the v4 migration detects: regions (`de`, `at`, `ch` with a second currency), touchpoints (`web`, `app`), B2B segments (`wholesale`, `trade`, net prices), tenants (`acme`, `globex`, a customer email in both), a marketplace of a pure Seller (`bobs-parts`) and a Seller with a storefront (`alices-wares`), whose products are in their Channel and the default Channel only and are sold in seller Orders, and a Seller whose product is in other Channels too (`carols-crafts`), which the v4 Seller detection reads as a Store unless the `sellerChannels` option says otherwise. The manifest gives the kind that the detection should find for each Channel (`sellerKind`).
 - A Role for each of 10 Administrators (one with two Roles), two API keys, 10 Customers, Customer groups.
 - 20 orders: open (`AddingItems`, `ArrangingPayment`), settled, shipped, delivered, partly cancelled (with an item promotion), cancelled, modified (with a refund), and multivendor orders split into seller orders with a platform fee surcharge.
 - StockLocations per region and Seller, stock movements, `trackInventory` on, off and inherited, Channel-level stock settings that differ from the global ones.

@@ -6,3 +6,7 @@ Poster   , poster   , A poster          ,        , category:decor               
 Lamp     , lamp     , A lamp            ,        , category:decor|brand:lumen     ,              ,              , LAMP     , 40.00 , standard    , 10          , inherit        ,               ,
 Ebook    , ebook    , A downloadable book,       , category:books                 ,              ,              , EBOOK    , 8.00  , reduced     , 0           , false          ,               ,
 Tote Bag , tote-bag , A tote bag        ,        , category:apparel|brand:lumen   ,              ,              , TOTE     , 15.00 , standard    , 5           , true           ,               ,
+Brake Pads , brake-pads , Brake pads    ,        , category:parts                 ,              ,              , BRAKES   , 25.00 , standard    , 40          , true           ,               ,
+Bike Chain , bike-chain , A bike chain  ,        , category:parts                 ,              ,              , CHAIN    , 18.00 , standard    , 40          , true           ,               ,
+Ceramic Vase , ceramic-vase , A handmade vase ,  , category:decor                 ,              ,              , VASE     , 35.00 , standard    , 12          , true           ,               ,
+Beeswax Candle , beeswax-candle , A candle ,      , category:decor                 ,              ,              , CANDLE   , 9.00  , standard    , 60          , true           ,               ,

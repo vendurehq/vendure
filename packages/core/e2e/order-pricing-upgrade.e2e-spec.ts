@@ -4,6 +4,7 @@ import { testConfig } from '@tools/e2e/test-config';
 import { V3_FIXTURE_BUILD_TIMEOUT_MS, V3_FIXTURE_CUSTOM_FIELDS } from '@tools/e2e/v3-fixtures';
 import {
     backfillOrderPricingSnapshot,
+    detectSellerChannels,
     findTimestampColumnsToMigrate,
     finishOrderPricingSnapshotColumns,
     Market,
@@ -358,6 +359,39 @@ describe('Order pricing upgrade from v3', () => {
             const schema = await fs.readFile(files[isPostgres ? 1 : 0], 'utf-8');
             expect(schema).toContain('await prepareChannelsMigration(queryRunner);');
             expect(schema).toContain('await migrateChannelsFromV3(queryRunner);');
+        });
+
+        // The marketplace Channels of the fixture have the shape that the Seller detection reads,
+        // and a Seller whose products are in other Channels too stays a Store unless the
+        // `sellerChannels` option (`sellerChannels` in vendure-v4-upgrade.json) makes it a Seller.
+        // A seed change that breaks a shape fails here.
+        it('detects the kind of each Channel, and takes the sellerChannels override', async () => {
+            const queryRunner = fixture.source.createQueryRunner();
+            try {
+                const detected = await detectSellerChannels(queryRunner);
+                expect(Object.fromEntries(detected.map(c => [c.code, c.detectedKind]))).toEqual(
+                    Object.fromEntries(
+                        fixture.manifest.channels.filter(c => c.sellerKind).map(c => [c.code, c.sellerKind]),
+                    ),
+                );
+                expect(detected.find(c => c.code === 'carols-crafts')?.signals).toMatchObject({
+                    ownSeller: true,
+                    twoChannelShape: false,
+                });
+
+                const overridden = await detectSellerChannels(queryRunner, {
+                    sellerChannels: { 'carols-crafts': 'seller' },
+                });
+                expect(overridden.find(c => c.code === 'carols-crafts')).toMatchObject({
+                    kind: 'seller',
+                    detectedKind: 'store',
+                });
+                expect(overridden.filter(c => c.kind !== c.detectedKind).map(c => c.code)).toEqual([
+                    'carols-crafts',
+                ]);
+            } finally {
+                await queryRunner.release();
+            }
         });
 
         // loadMirroredChannels() reads `channel.taxCountryCode`, which no v3 release has. On

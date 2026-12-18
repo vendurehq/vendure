@@ -15,7 +15,8 @@ const catalogAndOrderReader = [...catalogAdmin, 'ReadOrder'];
 
 /**
  * The Channels, by the v3 usage pattern that the v4 migration detects. `products` are assigned
- * with `priceFactor`. `seller` gives the Channel a Seller of its own.
+ * with `priceFactor`. `seller` gives the Channel a Seller of its own. `sellerKind` is the kind
+ * that the Seller detection of the v4 migration (`detectSellerChannels()`) gives the Channel.
  */
 const CHANNELS = [
     // One brand with a Channel per country
@@ -46,8 +47,16 @@ const CHANNELS = [
         outOfStockThreshold: 3,
     },
     // The same shop on the web and in an app
-    { code: 'web', pattern: 'touchpoint', products: ['mug', 'tshirt', 'poster', 'tote-bag'] },
-    { code: 'app', pattern: 'touchpoint', products: ['mug', 'tshirt', 'poster', 'tote-bag'] },
+    {
+        code: 'web',
+        pattern: 'touchpoint',
+        products: ['mug', 'tshirt', 'poster', 'tote-bag', 'beeswax-candle'],
+    },
+    {
+        code: 'app',
+        pattern: 'touchpoint',
+        products: ['mug', 'tshirt', 'poster', 'tote-bag', 'beeswax-candle'],
+    },
     // B2B segments: other prices for some customers, net prices
     {
         code: 'wholesale',
@@ -66,14 +75,33 @@ const CHANNELS = [
     // Tenants, each with customers of its own
     { code: 'acme', pattern: 'tenant', products: ['mug', 'tshirt'] },
     { code: 'globex', pattern: 'tenant', products: ['poster', 'lamp'], priceFactor: 1.5 },
-    // A marketplace: a pure Seller, and a Seller with a storefront of its own
-    { code: 'bobs-parts', pattern: 'seller', seller: "Bob's Parts", products: ['tote-bag', 'lamp'] },
+    // A marketplace, as in the v3 multivendor example: each Seller's products are in its Channel
+    // and the default Channel only, and the marketplace (the default Channel) sells them in seller
+    // Orders. Bob's Parts is a pure Seller: no storefront Orders and no Customers of its own.
+    {
+        code: 'bobs-parts',
+        pattern: 'seller',
+        seller: "Bob's Parts",
+        products: ['brake-pads', 'bike-chain'],
+        sellerKind: 'seller',
+    },
+    // Alice's Wares also sells in a storefront of its own
     {
         code: 'alices-wares',
         pattern: 'seller-and-store',
         seller: "Alice's Wares",
-        products: ['poster'],
+        products: ['ceramic-vase'],
         priceFactor: 1.2,
+        sellerKind: 'seller-and-store',
+    },
+    // A Seller whose products are in other Channels too (web and app). The detection reads it as a
+    // Store, the safe fallback, and the `sellerChannels` option can make it a Seller.
+    {
+        code: 'carols-crafts',
+        pattern: 'shared-seller',
+        seller: "Carol's Crafts",
+        products: ['beeswax-candle'],
+        sellerKind: 'store',
     },
 ];
 
@@ -85,6 +113,7 @@ const STOCK_LOCATIONS = [
     { name: 'Globex Warehouse', channels: ['globex'] },
     { name: "Bob's Warehouse", channels: ['bobs-parts'] },
     { name: "Alice's Warehouse", channels: ['alices-wares'] },
+    { name: "Carol's Workshop", channels: ['carols-crafts'] },
 ];
 
 /** One Role per Administrator, granted on its Channels. */
@@ -155,10 +184,10 @@ const ORDERS = [
     {
         channel: DEFAULT_CODE,
         email: 'retail@example.com',
-        lines: { TOTE: 1, POSTER: 1, MUG: 1 },
+        lines: { BRAKES: 1, VASE: 1, MUG: 1 },
         sellers: ['bobs-parts', 'alices-wares'],
     },
-    { channel: 'alices-wares', email: 'dana@example.com', lines: { POSTER: 2 } },
+    { channel: 'alices-wares', email: 'dana@example.com', lines: { VASE: 2 } },
     { channel: 'at', email: 'ann@example.com', lines: { EBOOK: 1, MUG: 1 } },
     {
         channel: DEFAULT_CODE,
@@ -167,6 +196,14 @@ const ORDERS = [
         after: ['fulfil', 'deliver'],
     },
     { channel: 'web', email: 'retail@example.com', lines: { POSTER: 2, MUG: 1 }, after: ['cancel-one-line'] },
+    {
+        channel: DEFAULT_CODE,
+        email: 'retail@example.com',
+        lines: { CHAIN: 2, CANDLE: 1, MUG: 1 },
+        sellers: ['bobs-parts', 'carols-crafts'],
+        after: ['fulfil'],
+    },
+    { channel: 'web', email: 'carl@example.com', lines: { CANDLE: 3 } },
 ];
 
 export async function seedShop({ admin, shop, connection }) {
@@ -191,7 +228,7 @@ export async function seedShop({ admin, shop, connection }) {
     );
 
     // Sellers and Channels
-    const channels = { [DEFAULT_CODE]: { ...defaultChannel, pattern: 'default' } };
+    const channels = { [DEFAULT_CODE]: { ...defaultChannel, pattern: 'default', sellerKind: null } };
     for (const c of CHANNELS) {
         let sellerId;
         if (c.seller) {
@@ -226,6 +263,7 @@ export async function seedShop({ admin, shop, connection }) {
         channels[c.code] = {
             ...createChannel,
             pattern: c.pattern,
+            sellerKind: c.sellerKind ?? 'store',
             sellerId: sellerId ?? defaultChannel.seller.id,
         };
     }
@@ -580,6 +618,7 @@ export async function seedShop({ admin, shop, connection }) {
             id: c.id,
             token: c.token,
             pattern: c.pattern,
+            sellerKind: c.sellerKind,
         })),
         admins,
         apiKeys,

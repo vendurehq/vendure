@@ -24,7 +24,11 @@ export type V3FixtureChannelPattern =
     | 'b2b'
     | 'tenant'
     | 'seller'
-    | 'seller-and-store';
+    | 'seller-and-store'
+    | 'shared-seller';
+
+/** The kind of a Channel that the v4 migration detects (`SellerChannelKind` of `@vendure/core`). */
+export type V3FixtureSellerKind = 'store' | 'seller' | 'seller-and-store';
 
 export interface V3FixtureOrder {
     id: string;
@@ -78,7 +82,17 @@ export interface V3FixtureManifest {
     migrations: string[];
     /** The row count of every table of the v3 entities, and of `migrations`. */
     tables: Record<string, number>;
-    channels: Array<{ code: string; id: string; token: string; pattern: V3FixtureChannelPattern }>;
+    /**
+     * The Channels. `sellerKind` is the kind that `detectSellerChannels()` of the v4 migration gives
+     * the Channel, `null` for the default Channel.
+     */
+    channels: Array<{
+        code: string;
+        id: string;
+        token: string;
+        pattern: V3FixtureChannelPattern;
+        sellerKind: V3FixtureSellerKind | null;
+    }>;
     admins: Array<{ name: string; id: string; emailAddress: string; channels: string[] }>;
     /** The API keys, with their secrets. */
     apiKeys: Array<{ name: string; id: string; apiKey: string; channels: string[] }>;
