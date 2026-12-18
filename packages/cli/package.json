@@ -62,6 +62,7 @@
         "@vendure/core": "3.8.3",
         "@vendure/testing": "3.8.3",
         "cross-env": "^7.0.3",
+        "esbuild": "^0.28.2",
         "graphql": "^16.11.0"
     },
     "peerDependencies": {
@@ -77,6 +78,13 @@
             "scope:tool"
         ],
         "targets": {
+            "build": {
+                "inputs": [
+                    "production",
+                    "^production",
+                    "{workspaceRoot}/tools/oxlint/upgrade-preview-imports.mjs"
+                ]
+            },
             "ci": {},
             "test": {
                 "dependsOn": [

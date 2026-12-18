@@ -8,6 +8,7 @@
   "files": [
     "./src/cli.ts",
     "./src/index.ts",
-    "./src/register.ts"
+    "./src/register.ts",
+    "./src/shared/upgrade-previews/upgrade-previews.ts"
   ]
 }

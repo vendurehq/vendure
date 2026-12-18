@@ -13,6 +13,11 @@ for (const file of templateFiles) {
     fs.copyFileSync(file, distPath);
 }
 
+bundleUpgradePreviews().catch(e => {
+    process.stderr.write(`${e instanceof Error ? (e.stack ?? e.message) : String(e)}\n`);
+    process.exit(1);
+});
+
 const cliBinPath = path.join(__dirname, 'dist', 'cli.js');
 if (fs.existsSync(cliBinPath)) {
     fs.chmodSync(cliBinPath, 0o755); // NOSONAR - workspace bin symlinks must remain executable after local builds.
@@ -31,6 +36,53 @@ execFileSync(process.execPath, ['--input-type=module', '--eval', writeManifest],
     cwd: __dirname,
     stdio: 'inherit',
 });
+
+/**
+ * Bundles the upgrade previews of `@vendure/core` (the source of this repository's core, which is
+ * the core of the CLI's version) into `dist/upgrade-previews.js`, which
+ * `src/shared/upgrade-previews` loads. The bundle imports no package: TypeORM and the database
+ * driver come from the project, so the previews run against a v3 database before the project has
+ * v4 packages. The import rules of `tools/oxlint/upgrade-preview-imports.mjs` are checked again
+ * here, so that the bundle never holds an entity, a service or a copy of TypeORM.
+ */
+async function bundleUpgradePreviews() {
+    const esbuild = await import('esbuild');
+    const rules = await import('../../tools/oxlint/upgrade-preview-imports.mjs');
+    const problems: string[] = [];
+    await esbuild.build({
+        entryPoints: [rules.UPGRADE_PREVIEW_ENTRY],
+        outfile: path.join(__dirname, 'dist', 'upgrade-previews.js'),
+        bundle: true,
+        format: 'esm',
+        platform: 'node',
+        target: 'node22',
+        legalComments: 'none',
+        logLevel: 'warning',
+        plugins: [
+            {
+                name: 'upgrade-preview-imports',
+                setup(build) {
+                    build.onResolve({ filter: /.*/ }, args => {
+                        if (args.kind === 'entry-point') {
+                            return undefined;
+                        }
+                        const resolved = args.path.startsWith('.')
+                            ? rules.resolveRelativeImport(args.importer, args.path)
+                            : undefined;
+                        const reason = rules.forbiddenImportReason(args.path, resolved);
+                        if (reason) {
+                            problems.push(`${path.relative(__dirname, args.importer)}: ${reason}`);
+                        }
+                        return undefined;
+                    });
+                },
+            },
+        ],
+    });
+    if (problems.length) {
+        throw new Error(`The upgrade previews cannot be bundled:\n${problems.join('\n')}`);
+    }
+}
 
 function findFilesWithSuffix(directory: string, suffix: string | string[]): string[] {
     const files: string[] = [];
