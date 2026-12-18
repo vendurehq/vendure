@@ -1120,36 +1120,83 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         });
     }
 
-    test('keeps the picked Store on the way to a facet value and to an option', async ({ browser }) => {
+    async function expectPageInStore(page: Page, path: string | RegExp) {
+        await expect(page).toHaveURL(url =>
+            typeof path === 'string' ? url.pathname.endsWith(path) : path.test(url.pathname),
+        );
+        await expect(page).toHaveURL(storeUrl());
+        await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+    }
+
+    /** The name of a record created above, which the update tests change. */
+    async function nameOf(name: string) {
+        const record = records.find(r => r.name === name) as StoreNoteRecord;
+        return record.read(await readInStore(record, ids[name]));
+    }
+
+    /** Creates a record with the page's "Add" link, and expects both its pages to be in the Store. */
+    async function addInStore(page: Page, link: string, listPath: string, toast: string) {
+        await page.getByRole('main').getByRole('link', { name: link }).click();
+        await expectPageInStore(page, `${listPath}/new`);
+        await formItem(page, 'Name').getByRole('textbox').fill(`E2E New In Store ${stamp}`);
+        await save(page, 'Create', toast);
+        await expectPageInStore(page, new RegExp(`${listPath}/(?!new)[^/]+$`));
+    }
+
+    test('keeps the picked Store between a facet and its values', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
-            const main = page.getByRole('main');
-            const expectInStore = async (path: string) => {
-                await expect(page).toHaveURL(url => url.pathname.endsWith(path));
-                await expect(page).toHaveURL(storeUrl());
-                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
-            };
-            const nameOf = async (name: string) => {
-                const record = records.find(r => r.name === name) as StoreNoteRecord;
-                return record.read(await readInStore(record, ids[name]));
-            };
+            const facetPath = `/facets/${ids.facet}`;
+            await page.goto(`${facetPath}?store=${storeId}`);
+            await page
+                .getByRole('main')
+                .getByRole('link', { name: await nameOf('facet value') })
+                .click();
+            await expectPageInStore(page, `${facetPath}/values/${ids['facet value']}`);
 
-            await page.goto(`/facets/${ids.facet}?store=${storeId}`);
-            await main.getByRole('link', { name: await nameOf('facet value') }).click();
-            await expectInStore(`/facets/${ids.facet}/values/${ids['facet value']}`);
             await page
                 .getByRole('navigation', { name: 'breadcrumb' })
                 .getByRole('link', { name: await nameOf('facet') })
                 .click();
-            await expectInStore(`/facets/${ids.facet}`);
+            await expectPageInStore(page, facetPath);
+            await addInStore(
+                page,
+                'Add facet value',
+                `${facetPath}/values`,
+                'Successfully created facet value',
+            );
+        });
+    });
 
-            await page.goto(`/products/${ids.product}?store=${storeId}`);
-            await main
-                .getByRole('link', { name: `Edit option group ${await nameOf('option group')}` })
-                .click();
-            await expectInStore(`/option-groups/${ids['option group']}`);
+    test('keeps the picked Store between products, variants, option groups and options', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            const main = page.getByRole('main');
+            const groupPath = `/option-groups/${ids['option group']}`;
+            const groupName = await nameOf('option group');
+
+            await page.goto(`/product-variants/${ids.variant}?store=${storeId}`);
+            await main.getByRole('link', { name: groupName }).click();
+            await expectPageInStore(page, groupPath);
+
+            await main.getByRole('link', { name: `E2E Store Note ${stamp}` }).click();
+            await expect(page).toHaveURL(url => url.pathname.endsWith(`/products/${ids.product}`));
+            await expect(page).toHaveURL(storeUrl());
+
+            await main.getByRole('link', { name: `Edit option group ${groupName}` }).click();
+            await expectPageInStore(page, groupPath);
             await main.getByRole('link', { name: await nameOf('option') }).click();
-            await expectInStore(`/option-groups/${ids['option group']}/options/${ids.option}`);
+            await expectPageInStore(page, `${groupPath}/options/${ids.option}`);
+
+            await page.goto(`${groupPath}?store=${storeId}`);
+            await addInStore(
+                page,
+                'Add product option',
+                `${groupPath}/options`,
+                'Successfully created product option',
+            );
         });
     });
 
