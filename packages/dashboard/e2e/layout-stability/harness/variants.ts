@@ -110,22 +110,25 @@ export function listVariant(variant: ListVariant): ResponseRewrite | undefined {
 }
 
 /**
- * Gives the rows ids of their own in each sort order, so an answer in another order draws new rows.
- * A row which both answers hold would move to its new place, which counts as a layout shift.
+ * Gives the rows ids of their own for each sort order and filter, so an answer to another query
+ * draws new rows. A row which both answers hold would move to its new place, which counts as a
+ * layout shift.
  */
-export function rowsPerSort(rewrite?: ResponseRewrite): ResponseRewrite {
-    return (data, variables) =>
-        mapList(
+export function rowsPerQuery(rewrite?: ResponseRewrite): ResponseRewrite {
+    return (data, variables) => {
+        const { sort, filter } = variables?.options ?? {};
+        return mapList(
             rewrite ? rewrite(data, variables) : data,
             list => ({
                 ...list,
                 items: list.items.map(item => ({
                     ...item,
-                    id: `${item.id}-${JSON.stringify(variables?.options?.sort ?? {})}`,
+                    id: `${item.id}-${JSON.stringify({ sort, filter })}`,
                 })),
             }),
             variables,
         );
+    };
 }
 
 /**

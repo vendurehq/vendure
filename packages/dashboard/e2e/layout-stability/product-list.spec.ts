@@ -13,7 +13,7 @@ import {
     type ListVariant,
     listVariant,
     pageSize,
-    rowsPerSort,
+    rowsPerQuery,
 } from './harness/variants.js';
 
 /**
@@ -181,7 +181,7 @@ for (const viewport of VIEWPORTS) {
         });
 
         test('sorting a column', async ({ layout }) => {
-            layout.network.rewrite(LIST, frozen(rowsPerSort(listVariant('fullPage'))));
+            layout.network.rewrite(LIST, frozen(rowsPerQuery(listVariant('fullPage'))));
             await once(layout, {
                 name: 'sort by name',
                 prepare: openList,
@@ -216,7 +216,7 @@ for (const viewport of VIEWPORTS) {
             }
 
             test('add a filter', async ({ layout }) => {
-                layout.network.rewrite(LIST, frozen(listVariant('fullPage')));
+                layout.network.rewrite(LIST, frozen(rowsPerQuery(listVariant('fullPage'))));
                 await once(layout, {
                     name: 'add filter',
                     prepare: openList,
@@ -226,7 +226,7 @@ for (const viewport of VIEWPORTS) {
             });
 
             test('remove a filter', async ({ layout }) => {
-                layout.network.rewrite(LIST, frozen(listVariant('fullPage')));
+                layout.network.rewrite(LIST, frozen(rowsPerQuery(listVariant('fullPage'))));
                 await once(layout, {
                     name: 'remove filter',
                     prepare: async ctx => {
@@ -241,7 +241,7 @@ for (const viewport of VIEWPORTS) {
         });
 
         test('search typing', async ({ layout }) => {
-            layout.network.rewrite(LIST, frozen(listVariant('fullPage')));
+            layout.network.rewrite(LIST, frozen(rowsPerQuery(listVariant('fullPage'))));
             await once(layout, {
                 name: 'search',
                 prepare: openList,
@@ -250,11 +250,6 @@ for (const viewport of VIEWPORTS) {
                         .getByRole('textbox', { name: /^Search/ })
                         .first()
                         .pressSequentially('lap', { delay: 50 }),
-                // The list sorts on updatedAt, and other specs update products, so the match
-                // can sit lower in the list. React then moves its row element up into the
-                // first row, which counts as a layout shift. A reordered row is new content, not
-                // a moved layout: the anchors (rows, body, footer, columns) still fail the test.
-                allow: [{ node: /(^|> )tr\[data-slot="table-row"\]$/ }],
             });
         });
 
