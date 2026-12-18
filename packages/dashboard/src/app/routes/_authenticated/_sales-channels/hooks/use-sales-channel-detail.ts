@@ -56,7 +56,11 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
             defaultMarketId: input.defaultMarketId || undefined,
         }),
         extendSchema: schema =>
-            schema.extend({ code: z.string().min(1, { message: t`This field is required` }) }),
+            schema.extend({
+                code: z.string().min(1, { message: t`This field is required` }),
+                // A blank token on create asks the server to generate one, see transformCreateInput
+                ...(creatingNewEntity ? { token: z.string() } : {}),
+            }),
         params: { id },
         onSuccess: async data => {
             toast.success(

@@ -1,4 +1,3 @@
-import { isNonBlankField } from '@/vdb/framework/form-engine/non-blank-fields.js';
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
 import { LocationWrapper } from '@/vdb/framework/layout-engine/location-wrapper.js';
 import { useTranslatedFieldInPageBlock } from '@/vdb/framework/layout-engine/page-block-provider.js';
@@ -169,9 +168,8 @@ export const TranslatableFormFieldWrapper = <
 }: TranslatableFormFieldWrapperProps<TFieldValues>) => {
     const { name, render, ...rest } = controllerProps;
     const { contentLanguage } = useContentLanguages();
-    const { watch, control } = useFormContext();
+    const { watch } = useFormContext();
     const translations = watch('translations');
-    const nonBlank = isNonBlankField(rest.control ?? control, `translations.${String(name)}`);
     const defaultLanguageCode = useDefaultLanguageCode();
 
     const fallbackPlaceholder = useMemo(
@@ -200,7 +198,7 @@ export const TranslatableFormFieldWrapper = <
                             {label && <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>}
                             <OverriddenFormComponent field={renderArgs.field} fieldName={name as string}>
                                 {renderFormControl
-                                    ? applyControlProps(render(renderArgs), controlProps, nonBlank)
+                                    ? applyControlProps(render(renderArgs), controlProps)
                                     : render(renderArgs)}
                             </OverriddenFormComponent>
                             {description && <FieldDescription>{description}</FieldDescription>}

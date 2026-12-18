@@ -384,14 +384,13 @@ test.describe('Product detail features', () => {
     // #5080 - a whitespace-only name must be rejected by the form instead of being saved
     test('blocks creating a product with a blank name', async ({ page }) => {
         await page.goto('/products/new');
-        const nameField = page
+        const field = page
             .getByRole('main')
             .locator('[data-slot="field"]')
             .filter({
                 has: page.locator('[data-slot="field-label"]').getByText('Product name', { exact: true }),
-            })
-            .getByRole('textbox');
-        await nameField.fill('   ');
+            });
+        await field.getByRole('textbox').fill('   ');
 
         let createSent = false;
         page.on('request', req => {
@@ -401,7 +400,7 @@ test.describe('Product detail features', () => {
         });
         await page.getByRole('button', { name: 'Create', exact: true }).click();
 
-        expect(await nameField.evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false);
+        await expect(field.getByText('This field cannot be blank')).toBeVisible();
         await expect(page).toHaveURL(/\/products\/new$/);
         expect(createSent).toBe(false);
     });

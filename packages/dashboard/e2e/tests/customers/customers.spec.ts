@@ -27,12 +27,11 @@ createCrudTestSuite({
 // #5080 - a whitespace-only first name must be rejected by the form instead of being saved
 test('should block creating a customer with a blank first name', async ({ page }) => {
     await page.goto('/customers/new');
-    const firstName = page
+    const field = page
         .getByRole('main')
         .locator('[data-slot="field"]')
-        .filter({ has: page.locator('[data-slot="field-label"]').getByText('First name', { exact: true }) })
-        .getByRole('textbox');
-    await firstName.fill('   ');
+        .filter({ has: page.locator('[data-slot="field-label"]').getByText('First name', { exact: true }) });
+    await field.getByRole('textbox').fill('   ');
 
     let createSent = false;
     page.on('request', req => {
@@ -42,7 +41,7 @@ test('should block creating a customer with a blank first name', async ({ page }
     });
     await page.getByRole('button', { name: 'Create', exact: true }).click();
 
-    expect(await firstName.evaluate((el: HTMLInputElement) => el.validity.valid)).toBe(false);
+    await expect(field.getByText('This field cannot be blank')).toBeVisible();
     await expect(page).toHaveURL(/\/customers\/new$/);
     expect(createSent).toBe(false);
 });
