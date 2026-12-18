@@ -198,7 +198,7 @@ function CollectionDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New collection</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="store-label">
+                <ActionBarItem itemId="store-label" showOnMobile>
                     <PageStoreLabel />
                 </ActionBarItem>
                 <ActionBarItem
