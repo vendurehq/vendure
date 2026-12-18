@@ -18,6 +18,7 @@ import {
     generateRefusal,
     upgradeDecisions,
     upgradeOutputDir,
+    upgradeRolling,
     writeUpgradeMigrations,
 } from '../generate/generate-upgrade.js';
 import { upgradeDatabaseEmpty, upgradeFilesMissing } from '../generate/upgrade-generate.errors.js';
@@ -25,9 +26,10 @@ import { detectUpgradeState, UpgradeState } from '../phase.js';
 import { Finding, PREFLIGHT_CODES, runPreflight } from '../preflight.js';
 import { configOfTarget, loadV4ProjectCore, V4ProjectCore } from '../upgrade-core.js';
 import {
+    findUpgradeFiles,
     isClassOfFile,
     isDataPart,
-    pendingUpgradeFiles,
+    isUpgradeMigrationClass,
     SCHEMA_PART,
     UpgradeFile,
     upStatements,
@@ -171,7 +173,12 @@ async function readTarget(input: UpgradeRunInput, ctx: CommandContext): Promise<
         const state = await detectUpgradeState(reader);
         const executed = await reader.executedMigrations();
         const outputDir = upgradeOutputDir(input, ctx.cwd, project);
-        const pending = pendingUpgradeFiles(outputDir, executed);
+        const files = findUpgradeFiles(outputDir, executed);
+        const pending = files.filter(file => !file.applied);
+        const rolling = upgradeRolling(target, input, files, outputDir);
+        if (isErrorResult(rolling)) {
+            return rolling;
+        }
         let findings: Finding[];
         if (state.phase === 'v3' && !pending.length) {
             const checked = await checkBeforeGenerate(target, ctx);
@@ -281,9 +288,15 @@ export async function resumeSchemaMigration(
     if (consent !== true) {
         return incomplete([consent]);
     }
+    // A later regeneration keeps the file that was generated first
     const kept = `${first.file}.orig`;
-    fs.renameSync(first.file, kept);
-    fs.writeFileSync(first.file, regenerated.content);
+    if (!fs.existsSync(kept)) {
+        fs.copyFileSync(first.file, kept);
+    }
+    // Replaced in one rename, so a crash never leaves the folder without the schema migration
+    const written = `${first.file}.tmp`;
+    fs.writeFileSync(written, regenerated.content);
+    fs.renameSync(written, first.file);
     // The connection of the preflight loaded the migrations in this process. Without this, the run
     // would get the class of the old file from the module cache.
     delete createRequire(import.meta.url).cache[first.file];
@@ -311,6 +324,12 @@ async function runUpgradeMigrations(
                 { ...config, logger },
                 {
                     onMigration: ({ migration, state }) => {
+                        // The other migrations of the project that have not run also run, uncounted
+                        if (!isUpgradeMigrationClass(migration)) {
+                            ctx.progress(`${state === 'started' ? 'Running' : 'Ran'} ${migration}`);
+                            current = state === 'started' ? migration : null;
+                            return;
+                        }
                         if (state === 'started') {
                             current = migration;
                             ctx.progress(`Running ${migration}`, done, pending.length);
@@ -346,6 +365,13 @@ export function resumeHint(databaseType: string, file: UpgradeFile | undefined):
             `${again}. On ${databaseType === 'mysql' ? 'MySQL' : 'MariaDB'} the statements of the schema ` +
             'migration which ran have been committed. The next run generates the migration again from the ' +
             `database, with the statements that are left, and keeps the old file as ${path.basename(file.file)}.orig.`
+        );
+    }
+    if (['mysql', 'mariadb'].includes(databaseType) && !isDataPart(file.part)) {
+        return (
+            `${again}. On ${databaseType === 'mysql' ? 'MySQL' : 'MariaDB'} the statements of ` +
+            `${path.basename(file.file)} which ran have been committed, and running them again can fail. ` +
+            'Check which of its statements ran and remove them from the file, or restore the backup.'
         );
     }
     if (file.part === 'order-pricing-backfill') {

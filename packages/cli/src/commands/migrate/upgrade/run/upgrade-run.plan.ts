@@ -1,10 +1,10 @@
 import { CommandContext, CommandPlan, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import path from 'node:path';
 
-import { isRolling, upgradeOutputDir } from '../generate/generate-upgrade.js';
+import { upgradeOutputDir, upgradeRolling } from '../generate/generate-upgrade.js';
 import { detectUpgradeState } from '../phase.js';
 import { BACKUP_CONSENT, backupConsentPreview } from '../preflight.js';
-import { pendingUpgradeFiles } from '../upgrade-files.js';
+import { findUpgradeFiles } from '../upgrade-files.js';
 import { openUpgradeTarget } from '../upgrade-target.js';
 import { databaseUnreadable } from '../upgrade.errors.js';
 
@@ -33,7 +33,12 @@ export async function plan(input: UpgradeRunInput, ctx: CommandContext): Promise
         const { reader } = target.connection;
         const { phase } = await detectUpgradeState(reader);
         const outputDir = target.project ? upgradeOutputDir(input, ctx.cwd, target.project) : null;
-        const pending = outputDir ? pendingUpgradeFiles(outputDir, await reader.executedMigrations()) : [];
+        const files = outputDir ? findUpgradeFiles(outputDir, await reader.executedMigrations()) : [];
+        const pending = files.filter(file => !file.applied);
+        const rolling = upgradeRolling(target, input, files, outputDir ?? '');
+        if (isErrorResult(rolling)) {
+            return rolling;
+        }
         const generate = phase === 'v3' && !pending.length;
         const work = generate || pending.length > 0;
         return {
@@ -41,7 +46,7 @@ export async function plan(input: UpgradeRunInput, ctx: CommandContext): Promise
                 action: 'Upgrade the database to v4 with the upgrade migrations',
                 ...backupConsentPreview(target.database),
                 generateInto: generate ? outputDir : null,
-                rolling: isRolling(target, input),
+                rolling,
                 migrations: pending.map(file => path.basename(file.file)),
             },
             requiredConsents: work ? [BACKUP_CONSENT, RUN_CONSENT] : [],

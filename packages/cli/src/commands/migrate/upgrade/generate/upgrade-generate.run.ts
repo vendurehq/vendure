@@ -3,15 +3,15 @@ import { CommandContext, fail, failed, incomplete, isErrorResult } from '@vendur
 import { detectUpgradeState, UpgradeState } from '../phase.js';
 import type { Finding } from '../preflight.js';
 import { loadV4ProjectCore } from '../upgrade-core.js';
-import { pendingUpgradeFiles, UpgradeFile } from '../upgrade-files.js';
+import { findUpgradeFiles, UpgradeFile } from '../upgrade-files.js';
 import { openUpgradeTarget } from '../upgrade-target.js';
 import { databaseUnreadable } from '../upgrade.errors.js';
 
 import {
     checkBeforeGenerate,
     generateRefusal,
-    isRolling,
     upgradeOutputDir,
+    upgradeRolling,
     writeUpgradeMigrations,
 } from './generate-upgrade.js';
 import { upgradeDatabaseEmpty, upgradeFilesMissing } from './upgrade-generate.errors.js';
@@ -40,16 +40,17 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
         throw new Error('generate loads the config of the project');
     }
     const outputDir = upgradeOutputDir(input, ctx.cwd, target.project);
-    const rolling = isRolling(target, input);
     let state: UpgradeState;
     let executed: string[];
+    let files: UpgradeFile[];
     let pending: UpgradeFile[];
     let findings: Finding[] = [];
     try {
         ctx.progress('Reading the database');
         state = await detectUpgradeState(target.connection.reader);
         executed = await target.connection.reader.executedMigrations();
-        pending = pendingUpgradeFiles(outputDir, executed);
+        files = findUpgradeFiles(outputDir, executed);
+        pending = files.filter(file => !file.applied);
         if (state.phase === 'v3' && !pending.length) {
             const checked = await checkBeforeGenerate(target, ctx);
             if (isErrorResult(checked)) {
@@ -63,16 +64,20 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
         // Closed before the migrations are generated: on SQLite, an open read would block them
         await target.connection.close();
     }
-    const output = (files: UpgradeFile[], wrote: boolean): UpgradeGenerateOutput => ({
+    const rolling = upgradeRolling(target, input, files, outputDir);
+    if (isErrorResult(rolling)) {
+        return rolling;
+    }
+    const output = (listed: UpgradeFile[], wrote: boolean): UpgradeGenerateOutput => ({
         database: target.database,
         phase: state.phase,
         nothingToDo: false,
         written: wrote,
         outputDir,
-        files: files.map(f => f.file),
+        files: listed.map(f => f.file),
         rolling,
         findings,
-        next: files.length ? RUN_NEXT : null,
+        next: listed.length ? RUN_NEXT : null,
     });
     if (state.phase === 'empty') {
         return fail(upgradeDatabaseEmpty, {});

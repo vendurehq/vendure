@@ -243,6 +243,17 @@ describe('vendure migrate upgrade generate', () => {
         );
     });
 
+    it('refuses --rolling when the files that have not run were written without it', async () => {
+        createV3Database();
+        await generate();
+
+        const { envelope, exitCode } = await generate({ rolling: true });
+
+        expect(exitCode).toBe(1);
+        expect(envelope.error).toMatchObject({ code: 'migrate.upgrade-rolling-mismatch' });
+        expect(project.core.generateMigration).toHaveBeenCalledTimes(1);
+    });
+
     it('writes nothing on a blocker of the preview', async () => {
         createV3Database();
         project.previewFindings.push({
@@ -466,6 +477,28 @@ describe('resumeSchemaMigration()', () => {
         expect(findUpgradeFiles(migrationsDir, []).map(f => f.file)).toEqual([schemaFile()]);
     });
 
+    it('keeps the file of the first run when it writes the migration again a second time', async () => {
+        fs.writeFileSync(`${schemaFile()}.orig`, 'first');
+        project.core.generateV4UpgradeSchemaMigration = vi.fn(() =>
+            Promise.resolve({ content: 'second', statements: [] }),
+        );
+
+        await resumeSchemaMigration(
+            project.core as never,
+            mysqlTarget(),
+            {},
+            file(),
+            ctx(() => Promise.resolve(true as const)),
+        );
+
+        expect(fs.readFileSync(`${schemaFile()}.orig`, 'utf-8')).toBe('first');
+        expect(fs.readFileSync(schemaFile(), 'utf-8')).toBe('second');
+        expect(fs.readdirSync(migrationsDir).sort()).toEqual([
+            '1700000000002-v4-upgrade-2-schema.ts',
+            '1700000000002-v4-upgrade-2-schema.ts.orig',
+        ]);
+    });
+
     it('returns the consent need, and changes nothing, without the consent', async () => {
         project.core.generateV4UpgradeSchemaMigration = vi.fn(() =>
             Promise.resolve({ content: 'new', statements: [] }),
@@ -563,6 +596,9 @@ describe('the upgrade migration files', () => {
             'orders it converted are kept',
         );
         expect(resumeHint('sqlite', file('3-data'))).toContain('skips the data it migrated');
+        expect(resumeHint('mysql', file('4-deferred-schema'))).toContain('restore the backup');
+        expect(resumeHint('mariadb', file('order-pricing-constraints'))).toContain('have been committed');
+        expect(resumeHint('postgres', file('4-deferred-schema'))).toContain('rolled back');
     });
 });
 

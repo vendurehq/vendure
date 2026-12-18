@@ -28,6 +28,9 @@ export type UpgradePart = (typeof UPGRADE_PARTS)[number];
 /** The schema migration of the upgrade: the one MySQL and MariaDB can leave part way. */
 export const SCHEMA_PART: UpgradePart = '2-schema';
 
+/** The migration that removes the v3 tables. A rolling upgrade has none, and `finish` removes them. */
+export const DEFERRED_SCHEMA_PART: UpgradePart = '4-deferred-schema';
+
 /** The parts that change only data, so a failed one rolls back or continues where it stopped. */
 const DATA_PARTS: UpgradePart[] = ['1-prepare', '3-data', 'upgrade-plugin-layout', 'order-pricing-backfill'];
 

@@ -21,6 +21,22 @@ export const upgradeFilesMissing = defineError<{ outputDir: string }>({
         'upgrade has started.',
 });
 
+/**
+ * The upgrade migrations in the folder were written with another `rolling` decision than the
+ * decisions file and `--rolling` give now.
+ */
+export const rollingMismatch = defineError<{ outputDir: string; written: boolean }>({
+    code: 'migrate.upgrade-rolling-mismatch',
+    exit: 1,
+    message: ({ outputDir, written }) =>
+        `The upgrade migrations in ${outputDir} were written ` +
+        (written
+            ? 'for a rolling upgrade, which keeps the v3 tables, but the decisions file or --rolling ask for an upgrade that removes them. '
+            : 'for an upgrade that removes the v3 tables, but the decisions file or --rolling ask for a rolling upgrade, which keeps them. ') +
+        'Set "rolling" as it was when they were written. If none of them has run, you can instead delete them ' +
+        'and generate them again.',
+});
+
 /** The database has no Vendure tables, so there is nothing to upgrade. */
 export const upgradeDatabaseEmpty = defineError<Record<string, never>>({
     code: 'migrate.upgrade-database-empty',

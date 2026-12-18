@@ -8,10 +8,15 @@ import type { Finding } from '../preflight.js';
 import { decisionNeed } from '../preview/upgrade-preview.findings.js';
 import { readPreviews } from '../preview/upgrade-preview.run.js';
 import { configOfTarget, V4ProjectCore } from '../upgrade-core.js';
-import { pendingUpgradeFiles, UPGRADE_MIGRATION_NAME, UpgradeFile } from '../upgrade-files.js';
+import {
+    DEFERRED_SCHEMA_PART,
+    pendingUpgradeFiles,
+    UPGRADE_MIGRATION_NAME,
+    UpgradeFile,
+} from '../upgrade-files.js';
 import type { UpgradeTarget } from '../upgrade-target.js';
 
-import { generateFailed } from './upgrade-generate.errors.js';
+import { generateFailed, rollingMismatch } from './upgrade-generate.errors.js';
 
 /** The input fields of generate and run that say what to write. */
 export interface GenerateInput {
@@ -41,8 +46,28 @@ export function upgradeDecisions(target: UpgradeTarget, input: GenerateInput): V
 }
 
 /** Whether the migrations keep the v3 tables, which `finish` removes once every v3 server stopped. */
-export function isRolling(target: UpgradeTarget, input: GenerateInput): boolean {
+function isRolling(target: UpgradeTarget, input: GenerateInput): boolean {
     return upgradeDecisions(target, input).rolling === true;
+}
+
+/**
+ * Whether the upgrade keeps the v3 tables. When the folder holds upgrade migrations that have not
+ * run, it is what they were written with: a rolling upgrade has no `4-deferred-schema` file. The
+ * decisions file and `--rolling` must then agree with them, so a run never removes the v3 tables
+ * that a rolling upgrade keeps.
+ */
+export function upgradeRolling(
+    target: UpgradeTarget,
+    input: GenerateInput,
+    files: UpgradeFile[],
+    outputDir: string,
+): boolean | ErrorResult {
+    const requested = isRolling(target, input);
+    if (!files.some(file => !file.applied)) {
+        return requested;
+    }
+    const written = !files.some(file => file.part === DEFERRED_SCHEMA_PART);
+    return written === requested ? written : fail(rollingMismatch, { outputDir, written });
 }
 
 /**

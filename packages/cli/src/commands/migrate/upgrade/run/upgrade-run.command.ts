@@ -5,6 +5,7 @@ import { configUnreadable } from '../../migrate.errors.js';
 import {
     generateFailed,
     upgradeDatabaseEmpty,
+    rollingMismatch,
     upgradeFilesMissing,
 } from '../generate/upgrade-generate.errors.js';
 import { BACKUP_CONSENT } from '../preflight.js';
@@ -47,6 +48,7 @@ export const upgradeRunDefinition = defineCommand({
         previewFailed,
         upgradeDatabaseEmpty,
         upgradeFilesMissing,
+        rollingMismatch,
         generateFailed,
         runFailed,
         runMigrationsNotLoaded,

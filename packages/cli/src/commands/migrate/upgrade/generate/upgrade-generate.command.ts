@@ -5,7 +5,12 @@ import { configUnreadable } from '../../migrate.errors.js';
 import { previewFailed, previewNotV3 } from '../preview/upgrade-preview.errors.js';
 import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, needsV4Packages } from '../upgrade.errors.js';
 
-import { generateFailed, upgradeDatabaseEmpty, upgradeFilesMissing } from './upgrade-generate.errors.js';
+import {
+    generateFailed,
+    rollingMismatch,
+    upgradeDatabaseEmpty,
+    upgradeFilesMissing,
+} from './upgrade-generate.errors.js';
 
 export const upgradeGenerateDefinition = defineCommand({
     path: ['migrate', 'upgrade', 'generate'],
@@ -29,6 +34,7 @@ export const upgradeGenerateDefinition = defineCommand({
         previewFailed,
         upgradeDatabaseEmpty,
         upgradeFilesMissing,
+        rollingMismatch,
         generateFailed,
     ],
     examples: [
