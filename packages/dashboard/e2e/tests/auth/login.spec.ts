@@ -5,6 +5,7 @@ import {
     LS_KEY_USER_SETTINGS,
     SETTINGS_STORE_KEY_USER_SETTINGS,
 } from '../../../src/lib/storage-keys.js';
+import { VENDURE_PORT } from '../../constants.js';
 import { LoginPage } from '../../page-objects/login-page.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -178,6 +179,28 @@ test.describe('Administrator without access to any Store', () => {
                     .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
+
+            // The requests share one SQLite connection, so the server only forgets the session once
+            // the open transactions of parallel tests have ended
+            const token = await adminPage.evaluate(
+                key => localStorage.getItem(key) ?? '',
+                LS_KEY_SESSION_TOKEN,
+            );
+            await expect
+                .poll(
+                    async () => {
+                        const response = await page.request.post(
+                            `http://localhost:${VENDURE_PORT}/admin-api`,
+                            {
+                                headers: { Authorization: `Bearer ${token}` },
+                                data: { query: `query { me { id } }` },
+                            },
+                        );
+                        return (await response.json()).errors?.[0]?.extensions?.code;
+                    },
+                    { timeout: 15_000 },
+                )
+                .toBe('FORBIDDEN');
 
             // The session was ended, so it stays signed out even once the access is given back
             await client.gql(
