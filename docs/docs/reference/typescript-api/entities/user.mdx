@@ -18,6 +18,8 @@ class User extends VendureEntity implements HasCustomFields, SoftDeletable {
     authenticationMethods: AuthenticationMethod[];
     @Column({ default: false })
     verified: boolean;
+    @Column({ default: true })
+    enabled: boolean;
     @Column({ type: Date, nullable: true })
     lastLogin: Date | null;
     @Column(type => CustomUserFields)
@@ -58,6 +60,12 @@ class User extends VendureEntity implements HasCustomFields, SoftDeletable {
 <MemberInfo kind="property" type={`boolean`}   />
 
 
+### enabled
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+A disabled User cannot log in. ApiKeys are not affected, as for a soft-deleted User. Unlike
+`deletedAt`, this can be reversed.
 ### lastLogin
 
 <MemberInfo kind="property" type={`Date | null`}   />

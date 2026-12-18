@@ -6084,6 +6084,7 @@ input UpdateAddressInput {
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -6093,6 +6094,14 @@ input UpdateAddressInput {
   lastName: String
   emailAddress: String
   password: String
+  """
+  Disables or re-enables the Administrator's User. Disabling ends its sessions. ApiKeys it
+  created are not affected. An Administrator cannot disable themselves, nor the last
+  enabled SuperAdmin.
+  
+  @since 4.0.0
+  """
+  enabled: Boolean
   """
   Replaces the User's Roles in the active Store, or its global Roles in a global context:
   Roles held there but absent from the list are removed, Roles in the list not yet held are

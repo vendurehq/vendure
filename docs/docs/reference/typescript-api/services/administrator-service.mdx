@@ -4,7 +4,7 @@ generated: true
 ---
 ## RestoreSuperAdminAccessInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="65" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="70" packageName="@vendure/core" since="4.0.0" />
 
 The input of `AdministratorService.restoreSuperAdminAccess`.
 
@@ -32,7 +32,7 @@ interface RestoreSuperAdminAccessInput {
 </div>
 ## RestoreSuperAdminAccessResult
 
-<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="83" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
 
 What `AdministratorService.restoreSuperAdminAccess` returns.
 
@@ -47,6 +47,8 @@ type RestoreSuperAdminAccessResult = | {
           created: boolean;
           /** True when the Administrator had been deleted, and was restored. */
           undeleted: boolean;
+          /** True when the User had been disabled, and was enabled. */
+          reenabled: boolean;
           /** True when the User did not hold the SuperAdmin Role globally, and was given it. */
           roleAssigned: boolean;
       }
@@ -54,7 +56,7 @@ type RestoreSuperAdminAccessResult = | {
 ```
 ## AdministratorService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="102" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/administrator.service.ts" sourceLine="109" packageName="@vendure/core" />
 
 Contains methods relating to [Administrator](/reference/typescript-api/entities/administrator#administrator) entities.
 
@@ -153,6 +155,9 @@ throws.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateAdministratorInput) => Promise<<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>>`}   />
 
 Update an existing Administrator.
+
+`enabled` is written to the Administrator's User (`UserService.setEnabled`). Disabling
+ends the User's sessions. The ApiKeys the Administrator created are not affected.
 ### requestPasswordReset
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, emailAddress: string) => Promise<void>`}  since="3.8.0"  />
@@ -174,7 +179,8 @@ Gives back SuperAdmin access when no Administrator who could grant it can log in
 the Administrator whose User has the given identifier, deleted ones included, or creates one
 when no Administrator has it. A Customer with the same identifier is left alone. Then it:
 
-- restores the Administrator and its User if they were deleted,
+- restores the Administrator and its User if they were deleted, and enables the User if it
+  was disabled,
 - marks the User as verified and completes a pending invite of the Administrator,
 - sets the password of the User's native login, adding a native login if the User has none,
   and invalidates any pending password reset or verification token,
