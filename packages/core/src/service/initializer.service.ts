@@ -5,11 +5,7 @@ import { TransactionalConnection } from '../connection/transactional-connection'
 import { Administrator } from '../entity/administrator/administrator.entity';
 import { EventBus } from '../event-bus';
 import { InitializerEvent } from '../event-bus/events/initializer-event';
-import {
-    assertV4DataMigrationsComplete,
-    V4_DATA_MIGRATION_CHECKS,
-    V4DataMigrationCheck,
-} from '../migration-utils/v4_0_data_migration_checks';
+import { assertV4DataMigrationsComplete } from '../migration-utils/v4_0_data_migration_checks';
 import { hasLegacyRoleTables } from '../migration-utils/v4_0_role_assignments';
 import { findLegacyCatalogAssignmentTables } from '../migration-utils/v4_0_stores_catalog';
 import { writeStoresOfNewChannels } from '../migration-utils/v4_0_stores_mirror';
@@ -52,11 +48,7 @@ export class InitializerService {
 
     async onModuleInit() {
         await this.awaitDbSchemaGeneration();
-        await this.assertDataMigrationsComplete(V4_DATA_MIGRATION_CHECKS.filter(c => c !== 'prices'));
-        // Only once the v4 migration has run, which the checks above ensure
-        await this.writeStoresOfNewChannels();
-        // After the Stores of new Channels are written: it counts a Channel without a Store as not migrated
-        await this.assertDataMigrationsComplete(['prices']);
+        await this.assertDataMigrationsComplete();
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -82,32 +74,26 @@ export class InitializerService {
      * error which lists each of them and names the command which upgrades the database (see
      * checkV4DataMigrations). Vendure migrates no data on startup, also not with synchronize
      * enabled: the data migrations run from the v4 migration.
+     *
+     * Once the checks before the prices pass, it writes the Store, Market and SalesChannel of each
+     * Channel which a v3 server created during a rolling deployment, and logs a warning (see
+     * writeStoresOfNewChannels).
      */
-    private async assertDataMigrationsComplete(checks: V4DataMigrationCheck[]) {
+    private async assertDataMigrationsComplete() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
             await assertV4DataMigrationsComplete(queryRunner, {
-                checks,
                 warn: message => Logger.warn(message),
+                writeStoresOfNewChannels: channelIds =>
+                    writeStoresOfNewChannels(queryRunner, {
+                        channelIds,
+                        warn: message => Logger.warn(message),
+                    }),
             });
         } finally {
             await queryRunner.release();
         }
-    }
-
-    /**
-     * Writes the Store, Market and SalesChannel of each Channel which a v3 server created during a
-     * rolling deployment, and logs a warning (see writeStoresOfNewChannels). Writes nothing before
-     * the v4 migration has written the Stores of the Channels.
-     */
-    private async writeStoresOfNewChannels() {
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        try {
-            await writeStoresOfNewChannels(queryRunner, { warn: message => Logger.warn(message) });
-        } finally {
-            await queryRunner.release();
-        }
-        // A migration before startup may have written Stores
+        // The check may have written Stores, and a migration before it may have too
         this.storeService.clearStoreCaches();
     }
 

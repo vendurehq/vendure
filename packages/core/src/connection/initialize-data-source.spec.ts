@@ -80,11 +80,11 @@ describe('initializeDataSource() with synchronize', () => {
         }
     }
 
-    it('refuses a database which Vendure v3 created, and names the upgrade command', async () => {
+    it('refuses a database which Vendure v3 created, and points to the upgrade guide and command', async () => {
         const database = await databaseWithTables(['channel', 'product']);
 
         await expect(initializeDataSource({ type: 'sqljs', database, synchronize: true })).rejects.toThrow(
-            /created by Vendure v3[\s\S]*Set synchronize to false[\s\S]*npx vendure migrate upgrade/,
+            /created by Vendure v3[\s\S]*Set synchronize to false[\s\S]*migrating-from-v3\/database-migration[\s\S]*npx vendure migrate upgrade status/,
         );
     });
 

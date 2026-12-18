@@ -174,9 +174,9 @@ On MySQL and MariaDB every DDL statement commits on its own. If the migration st
 
 ### With `synchronize: true`
 
-Set `dbConnectionOptions.synchronize` to `false` for the upgrade and follow [With migrations](#with-migrations), or run `npx vendure migrate upgrade`, which generates and runs the same migrations. You can switch `synchronize` back on afterwards.
+Set `dbConnectionOptions.synchronize` to `false` for the upgrade and follow [With migrations](#with-migrations). You can switch `synchronize` back on afterwards.
 
-Vendure v4 migrates no data on startup. The upgrade from v3 needs data migrations that `synchronize` cannot do, so with `synchronize: true` Vendure v4 refuses to synchronize a database that v3 created: one with a `channel` table and no `store` table. The error names the command to run. Synchronizing first would drop v3 columns and tables that the data migrations read.
+Vendure v4 migrates no data on startup. The upgrade from v3 needs data migrations that `synchronize` cannot do, so with `synchronize: true` Vendure v4 refuses to synchronize a database that v3 created: one with a `channel` table and no `store` table. The error links to this guide. Synchronizing first would drop v3 columns and tables that the data migrations read.
 
 Without `synchronize`, and with `synchronize` on a database whose schema is already v4, Vendure refuses to start until every data migration has run. It checks them all and lists each one that has not run in one error:
 

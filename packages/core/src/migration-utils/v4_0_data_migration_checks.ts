@@ -12,31 +12,15 @@ import { assertProductVariantPricesMigrated } from './v4_0_stores_prices';
 
 /**
  * @description
- * The command which upgrades a v3 database, named by every refusal to start.
+ * How to upgrade a v3 database, named by every refusal to start.
  *
  * @internal
  */
 export const V4_UPGRADE_HINT =
-    'Upgrade the database with "npx vendure migrate upgrade", which generates and runs the v4 ' +
-    'migration, or call migrateChannelsFromV3() from your own v4 migration. See ' +
-    'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration';
-
-/**
- * @description
- * The checks of {@link checkV4DataMigrations}, in the order it runs them.
- *
- * @internal
- */
-export const V4_DATA_MIGRATION_CHECKS: V4DataMigrationCheck[] = [
-    'stock-settings',
-    'order-pricing',
-    'customer-pools',
-    'order-stores',
-    'stores',
-    'role-assignments',
-    'catalog',
-    'prices',
-];
+    'Upgrade the database as the v3 to v4 database migration guide describes: ' +
+    'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#running-the-migration. ' +
+    '"npx vendure migrate upgrade status" reports which steps are left. To migrate by hand, call ' +
+    'migrateChannelsFromV3() from your v4 migration.';
 
 /**
  * @description
@@ -90,8 +74,8 @@ export interface V4DataMigrationFinding {
  *
  * Pass `checks` to run only some of the checks, in the same order.
  *
- * Vendure does not migrate data on startup. Upgrade the database with
- * `npx vendure migrate upgrade`, or call `migrateChannelsFromV3()` from your own v4 migration.
+ * Vendure does not migrate data on startup. Upgrade the database as the v3 to v4 database
+ * migration guide describes. `npx vendure migrate upgrade status` reports which steps are left.
  *
  * @example
  * ```ts
@@ -116,13 +100,24 @@ export async function checkV4DataMigrations(
     queryRunner: QueryRunner,
     options: { checks?: V4DataMigrationCheck[] } = {},
 ): Promise<V4DataMigrationFinding[]> {
+    return runChecks(queryRunner, options);
+}
+
+async function runChecks(
+    queryRunner: QueryRunner,
+    options: {
+        checks?: V4DataMigrationCheck[];
+        /** Receives the Channels without a Store, instead of a warning about them. */
+        onChannelsWithoutStore?: (channelIds: string[]) => void;
+    },
+): Promise<V4DataMigrationFinding[]> {
     const findings: V4DataMigrationFinding[] = [];
     const checks: Array<[V4DataMigrationCheck, (warn: (message: string) => void) => Promise<void>]> = [
         ['stock-settings', () => assertGlobalStockSettingsMigrated(queryRunner)],
         ['order-pricing', warn => assertOrderPricingSnapshotComplete(queryRunner, { warn })],
         ['customer-pools', () => assertCustomerPoolsMigrated(queryRunner)],
         ['order-stores', warn => assertOrderStoresMigrated(queryRunner, { warn })],
-        ['stores', warn => checkStores(queryRunner, warn)],
+        ['stores', warn => checkStores(queryRunner, options.onChannelsWithoutStore ?? warnAbout(warn))],
         ['role-assignments', () => assertRoleAssignmentDataMigrated(queryRunner)],
         ['catalog', () => assertCatalogAssignmentsMigrated(queryRunner)],
         ['prices', () => assertProductVariantPricesMigrated(queryRunner)],
@@ -147,28 +142,56 @@ export async function checkV4DataMigrations(
     return findings;
 }
 
-async function checkStores(queryRunner: QueryRunner, warn: (message: string) => void): Promise<void> {
-    await assertStoreMirrorWritten(queryRunner);
-    const channelIds = await findChannelsWithoutStore(queryRunner);
-    if (channelIds.length) {
+function warnAbout(warn: (message: string) => void) {
+    return (channelIds: string[]) =>
         warn(
             `Channel(s) ${channelIds.join(', ')} have no Store, Market or SalesChannel. A v3 server ` +
                 'created them. Vendure writes them on startup, or when the Channel is saved.',
         );
+}
+
+async function checkStores(
+    queryRunner: QueryRunner,
+    onChannelsWithoutStore: (channelIds: string[]) => void,
+): Promise<void> {
+    await assertStoreMirrorWritten(queryRunner);
+    const channelIds = await findChannelsWithoutStore(queryRunner);
+    if (channelIds.length) {
+        onChannelsWithoutStore(channelIds);
     }
 }
 
 /**
- * Runs {@link checkV4DataMigrations}, or only the given `checks`, on startup: passes the warnings to `warn`, and throws one
- * error which lists every refusal and names the command which upgrades the database.
+ * Runs the checks of {@link checkV4DataMigrations} on startup, in one pass, and throws one error
+ * which lists every refusal and names the command which upgrades the database. The warnings go to
+ * `warn`.
+ *
+ * When only the prices check refuses, or none does, it passes the Channels which a v3 server
+ * created during a rolling deployment to `writeStoresOfNewChannels`, and then runs the prices check
+ * again, since that check counts a Channel without a Store as not migrated. Nothing is written
+ * while an earlier data migration has not run.
  *
  * @internal
  */
 export async function assertV4DataMigrationsComplete(
     queryRunner: QueryRunner,
-    options: { warn: (message: string) => void; checks?: V4DataMigrationCheck[] },
+    options: {
+        warn: (message: string) => void;
+        writeStoresOfNewChannels: (channelIds: string[]) => Promise<void>;
+    },
 ): Promise<void> {
-    const findings = await checkV4DataMigrations(queryRunner, { checks: options.checks });
+    let channelsWithoutStore: string[] = [];
+    let findings = await runChecks(queryRunner, {
+        onChannelsWithoutStore: channelIds => (channelsWithoutStore = channelIds),
+    });
+    const blocking = findings.filter(f => f.severity === 'refusal' && f.check !== 'prices');
+    if (!blocking.length && channelsWithoutStore.length) {
+        await options.writeStoresOfNewChannels(channelsWithoutStore);
+        findings = [
+            ...findings.filter(f => f.check !== 'prices'),
+            ...(await runChecks(queryRunner, { checks: ['prices'] })),
+        ];
+    }
     for (const finding of findings) {
         if (finding.severity === 'warning') {
             options.warn(finding.message);

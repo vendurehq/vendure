@@ -220,9 +220,13 @@ export async function findChannelsWithoutStore(queryRunner: QueryRunner): Promis
  */
 export async function writeStoresOfNewChannels(
     queryRunner: QueryRunner,
-    options: { warn: (message: string) => void },
+    options: {
+        warn: (message: string) => void;
+        /** The Channels without a Store, when the caller has found them already. */
+        channelIds?: string[];
+    },
 ): Promise<void> {
-    const channelIds = await findChannelsWithoutStore(queryRunner);
+    const channelIds = options.channelIds ?? (await findChannelsWithoutStore(queryRunner));
     if (!channelIds.length) {
         return;
     }
