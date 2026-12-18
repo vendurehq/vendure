@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import path from 'path';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
@@ -905,7 +906,7 @@ test.describe('Manage variants inline editing', () => {
                 },
             );
 
-            await page.goto(`/products/${productId}/variants`);
+            await page.goto(`/products/${productId}/variants?store=${DEFAULT_STORE_ID}`);
 
             // Open the generator dialog.
             const generateButton = page.getByTestId('generate-variants-btn');
@@ -980,7 +981,7 @@ test.describe('Manage variants inline editing', () => {
         try {
             await createVariantEditorVariant(client, productId, `First ${unique}`, firstSku, []);
 
-            await page.goto(`/products/${productId}/variants`);
+            await page.goto(`/products/${productId}/variants?store=${DEFAULT_STORE_ID}`);
             await expect(page.getByRole('cell', { name: firstSku })).toBeVisible({ timeout: 10_000 });
 
             await page.getByRole('button', { name: 'Add variant' }).click();
@@ -1047,7 +1048,7 @@ test.describe('Manage variants inline editing', () => {
             const firstSku = `e2e-late-group-first-${unique}`;
             await createVariantEditorVariant(client, productId, `First ${unique}`, firstSku, []);
 
-            await page.goto(`/products/${productId}/variants`);
+            await page.goto(`/products/${productId}/variants?store=${DEFAULT_STORE_ID}`);
             await expect(page.getByRole('cell', { name: firstSku })).toBeVisible({ timeout: 10_000 });
 
             await page.getByRole('button', { name: 'Add option group' }).click();
@@ -1105,7 +1106,7 @@ test.describe('Manage variants inline editing', () => {
         try {
             await createVariantEditorVariant(client, productId, `Small ${unique}`, smallSku, [smallOptionId]);
 
-            await page.goto(`/products/${productId}/variants`);
+            await page.goto(`/products/${productId}/variants?store=${DEFAULT_STORE_ID}`);
             await expect(page.getByRole('cell', { name: smallSku })).toBeVisible({ timeout: 10_000 });
 
             await page.getByRole('button', { name: 'Add variant' }).click();
@@ -1428,7 +1429,7 @@ test.describe('Stores block on the product detail page', () => {
                 await close();
             }
         } finally {
-            await fixtures.close();
+            await fixtures.cleanUp();
         }
     });
 });

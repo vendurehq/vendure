@@ -7,8 +7,9 @@ generated: true
 Contains methods relating to [Session](/reference/typescript-api/entities/session#session) entities.
 
 ```ts title="Signature"
-class SessionService implements EntitySubscriberInterface, OnModuleInit {
+class SessionService implements EntitySubscriberInterface, OnModuleInit, BeforeApplicationShutdown {
     constructor(connection: TransactionalConnection, configService: ConfigService, orderService: OrderService, jobQueueService: JobQueueService, requestContextService: RequestContextService, rolePermissionResolver: RolePermissionResolver, eventBus: EventBus)
+    beforeApplicationShutdown() => ;
     onModuleInit() => ;
     createNewAuthenticatedSession(ctx: RequestContext, user: User, authenticationStrategyName: string, sessionToken?: string, apiType?: ApiType) => Promise<AuthenticatedSession>;
     createImpersonationSession(ctx: RequestContext, user: User, impersonatingAdministratorId: ID, expires: Date, impersonationStoreId: ID | null) => Promise<AuthenticatedSession>;
@@ -28,11 +29,16 @@ class SessionService implements EntitySubscriberInterface, OnModuleInit {
     cleanExpiredSessions(ctx: RequestContext, batchSize: number) => ;
 }
 ```
-* Implements: EntitySubscriberInterface, OnModuleInit
+* Implements: EntitySubscriberInterface, OnModuleInit, BeforeApplicationShutdown
 
 
 
 <div className="members-wrapper">
+
+### beforeApplicationShutdown
+
+<MemberInfo kind="method" type={`() => `}   />
+
 
 ### onModuleInit
 

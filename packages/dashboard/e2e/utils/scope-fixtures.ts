@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page } from '@playwright/test';
 
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../src/lib/storage-keys.js';
+import { DEFAULT_STORE_ID } from '../constants.js';
 import { LoginPage } from '../page-objects/login-page.js';
 
 import { VendureAdminClient } from './vendure-admin-client.js';
@@ -277,30 +278,13 @@ export class ScopeFixtures {
 }
 
 /**
- * Makes every page load of the page start in the Store scope of the Store, as a switch to it
- * would. Call it before the first navigation. The session becomes active in the Store, so use it
- * with withOwnSession for a Store which is deleted afterwards.
+ * Makes every page load of the page start in the Store scope of the Store, for an administrator who
+ * works in that Store. To show a page of the shared admin in a Store, open it with the `store` search
+ * param instead. Call it before the first navigation. The session becomes active in the Store, so use
+ * it with withOwnSession for a Store which is deleted afterwards.
  */
 export async function startInStore(page: Page, storeId: string) {
     await startInScope(page, { kind: 'STORE', storeId });
-}
-
-let defaultStoreIdOfWorker: string | undefined;
-
-/**
- * Makes every page load of the page start in the Store scope of the default Store, for a test of
- * what a Store sees. Call it before the first navigation.
- */
-export async function startInDefaultStore(page: Page, browser: Browser) {
-    if (!defaultStoreIdOfWorker) {
-        const fixtures = await ScopeFixtures.open(browser);
-        try {
-            defaultStoreIdOfWorker = await fixtures.defaultStoreId();
-        } finally {
-            await fixtures.cleanUp();
-        }
-    }
-    await startInStore(page, defaultStoreIdOfWorker);
 }
 
 /**
@@ -309,6 +293,24 @@ export async function startInDefaultStore(page: Page, browser: Browser) {
  */
 export async function startInAllStores(page: Page) {
     await startInScope(page, { kind: 'GLOBAL' });
+}
+
+/**
+ * Makes the page work as in an installation with one Store, the default Store: it lists no other
+ * Store, and a request in All Stores works in the default Store. The Stores which other tests create
+ * and delete meanwhile then change nothing for the page. Call it before the first navigation.
+ */
+export async function showOnlyDefaultStore(page: Page) {
+    await page.route('**/admin-api**', async route => {
+        const request = route.request();
+        const body = request.postData() ?? '';
+        if (body.includes('query ScopeStores(')) {
+            const { query, variables } = JSON.parse(body);
+            const options = { ...variables.options, filter: { id: { eq: DEFAULT_STORE_ID } } };
+            return route.fallback({ postData: { query, variables: { options } } });
+        }
+        return route.fallback({ headers: { 'vendure-store': DEFAULT_STORE_ID, ...request.headers() } });
+    });
 }
 
 async function startInScope(page: Page, scope: { kind: 'GLOBAL' } | { kind: 'STORE'; storeId: string }) {

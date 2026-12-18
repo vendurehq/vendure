@@ -1780,6 +1780,30 @@ class StoreStockSettingsEvent extends VendureEvent {
 
 
 </div>
+## SuperAdminAccessRestoredEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/superadmin-access-restored-event.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when SuperAdmin access was restored from the server with
+`AdministratorService.restoreSuperAdminAccess`, which the `vendure superadmin restore`
+command calls. No Administrator made the change, so `ctx` has no active user.
+
+Subscribe to it to record or report a recovery, for example to alert the operators of a store.
+
+```ts title="Signature"
+class SuperAdminAccessRestoredEvent extends VendureEvent {
+    constructor(ctx: RequestContext, administrator: Administrator, created: boolean)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## TaxCategoryEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/tax-category-event.ts" sourceLine="18" packageName="@vendure/core" />

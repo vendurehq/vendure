@@ -2532,7 +2532,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-17T16:32:07Z"
+                  "lastModified": "2026-12-18T08:14:38Z"
                 },
                 {
                   "title": "EventBus",
@@ -4442,7 +4442,7 @@
                   "title": "AdministratorService",
                   "slug": "administrator-service",
                   "file": "docs/reference/typescript-api/services/administrator-service.mdx",
-                  "lastModified": "2026-12-17T16:32:07Z"
+                  "lastModified": "2026-12-18T08:14:38Z"
                 },
                 {
                   "title": "ApplyCollectionFiltersJobData",
@@ -4754,7 +4754,7 @@
                   "title": "SessionService",
                   "slug": "session-service",
                   "file": "docs/reference/typescript-api/services/session-service.mdx",
-                  "lastModified": "2026-12-12T19:26:50+01:00"
+                  "lastModified": "2026-12-18T08:14:38Z"
                 },
                 {
                   "title": "SettingsStoreService",
@@ -5927,9 +5927,15 @@
               "slug": "store",
               "file": "docs/reference/cli/store.mdx",
               "lastModified": "2026-12-12T19:26:50+01:00"
+            },
+            {
+              "title": "vendure superadmin",
+              "slug": "superadmin",
+              "file": "docs/reference/cli/superadmin.mdx",
+              "lastModified": "2026-12-18T08:14:38Z"
             }
           ],
-          "lastModified": "2026-12-12T19:26:50+01:00"
+          "lastModified": "2026-12-18T08:14:38Z"
         },
         {
           "title": "GraphQL API",

@@ -1,16 +1,11 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
+import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import {
-    ScopeFixtures,
-    setDashboardScope,
-    startInAllStores,
-    startInStore,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -19,6 +14,19 @@ const productDetailConfig = {
     pathPrefix: '/products/',
     newTitle: 'New product',
 };
+
+async function pickStore(page: Page, picker: Locator, storeCode: string) {
+    await picker.click();
+    await page.getByPlaceholder('Search stores...').fill(storeCode);
+    await page.getByRole('option', { name: storeCode, exact: true }).click();
+    await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+}
+
+async function pickAllStores(page: Page, picker: Locator) {
+    await picker.click();
+    // A search for Stores leaves "All Stores" out, so it is picked from the first page
+    await page.getByRole('option', { name: 'All Stores', exact: true }).click();
+}
 
 // #4478 — Product option groups & variant generation flow
 test.describe('product variant generation', () => {
@@ -143,7 +151,8 @@ test.describe('product variant generation', () => {
 
     // #4608 — unchecked variant rows should not trigger validation errors
     test('should not validate unchecked variant rows', async ({ page }) => {
-        await page.goto(`/products/${productId}`);
+        // The stock of a new variant goes to a location of a Store, so All Stores has no stock field
+        await page.goto(`/products/${productId}?store=${DEFAULT_STORE_ID}`);
         await expect(page.getByRole('heading', { name: 'E2E Variant Test Product' })).toBeVisible({
             timeout: 10_000,
         });
@@ -1323,7 +1332,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
     // product-variants-option-groups-ux PRD, #2908 — the track-inventory select shows the value
     // resolved from the Store in the closed trigger, not just the bare "Inherit" text.
     test('shows the resolved Store value in the track-inventory select', async ({ page }) => {
-        await page.goto(`/product-variants/${mediumVariantId}`);
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
         const trackField = fieldByLabel(page, 'Track inventory');
         await expect(trackField).toContainText(/Inherit from Store \((Track|Do not track)\)/, {
             timeout: 10_000,
@@ -1333,7 +1342,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
     // #2908, OSS-1610 — each stock location is a row of the stock table, with its own tracking
     // setting that inherits the variant's
     test('shows a per-location track-inventory select inheriting from the variant', async ({ page }) => {
-        await page.goto(`/product-variants/${mediumVariantId}`);
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
         const locationTracking = page.getByRole('combobox', { name: /^Tracking at / }).first();
         await expect(locationTracking).toContainText(/Inherit from variant \((Track|Do not track)\)/, {
             timeout: 10_000,
@@ -1343,7 +1352,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
     // OSS-1609 — the threshold is one field: "Store default (<value>)" or "Custom", and "Custom"
     // shows the variant's own stored value beside the select.
     test('threshold select shows the Store value, and the own value when custom', async ({ page }) => {
-        await page.goto(`/product-variants/${smallVariantId}`);
+        await page.goto(`/product-variants/${smallVariantId}?store=${DEFAULT_STORE_ID}`);
 
         const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
         const customInput = page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' });
@@ -1360,7 +1369,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
 
     // OSS-1610 — saleable is on hand minus allocated minus the threshold that applies
     test('shows the saleable stock of each location', async ({ page }) => {
-        await page.goto(`/product-variants/${mediumVariantId}`);
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
         const onHand = page.getByRole('spinbutton', { name: /^On hand at / }).first();
         await onHand.fill('20');
         const row = page.getByRole('row').filter({ has: onHand });
@@ -1369,7 +1378,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
 
     // OSS-1609, OSS-1610 — a custom threshold and an edited stock level are saved and come back
     test('saves a custom threshold and a stock level', async ({ page }) => {
-        await page.goto(`/product-variants/${smallVariantId}`);
+        await page.goto(`/product-variants/${smallVariantId}?store=${DEFAULT_STORE_ID}`);
         const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
         await expect(thresholdSelect).toContainText('Store default', { timeout: 10_000 });
         await thresholdSelect.click();
@@ -1828,7 +1837,7 @@ test.describe('Stores block on the product variant detail page', () => {
                 await close();
             }
         } finally {
-            await fixtures.close();
+            await fixtures.cleanUp();
         }
     });
 });
@@ -1858,9 +1867,9 @@ test.describe('purchasable status of variants', () => {
                     title: 'Product Variants',
                     newButtonLabel: 'New',
                 });
+                await setDashboardScope(page, { kind: 'GLOBAL' });
                 // The purchasable status is per Store, so it is shown in the default Store
-                await setDashboardScope(page, { kind: 'STORE', storeId: await fixtures.defaultStoreId() });
-                await lp.goto();
+                await page.goto(`/product-variants?store=${await fixtures.defaultStoreId()}`);
                 await lp.expectLoaded();
                 await lp.search(name);
                 const row = lp.getRows().filter({ hasText: name });
@@ -1881,7 +1890,6 @@ test.describe('purchasable status of variants', () => {
                 await saveScreenshot(page, 'b2a-variant-purchasable');
 
                 await lp.goto();
-                await setDashboardScope(page, { kind: 'GLOBAL' });
                 await lp.expectLoaded();
                 await lp.search(name);
                 const prompt = lp
@@ -2176,9 +2184,10 @@ test.describe('purchasable status of variants', () => {
                     newButtonLabel: 'New',
                 });
                 const purchasableChip = page.locator('[data-slot="chip-edit"]', { hasText: 'Purchasable' });
+                const picker = page.getByTestId('store-picker');
+                await setDashboardScope(page, { kind: 'GLOBAL' });
                 // The purchasable status is per Store, so it is shown in the default Store
-                await setDashboardScope(page, { kind: 'STORE', storeId: await fixtures.defaultStoreId() });
-                await lp.goto();
+                await page.goto(`/product-variants?store=${await fixtures.defaultStoreId()}`);
                 await lp.expectLoaded();
                 await lp.search(prefix);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
@@ -2211,10 +2220,10 @@ test.describe('purchasable status of variants', () => {
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
 
-                // Narrow back to Purchasable only, then switch to a second Store where only
-                // the out-of-stock (not purchasable) variant is listed. Reloading into Store B
+                // Narrow back to Purchasable only, then pick a second Store where only the
+                // out-of-stock (not purchasable) variant is listed. Store B, also after a reload,
                 // must preserve the active Purchasable filter (0 rows while filtered, rather
-                // than wiping the filter on reload and showing the out-of-stock variant).
+                // than wiping the filter and showing the out-of-stock variant).
                 await purchasableChip.click();
                 await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
                 await page.keyboard.press('Escape');
@@ -2239,19 +2248,20 @@ test.describe('purchasable status of variants', () => {
                         },
                     },
                 );
-                await setDashboardScope(page, { kind: 'STORE', storeId: secondStoreId });
+                await pickStore(page, picker, secondStoreCode);
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${secondStoreId}\\b`));
+                await page.reload();
                 await lp.expectLoaded();
                 await expect(purchasableChip).toBeVisible();
                 await lp.search(prefix);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
 
-                // Switch in-app via the sidebar scope switcher to Global ("All Stores") while
-                // purchasableFilter is active: the filter is hidden from "+ Filter", URL ?filters
-                // is cleaned, no broken purchasableFilter badge remains, and both variants appear.
-                await page.getByTestId('scope-switcher').click();
-                await page.getByRole('menuitem', { name: 'All Stores' }).click();
-                await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
+                // Pick "All Stores" on the page while purchasableFilter is active: the filter is
+                // hidden from "+ Filter", URL ?filters is cleaned, no broken purchasableFilter badge
+                // remains, and both variants appear.
+                await pickAllStores(page, picker);
+                await expect(page).toHaveURL(/[?&]store=all\b/);
                 await expect(page.getByText('purchasableFilter')).toHaveCount(0);
                 await expect
                     .poll(() => new URL(page.url()).searchParams.get('filters') ?? '')
@@ -2262,11 +2272,10 @@ test.describe('purchasable status of variants', () => {
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
 
-                // Switching back in-app to Store B must NOT revive a stale Purchasable chip:
-                // the listed out-of-stock variant is now visible unfiltered.
-                await page.getByTestId('scope-switcher').click();
-                await page.getByRole('menuitem', { name: secondStoreCode }).click();
-                await expect(page.getByTestId('scope-switcher')).toContainText(secondStoreCode);
+                // Picking Store B again must NOT revive a stale Purchasable chip: the listed
+                // out-of-stock variant is now visible unfiltered.
+                await pickStore(page, picker, secondStoreCode);
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${secondStoreId}\\b`));
                 await expect(purchasableChip).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
@@ -2368,19 +2377,6 @@ test.describe('Edit prices from the variant list', () => {
 
 // OSS-2005 — prices and stock show for the Store which the list or the table picks
 test.describe('the Store whose prices the variants show', () => {
-    async function pickStore(page: Page, picker: Locator, storeCode: string) {
-        await picker.click();
-        await page.getByPlaceholder('Search stores...').fill(storeCode);
-        await page.getByRole('option', { name: storeCode, exact: true }).click();
-        await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
-    }
-
-    async function pickAllStores(page: Page, picker: Locator) {
-        await picker.click();
-        // A search for Stores leaves "All Stores" out, so it is picked from the first page
-        await page.getByRole('option', { name: 'All Stores', exact: true }).click();
-    }
-
     test('shows the prices of the Store picked on the variant list', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
@@ -2460,7 +2456,6 @@ test.describe('the Store whose prices the variants show', () => {
             const suffix = Date.now();
             const storeCode = `variant-open-${suffix}`;
             const storeId = await fixtures.createStore(storeCode);
-            const defaultStoreId = await fixtures.defaultStoreId();
             const productName = `Variant Open Mug ${suffix}`;
             const { variantId } = await fixtures.createProduct(productName, {
                 salesChannelToken: storeCode,
@@ -2468,7 +2463,7 @@ test.describe('the Store whose prices the variants show', () => {
             });
 
             await withOwnSession(browser, async page => {
-                await startInStore(page, defaultStoreId);
+                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/product-variants?store=${storeId}`,
                     title: 'Product Variants',
@@ -2493,7 +2488,7 @@ test.describe('the Store whose prices the variants show', () => {
                     ),
                     page.getByRole('button', { name: 'Update' }).click(),
                 ]);
-                // The page saves in the Store of its link: the Dashboard's Store has no such variant
+                // The page saves in the Store of its link
                 expect(response.request().headers()['vendure-store']).toBe(storeId);
                 expect((await response.json()).errors).toBeUndefined();
                 await saveScreenshot(page, 'oss-2005-8-variant-page-in-store');

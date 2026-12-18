@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores, startInStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -106,6 +106,9 @@ test.describe('Dashboard Insights', () => {
 });
 
 test.describe('Setup checklist', () => {
+    // The checklist is of one Store, which the Stores of "Store of Home" below must not change
+    test.beforeEach(({ page }) => showOnlyDefaultStore(page));
+
     const finding = (code: string, severity: 'ERROR' | 'WARNING', message: string) => ({
         code,
         severity,
@@ -179,6 +182,7 @@ test.describe('Setup checklist', () => {
 
         // A new finding opens the list again.
         await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await showOnlyDefaultStore(page);
         await mockStoreReadiness(page, {
             data: {
                 storeReadiness: {
@@ -350,9 +354,9 @@ test.describe('Store of Home', () => {
 
     test('lets an administrator of all Stores pick the Store of Home', async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInStore(page, defaultStoreId);
+            await startInAllStores(page);
             await mockReadinessPerStore(page);
-            await page.goto('/');
+            await page.goto(`/?store=${defaultStoreId}`);
             const checklist = page.getByTestId('setup-checklist');
             await expect(checklist).toContainText(`Finding of Store ${defaultStoreId}`, { timeout: 10_000 });
             const picker = page.getByTestId('store-picker');
@@ -366,7 +370,7 @@ test.describe('Store of Home', () => {
             await expect(picker).toContainText(storeCode);
             await expect(checklist).toContainText(`Finding of Store ${storeId}`, { timeout: 10_000 });
             expect((await pickedStoreRequest).headers()['vendure-store']).toBe(storeId);
-            // The Dashboard stays in its Store
+            // The Dashboard stays on All Stores
             await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
             await saveScreenshot(page, 'oss-2005-6-home-picked-store');
 
