@@ -1,0 +1,22 @@
+---
+title: "PermissionsHeldAt"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="81" packageName="@vendure/dashboard" since="4.0.0" />
+
+The permissions the user holds at a scope: their global permissions, plus, in a Store or for
+a Seller, those of their assignments there.
+
+```ts title="Signature"
+function permissionsHeldAt(scopes: UserScopes | undefined, scope: RoleScope): Set<string>
+```
+Parameters
+
+### scopes
+
+<MemberInfo kind="parameter" type={`UserScopes | undefined`} />
+
+### scope
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/utils/role-scope#rolescope'>RoleScope</a>`} />
+

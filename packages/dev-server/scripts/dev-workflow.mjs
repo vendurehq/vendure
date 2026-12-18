@@ -1,7 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { get as httpGet } from 'node:http';
 import { get as httpsGet } from 'node:https';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,16 +9,17 @@ import { claimDevStatus } from './dev-state.mjs';
 import {
     createWatcherReadiness,
     resolvePackageBin,
+    resolveWatcherReadinessTimeoutMs,
     RestartableProcess,
     RestartReadinessCoordinator,
 } from './dev-workflow-utils.mjs';
 
-const require = createRequire(import.meta.url);
 const devServerDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(devServerDir, '../..');
 const cliPath = path.resolve(devServerDir, '../cli/dist/cli.js');
 const portlessCliPath = resolvePackageBin(import.meta.resolve('portless'), 'portless', 'portless');
-const typescriptCliPath = require.resolve('typescript/bin/tsc');
+// TypeScript 7's package exports don't include bin/tsc, so read the bin from its package.json.
+const typescriptCliPath = resolvePackageBin(import.meta.resolve('typescript'), 'typescript', 'tsc');
 const packageManager = process.env.npm_execpath || 'bun';
 const mode = process.argv[2] ?? 'portless';
 const agentMode = process.argv.includes('--agent');
@@ -272,19 +272,19 @@ function ensurePortlessProxy() {
 }
 
 async function buildPrerequisites(env) {
-    const builds = [
-        ['@vendure/common', path.join(repoRoot, 'packages/common')],
-        ['@vendure/core', path.join(repoRoot, 'packages/core')],
-        ['@vendure/cli', path.join(repoRoot, 'packages/cli')],
-        ['@vendure/asset-server-plugin', path.join(repoRoot, 'packages/asset-server-plugin')],
-        ['@vendure/email-plugin', path.join(repoRoot, 'packages/email-plugin')],
+    // Nx builds each package's dependencies first, such as @vendure/mcp-sdk for the MCP plugin, and
+    // infers the build of the plugin packages, which have no `build` script.
+    const projects = [
+        '@vendure/common',
+        '@vendure/core',
+        '@vendure/cli',
+        '@vendure/asset-server-plugin',
+        '@vendure/email-plugin',
+        '@vendure/mcp-plugin',
     ];
 
     console.log('Building dev-server prerequisites...');
-    for (const [label, cwd] of builds) {
-        console.log(`\nBuilding ${label}...`);
-        await runForeground(packageManager, ['run', '--cwd', cwd, 'build']);
-    }
+    await runForeground(packageManager, ['x', 'nx', 'run-many', '-t', 'build', '-p', ...projects], env);
 
     console.log('\nBuilding the Dashboard Vite plugin...');
     await runForeground(
@@ -346,6 +346,7 @@ function startWatcher({ label, command, args, env, onSuccessfulRebuild }) {
     const readiness = createWatcherReadiness({
         label,
         onSuccessfulRebuild,
+        timeoutMs: resolveWatcherReadinessTimeoutMs(),
     });
     pipePrefixed(child.stdout, label, readiness.handleLine);
     pipePrefixed(child.stderr, label, readiness.handleLine);

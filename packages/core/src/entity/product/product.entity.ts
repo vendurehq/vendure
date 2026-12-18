@@ -1,17 +1,24 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import type { RequestContext } from '../../api/common/request-context';
+import { Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
+import {
+    ChannelCustomFieldsOptions,
+    readChannelCustomFields,
+} from '../channel-assignment/channel-custom-fields';
 import { CustomProductFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { ProductAsset } from './product-asset.entity';
 import { ProductTranslation } from './product-translation.entity';
@@ -23,14 +30,17 @@ import { ProductTranslation } from './product-translation.entity';
  *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
-export class Product
-    extends VendureEntity
-    implements Translatable, HasCustomFields, ChannelAware, SoftDeletable
-{
+export class Product extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable, Owned {
     constructor(input?: DeepPartial<Product>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
@@ -68,10 +78,22 @@ export class Product
     @JoinTable()
     facetValues: FacetValue[];
 
-    @ManyToMany(type => Channel, channel => channel.products)
-    @JoinTable()
-    channels: Channel[];
-
     @Column(type => CustomProductFields)
     customFields: CustomProductFields;
+
+    /**
+     * @description
+     * Returns the values of the Product's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A Product loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * for when to use this method, and its options.
+     *
+     * @since 4.0.0
+     */
+    getChannelCustomFields(
+        ctx: RequestContext,
+        options?: ChannelCustomFieldsOptions<CustomProductFields>,
+    ): Promise<Partial<CustomProductFields> | undefined> {
+        return readChannelCustomFields(ctx, Product, this, options);
+    }
 }

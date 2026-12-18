@@ -4,6 +4,11 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 export const paymentMethodItemFragment = graphql(`
     fragment PaymentMethodItem on PaymentMethod {
         id
+        owner {
+            kind
+            storeId
+            sellerId
+        }
         createdAt
         updatedAt
         name
@@ -32,6 +37,10 @@ export const paymentMethodDetailDocument = graphql(
         query PaymentMethodDetail($id: ID!) {
             paymentMethod(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                }
                 createdAt
                 updatedAt
                 name
@@ -87,24 +96,6 @@ export const deletePaymentMethodsDocument = graphql(`
         deletePaymentMethods(ids: $ids) {
             result
             message
-        }
-    }
-`);
-
-export const assignPaymentMethodsToChannelDocument = graphql(`
-    mutation AssignPaymentMethodsToChannel($input: AssignPaymentMethodsToChannelInput!) {
-        assignPaymentMethodsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
-export const removePaymentMethodsFromChannelDocument = graphql(`
-    mutation RemovePaymentMethodsFromChannel($input: RemovePaymentMethodsFromChannelInput!) {
-        removePaymentMethodsFromChannel(input: $input) {
-            id
-            name
         }
     }
 `);

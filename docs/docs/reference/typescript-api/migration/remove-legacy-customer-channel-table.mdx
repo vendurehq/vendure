@@ -1,0 +1,35 @@
+---
+title: "RemoveLegacyCustomerChannelTable"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="221" packageName="@vendure/core" since="4.0.0" />
+
+Drops the v3 `customer_channels_channel` table, which held the Channel memberships of Customers.
+Call it from a migration once [migrateCustomerStoreLinks](/reference/typescript-api/migration/migrate-customer-store-links#migratecustomerstorelinks) has copied the memberships and
+the last v3 server has stopped, as v3 servers still read the table.
+
+It refuses, with an error, while a membership which [migrateCustomerStoreLinks](/reference/typescript-api/migration/migrate-customer-store-links#migratecustomerstorelinks) copies has no
+link yet: a membership of a Channel other than the default one, whose Store is in the Customer's
+pool. Run it again when the table does not exist, and it does nothing.
+
+*Example*
+
+```ts
+import { removeLegacyCustomerChannelTable } from '@vendure/core';
+
+export class RemoveV3Tables implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        await removeLegacyCustomerChannelTable(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function removeLegacyCustomerChannelTable(queryRunner: QueryRunner): Promise<LegacyCustomerChannelTableRemovalResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

@@ -1,8 +1,8 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpPlugin } from '../src/plugin';
 
 import { callTool, postMcp, rpc } from './utils/mcp-http-client';
@@ -13,10 +13,11 @@ describe('McpPlugin bootstrap', () => {
         plugins: [McpPlugin.init({})],
     });
     const { server } = createTestEnvironment(config);
-    const baseUrl = `http://localhost:${config.apiOptions.port}`;
+    let baseUrl: string;
 
     beforeAll(async () => {
         await server.init(testServerInit);
+        baseUrl = `http://localhost:${config.apiOptions.port}`;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -59,14 +60,14 @@ describe('McpPlugin bootstrap', () => {
             expect(result.items.map(item => item.name).sort()).toEqual(['Test Product', 'Test Shirt']);
         });
 
-        // 400, not the 401 an OAuth-configured server sends. That 401 carries a WWW-Authenticate
-        // header naming the protected-resource metadata URL, and building the URL needs the OAuth
-        // options this server does not have, so the attempt to build it fails first.
-        it('refuses the admin endpoint with 400 rather than 401', async () => {
+        // Without OAuth the only bearer credential the admin endpoint accepts is the local-trust
+        // secret, so a request without one is unauthenticated. The challenge names no
+        // protected-resource metadata, since there is no authorization server to point at.
+        it('refuses the admin endpoint with 401 and a bare Bearer challenge', async () => {
             const response = await postMcp(baseUrl, 'admin', rpc('tools/list'));
 
-            expect(response.status).toBe(400);
-            expect(response.headers.get('www-authenticate')).toBeNull();
+            expect(response.status).toBe(401);
+            expect(response.headers.get('www-authenticate')).toBe('Bearer');
         });
 
         // Client registration needs no credentials, so nothing else would stop it saving a row for

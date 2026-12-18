@@ -22,6 +22,7 @@ export const customFieldConfigFragment = graphql(`
         nullable
         requiresPermission
         secret
+        scope
         ui
     }
 `);
@@ -227,15 +228,21 @@ export const getServerConfigDocument = graphql(
                 availableLanguages
                 serverConfig {
                     moneyStrategyPrecision
+                    customerPoolCount
                     orderProcess {
                         name
                         to
                     }
                     permittedAssetTypes
+                    adminAuthenticationStrategies {
+                        name
+                        canInviteAdministrators
+                    }
                     permissions {
                         name
                         description
                         assignable
+                        scopes
                     }
                     entityCustomFields {
                         entityName
@@ -256,10 +263,21 @@ export type CustomFieldConfig = QueryResult['entityCustomFields'][number]['custo
 export interface ServerConfig {
     availableLanguages: string[];
     moneyStrategyPrecision: QueryResult['moneyStrategyPrecision'];
+    /**
+     * The number of CustomerPools. With more than one, Stores have separate customer bases.
+     */
+    customerPoolCount: number;
     orderProcess: QueryResult['orderProcess'];
     permittedAssetTypes: QueryResult['permittedAssetTypes'];
     permissions: QueryResult['permissions'];
     entityCustomFields: QueryResult['entityCustomFields'];
+    /**
+     * @description
+     * The AuthenticationStrategies configured for the Admin API.
+     *
+     * @since 3.9.0
+     */
+    adminAuthenticationStrategies: QueryResult['adminAuthenticationStrategies'];
 }
 
 // create a provider for the global settings
@@ -269,8 +287,7 @@ export const ServerConfigProvider = ({ children }: { children: React.ReactNode }
     const { data } = useQuery({
         queryKey,
         queryFn: () => api.query(getServerConfigDocument),
-        retry: false,
-        // Like the Channel queries, the server config needs access to a Channel. See #5617
+        // Like the scoped queries, the server config needs a role assignment. See #5617
         enabled: isAuthenticated,
         // The server config rarely changes during a session (it's driven by
         // VendureConfig at boot time). Treat it as session-stable so we don't
@@ -288,10 +305,13 @@ export const ServerConfigProvider = ({ children }: { children: React.ReactNode }
                 ? {
                       availableLanguages: data.globalSettings.availableLanguages ?? [],
                       moneyStrategyPrecision: data.globalSettings.serverConfig.moneyStrategyPrecision ?? 2,
+                      customerPoolCount: data.globalSettings.serverConfig.customerPoolCount ?? 1,
                       orderProcess: data.globalSettings.serverConfig.orderProcess ?? [],
                       permittedAssetTypes: data.globalSettings.serverConfig.permittedAssetTypes ?? [],
                       permissions: data.globalSettings.serverConfig.permissions ?? [],
                       entityCustomFields: data.globalSettings.serverConfig.entityCustomFields ?? [],
+                      adminAuthenticationStrategies:
+                          data.globalSettings.serverConfig.adminAuthenticationStrategies ?? [],
                   }
                 : null,
         [data],

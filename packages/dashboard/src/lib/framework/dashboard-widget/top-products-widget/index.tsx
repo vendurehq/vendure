@@ -1,17 +1,28 @@
-import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
-import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
+import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import {
+    ListRow,
+    ListRowChevron,
+    ListRowContent,
+    ListRowLeading,
+    ListRowLink,
+    ListRowTrailing,
+} from '@vendure-io/ui/components/molecules/list-row';
 import { Package } from 'lucide-react';
 import { useMemo } from 'react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
+import { ListRowsSkeleton } from '../widget-skeletons.js';
+
 import { topProductsOrdersQuery } from './top-products-widget.graphql.js';
 
 const WIDGET_ID = 'top-products-widget';
@@ -34,21 +45,23 @@ interface AggregatedProduct {
 }
 
 export function TopProductsWidget() {
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { formatCurrency, formatNumber } = useLocalFormat();
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { dateRange } = useWidgetFilters();
     const [config, setConfig] = useWidgetConfig<TopProductsWidgetConfig>();
     const metric = config.metric;
 
     // Revenue is only meaningful within a single currency, so orders are aggregated exclusively
-    // over the active channel's default currency; other-currency orders are excluded entirely.
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    // over the active market's currency; other-currency orders are excluded entirely.
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
 
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode, scopeKey],
+        placeholderData,
         queryFn: () =>
-            api.query(topProductsOrdersQuery, {
+            scopedApi.query(topProductsOrdersQuery, {
                 options: {
                     take: ORDER_SAMPLE_SIZE,
                     filter: {
@@ -94,60 +107,58 @@ export function TopProductsWidget() {
             title={t`Top Products`}
             description={t`Best sellers from the most recent ${ORDER_SAMPLE_SIZE} orders in ${currencyCode} for the selected period`}
             actions={
-                <Tabs
+                <SegmentedControl
                     value={metric}
                     onValueChange={value => setConfig({ metric: value as TopProductsMetric })}
+                    aria-label={t`Ranked by`}
                 >
-                    <TabsList>
-                        <TabsTrigger value="quantity">
-                            <Trans>Quantity</Trans>
-                        </TabsTrigger>
-                        <TabsTrigger value="revenue">
-                            <Trans>Revenue</Trans>
-                        </TabsTrigger>
-                    </TabsList>
-                </Tabs>
+                    <SegmentedControlItem value="quantity">
+                        <Trans>Quantity</Trans>
+                    </SegmentedControlItem>
+                    <SegmentedControlItem value="revenue">
+                        <Trans>Revenue</Trans>
+                    </SegmentedControlItem>
+                </SegmentedControl>
             }
         >
             {isPending ? (
-                <div className="flex h-full w-full items-center justify-center">
-                    <LoadingState variant="spinner" label={<Trans>Loading top products…</Trans>} />
-                </div>
+                <ListRowsSkeleton rows={TOP_N} ranked trailingWidth="w-10" />
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
                     <ErrorState
-                        className="border-0"
                         title={<Trans>We couldn't load the top products</Trans>}
                         onRetry={() => refetch()}
                         retryLabel={t`Try again`}
                     />
                 </div>
             ) : topProducts.length ? (
-                <ol className="flex flex-col gap-1 tabular-nums">
+                <div role="list" className="-ms-(--card-ps) -me-(--card-px)">
                     {topProducts.map((product, index) => (
-                        <li key={product.variantId}>
-                            <Link
-                                to="/product-variants/$id"
-                                params={{ id: product.variantId }}
-                                className="flex items-center gap-3 rounded-md px-2 py-1.5 hover:bg-muted"
-                            >
-                                <span className="w-5 text-right text-sm text-muted-foreground">
-                                    {index + 1}
-                                </span>
-                                <span className="flex-1 truncate text-sm font-medium">{product.name}</span>
-                                <span className="text-sm text-muted-foreground">
-                                    {metric === 'revenue'
-                                        ? formatCurrency(product.revenue, currencyCode)
-                                        : formatNumber(product.quantity)}
-                                </span>
-                            </Link>
-                        </li>
+                        <ListRow key={product.variantId} role="listitem">
+                            <ListRowLeading className="w-5 justify-end tabular-nums">
+                                {index + 1}
+                            </ListRowLeading>
+                            <ListRowContent>
+                                <ListRowLink
+                                    render={
+                                        <Link to="/product-variants/$id" params={{ id: product.variantId }} />
+                                    }
+                                >
+                                    {product.name}
+                                </ListRowLink>
+                            </ListRowContent>
+                            <ListRowTrailing>
+                                {metric === 'revenue'
+                                    ? formatCurrency(product.revenue, currencyCode)
+                                    : formatNumber(product.quantity)}
+                            </ListRowTrailing>
+                            <ListRowChevron />
+                        </ListRow>
                     ))}
-                </ol>
+                </div>
             ) : (
                 <div className="flex h-full w-full items-center justify-center">
                     <EmptyState
-                        className="border-0"
                         illustration={null}
                         icon={<Package />}
                         title={<Trans>No sales for this period</Trans>}

@@ -1,14 +1,5 @@
-import { CliCommandDefinition } from '../../shared/cli-command-definition';
-import { runCliCommand } from '../../shared/cli-command-exit';
-
-import { addApiExtension } from './api-extension/add-api-extension';
-import { addCodegen } from './codegen/add-codegen';
-import { addDashboard } from './dashboard/add-dashboard';
-import { addEntity } from './entity/add-entity';
-import { addJobQueue } from './job-queue/add-job-queue';
-import { addPlatform } from './platform/add-platform';
-import { createNewPlugin } from './plugin/create-new-plugin';
-import { addService } from './service/add-service';
+import { CliCommandDefinition } from '../../shared/cli-command-definition.js';
+import { runCliCommand } from '../../shared/cli-command-exit.js';
 
 export const addCommandDef: CliCommandDefinition = {
     name: 'add',
@@ -21,30 +12,16 @@ export const addCommandDef: CliCommandDefinition = {
             required: false,
         },
         {
-            // First, so it is the default entry of the interactive menu.
-            long: '--platform',
-            description: 'Vendure Platform features (B2B, advanced search, ...), free trial',
-            required: false,
-            interactiveId: 'add-platform',
-            interactiveFn: addPlatform,
-        },
-        {
             short: '-p',
             long: '--plugin <name>',
-            description: 'Create a new plugin with the specified name',
+            description: 'Create a new plugin with the specified name. Same as `vendure add plugin`',
             required: false,
-            interactiveId: 'create-new-plugin',
-            interactiveCategory: 'Plugin',
-            interactiveFn: createNewPlugin,
         },
         {
             short: '-e',
             long: '--entity <name>',
-            description: 'Add a new entity to a plugin',
+            description: 'Add a new entity to a plugin. Same as `vendure add entity`',
             required: false,
-            interactiveId: 'add-entity',
-            interactiveCategory: 'Plugin: Entity',
-            interactiveFn: addEntity,
             subOptions: [
                 {
                     long: '--selected-plugin <name>',
@@ -67,20 +44,12 @@ export const addCommandDef: CliCommandDefinition = {
         {
             short: '-s',
             long: '--service <name>',
-            description: 'Add a new service to a plugin',
+            description: 'Add a new service to a plugin. Same as `vendure add service`',
             required: false,
-            interactiveId: 'add-service',
-            interactiveCategory: 'Plugin: Service',
-            interactiveFn: addService,
             subOptions: [
                 {
-                    long: '--type <type>',
-                    description: 'Type of service: basic or entity (default: basic)',
-                    required: false,
-                },
-                {
                     long: '--selected-entity <n>',
-                    description: 'Name of the entity for entity service (automatically sets type to entity)',
+                    description: 'An entity of the plugin. The service then has CRUD methods for it',
                     required: false,
                 },
             ],
@@ -88,11 +57,8 @@ export const addCommandDef: CliCommandDefinition = {
         {
             short: '-j',
             long: '--job-queue [plugin]',
-            description: 'Add job queue support to a plugin',
+            description: 'Add job queue support to a plugin. Same as `vendure add job-queue`',
             required: false,
-            interactiveId: 'add-job-queue',
-            interactiveCategory: 'Plugin: Job Queue',
-            interactiveFn: addJobQueue,
             subOptions: [
                 {
                     long: '--name <name>',
@@ -108,22 +74,10 @@ export const addCommandDef: CliCommandDefinition = {
             ],
         },
         {
-            short: '-c',
-            long: '--codegen [plugin]',
-            description: 'Set up GraphQL code generation',
-            required: false,
-            interactiveId: 'add-codegen',
-            interactiveCategory: 'Project: Codegen',
-            interactiveFn: addCodegen,
-        },
-        {
             short: '-a',
             long: '--api-extension [plugin]',
-            description: 'Add an API extension to a plugin',
+            description: 'Add an API extension to a plugin. Same as `vendure add api-extension`',
             required: false,
-            interactiveId: 'add-api-extension',
-            interactiveCategory: 'Plugin: API',
-            interactiveFn: addApiExtension,
             subOptions: [
                 {
                     long: '--query-name <name>',
@@ -140,17 +94,14 @@ export const addCommandDef: CliCommandDefinition = {
         {
             short: '-d',
             long: '--dashboard [plugin]',
-            description: 'Add Dashboard extensions to a plugin',
+            description: 'Add Dashboard extensions to a plugin. Same as `vendure add dashboard`',
             required: false,
-            interactiveId: 'add-dashboard',
-            interactiveCategory: 'Plugin: Dashboard',
-            interactiveFn: addDashboard,
         },
     ],
     action: async options => {
         return runCliCommand(async () => {
-            const { addCommand } = await import('./add');
-            await addCommand(options);
+            const { addCommand } = await import('./add.js');
+            return addCommand(options);
         });
     },
 };

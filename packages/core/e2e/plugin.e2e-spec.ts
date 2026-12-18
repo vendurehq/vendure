@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ConfigService } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
@@ -5,9 +7,6 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { TestPluginWithAllLifecycleHooks } from './fixtures/test-plugins/with-all-lifecycle-hooks';
 import { TestAPIExtensionPlugin } from './fixtures/test-plugins/with-api-extensions';
@@ -170,34 +169,34 @@ describe('Plugins', () => {
     });
 
     describe('REST plugins', () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/test`;
+        const restControllerUrl = () => `http://localhost:${activeConfig.apiOptions.port}/test`;
 
         it('public route', async () => {
-            const response = await shopClient.fetch(restControllerUrl + '/public');
+            const response = await shopClient.fetch(restControllerUrl() + '/public');
             const body = await response.text();
 
             expect(body).toBe('success');
         });
 
         it('permission-restricted route forbidden', async () => {
-            const response = await shopClient.fetch(restControllerUrl + '/restricted');
+            const response = await shopClient.fetch(restControllerUrl() + '/restricted');
             expect(response.status).toBe(403);
-            const result = await response.json();
+            const result = (await response.json()) as { message: string };
             expect(result.message).toContain('FORBIDDEN');
         });
 
         it('permission-restricted route forbidden allowed', async () => {
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            const response = await shopClient.fetch(restControllerUrl + '/restricted');
+            const response = await shopClient.fetch(restControllerUrl() + '/restricted');
             expect(response.status).toBe(200);
             const result = await response.text();
             expect(result).toBe('success');
         });
 
         it('handling I18nErrors', async () => {
-            const response = await shopClient.fetch(restControllerUrl + '/bad');
+            const response = await shopClient.fetch(restControllerUrl() + '/bad');
             expect(response.status).toBe(500);
-            const result = await response.json();
+            const result = (await response.json()) as { message: string };
             expect(result.message).toContain('uh oh!');
         });
     });

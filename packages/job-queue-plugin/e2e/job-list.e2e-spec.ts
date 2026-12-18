@@ -1,4 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobState } from '@vendure/common/lib/generated-types';
 import {
     DefaultLogger,
@@ -16,8 +19,6 @@ import path from 'path';
 import { firstValueFrom, Subject } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
 import { BullMQJobQueuePlugin } from '../src/bullmq/plugin';
 
@@ -40,7 +41,7 @@ import { BullMQJobQueuePlugin } from '../src/bullmq/plugin';
 
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
-const PREFIX = 'joblist-e2e';
+const PREFIX = withE2eSlot('joblist-e2e');
 
 @Injectable()
 class ListTestService implements OnModuleInit {
@@ -154,7 +155,7 @@ describe('BullMQ job list query', () => {
                     concurrency: 1,
                     // Park failed jobs in the `delayed` state for long enough that
                     // they remain there for the whole test run.
-                    setBackoff: () => ({ type: 'fixed', delay: 5 * 60_000 }),
+                    setJobOptions: () => ({ backoff: { type: 'fixed', delay: 5 * 60_000 } }),
                 }),
                 ListTestPlugin,
             ],
@@ -192,7 +193,7 @@ describe('BullMQ job list query', () => {
         return id.replace(/^T_/, '');
     }
 
-    function requireJobId(job: { id?: string | number }): string {
+    function requireJobId(job: { id?: string | number | null }): string {
         if (job.id == null) {
             throw new Error('Expected job to have an id');
         }
@@ -231,22 +232,14 @@ describe('BullMQ job list query', () => {
 
     async function jobsAreInState(ids: string[], state: JobState): Promise<boolean> {
         const { jobsById } = await adminClient.query(GET_JOBS_BY_ID, { ids });
-        return (
-            jobsById.length === ids.length && jobsById.every((j: { state: string }) => j.state === state)
-        );
+        return jobsById.length === ids.length && jobsById.every((j: { state: string }) => j.state === state);
     }
 
     beforeAll(async () => {
         // Remove leftover keys from previous runs so counts are predictable
         let cursor = '0';
         do {
-            const [nextCursor, keys] = await cleanupRedis.scan(
-                cursor,
-                'MATCH',
-                `${PREFIX}:*`,
-                'COUNT',
-                1000,
-            );
+            const [nextCursor, keys] = await cleanupRedis.scan(cursor, 'MATCH', `${PREFIX}:*`, 'COUNT', 1000);
             cursor = nextCursor;
             if (keys.length) {
                 await cleanupRedis.del(...keys);

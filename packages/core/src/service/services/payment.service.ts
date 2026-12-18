@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { ManualPaymentInput, RefundOrderInput } from '@vendure/common/lib/generated-types';
+import { ManualPaymentInput, OrderLineInput, RefundOrderInput } from '@vendure/common/lib/generated-types';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { DeepPartial, ID, JsonCompatible } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { In } from 'typeorm';
+import { In, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError, UserInputError } from '../../common/error/errors';
@@ -23,12 +23,11 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { CreateRefundResult, PaymentMethodHandler } from '../../config/payment/payment-method-handler';
 import { RefundDestinationStrategy } from '../../config/payment/refund-destination-strategy';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
-import { Order } from '../../entity/order/order.entity';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
-import { Payment } from '../../entity/payment/payment.entity';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
+import { Payment } from '../../entity/payment/payment.entity';
 import { Refund } from '../../entity/refund/refund.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { PaymentStateTransitionEvent } from '../../event-bus/events/payment-state-transition-event';
@@ -37,7 +36,8 @@ import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { PaymentStateMachine } from '../helpers/payment-state-machine/payment-state-machine';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
-import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
+import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
+import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
 import { PaymentMethodService } from './payment-method.service';
@@ -83,11 +83,11 @@ export class PaymentService {
 
     /**
      * @description
-     * Loads a Payment by id with no Channel check. Payment is not ChannelAware, so callers must first
-     * load the parent Order in the current Channel (or use a path which does, such as the private
+     * Loads a Payment by id with no Store check. Payment is not Store-scoped, so callers must first
+     * load the parent Order in the current Store (or use a path which does, such as the private
      * `getPaymentInChannelOrThrow` used by the payment mutations). The only core caller is the
      * `Refund.lines` field resolver, which is reached from an Order already loaded in the current
-     * Channel.
+     * Store.
      */
     async findOneOrThrow(ctx: RequestContext, id: ID, relations: string[] = ['order']): Promise<Payment> {
         return await this.connection.getEntityOrThrow(ctx, Payment, id, {
@@ -141,7 +141,11 @@ export class PaymentService {
         const { paymentMethod, handler, checker } = await this.paymentMethodService.getMethodAndOperations(
             ctx,
             method,
+            order,
         );
+        if (!this.paymentMethodService.isAvailableInMarket(ctx, paymentMethod, order)) {
+            return new IneligiblePaymentMethodError({ eligibilityCheckerMessage: undefined });
+        }
         if (paymentMethod.checker && checker) {
             const eligible = await checker.check(ctx, order, paymentMethod.checker.args, paymentMethod);
             if (eligible === false || typeof eligible === 'string') {
@@ -150,6 +154,7 @@ export class PaymentService {
                 });
             }
         }
+        this.connection.preventTransactionRetry(ctx);
         const result = await handler.createPayment(
             ctx,
             order,
@@ -159,18 +164,19 @@ export class PaymentService {
             paymentMethod,
         );
         const initialState = 'Created';
-        // The DB-write sequence below (payment create, state transition, save, relation
-        // add, onTransitionEnd hooks) is wrapped in withTransaction so it commits or
+        // The DB-write sequence below (payment create, state transition, save,
+        // onTransitionEnd hooks) is wrapped in withTransaction so it commits or
         // rolls back atomically — this is what fixes #4686 for this method. Note that
-        // handler.createPayment above is intentionally outside the transaction (it is
-        // a network call to a third-party gateway) and is NOT covered by this wrap.
-        // If the gateway succeeds and a subsequent DB write fails, the resulting
-        // orphaned charge must be reconciled at a higher level. Likewise, the `order`
-        // entity was loaded by the caller outside this transaction.
+        // handler.createPayment above is outside this wrap (it is a network call to a
+        // third-party gateway), although it does run inside the caller's transaction when
+        // there is one, as in the addPaymentToOrder mutations. If the gateway succeeds and a
+        // subsequent DB write fails, the resulting orphaned charge must be reconciled at a
+        // higher level, and the transaction is not retried, so that the gateway is not
+        // charged twice. Likewise, the `order` entity was loaded by the caller.
         return this.connection.withTransaction(ctx, async txCtx => {
             const payment = await this.connection
                 .getRepository(txCtx, Payment)
-                .save(new Payment({ ...result, method, state: initialState }));
+                .save(new Payment({ ...result, method, state: initialState, order }));
             const { finalize } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
@@ -178,12 +184,6 @@ export class PaymentService {
                 result.state,
             );
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
-            await this.connection
-                .getRepository(txCtx, Order)
-                .createQueryBuilder()
-                .relation('payments')
-                .of(order)
-                .add(payment);
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
             );
@@ -205,7 +205,9 @@ export class PaymentService {
         const { paymentMethod, handler } = await this.paymentMethodService.getMethodAndOperations(
             ctx,
             payment.method,
+            payment.order,
         );
+        this.connection.preventTransactionRetry(ctx);
         const settlePaymentResult = await handler.settlePayment(
             ctx,
             payment.order,
@@ -230,7 +232,9 @@ export class PaymentService {
         const { paymentMethod, handler } = await this.paymentMethodService.getMethodAndOperations(
             ctx,
             payment.method,
+            payment.order,
         );
+        this.connection.preventTransactionRetry(ctx);
         const cancelPaymentResult = await handler.cancelPayment(
             ctx,
             payment.order,
@@ -251,16 +255,16 @@ export class PaymentService {
     }
 
     /**
-     * Loads a Payment by id and checks that its Order is visible in the active Channel. Payment is
-     * not ChannelAware, so without this check a Channel-scoped administrator can settle, cancel or
-     * refund the payments of any other Channel's Orders. The check must happen before the
+     * Loads a Payment by id and checks that its Order is visible in the active Store. Payment is
+     * not Store-scoped, so without this check a Store-scoped administrator can settle, cancel or
+     * refund the payments of any other Store's Orders. The check must happen before the
      * PaymentMethodHandler is invoked, because a gateway side-effect cannot be rolled back.
      */
     private async getPaymentInChannelOrThrow(ctx: RequestContext, paymentId: ID): Promise<Payment> {
         const payment = await this.connection.getEntityOrThrow(ctx, Payment, paymentId, {
             relations: ['order'],
         });
-        await assertOrderIsInChannel(ctx, this.connection, payment.order.id, 'Payment', paymentId);
+        await assertOrderIsVisible(ctx, this.connection, payment.order.id, 'Payment', paymentId);
         return payment;
     }
 
@@ -312,8 +316,8 @@ export class PaymentService {
     async createManualPayment(ctx: RequestContext, order: Order, amount: number, input: ManualPaymentInput) {
         const initialState = 'Created';
         const endState = 'Settled';
-        // Wrapped in withTransaction so the payment create, state transition, save,
-        // relation add and onTransitionEnd hooks all commit or roll back together.
+        // Wrapped in withTransaction so the payment create, state transition, save
+        // and onTransitionEnd hooks all commit or roll back together.
         // #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
             const payment = await this.connection.getRepository(txCtx, Payment).save(
@@ -321,24 +325,13 @@ export class PaymentService {
                     amount,
                     order,
                     transactionId: input.transactionId,
-                    metadata: input.metadata,
+                    metadata: input.metadata ?? {},
                     method: input.method,
                     state: initialState,
                 }),
             );
-            const { finalize } = await this.paymentStateMachine.transition(
-                txCtx,
-                order,
-                payment,
-                endState,
-            );
+            const { finalize } = await this.paymentStateMachine.transition(txCtx, order, payment, endState);
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
-            await this.connection
-                .getRepository(txCtx, Order)
-                .createQueryBuilder()
-                .relation('payments')
-                .of(order)
-                .add(payment);
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
             );
@@ -350,14 +343,18 @@ export class PaymentService {
      * @description
      * Creates one or more Refunds against the Payments of the given Order.
      *
-     * By default the refund is drawn from the specified Payment, and if the amount to be refunded
-     * exceeds that Payment's remaining refundable balance (in the case of multiple payments on a
-     * single Order), the outstanding amount is refunded against the next available Payment.
+     * By default `input.amount` is drawn from the specified Payment, and must not exceed that
+     * Payment's remaining refundable balance.
      *
      * Alternatively, `input.targets` may be used to split the refund explicitly over several
      * Payments and/or {@link RefundDestinationStrategy} destinations. Every target is resolved and
      * validated before any Refund is created, so an invalid target rejects the whole operation
      * without any funds having been moved.
+     *
+     * Without `input.amount` or `input.targets`, `options.total` is refunded instead: it is drawn
+     * from the specified Payment, and whatever exceeds that Payment's remaining refundable balance
+     * (in the case of multiple payments on a single Order) is refunded against the next available
+     * Payment. Order modification uses this to refund the difference in the order total.
      *
      * When creating a Refund in the context of an Order, it is
      * preferable to use the {@link OrderService} `refundOrder()` method, which performs additional
@@ -368,24 +365,23 @@ export class PaymentService {
         input: RefundOrderInput,
         order: Order,
         selectedPayment: Payment,
+        options?: { total?: number },
     ): Promise<
-        Refund | RefundStateTransitionError | RefundAmountError | RefundDestinationError | RefundIncompleteError
+        | Refund
+        | RefundStateTransitionError
+        | RefundAmountError
+        | RefundDestinationError
+        | RefundIncompleteError
     > {
         const orderWithRefunds = await this.connection.getEntityOrThrow(ctx, Order, order.id, {
             relations: REFUND_ORDER_RELATIONS,
         });
         const useTargets = 0 < (input.targets?.length ?? 0);
-        const { total, orderLinesTotal } = useTargets
-            ? { total: summate(input.targets ?? [], 'amount'), orderLinesTotal: 0 }
-            : await this.getRefundAmount(ctx, input);
+        const total = useTargets
+            ? summate(input.targets ?? [], 'amount')
+            : (input.amount ?? options?.total ?? 0);
 
-        const targets = await this.resolveRefundTargets(
-            ctx,
-            input,
-            orderWithRefunds,
-            selectedPayment,
-            total,
-        );
+        const targets = await this.resolveRefundTargets(ctx, input, orderWithRefunds, selectedPayment, total);
         if (targets instanceof RefundAmountError || targets instanceof RefundDestinationError) {
             return targets;
         }
@@ -394,15 +390,7 @@ export class PaymentService {
         for (let i = 0; i < targets.length; i++) {
             let result: { refund: Refund; transitionError?: RefundStateTransitionError };
             try {
-                result = await this.executeRefundTarget(
-                    ctx,
-                    input,
-                    order,
-                    orderWithRefunds,
-                    targets[i],
-                    orderLinesTotal,
-                    i,
-                );
+                result = await this.executeRefundTarget(ctx, input, order, orderWithRefunds, targets[i], i);
             } catch (e: any) {
                 if (!useTargets || createdRefunds.length === 0) {
                     throw e;
@@ -452,7 +440,6 @@ export class PaymentService {
         order: Order,
         orderWithRefunds: Order,
         target: ResolvedRefundTarget,
-        orderLinesTotal: number,
         index: number,
     ): Promise<{ refund: Refund; transitionError?: RefundStateTransitionError }> {
         let refund = new Refund({
@@ -463,11 +450,11 @@ export class PaymentService {
             destination: target.strategy ? target.strategy.code : null,
             state: 'Pending',
             metadata: {},
-            items: orderLinesTotal, // deprecated
-            // These columns are not nullable, so the deprecated inputs default to zero when
-            // omitted. A refund specified via `amount` or `targets` does not use them at all.
-            adjustment: input.adjustment ?? 0, // deprecated
-            shipping: input.shipping ?? 0, // deprecated
+            // The amount of a Refund is always its `total`. These columns only hold a breakdown for
+            // Refunds created before v4.0.
+            items: 0,
+            adjustment: 0,
+            shipping: 0,
         });
         const createRefundResult = target.strategy
             ? await target.strategy.createRefund(
@@ -654,6 +641,7 @@ export class PaymentService {
             const methodAndHandler = await this.paymentMethodService.getMethodAndOperations(
                 ctx,
                 payment.method,
+                order,
             );
             paymentMethod = methodAndHandler.paymentMethod;
             handler = methodAndHandler.handler;
@@ -663,37 +651,31 @@ export class PaymentService {
                     `when creating a refund for the Payment with method "${payment.method}"`,
             );
         }
-        return paymentMethod && handler
-            ? handler.createRefund(
-                  ctx,
-                  input,
-                  amount,
-                  order,
-                  payment,
-                  paymentMethod.handler.args,
-                  paymentMethod,
-              )
-            : false;
+        if (!paymentMethod || !handler) {
+            return false;
+        }
+        this.connection.preventTransactionRetry(ctx);
+        return handler.createRefund(
+            ctx,
+            input,
+            amount,
+            order,
+            payment,
+            paymentMethod.handler.args,
+            paymentMethod,
+        );
     }
 
     private async createRefundLines(ctx: RequestContext, refund: Refund, input: RefundOrderInput) {
-        const refundLines: RefundLine[] = [];
         for (const { orderLineId, quantity } of input.lines || []) {
-            const refundLine = await this.connection.getRepository(ctx, RefundLine).save(
+            await this.connection.getRepository(ctx, RefundLine).save(
                 new RefundLine({
                     refund,
                     orderLineId,
                     quantity,
                 }),
             );
-            refundLines.push(refundLine);
         }
-        await this.connection
-            .getRepository(ctx, Fulfillment)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(refund)
-            .add(refundLines);
     }
 
     private async transitionRefundState(
@@ -736,35 +718,42 @@ export class PaymentService {
         return summate(nonFailedRefunds, 'total');
     }
 
-    private async getRefundAmount(
+    /** @internal */
+    async getRefundLineTotal(
         ctx: RequestContext,
-        input: RefundOrderInput,
-    ): Promise<{ orderLinesTotal: number; total: number }> {
-        if (input.amount) {
-            // This is the new way of getting the refund amount
-            // after v2.2.0. It allows full control over the refund.
-            return { orderLinesTotal: 0, total: input.amount };
+        inputs: OrderLineInput[],
+        includeUnplacedLines = false,
+    ): Promise<number> {
+        const quantities = new Map<string, number>();
+        for (const input of inputs) {
+            const id = String(input.orderLineId);
+            quantities.set(id, (quantities.get(id) ?? 0) + input.quantity);
         }
-
-        // This is the pre-v2.2.0 way of getting the refund amount.
-        // It calculates the refund amount based on the order lines to be refunded
-        // plus shipping and adjustment amounts. It is complex and prevents full
-        // control over refund amounts, especially when multiple payment methods
-        // are involved.
-        // It is deprecated and will be removed in a future version.
-        let refundOrderLinesTotal = 0;
-        const inputLines = input.lines || [];
-        const orderLines = await this.connection
-            .getRepository(ctx, OrderLine)
-            .find({ where: { id: In(inputLines.map(l => l.orderLineId)) } });
-        for (const line of inputLines) {
-            const orderLine = orderLines.find(l => idsAreEqual(l.id, line.orderLineId));
-            if (orderLine && 0 < orderLine.orderPlacedQuantity) {
-                refundOrderLinesTotal += line.quantity * orderLine.proratedUnitPriceWithTax;
+        const lines = await this.connection.getRepository(ctx, OrderLine).find({
+            where: { id: In(inputs.map(input => input.orderLineId)) },
+            relations: { cancellationLines: true },
+        });
+        // Lines are refunded from their stored prices, less what earlier refunds already returned.
+        const refundableIds = lines
+            .filter(line => line.getRefundPriceParts().length > 0)
+            .map(line => line.id);
+        const previousRefunds = refundableIds.length
+            ? await this.connection.getRepository(ctx, RefundLine).find({
+                  where: { orderLineId: In(refundableIds), refund: { state: Not('Failed') } },
+              })
+            : [];
+        let total = 0;
+        for (const line of lines) {
+            if (includeUnplacedLines || line.orderPlacedQuantity > 0) {
+                const refunded = previousRefunds.filter(refund => idsAreEqual(refund.orderLineId, line.id));
+                total += getLineRefundAmount(
+                    line,
+                    quantities.get(String(line.id)) ?? 0,
+                    summate(refunded, 'quantity'),
+                );
             }
         }
-        const total = refundOrderLinesTotal + (input.shipping ?? 0) + (input.adjustment ?? 0);
-        return { orderLinesTotal: refundOrderLinesTotal, total };
+        return total;
     }
 
     /**

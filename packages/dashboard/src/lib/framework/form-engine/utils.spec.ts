@@ -1,11 +1,10 @@
+import { REDACTED_SECRET_PLACEHOLDER, SECRET_PLACEHOLDER_PREFIX } from '@vendure/common/lib/shared-constants';
 import { graphql, VariablesOf } from 'gql.tada';
 import { describe, expect, it } from 'vitest';
 
 import { FieldInfo, getOperationVariablesFields } from '../document-introspection/get-document-structure.js';
 
-import { REDACTED_SECRET_PLACEHOLDER, SECRET_PLACEHOLDER_PREFIX } from '@vendure/common/lib/shared-constants';
 import { ConfigurableFieldDef } from './form-engine-types.js';
-
 import {
     convertEmptyStringsToNull,
     deepEqual,
@@ -15,6 +14,7 @@ import {
     mergeStartingValues,
     pruneToChangedFields,
     removeEmptyIdFields,
+    removeStoreScopedCustomFields,
     resolveInputComponentId,
     stripNullNullableFields,
     stripUntouchedTranslations,
@@ -250,6 +250,61 @@ describe('stripUntouchedTranslations', () => {
 
     it('returns null input unchanged', () => {
         expect(stripUntouchedTranslations(null as any, fields(), {})).toBeNull();
+    });
+
+    // Dropping a clean row moves the rows after it to a lower index. A nested translations array in
+    // a kept row must still be read with that row's own dirty state.
+    it('reads nested dirty state by the original row index after dropping a clean row', () => {
+        const scalar = (name: string): FieldInfo => ({
+            name,
+            type: 'String',
+            nullable: true,
+            list: false,
+            isPaginatedList: false,
+            isScalar: true,
+        });
+        const nestedFields: FieldInfo[] = [
+            {
+                name: 'translations',
+                type: 'OuterTranslationInput',
+                nullable: true,
+                list: true,
+                isPaginatedList: false,
+                isScalar: false,
+                typeInfo: [
+                    scalar('languageCode'),
+                    scalar('name'),
+                    {
+                        name: 'labels',
+                        type: 'LabelTranslationInput',
+                        nullable: true,
+                        list: true,
+                        isPaginatedList: false,
+                        isScalar: false,
+                        typeInfo: [scalar('languageCode'), scalar('value')],
+                    },
+                ],
+            },
+        ];
+        const values = {
+            translations: [
+                { languageCode: 'en', name: 'Chair', labels: [{ languageCode: 'en', value: 'a' }] },
+                {
+                    languageCode: 'de',
+                    name: 'Stuhl',
+                    labels: [
+                        { languageCode: 'en', value: 'b' },
+                        { languageCode: 'de', value: 'c' },
+                    ],
+                },
+            ],
+        };
+        // Only the `de` row is dirty, and within it only its second nested row.
+        const dirty = { translations: [{}, { name: true, labels: [{}, { value: true }] }] };
+        const result = stripUntouchedTranslations(values, nestedFields, dirty);
+        expect(result.translations).toEqual([
+            { languageCode: 'de', name: 'Stuhl', labels: [{ languageCode: 'de', value: 'c' }] },
+        ]);
     });
 });
 
@@ -1240,5 +1295,50 @@ describe('pruneToChangedFields', () => {
     it('returns the full payload when there is no change set', () => {
         const values = { id: '1', name: 'new' };
         expect(pruneToChangedFields(values, undefined)).toEqual(values);
+    });
+});
+
+describe('removeStoreScopedCustomFields', () => {
+    const config = [
+        { name: 'infoUrl', type: 'string', scope: 'global' },
+        { name: 'storeNote', type: 'string', scope: 'store' },
+        { name: 'storeAsset', type: 'relation', scope: 'store' },
+        { name: 'storeAssets', type: 'relation', scope: 'store' },
+    ];
+
+    it('removes the Store-scoped fields, also under the input names of a relation', () => {
+        const values = {
+            name: 'Laptop',
+            customFields: {
+                infoUrl: 'https://example.com',
+                storeNote: null,
+                storeAssetId: '1',
+                storeAssetsIds: ['1', '2'],
+            },
+        };
+
+        expect(removeStoreScopedCustomFields(values, config)).toEqual({
+            name: 'Laptop',
+            customFields: { infoUrl: 'https://example.com' },
+        });
+        expect(values.customFields).toHaveProperty('storeNote');
+    });
+
+    it('keeps a field named like the input of a relation when the Store-scoped field is none', () => {
+        const brandConfig = [
+            { name: 'brand', type: 'string', scope: 'store' },
+            { name: 'brandId', type: 'string', scope: 'global' },
+            { name: 'brandIds', type: 'string', scope: 'global' },
+        ];
+        const values = { customFields: { brand: 'Acme', brandId: 'acme-1', brandIds: 'acme-1,acme-2' } };
+
+        expect(removeStoreScopedCustomFields(values, brandConfig)).toEqual({
+            customFields: { brandId: 'acme-1', brandIds: 'acme-1,acme-2' },
+        });
+    });
+
+    it('returns values without custom fields as they are', () => {
+        expect(removeStoreScopedCustomFields({ name: 'Laptop' }, config)).toEqual({ name: 'Laptop' });
+        expect(removeStoreScopedCustomFields({ customFields: null }, config)).toEqual({ customFields: null });
     });
 });

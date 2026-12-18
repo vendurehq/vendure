@@ -33,6 +33,17 @@ Vendure comes with some built-in actions, and you can also create your own.
 
 For details on creating custom conditions and actions, see the [Developer Guide](/developer-guide/strategies-configurable-operations/).
 
+### Kits
+
+A kit is in an Order as one OrderLine for each of its components (see [Bundles and kits](/guides/core-concepts/stock-control/#bundles-and-kits)). A Promotion can match a kit or one of its components:
+
+- **A component.** The component lines are ordinary OrderLines, so a Promotion which matches the variant of a component also matches the component line in a kit. A Promotion which discounts batteries also discounts the batteries in a camera kit.
+- **The kit.** These built-in conditions and actions also match a component line through the ProductVariant of its kit:
+    - `containsProducts` and `hasFacetValues` count the kits, not the units of the components. An Order with 2 camera kits has 2 units of the kit. When some units of a component are cancelled, the kits which are no longer whole are not counted.
+    - `productsPercentageDiscount` and `discountOnItemWithFacets` discount every line of the kit, so the whole kit price gets the discount. A line which matches by its own variant and by its kit gets the discount one time.
+
+To match a kit by facet, give the kit's ProductVariant the facet values. The kit does not take the facet values of its components.
+
 ## Code Examples
 
 ### Custom conditions
@@ -136,7 +147,7 @@ export const orderPercentageDiscount = new PromotionOrderAction({
      * pennies/cents etc. Rounding to an integer is handled automatically.
      */
     execute(ctx, order, args) {
-        const orderTotal = ctx.channel.pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+        const orderTotal = ctx.requireMarket().pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
         return -orderTotal * (args.discount / 100);
     },
 });
@@ -287,7 +298,7 @@ export const buy1Get1FreeAction = new PromotionItemAction({
     execute(ctx, orderLine, args, state) {
         const freeItemIds = state.buy_x_get_y_free.freeItemIds; // [!code highlight]
         if (idsContainsItem(freeItemIds, orderLine)) {
-            const unitPrice = ctx.channel.pricesIncludeTax ? orderLine.unitPriceWithTax : orderLine.unitPrice;
+            const unitPrice = ctx.requireMarket().pricesIncludeTax ? orderLine.unitPriceWithTax : orderLine.unitPrice;
             return -unitPrice;
         }
         return 0;

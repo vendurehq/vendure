@@ -1,6 +1,6 @@
 {
     "name": "@vendure/testing",
-    "version": "3.8.1",
+    "version": "3.8.3",
     "description": "End-to-end testing tools for Vendure projects",
     "keywords": [
         "vendure",
@@ -30,8 +30,7 @@
     "scripts": {
         "build": "tsc -p ./tsconfig.build.json",
         "watch": "tsc -p ./tsconfig.build.json -w",
-        "lint": "eslint --fix .",
-        "ci": "npm run build",
+        "lint": "oxlint --fix .",
         "test": "vitest --config vitest.config.mts --run"
     },
     "bugs": {
@@ -39,7 +38,7 @@
     },
     "dependencies": {
         "@graphql-typed-document-node/core": "^3.2.0",
-        "@vendure/common": "3.8.1",
+        "@vendure/common": "3.8.3",
         "faker": "^4.1.0",
         "graphql": "^16.14.2",
         "graphql-tag": "^2.12.6",
@@ -51,10 +50,18 @@
         "@types/mime-types": "^3.0.1",
         "@types/mysql": "^2.15.26",
         "@types/pg": "^8.11.2",
-        "@vendure/core": "3.8.1",
+        "@vendure/core": "3.8.3",
         "mysql2": "^3.15.0",
         "pg": "^8.11.3",
         "rimraf": "^5.0.5",
-        "typescript": "5.8.2"
+        "typescript": "~7.1.1-rc"
+    },
+    "nx": {
+        "tags": [
+            "scope:util"
+        ],
+        "targets": {
+            "ci": {}
+        }
     }
 }

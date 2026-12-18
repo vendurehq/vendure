@@ -1,5 +1,4 @@
 import { requireGeneratedCode, SlugInput } from '@/vdb/components/data-input/index.js';
-import { AssignedChannels } from '@/vdb/components/shared/assigned-channels.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
@@ -18,12 +17,14 @@ import {
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
+import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { getDetailQueryOptions, useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, ParsedLocation, useLocation, useNavigate } from '@tanstack/react-router';
+import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { ProductOptionsTable } from '../_products/components/product-options-table.js';
 import { SharedOptionGroupWarning } from '../_products/components/shared-option-group-warning.js';
 import {
@@ -32,16 +33,29 @@ import {
     productOptionGroupDetailDocument,
     updateProductOptionGroupDocument,
 } from '../_products/product-option-groups.graphql.js';
+
 import { OptionGroupProductsBlock } from './components/option-group-products-block.js';
-import {
-    assignOptionGroupsToChannelDocument,
-    removeOptionGroupsFromChannelDocument,
-} from './option-groups.graphql.js';
 
 const pageId = 'option-group-detail';
 
 export const Route = createFileRoute('/_authenticated/_option-groups/option-groups_/$id')({
     component: OptionGroupDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', translated: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'ProductOptionGroup',
+                },
+                { column: 'main', blockId: 'product-options', content: 'table' },
+                { column: 'side', blockId: 'products', content: 'list', rows: 3, title: true },
+            ],
+        },
+    },
     loader: async ({
         context,
         params,
@@ -102,13 +116,13 @@ function OptionGroupDetailPage() {
     const search = location.search as Record<string, string>;
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { channels } = useChannel();
 
     const { form, submitHandler, entity, isPending, resetForm } = useDetailPage({
         pageId,
         queryDocument: productOptionGroupDetailDocument,
         createDocument: createProductOptionGroupDocument,
         updateDocument: updateProductOptionGroupDocument,
+        transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         extendSchema: creatingNewEntity ? requireGeneratedCode : undefined,
         setValuesForUpdate: entity => {
             return {
@@ -211,27 +225,6 @@ function OptionGroupDetailPage() {
                 {entity && (
                     <PageBlock column="side" blockId="products" title={<Trans>Products</Trans>}>
                         <OptionGroupProductsBlock optionGroupId={entity.id} />
-                    </PageBlock>
-                )}
-                {channels.length > 1 && entity && (
-                    <PageBlock column="side" blockId="channels" title={<Trans>Channels</Trans>}>
-                        <AssignedChannels
-                            channels={entity.channels}
-                            entityId={entity.id}
-                            entityType="option group"
-                            canUpdate={!creatingNewEntity}
-                            assignMutationFn={api.mutate(assignOptionGroupsToChannelDocument)}
-                            removeMutationFn={api.mutate(removeOptionGroupsFromChannelDocument)}
-                            buildRemoveInput={(eid, channelId) => ({
-                                productOptionGroupIds: [eid],
-                                channelId,
-                            })}
-                            buildAssignInput={(eid, channelId) => ({
-                                productOptionGroupIds: [eid],
-                                channelId,
-                            })}
-                            queryKeyScope={['DetailPage', 'productOptionGroup']}
-                        />
                     </PageBlock>
                 )}
             </PageLayout>

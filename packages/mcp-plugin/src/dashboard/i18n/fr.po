@@ -124,6 +124,7 @@ msgstr "Cette destination se trouve sur la machine locale. Toute application s'e
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Cela révoque immédiatement l'accès du client. Le client devra à nouveau autoriser l'accès pour se reconnecter."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Heure"
 
@@ -244,6 +245,9 @@ msgstr ""
 msgid "Anonymous"
 msgstr ""
 
+msgid "Local agent"
+msgstr ""
+
 msgid "Failed calls"
 msgstr ""
 
@@ -289,7 +293,10 @@ msgstr ""
 msgid "Grants"
 msgstr ""
 
-msgid "The client will act on this channel:"
+msgid "The client will act on this store:"
+msgstr ""
+
+msgid "The client will act across all stores (global scope)."
 msgstr ""
 
 msgid "This destination is not on the application's own host ({clientHost}). Only approve if you expect the code to be sent there."

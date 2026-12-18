@@ -1,4 +1,6 @@
 import { OnModuleInit } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DeletionResult, ErrorCode } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import {
@@ -14,11 +16,8 @@ import { fail } from 'assert';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { administratorFragment, currentUserFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     createAdministratorDocument,
@@ -51,7 +50,10 @@ const activeAdministratorRoleChannelsDocument = graphql(`
             user {
                 id
                 roleAssignments {
-                    channelId
+                    scope {
+                        kind
+                        storeId
+                    }
                     role {
                         id
                         code
@@ -221,6 +223,42 @@ describe('Administrator resolver', () => {
         }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
     );
 
+    describe('while another SuperAdmin has a pending invite', () => {
+        let invitedSuperAdminId: string;
+
+        beforeAll(async () => {
+            const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'invited-superadmin@test.com',
+                    firstName: 'Invited',
+                    lastName: 'SuperAdmin',
+                    roleIds: ['1'],
+                },
+            });
+            invitedSuperAdminId = createAdministrator.id;
+        });
+
+        afterAll(async () => {
+            await adminClient.query(deleteAdministratorDocument, { id: invitedSuperAdminId });
+        });
+
+        it(
+            'cannot delete the sole SuperAdmin who can sign in',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(deleteAdministratorDocument, { id: 'T_1' });
+            }, 'The sole SuperAdmin cannot be deleted'),
+        );
+
+        it(
+            'cannot remove the SuperAdmin role from the sole SuperAdmin who can sign in',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(updateAdministratorDocument, {
+                    input: { id: 'T_1', roleIds: [] },
+                });
+            }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
+        );
+    });
+
     it('cannot query a deleted Administrator', async () => {
         const { administrator } = await adminClient.query(getAdministratorDocument, {
             id: createdAdmin.id,
@@ -237,7 +275,7 @@ describe('Administrator resolver', () => {
                 username: 'newest-email',
                 password: 'new password',
             });
-            expect(login.errorCode).toBe('INVALID_CREDENTIALS_ERROR');
+            expect((login as { errorCode: ErrorCode }).errorCode).toBe('INVALID_CREDENTIALS_ERROR');
         } finally {
             await adminClient.asSuperAdmin();
         }
@@ -367,8 +405,9 @@ describe('Administrator resolver', () => {
         const successGuard: ErrorResultGuard<{ success: boolean }> = createErrorResultGuard(
             input => input.success != null,
         );
-        const currentUserGuard: ErrorResultGuard<FragmentOf<typeof currentUserFragment>> =
-            createErrorResultGuard(input => !!input.identifier);
+        const currentUserGuard: ErrorResultGuard<
+            Exclude<ResultOf<typeof resetAdminPasswordDocument>['resetPassword'], { errorCode: unknown }>
+        > = createErrorResultGuard(input => !!input.identifier);
         const shopCurrentUserGuard: ErrorResultGuard<FragmentOf<typeof shopCurrentUserFragment>> =
             createErrorResultGuard(input => !!input.identifier);
 

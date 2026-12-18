@@ -18,6 +18,7 @@ class RequestContextCacheService {
     get(ctx: RequestContext, key: any) => T | undefined;
     get(ctx: RequestContext, key: any, getDefault?: () => T) => T;
     get(ctx: RequestContext, key: any, getDefault?: () => T) => T | Promise<T> | undefined;
+    delete(ctx: RequestContext, key: any) => void;
 }
 ```
 
@@ -44,6 +45,12 @@ function will be called to get the value, which will then be cached and returned
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, key: any, getDefault?: () => T) => T | Promise<T> | undefined`}   />
 
 
+### delete
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, key: any) => void`}  since="4.0.0"  />
+
+Remove a value from the RequestContext cache, so that the next `get()` with a `getDefault`
+function computes it again.
 
 
 </div>

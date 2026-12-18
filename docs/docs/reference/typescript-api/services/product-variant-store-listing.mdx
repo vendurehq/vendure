@@ -1,0 +1,61 @@
+---
+title: "ProductVariantStoreListing"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/store-listing.service.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
+
+The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there: see the
+Admin API `productVariantStoreListings` query.
+
+```ts title="Signature"
+interface ProductVariantStoreListing {
+    productVariantId: ID;
+    store: Store;
+    storeId: ID;
+    storeCode: string;
+    status: StoreListingStatus;
+    implicit: boolean;
+    sellerListings: Listing[];
+}
+```
+
+<div className="members-wrapper">
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### storeCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### status
+
+<MemberInfo kind="property" type={`StoreListingStatus`}   />
+
+
+### implicit
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### sellerListings
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>[]`}   />
+
+
+
+
+</div>

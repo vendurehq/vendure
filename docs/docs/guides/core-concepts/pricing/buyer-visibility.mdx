@@ -1,0 +1,181 @@
+---
+title: "Buyer Visibility"
+metaTitle: "Buyer Visibility: Show Each Buyer Their Own Part of the Catalog"
+metaDescription: "How Vendure limits the catalog to the ProductVariants a buyer may see: the BuyerVisibilityStrategy, where visibility applies, the reasons, caching, the visibility hash for response caches, and checks in plugins."
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+Some stores show each buyer only part of the catalog. A B2B store may give each company its own assortment, and show guests a smaller public range. In Vendure, a [`BuyerVisibilityStrategy`](/reference/typescript-api/products-stock/buyer-visibility-strategy/) decides which ProductVariants of a Store a buyer may see. A buyer catalogs plugin, for example, implements one that reads the catalogs assigned to the buyer's customer groups.
+
+Without a strategy, every buyer sees every variant. Vendure configures none by default.
+
+## The strategy
+
+A strategy returns one of two results for a buyer:
+
+- `{ unrestricted: true }`: the buyer may see everything this strategy controls.
+- `{ unrestricted: false, keys }`: the buyer may see only the variants listed under one of the `keys`. Each key has a `version`, which changes whenever the variants behind the key change. An empty list of keys hides every variant.
+
+The strategy also declares its membership table with `getMembership()`: the entity of a table with one row for each key and variant. Vendure builds every visibility check and SQL condition from that table, so a strategy never writes SQL. Vendure checks at startup that the entity is registered and has both columns.
+
+```ts title="src/plugins/buyer-catalogs/buyer-catalog-visibility-strategy.ts"
+import {
+    Buyer,
+    BuyerVisibilityResult,
+    BuyerVisibilityStrategy,
+    ID,
+    Injector,
+    RequestContext,
+    TransactionalConnection,
+} from '@vendure/core';
+
+import { BuyerCatalog } from './entities/buyer-catalog.entity';
+import { BuyerCatalogVariant } from './entities/buyer-catalog-variant.entity';
+
+export class BuyerCatalogVisibilityStrategy implements BuyerVisibilityStrategy {
+    readonly code = 'buyer-catalogs';
+    private connection: TransactionalConnection;
+
+    init(injector: Injector) {
+        this.connection = injector.get(TransactionalConnection);
+    }
+
+    async getVisibility(ctx: RequestContext, input: { buyer: Buyer }): Promise<BuyerVisibilityResult> {
+        const catalogs = await this.findCatalogsOf(ctx, await input.buyer.getCustomerId());
+        if (!catalogs.length) {
+            // This buyer has no catalog: they see the whole Store
+            return { unrestricted: true };
+        }
+        return {
+            unrestricted: false,
+            keys: catalogs.map(c => ({ key: String(c.id), version: String(c.version) })),
+        };
+    }
+
+    getMembership() {
+        return { entity: BuyerCatalogVariant, keyColumn: 'catalogId', variantIdColumn: 'productVariantId' };
+    }
+
+    private async findCatalogsOf(ctx: RequestContext, customerId: ID | undefined): Promise<BuyerCatalog[]> {
+        // Read the catalogs of the Store for the buyer's customer groups
+        return [];
+    }
+}
+```
+
+Configure it in `catalogOptions`:
+
+```ts title="src/vendure-config.ts"
+import { VendureConfig } from '@vendure/core';
+import { BuyerCatalogVisibilityStrategy } from './plugins/buyer-catalogs/buyer-catalog-visibility-strategy';
+
+export const config: VendureConfig = {
+    // ...
+    catalogOptions: {
+        buyerVisibilityStrategies: [new BuyerCatalogVisibilityStrategy()],
+    },
+};
+```
+
+The strategy receives an explicit `Buyer`, not the session, because draft orders, quotes and jobs act for a buyer who is not the active user.
+
+### Several strategies
+
+With several strategies, a variant is visible only when every strategy lets the buyer see it: their results intersect. A strategy that gives `unrestricted` adds no limit. For example, one strategy can limit a company to its catalogs while a second limits every buyer to the variants sold in their region.
+
+A Product is visible when at least one of its variants is.
+
+## Where visibility applies
+
+Buyer visibility is a gate on what a buyer can browse and buy. Vendure checks it after the gates that are the same for every buyer (the Listing, the Market and the SalesChannel) and before the price checks.
+
+In the Shop API, it applies to the active buyer:
+
+- `products`, `product`, `Product.variants` and `Product.variantList`. The total counts agree with the items, and a hidden variant's SKU does not match a SKU filter.
+- `Collection.productVariants` and `Collection.productVariantCount`. A Collection stays, even when the buyer sees none of its variants.
+- `ProductVariant.offers` and `defaultOffer`: a hidden variant has no offers.
+- `buyerPrice` and `buyerPrices`: a hidden variant has no buyer price.
+- Relation custom fields that point to a Product or ProductVariant.
+- `addItemToOrder`, and the move of an Order to `ArrangingPayment`.
+
+It never applies to:
+
+- The lines of an Order, a placed Order or the order history. An Order keeps showing its variants, and relation custom fields on an Order and its parts are not filtered.
+- Admin API lists and reads, unless a buyer is given (see below).
+
+### An Order that is being built
+
+When a buyer may no longer see a variant that is already in their active Order, the line keeps its place. `OrderService.checkOrderLines()` reports it as not purchasable, and the Order cannot move to `ArrangingPayment` until the line is removed. The Shop API returns an `OrderLinesNotPurchasableError` for that move.
+
+## The reasons
+
+A variant that the buyer may not see is not purchasable:
+
+- In the Admin API, `ProductVariant.purchasable` gives the reason `NOT_VISIBLE_TO_BUYER` when a buyer is given, for example for a draft Order of a customer. When the strategy implements `explain()`, its text appears in `PurchasableStatus.detail`, for example to say which catalogs were checked.
+- In the Shop API, the catalog reads leave a hidden variant out. Where it still appears, on a line of the active Order, its reason is `UNAVAILABLE`, as for a variant that is not listed or has no price, so a shopper does not learn why.
+
+Without a buyer, the Admin API does not check buyer visibility.
+
+## Caching and staleness
+
+Vendure caches a buyer's keys through the [`CacheService`](/guides/developer-guide/cache/), for each Store, Seller, Customer and Company. A buyer without a Customer, such as a guest, is cached for each Shop API session. The keys are kept for up to [`authOptions.sessionCacheTTL`](/reference/typescript-api/auth/auth-options/#sessioncachettl). So the result of a strategy may depend only on those: not on the Market, the SalesChannel or the language of the request.
+
+The cached keys are cleared:
+
+- at once, in the same process, when a customer's groups change, when a customer is updated or deleted, or when a customer is added to or removed from a Store;
+- when a plugin calls `BuyerVisibilityService.invalidate()`, for example when a catalog's buyers change. In a transaction, the keys are cleared again after the commit. Vendure then publishes a `BuyerVisibilityChangeEvent`.
+
+A change to the variants behind a key, made through the membership table, reaches browsing and the checks at once: the membership table is read on every check. The key's version must change with it, and the plugin must call `invalidate()` for the key's buyers, so that their [visibility hash](#response-caches-and-the-visibility-hash) changes too. Without the call, the hash keeps the old version until the cached keys expire.
+
+A change that the process does not see, made by another server instance for example, takes effect when the cache expires. `addItemToOrder` and the move to `ArrangingPayment` always read the buyer's keys fresh, so a buyer can never check out a variant they may no longer see.
+
+## Response caches and the visibility hash
+
+A response cache in front of the Shop API (a CDN, or a cache in the storefront) must not give one buyer's catalog to another. The `activeBuyerVisibility` query gives a hash of what the active buyer may see:
+
+```graphql
+query {
+    activeBuyerVisibility {
+        hash
+        restricted
+    }
+}
+```
+
+A cache that already keys on the Store, Market and SalesChannel adds the `hash` to its key. Every buyer who sees the same catalog gets the same hash, so the cache is shared between them. Every unrestricted buyer, for example a guest when there is no public catalog, gets one shared hash, which is also the hash of every request when no strategy is configured. `restricted` says whether the buyer sees only part of the catalog.
+
+The hash is a SHA-256 digest of each strategy's code with its keys and their versions. It does not reveal the keys. It does not change from request to request.
+
+It reads the same cached keys as browsing, so it is cheap to read at the start of each storefront request. So it changes when the buyer's keys or their versions change and the cached keys are cleared: at once when the plugin calls `invalidate()`, or when they expire. Then the cached responses of the buyers of a changed catalog are no longer used. In a plugin, `BuyerVisibilityService.getActiveBuyerVisibilityHash(ctx)` gives the same hash.
+
+<Callout type="warning">
+The response of `activeBuyerVisibility` itself belongs to the session. Never serve it from a shared response cache: read it for each session, and key the shared cache on its hash.
+</Callout>
+
+## Checks in plugins
+
+A plugin that shows or sells variants for a buyer, such as a quote, a shopping list or a quick order, checks them through the [`BuyerVisibilityService`](/reference/typescript-api/services/buyer-visibility-service/), so that it agrees with the catalog:
+
+```ts
+const visibleIds = await this.buyerVisibilityService.isVisible(ctx, variantIds, {
+    buyer: this.buyerIdentityService.forCustomer(ctx, customerId),
+});
+```
+
+The service also has:
+
+- `isVisibleToBuyer(ctx, variantId, { buyer })` for one variant;
+- `applyVariantCondition()` and `applyProductCondition()`, which add the visibility condition to a query of ProductVariants or Products, for example in a custom search strategy;
+- `getActiveBuyerVisibility(ctx)`, the visibility of the active buyer in the Shop API, and unrestricted elsewhere;
+- `invalidate()`, to clear cached keys when the plugin's data changes.
+
+Pass `fresh: true` to read the buyer's keys without the cache, for example before a step that commits the buyer to a purchase.
+
+## Why not the EntityAccessControlStrategy
+
+The [`EntityAccessControlStrategy`](/reference/typescript-api/auth/entity-access-control-strategy/) filters every load of an entity, so placed Orders and the order history would lose their variants. It has a single slot in the config, works on SQL queries only (so it does not reach an external search engine, and misses raw queries such as a search total count), and gives no reason for a hidden entity. Buyer visibility is instead a gate that applies only to browsing and buying, and gives the same keys to SQL queries and external search engines.
+
+<Callout type="info">
+Buyer visibility decides what a buyer may see. It does not set prices. To give a buyer their own prices, use the [buyer price](/core-concepts/pricing/#the-buyer-price).
+</Callout>

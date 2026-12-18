@@ -15,8 +15,8 @@ vi.mock('@/vdb/hooks/use-server-config.js', () => ({
     useServerConfig: () => ({ moneyStrategyPrecision: MONEY_STRATEGY_PRECISION }),
 }));
 
-vi.mock('@/vdb/hooks/use-channel.js', () => ({
-    useChannel: () => ({ activeChannel: { defaultCurrencyCode: 'USD' } }),
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ market: { currencyCode: 'USD' }, store: undefined }),
 }));
 
 vi.mock('@/vdb/hooks/use-display-locale.js', () => ({
@@ -25,14 +25,14 @@ vi.mock('@/vdb/hooks/use-display-locale.js', () => ({
 
 const containers: HTMLElement[] = [];
 
-async function renderMoneyInput(value: number) {
+async function renderMoneyInput(value: number | undefined, props: { allowEmpty?: boolean } = {}) {
     const onChange = vi.fn();
     const container = document.createElement('div');
     document.body.appendChild(container);
     containers.push(container);
     const root = createRoot(container);
     await act(async () => {
-        root.render(createElement(MoneyInput, { value, onChange } as any));
+        root.render(createElement(MoneyInput, { value, onChange, ...props } as any));
     });
     const input = container.querySelector('input') as HTMLInputElement;
     return {
@@ -42,6 +42,11 @@ async function renderMoneyInput(value: number) {
         // for at the root container.
         focus: () => act(async () => input.focus()),
         blur: () => act(async () => input.blur()),
+        type: (text: string) =>
+            act(async () => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }),
         press: (key: string) =>
             act(async () => {
                 input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
@@ -82,6 +87,37 @@ describe('MoneyInput at moneyStrategyPrecision 3', () => {
         await press('ArrowUp');
         expect(onChange).toHaveBeenLastCalledWith(276);
         expect(input.value).toBe('0.276');
+        unmount();
+    });
+});
+
+describe('MoneyInput with allowEmpty', () => {
+    it('shows no amount as an empty input', async () => {
+        const { input, unmount } = await renderMoneyInput(undefined, { allowEmpty: true });
+        expect(input.value).toBe('');
+        unmount();
+    });
+
+    it('reports a cleared amount as undefined and keeps the input empty on blur', async () => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(275, {
+            allowEmpty: true,
+        });
+        await focus();
+        await type('');
+        await blur();
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+        expect(onChange).not.toHaveBeenCalledWith(0);
+        expect(input.value).toBe('');
+        unmount();
+    });
+
+    it('still treats a cleared amount as zero without the option', async () => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(275);
+        await focus();
+        await type('');
+        await blur();
+        expect(onChange).toHaveBeenLastCalledWith(0);
+        expect(input.value).toBe('0.000');
         unmount();
     });
 });

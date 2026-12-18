@@ -1,7 +1,11 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import { VENDURE_PORT } from '../../constants.js';
+import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 createCrudTestSuite({
@@ -242,7 +246,7 @@ test.describe('Address form country dropdown', () => {
 
     async function openAddressCountrySelect(page: Page) {
         await page.goto(`/customers/${customerId}`);
-        await page.getByRole('button', { name: 'Edit Address' }).click();
+        await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
         return page.getByRole('dialog', { name: 'Edit Address' }).getByRole('combobox', { name: 'Country' });
     }
 
@@ -306,4 +310,93 @@ test.describe('Address form country dropdown', () => {
         const optionNames = await page.getByRole('option').allInnerTexts();
         expect(optionNames).toEqual([...optionNames].sort((a, b) => a.localeCompare(b)));
     });
+});
+
+// #6018 — opening or restoring a list page must not push a history entry. The extra entry made
+// "back" land on the same list, which pushed again and deleted the "forward" entry.
+test('should not add history entries when the customer list mounts', async ({ page }) => {
+    const listPage = new BaseListPage(page, {
+        path: '/customers',
+        title: 'Customers',
+        newButtonLabel: 'New Customer',
+    });
+    await page.goto('/');
+    await expect(page.getByTestId('page-heading')).toBeVisible();
+    const homeUrl = page.url();
+
+    await listPage.goto();
+    await listPage.expectRowsLoaded();
+    const listUrl = page.url();
+
+    await listPage.getRows().first().locator('a[href*="/customers/"]').first().click();
+    await expect(page).toHaveURL(/\/customers\/[^/?]+$/);
+    const detailUrl = page.url();
+
+    await page.goBack();
+    await expect(page).toHaveURL(listUrl);
+    await listPage.expectRowsLoaded();
+
+    await page.goForward();
+    await expect(page).toHaveURL(detailUrl);
+
+    await page.goBack();
+    await expect(page).toHaveURL(listUrl);
+    await listPage.expectRowsLoaded();
+
+    // One "back" leaves the list, because opening it added a single entry.
+    await page.goBack();
+    await expect(page).toHaveURL(homeUrl);
+});
+
+// OSS-2005 — a global administrator picks the Store of a new customer on its page, not in the sidebar
+test('should create a new customer in the Store picked on its page', async ({ browser }) => {
+    const stamp = Date.now();
+    const storeCode = `e2e-new-customer-store-${stamp}`;
+    const emailAddress = `new-customer-store-${stamp}@example.com`;
+    const fixtures = await ScopeFixtures.open(browser);
+    try {
+        // A pool of its own, so a customer created anywhere else lands in another pool
+        const poolCode = `e2e-new-customer-pool-${stamp}`;
+        const poolId = await fixtures.createCustomerPool(poolCode);
+        const storeId = await fixtures.createStore(storeCode, { poolId });
+        // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            await page.goto('/customers/new');
+            await page.getByLabel('First name').fill('Store');
+            await page.getByLabel('Last name').fill('Picked');
+            await page.getByLabel('Email address').fill(emailAddress);
+            // With several Stores, Create waits for one
+            await expect(page.getByTestId('new-entity-owner-note')).toHaveText(
+                'Pick a Store to create this in.',
+            );
+            await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+
+            await page.getByRole('combobox', { name: 'Select Stores' }).click();
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+            await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeHidden();
+            await saveScreenshot(page, 'oss-2005-3c-new-customer-store-picked');
+
+            await page.getByRole('button', { name: 'Create' }).click();
+            await expect(page.getByText('Successfully created customer')).toBeVisible();
+            await expect(page.getByRole('heading', { name: 'Store Picked' })).toBeVisible();
+            await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
+        });
+        // The customer is in the pool of the Store picked
+        const { customers } = await fixtures.gql(
+            `query ($email: String!) { customers(options: { filter: { emailAddress: { eq: $email } } }) { items { id pool { code } } } }`,
+            { email: emailAddress },
+            storeCode,
+        );
+        expect(customers.items).toHaveLength(1);
+        expect(customers.items[0].pool.code).toBe(poolCode);
+        await fixtures.gql(
+            `mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`,
+            { id: customers.items[0].id },
+            storeCode,
+        );
+    } finally {
+        await fixtures.cleanUp();
+    }
 });

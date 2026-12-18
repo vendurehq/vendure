@@ -3,6 +3,8 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // #4388 — When navigating to a collection detail page and back, the previously
@@ -101,7 +103,7 @@ test.describe('Issue #4388: Collection tree expanded state persists in URL', () 
         // Navigate directly to the collection detail — no expansion beforehand,
         // so no ?expanded= param will be in the URL when we return
         const parentRow = page.locator('tbody tr').filter({ has: page.getByText(PARENT_NAME) });
-        await parentRow.getByRole('button', { name: PARENT_NAME }).click();
+        await parentRow.locator('[data-slot="data-table-row-link"]', { hasText: PARENT_NAME }).click();
         await page.waitForURL(`/collections/${parentId}`, { timeout: 10_000 });
 
         // Navigate back — URL has no ?expanded= param
@@ -131,7 +133,7 @@ test.describe('Issue #4388: Collection tree expanded state persists in URL', () 
         await expect(page.getByText(CHILD_NAME, { exact: true })).toBeVisible({ timeout: 5_000 });
 
         // Navigate to the parent collection's detail page
-        await parentRow.getByRole('button', { name: PARENT_NAME }).click();
+        await parentRow.locator('[data-slot="data-table-row-link"]', { hasText: PARENT_NAME }).click();
         await page.waitForURL(`/collections/${parentId}`, { timeout: 10_000 });
         await expect(page.getByRole('heading', { name: PARENT_NAME })).toBeVisible({ timeout: 10_000 });
 
@@ -344,7 +346,7 @@ test.describe('Issue #3548: Collection facet filter boolean args', () => {
             'aria-expanded',
             'true',
         );
-        await page.getByRole('button', { name: /Add facet values/i }).click();
+        await page.getByRole('combobox', { name: /Add facet values/i }).click();
         await page.getByPlaceholder('Search facet values...').fill(facetValueName);
         await page.getByRole('option', { name: facetValueName, exact: true }).click();
         await page.keyboard.press('Escape');
@@ -546,20 +548,19 @@ test.describe('Collection tree toggles, search subtitles & detail breadcrumb', (
         await expect(page.getByRole('heading', { name: PARENT_NAME })).toBeVisible({ timeout: 10_000 });
     });
 
-    // A top-level collection has no ancestors: its name shows in the breadcrumb, but
-    // the only collection-detail breadcrumb link is the current page itself. (Every
-    // crumb renders as a link; a nested collection would add one link per ancestor.)
+    // A top-level collection has no ancestors: its name shows in the breadcrumb as the
+    // current page (plain text, not a link), and no crumb links to a collection detail page.
+    // The "Collections" list link has href "/collections" (no trailing id) and is excluded
+    // by the trailing slash.
     test('top-level collection detail has no ancestor breadcrumb link', async ({ page }) => {
         await page.goto(`/collections/${parentId}`);
         await expect(page.getByRole('heading', { name: PARENT_NAME })).toBeVisible({ timeout: 10_000 });
-        // The collection name is shown in the breadcrumb…
+        // The collection name is the current-page crumb…
         await expect(
-            page.locator('[data-slot="breadcrumb-link"]').filter({ hasText: PARENT_NAME }),
+            page.locator('[data-slot="breadcrumb-page"]').filter({ hasText: PARENT_NAME }),
         ).toBeVisible();
-        // …and the only collection-detail crumb link is the current page (no ancestor).
-        // The "Collections" list link has href "/collections" (no trailing id) and is
-        // excluded by the trailing slash.
-        await expect(page.locator('[data-slot="breadcrumb-link"][href^="/collections/"]')).toHaveCount(1);
+        // …and no crumb links to a collection detail page (no ancestor).
+        await expect(page.locator('[data-slot="breadcrumb-link"][href^="/collections/"]')).toHaveCount(0);
     });
 
     // The embedded contents table does not opt into saved views but keeps its own
@@ -793,13 +794,28 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         const client = new VendureAdminClient(page);
         await client.login();
 
+        // A failed run can skip afterAll and leave these collections behind; a retry would then
+        // list them twice.
+        const { collections } = await client.gql(
+            `query ($names: [String!]!) { collections(options: { filter: { name: { in: $names } } }) { items { id } } }`,
+            { names: [COLLECTION_A_NAME, COLLECTION_B_NAME] },
+        );
+        for (const { id } of collections.items as Array<{ id: string }>) {
+            await client.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, { id });
+        }
+
         const { createCollection: a } = await client.gql(
             `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
             {
                 input: {
                     filters: [],
                     translations: [
-                        { languageCode: 'en', name: COLLECTION_A_NAME, slug: 'e2e-move-filter-a', description: '' },
+                        {
+                            languageCode: 'en',
+                            name: COLLECTION_A_NAME,
+                            slug: 'e2e-move-filter-a',
+                            description: '',
+                        },
                     ],
                 },
             },
@@ -812,7 +828,12 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
                 input: {
                     filters: [],
                     translations: [
-                        { languageCode: 'en', name: COLLECTION_B_NAME, slug: 'e2e-move-filter-b', description: '' },
+                        {
+                            languageCode: 'en',
+                            name: COLLECTION_B_NAME,
+                            slug: 'e2e-move-filter-b',
+                            description: '',
+                        },
                     ],
                 },
             },
@@ -845,8 +866,11 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         const row = page.locator('tbody tr').filter({ has: page.getByText(COLLECTION_A_NAME) });
         await row.getByRole('checkbox').click();
 
-        await page.getByRole('button', { name: 'Actions' }).click();
-        await page.getByRole('menuitem', { name: 'Move' }).click();
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
+        await page.getByRole('menuitem', { name: 'Move', exact: true }).click();
 
         const dialog = page.getByRole('dialog', { name: 'Move Collections' });
         await expect(dialog).toBeVisible();
@@ -869,5 +893,115 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         // of the other.
         await expect(dialog.getByRole('button', { name: COLLECTION_B_NAME })).toBeVisible({ timeout: 5_000 });
         await expect(dialog.getByRole('button', { name: COLLECTION_A_NAME })).not.toBeVisible();
+    });
+});
+
+// v4 Stores redesign: bulk "List in Store…" on collections
+test.describe('list collections in Store', () => {
+    test('lists a collection in the second Store via the Store picker dialog', async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const stamp = Date.now();
+        const storeCode = `e2e-col-store-${stamp}`;
+        const name = `E2E Store Collection ${stamp}`;
+        const store = await client.createStore(storeCode);
+        const { createCollection } = await client.gql(
+            `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
+            {
+                input: {
+                    filters: [],
+                    translations: [
+                        { languageCode: 'en', name, slug: `e2e-store-collection-${stamp}`, description: '' },
+                    ],
+                },
+            },
+        );
+        const collectionId = createCollection.id as string;
+        try {
+            const lp = new BaseListPage(page, {
+                path: '/collections',
+                title: 'Collections',
+                newButtonLabel: 'New Collection',
+            });
+            await lp.goto();
+            await lp.expectLoaded();
+            await lp.search(name);
+            await lp.getRows().filter({ hasText: name }).first().getByRole('checkbox').click();
+            await page
+                .getByRole('toolbar', { name: 'Bulk actions' })
+                .getByRole('button', { name: 'Actions', exact: true })
+                .click();
+            await page.getByRole('menuitem', { name: 'List in Store…' }).click();
+
+            const dialog = page.getByTestId('store-picker-dialog');
+            await expect(dialog).toBeVisible();
+            await dialog.getByTestId(`store-picker-option-${storeCode}`).click();
+            await dialog.getByTestId('store-picker-confirm').click();
+            await expect(dialog).toBeHidden();
+            await lp.expectSuccessToast();
+
+            const { collections } = await client.gql(
+                `query ($name: String!) {
+                    collections(options: { filter: { name: { eq: $name } } }) { items { id } }
+                }`,
+                { name },
+                storeCode,
+            );
+            expect(collections.items.map((c: { id: string }) => c.id)).toContain(collectionId);
+        } finally {
+            await client.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, {
+                id: collectionId,
+            });
+            await client.deleteStore(store.id);
+        }
+    });
+});
+
+// v4 Stores redesign (B4): search-backed ProductMultiSelectorDialog in Global ("All Stores") scope
+test.describe('Collection product picker search across scopes', () => {
+    test('searches and picks a product in "All Stores" scope', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-col-picker-global-${stamp}`,
+                ['ReadCatalog', 'CreateCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/collections/new');
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await expect(page.getByRole('button', { name: /All Stores/i })).toBeVisible({
+                    timeout: 10_000,
+                });
+                await expect(page.getByRole('heading', { name: 'New collection' })).toBeVisible({
+                    timeout: 10_000,
+                });
+
+                await page.getByRole('button', { name: /Add collection filter/i }).click();
+                await page.getByRole('menuitem', { name: 'Manually select products', exact: true }).click();
+
+                await page.getByRole('button', { name: /Select products/i }).click();
+                const dialog = page.getByRole('dialog', { name: 'Select Products' });
+                await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+                const searchInput = dialog.getByPlaceholder('Search products...');
+                await searchInput.fill('Laptop');
+                const laptopRow = dialog.getByRole('checkbox').filter({ hasText: 'Laptop' }).first();
+                await expect(laptopRow).toBeVisible({ timeout: 10_000 });
+                await laptopRow.click();
+                await expect(dialog.getByRole('button', { name: /Select 1 Items/i })).toBeVisible();
+                await saveScreenshot(page, 'b4-product-picker-global');
+
+                await dialog.getByRole('button', { name: /Select 1 Items/i }).click();
+                await expect(dialog).toBeHidden();
+                await expect(page.getByText('1 items selected')).toBeVisible();
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 });

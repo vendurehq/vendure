@@ -31,22 +31,29 @@ import { JobData } from '../types';
  *   // When the buffer gets flushed, this function will be passed all the collected jobs
  *   // and will reduce them down to a single job that has aggregated all of the collectionIds.
  *   reduce(collectedJobs: Array<Job<ApplyCollectionFiltersJobData>>): Array<Job<any>> {
- *     // Concatenate all the collectionIds from all the events that were buffered
- *     const collectionIdsToUpdate = collectedJobs.reduce((result, job) => {
- *       return [...result, ...job.data.collectionIds];
- *     }, [] as ID[]);
+ *     // Concatenate all the collectionIds from all the events that were buffered.
+ *     // An empty array means every Collection, so it covers all the others.
+ *     const collectionIdsToUpdate = collectedJobs.some(job => job.data.collectionIds.length === 0)
+ *       ? []
+ *       : collectedJobs.reduce((result, job) => {
+ *           return [...result, ...job.data.collectionIds];
+ *         }, [] as ID[]);
  *
  *     const referenceJob = collectedJobs[0];
  *
  *     // Create a new Job containing all the concatenated collectionIds,
- *     // de-duplicated to include each collectionId only once.
+ *     // de-duplicated to include each collectionId only once. The job applies each
+ *     // Collection in the context of its owner, so any of the jobs' ctx will do.
  *     const batchedCollectionJob = new Job<ApplyCollectionFiltersJobData>({
  *       ...referenceJob,
  *       id: undefined,
  *       data: {
  *         collectionIds: unique(collectionIdsToUpdate),
  *         ctx: referenceJob.data.ctx,
- *         applyToChangedVariantsOnly: referenceJob.data.applyToChangedVariantsOnly,
+ *         // A job which reports every variant of a Collection covers one which reports the changes
+ *         applyToChangedVariantsOnly: collectedJobs.some(job => job.data.applyToChangedVariantsOnly === false)
+ *           ? false
+ *           : referenceJob.data.applyToChangedVariantsOnly,
  *       },
  *     });
  *

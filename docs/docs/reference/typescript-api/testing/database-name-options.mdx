@@ -1,0 +1,27 @@
+---
+title: "DatabaseNameOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/testing/src/initializers/test-database-name.ts" sourceLine="18" packageName="@vendure/testing" since="4.0.0" />
+
+Options of the `PostgresInitializer` and the `MysqlInitializer`.
+
+```ts title="Signature"
+interface DatabaseNameOptions {
+    databaseNamePrefix?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### databaseNamePrefix
+
+<MemberInfo kind="property" type={`string`} default={`'e2e_'`}   />
+
+Comes before the name of the test file in the name of the database of each test suite.
+Give each process that runs the tests against the same database server its own prefix, so
+that the processes do not drop each other's databases. The prefix may contain only
+lowercase letters, digits and underscores.
+
+
+</div>

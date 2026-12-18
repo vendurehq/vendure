@@ -1,0 +1,10 @@
+import { testConfig } from '@tools/e2e/test-config';
+import { mergeConfig, UuidIdStrategy } from '@vendure/core';
+
+import { orderPricingBackfillTests } from './utils/order-pricing-backfill-tests';
+
+// OSS-1834: the tests of order-pricing-backfill.e2e-spec.ts with UUID IDs.
+orderPricingBackfillTests(
+    mergeConfig(testConfig(), { entityOptions: { entityIdStrategy: new UuidIdStrategy() } }),
+    { uuids: true },
+);

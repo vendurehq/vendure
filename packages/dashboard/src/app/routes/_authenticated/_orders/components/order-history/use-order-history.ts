@@ -1,5 +1,5 @@
-import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useLingui } from '@lingui/react/macro';
 import { QueryKey, useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -66,6 +66,7 @@ export function useOrderHistory({
     orderId: string;
     pageSize?: number;
 }): UseOrderHistoryResult {
+    const scopedApi = useScopedApi();
     const [isLoading, setIsLoading] = useState(false);
     const { i18n } = useLingui();
 
@@ -79,7 +80,7 @@ export function useOrderHistory({
         hasNextPage,
     } = useInfiniteQuery({
         queryFn: ({ pageParam = 0 }) =>
-            api.query(orderHistoryDocument, {
+            scopedApi.query(orderHistoryDocument, {
                 id: orderId,
                 options: {
                     sort: { createdAt: 'DESC' },
@@ -99,7 +100,7 @@ export function useOrderHistory({
 
     // Add note mutation
     const { mutate: addNoteMutation } = useMutation({
-        mutationFn: api.mutate(addOrderNoteDocument),
+        mutationFn: scopedApi.mutate(addOrderNoteDocument),
         onSuccess: () => {
             toast.success(i18n.t('Note added successfully'));
             void refetch();
@@ -120,7 +121,7 @@ export function useOrderHistory({
 
     // Update note mutation
     const { mutate: updateNoteMutation } = useMutation({
-        mutationFn: api.mutate(updateOrderNoteDocument),
+        mutationFn: scopedApi.mutate(updateOrderNoteDocument),
         onSuccess: () => {
             toast.success(i18n.t('Note updated successfully'));
             void refetch();
@@ -141,7 +142,7 @@ export function useOrderHistory({
 
     // Delete note mutation
     const { mutate: deleteNoteMutation } = useMutation({
-        mutationFn: api.mutate(deleteOrderNoteDocument),
+        mutationFn: scopedApi.mutate(deleteOrderNoteDocument),
         onSuccess: () => {
             toast.success(i18n.t('Note deleted successfully'));
             void refetch();

@@ -1,7 +1,7 @@
 ---
 title: 'Settings Store'
 metaTitle: "Vendure Settings Store - Scoped Configuration Data Storage"
-metaDescription: "Store and retrieve scoped configuration data in Vendure using the Settings Store API, with per-user, per-channel, and global scoping plus permission controls."
+metaDescription: "Store and retrieve scoped configuration data in Vendure using the Settings Store API, with per-user, per-Store, and global scoping plus permission controls."
 ---
 
 The Settings Store is a flexible system for storing configuration data with support for scoping, permissions,
@@ -21,7 +21,7 @@ The APIs in this guide were introduced in Vendure v3.4
 
 The Settings Store provides:
 
-- **Scoped Storage**: Data can be scoped globally, per-user, per-channel, or with custom scope
+- **Scoped Storage**: Data can be scoped globally, per-user, per-Store, or with custom scope
 - **Permission Control**: Fields can require specific permissions to access
 - **Validation**: Custom validation functions for field values
 - **GraphQL API**: Admin API for reading and writing values
@@ -83,7 +83,7 @@ Settings fields are defined in your Vendure configuration using the `settingsSto
               },
               {
                 name: 'tableFilters',
-                scope: SettingsStoreScopes.userAndChannel,
+                scope: SettingsStoreScopes.userAndStore,
               }
             ],
             payment: [
@@ -102,7 +102,7 @@ Settings fields are defined in your Vendure configuration using the `settingsSto
             ui: [
               {
                 name: 'welcomeMessage',
-                scope: SettingsStoreScopes.channel,
+                scope: SettingsStoreScopes.store,
                 validate: async (value, injector, ctx) => {
                   if (typeof value !== 'string' || value.length > 500) {
                     return 'Welcome message must be a string with max 500 characters';
@@ -143,11 +143,11 @@ SettingsStoreScopes.global;
 // User-specific - separate values per user
 SettingsStoreScopes.user;
 
-// Channel-specific - separate values per channel
-SettingsStoreScopes.channel;
+// Store-specific - separate values per Store
+SettingsStoreScopes.store;
 
-// User and channel specific - separate values per user per channel
-SettingsStoreScopes.userAndChannel;
+// User and Store specific - separate values per user per Store
+SettingsStoreScopes.userAndStore;
 ```
 
 You can also create custom scope functions:
@@ -493,7 +493,7 @@ import { VendurePlugin, SettingsStoreScopes } from '@vendure/core';
                 },
                 {
                     name: 'userPreferences',
-                    scope: SettingsStoreScopes.userAndChannel,
+                    scope: SettingsStoreScopes.userAndStore,
                 },
             ],
         };

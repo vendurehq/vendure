@@ -1,6 +1,6 @@
 import { getRefundDestinationExtension } from '@/vdb/framework/refund-destination/refund-destination-extensions.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -11,8 +11,14 @@ import { toast } from 'sonner';
 // can't extract named exports from CJS modules at runtime.
 const DEFAULT_REFUND_DESTINATION_CODE = 'default';
 
-import { cancelOrderDocument, refundDestinationsDocument, refundOrderDocument } from '../orders.graphql.js';
+import {
+    cancelOrderDocument,
+    previewRefundLineTotalDocument,
+    refundDestinationsDocument,
+    refundOrderDocument,
+} from '../orders.graphql.js';
 import { Order } from '../utils/order-types.js';
+import { getRefundedQuantity } from '../utils/order-utils.js';
 import {
     allocateRefundTotal,
     calculateRefundTotal,
@@ -44,11 +50,14 @@ export interface UseRefundOrderReturn {
     paymentOptions: Array<{ id: string; label: string; refundableAmount: number }>;
     validationErrors: string[];
     canSubmit: boolean;
+    isCalculating: boolean;
     isCancelling: boolean;
 
     // Callbacks
     onRefundQuantityChange: (lineId: string, quantity: number) => void;
     onCancelChange: (lineId: string, cancel: boolean) => void;
+    /** Sets the selection of several lines at once, for example the lines of a kit. */
+    onLineSelectionsChange: (selections: Record<string, LineSelection>) => void;
     toggleShippingRefund: (lineId: string) => void;
     onTargetSelected: (targetId: string, selected: boolean) => void;
     onTargetAmountChange: (targetId: string, amount: number, selected?: boolean) => void;
@@ -58,7 +67,6 @@ export interface UseRefundOrderReturn {
     setSelectedReason: (reason: string) => void;
     setCustomReason: (reason: string) => void;
     setManuallySetRefundTotal: (value: boolean) => void;
-    recalculateRefundTotal: () => number;
 
     // Actions
     handleSubmit: () => Promise<void>;
@@ -66,6 +74,7 @@ export interface UseRefundOrderReturn {
 }
 
 export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundOrderReturn {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
 
@@ -80,17 +89,17 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
 
     const destinationsQuery = useQuery({
         queryKey: ['refundDestinations', order.id],
-        queryFn: () => api.query(refundDestinationsDocument, { orderId: order.id }),
+        queryFn: () => scopedApi.query(refundDestinationsDocument, { orderId: order.id }),
     });
 
     const reason = selectedReason === 'other' ? customReason : selectedReason;
 
     const cancelOrderMutation = useMutation({
-        mutationFn: api.mutate(cancelOrderDocument),
+        mutationFn: scopedApi.mutate(cancelOrderDocument),
     });
 
     const refundOrderMutation = useMutation({
-        mutationFn: api.mutate(refundOrderDocument),
+        mutationFn: scopedApi.mutate(refundOrderDocument),
     });
 
     const refundablePayments = useMemo(() => getRefundablePayments(order.payments), [order.payments]);
@@ -187,9 +196,27 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         [refundTargets],
     );
 
-    const recalculateRefundTotal = useCallback(() => {
-        return calculateRefundTotal(order.lines, lineSelections, order.shippingLines, refundShippingLineIds);
-    }, [order.lines, order.shippingLines, lineSelections, refundShippingLineIds]);
+    const selectedLines = order.lines
+        .filter(line => lineSelections[line.id]?.quantity > 0)
+        .map(line => ({ orderLineId: line.id, quantity: lineSelections[line.id].quantity }));
+    const needsPreview = selectedLines.length > 0 && !manuallySetRefundTotal;
+    const preview = useQuery({
+        queryKey: [
+            'previewRefundLineTotal',
+            order.id,
+            order.updatedAt,
+            selectedLines,
+            selectedLines.map(line => getRefundedQuantity(order, line.orderLineId)),
+        ],
+        queryFn: () =>
+            scopedApi.query(previewRefundLineTotalDocument, { orderId: order.id, lines: selectedLines }),
+        // The key includes the selection, so a pending preview has no data, and the dialog cannot
+        // submit the previous selection's total.
+        enabled: needsPreview,
+    });
+    const lineTotal = needsPreview ? preview.data?.previewRefundLineTotal : 0;
+    const calculatedTotal =
+        lineTotal == null ? undefined : calculateRefundTotal(order, refundShippingLineIds, lineTotal);
 
     const allocateToTargets = useCallback(
         (total: number) => {
@@ -198,11 +225,10 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         [paymentCapacity],
     );
 
-    const updateRefundTotal = useCallback(() => {
-        if (manuallySetRefundTotal) {
+    useEffect(() => {
+        if (manuallySetRefundTotal || calculatedTotal == null) {
             return;
         }
-        const calculatedTotal = recalculateRefundTotal();
         // An order refetch gives this callback new dependencies without changing the total. Allocating
         // again at that point would overwrite the amounts the administrator has typed. When a refetch
         // makes the allocation invalid, `reconcileRefundTargets` allocates the total again instead.
@@ -211,11 +237,7 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         }
         setRefundTotal(calculatedTotal);
         allocateToTargets(calculatedTotal);
-    }, [manuallySetRefundTotal, recalculateRefundTotal, allocateToTargets, refundTotal]);
-
-    useEffect(() => {
-        updateRefundTotal();
-    }, [updateRefundTotal]);
+    }, [manuallySetRefundTotal, calculatedTotal, allocateToTargets, refundTotal]);
 
     const onRefundQuantityChange = useCallback((lineId: string, quantity: number) => {
         setManuallySetRefundTotal(false);
@@ -246,6 +268,11 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         }));
     }, []);
 
+    const onLineSelectionsChange = useCallback((selections: Record<string, LineSelection>) => {
+        setManuallySetRefundTotal(false);
+        setLineSelections(prev => ({ ...prev, ...selections }));
+    }, []);
+
     const toggleShippingRefund = useCallback((lineId: string) => {
         setManuallySetRefundTotal(false);
         setRefundShippingLineIds(prev => {
@@ -274,8 +301,7 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
                 const allocatedToSamePayment = updated
                     .filter(rt => rt.id !== targetId && rt.selected && rt.paymentId === target.paymentId)
                     .reduce((sum, rt) => sum + rt.amountToRefund, 0);
-                const paymentRemaining =
-                    (paymentCapacity[target.paymentId] ?? 0) - allocatedToSamePayment;
+                const paymentRemaining = (paymentCapacity[target.paymentId] ?? 0) - allocatedToSamePayment;
                 const outstanding = refundTotal - otherAllocated;
                 const amountToRefund = Math.max(0, Math.min(outstanding, paymentRemaining));
                 return updated.map(rt => (rt.id === targetId ? { ...rt, amountToRefund } : rt));
@@ -311,6 +337,7 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
 
     const validationErrors = useMemo(() => {
         const errors: string[] = [];
+        if (needsPreview && preview.error) errors.push(preview.error.message);
 
         if (refundTotal < 0) {
             errors.push(t`Refund total cannot be negative`);
@@ -357,6 +384,8 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
 
         return errors;
     }, [
+        needsPreview,
+        preview.error,
         refundTotal,
         totalRefundableAmount,
         amountToRefundTotal,
@@ -369,12 +398,14 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         t,
     ]);
 
-    const canSubmit = useMemo(() => {
-        if (refundTotal <= 0 || !reason || validationErrors.length > 0) {
-            return false;
-        }
-        return amountToRefundTotal === refundTotal;
-    }, [refundTotal, amountToRefundTotal, reason, validationErrors]);
+    const isCalculating = needsPreview && preview.isFetching;
+    const canSubmit =
+        refundTotal > 0 &&
+        !!reason &&
+        validationErrors.length === 0 &&
+        amountToRefundTotal === refundTotal &&
+        !isCalculating &&
+        (manuallySetRefundTotal || calculatedTotal === refundTotal);
 
     const isCancelling = useMemo(() => {
         return Object.values(lineSelections).some(line => line.quantity > 0 && line.cancel);
@@ -387,25 +418,8 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
             const refundLines = getOrderLineInputFromSelections(lineSelections);
             const cancelLines = getOrderLineInputFromSelections(lineSelections, line => line.cancel);
 
-            if (isCancelling && cancelLines.length > 0) {
-                const cancelResult = await cancelOrderMutation.mutateAsync({
-                    input: {
-                        orderId: order.id,
-                        lines: cancelLines,
-                        reason,
-                        cancelShipping: refundShippingLineIds.length > 0,
-                    },
-                });
-
-                if (cancelResult.cancelOrder.__typename !== 'Order') {
-                    toast.error(t`Failed to cancel order items`, {
-                        description: cancelResult.cancelOrder.message,
-                    });
-                    setIsSubmitting(false);
-                    return;
-                }
-            }
-
+            // Every check runs before any mutation, and the refund runs before the cancellation, so a
+            // refund that is refused or fails leaves the Order unchanged.
             const selectedTargets = refundTargets.filter(rt => rt.selected && rt.amountToRefund > 0);
             if (selectedTargets.length === 0) {
                 toast.error(t`Failed to process refund`, {
@@ -422,8 +436,6 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
                     lines: refundLines,
                     reason,
                     paymentId: selectedTargets[0].paymentId,
-                    shipping: 0,
-                    adjustment: 0,
                     targets: selectedTargets.map(target => ({
                         paymentId: target.paymentId,
                         amount: target.amountToRefund,
@@ -443,7 +455,8 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
                     order.currencyCode,
                 );
                 const refundCount = refunds.length;
-                const failedTargetLabel = selectedTargets[failedTargetIndex]?.label ?? String(failedTargetIndex);
+                const failedTargetLabel =
+                    selectedTargets[failedTargetIndex]?.label ?? String(failedTargetIndex);
                 toast.warning(t`Refund only partially completed`, {
                     description: t`${refundedAmount} was refunded in ${refundCount} refund(s), but "${failedTargetLabel}" failed: ${failureReason}. Check the order's payments before trying again.`,
                     duration: Infinity,
@@ -460,7 +473,69 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
                 return;
             }
 
-            toast.success(t`Refund processed successfully`);
+            // A Refund declined by the payment provider is returned in the 'Failed' state rather than
+            // as an error result. Nothing was refunded, so nothing is cancelled.
+            if (refundResult.refundOrder.state === 'Failed') {
+                if (selectedTargets.length > 1) {
+                    // Only the first target's Refund is returned: the others may have been refunded.
+                    toast.warning(t`Refund failed for the first payment`, {
+                        description: t`Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again.`,
+                        duration: Infinity,
+                    });
+                    onSuccess?.();
+                    return;
+                }
+                const declined = (
+                    refundResult.refundOrder.metadata as { message?: unknown } | null | undefined
+                )?.message;
+                toast.error(t`Failed to process refund`, {
+                    description:
+                        typeof declined === 'string' && declined
+                            ? declined
+                            : t`The payment provider did not complete the refund. The order items were not cancelled.`,
+                });
+                setIsSubmitting(false);
+                return;
+            }
+
+            if (isCancelling && cancelLines.length > 0) {
+                let cancelError: string | undefined;
+                try {
+                    const cancelResult = await cancelOrderMutation.mutateAsync({
+                        input: {
+                            orderId: order.id,
+                            lines: cancelLines,
+                            reason,
+                            cancelShipping: refundShippingLineIds.length > 0,
+                        },
+                    });
+
+                    if (cancelResult.cancelOrder.__typename !== 'Order') {
+                        cancelError = cancelResult.cancelOrder.message;
+                    }
+                } catch (error) {
+                    cancelError = error instanceof Error ? error.message : String(error);
+                }
+                if (cancelError !== undefined) {
+                    // The refund has already been made, so the Order is reloaded instead of keeping the dialog
+                    // open (resubmitting would refund again). The items stay as they were.
+                    toast.warning(t`Refund processed, but the order items were not cancelled`, {
+                        description: t`${cancelError}. The refund was kept; cancel the items separately.`,
+                        duration: Infinity,
+                    });
+                    onSuccess?.();
+                    return;
+                }
+            }
+
+            if (refundResult.refundOrder.state === 'Pending') {
+                // Accepted but not yet confirmed by the payment provider (or a method without a handler).
+                toast.warning(t`Refund pending`, {
+                    description: t`The refund has not been confirmed yet. Check that it settles.`,
+                });
+            } else {
+                toast.success(t`Refund processed successfully`);
+            }
             onSuccess?.();
         } catch (error) {
             toast.error(t`Failed to process refund`, {
@@ -490,11 +565,13 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         paymentOptions,
         validationErrors,
         canSubmit,
+        isCalculating,
         isCancelling,
 
         // Callbacks
         onRefundQuantityChange,
         onCancelChange,
+        onLineSelectionsChange,
         toggleShippingRefund,
         onTargetSelected,
         onTargetAmountChange,
@@ -504,7 +581,6 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         setSelectedReason,
         setCustomReason,
         setManuallySetRefundTotal,
-        recalculateRefundTotal,
 
         // Actions
         handleSubmit,

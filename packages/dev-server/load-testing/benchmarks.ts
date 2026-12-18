@@ -13,9 +13,10 @@ import { populate } from '@vendure/core/cli/populate';
 import { ParsedProductWithVariants } from '@vendure/core/src/index';
 import { clearAllTables } from '@vendure/testing';
 import { spawn } from 'child_process';
-import program from 'commander';
-import path from 'path';
+import { program } from 'commander';
 import ProgressBar from 'progress';
+
+import { initialData } from '../../core/mock-data/data-sources/initial-data';
 
 import { getLoadTestConfig } from './load-test-config';
 
@@ -66,10 +67,7 @@ async function runBenchmark(options: Options) {
     if (options.populate) {
         console.log(`Populating benchmark database "${DATABASE_NAME}"`);
         await clearAllTables(config, true);
-        const populateApp = await populate(
-            () => bootstrap(config),
-            path.join(__dirname, '../../create/assets/initial-data.json'),
-        );
+        const populateApp = await populate(() => bootstrap(config), initialData);
         await createProducts(populateApp);
         await createOrders(populateApp);
         await populateApp.close();

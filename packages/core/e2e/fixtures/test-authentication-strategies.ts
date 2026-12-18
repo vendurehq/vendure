@@ -1,10 +1,9 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     AuthenticationStrategy,
-    Channel,
     ExternalAuthenticationService,
     Injector,
     RequestContext,
+    Role,
     RoleAssignment,
     RoleService,
     TransactionalConnection,
@@ -61,7 +60,12 @@ export class TestAuthenticationStrategy implements AuthenticationStrategy<TestAu
         if (data.token !== VALID_AUTH_TOKEN) {
             return false;
         }
-        const user = await this.externalAuthenticationService.findUser(ctx, this.name, data.token);
+        const user = await this.externalAuthenticationService.findCustomerUser(
+            ctx,
+            this.name,
+            data.token,
+            false,
+        );
         if (user) {
             return user;
         }
@@ -96,7 +100,7 @@ export class TestSSOStrategyAdmin implements AuthenticationStrategy<{ email: str
 
     async authenticate(ctx: RequestContext, data: { email: string }): Promise<User | false | string> {
         const { email } = data;
-        const user = await this.externalAuthenticationService.findUser(ctx, this.name, email);
+        const user = await this.externalAuthenticationService.findAdministratorUser(ctx, this.name, email);
         if (user) {
             return user;
         }
@@ -151,7 +155,7 @@ export class TestSSOStrategyAdminAvatarSync implements AuthenticationStrategy<{
         data: { email: string; avatarFilename: string },
     ): Promise<User | false | string> {
         const { email, avatarFilename } = data;
-        let user = await this.externalAuthenticationService.findUser(ctx, this.name, email);
+        let user = await this.externalAuthenticationService.findAdministratorUser(ctx, this.name, email);
         if (!user) {
             const superAdminRole = await this.roleService.getSuperAdminRole();
             user = await this.externalAuthenticationService.createAdministratorAndUser(ctx, {
@@ -200,7 +204,7 @@ export class TestSSOStrategyShopOnlyAdmin implements AuthenticationStrategy<{ em
 
     async authenticate(ctx: RequestContext, data: { email: string }): Promise<User | false | string> {
         const { email } = data;
-        const user = await this.externalAuthenticationService.findUser(ctx, this.name, email);
+        const user = await this.externalAuthenticationService.findAdministratorUser(ctx, this.name, email);
         if (user) {
             return user;
         }
@@ -244,6 +248,7 @@ export class TestSSOStrategyRoleOnly implements AuthenticationStrategy<{ email: 
 
     async authenticate(ctx: RequestContext, data: { email: string }): Promise<User | false | string> {
         const { email } = data;
+        // A User with neither an Administrator nor a Customer, which only the generic lookup finds.
         const existing = await this.externalAuthenticationService.findUser(ctx, this.name, email);
         if (existing) {
             return existing;
@@ -255,18 +260,14 @@ export class TestSSOStrategyRoleOnly implements AuthenticationStrategy<{ email: 
         // A SuperAdmin grant with no Administrator row. It is written as a row directly, since
         // RoleAssignmentService.assign only accepts the pairs an actor may grant.
         const superAdminRole = await this.roleService.getSuperAdminRole();
-        const defaultChannel = await this.connection
-            .getRepository(ctx, Channel)
-            .findOneOrFail({ where: { code: DEFAULT_CHANNEL_CODE } });
-        await this.connection
-            .getRepository(ctx, RoleAssignment)
-            .save(
-                new RoleAssignment({
-                    userId: user.id,
-                    roleId: superAdminRole.id,
-                    channelId: defaultChannel.id,
-                }),
-            );
+        await this.connection.getRepository(ctx, RoleAssignment).save(
+            new RoleAssignment({
+                userId: user.id,
+                roleId: superAdminRole.id,
+                storeId: null,
+                sellerId: null,
+            }),
+        );
         return user;
     }
 }
@@ -289,7 +290,7 @@ export class TestSSOStrategyShop implements AuthenticationStrategy<{ email: stri
 
     async authenticate(ctx: RequestContext, data: { email: string }): Promise<User | false | string> {
         const { email } = data;
-        const user = await this.externalAuthenticationService.findUser(ctx, this.name, email);
+        const user = await this.externalAuthenticationService.findCustomerUser(ctx, this.name, email, false);
         if (user) {
             return user;
         }
@@ -371,7 +372,7 @@ export class TestUnverifiedEmailStrategy implements AuthenticationStrategy<{ ema
 
     async authenticate(ctx: RequestContext, data: { email: string }): Promise<User | false | string> {
         const { email } = data;
-        const user = await this.externalAuthenticationService.findUser(ctx, this.name, email);
+        const user = await this.externalAuthenticationService.findCustomerUser(ctx, this.name, email, false);
         if (user) {
             return user;
         }
@@ -424,5 +425,57 @@ export class TestAuthenticationStrategy2 implements AuthenticationStrategy<{ tok
             verified: true,
         });
         return result;
+    }
+}
+
+/**
+ * Creates an Administrator holding the Role named by the input, at the scope the input names: in
+ * the Store `storeId` when it is set, otherwise globally.
+ */
+export class TestSSOStrategyScopedAdmin implements AuthenticationStrategy<{
+    email: string;
+    roleCode: string;
+    storeId?: string | number | null;
+}> {
+    readonly name = 'test_sso_strategy_scoped_admin';
+    private externalAuthenticationService: ExternalAuthenticationService;
+    private connection: TransactionalConnection;
+
+    init(injector: Injector) {
+        this.externalAuthenticationService = injector.get(ExternalAuthenticationService);
+        this.connection = injector.get(TransactionalConnection);
+    }
+
+    defineInputType(): DocumentNode {
+        return gql`
+            input TestSSOInputScopedAdmin {
+                email: String!
+                roleCode: String!
+                storeId: String
+            }
+        `;
+    }
+
+    async authenticate(
+        ctx: RequestContext,
+        data: { email: string; roleCode: string; storeId?: string | number | null },
+    ): Promise<User | false | string> {
+        const { email, roleCode, storeId } = data;
+        const user = await this.externalAuthenticationService.findAdministratorUser(ctx, this.name, email);
+        if (user) {
+            return user;
+        }
+        const role = await this.connection.rawConnection
+            .getRepository(Role)
+            .findOneOrFail({ where: { code: roleCode } });
+        return this.externalAuthenticationService.createAdministratorAndUser(ctx, {
+            strategy: this.name,
+            externalIdentifier: email,
+            emailAddress: email,
+            firstName: 'Scoped SSO Admin First Name',
+            lastName: 'Scoped SSO Admin Last Name',
+            identifier: email,
+            roleAssignments: [{ role, scope: { storeId: storeId ?? null, sellerId: null } }],
+        });
     }
 }

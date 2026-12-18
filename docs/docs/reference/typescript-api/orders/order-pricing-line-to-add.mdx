@@ -1,0 +1,56 @@
+---
+title: "OrderPricingLineToAdd"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="405" packageName="@vendure/core" since="4.0.0" />
+
+A line that [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy).afterPricing wants on the order. The strategy owns the
+line: its `pricingKey` is unique within the order, and the strategy gives the line its price
+on each run, for example 0 for a free gift.
+
+```ts title="Signature"
+interface OrderPricingLineToAdd {
+    pricingKey: string;
+    productVariantId: ID;
+    quantity: number;
+    customFields?: { [key: string]: any };
+    customerCanRemove?: boolean;
+    customerCanChangeQuantity?: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### pricingKey
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### quantity
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`{ [key: string]: any }`}   />
+
+
+### customerCanRemove
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}   />
+
+
+### customerCanChangeQuantity
+
+<MemberInfo kind="property" type={`boolean`} default={`false`}   />
+
+
+
+
+</div>

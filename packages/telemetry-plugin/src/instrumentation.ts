@@ -146,11 +146,15 @@ export function getSdkConfiguration(options?: SdkConfigurationOptions): Partial<
     const devModeAwareConfig: Partial<NodeSDKConfiguration> = options?.logToConsole
         ? {
               spanProcessors: [new SimpleSpanProcessor(new ConsoleSpanExporter())],
-              logRecordProcessors: [new SimpleLogRecordProcessor({ exporter: new ConsoleLogRecordExporter() })],
+              logRecordProcessors: [
+                  new SimpleLogRecordProcessor({ exporter: new ConsoleLogRecordExporter() }),
+              ],
           }
         : {
               spanProcessors: spanProcessors ?? [new BatchSpanProcessor(traceExporter)],
-              logRecordProcessors: logRecordProcessors ?? [new BatchLogRecordProcessor({ exporter: logExporter })],
+              logRecordProcessors: logRecordProcessors ?? [
+                  new BatchLogRecordProcessor({ exporter: logExporter }),
+              ],
           };
 
     return {

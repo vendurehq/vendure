@@ -7,27 +7,57 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
+import { BeforeInsert, Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
-import { ChannelAware } from '../../common/types/common-types';
-import { getConfig } from '../../config/config-helpers';
+import { OrderPricingStatus, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
+import { StoreRecord } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
+import type { OrderPricingProblem } from '../../config/order/order-pricing-strategy';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { CustomOrderFields } from '../custom-entity-fields';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
 import { Fulfillment } from '../fulfillment/fulfillment.entity';
+import { Market } from '../market/market.entity';
 import { Money } from '../money.decorator';
+import { OrderLineGroup } from '../order-line-group/order-line-group.entity';
 import { OrderLine } from '../order-line/order-line.entity';
 import { OrderModification } from '../order-modification/order-modification.entity';
 import { Payment } from '../payment/payment.entity';
 import { Promotion } from '../promotion/promotion.entity';
+import { SalesChannel } from '../sales-channel/sales-channel.entity';
+import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
+import { StockLocation } from '../stock-location/stock-location.entity';
+import { StoreRecordColumns } from '../store-record/store-record-columns.decorator';
+import { Store } from '../store/store.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
+import { Zone } from '../zone/zone.entity';
+
+/**
+ * @description
+ * The tax target of a {@link Seller}'s lines the last time an Order was calculated, stored in
+ * `Order.sellerTaxTargets`.
+ *
+ * @docsCategory entities
+ * @since 4.0.0
+ */
+export interface OrderSellerTaxTarget {
+    sellerId: ID;
+    /**
+     * @description
+     * The tax Zone of the Seller's lines.
+     */
+    taxZoneId: ID;
+    /**
+     * @description
+     * The tax country of the Seller's lines, or an empty string if there was none.
+     */
+    taxCountryCode: string;
+}
 
 /**
  * @description
@@ -40,14 +70,73 @@ import { Surcharge } from '../surcharge/surcharge.entity';
  *
  * @docsCategory entities
  */
+@StoreRecordColumns()
 @Entity()
-export class Order extends VendureEntity implements ChannelAware, HasCustomFields {
+export class Order extends VendureEntity implements HasCustomFields, StoreRecord {
     constructor(input?: DeepPartial<Order>) {
         super(input);
     }
 
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
+
+    /**
+     * @description
+     * The {@link Store} the Order belongs to. It is set when the Order is created, from the Store
+     * of the context. A seller Order belongs to the seller's Store.
+     *
+     * The v4 migration adds the column nullable to a v3 database, before the Stores exist.
+     * `migrateOrdersToStores()` fills it, and `removeLegacyChannelTables()` makes it NOT NULL.
+     *
+     * @since 4.0.0
+     */
+    store?: Store;
+
+    storeId: ID;
+
+    /**
+     * @description
+     * The {@link Market} of the Order. Its prices, promotions, shipping and taxes are those of
+     * this Market, and its `currencyCode` is the Market's currency. It is the Market of the context
+     * the Order is created in, and follows the context's Market until the Order has lines. After
+     * that, only `OrderService.setOrderMarket()` moves it to another Market.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Market, { nullable: true, onDelete: 'RESTRICT' })
+    market?: Market | null;
+
+    @EntityId({ nullable: true })
+    marketId?: ID | null;
+
+    /**
+     * @description
+     * The {@link SalesChannel} the Order was placed through, if the context it was created in had
+     * one. It is `null` once that SalesChannel is deleted.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => SalesChannel, { nullable: true, onDelete: 'SET NULL' })
+    salesChannel?: SalesChannel | null;
+
+    @EntityId({ nullable: true })
+    salesChannelId?: ID | null;
+
+    /**
+     * @description
+     * Where the customer collects the Order. Stock for the Order is then allocated from this
+     * StockLocation only. Set with `OrderService.setCollectAtStockLocation()`.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => StockLocation, { nullable: true, onDelete: 'SET NULL' })
+    collectAtStockLocation?: StockLocation | null;
+
+    @EntityId({ nullable: true })
+    collectAtStockLocationId?: ID | null;
 
     @OneToMany(type => Order, sellerOrder => sellerOrder.aggregateOrder)
     sellerOrders: Order[];
@@ -58,6 +147,21 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @EntityId({ nullable: true })
     aggregateOrderId?: ID;
+
+    /**
+     * @description
+     * The {@link Seller} of a seller Order, which holds the lines of that Seller split from its
+     * aggregate Order. A seller Order belongs to the Store and Market of its aggregate Order. `null`
+     * for any other Order.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
+
+    @EntityId({ nullable: true })
+    sellerId?: ID | null;
 
     /**
      * @description
@@ -94,7 +198,8 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     /**
      * @description
      * The date & time that the Order's prices, promotions and taxes were last recalculated via
-     * {@link OrderService.applyPriceAdjustments}. Used by the configured {@link OrderRecalculationStrategy}
+     * {@link OrderService.repriceOrder}, or its lines' prices last changed by a cancellation
+     * or an order modification. Used by the configured {@link OrderRecalculationStrategy}
      * to determine whether an active Order is stale and should be recalculated on read.
      * Shipping method eligibility and rates are NOT included in read-time recalculation.
      *
@@ -117,6 +222,15 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @OneToMany(type => OrderLine, line => line.order)
     lines: OrderLine[];
+
+    /**
+     * @description
+     * The kits on the Order (see {@link VariantComponentStrategy}). Their components are in `lines`.
+     *
+     * @since 4.0.0
+     */
+    @OneToMany(type => OrderLineGroup, group => group.order)
+    lineGroups: OrderLineGroup[];
 
     /**
      * @description
@@ -166,12 +280,47 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     @Column(type => CustomOrderFields)
     customFields: CustomOrderFields;
 
+    /**
+     * @description
+     * The Zone used for the tax calculation the last time the Order was calculated. It is
+     * set to `null` if that Zone is deleted, so the next calculation applies the active tax Zone.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Zone, { onDelete: 'SET NULL' })
+    taxZone?: Zone | null;
+
     @EntityId({ nullable: true })
     taxZoneId?: ID;
 
-    @ManyToMany(type => Channel)
-    @JoinTable()
-    channels: Channel[];
+    /**
+     * @description
+     * The country code used to look up country TaxRates the last time the Order was calculated:
+     * the result of `TaxZoneStrategy.determineTaxCountryCode()`, which by default is the country of
+     * the shipping address, or an empty string if there was none. When it changes, every OrderLine
+     * is taxed again, as when the tax Zone changes. It is `null`
+     * until the first calculation, so an Order placed before it existed keeps its taxes.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', nullable: true })
+    taxCountryCode?: string | null;
+
+    /**
+     * @description
+     * The tax target of each {@link Seller} with lines on the Order, the last time the Order was
+     * calculated: the Zone and the country that the {@link TaxZoneStrategy} gave for the Seller's
+     * {@link TaxOrigin}. They are to a Seller's lines what `taxZoneId` and `taxCountryCode` are to
+     * the shop's lines. In a Market whose prices include tax, when a Seller's target changes while
+     * the Order is a cart, the Seller's lines are priced again, so that their prices are converted
+     * between gross and net. A placed Order keeps the tax its lines were paid with. `null` until
+     * the first calculation with a Seller's line.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    sellerTaxTargets?: OrderSellerTaxTarget[] | null;
 
     @OneToMany(type => OrderModification, modification => modification.order)
     modifications: OrderModification[];
@@ -181,7 +330,8 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
      * discounts which have been prorated (proportionally distributed) amongst the OrderItems.
      * To get a total of all OrderLines which does not account for prorated discounts, use the
-     * sum of {@link OrderLine}'s `discountedLinePrice` values.
+     * sum of {@link OrderLine}'s `discountedLinePrice` values. Surcharges are not included: they
+     * are in `surchargeTotal`.
      */
     @Money()
     subTotal: number;
@@ -241,51 +391,94 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * Equal to `subTotal` plus `shipping`
+     * The charges of the lines.
+     *
+     * @since 4.0.0
      */
-    @Calculated({
-        query: qb =>
-            qb
-                .leftJoin(
-                    qb1 => {
-                        return qb1
-                            .from(Order, 'order')
-                            .select('order.shipping + order.subTotal', 'total')
-                            .addSelect('order.id', 'oid');
-                    },
-                    't1',
-                    't1.oid = order.id',
-                )
-                .addSelect('t1.total', 'total'),
-        expression: 'total',
-    })
-    get total(): number {
-        return this.subTotal + (this.shipping || 0);
+    @Calculated({ relations: ['lines'] })
+    get charges(): PricedCharge[] {
+        this.throwIfLinesNotJoined('charges');
+        return (this.lines ?? []).flatMap(line => line.charges ?? []);
     }
 
     /**
      * @description
-     * The final payable amount. Equal to `subTotalWithTax` plus `shippingWithTax`.
+     * The total of all the `surcharges`, excluding tax.
+     *
+     * @since 4.0.0
      */
-    @Calculated({
-        query: qb =>
-            qb
-                .leftJoin(
-                    qb1 => {
-                        return qb1
-                            .from(Order, 'order')
-                            .select('order.shippingWithTax + order.subTotalWithTax', 'twt')
-                            .addSelect('order.id', 'oid');
-                    },
-                    't1',
-                    't1.oid = order.id',
-                )
-                .addSelect('t1.twt', 'twt'),
-        expression: 'twt',
-    })
-    get totalWithTax(): number {
-        return this.subTotalWithTax + (this.shippingWithTax || 0);
-    }
+    @Money({ default: 0 })
+    surchargeTotal: number;
+
+    /**
+     * @description
+     * The total of all the `surcharges`, including tax.
+     *
+     * @since 4.0.0
+     */
+    @Money({ default: 0 })
+    surchargeTotalWithTax: number;
+
+    /**
+     * @description
+     * Equal to `subTotal` plus `surchargeTotal` plus `shipping`.
+     */
+    @Money({ default: 0 })
+    total: number;
+
+    /**
+     * @description
+     * The final payable amount. Equal to `subTotalWithTax` plus `surchargeTotalWithTax` plus
+     * `shippingWithTax`.
+     */
+    @Money({ default: 0 })
+    totalWithTax: number;
+
+    /**
+     * @description
+     * `final` when the prices are settled, `estimate` when the {@link OrderPricingStrategy} could
+     * only estimate them, for example while an external price service is unavailable.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', default: 'final' })
+    pricingStatus: OrderPricingStatus;
+
+    /**
+     * @description
+     * Data that the {@link OrderPricingStrategy} stores with the prices. Vendure does not read it.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    pricingMeta: Record<string, any> | null;
+
+    /**
+     * @description
+     * The `pricingKey`s of the lines that the {@link OrderPricingStrategy} owns and that the
+     * customer removed. Vendure doesn't add these lines again while the strategy asks for them in
+     * `afterPricing`, and forgets a key once the strategy stops asking for it.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    refusedPricingKeys: string[] | null;
+
+    /**
+     * @description
+     * The problems that the {@link OrderPricingStrategy} reported in the last pricing run, if any.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    pricingProblems: OrderPricingProblem[] | null;
+
+    /**
+     * @description
+     * A summary of the taxes of this Order, stored with its prices.
+     */
+    @Column('simple-json')
+    taxSummary: OrderTaxSummary[];
 
     @Calculated({
         relations: ['lines'],
@@ -310,16 +503,9 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
         return summate(this.lines, 'quantity');
     }
 
-    /**
-     * @description
-     * A summary of the taxes being applied to this Order.
-     */
-    @Calculated({ relations: ['lines', 'surcharges', 'shippingLines'] })
-    get taxSummary(): OrderTaxSummary[] {
-        this.throwIfLinesNotJoined('taxSummary');
-        this.throwIfSurchargesNotJoined('taxSummary');
-        const { orderTaxCalculationStrategy } = getConfig().taxOptions;
-        return orderTaxCalculationStrategy.calculateTaxSummary(this);
+    @BeforeInsert()
+    protected setEmptyTaxSummary() {
+        this.taxSummary = this.taxSummary ?? [];
     }
 
     private throwIfLinesNotJoined(propertyName: keyof Order) {
@@ -327,16 +513,6 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
             const errorMessage = [
                 `The property "${propertyName}" on the Order entity requires the Order.lines relation to be joined.`,
                 "This can be done with the EntityHydratorService: `await entityHydratorService.hydrate(ctx, order, { relations: ['lines'] })`",
-            ];
-
-            throw new InternalServerError(errorMessage.join('\n'));
-        }
-    }
-    private throwIfSurchargesNotJoined(propertyName: keyof Order) {
-        if (this.surcharges == null) {
-            const errorMessage = [
-                `The property "${propertyName}" on the Order entity requires the Order.surcharges relation to be joined.`,
-                "This can be done with the EntityHydratorService: `await entityHydratorService.hydrate(ctx, order, { relations: ['surcharges'] })`",
             ];
 
             throw new InternalServerError(errorMessage.join('\n'));

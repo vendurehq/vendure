@@ -32,9 +32,8 @@ input UpdateRoleInput {
 
 extend type Role {
     """
-    The Channel which owns this Role. A Role owned by the default Channel can be assigned on any
-    Channel, any other Role only on its owner. Null only for a Role created by a v3 server during
-    a rolling upgrade, until the role assignment migration has completed.
+    The owner of this Role. A global Role can be assigned globally, in any Store and for any
+    Seller; a Role owned by a Store or Seller only at that scope.
     """
-    channel: Channel
+    owner: Owner!
 }

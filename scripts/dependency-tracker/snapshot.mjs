@@ -16,10 +16,10 @@
  * first (this does not modify node_modules, just refreshes the lockfile).
  */
 
+import { execSync } from 'node:child_process';
 import { readFileSync, existsSync, appendFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execSync } from 'node:child_process';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..', '..');
@@ -144,9 +144,7 @@ function totalProdPackages() {
 function gitInfo() {
     try {
         const sha = execSync('git rev-parse --short HEAD', { cwd: repoRoot }).toString().trim();
-        const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: repoRoot })
-            .toString()
-            .trim();
+        const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: repoRoot }).toString().trim();
         return { sha, branch };
     } catch {
         return { sha: 'unknown', branch: 'unknown' };

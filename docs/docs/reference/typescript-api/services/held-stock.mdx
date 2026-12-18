@@ -1,0 +1,46 @@
+---
+title: "HeldStock"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-reservation.service.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
+
+The result for one line of `StockReservationService.holdStock`.
+
+```ts title="Signature"
+interface HeldStock {
+    productVariantId: ID;
+    sellerId: ID | null;
+    requested: number;
+    held: number;
+}
+```
+
+<div className="members-wrapper">
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### requested
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### held
+
+<MemberInfo kind="property" type={`number`}   />
+
+The units which are held: the requested quantity, or less when there is not enough
+saleable stock. A ProductVariant which does not track inventory is never held, and its
+`held` is the requested quantity, since its stock has no limit. For a kit (see
+[VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)), the components are held, and `held` is the units of the
+kit which they make up.
+
+
+</div>

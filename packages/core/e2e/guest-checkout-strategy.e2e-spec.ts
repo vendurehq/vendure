@@ -1,9 +1,12 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CreateCustomerInput, SetCustomerForOrderResult } from '@vendure/common/lib/generated-shop-types';
 import {
-    ChannelService,
     Customer,
     CustomerService,
+    CustomerStoreLinkService,
     ErrorResultUnion,
+    getActivePoolId,
     GuestCheckoutError,
     GuestCheckoutStrategy,
     Injector,
@@ -21,16 +24,13 @@ import path from 'path';
 import { IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { AlreadyLoggedInError } from '../src/common/error/generated-graphql-shop-errors';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { ResultOf } from './graphql/graphql-admin';
-import { FragmentOf } from './graphql/graphql-shop';
+import { ResultOf as ResultOfShop } from './graphql/graphql-shop';
 import { getCustomerListDocument } from './graphql/shared-definitions';
 import {
-    activeOrderCustomerDocument,
     addItemToOrderDocument,
     getActiveOrderCustomerUserDocument,
     setCustomerDocument,
@@ -43,12 +43,12 @@ class TestGuestCheckoutStrategy implements GuestCheckoutStrategy {
 
     private customerService: CustomerService;
     private connection: TransactionalConnection;
-    private channelService: ChannelService;
+    private customerStoreLinkService: CustomerStoreLinkService;
 
     init(injector: Injector) {
         this.customerService = injector.get(CustomerService);
         this.connection = injector.get(TransactionalConnection);
-        this.channelService = injector.get(ChannelService);
+        this.customerStoreLinkService = injector.get(CustomerStoreLinkService);
     }
 
     async setCustomerForOrder(
@@ -64,16 +64,19 @@ class TestGuestCheckoutStrategy implements GuestCheckoutStrategy {
         }
         if (TestGuestCheckoutStrategy.createNewCustomerOnEmailAddressConflict === true) {
             const existing = await this.connection.getRepository(ctx, Customer).findOne({
-                relations: { channels: true },
                 where: {
                     emailAddress: input.emailAddress,
                     deletedAt: IsNull(),
                 },
             });
             if (existing) {
-                const newCustomer = new Customer(input);
-                await this.channelService.assignToCurrentChannel(newCustomer, ctx);
-                return this.connection.getRepository(ctx, Customer).save(newCustomer);
+                const newCustomer = new Customer({
+                    ...input,
+                    poolId: await getActivePoolId(ctx, this.connection),
+                });
+                const saved = await this.connection.getRepository(ctx, Customer).save(newCustomer);
+                await this.customerStoreLinkService.linkToStore(ctx, saved.id);
+                return saved;
             }
         }
         const errorOnExistingUser = !TestGuestCheckoutStrategy.allowGuestCheckoutForRegisteredCustomers;
@@ -94,8 +97,9 @@ describe('GuestCheckoutStrategy', () => {
     });
     let customers: ResultOf<typeof getCustomerListDocument>['customers']['items'];
 
-    const orderResultGuard: ErrorResultGuard<FragmentOf<typeof activeOrderCustomerDocument>> =
-        createErrorResultGuard(input => !!input.lines);
+    const orderResultGuard: ErrorResultGuard<
+        Exclude<ResultOfShop<typeof setCustomerDocument>['setCustomerForOrder'], { errorCode: unknown }>
+    > = createErrorResultGuard(input => !!input.lines);
 
     beforeAll(async () => {
         await server.init({

@@ -76,7 +76,7 @@ export class ProvinceService {
         const province = await this.translatableSaver.create({
             ctx,
             input,
-            entityType: Province as Type<Region>,
+            entityType: Province,
             translationType: RegionTranslation,
         });
         await this.eventBus.publish(new ProvinceEvent(ctx, province, 'created', input));
@@ -87,7 +87,7 @@ export class ProvinceService {
         const province = await this.translatableSaver.update({
             ctx,
             input,
-            entityType: Province as Type<Region>,
+            entityType: Province,
             translationType: RegionTranslation,
         });
         await this.eventBus.publish(new ProvinceEvent(ctx, province, 'updated', input));
@@ -95,7 +95,7 @@ export class ProvinceService {
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const region = await this.connection.getEntityOrThrow(ctx, Province as Type<Province>, id);
+        const region = await this.connection.getEntityOrThrow(ctx, Province, id);
 
         const deletedProvince = new Province(region);
         await this.connection.getRepository(ctx, Province).remove(region);

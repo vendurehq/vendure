@@ -102,5 +102,5 @@ export function createSqliteRegexpFunction(): (pattern: string, value: string) =
             loggerCtx,
         );
     }
-    return buildRegexpTester(Engine ?? (RegExp as unknown as RegExpEngine));
+    return buildRegexpTester(Engine ?? (RegExp));
 }

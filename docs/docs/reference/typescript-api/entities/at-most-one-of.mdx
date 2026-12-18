@@ -1,0 +1,32 @@
+---
+title: "AtMostOneOf"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/owner/at-most-one-of.decorator.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
+
+Adds a check constraint so that at most one of two nullable columns is set, as
+[OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns) does for the owner columns. For example, a [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) is
+global, in a Store or for a Seller, but never both in a Store and for a Seller:
+
+```ts
+@AtMostOneOf(['storeId', 'sellerId'])
+@Entity()
+export class RoleAssignment extends VendureEntity {
+    @EntityId({ nullable: true }) storeId: ID | null;
+    @EntityId({ nullable: true }) sellerId: ID | null;
+}
+```
+
+The check is written for the database once the entity metadata is built. On MySQL and MariaDB,
+where TypeORM creates no check constraints, Vendure adds it itself, with the same version limits
+as the owner check.
+
+```ts title="Signature"
+function AtMostOneOf(properties: [string, string]): void
+```
+Parameters
+
+### properties
+
+<MemberInfo kind="parameter" type={`[string, string]`} />
+

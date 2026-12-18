@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defaultLocale } from '../../providers/i18n-provider.js';
+
 import { useDashboardExtensions } from './use-dashboard-extensions.js';
 
 const runDashboardExtensions = vi.hoisted(() => vi.fn());

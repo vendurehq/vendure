@@ -1,6 +1,7 @@
 import {
     IllegalOperationError,
     OrderModificationError,
+    RequestContextService,
     TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
@@ -30,8 +31,15 @@ function connectionStub() {
 
 /** Stands in for ModuleRef, which findOrCreate resolves core services from. */
 function moduleRefStub(activeOrderService: unknown, connection = connectionStub()) {
+    // The cart is in the ctx's Market
+    const requestContextService = { forOrderMarket: (ctx: unknown) => Promise.resolve(ctx) };
     return {
-        get: (token: unknown) => (token === TransactionalConnection ? connection : activeOrderService),
+        get: (token: unknown) =>
+            token === TransactionalConnection
+                ? connection
+                : token === RequestContextService
+                  ? requestContextService
+                  : activeOrderService,
     };
 }
 

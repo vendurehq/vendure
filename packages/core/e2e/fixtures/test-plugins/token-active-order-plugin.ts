@@ -69,7 +69,10 @@ export class OrderTokenResolver {
 
 @Resolver()
 export class CreateOrderResolver {
-    constructor(private orderService: OrderService, private customerService: CustomerService) {}
+    constructor(
+        private orderService: OrderService,
+        private customerService: CustomerService,
+    ) {}
 
     @Mutation()
     @Transaction()

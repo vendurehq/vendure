@@ -29,8 +29,37 @@ export interface DashboardDataTableDisplayComponent {
     component: DataTableDisplayComponent;
 }
 
+/**
+ * @description
+ * The props a {@link BulkActionComponent} receives.
+ *
+ * @docsCategory list-views
+ * @docsPage bulk-actions
+ */
 export type BulkActionContext<Item extends { id: string } & Record<string, any>> = {
+    /**
+     * @description
+     * The selected rows the table has loaded. A selection can span pages and can be
+     * restored after a reload before its rows load, so this list can be shorter than
+     * `selectedRowIds`. Use it to display rows, not to decide which rows an action runs on.
+     */
     selection: Item[];
+    /**
+     * @description
+     * The id of every selected row, loaded or not. An action that needs only ids
+     * (delete, assign to a channel) runs on these.
+     *
+     * @since 4.0.0
+     */
+    selectedRowIds: string[];
+    /**
+     * @description
+     * The selected ids that have no row in `selection`. An action that needs row data
+     * must be disabled while this is not empty, or load these rows first.
+     *
+     * @since 4.0.0
+     */
+    missingRowIds: string[];
     table: Table<Item>;
 };
 
@@ -44,23 +73,37 @@ export type BulkActionComponent<Item extends { id: string } & Record<string, any
  *
  * The component receives the following props:
  *
- * - `selection`: The selected row or rows
+ * - `selection`: The selected rows the table has loaded
+ * - `selectedRowIds`: The id of every selected row, also rows on other pages
+ * - `missingRowIds`: The selected ids with no loaded row in `selection`
  * - `table`: A reference to the TanStack Table instance powering the list
  *
  * The `table` object can be used to clear row selection after the action completes.
  *
+ * A list can show the rows of another Store than the Dashboard's, such as the Store which the
+ * "Sold in" picker of the product list picked. The server then only finds those rows in that
+ * Store. Send the action's requests with `useScopedApi()` instead of `api`, so they run in the
+ * Store which lists the rows. Outside such a list, `useScopedApi()` returns `api`.
+ *
  * @example
  * ```tsx
- * import { BulkActionComponent, DataTableBulkActionItem, usePaginatedList } from '\@vendure/dashboard';
+ * import {
+ *     BulkActionComponent,
+ *     DataTableBulkActionItem,
+ *     usePaginatedList,
+ *     useScopedApi,
+ * } from '\@vendure/dashboard';
  *
  * // This is an example of a bulk action that shows some typical
  * // uses of the provided props
  * export const MyBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
  *   const { refetchPaginatedList } = usePaginatedList();
+ *   // Runs in the Store of the list's rows
+ *   const scopedApi = useScopedApi();
  *
  *   const doTheAction = async () => {
- *     // Actual logic of the action
- *     // goes here...
+ *     // Actual logic of the action goes here, such as
+ *     // await scopedApi.mutate(myMutationDocument, { ids: selection.map(row => row.id) });
  *
  *     // On success, we refresh the list
  *     refetchPaginatedList();

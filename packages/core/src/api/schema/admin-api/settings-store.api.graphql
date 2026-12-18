@@ -1,8 +1,8 @@
 enum SettingsStoreScopeType {
     GLOBAL
     USER
-    CHANNEL
-    USER_AND_CHANNEL
+    STORE
+    USER_AND_STORE
     CUSTOM
 }
 

@@ -1,0 +1,37 @@
+---
+title: "CustomerStoreLinksMigrationResult"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migrateCustomerStoreLinks](/reference/typescript-api/migration/migrate-customer-store-links#migratecustomerstorelinks).
+
+```ts title="Signature"
+interface CustomerStoreLinksMigrationResult {
+    linked: number;
+    defaultChannelMembershipsSkipped: number;
+    otherMembershipsSkipped: number;
+}
+```
+
+<div className="members-wrapper">
+
+### linked
+
+<MemberInfo kind="property" type={`number`}   />
+
+The number of links written.
+### defaultChannelMembershipsSkipped
+
+<MemberInfo kind="property" type={`number`}   />
+
+The number of v3 memberships of the default Channel which were not copied.
+### otherMembershipsSkipped
+
+<MemberInfo kind="property" type={`number`}   />
+
+The number of other v3 memberships which were not copied, because the Channel has no Store or
+its Store is in another pool than the Customer.
+
+
+</div>

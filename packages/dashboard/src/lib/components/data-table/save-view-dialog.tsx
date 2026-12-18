@@ -1,14 +1,23 @@
-import { ColumnFiltersState } from '@tanstack/react-table';
-import React, { useState } from 'react';
-import { useSavedViews } from '../../hooks/use-saved-views.js';
-import { Button } from '../ui/button.js';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
-import { Input } from '../ui/input.js';
-import { Label } from '../ui/label.js';
-import { RadioGroup, RadioGroupItem } from '../ui/radio-group.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { ColumnFiltersState } from '@tanstack/react-table';
+import React, { useState } from 'react';
+
+import { useSavedViews } from '../../hooks/use-saved-views.js';
+import { getSavedViewColumnConfig } from '../../utils/saved-views-utils.js';
+import { Button } from '../ui/button.js';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '../ui/dialog.js';
+import { Input } from '../ui/input.js';
+import { Label } from '../ui/label.js';
+import { RadioGroup, RadioGroupItem } from '../ui/radio-group.js';
 
 interface SaveViewDialogProps {
     open: boolean;
@@ -30,18 +39,8 @@ export const SaveViewDialog: React.FC<SaveViewDialogProps> = ({
     const { pageId } = usePage();
     const { settings } = useUserSettings();
 
-    const defaultVisibility = {
-        id: false,
-        createdAt: false,
-        updatedAt: false,
-        type: false,
-        currencyCode: false,
-    }
     const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
-    const columnVisibility = pageId
-        ? (tableSettings?.columnVisibility ?? defaultVisibility)
-        : defaultVisibility;
-    const columnOrder = pageId ? (tableSettings?.columnOrder ?? []) : [];
+    const columnConfig = getSavedViewColumnConfig(tableSettings);
 
     const handleSave = async () => {
         if (!name.trim()) {
@@ -62,10 +61,7 @@ export const SaveViewDialog: React.FC<SaveViewDialogProps> = ({
                 name: name.trim(),
                 scope,
                 filters,
-                columnConfig : {
-                    columnVisibility,
-                    columnOrder,
-                },
+                columnConfig,
                 searchTerm,
             });
             toast.success(`View "${name}" saved successfully`);
@@ -103,7 +99,10 @@ export const SaveViewDialog: React.FC<SaveViewDialogProps> = ({
                     {canManageGlobalViews && (
                         <div className="space-y-2">
                             <Label>View Scope</Label>
-                            <RadioGroup value={scope} onValueChange={value => setScope(value as 'user' | 'global')}>
+                            <RadioGroup
+                                value={scope}
+                                onValueChange={value => setScope(value as 'user' | 'global')}
+                            >
                                 <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="user" id="scope-user" />
                                     <Label htmlFor="scope-user" className="font-normal">

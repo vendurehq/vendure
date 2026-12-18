@@ -1,22 +1,24 @@
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { AssignToChannelBulkAction } from '@/vdb/components/shared/assign-to-channel-bulk-action.js';
-import { RemoveFromChannelBulkAction } from '@/vdb/components/shared/remove-from-channel-bulk-action.js';
+import { ListInStoreBulkAction } from '@/vdb/components/shared/list-in-store-bulk-action.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import {
+    assignStockLocationsToStoresDocument,
+    removeStockLocationsFromStoresDocument,
+} from '@/vdb/graphql/store-listings.graphql.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
-import { Trans } from '@lingui/react/macro';
-import { TrashIcon } from 'lucide-react';
+import { plural } from '@lingui/core/macro';
+import { Plural, Trans } from '@lingui/react/macro';
+import { StoreIcon, TrashIcon, XCircleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { DeleteStockLocationsDialog } from './delete-stock-locations-dialog.js';
 
-import {
-    assignStockLocationsToChannelDocument,
-    removeStockLocationsFromChannelDocument,
-} from '../stock-locations.graphql.js';
-
-export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     const { refetchPaginatedList } = usePaginatedList();
     const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -27,15 +29,12 @@ export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({ selec
                 onClick={() => setDialogOpen(true)}
                 label={<Trans>Delete</Trans>}
                 icon={TrashIcon}
-                className="text-destructive"
-                // Keep the dropdown open so opening the dialog in the same tick doesn't race with
-                // the menu unmounting (which would prevent the dialog from mounting).
-                closeOnClick={false}
+                variant="destructive"
             />
             <DeleteStockLocationsDialog
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
-                selection={selection}
+                selection={selectedRowIds.map(id => ({ id }))}
                 onSuccess={() => {
                     refetchPaginatedList();
                     table.resetRowSelection();
@@ -45,35 +44,81 @@ export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({ selec
     );
 };
 
-export const AssignStockLocationsToChannelBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const AssignStockLocationsToStoresBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
+    const count = selectedRowIds.length;
     return (
-        <AssignToChannelBulkAction
-            selection={selection}
+        <ListInStoreBulkAction
             table={table}
-            entityType="stock locations"
-            mutationFn={api.mutate(assignStockLocationsToChannelDocument)}
+            label={<Trans>Assign to Stores…</Trans>}
+            dialogTitle={<Trans>Assign stock locations to Stores</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to assign{' '}
+                    <Plural
+                        value={count}
+                        one="# selected stock location"
+                        other="# selected stock locations"
+                    />{' '}
+                    to.
+                </Trans>
+            }
+            confirmLabel={<Trans>Assign to Stores</Trans>}
+            icon={StoreIcon}
             requiredPermissions={['UpdateStockLocation']}
-            buildInput={(channelId: string) => ({
-                stockLocationIds: selection.map(s => s.id),
-                channelId,
+            mutationFn={storeIds =>
+                api.mutate(assignStockLocationsToStoresDocument, {
+                    input: {
+                        stockLocationIds: selectedRowIds,
+                        storeIds,
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Assigned # stock location to selected Stores',
+                other: 'Assigned # stock locations to selected Stores',
             })}
         />
     );
 };
 
-export const RemoveStockLocationsFromChannelBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
-    const { activeChannel } = useChannel();
-
+export const RemoveStockLocationsFromStoresBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
+    const count = selectedRowIds.length;
     return (
-        <RemoveFromChannelBulkAction
-            selection={selection}
+        <ListInStoreBulkAction
             table={table}
-            entityType="stock locations"
-            mutationFn={api.mutate(removeStockLocationsFromChannelDocument)}
-            requiredPermissions={['UpdateStockLocation']}
-            buildInput={() => ({
-                stockLocationIds: selection.map(s => s.id),
-                channelId: activeChannel?.id,
+            label={<Trans>Remove from Stores…</Trans>}
+            dialogTitle={<Trans>Remove stock locations from Stores</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to remove{' '}
+                    <Plural
+                        value={count}
+                        one="# selected stock location"
+                        other="# selected stock locations"
+                    />{' '}
+                    from.
+                </Trans>
+            }
+            confirmLabel={<Trans>Remove from Stores</Trans>}
+            icon={XCircleIcon}
+            requiredPermissions={['DeleteStockLocation']}
+            mutationFn={storeIds =>
+                api.mutate(removeStockLocationsFromStoresDocument, {
+                    input: {
+                        stockLocationIds: selectedRowIds,
+                        storeIds,
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Removed # stock location from selected Stores',
+                other: 'Removed # stock locations from selected Stores',
             })}
         />
     );

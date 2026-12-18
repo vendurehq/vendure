@@ -2,7 +2,7 @@
 title: "FacetValueChecker"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/facet-value-checker/facet-value-checker.ts" sourceLine="53" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/facet-value-checker/facet-value-checker.ts" sourceLine="54" packageName="@vendure/core" />
 
 The FacetValueChecker is a helper class used to determine whether a given OrderLine consists
 of ProductVariants containing the given FacetValues.
@@ -29,7 +29,7 @@ export const hasFacetValues = new PromotionCondition({
   async check(ctx, order, args) {
     let matches = 0;
     for (const line of order.lines) {
-      if (await facetValueChecker.hasFacetValues(line, args.facets)) {
+      if (await facetValueChecker.hasFacetValues(line, args.facets, ctx)) {
           matches += line.quantity;
       }
     }
@@ -40,9 +40,10 @@ export const hasFacetValues = new PromotionCondition({
 
 ```ts title="Signature"
 class FacetValueChecker implements OnModuleInit {
-    constructor(connection: TransactionalConnection, cacheService: CacheService, eventBus?: EventBus)
+    constructor(connection: TransactionalConnection, cacheService: CacheService, eventBus: EventBus, requestContextCache?: RequestContextCacheService)
     onModuleInit() => any;
     hasFacetValues(orderLine: OrderLine, facetValueIds: ID[], ctx?: RequestContext) => Promise<boolean>;
+    variantHasFacetValues(variantId: ID, facetValueIds: ID[], ctx?: RequestContext) => Promise<boolean>;
 }
 ```
 * Implements: OnModuleInit
@@ -63,6 +64,13 @@ class FacetValueChecker implements OnModuleInit {
 Checks a given [OrderLine](/reference/typescript-api/entities/order-line#orderline) against the facetValueIds and returns
 `true` if the associated [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) & [Product](/reference/typescript-api/entities/product#product) together
 have *all* the specified [FacetValue](/reference/typescript-api/entities/facet-value#facetvalue)s.
+### variantHasFacetValues
+
+<MemberInfo kind="method" type={`(variantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, facetValueIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns `true` if the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) with the given id and its [Product](/reference/typescript-api/entities/product#product)
+together have *all* the specified [FacetValue](/reference/typescript-api/entities/facet-value#facetvalue)s. For example, a promotion uses it to
+check the ProductVariant of a kit (see [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup)).
 
 
 </div>

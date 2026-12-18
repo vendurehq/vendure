@@ -1,25 +1,32 @@
 import { VendurePlugin, VendurePluginMetadata } from '@vendure/core';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import path from 'path';
 import type { Plugin } from 'vite';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginInfo } from '../types.js';
 import { filterActivePluginInfo } from '../utils/get-active-plugin-info.js';
 import { bundleEntryPlugin } from '../vite-plugin-bundle-entry.js';
+import { chunkHashPlugin } from '../vite-plugin-chunk-hash.js';
 import { viteConfigPlugin } from '../vite-plugin-config.js';
 import { dashboardMetadataPlugin } from '../vite-plugin-dashboard-metadata.js';
+import { deprecatedAliasPlugin } from '../vite-plugin-deprecated-alias.js';
 import { hmrPlugin } from '../vite-plugin-hmr.js';
 import { dashboardTailwindSourcePlugin } from '../vite-plugin-tailwind-source.js';
 import { themeVariablesPlugin } from '../vite-plugin-theme.js';
 import { transformIndexHtmlPlugin } from '../vite-plugin-transform-index.js';
+import {
+    createDashboardPlugins,
+    VitePluginVendureDashboardOptions,
+} from '../vite-plugin-vendure-dashboard.js';
 
 // ─── Typed hook helpers ─────────────────────────────────────────────────────
 // Thin wrappers that cast once so individual tests stay type-safe without
-// @ts-expect-error on every call.
+// a type-error suppression comment on every call.
 
 // eslint-disable-next-line @typescript-eslint/no-empty-function
 const noop = () => {};
@@ -180,7 +187,8 @@ describe('themeVariablesPlugin', () => {
         expect(result).toContain('@theme inline');
         expect(result).toContain('--color-background: var(--background);');
         expect(result).toContain('--radius-sm:');
-        expect(result).toContain('--shadow-sm:');
+        expect(result).toContain('--shadow-*: initial;');
+        expect(result).toContain('--shadow-overlay: var(--shadow-overlay);');
         expect(result).toContain('--font-sans: var(--font-sans);');
         expect(result).toContain('--color-dev-mode: var(--dev-mode);');
         // `brand` is a published design-tokens v2 slot and is mapped automatically
@@ -192,11 +200,48 @@ describe('themeVariablesPlugin', () => {
         const css = `@import 'virtual:admin-theme-inline';`;
         const result = callTransform(plugin, css, '/app/styles.css');
         // All radius values should be direct token values, not calc() expressions
-        expect(result).not.toContain('calc(');
+        expect(result).not.toMatch(/--radius-[\w-]+: calc\(/);
         expect(result).toContain('--radius-sm: 0.125rem;');
         expect(result).toContain('--radius-md: 0.25rem;');
         expect(result).toContain('--radius-lg: 0.375rem;');
         expect(result).toContain('--radius-xl: 0.5rem;');
+    });
+
+    it('emits the design-system type scale inside the @theme inline block', () => {
+        const plugin = themeVariablesPlugin({});
+        const css = `@import 'virtual:admin-theme-inline';`;
+        const result = callTransform(plugin, css, '/app/styles.css');
+        // `text-sm` is the 14px body size on a 20px line, as in Tailwind
+        expect(result).toContain('--text-sm: 0.875rem;');
+        expect(result).toContain('--text-sm--line-height: calc(1.25 / 0.875);');
+        expect(result).toContain('--text-2xs: 0.6875rem;');
+        expect(result).toContain('--text-xs: 0.75rem;');
+        expect(result).toContain('--font-weight-semibold: 600;');
+        expect(result).toContain('--tracking-tight: -0.025em;');
+        expect(result).toContain('--font-sans--font-feature-settings: "cv11", "ss01", "ss03";');
+        expect(result).toContain('--font-display: var(--font-display);');
+    });
+
+    it('defines a runtime variable for every design-token font family', () => {
+        const plugin = themeVariablesPlugin({ theme: { light: { 'font-display': 'serif' } } });
+        const css = `@import 'virtual:admin-theme';`;
+        const result = callTransform(plugin, css, '/app/styles.css');
+        expect(result).toContain('--font-display: serif;');
+        expect(result).toMatch(/\.dark \{[^}]*--font-display: "Public Sans Variable"/);
+    });
+
+    it('takes the colour ramps and the default radius from design-tokens css/shadcn', () => {
+        const plugin = themeVariablesPlugin({});
+        const injected = callTransform(plugin, `@import 'virtual:admin-theme';`, '/app/styles.css');
+        const shadcnPath = createRequire(__filename).resolve('@vendure-io/design-tokens/css/shadcn');
+        const shadcn = fs.readFileSync(shadcnPath, 'utf-8');
+        const styles = fs.readFileSync(path.join(__dirname, '../../src/app/styles.css'), 'utf-8');
+
+        expect(styles).toContain("@import '@vendure-io/design-tokens/css/shadcn';");
+        for (const name of ['--destructive-900', '--brand-500', '--viz-1', '--radius']) {
+            expect(shadcn).toMatch(new RegExp(`:root \\{[^}]*${name}: `));
+            expect(injected).not.toContain(`${name}: `);
+        }
     });
 
     it('handles both virtual imports in the same file', () => {
@@ -231,6 +276,48 @@ describe('themeVariablesPlugin', () => {
         expect(result).toContain('--ease-in-out:');
         // The raw camelCase key must not leak through
         expect(result).not.toContain('--ease-inOut');
+    });
+
+    // OSS-982 — the themed shadows are runtime variables per theme
+    it('writes the themed shadows into :root and .dark and maps them in @theme inline', () => {
+        const plugin = themeVariablesPlugin({});
+        const css = `@import 'virtual:admin-theme';\n@import 'virtual:admin-theme-inline';`;
+        const result: string = callTransform(plugin, css, '/app/styles.css');
+        const darkStart = result.indexOf('.dark');
+        const root = result.slice(0, darkStart);
+        const dark = result.slice(darkStart, result.indexOf('@theme inline'));
+        for (const key of ['overlay', 'control', 'scrolled']) {
+            expect(root).toContain(`--shadow-${key}:`);
+            expect(dark).toContain(`--shadow-${key}:`);
+            expect(result).toContain(`--shadow-${key}: var(--shadow-${key});`);
+        }
+        expect(root).not.toContain('--shadow-overlay: 0 0 0 1px oklch(1 0 0');
+        expect(dark).toContain('--shadow-overlay: 0 0 0 1px oklch(1 0 0');
+    });
+
+    it('lets a custom theme override a themed shadow', () => {
+        const plugin = themeVariablesPlugin({
+            theme: { light: { 'shadow-overlay': 'none' }, dark: { 'shadow-control': 'none' } },
+        });
+        const css = `@import 'virtual:admin-theme';`;
+        const result: string = callTransform(plugin, css, '/app/styles.css');
+        const darkStart = result.indexOf('.dark');
+        expect(result.slice(0, darkStart)).toContain('--shadow-overlay: none;');
+        expect(result.slice(darkStart)).toContain('--shadow-control: none;');
+    });
+
+    // OSS-1063 — `@vendure-io/ui` reads kebab-case motion names
+    it('kebab-cases camelCase duration and animation keys and keyframe names', () => {
+        const plugin = themeVariablesPlugin({});
+        const css = `@import 'virtual:admin-theme-inline';`;
+        const result: string = callTransform(plugin, css, '/app/styles.css');
+        expect(result).toContain('--transition-duration-row-enter:');
+        expect(result).toContain('--animate-live-pulse: live-pulse ');
+        expect(result).toContain('@keyframes live-pulse {');
+        expect(result).toContain('@keyframes spin-slow {');
+        expect(result).not.toMatch(/--transition-duration-[a-z]*[A-Z]/);
+        expect(result).not.toMatch(/--animate-[a-z]*[A-Z]/);
+        expect(result).not.toMatch(/@keyframes [a-z]*[A-Z]/);
     });
 
     it('emits top-level @keyframes blocks with kebab-cased CSS properties', () => {
@@ -436,8 +523,8 @@ describe('viteConfigPlugin', () => {
         expect(result.publicDir).toBe('/custom/public');
     });
 
-    it('sets resolve aliases for @/vdb and @/graphql', () => {
-        const plugin = viteConfigPlugin({ packageRoot });
+    it('source mode: sets resolve aliases for @/vdb and @/graphql', () => {
+        const plugin = viteConfigPlugin({ packageRoot, mode: 'source' });
         const result = callConfig(plugin, {}, { command: 'serve' });
         const aliases = result.resolve.alias as Record<string, string>;
         expect(aliases['@/vdb']).toBe(path.resolve(packageRoot, './src/lib'));
@@ -450,7 +537,7 @@ describe('viteConfigPlugin', () => {
         const result = callConfig(plugin, config, { command: 'serve' });
         const aliases = result.resolve.alias as Record<string, string>;
         expect(aliases['@custom']).toBe('/custom/path');
-        expect(aliases['@/vdb']).toBeDefined();
+        expect(aliases['@vendure/dashboard']).toBeDefined();
     });
 
     it('sets the @/gql alias to graphql.ts inside gqlOutputPath', () => {
@@ -481,6 +568,14 @@ describe('viteConfigPlugin', () => {
         expect(result.optimizeDeps.exclude).toContain('@vendure/dashboard');
         expect(result.optimizeDeps.exclude).toContain('virtual:vendure-ui-config');
         expect(result.optimizeDeps.exclude).toContain('virtual:dashboard-extensions');
+    });
+
+    // A pre-bundled `@vendure-io/ui/lib/base-ui` carries its own @base-ui/react, so its
+    // primitives lose the context of the source-served atoms ("ComboboxRootContext is missing").
+    it('excludes @vendure-io/ui from the dep optimizer', () => {
+        const plugin = viteConfigPlugin({ packageRoot });
+        const result = callConfig(plugin, {}, { command: 'serve' });
+        expect(result.optimizeDeps.exclude).toContain('@vendure-io/ui');
     });
 
     it('sets optimizeDeps.include with recharts etc', () => {
@@ -863,13 +958,10 @@ describe('dashboardTailwindSourcePlugin', () => {
         expect(sourceLines.some((l: string) => l.includes("'/active/dashboard'"))).toBe(true);
         expect(sourceLines.some((l: string) => l.includes('/inactive/'))).toBe(false);
     });
-    // Tests for the bundle mode (#4719 `useExperimentalBundle`)
-    describe('useExperimentalBundle: styles.css handling', () => {
+    // #4719 — the dashboard's own utility classes live in the pre-built bundle
+    describe('styles.css handling of the bundle', () => {
         function setupBundlePlugin(pluginInfo: PluginInfo[], packageRoot = '/fake/dashboard') {
-            return setupConfigLoaderPlugin(
-                dashboardTailwindSourcePlugin({ packageRoot, useExperimentalBundle: true }),
-                pluginInfo,
-            );
+            return setupConfigLoaderPlugin(dashboardTailwindSourcePlugin({ packageRoot }), pluginInfo);
         }
 
         it('adds @source for the bundle dir when transforming styles.css', async () => {
@@ -880,8 +972,11 @@ describe('dashboardTailwindSourcePlugin', () => {
             expect(result.code).toContain(`@source '${path.join(packageRoot, 'dist/bundle')}'`);
         });
 
-        it('without useExperimentalBundle: no bundle @source in styles.css', async () => {
-            const plugin = setupConfigLoaderPlugin(dashboardTailwindSourcePlugin(), []);
+        it('source mode: no bundle @source in styles.css', async () => {
+            const plugin = setupConfigLoaderPlugin(
+                dashboardTailwindSourcePlugin({ packageRoot: '/fake/dashboard', mode: 'source' }),
+                [],
+            );
             const css = `@tailwind utilities;\n${markerComment}\n`;
             const result = await callTransformWithContext(plugin, {}, css, '/some/app/styles.css');
             expect(result).toBeDefined();
@@ -985,20 +1080,21 @@ describe('bundleEntryPlugin', () => {
     });
 });
 
-// ─── viteConfigPlugin: useExperimentalBundle (#4719) ─────────────────────────
+// ─── viteConfigPlugin: bundle and source modes (#4719) ───────────────────────
 
-describe('viteConfigPlugin: useExperimentalBundle', () => {
+describe('viteConfigPlugin: modes', () => {
     const packageRoot = '/fake/dashboard';
 
-    it('without flag: no @vendure/dashboard alias (defaults to source-shipping)', () => {
-        const plugin = viteConfigPlugin({ packageRoot });
+    // The package entry is the bundle, so extension code would otherwise load a second copy
+    it('source mode: aliases @vendure/dashboard to the source entry', () => {
+        const plugin = viteConfigPlugin({ packageRoot, mode: 'source' });
         const result = callConfig(plugin, {}, { command: 'serve' });
         const aliases = result.resolve.alias as Record<string, string>;
-        expect(aliases['@vendure/dashboard']).toBeUndefined();
+        expect(aliases['@vendure/dashboard']).toBe(path.resolve(packageRoot, './src/lib/index.ts'));
     });
 
-    it('with flag: adds Vite resolve alias @vendure/dashboard -> dist/bundle/lib.js', () => {
-        const plugin = viteConfigPlugin({ packageRoot, useExperimentalBundle: true });
+    it('bundle mode (default): adds Vite resolve alias @vendure/dashboard -> dist/bundle/lib.js', () => {
+        const plugin = viteConfigPlugin({ packageRoot });
         const result = callConfig(plugin, {}, { command: 'serve' });
         const aliases = result.resolve.alias as Record<string, string>;
         expect(aliases['@vendure/dashboard']).toBe(path.resolve(packageRoot, './dist/bundle/lib.js'));
@@ -1006,16 +1102,12 @@ describe('viteConfigPlugin: useExperimentalBundle', () => {
 
     // A stale `lib.js` served from the browser's immutable cache alongside a fresh
     // `main.js` loads two copies of the shared chunks, splitting React contexts.
-    it('with flag: versions the lib.js alias by bundle content so a changed bundle gets a new URL', () => {
+    it('bundle mode: versions the lib.js alias by bundle content so a changed bundle gets a new URL', () => {
         const realRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vdb-bundle-'));
         const libEntry = path.join(realRoot, 'dist/bundle/lib.js');
         fs.mkdirSync(path.dirname(libEntry), { recursive: true });
         const getAlias = () => {
-            const result = callConfig(
-                viteConfigPlugin({ packageRoot: realRoot, useExperimentalBundle: true }),
-                {},
-                { command: 'serve' },
-            );
+            const result = callConfig(viteConfigPlugin({ packageRoot: realRoot }), {}, { command: 'serve' });
             return (result.resolve.alias as Record<string, string>)['@vendure/dashboard'];
         };
         try {
@@ -1032,55 +1124,99 @@ describe('viteConfigPlugin: useExperimentalBundle', () => {
         }
     });
 
-    it('with flag: still keeps @/vdb and @/graphql aliases', () => {
-        const plugin = viteConfigPlugin({ packageRoot, useExperimentalBundle: true });
+    // With the bundle, aliasing these to the source would load a second copy of src/lib.
+    // deprecatedAliasPlugin redirects them to the bundle instead.
+    it('bundle mode: no @/vdb or @/graphql alias to the source', () => {
+        const plugin = viteConfigPlugin({ packageRoot });
         const result = callConfig(plugin, {}, { command: 'serve' });
         const aliases = result.resolve.alias as Record<string, string>;
-        expect(aliases['@/vdb']).toBe(path.resolve(packageRoot, './src/lib'));
-        expect(aliases['@/graphql']).toBe(path.resolve(packageRoot, './src/lib/graphql'));
+        expect(aliases['@/vdb']).toBeUndefined();
+        expect(aliases['@/graphql']).toBeUndefined();
     });
 
     // Otherwise the bundle gets a raw `@lingui/core` while extension code gets an
     // optimized copy (two `i18n` singletons), and it is discovered late on cold start.
     it('optimizeDeps.include pre-bundles the Lingui runtime in both modes', () => {
-        const off = callConfig(viteConfigPlugin({ packageRoot }), {}, { command: 'serve' });
-        const on = callConfig(
-            viteConfigPlugin({ packageRoot, useExperimentalBundle: true }),
+        const source = callConfig(
+            viteConfigPlugin({ packageRoot, mode: 'source' }),
             {},
             { command: 'serve' },
         );
-        for (const result of [off, on]) {
+        const bundle = callConfig(viteConfigPlugin({ packageRoot }), {}, { command: 'serve' });
+        for (const result of [source, bundle]) {
             expect(result.optimizeDeps.include).toContain('@lingui/core');
             expect(result.optimizeDeps.include).toContain('@lingui/react');
         }
     });
 
-    it('optimizeDeps.exclude always includes virtual:plugin-translations (regardless of flag)', () => {
-        const off = callConfig(viteConfigPlugin({ packageRoot }), {}, { command: 'serve' });
-        const on = callConfig(
-            viteConfigPlugin({ packageRoot, useExperimentalBundle: true }),
+    it('optimizeDeps.exclude always includes virtual:plugin-translations', () => {
+        const source = callConfig(
+            viteConfigPlugin({ packageRoot, mode: 'source' }),
             {},
             { command: 'serve' },
         );
-        expect(off.optimizeDeps.exclude).toContain('virtual:plugin-translations');
-        expect(on.optimizeDeps.exclude).toContain('virtual:plugin-translations');
+        const bundle = callConfig(viteConfigPlugin({ packageRoot }), {}, { command: 'serve' });
+        expect(source.optimizeDeps.exclude).toContain('virtual:plugin-translations');
+        expect(bundle.optimizeDeps.exclude).toContain('virtual:plugin-translations');
     });
 
     it('optimizeDeps.exclude still contains @vendure/dashboard + @/vdb in both modes', () => {
-        // Source-mode needs them excluded so Vite doesn't try to pre-bundle the
-        // dashboard source. Bundle-mode keeps them excluded as well so Vite's
+        // Source mode needs them excluded so Vite doesn't try to pre-bundle the
+        // dashboard source. Bundle mode keeps them excluded as well so Vite's
         // dep scanner doesn't walk into the dashboard's source files for things
         // like `await import('virtual:plugin-translations')` in load-i18n-messages.
-        const off = callConfig(viteConfigPlugin({ packageRoot }), {}, { command: 'serve' });
-        const on = callConfig(
-            viteConfigPlugin({ packageRoot, useExperimentalBundle: true }),
+        const source = callConfig(
+            viteConfigPlugin({ packageRoot, mode: 'source' }),
             {},
             { command: 'serve' },
         );
-        expect(off.optimizeDeps.exclude).toContain('@vendure/dashboard');
-        expect(off.optimizeDeps.exclude).toContain('@/vdb');
-        expect(on.optimizeDeps.exclude).toContain('@vendure/dashboard');
-        expect(on.optimizeDeps.exclude).toContain('@/vdb');
+        const bundle = callConfig(viteConfigPlugin({ packageRoot }), {}, { command: 'serve' });
+        for (const result of [source, bundle]) {
+            expect(result.optimizeDeps.exclude).toContain('@vendure/dashboard');
+            expect(result.optimizeDeps.exclude).toContain('@/vdb');
+        }
+    });
+});
+
+// ─── deprecatedAliasPlugin ───────────────────────────────────────────────────
+
+describe('deprecatedAliasPlugin', () => {
+    const packageRoot = '/fake/dashboard';
+
+    function setup() {
+        const plugin = deprecatedAliasPlugin({ packageRoot });
+        const warn = vi.fn();
+        (plugin.configResolved as any)({ logger: { warn } });
+        const resolveId = (source: string, importer?: string) =>
+            (plugin.resolveId as any).call({}, source, importer);
+        return { resolveId, warn };
+    }
+
+    it('redirects @/vdb and @/graphql imports to the bundle library entry', () => {
+        const { resolveId } = setup();
+        const libEntry = path.resolve(packageRoot, './dist/bundle/lib.js');
+        expect(resolveId('@/vdb/components/ui/button', '/app/ext.tsx')).toBe(libEntry);
+        expect(resolveId('@/vdb', '/app/ext.tsx')).toBe(libEntry);
+        expect(resolveId('@/graphql/graphql', '/app/ext.tsx')).toBe(libEntry);
+    });
+
+    it('ignores other imports', () => {
+        const { resolveId, warn } = setup();
+        expect(resolveId('@/gql', '/app/ext.tsx')).toBeUndefined();
+        expect(resolveId('@/vdbx/foo', '/app/ext.tsx')).toBeUndefined();
+        expect(resolveId('@vendure/dashboard', '/app/ext.tsx')).toBeUndefined();
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('warns once per importing file', () => {
+        const { resolveId, warn } = setup();
+        resolveId('@/vdb/components/ui/button', '/app/a.tsx');
+        resolveId('@/vdb/components/ui/input', '/app/a.tsx');
+        resolveId('@/graphql/graphql', '/app/b.tsx');
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(warn.mock.calls[0][0]).toContain('"@/vdb/components/ui/button"');
+        expect(warn.mock.calls[0][0]).toContain('@vendure/dashboard');
+        expect(warn.mock.calls[1][0]).toContain('"@/graphql"');
     });
 });
 
@@ -1113,7 +1249,7 @@ describe('filterActivePluginInfo', () => {
     // Fails open: a missing `plugins` key means "no filtering information",
     // not "disable everything", so the discovered pluginInfo is returned as-is.
     it('returns pluginInfo unchanged when the plugins key is missing', () => {
-        const result = filterActivePluginInfo([makePluginInfo('A')], {} as { plugins?: undefined });
+        const result = filterActivePluginInfo([makePluginInfo('A')], {});
         expect(result.map(p => p.name)).toEqual(['A']);
     });
 
@@ -1180,5 +1316,115 @@ describe('filterActivePluginInfo', () => {
             });
             expect(result.map(p => p.name)).toEqual(['SelfComposingPlugin']);
         });
+    });
+});
+
+// ─── chunkHashPlugin ────────────────────────────────────────────────────────
+
+describe('chunkHashPlugin', () => {
+    function callAugmentChunkHash(plugin: Plugin) {
+        return (plugin.augmentChunkHash as () => string)();
+    }
+
+    it('applies only to builds', () => {
+        expect(chunkHashPlugin().apply).toBe('build');
+    });
+
+    // #5564 — a new value on each call, so no build reuses a chunk hash from another build
+    it('returns a new value on each call', () => {
+        const plugin = chunkHashPlugin();
+        const first = callAugmentChunkHash(plugin);
+        expect(first).toMatch(/^[0-9a-f-]{36}$/);
+        expect(callAugmentChunkHash(plugin)).not.toBe(first);
+    });
+});
+
+describe('vendureDashboardPlugin: chunkHash wiring', () => {
+    const originalLinguiConfig = process.env.LINGUI_CONFIG;
+
+    afterEach(() => {
+        if (originalLinguiConfig === undefined) {
+            delete process.env.LINGUI_CONFIG;
+        } else {
+            process.env.LINGUI_CONFIG = originalLinguiConfig;
+        }
+    });
+
+    // Every other plugin is disabled, so the test constructs only the plugins it checks.
+    const otherPluginsDisabled = {
+        tanstackRouter: true,
+        linguiBabel: true,
+        react: true,
+        lingui: true,
+        themeVariables: true,
+        tailwindSource: true,
+        tailwindcss: true,
+        configLoader: true,
+        bundleEntry: true,
+        adminApiSchema: true,
+        dashboardMetadata: true,
+        uiConfig: true,
+        gqlTada: true,
+        transformIndexHtml: true,
+        translations: true,
+        hmr: true,
+    };
+
+    function pluginNames(disablePlugins?: VitePluginVendureDashboardOptions['disablePlugins']) {
+        return createDashboardPlugins(
+            {
+                vendureConfigPath: './vendure-config.ts',
+                disablePlugins: { ...otherPluginsDisabled, ...disablePlugins },
+            },
+            path.resolve(import.meta.dirname, '../..'),
+        )
+            .flat()
+            .map(p => (p && typeof p === 'object' && 'name' in p ? p.name : undefined));
+    }
+
+    // #5564
+    it('includes the chunk hash plugin by default', () => {
+        expect(pluginNames()).toContain('vendure:chunk-hash');
+    });
+
+    // #5564 — disabling viteConfig must not turn the fix off
+    it('keeps the chunk hash plugin when viteConfig is disabled', () => {
+        expect(pluginNames({ viteConfig: true })).toContain('vendure:chunk-hash');
+    });
+
+    it('drops the chunk hash plugin when chunkHash is disabled', () => {
+        expect(pluginNames({ chunkHash: true })).not.toContain('vendure:chunk-hash');
+    });
+});
+
+// ─── vendureDashboardPlugin: bundle and source modes (#4719) ─────────────────
+
+describe('vendureDashboardPlugin: modes', () => {
+    function pluginNames(mode?: 'bundle' | 'source') {
+        return createDashboardPlugins(
+            {
+                vendureConfigPath: './vendure-config.ts',
+                // These read the Vendure config or the file system when created
+                disablePlugins: { configLoader: true, gqlTada: true, translations: true },
+            },
+            path.resolve(import.meta.dirname, '../..'),
+            mode,
+        )
+            .flat(Infinity as 1)
+            .map(p => (p && typeof p === 'object' && 'name' in p ? p.name : undefined));
+    }
+
+    it('bundle mode (default): serves the bundle, without the TanStack Router plugin', () => {
+        const names = pluginNames();
+        expect(names).toContain('vendure:bundle-entry');
+        expect(names).toContain('vendure:deprecated-alias');
+        expect(names.some(n => n?.startsWith('tanstack-router'))).toBe(false);
+    });
+
+    it('source mode: generates the route tree, without the bundle plugins', () => {
+        const names = pluginNames('source');
+        expect(names).not.toContain('vendure:bundle-entry');
+        expect(names).not.toContain('vendure:deprecated-alias');
+        expect(names.some(n => n?.startsWith('tanstack-router'))).toBe(true);
     });
 });

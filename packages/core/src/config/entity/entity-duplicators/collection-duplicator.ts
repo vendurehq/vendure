@@ -8,9 +8,12 @@ import {
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Collection } from '../../../entity/collection/collection.entity';
+import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { getCatalogStoreIdOfRead } from '../../../service/helpers/utils/owner-scope';
 import { CollectionService } from '../../../service/services/collection.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
+let channelAssignmentService: ChannelAssignmentService;
 let connection: TransactionalConnection;
 let collectionService: CollectionService;
 
@@ -31,15 +34,15 @@ export const collectionDuplicator = new EntityDuplicator({
     args: {},
     init(injector: Injector) {
         connection = injector.get(TransactionalConnection);
+        channelAssignmentService = injector.get(ChannelAssignmentService);
         collectionService = injector.get(CollectionService);
     },
     async duplicate({ ctx, id }) {
         const collection = await connection.getEntityOrThrow(ctx, Collection, id, {
-            channelId: ctx.channelId,
+            storeId: getCatalogStoreIdOfRead(ctx),
             relations: {
                 featuredAsset: true,
                 assets: true,
-                channels: true,
             },
         });
         const translations: CreateCollectionTranslationInput[] = collection.translations.map(translation => {
@@ -57,14 +60,16 @@ export const collectionDuplicator = new EntityDuplicator({
             assetIds: collection.assets.map(value => value.assetId),
             parentId: collection.parentId,
             translations,
-            customFields: collection.customFields,
+            customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Collection, collection),
             filters: collection.filters.map(filter => ({
                 code: filter.code,
                 arguments: filter.args,
             })),
         };
 
-        const duplicatedCollection = await collectionService.create(ctx, collectionInput);
+        const duplicatedCollection = await collectionService.create(ctx, collectionInput, {
+            generatedSlugs: true,
+        });
         return duplicatedCollection;
     },
 });

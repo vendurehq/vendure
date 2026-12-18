@@ -1,21 +1,31 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import {
     PaginatedListDataTable,
     PaginatedListRefresherRegisterFn,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { useLingui } from '@lingui/react/macro';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
+
+import { ScopeStorePicker } from '../../../../common/scope-store-picker.js';
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
-    AssignProductVariantsToChannelBulkAction,
     DeleteProductVariantsBulkAction,
-    RemoveProductVariantsFromChannelBulkAction,
+    EditProductVariantPricesBulkAction,
+    ListProductVariantsInStoreBulkAction,
+    PauseProductVariantsInStoreBulkAction,
+    ResumeProductVariantsInStoreBulkAction,
+    UnlistProductVariantsFromStoreBulkAction,
 } from '../../_product-variants/components/product-variant-bulk-actions.js';
 import { productVariantListDocument } from '../products.graphql.js';
 
@@ -26,16 +36,46 @@ interface ProductVariantsTableProps {
     actions?: ReactNode;
 }
 
-export function ProductVariantsTable({
+// Hoisted to module scope so re-renders (e.g. "Load more" in the dropdown) do not unmount the cell
+const PickAStoreForPriceCell = () => <PickAStorePrompt />;
+const PickAStoreForStockCell = () => <PickAStorePrompt message={<Trans>Pick a Store to see stock</Trans>} />;
+const disabledColumn = { meta: { disabled: true } };
+// Wide enough for the whole prompt; at the default text column width it is cut on both sides
+const promptColumnMeta = { width: '10rem' };
+
+export function ProductVariantsTable(props: Readonly<ProductVariantsTableProps>) {
+    // The Store whose variants, prices and stock the table shows: the page's scope until the
+    // table's "Sold in" picker or a "Pick a Store" prompt picks one. The page can stay mounted when
+    // the product changes, and a Store picked for one product is not the next product's.
+    const [picked, setPicked] = useState<{ productId: string; scope: DashboardScope }>();
+    const scope = picked?.productId === props.productId ? picked.scope : undefined;
+    // The key gives each product its own component state: the selection, the page, the sorting, the
+    // filters and the rows shown while a query loads.
+    return (
+        <LocalScopeProvider
+            scope={scope}
+            onScopeChange={next => setPicked({ productId: props.productId, scope: next })}
+        >
+            <VariantsOfProductTable key={props.productId} {...props} />
+        </LocalScopeProvider>
+    );
+}
+
+function VariantsOfProductTable({
     productId,
     registerRefresher,
     title,
     actions,
-}: ProductVariantsTableProps) {
+}: Readonly<ProductVariantsTableProps>) {
     const { pageId } = usePage();
     const { setTableSettings } = useUserSettings();
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
+    const { scope, store } = useScope();
+    // Prices and stock exist per Store (global or Seller without a Store has none)
+    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    // A variant of the table's Store opens in that Store, which can read it
+    const storeSearch = useLocalStoreSearch();
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -44,29 +84,48 @@ export function ProductVariantsTable({
     return (
         <PaginatedListDataTable
             title={title}
-            actions={actions}
+            actions={
+                <>
+                    <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+                    {actions}
+                </>
+            }
             registerRefresher={registerRefresher}
             listQuery={productVariantListDocument}
             transformVariables={variables => ({
                 ...variables,
                 productId,
             })}
+            // The default query key does not include productId, so without it all products share one cache entry
+            transformQueryKey={queryKey => [...queryKey, productId]}
             defaultVisibility={{
                 featuredAsset: true,
                 name: true,
                 enabled: true,
-                price: true,
-                priceWithTax: true,
-                stockLevels: true,
+                ...(hasNoStore
+                    ? { pricePrompt: true, stockPrompt: true }
+                    : { price: true, priceWithTax: true, stockLevels: true }),
             }}
             bulkActions={[
                 [
                     {
-                        component: AssignProductVariantsToChannelBulkAction,
+                        component: ListProductVariantsInStoreBulkAction,
                         order: 100,
                     },
                     {
-                        component: RemoveProductVariantsFromChannelBulkAction,
+                        component: PauseProductVariantsInStoreBulkAction,
+                        order: 110,
+                    },
+                    {
+                        component: ResumeProductVariantsInStoreBulkAction,
+                        order: 120,
+                    },
+                    {
+                        component: UnlistProductVariantsFromStoreBulkAction,
+                        order: 130,
+                    },
+                    {
+                        component: EditProductVariantPricesBulkAction,
                         order: 200,
                     },
                     {
@@ -83,36 +142,67 @@ export function ProductVariantsTable({
             customizeColumns={{
                 name: {
                     header: t`Variant name`,
+                    // Truncation can hide the size or other distinguishing option at the end of the name.
                     cell: ({ row: { original } }) => (
                         <DetailPageButton
                             href={`../../product-variants/${original.id}`}
                             label={original.name}
+                            search={storeSearch}
+                            className="inline-block text-balance wrap-anywhere whitespace-normal"
                         />
                     ),
                 },
-                currencyCode: {
-                    cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
-                },
-                price: {
-                    meta: {
-                        dependencies: ['currencyCode'],
-                    },
-                    cell: ({ row: { original } }) => (
-                        <Money value={original.price} currency={original.currencyCode} />
-                    ),
-                },
-                priceWithTax: {
-                    meta: {
-                        dependencies: ['currencyCode'],
-                    },
-                    cell: ({ row: { original } }) => (
-                        <Money value={original.priceWithTax} currency={original.currencyCode} />
-                    ),
-                },
-                stockLevels: {
-                    cell: ({ row: { original } }) => <StockLevelLabel stockLevels={original.stockLevels} />,
-                },
+                currencyCode: hasNoStore
+                    ? disabledColumn
+                    : {
+                          cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
+                      },
+                price: hasNoStore
+                    ? disabledColumn
+                    : {
+                          meta: {
+                              dependencies: ['currencyCode'],
+                          },
+                          cell: ({ row: { original } }) => (
+                              <Money value={original.price} currency={original.currencyCode} />
+                          ),
+                      },
+                priceWithTax: hasNoStore
+                    ? disabledColumn
+                    : {
+                          meta: {
+                              dependencies: ['currencyCode'],
+                          },
+                          cell: ({ row: { original } }) => (
+                              <Money value={original.priceWithTax} currency={original.currencyCode} />
+                          ),
+                      },
+                stockLevels: hasNoStore
+                    ? disabledColumn
+                    : {
+                          cell: ({ row: { original } }) => (
+                              <StockLevelLabel stockLevels={original.stockLevels} />
+                          ),
+                      },
             }}
+            additionalColumns={
+                hasNoStore
+                    ? {
+                          pricePrompt: {
+                              header: t`Price`,
+                              enableSorting: false,
+                              cell: PickAStoreForPriceCell,
+                              meta: promptColumnMeta,
+                          },
+                          stockPrompt: {
+                              header: t`Stock levels`,
+                              enableSorting: false,
+                              cell: PickAStoreForStockCell,
+                              meta: promptColumnMeta,
+                          },
+                      }
+                    : undefined
+            }
             page={page}
             itemsPerPage={pageSize}
             sorting={sorting}

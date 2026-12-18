@@ -1,7 +1,7 @@
 ---
 title: "Roles"
 metaTitle: "Role-Based Access Control (RBAC) in Vendure"
-metaDescription: "How Vendure uses roles to group permissions and control administrator access, including built-in roles, custom roles, and granting roles per channel for multi-tenant setups."
+metaDescription: "How Vendure uses roles to group permissions and control administrator access, including built-in roles, custom roles, and granting roles per scope for multi-tenant setups."
 ---
 
 Roles are the foundation of Vendure's **role-based access control (RBAC)** system. A Role is a named
@@ -11,8 +11,8 @@ is allowed to perform.
 ## How roles work
 
 Each [`Administrator`](/reference/typescript-api/entities/administrator/) is granted one or more Roles,
-each on a specific Channel. When an administrator makes a request to the Admin API, Vendure checks whether
-the roles they hold on the active Channel include the permission required for that operation. If not, the
+each at a specific scope: global, in a Store, or for a Seller. When an administrator makes a request to the Admin API, Vendure checks whether
+the roles they hold in the active scope include the permission required for that operation. If not, the
 request is denied.
 
 ![Administrators and Roles](../auth/admin-role.webp)
@@ -27,14 +27,14 @@ Vendure creates two special roles automatically. These roles cannot be modified 
 
 - **SuperAdmin** — carries every permission in the system. This role is assigned to the first
   administrator created during server initialization. It grants unrestricted access to all operations
-  across all channels.
+  in every scope.
 
 - **RoleEditor** — carries the `CreateRole`, `ReadRole`, `UpdateRole` and `DeleteRole` permissions.
-  An administrator can create, edit or delete a role only when they hold RoleEditor on every Channel
+  An administrator can create, edit or delete a role only when they hold RoleEditor at every scope
   where that role is granted. It is not granted to anyone by default.
 
-Customers do not hold a role. A registered customer gets the `Authenticated` permission on each Channel
-they are a member of, which lets them manage their own account and view their order history.
+Customers do not hold a role. A registered customer gets the `Authenticated` permission in each Store
+they are linked to, which lets them manage their own account and view their order history.
 
 ## Custom roles
 
@@ -49,30 +49,30 @@ Processor" (order and fulfillment permissions), or "Marketing Lead" (promotion a
 permissions). The granularity of Vendure's permission system means you can tailor roles precisely
 to each team member's responsibilities.
 
-## Roles and Channels
+## Roles and scopes
 
-A role is not tied to any Channel. Instead, each grant of a role to an administrator names the Channel
-it applies to. This record is a [`RoleAssignment`](/reference/typescript-api/entities/role-assignment/):
-a user, a role and a Channel.
+A role is not tied to a scope. Instead, each grant of a role to an administrator names the scope
+it applies to: global, a Store or a Seller. This record is a [`RoleAssignment`](/reference/typescript-api/entities/role-assignment/):
+a user, a role and a scope.
 
 This lets multi-tenant and multi-vendor setups share one set of role definitions. For example, in a
-marketplace every seller's administrator can be granted the same "Product Manager" role, each on their
-own seller's Channel. They can manage products within their Channel but have no access to other
-Channels or the default Channel.
+marketplace every seller's administrator can be granted the same "Product Manager" role, each for their
+own Seller. They can manage the products of their Seller but have no access to other
+Sellers or to Stores they are not assigned to.
 
-An administrator can hold different roles on different Channels, and the same role on several Channels.
-SuperAdmin is the exception: it is granted once and applies on every Channel, including Channels
+An administrator can hold different roles at different scopes, and the same role at several scopes.
+SuperAdmin is the exception: it is granted once, globally, and applies in every Store, including Stores
 created later.
 
 ## Role assignment
 
-Roles are granted to administrators per Channel through the Admin API (`assignRolesToUser` and
-`removeRolesFromUser`) or the admin interface. You can grant or revoke a role on a Channel only when you
-hold every permission of that role on that Channel. Changes take effect
+Roles are granted to administrators per scope through the Admin API (`assignRolesToUser` and
+`removeRolesFromUser`) or the admin interface. You can grant or revoke a role at a scope only when you
+hold every permission of that role at that scope. Changes take effect
 on the administrator's next authenticated request — there is no need to invalidate sessions.
 
 ## Further reading
 
 - [Permissions](/core-concepts/permissions/) — the individual permissions that make up a role
 - [User Management](/core-concepts/user-management/) — how users and administrators relate
-- [Channels](/core-concepts/channels/) — channel-scoped access control for multi-tenant setups
+- [Stores, Markets and Sales Channels](/core-concepts/channels/) — Store-scoped access control for multi-tenant setups

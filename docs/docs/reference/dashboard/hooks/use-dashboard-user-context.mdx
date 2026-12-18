@@ -12,7 +12,7 @@ Returns the [DashboardUserContext](/reference/dashboard/extensions-api/navigatio
 Callers must not evaluate user-dependent rules until `ready` is true, otherwise
 rules that read `customFields` will briefly see them absent.
 
-Must be called inside `ChannelProvider`, which sits inside `AuthProvider`. Login
+Must be called inside `ScopeProvider`, which sits inside `AuthProvider`. Login
 extensions render outside both and cannot use this hook.
 
 ```ts title="Signature"
@@ -46,7 +46,7 @@ interface DashboardUserContextOptions {
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
 
 Whether to load the administrator's custom fields. Pass false when your rules only
-read roles, channels or permissions: it saves an Admin API request, and
+read roles, scope or permissions: it saves an Admin API request, and
 `ctx.administrator.customFields` is then undefined while `ready` is true immediately.
 
 

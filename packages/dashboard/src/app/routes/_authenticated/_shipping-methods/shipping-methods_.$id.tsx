@@ -1,11 +1,13 @@
+import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
-import {    CustomFieldsPageBlock,
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import {
+    CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
@@ -13,13 +15,20 @@ import {    CustomFieldsPageBlock,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { OwnerStoreScope } from '../../../common/owner/owner-store-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+
 import { FulfillmentHandlerSelector } from './components/fulfillment-handler-selector.js';
 import { ShippingCalculatorSelector } from './components/shipping-calculator-selector.js';
 import { ShippingEligibilityCheckerSelector } from './components/shipping-eligibility-checker-selector.js';
@@ -32,10 +41,31 @@ import {
 
 const pageId = 'shipping-method-detail';
 
+/** A shipping method is owned by a Store or a Seller, never shared. */
+const OWNER_KINDS = ['STORE', 'SELLER'] as const;
+
 export const Route = createFileRoute('/_authenticated/_shipping-methods/shipping-methods_/$id')({
     component: ShippingMethodDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 2, editor: true, translated: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'ShippingMethod',
+                },
+                { column: 'main', blockId: 'conditions', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'calculator', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: shippingMethodDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -48,6 +78,14 @@ export const Route = createFileRoute('/_authenticated/_shipping-methods/shipping
 });
 
 function ShippingMethodDetailPage() {
+    return (
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <ShippingMethodDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function ShippingMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
@@ -57,7 +95,10 @@ function ShippingMethodDetailPage() {
         pageId,
         queryDocument: shippingMethodDetailDocument,
         createDocument: createShippingMethodDocument,
+        // The owner picked on the page. Without one, the server gives the active Store
+        transformCreateInput: values => ({ ...values, owner: newOwner.ownerInput }),
         updateDocument: updateShippingMethodDocument,
+        transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         setValuesForUpdate: entity => {
             return {
                 id: entity.id,
@@ -92,7 +133,7 @@ function ShippingMethodDetailPage() {
             );
             resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: `../$id`, params: { id: data.id } });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: newOwner.createdSearch });
             }
         },
         onError: err => {
@@ -119,13 +160,18 @@ function ShippingMethodDetailPage() {
             <PageActionBar>
                 {!creatingNewEntity && entity && (
                     <ActionBarItem itemId="test-shipping-button">
-                        <TestSingleShippingMethodSheet checker={checker} calculator={calculator} />
+                        <TestSingleShippingMethodSheet
+                            checker={checker}
+                            calculator={calculator}
+                            ownerStoreId={entity.owner?.storeId ?? undefined}
+                        />
                     </ActionBarItem>
                 )}
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateShippingMethod']}>
                     <Button
                         type="submit"
                         disabled={
+                            !newOwner.isComplete ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
                             isPending ||
@@ -140,6 +186,7 @@ function ShippingMethodDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
@@ -176,30 +223,34 @@ function ShippingMethodDetailPage() {
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="ShippingMethod" control={form.control} />
                 <PageBlock column="main" blockId="conditions" title={<Trans>Conditions</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="checker"
-                        render={({ field }) => (
-                            <ShippingEligibilityCheckerSelector
-                                value={field.value}
-                                onChange={field.onChange}
-                                onValidityChange={setCheckerArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="checker"
+                            render={({ field }) => (
+                                <ShippingEligibilityCheckerSelector
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onValidityChange={setCheckerArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
                 <PageBlock column="main" blockId="calculator" title={<Trans>Calculator</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="calculator"
-                        render={({ field }) => (
-                            <ShippingCalculatorSelector
-                                value={field.value}
-                                onChange={field.onChange}
-                                onValidityChange={setCalculatorArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="calculator"
+                            render={({ field }) => (
+                                <ShippingCalculatorSelector
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                    onValidityChange={setCalculatorArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
             </PageLayout>
         </Page>

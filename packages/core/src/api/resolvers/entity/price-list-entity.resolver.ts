@@ -1,0 +1,60 @@
+import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
+
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { toOwnerResult } from '../../../service/helpers/utils/owner-scope';
+import { BuyerTargetService } from '../../../service/services/buyer-target.service';
+import { PriceListService } from '../../../service/services/price-list.service';
+import { IdCodecService } from '../../common/id-codec.service';
+import { RequestContext } from '../../common/request-context';
+import { Ctx } from '../../decorators/request-context.decorator';
+
+@Resolver('PriceList')
+export class PriceListAdminEntityResolver {
+    constructor(
+        private priceListService: PriceListService,
+        private buyerTargetService: BuyerTargetService,
+        private idCodecService: IdCodecService,
+    ) {}
+
+    @ResolveField()
+    owner(@Parent() priceList: PriceList) {
+        return toOwnerResult(priceList);
+    }
+
+    @ResolveField()
+    marketIds(@Ctx() ctx: RequestContext, @Parent() priceList: PriceList) {
+        return this.priceListService.getMarketIds(ctx, priceList);
+    }
+
+    @ResolveField()
+    async targets(@Ctx() ctx: RequestContext, @Parent() priceList: PriceList) {
+        const targets = await this.priceListService.getTargets(ctx, priceList);
+        return targets.map(({ type, targetId }) => ({
+            type,
+            targetId:
+                targetId && this.buyerTargetService.hasEntityIds(type)
+                    ? this.idCodecService.encode(targetId)
+                    : targetId || null,
+        }));
+    }
+}
+
+@Resolver('PriceListEntry')
+export class PriceListEntryAdminEntityResolver {
+    constructor(private priceListService: PriceListService) {}
+
+    @ResolveField()
+    productVariant(
+        @Ctx() ctx: RequestContext,
+        @Parent() entry: PriceListEntry,
+    ): Promise<ProductVariant | undefined> {
+        return this.priceListService.getEntryVariant(ctx, entry);
+    }
+
+    @ResolveField()
+    priceList(@Ctx() ctx: RequestContext, @Parent() entry: PriceListEntry): Promise<PriceList | undefined> {
+        return this.priceListService.getEntryPriceList(ctx, entry);
+    }
+}

@@ -1,18 +1,16 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { SUPER_ADMIN_USER_IDENTIFIER, SUPER_ADMIN_USER_PASSWORD } from '@vendure/common/lib/shared-constants';
-import { mergeConfig } from '@vendure/core';
+import { defaultConfig, mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
+// csrfPrevention is not set here, so this suite covers the default, which is on. testConfig()
+// allows any origin, so `cors` is set back to the core default to cover that as well.
 const config = mergeConfig(testConfig(), {
     apiOptions: {
-        csrfPrevention: true,
-        // The deprecated debug flags must not turn stack traces back on for either API.
-        adminApiDebug: true,
-        shopApiDebug: true,
+        cors: defaultConfig.apiOptions.cors,
     },
     authOptions: {
         tokenMethod: 'cookie' as const,
@@ -20,15 +18,22 @@ const config = mergeConfig(testConfig(), {
     },
 });
 
-const ADMIN_URL = `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
-const SHOP_URL = `http://localhost:${config.apiOptions.port}/${config.apiOptions.shopApiPath ?? 'shop-api'}`;
+const ADMIN_URL = () =>
+    `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
+const SHOP_URL = () =>
+    `http://localhost:${config.apiOptions.port}/${config.apiOptions.shopApiPath ?? 'shop-api'}`;
 
 const LOGIN_MUTATION =
     `mutation { login(username: "${SUPER_ADMIN_USER_IDENTIFIER}", password: "${SUPER_ADMIN_USER_PASSWORD}") ` +
     '{ ... on CurrentUser { id identifier } ... on ErrorResult { errorCode } } }';
 
+interface GraphQlResponseBody {
+    data: { login: { identifier: string } };
+    errors: Array<{ extensions: { code: string; stacktrace?: unknown; stack?: string[] } }>;
+}
+
 function post(contentType: string, body: string, extraHeaders: Record<string, string> = {}) {
-    return fetch(ADMIN_URL, {
+    return fetch(ADMIN_URL(), {
         method: 'POST',
         // A cross-site HTML form POST arrives as a top-level navigation, so the only thing that
         // marks it out from a legitimate call is the content type.
@@ -102,7 +107,7 @@ describe('apiOptions.csrfPrevention', () => {
 
     it('allows a normal application/json login', async () => {
         const res = await post('application/json', JSON.stringify({ query: LOGIN_MUTATION }));
-        const body = await res.json();
+        const body = (await res.json()) as GraphQlResponseBody;
 
         expect(res.status).toBe(200);
         expect(body.data.login.identifier).toBe(SUPER_ADMIN_USER_IDENTIFIER);
@@ -112,14 +117,14 @@ describe('apiOptions.csrfPrevention', () => {
     it('rejects a GET query that sends no content-type', async () => {
         // Apollo treats a bare GET as something a browser could have sent without a preflight, so
         // storefronts which use GET for cacheable queries have to send the header too.
-        const res = await fetch(`${ADMIN_URL}?query=${encodeURIComponent('{ me { id } }')}`);
+        const res = await fetch(`${ADMIN_URL()}?query=${encodeURIComponent('{ me { id } }')}`);
 
         expect(res.status).toBe(400);
         expect(await res.text()).toContain('Cross-Site Request Forgery');
     });
 
     it('allows a GET query when the client sends Apollo-Require-Preflight', async () => {
-        const res = await fetch(`${ADMIN_URL}?query=${encodeURIComponent('{ me { id } }')}`, {
+        const res = await fetch(`${ADMIN_URL()}?query=${encodeURIComponent('{ me { id } }')}`, {
             headers: { 'apollo-require-preflight': 'true' },
         });
 
@@ -134,7 +139,27 @@ describe('apiOptions.csrfPrevention', () => {
         });
 
         expect(res.status).toBe(200);
-        expect((await res.json()).errors).toBeUndefined();
+        expect(((await res.json()) as GraphQlResponseBody).errors).toBeUndefined();
+    });
+
+    it('sends no CORS headers to another origin, by default', async () => {
+        const res = await post('application/json', JSON.stringify({ query: LOGIN_MUTATION }));
+
+        expect(res.headers.get('access-control-allow-origin')).toBeNull();
+        expect(res.headers.get('access-control-allow-credentials')).toBeNull();
+    });
+
+    it('does not approve a CORS preflight from another origin, by default', async () => {
+        const res = await fetch(ADMIN_URL(), {
+            method: 'OPTIONS',
+            headers: {
+                origin: 'https://evil.example.com',
+                'access-control-request-method': 'POST',
+                'access-control-request-headers': 'content-type',
+            },
+        });
+
+        expect(res.headers.get('access-control-allow-origin')).toBeNull();
     });
 
     describe('error responses', () => {
@@ -142,42 +167,131 @@ describe('apiOptions.csrfPrevention', () => {
         // Apollo itself, so they must not expose a stack trace (and with it server file paths).
         it('omits the stack trace from a rejected CSRF request', async () => {
             const res = await post('text/plain', JSON.stringify({ query: LOGIN_MUTATION }));
-            const body = await res.json();
+            const body = (await res.json()) as GraphQlResponseBody;
 
             expect(res.status).toBe(400);
             expect(body.errors[0].extensions.code).toBe('BAD_REQUEST');
             expect(body.errors[0].extensions.stacktrace).toBeUndefined();
+            expect(body.errors[0].extensions.stack).toBeUndefined();
         });
 
         for (const [apiName, url] of [
             ['admin', ADMIN_URL],
             ['shop', SHOP_URL],
-        ]) {
+        ] as const) {
             it(`omits the stack trace from a request with an empty body (${apiName} API)`, async () => {
-                const res = await fetch(url, {
+                const res = await fetch(url(), {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
                     body: '',
                 });
-                const body = await res.json();
+                const body = (await res.json()) as GraphQlResponseBody;
 
                 expect(res.status).toBe(400);
                 expect(body.errors[0].extensions.code).toBe('BAD_REQUEST');
                 expect(body.errors[0].extensions.stacktrace).toBeUndefined();
+                expect(body.errors[0].extensions.stack).toBeUndefined();
             });
 
             it(`omits the stack trace from a resolver error (${apiName} API)`, async () => {
                 // An anonymous `me` query is rejected by the auth guard during execution.
-                const res = await fetch(url, {
+                const res = await fetch(url(), {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
                     body: JSON.stringify({ query: '{ me { id } }' }),
                 });
-                const body = await res.json();
+                const body = (await res.json()) as GraphQlResponseBody;
 
                 expect(body.errors[0].extensions.code).toBe('FORBIDDEN');
                 expect(body.errors[0].extensions.stacktrace).toBeUndefined();
+                expect(body.errors[0].extensions.stack).toBeUndefined();
             });
         }
     });
+});
+
+describe('apiOptions.csrfPrevention with custom request headers', () => {
+    // The default is `true`, so this also checks that mergeConfig replaces it with the object.
+    const customConfig = mergeConfig(config, {
+        apiOptions: {
+            csrfPrevention: { requestHeaders: ['x-my-client-header'] },
+        },
+    });
+    const { server } = createTestEnvironment(customConfig);
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        // post() sends to the port in `config`.
+        config.apiOptions.port = customConfig.apiOptions.port;
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    it('allows a form content type when the client sends the configured header', async () => {
+        const res = await post('application/x-www-form-urlencoded', formBody(), {
+            'x-my-client-header': 'true',
+        });
+
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as GraphQlResponseBody).errors).toBeUndefined();
+    });
+
+    it('rejects a form content type that sends only Apollo-Require-Preflight, which the list replaces', async () => {
+        const res = await post('application/x-www-form-urlencoded', formBody(), {
+            'apollo-require-preflight': 'true',
+        });
+
+        expect(res.status).toBe(400);
+        expect(await res.text()).toContain('Cross-Site Request Forgery');
+    });
+});
+
+/**
+ * Sends an anonymous `me` query, which the auth guard rejects during execution.
+ */
+async function getResolverError(url: string) {
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query: '{ me { id } }' }),
+    });
+    return ((await res.json()) as GraphQlResponseBody).errors[0];
+}
+
+describe('apiOptions.includeStackInErrors, by default with NODE_ENV unset', () => {
+    const { server } = createTestEnvironment(config);
+    const originalNodeEnv = process.env.NODE_ENV;
+
+    beforeAll(async () => {
+        delete process.env.NODE_ENV;
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+        process.env.NODE_ENV = originalNodeEnv;
+    });
+
+    for (const [apiName, url] of [
+        ['admin', ADMIN_URL],
+        ['shop', SHOP_URL],
+    ] as const) {
+        it(`omits the stack from a resolver error (${apiName} API)`, async () => {
+            const error = await getResolverError(url());
+
+            expect(error.extensions.code).toBe('FORBIDDEN');
+            expect(error.extensions.stack).toBeUndefined();
+            expect(error.extensions.stacktrace).toBeUndefined();
+        });
+    }
 });

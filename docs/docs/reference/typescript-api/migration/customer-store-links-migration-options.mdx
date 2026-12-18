@@ -1,0 +1,27 @@
+---
+title: "CustomerStoreLinksMigrationOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+Options for [migrateCustomerStoreLinks](/reference/typescript-api/migration/migrate-customer-store-links#migratecustomerstorelinks).
+
+```ts title="Signature"
+interface CustomerStoreLinksMigrationOptions {
+    defaultChannelIsStorefront?: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### defaultChannelIsStorefront
+
+<MemberInfo kind="property" type={`boolean`} default={`false`}   />
+
+Set this when customers shop in the default Channel. In v3 every Customer is a member of the
+default Channel, so those memberships are not copied: in v4 the default Channel is the global
+scope, which serves every Customer of the pool without a link. With this option, a Customer
+who placed an order in the default Channel only is linked to the default Channel's Store.
+
+
+</div>

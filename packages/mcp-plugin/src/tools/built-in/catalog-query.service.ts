@@ -1,30 +1,36 @@
 import { Injectable } from '@nestjs/common';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import {
+    BuyerVisibilityService,
+    ChannelAssignmentService,
+    ChannelEnabledChecker,
     ConfigService,
     ID,
-    idsAreEqual,
     ListQueryBuilder,
     ListQueryOptions,
     Product,
     ProductVariant,
     ProductVariantService,
     RequestContext,
-    StockLevel,
+    StockLevelService,
     TransactionalConnection,
     Translated,
     TranslatorService,
 } from '@vendure/core';
-import { FindOptionsWhere, In, IsNull, Raw } from 'typeorm';
+import { FindOptionsWhere, IsNull, Raw } from 'typeorm';
 
 @Injectable()
 export class McpCatalogQueryService {
     constructor(
+        private stockLevelService: StockLevelService,
         private readonly connection: TransactionalConnection,
         private readonly configService: ConfigService,
         private readonly productVariantService: ProductVariantService,
         private readonly listQueryBuilder: ListQueryBuilder,
         private readonly translator: TranslatorService,
+        private readonly channelEnabledChecker: ChannelEnabledChecker,
+        private readonly channelAssignmentService: ChannelAssignmentService,
+        private readonly buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     async variantsByProductId(
@@ -37,12 +43,33 @@ export class McpCatalogQueryService {
             return grouped;
         }
 
-        const query = this.variantsInChannel(ctx)
-            .leftJoinAndSelect('variant.productVariantPrices', 'price')
+        const query = this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('variant')
+            .innerJoin('variant.product', 'product')
             .leftJoinAndSelect('variant.taxCategory', 'taxCategory')
-            .andWhere('variant.productId IN (:...productIds)', { productIds });
-        if (!options.includeDisabled) {
-            query.andWhere('variant.enabled = :enabled', { enabled: true });
+            .where('variant.deletedAt IS NULL')
+            .andWhere('product.deletedAt IS NULL')
+            .andWhere('variant.productId IN (:...productIds)', { productIds })
+            .orderBy('variant.id', 'ASC');
+        if (options.includeDisabled) {
+            // A global context without a Store reads the variants of every Store
+            if (ctx.store || !ctx.isGlobal) {
+                query.andWhere(
+                    this.channelAssignmentService.storeCatalogConditionOrThrow(
+                        query,
+                        ProductVariant,
+                        'variant',
+                        ctx.storeId,
+                        'member',
+                        ctx,
+                    ),
+                );
+            }
+        } else {
+            // Also restricts the query to the active Store and applies Market/SalesChannel gates.
+            await this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);
+            await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, query, 'variant');
         }
         const variants = await this.withChannelPrice(ctx, await query.getMany());
         for (const variant of variants) {
@@ -57,25 +84,15 @@ export class McpCatalogQueryService {
         return grouped;
     }
 
-    // One StockLevel query for the whole page, instead of one per variant.
+    // The StockLevelService batches the StockLevel query for the whole page, and counts only the
+    // StockLocations which serve the request.
     async withAvailableStock(
         ctx: RequestContext,
         variants: ProductVariant[],
     ): Promise<Array<{ variant: ProductVariant; stockOnHand: number }>> {
-        if (variants.length === 0) {
-            return [];
-        }
-        const stockLevels = await this.connection.getRepository(ctx, StockLevel).find({
-            where: { productVariantId: In(variants.map(variant => variant.id)) },
-        });
-        const { stockLocationStrategy } = this.configService.catalogOptions;
         return Promise.all(
             variants.map(async variant => {
-                const { stockOnHand } = await stockLocationStrategy.getAvailableStock(
-                    ctx,
-                    variant.id,
-                    stockLevels.filter(level => idsAreEqual(level.productVariantId, variant.id)),
-                );
+                const { stockOnHand } = await this.stockLevelService.getAvailableStock(ctx, variant.id);
                 return { variant, stockOnHand };
             }),
         );
@@ -89,16 +106,18 @@ export class McpCatalogQueryService {
     ): Promise<PaginatedList<Translated<Product>>> {
         const where: FindOptionsWhere<Product> = { deletedAt: IsNull() };
         if (collectionId != null) {
-            where.id = this.productIdInCollection(ctx, collectionId);
+            where.id = await this.productIdInCollection(ctx, collectionId);
         }
-        const [products, totalItems] = await this.listQueryBuilder
-            .build(Product, options, {
-                relations: ['featuredAsset'],
-                channelId: ctx.channelId,
-                where,
-                ctx,
-            })
-            .getManyAndCount();
+        const qb = this.listQueryBuilder.build(Product, options, {
+            relations: ['featuredAsset'],
+            storeId: ctx.storeId,
+            storeCatalogCondition: 'offered',
+            where,
+            ctx,
+        });
+        await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+        await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
+        const [products, totalItems] = await qb.getManyAndCount();
         return {
             items: products.map(product => this.translator.translate(product, ctx)),
             totalItems,
@@ -107,7 +126,7 @@ export class McpCatalogQueryService {
 
     // A subquery keeps paging and counting in the list builder's single statement; parameter names
     // are prefixed so they don't clash with the ones the list builder binds.
-    private productIdInCollection(ctx: RequestContext, collectionId: ID) {
+    private async productIdInCollection(ctx: RequestContext, collectionId: ID) {
         const subQuery = this.connection
             .getRepository(ctx, ProductVariant)
             .createQueryBuilder('mcpVariant')
@@ -115,37 +134,21 @@ export class McpCatalogQueryService {
             .innerJoin('mcpVariant.collections', 'mcpCollection', 'mcpCollection.id = :mcpCollectionId', {
                 mcpCollectionId: collectionId,
             })
-            .innerJoin('mcpVariant.channels', 'mcpChannel', 'mcpChannel.id = :mcpChannelId', {
-                mcpChannelId: ctx.channelId,
-            })
-            .where('mcpVariant.deletedAt IS NULL')
-            .andWhere('mcpVariant.enabled = :mcpEnabled', { mcpEnabled: true });
+            .where('mcpVariant.deletedAt IS NULL');
+        // Also restricts the subquery to the active Store and applies Market/SalesChannel gates.
+        await this.channelEnabledChecker.applyToQuery(ctx, subQuery, ProductVariant);
+        await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, subQuery, 'mcpVariant');
         return Raw(alias => `${alias} IN (${subQuery.getQuery()})`, subQuery.getParameters());
     }
 
-    private variantsInChannel(ctx: RequestContext) {
-        return this.connection
-            .getRepository(ctx, ProductVariant)
-            .createQueryBuilder('variant')
-            .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', { channelId: ctx.channelId })
-            .innerJoin('variant.product', 'product')
-            .where('variant.deletedAt IS NULL')
-            .andWhere('product.deletedAt IS NULL');
-    }
-
+    /** The variants with a catalog price in the currency of the context, with it applied */
     private async withChannelPrice(
         ctx: RequestContext,
         variants: ProductVariant[],
     ): Promise<ProductVariant[]> {
-        const { productVariantPriceSelectionStrategy } = this.configService.catalogOptions;
-        const priced: ProductVariant[] = [];
-        for (const variant of variants) {
-            if (await productVariantPriceSelectionStrategy.selectPrice(ctx, variant.productVariantPrices)) {
-                priced.push(variant);
-            }
-        }
-        return Promise.all(
-            priced.map(variant => this.productVariantService.applyChannelPriceAndTax(variant, ctx)),
+        const priced = await Promise.all(
+            variants.map(variant => this.productVariantService.applyChannelPriceAndTax(variant, ctx)),
         );
+        return priced.filter(variant => variant.listPrice != null);
     }
 }

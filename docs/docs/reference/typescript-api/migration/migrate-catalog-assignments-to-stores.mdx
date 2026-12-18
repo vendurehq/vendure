@@ -1,0 +1,54 @@
+---
+title: "MigrateCatalogAssignmentsToStores"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="135" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for the assignments of Products and Collections.
+
+In v4, Products and Collections are assigned to Stores rather than Channels. Their assignments
+move from the v3 `product_channels_channel` and `collection_channels_channel` tables to the
+`product_store` and `collection_store` tables, whose rows refer to the Store. Each Channel has
+a Store with the Channel's id, so every row keeps its ids.
+
+[migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores) copies the rows of each Channel whose Store it creates, so on a
+normal upgrade, where no Channel has a Store yet, it copies them all and this helper finds
+nothing left to copy. This helper copies the rows of Channels which already had a Store, as in a
+database which was started with `synchronize` before the migration, or one where the helper is
+run again. It copies the rows which are not in the new tables yet, with any other column that
+both tables have, and needs the Stores, so call it after `migrateChannelsToStores()`. It
+leaves the v3 tables in place for v3 servers, and can be run again. A second run copies every
+row which the v4 tables lack, so it also restores the assignments which v4 servers removed in
+between. Rows of a Channel which has no Store are skipped: they are counted in the result and
+logged with the Channel ids. They are copied when Vendure writes the Channel's Store, which
+happens on startup, when the Channel is saved, or when `migrateChannelsToStores()` runs again.
+
+Once no v3 server is running, drop the v3 tables with [removeLegacyCatalogAssignmentTables](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables#removelegacycatalogassignmenttables).
+
+*Example*
+
+```ts
+import { migrateCatalogAssignmentsToStores, migrateChannelsToStores } from '@vendure/core';
+
+export class V4Migration implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // ... the generated statements
+        await migrateChannelsToStores(queryRunner);
+        await migrateCatalogAssignmentsToStores(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateCatalogAssignmentsToStores(queryRunner: QueryRunner, options: CatalogAssignmentsMigrationOptions = {}): Promise<CatalogAssignmentsMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/catalog-assignments-migration-options#catalogassignmentsmigrationoptions'>CatalogAssignmentsMigrationOptions</a>`} />
+

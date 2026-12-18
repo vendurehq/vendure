@@ -1,5 +1,7 @@
 import { OnModuleInit } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     DefaultJobQueuePlugin,
     Injector,
@@ -16,11 +18,8 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { Client } from 'pg';
-import { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
+import { DataSourceOptions } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { pollUntil } from './utils/poll-until';
 
@@ -146,8 +145,10 @@ describe.skipIf(process.env.DB !== 'postgres')('PgNotifyJobQueueStrategy', () =>
         await sleep(POLL_INTERVAL * 1.5);
         const connection = server.app.get(TransactionalConnection);
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-        const { host, port, username, password, database } = connection.rawConnection
-            .options as PostgresConnectionOptions;
+        const { host, port, username, password, database } = connection.rawConnection.options as Extract<
+            DataSourceOptions,
+            { type: 'postgres' }
+        >;
         const observer = new Client({ host, port, user: username, password: password as string, database });
         const notified: string[] = [];
         observer.on('notification', message => notified.push(message.payload ?? ''));

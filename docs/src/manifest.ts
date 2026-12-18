@@ -50,6 +50,18 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'Pricing',
                     slug: 'pricing',
                     file: file('docs/guides/core-concepts/pricing/index.mdx'),
+                    children: [
+                        {
+                            title: 'Order Pricing',
+                            slug: 'order-pricing',
+                            file: file('docs/guides/core-concepts/pricing/order-pricing.mdx'),
+                        },
+                        {
+                            title: 'Buyer Visibility',
+                            slug: 'buyer-visibility',
+                            file: file('docs/guides/core-concepts/pricing/buyer-visibility.mdx'),
+                        },
+                    ],
                 },
                 {
                     title: 'Products',
@@ -169,7 +181,7 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/core-concepts/auth/index.mdx'),
                 },
                 {
-                    title: 'Channels',
+                    title: 'Stores, Markets and Sales Channels',
                     slug: 'channels',
                     file: file('docs/guides/core-concepts/channels/index.mdx'),
                 },
@@ -262,6 +274,11 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/developer-guide/api-keys/index.mdx'),
                 },
                 {
+                    title: 'Customer Impersonation',
+                    slug: 'customer-impersonation',
+                    file: file('docs/guides/developer-guide/customer-impersonation/index.mdx'),
+                },
+                {
                     title: 'Strategies & Configurable Operations',
                     slug: 'strategies-configurable-operations',
                     file: file('docs/guides/developer-guide/strategies-configurable-operations/index.mdx'),
@@ -303,9 +320,19 @@ const manifestInput: DocsPackageManifestInput = {
                             ),
                         },
                         {
+                            title: 'Order Pricing',
+                            slug: 'order-pricing',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx'),
+                        },
+                        {
                             title: 'Role Assignments',
                             slug: 'role-assignments',
                             file: file('docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx'),
+                        },
+                        {
+                            title: 'Channels',
+                            slug: 'channels',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/channels.mdx'),
                         },
                     ],
                 },
@@ -347,7 +374,7 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/developer-guide/custom-strategies-in-plugins/index.mdx'),
                 },
                 {
-                    title: 'Channel Aware',
+                    title: 'Scoping Entities to Stores',
                     slug: 'channel-aware',
                     file: file('docs/guides/developer-guide/channel-aware/index.mdx'),
                 },
@@ -375,6 +402,11 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'DB Subscribers',
                     slug: 'db-subscribers',
                     file: file('docs/guides/developer-guide/db-subscribers/index.mdx'),
+                },
+                {
+                    title: 'Entity Interceptors',
+                    slug: 'entity-interceptors',
+                    file: file('docs/guides/developer-guide/entity-interceptors/index.mdx'),
                 },
                 {
                     title: 'Importing Data',
@@ -476,6 +508,11 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'Telemetry',
                     slug: 'telemetry',
                     file: file('docs/guides/how-to/telemetry/index.mdx'),
+                },
+                {
+                    title: 'Variants Without Option Groups',
+                    slug: 'variants-without-option-groups',
+                    file: file('docs/guides/how-to/variants-without-option-groups/index.mdx'),
                 },
             ],
         },
@@ -622,6 +659,11 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/extending-the-dashboard/alerts/index.mdx'),
                 },
                 {
+                    title: 'Hotspot Editor',
+                    slug: 'hotspot-editor',
+                    file: file('docs/guides/extending-the-dashboard/hotspot-editor/index.mdx'),
+                },
+                {
                     title: 'Data Fetching',
                     slug: 'data-fetching',
                     file: file('docs/guides/extending-the-dashboard/data-fetching/index.mdx'),
@@ -719,6 +761,11 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'Production Configuration',
                     slug: 'production-configuration',
                     file: file('docs/guides/deployment/production-configuration/index.mdx'),
+                },
+                {
+                    title: 'Self-hosting',
+                    slug: 'self-hosting',
+                    file: file('docs/guides/deployment/self-hosting.mdx'),
                 },
                 {
                     title: 'Using Docker',
@@ -951,6 +998,14 @@ const manifestInput: DocsPackageManifestInput = {
                     slug: 'mcp-sdk',
                     file: file('docs/reference/mcp-sdk/index.mdx'),
                     children: createNestedNavigationFromFolder(folder('docs/reference/mcp-sdk'), {
+                        filter: (info: FileInfo) => info.filename !== 'index.mdx',
+                    }),
+                },
+                {
+                    title: 'CLI',
+                    slug: 'cli',
+                    file: file('docs/reference/cli/index.mdx'),
+                    children: createNestedNavigationFromFolder(folder('docs/reference/cli'), {
                         filter: (info: FileInfo) => info.filename !== 'index.mdx',
                     }),
                 },

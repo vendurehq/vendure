@@ -11,18 +11,24 @@ import { Trans } from '@lingui/react/macro';
 import { VariablesOf } from 'gql.tada';
 import { FlaskConical } from 'lucide-react';
 import { useState } from 'react';
+
 import { testShippingMethodDocument } from '../shipping-methods.graphql.js';
+
+import { ShippingTestScope } from './shipping-test-scope.js';
 import { TestSingleShippingMethod } from './test-single-shipping-method.js';
 
 interface TestSingleShippingMethodDialogProps {
     checker?: VariablesOf<typeof testShippingMethodDocument>['input']['checker'];
     calculator?: VariablesOf<typeof testShippingMethodDocument>['input']['calculator'];
+    /** The Store the test starts in: the Store that owns the shipping method, if one does. */
+    ownerStoreId?: string;
 }
 
 export function TestSingleShippingMethodSheet({
-                                                  checker,
-                                                  calculator,
-                                              }: Readonly<TestSingleShippingMethodDialogProps>) {
+    checker,
+    calculator,
+    ownerStoreId,
+}: Readonly<TestSingleShippingMethodDialogProps>) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -31,7 +37,7 @@ export function TestSingleShippingMethodSheet({
                 <FlaskConical />
                 <Trans>Test</Trans>
             </SheetTrigger>
-            <SheetContent className="w-[800px] sm:max-w-[800px]">
+            <SheetContent size="xl">
                 <SheetHeader>
                     <SheetTitle>
                         <Trans>Test Shipping Method</Trans>
@@ -43,9 +49,11 @@ export function TestSingleShippingMethodSheet({
                         </Trans>
                     </SheetDescription>
                 </SheetHeader>
-                <div className="mt-6">
+                <div className="mt-6 space-y-4">
                     {checker && calculator ? (
-                        <TestSingleShippingMethod checker={checker} calculator={calculator} />
+                        <ShippingTestScope defaultStoreId={ownerStoreId}>
+                            <TestSingleShippingMethod checker={checker} calculator={calculator} />
+                        </ShippingTestScope>
                     ) : null}
                 </div>
             </SheetContent>

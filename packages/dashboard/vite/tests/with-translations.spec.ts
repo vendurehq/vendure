@@ -1,5 +1,5 @@
 import { setupI18n } from '@lingui/core';
-import { rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -35,21 +35,22 @@ describe('plugin translation catalogs in virtual:plugin-translations', () => {
     const packageRoot = join(__dirname, '..', '..');
     const fixtureRoot = join(__dirname, 'fixtures-plugin-translations');
 
-    async function loadVirtualModule(root: string = fixtureRoot): Promise<string> {
-        const plugin = translationsPlugin({ packageRoot }) as any;
+    async function loadVirtualModule(
+        root: string | string[] = fixtureRoot,
+        dashboardRoot = packageRoot,
+    ): Promise<string> {
+        const plugin = translationsPlugin({ packageRoot: dashboardRoot }) as any;
         const configLoaderStub = {
             name: 'vendure:config-loader',
             api: {
                 getVendureConfig: () =>
                     Promise.resolve({
                         vendureConfig: {},
-                        pluginInfo: [
-                            {
-                                name: 'TranslatedPlugin',
-                                pluginPath: join(root, 'src', 'my.plugin.js'),
-                                dashboardEntryPath: './dashboard/index.tsx',
-                            },
-                        ],
+                        pluginInfo: [root].flat().map(pluginRoot => ({
+                            name: 'TranslatedPlugin',
+                            pluginPath: join(pluginRoot, 'src', 'my.plugin.js'),
+                            dashboardEntryPath: './dashboard/index.tsx',
+                        })),
                     }),
             },
         };
@@ -68,9 +69,15 @@ describe('plugin translation catalogs in virtual:plugin-translations', () => {
         return result as string;
     }
 
-    function evaluateVirtualModule(code: string): Record<string, Record<string, unknown>> {
+    function evaluateVirtualModule(
+        code: string,
+        exportName: 'translations' | 'untranslated' = 'translations',
+    ): Record<string, any> {
+        const body = code
+            .replace('export const untranslated', 'const untranslated')
+            .replace('export default translations;', `return ${exportName};`);
         // eslint-disable-next-line @typescript-eslint/no-implied-eval
-        return new Function(code.replace('export default translations;', 'return translations;'))();
+        return new Function(body)();
     }
 
     it('emits messages in the compiled Lingui format, not raw ICU source', async () => {
@@ -99,6 +106,61 @@ describe('plugin translation catalogs in virtual:plugin-translations', () => {
             expect(i18n._('extension.itemCount', { count: 3 })).toBe('3 items');
         } finally {
             process.env.NODE_ENV = previousNodeEnv;
+        }
+    });
+
+    // OSS-1813: an untranslated message is compiled to its source text. `loadI18nMessages` must not
+    // put it in place of a translation, so the module lists the ids.
+    it('lists the messages that no plugin translates', async () => {
+        const code = await loadVirtualModule(
+            join(__dirname, 'fixtures-plugin-translations-untranslated', 'a'),
+        );
+
+        expect(evaluateVirtualModule(code).de).toEqual({
+            'shared.one': ['Eins'],
+            'shared.two': ['Two'],
+            'shared.three': ['Three'],
+        });
+        expect(evaluateVirtualModule(code, 'untranslated').de.sort()).toEqual(['shared.three', 'shared.two']);
+        expect(evaluateVirtualModule(code, 'untranslated').en).toEqual([]);
+    });
+
+    it.each([
+        ['a', 'b'],
+        ['b', 'a'],
+    ])(
+        'keeps a translation when another plugin leaves the message untranslated (%s, %s)',
+        async (...order) => {
+            const code = await loadVirtualModule(
+                order.map(name => join(__dirname, 'fixtures-plugin-translations-untranslated', name)),
+            );
+
+            expect(evaluateVirtualModule(code).de).toEqual({
+                'shared.one': ['Eins'],
+                'shared.two': ['Zwei'],
+                'shared.three': ['Three'],
+            });
+            expect(evaluateVirtualModule(code, 'untranslated').de).toEqual(['shared.three']);
+        },
+    );
+
+    // The published package does not contain the dashboard's .po files: the dashboard's own
+    // catalogs are compiled into the bundle, and only the extensions' catalogs are compiled here.
+    it('compiles plugin catalogs without the dashboard source catalogs', async () => {
+        // Inside the repo, so that the lingui config's imports resolve as they do in a project
+        const tempRoot = join(__dirname, '__temp');
+        await mkdir(tempRoot, { recursive: true });
+        const publishedRoot = await mkdtemp(join(tempRoot, 'published-dashboard-'));
+        try {
+            await writeFile(
+                join(publishedRoot, 'package.json'),
+                JSON.stringify({ name: '@vendure/dashboard' }),
+            );
+            await copyFile(join(packageRoot, 'lingui.config.js'), join(publishedRoot, 'lingui.config.js'));
+            const translations = evaluateVirtualModule(await loadVirtualModule(fixtureRoot, publishedRoot));
+            expect(translations.en['extension.greeting']).toEqual(['Hello ', ['name']]);
+        } finally {
+            await rm(publishedRoot, { recursive: true, force: true });
         }
     });
 

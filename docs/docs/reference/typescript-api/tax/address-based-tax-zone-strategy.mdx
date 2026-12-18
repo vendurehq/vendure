@@ -8,7 +8,7 @@ Address based [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#
 country of the shipping address of the Order.
 This is useful for shops that do cross-border B2C orders and use the One-Stop-Shop (OSS) VAT scheme.
 
-Returns the default [Channel](/reference/typescript-api/entities/channel#channel)'s default tax zone if no applicable zone is found.
+Returns the Market's default tax zone if no applicable zone is found.
 
 :::info
 
@@ -32,7 +32,7 @@ export const config: VendureConfig = {
 
 ```ts title="Signature"
 class AddressBasedTaxZoneStrategy implements TaxZoneStrategy {
-    determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel, order?: Order) => Zone;
+    determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order) => Zone | undefined;
 }
 ```
 * Implements: [`TaxZoneStrategy`](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy)
@@ -43,7 +43,7 @@ class AddressBasedTaxZoneStrategy implements TaxZoneStrategy {
 
 ### determineTaxZone
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, zones: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>[], channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, zones: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>[], market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | undefined`}   />
 
 
 

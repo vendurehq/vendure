@@ -3,6 +3,13 @@ type Query {
   taxRate(id: ID!): TaxRate
 }
 
+extend type TaxRate {
+  """
+  The owner of the TaxRate: global, and applied in every Store, or a Store. Since 4.0.0
+  """
+  owner: Owner
+}
+
 type Mutation {
   "Create a new TaxRate"
   createTaxRate(input: CreateTaxRateInput!): TaxRate!
@@ -16,6 +23,7 @@ type Mutation {
 
 input TaxRateFilterParameter {
     zoneId: IDOperators
+    regionId: IDOperators
     categoryId: IDOperators
 }
 
@@ -27,8 +35,13 @@ input CreateTaxRateInput {
     enabled: Boolean!
     value: Float!
     categoryId: ID!
-    zoneId: ID!
+    "The Zone the rate applies to. Exactly one of zoneId and regionId must be set."
+    zoneId: ID
+    "The Country the rate applies to. Exactly one of zoneId and regionId must be set."
+    regionId: ID
     customerGroupId: ID
+    "The owner of the TaxRate. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0"
+    owner: OwnerInput
 }
 
 input UpdateTaxRateInput {
@@ -37,6 +50,9 @@ input UpdateTaxRateInput {
     value: Float
     enabled: Boolean
     categoryId: ID
+    "The Zone the rate applies to. Setting it removes the Country."
     zoneId: ID
+    "The Country the rate applies to. Setting it removes the Zone."
+    regionId: ID
     customerGroupId: ID
 }

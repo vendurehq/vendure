@@ -10,14 +10,9 @@ declare module 'virtual:plugin-translations' {
 
     // Keyed by locale with `-` replaced by `_`, as emitted by `translationsPlugin`.
     const translations: Record<string, Messages>;
+    // The ids whose entry in `translations` is the source text, because no plugin translates them.
+    export const untranslated: Record<string, string[]>;
     export default translations;
-}
-
-declare module 'virtual:vendure-platform-promotion' {
-    import { DashboardPromotionV1 } from '@/vdb/framework/platform-promotion/platform-promotion-types.js';
-    export const dashboardPromotion: DashboardPromotionV1;
-    export const licenseGuardConfigured: boolean;
-    export const platformPromotionEnabled: boolean;
 }
 
 declare module 'virtual:vendure-ui-config' {
@@ -32,6 +27,9 @@ declare module 'virtual:vendure-ui-config' {
         tokenMethod: 'cookie' | 'bearer';
         authTokenHeaderKey: string;
         channelTokenKey: string;
+        storeHeaderKey: string;
+        sellerHeaderKey: string;
+        marketCodeKey: string;
     }
 
     interface ResolvedI18nConfig {

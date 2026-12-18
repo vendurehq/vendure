@@ -1,0 +1,85 @@
+---
+title: "MigrateStoreCatalog"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="289" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for the catalog of each Store: who owns each catalog row, which global
+products and collections each Store lists, and the Listings of the ProductVariants.
+
+In v3, a Channel lists the Products, Collections and ProductVariants assigned to it, and the
+default Channel has every one. In v4, a Store lists the global products and collections, and the
+variants of global products, either all of them (`globalCatalog: ALL`) or only those it has a
+row for (`SELECTED`). It always lists those it owns. A `Listing` row offers a variant in a Store.
+This helper carries each Channel's catalog across, so that each Store lists what its Channel
+did:
+
+- **Owners.** A Product, Collection, Facet, FacetValue, Asset or ProductOptionGroup which was in
+  exactly one Channel other than the default Channel becomes owned by that Channel's Store. Every
+  other row stays global, and so does the root Collection. A Store-owned row becomes global again
+  if it is used outside its Store, so that each Store still sees the assets, facet values and
+  options of what it lists: see `madeGlobal` in the result. ProductVariants and
+  ProductOptions follow their Product and ProductOptionGroup.
+- **ALL or SELECTED.** The default Channel's Store becomes `ALL`. With `allStores: 'detect'`
+  (the default), so does each Store whose Channel had every global Product which is in some
+  Channel; with `'defaultOnly'` no other Store does. The others stay `SELECTED`, so that an
+  allow-list stays an allow-list. An `ALL` Store lists the global Products created later
+  without a row, unlike a v3 Channel.
+- **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless
+  the row holds a value of its own (`enabled: false`, or Store-scoped custom field values). An
+  `ALL` Store gets a row with `enabled: false` for each global Product and Collection its Channel
+  did not have. The default Channel's rows of Products and Collections owned by another Store are
+  deleted: in v3 the default Channel had every row, and in v4 the global admin context shows
+  them, so the default Channel's Store no longer lists them. The rows of a Store whose Channel
+  has its own Seller are kept, since in a marketplace the default Channel offers every Seller's
+  products.
+- **Listings.** Each v3 row of `product_variant_channels_channel` becomes an `APPROVED` shop
+  Listing, unless the Store lists the variant without one. A variant which the Store lists
+  without a row, but which was not in the Channel, gets a `PAUSED` Listing. So a single-channel
+  install writes no Listings.
+
+It first copies any v3 Product and Collection assignments which are not in `product_store` and
+`collection_store` yet, as [migrateCatalogAssignmentsToStores](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores#migratecatalogassignmentstostores) does. Call it after that
+helper and [migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores), which writes the Stores. It runs once: it records
+that it ran in a `store_catalog_migration` table, and does nothing once that table has its row,
+or if the database has no v3 `product_variant_channels_channel` table. It creates that table
+before it writes any data, because on MySQL and MariaDB a CREATE TABLE commits the open
+transaction, then starts a new one. The record is written last. A run which stopped part-way,
+for example outside a transaction, is undone by the next run, which derives everything from the
+v3 tables again. It leaves the v3 tables in place for v3 servers;
+[removeLegacyCatalogAssignmentTables](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables#removelegacycatalogassignmenttables) drops them and the record.
+
+Seller Channels become Stores here like any other Channel, and their products become owned by
+their Store.
+
+After it has run, [findSkuConflicts](/reference/typescript-api/migration/find-sku-conflicts#findskuconflicts) lists the SKUs which v4 would reject, now that SKUs
+are unique per owner.
+
+*Example*
+
+```ts
+import { migrateCatalogAssignmentsToStores, migrateChannelsToStores, migrateStoreCatalog } from '@vendure/core';
+
+export class V4Migration implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // ... the generated statements
+        await migrateChannelsToStores(queryRunner);
+        await migrateCatalogAssignmentsToStores(queryRunner);
+        await migrateStoreCatalog(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateStoreCatalog(queryRunner: QueryRunner, options: StoreCatalogMigrationOptions = {}): Promise<StoreCatalogMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions'>StoreCatalogMigrationOptions</a>`} />
+

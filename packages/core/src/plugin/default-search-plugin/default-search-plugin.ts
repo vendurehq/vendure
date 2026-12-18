@@ -2,30 +2,54 @@ import { OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { SearchReindexResponse } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { buffer, debounceTime, delay, filter, map } from 'rxjs/operators';
-import { Column, PrimaryColumn } from 'typeorm';
+import { Observable, Subject } from 'rxjs';
+import { bufferTime, delay, filter } from 'rxjs/operators';
+import { Column, Index, IsNull } from 'typeorm';
 
+import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
-import { idsAreEqual } from '../../common/utils';
+import { Logger } from '../../config/logger/vendure-logger';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetEvent } from '../../event-bus/events/asset-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
-import { ProductChannelEvent } from '../../event-bus/events/product-channel-event';
+import { ListingEvent } from '../../event-bus/events/listing-event';
+import { MarketEvent } from '../../event-bus/events/market-event';
+import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
+import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-event';
+import { PriceListEvent } from '../../event-bus/events/price-list-event';
+import { PriceListValidityEvent } from '../../event-bus/events/price-list-validity-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
-import { ProductVariantChannelEvent } from '../../event-bus/events/product-variant-channel-event';
+import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
-import { TaxRateModificationEvent } from '../../event-bus/events/tax-rate-modification-event';
+import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
+import { StoreGlobalCatalogEvent } from '../../event-bus/events/store-global-catalog-event';
+import { StoreStockSettingsEvent } from '../../event-bus/events/store-stock-settings-event';
+import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
+import { VendureEvent } from '../../event-bus/vendure-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import { ProcessContext } from '../../process-context/process-context';
+import { StockLevelService } from '../../service/services/stock-level.service';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
-import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
 import { stockStatusExtension } from './api/api-extensions';
 import { AdminFulltextSearchResolver, ShopFulltextSearchResolver } from './api/fulltext-search.resolver';
 import { BUFFER_SEARCH_INDEX_UPDATES, PLUGIN_INIT_OPTIONS } from './constants';
-import { SearchIndexItem } from './entities/search-index-item.entity';
+import { searchIndexEntities } from './entities/search-index-entities';
+import { SearchItem } from './entities/search-item.entity';
+import { SearchPrice } from './entities/search-price.entity';
 import { FulltextSearchService } from './fulltext-search.service';
 import { IndexerController } from './indexer/indexer.controller';
+import {
+    emptySearchIndexScope,
+    isEmptySearchIndexScope,
+    mergeSearchIndexScopes,
+    SearchIndexScope,
+    SearchIndexScopeMapper,
+} from './indexer/search-index-scope';
+import { DbSearchIndexScopeData } from './indexer/search-index-scope-data';
 import { SearchIndexService } from './indexer/search-index.service';
 import { SearchJobBufferService } from './search-job-buffer/search-job-buffer.service';
 import { DefaultSearchPluginInitOptions } from './types';
@@ -34,6 +58,9 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
     timeTaken: number;
     indexedItemCount: number;
 }
+
+/** How long the changes are collected for one search index job */
+const SCOPE_BUFFER_MS = 50;
 
 /**
  * @description
@@ -49,6 +76,10 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
  * the MySQL & Postgres implementations will typically yield better results than the SQLite implementation.
  * :::
  *
+ * It passes the search plugin contract of `\@vendure/testing` on Postgres, MySQL, MariaDB and SQLite.
+ * Its engine check is the contract's `price-range-filter` case, which runs a price range filter
+ * after grouped searches with facets. The SQL databases count and filter in one statement, with
+ * no cache between searches, so the case holds whatever ran before it.
  *
  * @example
  * ```ts
@@ -58,7 +89,6 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
  *   // Add an instance of the plugin to the plugins array
  *   plugins: [
  *     DefaultSearchPlugin.init({
- *       indexStockStatus: true,
  *       bufferUpdates: true,
  *     }),
  *   ],
@@ -69,6 +99,10 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
  */
 @VendurePlugin({
     imports: [PluginCommonModule],
+    configuration: config => {
+        DefaultSearchPlugin.addIndexColumnsToEntity(config.dbConnectionOptions.type);
+        return config;
+    },
     providers: [
         FulltextSearchService,
         SearchIndexService,
@@ -90,129 +124,264 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
             DefaultSearchPlugin.options.indexStockStatus === true ? stockStatusExtension : undefined,
         resolvers: [ShopFulltextSearchResolver],
     },
-    entities: [SearchIndexItem],
+    entities: searchIndexEntities,
     compatibility: '>0.0.0',
 })
 export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicationShutdown {
-    static options: DefaultSearchPluginInitOptions = {};
+    static options: DefaultSearchPluginInitOptions = DefaultSearchPlugin.withDefaults({});
+    private static indexColumnsAdded = false;
+
+    private scopeMapper(ctx: RequestContext) {
+        return new SearchIndexScopeMapper(new DbSearchIndexScopeData(this.connection, ctx));
+    }
+
+    /**
+     * The scopes of the changes, which are merged over a short window into one job, so that the
+     * events of one change, such as a variant with its price entries, or a burst of stock
+     * movements, are indexed once. The window is that of the events' arrival, not of their
+     * mapping, which reads the database: events published together stay in one job however long
+     * each takes to map. A scope which could not be mapped is `undefined`.
+     */
+    private readonly scopes$ = new Subject<{
+        ctx: RequestContext;
+        scope: Promise<SearchIndexScope | undefined>;
+    }>();
+
+    /** The windows whose job is still being added, which shutdown waits for. */
+    private readonly pendingWrites = new Set<Promise<void>>();
+
+    /**
+     * Maps each event to the rows of the index it touches, for a job which writes them.
+     * `delayed` lets the transaction which published the event finish before the mapper reads.
+     */
+    private indexScopeOf<E extends { ctx: RequestContext }>(
+        events$: Observable<E>,
+        toScope: (mapper: SearchIndexScopeMapper, event: E) => SearchIndexScope | Promise<SearchIndexScope>,
+        change: string,
+        delayed = false,
+    ) {
+        (delayed ? events$.pipe(delay(1)) : events$).subscribe(event => {
+            const scope = Promise.resolve()
+                .then(() => toScope(this.scopeMapper(event.ctx), event))
+                .catch(e => {
+                    Logger.error(
+                        `Could not update the search index after ${change}: ${e instanceof Error ? e.message : String(e)}`,
+                        'DefaultSearchPlugin',
+                        e instanceof Error ? e.stack : undefined,
+                    );
+                    return undefined;
+                });
+            this.scopes$.next({ ctx: event.ctx, scope });
+        });
+    }
+
+    /**
+     * Adds one job for the scopes of each window. The worker reads the rows by id, so the job
+     * needs only one of the changes' contexts.
+     */
+    private writeScopes() {
+        this.scopes$
+            .pipe(
+                bufferTime(SCOPE_BUFFER_MS),
+                filter(items => 0 < items.length),
+            )
+            .subscribe(items => {
+                const write = Promise.all(items.map(item => item.scope))
+                    .then(scopes => {
+                        const mapped = items
+                            .map((item, i) => ({ ctx: item.ctx, scope: scopes[i] }))
+                            .filter(
+                                (item): item is { ctx: RequestContext; scope: SearchIndexScope } =>
+                                    item.scope != null && !isEmptySearchIndexScope(item.scope),
+                            );
+                        if (!mapped.length) {
+                            return;
+                        }
+                        const scope = mergeSearchIndexScopes(...mapped.map(item => item.scope));
+                        return this.searchIndexService.updateScope(mapped[0].ctx, scope);
+                    })
+                    .catch(e =>
+                        Logger.error(
+                            `Could not add a search index job: ${e instanceof Error ? e.message : String(e)}`,
+                            'DefaultSearchPlugin',
+                            e instanceof Error ? e.stack : undefined,
+                        ),
+                    )
+                    .then(() => undefined);
+                this.pendingWrites.add(write);
+                void write.finally(() => this.pendingWrites.delete(write));
+            });
+    }
 
     /** @internal */
     constructor(
         private eventBus: EventBus,
+        private connection: TransactionalConnection,
         private searchIndexService: SearchIndexService,
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
+        private processContext: ProcessContext,
+        private stockLevelService: StockLevelService,
     ) {}
 
+    /**
+     * The stock of a kit is the stock of its components, so a change of a component also writes
+     * the price rows of the kits which use it. See `VariantComponentStrategy.getVariantsUsingComponents()`.
+     */
+    private async withKitsUsing(
+        ctx: RequestContext,
+        scope: SearchIndexScope | Promise<SearchIndexScope>,
+        componentVariantIds: ID[],
+    ): Promise<SearchIndexScope> {
+        const kitIds = componentVariantIds.length
+            ? await this.stockLevelService.getVariantsUsingComponents(ctx, componentVariantIds)
+            : [];
+        if (!kitIds.length) {
+            return scope;
+        }
+        return mergeSearchIndexScopes(await scope, {
+            ...emptySearchIndexScope(),
+            memberPrices: { productIds: [], variantIds: kitIds },
+        });
+    }
+
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
-        this.options = options;
-        if (options.indexStockStatus === true) {
-            this.addStockColumnsToEntity();
-        }
-        if (options.indexCurrencyCode) {
-            this.addCurrencyCodeToEntity();
-        }
+        this.options = this.withDefaults(options);
         return DefaultSearchPlugin;
+    }
+
+    private static withDefaults(options: DefaultSearchPluginInitOptions): DefaultSearchPluginInitOptions {
+        return {
+            ...options,
+            indexStockStatus: options.indexStockStatus ?? true,
+        };
     }
 
     /** @internal */
     async onApplicationBootstrap() {
-        this.eventBus.ofType(ProductEvent).subscribe(event => {
-            if (event.type === 'deleted') {
-                return this.searchIndexService.deleteProduct(event.ctx, event.product);
-            } else {
-                return this.searchIndexService.updateProduct(event.ctx, event.product);
-            }
-        });
-        this.eventBus.ofType(ProductVariantEvent).subscribe(event => {
-            if (event.type === 'deleted') {
-                return this.searchIndexService.deleteVariant(event.ctx, event.variants);
-            } else {
-                return this.searchIndexService.updateVariants(event.ctx, event.variants);
-            }
-        });
+        this.writeScopes();
+        const on = <E extends VendureEvent & { ctx: RequestContext }>(
+            type: Type<E>,
+            toScope: (
+                mapper: SearchIndexScopeMapper,
+                event: E,
+            ) => SearchIndexScope | Promise<SearchIndexScope>,
+            change: string,
+            delayed = false,
+        ) => this.indexScopeOf(this.eventBus.ofType(type), toScope, change, delayed);
+
+        on(ProductEvent, (m, e) => m.forProductEvent(e), 'a Product change');
+        on(
+            ProductVariantEvent,
+            (m, e) =>
+                this.withKitsUsing(
+                    e.ctx,
+                    m.forVariantEvent(e),
+                    e.type === 'deleted' ? [] : e.entity.map(v => v.id),
+                ),
+            'a ProductVariant change',
+        );
+        on(ProductStoreEvent, (m, e) => m.forProductStoreEvent(e), 'a Product listing change');
+        // A PAUSED variant stays in the index of the Store, as a disabled item
+        on(ListingEvent, (m, e) => m.forListingEvent(e), 'a Listing change');
+        on(
+            StockMovementEvent,
+            (m, e) =>
+                this.withKitsUsing(
+                    e.ctx,
+                    m.forStockMovementEvent(e),
+                    e.stockMovements.flatMap(movement =>
+                        movement.productVariant ? [movement.productVariant.id] : [],
+                    ),
+                ),
+            'a stock movement',
+        );
+        on(PriceListEvent, (m, e) => m.forPriceListEvent(e), 'a PriceList change');
+        on(PriceListEntryEvent, (m, e) => m.forPriceListEntryEvent(e), 'a PriceList entry change');
+        on(PriceListValidityEvent, (m, e) => m.forPriceListValidityEvent(e), 'a PriceList validity change');
+        on(MarketEvent, (m, e) => m.forMarketEvent(e), 'a Market change');
         this.eventBus.ofType(AssetEvent).subscribe(event => {
             if (event.type === 'updated') {
-                return this.searchIndexService.updateAsset(event.ctx, event.asset);
+                return this.searchIndexService.updateAsset(event.ctx, event.entity);
             }
             if (event.type === 'deleted') {
-                return this.searchIndexService.deleteAsset(event.ctx, event.asset);
-            }
-        });
-        this.eventBus.ofType(ProductChannelEvent).subscribe(event => {
-            if (event.type === 'assigned') {
-                return this.searchIndexService.assignProductToChannel(
-                    event.ctx,
-                    event.product.id,
-                    event.channelId,
-                );
-            } else {
-                return this.searchIndexService.removeProductFromChannel(
-                    event.ctx,
-                    event.product.id,
-                    event.channelId,
-                );
-            }
-        });
-        this.eventBus.ofType(ProductVariantChannelEvent).subscribe(event => {
-            if (event.type === 'assigned') {
-                return this.searchIndexService.assignVariantToChannel(
-                    event.ctx,
-                    event.productVariant.id,
-                    event.channelId,
-                );
-            } else {
-                return this.searchIndexService.removeVariantFromChannel(
-                    event.ctx,
-                    event.productVariant.id,
-                    event.channelId,
-                );
+                return this.searchIndexService.deleteAsset(event.ctx, event.entity);
             }
         });
 
-        this.eventBus.ofType(StockMovementEvent).subscribe(event => {
-            return this.searchIndexService.updateVariants(
-                event.ctx,
-                event.stockMovements.map(m => m.productVariant),
-            );
-        });
+        on(CollectionModificationEvent, (m, e) => m.forCollectionModificationEvent(e), 'a Collection change');
 
-        // TODO: Remove this buffering logic because because we have dedicated buffering based on #1137
-        const collectionModification$ = this.eventBus.ofType(CollectionModificationEvent);
-        const closingNotifier$ = collectionModification$.pipe(debounceTime(50));
-        collectionModification$
-            .pipe(
-                buffer(closingNotifier$),
-                filter(events => 0 < events.length),
-                map(events => ({
-                    ctx: events[0].ctx,
-                    ids: events.reduce((ids, e) => [...ids, ...e.productVariantIds], [] as ID[]),
-                })),
-                filter(e => 0 < e.ids.length),
-            )
-            .subscribe(events => {
-                return this.searchIndexService.updateVariantsById(events.ctx, events.ids);
-            });
-
-        this.eventBus
-            .ofType(TaxRateModificationEvent)
-            // The delay prevents a "TransactionNotStartedError" (in SQLite/sqljs) by allowing any existing
-            // transactions to complete before a new job is added to the queue (assuming the SQL-based
-            // JobQueueStrategy).
-            // TODO: should be able to remove owing to f0fd6625
-            .pipe(delay(1))
-            .subscribe(event => {
-                const defaultTaxZone = event.ctx.channel.defaultTaxZone;
-                if (defaultTaxZone && idsAreEqual(defaultTaxZone.id, event.taxRate.zone.id)) {
-                    return this.searchIndexService.reindex(event.ctx);
-                }
-            });
+        // The delay prevents a "TransactionNotStartedError" (in SQLite/sqljs) by allowing any existing
+        // transactions to complete before a new job is added to the queue (assuming the SQL-based
+        // JobQueueStrategy).
+        // TODO: should be able to remove owing to f0fd6625
+        on(TaxRateEvent, (m, e) => m.forTaxRateEvent(e), 'a TaxRate change', true);
+        // A Store's globalCatalog decides which global Products it lists without a row
+        on(
+            StoreGlobalCatalogEvent,
+            (m, e) => m.forStoreGlobalCatalogEvent(e),
+            'a global catalog change',
+            true,
+        );
+        // A Store's trackInventory and outOfStockThreshold decide whether the variants which
+        // inherit them are in stock.
+        on(
+            StoreStockSettingsEvent,
+            (m, e) => m.forStoreStockSettingsEvent(e),
+            'a stock settings change',
+            true,
+        );
+        // A Market's tax settings choose the rate of prices with no shipping address, and the rate
+        // that tax-inclusive prices include.
+        on(
+            MarketTaxSettingsEvent,
+            (m, e) => m.forMarketTaxSettingsEvent(e),
+            'a Market tax settings change',
+            true,
+        );
 
         await this.initSearchStrategy();
+        await this.warnIfIndexIsEmpty();
+    }
+
+    /**
+     * Logs a warning when the catalogue has variants but the index has no price rows, as after an
+     * upgrade, which drops the old index rather than migrating it. The index is not rebuilt here, as
+     * a large catalogue should be rebuilt when the operator chooses. Only the server logs it, so
+     * that each worker doesn't repeat it.
+     */
+    private async warnIfIndexIsEmpty() {
+        if (!this.processContext.isServer) {
+            return;
+        }
+        try {
+            const repository = <T extends object>(entity: Type<T>) =>
+                this.connection.rawConnection.getRepository(entity);
+            if (await repository(SearchPrice).exists()) {
+                return;
+            }
+            if (await repository(ProductVariant).exists({ where: { deletedAt: IsNull() } })) {
+                Logger.warn(
+                    'The search index is empty, though the catalogue has variants, so search returns ' +
+                        'no results. Run the `reindex` mutation to build it.',
+                    'DefaultSearchPlugin',
+                );
+            }
+        } catch (e) {
+            Logger.error(
+                `Could not check whether the search index is empty: ${e instanceof Error ? e.message : String(e)}`,
+                'DefaultSearchPlugin',
+            );
+        }
     }
 
     /** @internal */
     async onApplicationShutdown(signal?: string) {
+        // Adds the job of the last window, and stops the window's timer
+        this.scopes$.complete();
+        // The windows' mappers may still read the database, so their jobs are added before the
+        // search strategy and the connection go
+        await Promise.allSettled([...this.pendingWrites]);
         await this.destroySearchStrategy();
     }
 
@@ -233,25 +402,25 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
     }
 
     /**
-     * If the `indexStockStatus` option is set to `true`, we dynamically add a couple of
-     * columns to the SearchIndexItem entity. This is done in this way to allow us to add
-     * support for indexing the stock status, while preventing a backwards-incompatible
-     * schema change.
+     * Adds the index on the Market and the price of SearchPrice, which the price sort reads: its
+     * price column is added by the money strategy, so it can't be declared on the class. On Postgres,
+     * also adds the `tsv` column, which the indexer writes and the PostgresSearchStrategy searches, to
+     * the SearchItem entity. Run from the `configuration` hook, as the database type is known only
+     * there.
+     *
+     * @internal
      */
-    private static addStockColumnsToEntity() {
-        const instance = new SearchIndexItem();
-        Column({ type: 'boolean', default: true })(instance, 'inStock');
-        Column({ type: 'boolean', default: true })(instance, 'productInStock');
-    }
-
-    /**
-     * If the `indexCurrencyCode` option is set to `true`, we dynamically add
-     * a column to the SearchIndexItem entity. This is done in this way to allow us to add
-     * support for indexing on the currency code, while preventing a backwards-incompatible
-     * schema change.
-     */
-    private static addCurrencyCodeToEntity() {
-        const instance = new SearchIndexItem();
-        PrimaryColumn({ type: 'varchar' })(instance, 'currencyCode');
+    static addIndexColumnsToEntity(dbType?: string) {
+        if (this.indexColumnsAdded) {
+            return;
+        }
+        this.indexColumnsAdded = true;
+        Index(['marketId', 'price'])(SearchPrice);
+        if (dbType === 'postgres' || dbType === 'aurora-postgres' || dbType === 'cockroachdb') {
+            Column({ type: 'tsvector', nullable: true, select: false })(new SearchItem(), 'tsv');
+            // The PostgresSearchStrategy creates the GIN text index on init. It is registered so that
+            // synchronize and generated migrations leave it in place.
+            Index('IDX_search_item_tsv', { synchronize: false })(SearchItem);
+        }
     }
 }

@@ -1,6 +1,16 @@
 import { expect, test } from '@playwright/test';
 
+import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInStore,
+} from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 test.describe('Product List', () => {
     const listPage = (page: import('@playwright/test').Page) =>
@@ -31,8 +41,8 @@ test.describe('Product List', () => {
         await lp.goto();
         await lp.expectLoaded();
 
-        // Click the first product button in the table (Base UI Button renders role="button")
-        const firstProductLink = lp.getRows().first().getByRole('button').first();
+        // Click the first product's row link
+        const firstProductLink = lp.getRows().first().locator('[data-slot="data-table-row-link"]').first();
         await firstProductLink.click();
 
         await expect(page).toHaveURL(/\/products\/.+/);
@@ -48,8 +58,8 @@ test.describe('Product List', () => {
 
     // "Rebuild search index" moved from an inline action-bar button into the action bar's overflow (⋮) menu
     test('should rebuild the search index from the action bar overflow menu', async ({ page }) => {
-        // The DefaultSearchPlugin (which provides the `reindex` mutation) is not loaded in the
-        // e2e backend, so stub the mutation to a success response to exercise the UI wiring.
+        // Stub the `reindex` mutation to exercise the UI wiring without triggering a full
+        // background reindex job during the test.
         await page.route('**/admin-api**', async route => {
             const body = route.request().postData() ?? '';
             if (body.includes('reindex')) {
@@ -104,11 +114,11 @@ test.describe('Product List', () => {
             // Launch the "Facet values" filter from the unified Filter menu
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: 'Facet values' });
-            await expect(facetFilterButton).toBeVisible();
+            // The filter has no chip until it has a value: its popup opens from the Filter menu.
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
             // The popover should open showing facets in browse mode
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
             await expect(popover.getByText('Facets')).toBeVisible();
 
@@ -122,13 +132,14 @@ test.describe('Product List', () => {
             // Should show the back button and facet values
             await expect(popover.getByRole('option', { name: 'Back' })).toBeVisible();
 
-            // Select "photo" facet value
+            // Select "photo" facet value and wait for the filtered results to load
             const photoItem = popover.getByRole('option', { name: 'photo' });
             await expect(photoItem).toBeVisible();
-            await photoItem.click();
-
             // Wait for the filtered results to load
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                photoItem.click(),
+            ]);
 
             // Close the popover by pressing Escape
             await page.keyboard.press('Escape');
@@ -140,7 +151,7 @@ test.describe('Product List', () => {
                 await expect(lp.getRows().filter({ hasText: name })).toHaveCount(1);
             }
 
-            // The filter button should now show the selected facet value label
+            // The filter's chip should now show the selected facet value label
             await expect(facetFilterButton).toContainText('photo');
         });
 
@@ -152,9 +163,9 @@ test.describe('Product List', () => {
             // Launch the facet filter from the unified Filter menu and select a value
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: 'Facet values' });
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
 
             // Drill into "category" facet
@@ -162,8 +173,10 @@ test.describe('Product List', () => {
             await expect(popover.getByRole('option', { name: 'Back' })).toBeVisible();
 
             // Select "electronics"
-            await popover.getByRole('option', { name: 'electronics' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                popover.getByRole('option', { name: 'electronics' }).click(),
+            ]);
             await page.keyboard.press('Escape');
 
             // Verify the badge shows the name, not an ID
@@ -174,7 +187,7 @@ test.describe('Product List', () => {
             await lp.expectLoaded();
 
             // After reload, the filter button should still show the facet value name
-            const reloadedButton = page.getByRole('button', { name: /Facet values/ });
+            const reloadedButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
             await expect(reloadedButton).toContainText('electronics');
             // Ensure it does NOT show a numeric ID instead of the name
             await expect(reloadedButton).not.toContainText(/^\d+$/);
@@ -191,24 +204,28 @@ test.describe('Product List', () => {
             // Launch the facet filter from the unified Filter menu and select a value
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: 'Facet values' });
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
             await popover.getByRole('option', { name: 'category' }).click();
-            await popover.getByRole('option', { name: 'electronics' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                popover.getByRole('option', { name: 'electronics' }).click(),
+            ]);
 
             // Close and reopen to access "Clear filters"
             await page.keyboard.press('Escape');
 
-            // Reopen the filter
+            // Reopen the filter from its chip
             await facetFilterButton.click();
             await expect(popover).toBeVisible({ timeout: 5_000 });
 
             // Click "Clear filters"
-            await popover.getByRole('option', { name: 'Clear filters' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                popover.getByRole('button', { name: 'Clear filters' }).click(),
+            ]);
 
             // The list should now show all products again
             await expect(lp.getRows()).toHaveCount(initialRowCount);
@@ -223,15 +240,16 @@ test.describe('Product List', () => {
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
 
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
 
-            // Type in the search box
+            // Type in the search box and wait for search results
             const searchInput = popover.getByPlaceholder('Search facet values...');
-            await searchInput.fill('electr');
-
             // Wait for search results
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                searchInput.fill('electr'),
+            ]);
 
             // Should show "electronics" in the search results
             await expect(popover.getByRole('option', { name: 'electronics' })).toBeVisible();
@@ -273,6 +291,9 @@ test.describe('Product List', () => {
             const lp = listPage(page);
             await lp.goto();
             await lp.expectLoaded();
+            // The table picks the first direction from the value in the first row, and with no
+            // row yet it starts descending. Click once the products are listed.
+            await expect(lp.dataTable.locator('[data-slot="data-table-row-link"]').first()).toBeVisible();
 
             // First click → ascending
             await lp.clickColumnSort('Name');
@@ -318,8 +339,10 @@ test.describe('Product List', () => {
 
             // Open the page size select and choose 20
             await lp.getPageSizeSelect().click();
-            await page.getByRole('option', { name: '20' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                page.getByRole('option', { name: '20' }).click(),
+            ]);
 
             // Should now show more rows (seed data has 20+ products)
             const newCount = await lp.getRows().count();
@@ -376,16 +399,16 @@ test.describe('Product List', () => {
             // Default operator is "contains" — fill in a filter value
             await dialog.getByPlaceholder('Enter filter value...').fill('Camera');
 
-            // Apply the filter
-            await dialog.getByRole('button', { name: 'Apply filter' }).click();
+            // Apply the filter and wait for filtered results
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                dialog.getByRole('button', { name: 'Apply filter' }).click(),
+            ]);
 
-            // Wait for filtered results
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
-
-            // Should show fewer rows than before
-            const filteredCount = await lp.getRows().count();
-            expect(filteredCount).toBeLessThan(initialCount);
-            expect(filteredCount).toBeGreaterThan(0);
+            // Should show fewer rows than before. The response can land before the table
+            // renders the new rows, so poll the count.
+            await expect.poll(() => lp.getRows().count()).toBeLessThan(initialCount);
+            expect(await lp.getRows().count()).toBeGreaterThan(0);
 
             // A filter badge should appear in the toolbar
             await expect(
@@ -432,9 +455,49 @@ test.describe('Product List', () => {
             const clearResponse = page.waitForResponse(
                 resp => resp.url().includes('/admin-api') && resp.status() === 200,
             );
-            await page.getByRole('button', { name: 'Clear all' }).click();
+            await page.getByRole('button', { name: 'Clear filters' }).click();
             await clearResponse;
             await lp.expectRowCount(initialCount);
+        });
+
+        // OSS-1955. At 768px with the sidebar open, the views and the search need two lines.
+        test('should keep the unsaved view actions clear of the search input at 768px', async ({ page }) => {
+            await page.setViewportSize({ width: 768, height: 900 });
+            await serveSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+
+            await lp.search('Camera');
+            const views = page.getByTestId('dt-views-tabs');
+            const save = views.getByRole('button', { name: 'Save', exact: true });
+            const viewOptions = views.getByRole('button', { name: 'View options' });
+            await expect(save).toBeVisible();
+
+            for (const control of [views.getByText('Unsaved view'), save, viewOptions]) {
+                await expectNoOverlap(control, lp.searchInput);
+            }
+
+            // The tab order follows the toolbar: Save, View options, Search.
+            await expect(lp.searchInput).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(viewOptions).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(save).toBeFocused();
+
+            // "View options" has a larger click area, which must not cover the edge of "Save".
+            const hitTarget = await save.evaluate(button => {
+                const { right, top, height } = button.getBoundingClientRect();
+                const target = document.elementFromPoint(right - 1, top + height / 2);
+                return target?.getAttribute('aria-label') ?? target?.textContent;
+            });
+            expect(hitTarget).toBe('Save');
+
+            await save.click();
+            await expect(page.getByRole('dialog').getByLabel('View Name')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(lp.searchInput).toHaveValue('Camera');
         });
 
         test('should clear an applied filter via the clear all button', async ({ page }) => {
@@ -452,50 +515,688 @@ test.describe('Product List', () => {
 
             const dialog = page.locator('[role="dialog"]');
             await dialog.getByPlaceholder('Enter filter value...').fill('Camera');
-            await dialog.getByRole('button', { name: 'Apply filter' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                dialog.getByRole('button', { name: 'Apply filter' }).click(),
+            ]);
 
-            const filteredCount = await lp.getRows().count();
-            expect(filteredCount).toBeLessThan(initialCount);
+            await expect.poll(() => lp.getRows().count()).toBeLessThan(initialCount);
 
-            // Click "Clear all" to remove the filter
-            await page.getByRole('button', { name: 'Clear all' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+            // Click "Clear filters" to remove the filter
+            await Promise.all([
+                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+                page.getByRole('button', { name: 'Clear filters' }).click(),
+            ]);
 
             // Row count should return to the initial count
             await lp.expectRowCount(initialCount);
         });
 
-        test('should apply a boolean filter', async ({ page }) => {
-            const lp = listPage(page);
-            await lp.goto();
-            await lp.expectLoaded();
-            await lp.expectRowsLoaded();
+        // An applied in/notIn filter keeps its values when it is reopened and applied again
+        for (const { label, column, operator, placeholder, values, reopenedValue, badge, appliedBadge } of [
+            {
+                label: 'ID not in',
+                column: /^id$/i,
+                operator: 'is not in',
+                placeholder: 'Enter comma-separated IDs...',
+                values: '1, 2',
+                reopenedValue: /^1,\s*2$/,
+                badge: /^ID not in/,
+                appliedBadge: 'ID not in 1, 2',
+            },
+            {
+                label: 'name in',
+                column: /^name$/i,
+                operator: 'is in',
+                placeholder: 'Enter comma-separated values...',
+                values: 'Laptop, Tablet',
+                reopenedValue: /^Laptop,\s*Tablet$/,
+                badge: /^Name in/,
+                appliedBadge: 'Name in Laptop, Tablet',
+            },
+        ]) {
+            test(`should keep the values of an applied ${label} filter when it is reopened`, async ({
+                page,
+            }) => {
+                const lp = listPage(page);
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.expectRowsLoaded();
 
-            const initialCount = await lp.getRows().count();
+                await lp.openAddFilterMenu();
+                const dropdown = page.locator('[data-slot="dropdown-menu-content"]');
+                await dropdown.getByRole('menuitem', { name: column }).click();
 
-            // Open the add filter menu and select "enabled" column
-            await lp.openAddFilterMenu();
-            const dropdown = page.locator('[data-slot="dropdown-menu-content"]');
-            await dropdown.getByRole('menuitem', { name: /enabled/i }).click();
+                const dialog = page.locator('[role="dialog"]');
+                await dialog.getByRole('combobox').click();
+                await page.getByRole('option', { name: operator, exact: true }).click();
+                await dialog.getByPlaceholder(placeholder).fill(values);
+                const filterResponse = page.waitForResponse(
+                    resp => resp.url().includes('/admin-api') && resp.status() === 200,
+                );
+                await dialog.getByRole('button', { name: 'Apply filter' }).click();
+                await filterResponse;
+                await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
 
-            // The filter dialog should open with boolean filter controls
-            const dialog = page.locator('[role="dialog"]');
-            await expect(dialog).toBeVisible();
+                // Reopen the filter from its badge
+                await page.getByRole('button', { name: badge }).click();
+                await expect(dialog).toBeVisible();
+                await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(reopenedValue);
 
-            // Default: operator "is equal to", value "True"
-            // Apply the filter as-is (enabled = true)
-            await dialog.getByRole('button', { name: 'Apply filter' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+                // Applying it again must keep the values
+                await dialog.getByRole('button', { name: 'Apply filter' }).click();
+                await expect(dialog).toBeHidden();
+                await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
+            });
+        }
+    });
+});
 
-            // All visible rows should be enabled products
-            const filteredCount = await lp.getRows().count();
-            expect(filteredCount).toBeGreaterThan(0);
-            expect(filteredCount).toBeLessThanOrEqual(initialCount);
+// v4 Stores redesign: bulk Store listing actions with paged Store picker dialog
+test.describe('bulk Store actions in the product list', () => {
+    test('pauses a product in the second Store without pausing it in the default Store', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-bulk-pause-${stamp}`;
+        const productName = `E2E Bulk Pause Product ${stamp}`;
+        try {
+            const secondStoreId = await fixtures.createStore(storeCode);
+            const { productId } = await fixtures.createProduct(productName);
+            await fixtures.gql(
+                `mutation ($input: SetProductsStoreListingInput!) {
+                    setProductsStoreListing(input: $input) { storeId status }
+                }`,
+                { input: { productIds: [productId], storeIds: [secondStoreId], status: 'LISTED' } },
+            );
 
-            // Clean up: clear the filter
-            await page.getByRole('button', { name: 'Clear all' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
-        });
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-bulk-pause-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().filter({ hasText: productName }).first().getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await page.getByRole('menuitem', { name: 'Pause in Store…' }).click();
+
+                const dialog = page.getByTestId('store-picker-dialog');
+                await expect(dialog).toBeVisible();
+                const secondStoreOption = dialog.getByTestId(`store-picker-option-${storeCode}`);
+                await expect(secondStoreOption).toBeVisible();
+                await secondStoreOption.click();
+                await saveScreenshot(page, 'b2-list-in-store-dialog');
+
+                await dialog.getByTestId('store-picker-confirm').click();
+                await expect(dialog).toBeHidden();
+                await lp.expectSuccessToast();
+
+                const { productStoreListings } = await fixtures.gql(
+                    `query ($productId: ID!) {
+                        productStoreListings(productId: $productId) {
+                            items { storeCode status }
+                        }
+                    }`,
+                    { productId },
+                );
+                const byCode = new Map(
+                    productStoreListings.items.map((i: { storeCode: string; status: string }) => [
+                        i.storeCode,
+                        i.status,
+                    ]),
+                );
+                expect(byCode.get(storeCode)).toBe('PAUSED');
+                expect(byCode.get('default-store')).toBe('LISTED');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.close();
+        }
+    });
+});
+
+// v4 Stores redesign: the Owner column and filter, shown where the server lists every owner's rows
+test.describe('owners in the product list', () => {
+    test("shows each product's owner in the global scope and filters by owner", async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-owner-list-${stamp}`;
+        const productName = `E2E Store Product ${stamp}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+            // A separate administrator, so the scope picked here is not saved for the superadmin
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-owner-list-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await lp.expectLoaded();
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toBeVisible();
+                await saveScreenshot(page, 'b2a-product-list-all-stores');
+
+                await lp.openAddFilterMenu();
+                await page.getByRole('menuitem', { name: 'Owner', exact: true }).click();
+                const filteredRequest = page.waitForRequest(req => {
+                    const body = (req.postData() ?? '').replace(/\s/g, '');
+                    return (
+                        req.url().includes('/admin-api') &&
+                        body.includes(`"ownerStoreId":{"eq":"${storeId}"}`)
+                    );
+                });
+                await page.getByRole('option', { name: storeCode }).click();
+                await filteredRequest;
+                await page.keyboard.press('Escape');
+                await expect(lp.getRows()).toHaveCount(1);
+                await expect(lp.getRows().first()).toContainText(productName);
+                await expect(lp.getRows().first()).toContainText(storeCode);
+                await saveScreenshot(page, 'b2a-owner-filter');
+
+                // Switching to another Store while Owner filter is active in the URL strips the stale filter
+                const otherStoreId = await fixtures.createStore(`e2e-owner-other-${stamp}`);
+                const otherProductName = `E2E Other Store Product ${stamp}`;
+                await fixtures.createProduct(otherProductName, {
+                    salesChannelToken: `e2e-owner-other-${stamp}`,
+                });
+                await setDashboardScope(page, { kind: 'STORE', storeId: otherStoreId });
+                await lp.expectLoaded();
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
+                await expect(lp.getRows().filter({ hasText: otherProductName })).toHaveCount(1);
+
+                // In the Store's own scope every row is the Store's or global, so there is no column
+                await setDashboardScope(page, { kind: 'STORE', storeId });
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await expect(lp.getRows().filter({ hasText: productName })).toHaveCount(1);
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2003 — the selected products open in the price editor
+test.describe('Edit prices from the product list', () => {
+    const productList = (page: import('@playwright/test').Page) =>
+        new BaseListPage(page, { path: '/products', title: 'Products', newButtonLabel: 'New Product' });
+
+    test('opens the price editor on the products selected across pages', async ({ page }) => {
+        const lp = productList(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.expectRowsLoaded();
+        await lp.selectRows('all');
+        await lp.clickNextPage();
+        await lp.expectRowsLoaded();
+        await lp.selectRows('all');
+
+        const bulk = page.getByRole('toolbar', { name: 'Bulk actions' });
+        const selected = Number((await bulk.getByText(/\d+ selected/).textContent())?.match(/\d+/)?.[0]);
+        expect(selected).toBeGreaterThan(10);
+        await bulk.getByRole('button', { name: 'Actions', exact: true }).click();
+        await saveScreenshot(page, 'oss-2003-edit-prices-bulk-action');
+        await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+        const source = new URL(page.url()).searchParams.get('source') ?? '';
+        expect(source).toMatch(/^products:/);
+        // Every selected product, from both pages
+        expect(source.slice('products:'.length).split(',')).toHaveLength(selected);
+        await expect(page.getByTestId('price-editor')).toBeVisible();
+        await expect(page.getByRole('rowheader').first()).toBeVisible();
+    });
+
+    test('is not offered to a role that cannot change prices', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-no-price-edit-${stamp}`,
+                ['ReadCatalog', 'UpdateProduct', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = productList(page);
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.expectRowsLoaded();
+                await lp.selectRows([0]);
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await expect(page.getByRole('menuitem', { name: 'Edit facet values' })).toBeVisible();
+                await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2005 — the "Sold in" picker sets the Store whose products the list shows
+test.describe('the Store which sells the products of the list', () => {
+    test('lists the products of the Store picked, while the Dashboard stays in its Store', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Lamp ${suffix}`;
+            await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                const rows = lp.getRows().filter({ hasText: productName });
+                // The default Store does not sell the product of the other Store
+                await expect(rows).toHaveCount(0);
+
+                const picker = page.getByTestId('store-picker');
+                await expect(picker).toContainText('Sold in');
+                const listRequest = page.waitForRequest(
+                    request =>
+                        request.url().includes('/admin-api') &&
+                        (request.postData() ?? '').includes('products(') &&
+                        request.headers()['vendure-store'] === storeId,
+                );
+                await picker.click();
+                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+                await listRequest;
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(picker).toContainText(storeCode);
+                await expect(rows).toHaveCount(1, { timeout: 15_000 });
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-8-products-sold-in-store');
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a product of the Store picked opens in that Store, and the page saves it there
+    test('opens a product of the Store picked in that Store and saves it there', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-open-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Kettle ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/products?store=${storeId}`,
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().locator(`a[href*="/products/${productId}"]`).click();
+
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
+                await expect(enabledSwitch).toBeChecked({ timeout: 15_000 });
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+
+                await enabledSwitch.click();
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('UpdateProduct'),
+                    ),
+                    page.getByRole('button', { name: 'Update' }).click(),
+                ]);
+                // The page saves in the Store of its link: the Dashboard's Store has no such product
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await expect(enabledSwitch).not.toBeChecked();
+                await saveScreenshot(page, 'oss-2005-8-product-page-in-store');
+            });
+
+            const { product } = await fixtures.gql(
+                `query ($id: ID!) { product(id: $id) { enabled } }`,
+                { id: productId },
+                storeCode,
+            );
+            expect(product.enabled).toBe(false);
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — the links to a new product keep the Store picked, so the product is created in that
+    // Store and opens there. The new Store sells nothing, so its list also shows the first-product link.
+    test('creates a product in the Store picked', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-new-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const productName = `Sold In Teapot ${suffix}`;
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await page.getByTestId('store-picker').click();
+                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+
+                const newProductUrl = new RegExp(`/products/new\\?(.*&)?store=${storeId}\\b`);
+                await expect(lp.newButton).toHaveAttribute('href', newProductUrl);
+                await page.getByRole('link', { name: 'Create your first product' }).click();
+                await expect(page).toHaveURL(newProductUrl);
+                const dp = new BaseDetailPage(page, {
+                    newPath: '/products/new',
+                    pathPrefix: '/products/',
+                    newTitle: 'New product',
+                });
+                await dp.expectNewPageLoaded();
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+                await dp.fillFields([{ label: 'Product name', value: productName }]);
+                await expect(dp.formItem('Slug').getByRole('textbox')).not.toHaveValue('');
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('CreateProduct'),
+                    ),
+                    dp.clickCreate(),
+                ]);
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                const { data } = await response.json();
+                const productId = data.createProduct.id as string;
+                fixtures.products.push({ id: productId, salesChannelToken: storeCode });
+
+                // The default Store can't read the product: the page reads it in its own Store
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                await expect(page.getByRole('heading', { name: productName })).toBeVisible();
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-9b-product-created-in-store');
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — the links of the product page stay in its Store, and "Manage variants" saves there
+    test('manages the variants of a product in the Store of its page', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-manage-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Carafe ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                await page.goto(`/products/${productId}?store=${storeId}`);
+                const label = page.getByTestId('page-store-label');
+                await expect(label).toContainText(storeCode, { timeout: 15_000 });
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-9-product-page-store-label');
+                await expect(page.getByRole('link', { name: 'Edit prices' })).toHaveAttribute(
+                    'href',
+                    new RegExp(`[?&]store=${storeId}\\b`),
+                );
+
+                await page.getByRole('link', { name: 'Manage variants' }).click();
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}/variants\\?(.*&)?store=${storeId}\\b`),
+                );
+                await expect(label).toContainText(storeCode);
+                const deleteButton = page.getByTestId('variant-delete-btn');
+                await expect(deleteButton).toHaveCount(1, { timeout: 15_000 });
+                await saveScreenshot(page, 'oss-2005-9-manage-variants-store-label');
+
+                await deleteButton.click();
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('DeleteProductVariant'),
+                    ),
+                    page.getByRole('button', { name: 'Continue' }).click(),
+                ]);
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await expect(deleteButton).toHaveCount(0);
+
+                // The breadcrumb leads back to the product in the same Store
+                await page
+                    .getByRole('navigation', { name: 'breadcrumb' })
+                    .getByRole('link', { name: productName })
+                    .click();
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+            });
+
+            const { product } = await fixtures.gql(
+                `query ($id: ID!) { product(id: $id) { variantList { totalItems } } }`,
+                { id: productId },
+                storeCode,
+            );
+            expect(product.variantList.totalItems).toBe(0);
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a bulk action reads and saves the rows in the Store which the list shows
+    test('edits the facet values of a product in the Store picked', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        let facetId: string | undefined;
+        const suffix = Date.now();
+        const storeCode = `sold-in-facets-${suffix}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Pitcher ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+            const { createFacet } = await fixtures.gql(
+                `mutation ($input: CreateFacetInput!) { createFacet(input: $input) { id values { id } } }`,
+                {
+                    input: {
+                        code: `sold-in-${suffix}`,
+                        isPrivate: false,
+                        translations: [{ languageCode: 'en', name: `Glaze ${suffix}` }],
+                        values: [
+                            {
+                                code: `sold-in-matt-${suffix}`,
+                                translations: [{ languageCode: 'en', name: `Matt ${suffix}` }],
+                            },
+                        ],
+                    },
+                },
+                storeCode,
+            );
+            facetId = createFacet.id;
+            await fixtures.gql(
+                `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
+                { input: { id: productId, facetValueIds: [createFacet.values[0].id] } },
+                storeCode,
+            );
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/products?store=${storeId}`,
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().filter({ hasText: productName }).getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await page.getByRole('menuitem', { name: 'Edit facet values' }).click();
+
+                const dialog = page.getByRole('dialog', { name: 'Edit facet values' });
+                // The Dashboard's Store has no such product, so only the list's Store can read it
+                await expect(dialog.getByRole('cell', { name: productName })).toBeVisible({
+                    timeout: 15_000,
+                });
+                await dialog
+                    .getByRole('button', { name: `Remove Matt ${suffix} from Glaze ${suffix}` })
+                    .click();
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('UpdateProducts'),
+                    ),
+                    dialog.getByRole('button', { name: 'Update' }).click(),
+                ]);
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await expect(dialog).toBeHidden();
+            });
+
+            const { product } = await fixtures.gql(
+                `query ($id: ID!) { product(id: $id) { facetValues { id } } }`,
+                { id: productId },
+                storeCode,
+            );
+            expect(product.facetValues).toEqual([]);
+        } finally {
+            if (facetId) {
+                await fixtures.gql(
+                    `mutation ($id: ID!) { deleteFacet(id: $id, force: true) { result } }`,
+                    { id: facetId },
+                    storeCode,
+                );
+            }
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — "Edit prices" opens the price editor in the Store whose products the list shows
+    test('opens the price editor in the Store picked', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-prices-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Teapot ${suffix}`;
+            await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/products?store=${storeId}`,
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().filter({ hasText: productName }).getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+
+                await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+                expect(new URL(page.url()).searchParams.get('store')).toBe(storeId);
+                await expect(page.getByTestId('price-editor')).toBeVisible();
+                await expect(
+                    page.getByRole('rowheader').filter({ hasText: productName }).first(),
+                ).toBeVisible({
+                    timeout: 15_000,
+                });
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('offers no Store to pick to a Seller', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const sellerId = await fixtures.createSeller(`Sold In Seller ${suffix}`);
+            const email = await fixtures.createAdministratorWithRole(
+                `sold-in-seller-${suffix}`,
+                ['ReadCatalog', 'ReadProduct'],
+                { kind: 'SELLER', sellerId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/products');
+                await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible({
+                    timeout: 15_000,
+                });
+                await expect(page.getByTestId('store-picker')).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 });

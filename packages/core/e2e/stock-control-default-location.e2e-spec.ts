@@ -1,6 +1,15 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
-import { DefaultStockLocationStrategy, EventBus, mergeConfig, StockShortfallEvent } from '@vendure/core';
+import {
+    DefaultStockLocationStrategy,
+    EventBus,
+    mergeConfig,
+    NoStockReservationStrategy,
+    StockShortfallEvent,
+} from '@vendure/core';
 import {
     createErrorResultGuard,
     createTestEnvironment,
@@ -9,9 +18,6 @@ import {
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { FragmentOf } from './graphql/graphql-shop';
@@ -43,6 +49,10 @@ describe('Stock control (DefaultStockLocationStrategy)', () => {
         },
         catalogOptions: {
             stockLocationStrategy: new DefaultStockLocationStrategy(),
+        },
+        // These tests check the stock behaviour without stock reservations
+        orderOptions: {
+            stockReservationStrategy: new NoStockReservationStrategy(),
         },
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);

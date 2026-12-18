@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ConfigService, LanguageCode, mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import fs from 'node:fs';
@@ -6,7 +8,6 @@ import http from 'node:http';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { GraphiQLService } from '../src/graphiql.service';
 import { GraphiqlPlugin } from '../src/plugin';
 
@@ -15,10 +16,6 @@ describe('GraphiQLPlugin', () => {
     let configService: ConfigService;
 
     const config = mergeConfig(testConfig(), {
-        apiOptions: {
-            adminApiPlayground: true,
-            shopApiPlayground: true,
-        },
         plugins: [GraphiqlPlugin.init()],
     });
     const { server, adminClient } = createTestEnvironment(config);
@@ -42,13 +39,6 @@ describe('GraphiQLPlugin', () => {
 
     afterAll(async () => {
         await server.destroy();
-    });
-
-    describe('configuration', () => {
-        it('should disable GraphQL playground in config', async () => {
-            expect(configService.apiOptions.adminApiPlayground).toBe(false);
-            expect(configService.apiOptions.shopApiPlayground).toBe(false);
-        });
     });
 
     describe('GraphiQLService', () => {

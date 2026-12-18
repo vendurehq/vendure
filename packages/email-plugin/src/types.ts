@@ -14,7 +14,7 @@ import { TemplateLoader } from './template-loader/template-loader';
 /**
  * @description
  * A VendureEvent which also includes a `ctx` property containing the current
- * {@link RequestContext}, which is used to determine the channel and language
+ * {@link RequestContext}, which is used to determine the Store, Market and language
  * to use when generating the email.
  *
  * @docsCategory core plugins/EmailPlugin
@@ -45,8 +45,7 @@ export type EventWithAsyncData<Event extends EventWithContext, R> = Event & { da
  *    globalTemplateVars: async (ctx, injector) => {
  *          const myAsyncService = injector.get(MyAsyncService);
  *          const asyncValue = await myAsyncService.get(ctx);
- *          const channel = ctx.channel;
- *          const { primaryColor } = channel.customFields.theme;
+ *          const primaryColor = ctx.store?.customFields?.theme?.primaryColor;
  *          const theme = {
  *              primaryColor,
  *              asyncValue,
@@ -179,7 +178,7 @@ export type EmailTransportOptions =
 
 /**
  * @description
- * The SMTP transport options of [Nodemailer](https://nodemailer.com/smtp/)
+ * The SMTP transport options of [Nodemailer](https://nodemailer.com/smtp)
  *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage Transport Options
@@ -235,9 +234,9 @@ export interface SMTPTransportOptions extends SMTPTransport.Options {
 
 /**
  * @description
- * The SES transport options of [Nodemailer](https://nodemailer.com/transports/ses//)
+ * The SES transport options of [Nodemailer](https://nodemailer.com/transports/ses)
  *
- * See [Nodemailers's SES docs](https://nodemailer.com/transports/ses/) for more details
+ * See [Nodemailers's SES docs](https://nodemailer.com/transports/ses) for more details
  *
  * @example
  * ```ts
@@ -370,7 +369,7 @@ export type OptionalToNullable<O> = {
 /**
  * @description
  * An object defining a file attachment for an email. Based on the object described
- * [here in the Nodemailer docs](https://nodemailer.com/message/attachments/), but
+ * [here in the Nodemailer docs](https://nodemailer.com/message/attachments), but
  * only uses the `path` property to define a filesystem path or a URL pointing to
  * the attachment file.
  *
@@ -401,7 +400,7 @@ export type IntermediateEmailDetails = {
 
 /**
  * @description
- * Configures the {@link EmailEventHandler} to handle a particular channel & languageCode
+ * Configures the {@link EmailEventHandler} to handle a particular Store & languageCode
  * combination.
  *
  * @deprecated Use a custom {@link TemplateLoader} instead.
@@ -409,10 +408,20 @@ export type IntermediateEmailDetails = {
 export interface EmailTemplateConfig {
     /**
      * @description
-     * Specifies the channel to which this configuration will apply. If set to `'default'`, it will be applied to all
-     * channels.
+     * Specifies the Store (or SalesChannel) code to which this configuration will apply. If set to `'default'`,
+     * it will be applied to all Stores.
+     *
+     * @since 4.0.0
      */
-    channelCode: string | 'default';
+    storeCode?: string | 'default';
+    /**
+     * @description
+     * Specifies the Store code to which this configuration will apply. If set to `'default'`,
+     * it will be applied to all Stores.
+     *
+     * @deprecated Use `storeCode` or a custom {@link TemplateLoader} instead.
+     */
+    channelCode?: string | 'default';
     /**
      * @description
      * Specifies the languageCode to which this configuration will apply. If set to `'default'`, it will be applied to all
@@ -497,7 +506,7 @@ export type SetPlainTextBodyFn<Event> = (
 /**
  * @description
  * A function used to define attachments to be sent with the email.
- * See https://nodemailer.com/message/attachments/ for more information about
+ * See https://nodemailer.com/message/attachments for more information about
  * how attachments work in Nodemailer.
  *
  * @docsCategory core plugins/EmailPlugin

@@ -11,6 +11,7 @@ import {
     RequestContext,
     Transaction,
 } from '@vendure/core';
+
 import { productBundlePermission } from '../constants';
 import { ProductBundle } from '../entities/product-bundle.entity';
 import { ProductBundleItemService } from '../services/product-bundle-item.service';

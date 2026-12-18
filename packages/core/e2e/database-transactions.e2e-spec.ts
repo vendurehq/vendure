@@ -1,21 +1,23 @@
-import { mergeConfig } from '@vendure/core';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { mergeConfig, TransactionSubscriber } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import {
+    FAILED_AFTER_RETRY,
+    nestedDeadlock,
+    TRANSACTION_ENDED_BY_DATABASE,
     TransactionTestPlugin,
     TRIGGER_ATTEMPTED_READ_EMAIL,
     TRIGGER_ATTEMPTED_UPDATE_EMAIL,
     TRIGGER_NO_OPERATION,
 } from './fixtures/test-plugins/transaction-test-plugin';
-import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
+import { FragmentOf, graphql } from './graphql/graphql-admin';
 
-type DBType = 'mysql' | 'postgres' | 'sqlite' | 'sqljs';
+type DBType = 'mysql' | 'mariadb' | 'postgres' | 'sqlite' | 'sqljs';
 
 const itIfDb = (dbs: DBType[]) => {
     return dbs.includes((process.env.DB as DBType) || 'sqljs') ? it : it.skip;
@@ -51,7 +53,7 @@ describe('Transaction infrastructure', () => {
         expect(createTestAdministrator.emailAddress).toBe('test1');
         expect(createTestAdministrator.user.identifier).toBe('test1');
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(2);
         expect(verify.users.length).toBe(2);
@@ -70,7 +72,7 @@ describe('Transaction infrastructure', () => {
             expect(e.message).toContain('Failed!');
         }
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(2);
         expect(verify.users.length).toBe(2);
@@ -86,11 +88,11 @@ describe('Transaction infrastructure', () => {
                 n: 10,
             });
             fail('Should have thrown');
-        } catch (e) {
+        } catch (e: any) {
             expect(e.message).toContain('Failed!');
         }
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(2);
         expect(verify.users.length).toBe(2);
@@ -109,7 +111,7 @@ describe('Transaction infrastructure', () => {
             expect(e.message).toContain('Failed!');
         }
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(2);
         expect(verify.users.length).toBe(2);
@@ -128,12 +130,28 @@ describe('Transaction infrastructure', () => {
             expect(e.message).toContain('Failed!');
         }
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(2);
         expect(verify.users.length).toBe(3);
         expect(!!verify.admins.find(a => a.emailAddress === 'test4')).toBe(false);
         expect(!!verify.users.find(u => u.identifier === 'test4')).toBe(true);
+    });
+
+    it('rolls back the writes of a context which RequestContextService.create() made from the caller', async () => {
+        try {
+            await adminClient.query(createTestAdministratorInCreatedContextDocument, {
+                emailAddress: 'created-context',
+                fail: true,
+            });
+            fail('Should have thrown');
+        } catch (e: any) {
+            expect(e.message).toContain('Failed!');
+        }
+
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
+
+        expect(verify.users.find(u => u.identifier === 'created-context')).toBeUndefined();
     });
 
     it('failing mutation inside connection.withTransaction() wrapper with request context', async () => {
@@ -148,7 +166,7 @@ describe('Transaction infrastructure', () => {
             expect(e.message).toContain('Failed!');
         }
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(2);
         expect(verify.users.length).toBe(3);
@@ -166,13 +184,11 @@ describe('Transaction infrastructure', () => {
                     n: 10,
                 });
                 fail('Should have thrown');
-            } catch (e) {
-                expect(e.message).toMatch(
-                    /^Failed!|Query runner already released. Cannot run queries anymore.$/,
-                );
+            } catch (e: any) {
+                expect(e.message).toContain('Failed!');
             }
 
-            const { verify } = await adminClient.query(verifyTestDocument);
+            const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
             expect(verify.admins.length).toBe(2);
             expect(verify.users.length).toBe(3);
@@ -193,7 +209,7 @@ describe('Transaction infrastructure', () => {
             expect(e.message).toContain('Failed!');
         }
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(2);
         expect(verify.users.length).toBe(3);
@@ -208,13 +224,72 @@ describe('Transaction infrastructure', () => {
             n: 2,
         });
 
-        const { verify } = await adminClient.query(verifyTestDocument);
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
 
         expect(verify.admins.length).toBe(3);
         expect(verify.users.length).toBe(4);
         expect(verify.admins.filter(a => a.emailAddress.includes('testNestedTransactionsN'))).toHaveLength(1);
         expect(verify.users.filter(u => u.identifier.includes('testNestedTransactionsN'))).toHaveLength(1);
     });
+
+    // Relates to #4152. See TransactionWrapper.rollbackAfterError(). Not handled on SQLite drivers.
+    itIfDb(['postgres', 'mysql', 'mariadb'])(
+        'releases the connection when the database ends the transaction inside a nested transaction',
+        async () => {
+            TransactionTestPlugin.reset();
+            const transactionSubscriber = server.app.get(TransactionSubscriber);
+            const pendingTransactionWaits = () => (transactionSubscriber as any).subject$.observers.length;
+            const pendingBefore = pendingTransactionWaits();
+
+            // More failures than the default pool of 10 connections can absorb.
+            for (let i = 1; i <= 12; i++) {
+                await withTimeout(
+                    expect(
+                        adminClient.query(failAfterDatabaseEndedNestedTransactionDocument),
+                    ).rejects.toThrow(TRANSACTION_ENDED_BY_DATABASE),
+                    5000,
+                    `Request ${i} did not complete: the connection pool has run out of connections`,
+                );
+            }
+
+            // The event published in each failed transaction is dropped, rather than left
+            // waiting for a commit which will never come.
+            expect(pendingTransactionWaits()).toBe(pendingBefore);
+            expect(TransactionTestPlugin.callHandler).not.toHaveBeenCalled();
+        },
+    );
+
+    // Relates to #4152. After a deadlock inside a nested transaction, the database has ended the
+    // transaction, so the retry must start from a clean connection rather than roll back again.
+    itIfDb(['postgres', 'mysql', 'mariadb'])(
+        'retries a deadlock which happened inside a nested transaction',
+        async () => {
+            nestedDeadlock.attempts = 0;
+            const { retryAfterDeadlockInNestedTransaction } = await adminClient.query(
+                retryAfterDeadlockInNestedTransactionDocument,
+            );
+            expect(retryAfterDeadlockInNestedTransaction).toBe(2);
+            await adminClient.query(verifyTestDocument);
+        },
+    );
+
+    // Relates to #4152. The retry continues on a fresh QueryRunner, so the work of the retried
+    // attempt has to run in that runner's transaction: if a later failure rolls it back, nothing of
+    // the attempt may remain.
+    itIfDb(['postgres', 'mysql', 'mariadb'])(
+        'rolls back the retried attempt as a whole when it fails',
+        async () => {
+            nestedDeadlock.attempts = 0;
+            const emailAddress = 'created-in-retried-attempt';
+            await expect(
+                adminClient.query(failAfterRetryingDeadlockInNestedTransactionDocument, { emailAddress }),
+            ).rejects.toThrow(FAILED_AFTER_RETRY);
+
+            expect(nestedDeadlock.attempts).toBe(2);
+            const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
+            expect(verify.admins.filter(a => a.emailAddress === emailAddress)).toHaveLength(0);
+        },
+    );
 
     it('event do not publish after transaction rollback', async () => {
         TransactionTestPlugin.reset();
@@ -225,7 +300,7 @@ describe('Transaction infrastructure', () => {
                 n: 2,
             });
             fail('Should have thrown');
-        } catch (e) {
+        } catch (e: any) {
             expect(e.message).toContain('Failed!');
         }
 
@@ -266,7 +341,7 @@ describe('Transaction infrastructure', () => {
             });
             createdAdminGuard.assertSuccess(createTestAdministrator6);
 
-            const { verify } = await adminClient.query(verifyTestDocument);
+            const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
             expect(!!verify.admins.find(a => a.emailAddress === 'test-manual-inherited_a')).toBe(true);
             expect(!!verify.admins.find(a => a.emailAddress === 'test-manual-inherited_b')).toBe(true);
         },
@@ -315,6 +390,17 @@ const createTestAdministrator2Document = graphql(
     `
         mutation CreateTestAdmin2($emailAddress: String!, $fail: Boolean!) {
             createTestAdministrator2(emailAddress: $emailAddress, fail: $fail) {
+                ...CreatedAdmin
+            }
+        }
+    `,
+    [createdAdminFragment],
+);
+
+const createTestAdministratorInCreatedContextDocument = graphql(
+    `
+        mutation CreateTestAdminInCreatedContext($emailAddress: String!, $fail: Boolean!) {
+            createTestAdministratorInCreatedContext(emailAddress: $emailAddress, fail: $fail) {
                 ...CreatedAdmin
             }
         }
@@ -384,6 +470,36 @@ const createNTestAdministrators3Document = graphql(`
     }
 `);
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+    });
+    try {
+        return await Promise.race([promise, timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+const failAfterRetryingDeadlockInNestedTransactionDocument = graphql(`
+    mutation FailAfterRetryingDeadlockInNestedTransaction($emailAddress: String!) {
+        failAfterRetryingDeadlockInNestedTransaction(emailAddress: $emailAddress)
+    }
+`);
+
+const retryAfterDeadlockInNestedTransactionDocument = graphql(`
+    mutation RetryAfterDeadlockInNestedTransaction {
+        retryAfterDeadlockInNestedTransaction
+    }
+`);
+
+const failAfterDatabaseEndedNestedTransactionDocument = graphql(`
+    mutation FailAfterDatabaseEndedNestedTransaction {
+        failAfterDatabaseEndedNestedTransaction
+    }
+`);
+
 const verifyTestDocument = graphql(`
     query VerifyTest {
         verify {
@@ -399,4 +515,10 @@ const verifyTestDocument = graphql(`
     }
 `);
 
-type VerifyResult = ResultOf<typeof verifyTestDocument>;
+// The `verify` query is added by the TransactionTestPlugin, so it is not in the generated schema types.
+type VerifyResult = {
+    verify: {
+        admins: Array<{ id: string; emailAddress: string }>;
+        users: Array<{ id: string; identifier: string }>;
+    };
+};

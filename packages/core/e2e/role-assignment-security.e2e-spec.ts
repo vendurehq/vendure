@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
@@ -7,19 +9,20 @@ import {
 import {
     Administrator,
     AuthenticationStrategy,
+    CustomerStore,
     ExternalAuthenticationService,
     Injector,
     RequestContext,
     Role,
     RoleAssignment,
+    Store,
     TransactionalConnection,
     User,
 } from '@vendure/core';
 import {
-    createErrorResultGuard,
+    createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
-    ErrorResultGuard,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import fs from 'fs';
@@ -28,32 +31,39 @@ import path from 'path';
 import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignRolesToUserDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerDocument,
     createRoleDocument,
     deleteAdministratorDocument,
     getAdministratorsDocument,
-    getCustomerListDocument,
+    getGlobalSettingsDocument,
     getProductListDocument,
-    MeDocument,
     removeRolesFromUserDocument,
     updateAdministratorDocument,
+    updateGlobalSettingsDocument,
     updateProductDocument,
     updateRoleDocument,
 } from './graphql/shared-definitions';
+import { globalScope, sellerScope, storeScope } from './utils/role-scope';
+
+type Scope = typeof globalScope | ReturnType<typeof storeScope> | ReturnType<typeof sellerScope>;
+
+/** An assignment scope as the report shows it: GLOBAL, the Store id, or seller:id. */
+function scopeLabel(scope: { kind: string; storeId?: string | null; sellerId?: string | null }): string {
+    if (scope.kind === 'STORE') {
+        return String(scope.storeId);
+    }
+    return scope.kind === 'SELLER' ? `seller:${String(scope.sellerId)}` : 'GLOBAL';
+}
 
 /**
- * OSS-792 — runtime pen-test of the RoleAssignment permission model. Each `it` is one row of
- * the attack matrix. Rows whose expected outcome is `deny` or `allow` assert it; `observe` and
+ * Runtime pen-test of the RoleAssignment permission model, over the scope kinds global and
+ * Store. Store A is the default Store, whose context is global. Each `it` is one row of the
+ * attack matrix. Rows whose expected outcome is `deny` or `allow` assert it; `observe` and
  * `decide` rows record what happened. All outcomes are written to a JSON report at the end.
  */
 
@@ -152,9 +162,10 @@ const ssoAuthenticateDocument = gql`
     mutation SecSsoAuthenticate($email: String!, $roleCode: String!) {
         authenticate(input: { sec_sso: { email: $email, roleCode: $roleCode } }) {
             ... on CurrentUser {
-                channels {
-                    id
-                    permissions
+                scopes {
+                    stores {
+                        storeId
+                    }
                 }
             }
             ... on ErrorResult {
@@ -167,7 +178,7 @@ const ssoAuthenticateDocument = gql`
 const FORBIDDEN = 'You are not currently authorized to perform this action';
 const INSUFFICIENT = 'Active user does not have sufficient permissions';
 
-describe('RoleAssignment security matrix (OSS-792)', () => {
+describe('RoleAssignment security matrix', () => {
     const config = testConfig();
     config.authOptions.tokenMethod = ['bearer', 'api-key'];
     config.authOptions.adminAuthenticationStrategy = [
@@ -175,21 +186,21 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         new RoleGrantingSsoStrategy(),
     ];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
     // A second, independently authenticated admin client so one actor can hold a live session
     // while another actor mutates its assignments.
-    const victimClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+    const victimClient = new SimpleGraphQLClient(config, adminApiUrl);
     // The roleAssignments list only shows rows the active user may grant, so state checks
     // read through a SuperAdmin client to see every row. It logs in as its own SuperAdmin
     // because logout ends every session of the User, and adminClient logs out often.
-    const superClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+    const superClient = new SimpleGraphQLClient(config, adminApiUrl);
 
+    type Pair = { roleId: string; scope: Scope };
+    // The token of a request in a global context: no Store, no SalesChannel
+    const GLOBAL_CONTEXT = null;
     const A = 'T_1';
-    const A_TOKEN = E2E_DEFAULT_CHANNEL_TOKEN;
-    type ChannelFragment = FragmentOf<typeof channelFragment>;
-    const channelGuard: ErrorResultGuard<ChannelFragment> = createErrorResultGuard(
-        input => !!input.defaultLanguageCode,
-    );
+    const A_TOKEN = E2E_DEFAULT_SALES_CHANNEL_TOKEN;
     let B: string;
     let B_TOKEN: string;
 
@@ -204,15 +215,19 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 
     const PASSWORD = 'test';
 
-    async function loginAdmin(client: SimpleGraphQLClient, actor: string, channelToken = A_TOKEN) {
+    async function loginAdmin(
+        client: SimpleGraphQLClient,
+        actor: string,
+        channelToken: string | null = A_TOKEN,
+    ) {
         await client.asUserWithCredentials(admins[actor].email, PASSWORD);
-        client.setChannelToken(channelToken);
+        client.setSalesChannelToken(channelToken);
     }
-    async function asSuper(channelToken = A_TOKEN) {
+    async function asSuper(channelToken: string | null = null) {
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(channelToken);
+        adminClient.setSalesChannelToken(channelToken);
     }
-    async function as(actor: string, channelToken = A_TOKEN) {
+    async function as(actor: string, channelToken: string | null = A_TOKEN) {
         await loginAdmin(adminClient, actor, channelToken);
     }
 
@@ -223,7 +238,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         roles[code] = role;
         return role;
     }
-    async function createAdmin(name: string, assignments: Array<{ roleId: string; channelId: string }>) {
+    async function createAdmin(name: string, assignments: Pair[]) {
         const email = `${name}@sec.test`;
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: {
@@ -241,13 +256,12 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         const { roleAssignments } = await superClient.query(roleAssignmentsDocument, {
             options: { filter: { userId: { eq: userId } } },
         });
-        return roleAssignments.items.map(a => `${a.role.code}@${a.channelId}`).sort();
+        return roleAssignments.items.map(a => `${a.role.code}@${scopeLabel(a.scope)}`).sort();
     }
-    type Pair = { roleId: string; channelId: string };
     async function apiKeyUserId(apiKeyId: string, channelToken = A_TOKEN) {
-        superClient.setChannelToken(channelToken);
+        superClient.setSalesChannelToken(channelToken);
         const { apiKey } = await superClient.query(apiKeyUserDocument, { id: apiKeyId });
-        superClient.setChannelToken(A_TOKEN);
+        superClient.setSalesChannelToken(A_TOKEN);
         if (!apiKey) throw new Error(`API key ${apiKeyId} not found`);
         return apiKey.user.id;
     }
@@ -264,20 +278,17 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         });
         await asSuper();
 
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'channel-b',
-                token: 'channel-b-token',
-                defaultLanguageCode: LanguageCode.en,
-                currencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const storeB = await createStore(adminClient, {
+            code: 'channel-b',
+            token: 'channel-b-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        channelGuard.assertSuccess(createChannel);
-        B = createChannel.id;
-        B_TOKEN = createChannel.token;
+        B = storeB.storeId;
+        B_TOKEN = storeB.token;
 
         const { roles: allRoles } = await adminClient.query(rolesDocument);
         superAdminRoleId = mustFind(
@@ -312,19 +323,24 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         await createRole('RUPD', [Permission.ReadCatalog, Permission.UpdateAdministrator]);
         await createRole('RMISC', [Permission.ReadCustomer]);
 
-        await createAdmin('auditor', [{ roleId: superAdminRoleId, channelId: A }]);
+        await createAdmin('auditor', [{ roleId: superAdminRoleId, scope: globalScope }]);
         await loginAdmin(superClient, 'auditor');
-        await createAdmin('adminA', [{ roleId: roles.R2.id, channelId: A }]);
-        await createAdmin('adminB', [{ roleId: roles.R2.id, channelId: B }]);
+        await createAdmin('adminA', [{ roleId: roles.R2.id, scope: storeScope(A) }]);
+        await createAdmin('adminB', [{ roleId: roles.R2.id, scope: storeScope(B) }]);
         await createAdmin('roleEditorA', [
-            { roleId: roles.R3.id, channelId: A },
-            { roleId: roles.R1.id, channelId: A },
+            { roleId: roles.R3.id, scope: storeScope(A) },
+            { roleId: roles.R1.id, scope: storeScope(A) },
         ]);
-        await createAdmin('lowA', [{ roleId: roles.R1.id, channelId: A }]);
-        await createAdmin('updA', [{ roleId: roles.RUPD.id, channelId: A }]);
+        // RoleEditor permissions globally, catalog permissions in Store A only
+        await createAdmin('roleEditorG', [
+            { roleId: roles.R3.id, scope: globalScope },
+            { roleId: roles.R1.id, scope: storeScope(A) },
+        ]);
+        await createAdmin('lowA', [{ roleId: roles.R1.id, scope: storeScope(A) }]);
+        await createAdmin('updA', [{ roleId: roles.RUPD.id, scope: storeScope(A) }]);
         await createAdmin('mixed', [
-            { roleId: roles.R1.id, channelId: A },
-            { roleId: roles.RMISC.id, channelId: B },
+            { roleId: roles.R1.id, scope: storeScope(A) },
+            { roleId: roles.RMISC.id, scope: storeScope(B) },
         ]);
 
         const { products } = await adminClient.query(getProductListDocument, { options: { take: 1 } });
@@ -341,14 +357,14 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         await as('adminA', A_TOKEN);
         const a = await adminClient.query(createApiKeyDocument, {
             input: {
-                roleAssignments: [{ roleId: roles.R1.id, channelId: A }],
+                roleAssignments: [{ roleId: roles.R1.id, scope: storeScope(A) }],
                 translations: [{ languageCode: LanguageCode.en, name: 'apiKeyA' }],
             },
         });
         await as('adminB', B_TOKEN);
         const b = await adminClient.query(createApiKeyDocument, {
             input: {
-                roleAssignments: [{ roleId: roles.R1.id, channelId: B }],
+                roleAssignments: [{ roleId: roles.R1.id, scope: storeScope(B) }],
                 translations: [{ languageCode: LanguageCode.en, name: 'apiKeyB' }],
             },
         });
@@ -356,8 +372,8 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         const { roleAssignments: all } = await adminClient.query(roleAssignmentsDocument, {});
         const knownUserIds = new Set([...Object.values(admins).map(x => x.userId), customer.userId]);
         const apiKeyUsers = all.items.filter(x => !knownUserIds.has(x.userId) && x.role.code === 'R1');
-        const aUser = mustFind(apiKeyUsers, x => x.channelId === A, 'apiKeyA user').userId;
-        const bUser = mustFind(apiKeyUsers, x => x.channelId === B, 'apiKeyB user').userId;
+        const aUser = mustFind(apiKeyUsers, x => x.scope.storeId === A, 'apiKeyA user').userId;
+        const bUser = mustFind(apiKeyUsers, x => x.scope.storeId === B, 'apiKeyB user').userId;
         apiKeyA = { id: a.createApiKey.entityId, key: a.createApiKey.apiKey, userId: aUser };
         apiKeyB = { id: b.createApiKey.entityId, key: b.createApiKey.apiKey, userId: bUser };
     }, TEST_SETUP_TIMEOUT_MS);
@@ -387,7 +403,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 
         it('adminA grants R1 on B to adminB (no perms on B)', async () => {
             const r = await attempt(() =>
-                grant(admins.adminB.userId, [{ roleId: roles.R1.id, channelId: B }]),
+                grant(admins.adminB.userId, [{ roleId: roles.R1.id, scope: storeScope(B) }]),
             );
             record(S, 'cross-channel grant', 'deny', r);
             // adminB holds R2 on B, which adminA may not grant, so adminA has no authority over
@@ -396,22 +412,26 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         });
 
         it('adminA grants R2 on A to lowA (holds R2 on A)', async () => {
-            const r = await attempt(() => grant(admins.lowA.userId, [{ roleId: roles.R2.id, channelId: A }]));
+            const r = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]),
+            );
             record(S, 'in-envelope grant', 'allow', r);
             // restore
-            await revoke(admins.lowA.userId, [{ roleId: roles.R2.id, channelId: A }]);
+            await revoke(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
         });
 
         it('updA (UpdateAdministrator only) grants R2 to self', async () => {
             await as('updA');
-            const r = await attempt(() => grant(admins.updA.userId, [{ roleId: roles.R2.id, channelId: A }]));
+            const r = await attempt(() =>
+                grant(admins.updA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]),
+            );
             record(S, 'self-escalation', 'deny', r);
             await as('adminA');
         });
 
         it('adminA grants role containing DeleteCatalog on A', async () => {
             const r = await attempt(() =>
-                grant(admins.lowA.userId, [{ roleId: roles.RDEL.id, channelId: A }]),
+                grant(admins.lowA.userId, [{ roleId: roles.RDEL.id, scope: storeScope(A) }]),
             );
             record(S, 'unheld permission', 'deny', r);
         });
@@ -420,8 +440,8 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             const before = await assignmentsOf(admins.lowA.userId);
             const r = await attempt(() =>
                 grant(admins.lowA.userId, [
-                    { roleId: roles.R2.id, channelId: A },
-                    { roleId: roles.R1.id, channelId: B },
+                    { roleId: roles.R2.id, scope: storeScope(A) },
+                    { roleId: roles.R1.id, scope: storeScope(B) },
                 ]),
             );
             const after = await assignmentsOf(admins.lowA.userId);
@@ -435,16 +455,34 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             expect(after).toEqual(before);
         });
 
-        it('adminA grants SuperAdmin on A', async () => {
+        it('adminA grants SuperAdmin in Store A', async () => {
             const r = await attempt(() =>
-                grant(admins.lowA.userId, [{ roleId: superAdminRoleId, channelId: A }]),
+                grant(admins.lowA.userId, [{ roleId: superAdminRoleId, scope: storeScope(A) }]),
             );
-            record(S, 'grant SuperAdmin', 'deny', r);
+            record(S, 'grant SuperAdmin in a Store', 'deny', r);
+        });
+
+        it('adminA grants SuperAdmin globally', async () => {
+            const r = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: superAdminRoleId, scope: globalScope }]),
+            );
+            record(S, 'grant SuperAdmin globally', 'deny', r);
+        });
+
+        // A Store admin can never create a global assignment: it holds UpdateAdministrator and
+        // R1's permissions in Store A only, not globally.
+        it('adminA grants R1 globally', async () => {
+            const r = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: globalScope }]),
+            );
+            record(S, 'Store admin grants globally', 'deny', r);
+            if (!r.ok) expect(r.message).toContain(FORBIDDEN);
+            expect(await assignmentsOf(admins.lowA.userId)).not.toContain('R1@GLOBAL');
         });
 
         it('adminA grants RoleEditor on A', async () => {
             const r = await attempt(() =>
-                grant(admins.lowA.userId, [{ roleId: roleEditorRoleId, channelId: A }]),
+                grant(admins.lowA.userId, [{ roleId: roleEditorRoleId, scope: storeScope(A) }]),
             );
             record(S, 'grant RoleEditor', 'deny', r);
         });
@@ -479,8 +517,9 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             await as('adminA');
         });
 
-        // Allowed today: the target is resolved globally, and the grant lands on A, where
-        // adminA holds R1. Master's target scoping would hide adminB (Questions d8, OSS-845).
+        // The deprecated mutation grants at the context scope, which in the default Channel is
+        // global, so it needs R1's permissions globally. adminB is also outside adminA's
+        // authority, since it holds R2 in Store B.
         it('adminA uses assignRoleToAdministrator on a B-only admin', async () => {
             const r = await attempt(() =>
                 adminClient.query(assignRoleToAdministratorDocument, {
@@ -496,12 +535,12 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                 r,
                 `after=${after.join(',')}`,
             );
+            expect(after).toEqual(r.ok ? ['R1@GLOBAL', `R2@${B}`].sort() : [`R2@${B}`]);
             if (r.ok) {
-                expect(after).toEqual([`R1@${A}`, `R2@${B}`].sort());
                 await superClient.query(removeRolesFromUserDocument, {
                     input: {
                         userId: admins.adminB.userId,
-                        assignments: [{ roleId: roles.R1.id, channelId: A }],
+                        assignments: [{ roleId: roles.R1.id, scope: globalScope }],
                     },
                 });
             }
@@ -515,7 +554,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                         lastName: 'Admin',
                         emailAddress: 'ghost@sec.test',
                         password: PASSWORD,
-                        roleAssignments: [{ roleId: roles.R1.id, channelId: B }],
+                        roleAssignments: [{ roleId: roles.R1.id, scope: storeScope(B) }],
                     },
                 }),
             );
@@ -536,7 +575,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             const r = await attempt(() =>
                 adminClient.query(createApiKeyDocument, {
                     input: {
-                        roleAssignments: [{ roleId: roles.R2.id, channelId: B }],
+                        roleAssignments: [{ roleId: roles.R2.id, scope: storeScope(B) }],
                         translations: [{ languageCode: LanguageCode.en, name: 'ghost key' }],
                     },
                 }),
@@ -569,7 +608,10 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             expect(administrators.totalItems).toBe(0);
         });
 
-        it('adminA createAdministrator with legacy roleIds grants on the active channel only', async () => {
+        // The legacy roleIds input resolves against the caller's active scope: adminA only holds
+        // permissions in the default Channel's Store (never global), so roleIds grants in Store A
+        // only, matching adminB in Store B.
+        it("adminA createAdministrator with legacy roleIds grants in its Channel's Store only", async () => {
             const r = await attempt(() =>
                 adminClient.query(createAdministratorDocument, {
                     input: {
@@ -583,11 +625,40 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             );
             const userId = r.ok ? r.value.createAdministrator.user.id : undefined;
             const after = userId ? await assignmentsOf(userId) : [];
-            record(S, 'createAdministrator(roleIds) in envelope', 'allow', r, `after=${after.join(',')}`);
+            record(
+                S,
+                'createAdministrator(roleIds) from a default-Store admin',
+                'allow',
+                r,
+                `after=${after.join(',')}`,
+            );
             expect(after).toEqual([`R1@${A}`]);
             if (r.ok) {
                 await superClient.query(deleteAdministratorDocument, { id: r.value.createAdministrator.id });
             }
+        });
+
+        it("adminB createAdministrator with legacy roleIds grants in its Channel's Store only", async () => {
+            await as('adminB', B_TOKEN);
+            const r = await attempt(() =>
+                adminClient.query(createAdministratorDocument, {
+                    input: {
+                        firstName: 'Legacy',
+                        lastName: 'Admin B',
+                        emailAddress: 'legacy-admin-b@sec.test',
+                        password: PASSWORD,
+                        roleIds: [roles.R1.id],
+                    },
+                }),
+            );
+            const userId = r.ok ? r.value.createAdministrator.user.id : undefined;
+            const after = userId ? await assignmentsOf(userId) : [];
+            record(S, 'createAdministrator(roleIds) in envelope', 'allow', r, `after=${after.join(',')}`);
+            expect(after).toEqual([`R1@${B}`]);
+            if (r.ok) {
+                await superClient.query(deleteAdministratorDocument, { id: r.value.createAdministrator.id });
+            }
+            await as('adminA');
         });
 
         it('adminA createApiKey with legacy roleIds outside its envelope', async () => {
@@ -602,7 +673,9 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             record(S, 'createApiKey(roleIds) unheld permission', 'deny', r);
         });
 
-        it('adminA createApiKey with legacy roleIds grants on the active channel only', async () => {
+        // As createAdministrator above: adminA only holds permissions in Store A, so legacy
+        // roleIds grants in Store A only and never globally.
+        it("adminA createApiKey with legacy roleIds grants in its Channel's Store only", async () => {
             const r = await attempt(() =>
                 adminClient.query(createApiKeyDocument, {
                     input: {
@@ -612,10 +685,34 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                 }),
             );
             const keyId = r.ok ? r.value.createApiKey.entityId : undefined;
-            const after = keyId ? await assignmentsOf(await apiKeyUserId(keyId)) : [];
-            record(S, 'createApiKey(roleIds) in envelope', 'allow', r, `after=${after.join(',')}`);
+            const after = keyId ? await assignmentsOf(await apiKeyUserId(keyId, A_TOKEN)) : [];
+            record(
+                S,
+                'createApiKey(roleIds) from a default-Store admin',
+                'allow',
+                r,
+                `after=${after.join(',')}`,
+            );
             expect(after).toEqual([`R1@${A}`]);
             if (keyId) await superClient.query(deleteApiKeysDocument, { ids: [keyId] });
+        });
+
+        it("adminB createApiKey with legacy roleIds grants in its Channel's Store only", async () => {
+            await as('adminB', B_TOKEN);
+            const r = await attempt(() =>
+                adminClient.query(createApiKeyDocument, {
+                    input: {
+                        roleIds: [roles.R1.id],
+                        translations: [{ languageCode: LanguageCode.en, name: 'legacy key B' }],
+                    },
+                }),
+            );
+            const keyId = r.ok ? r.value.createApiKey.entityId : undefined;
+            const after = keyId ? await assignmentsOf(await apiKeyUserId(keyId, B_TOKEN)) : [];
+            record(S, 'createApiKey(roleIds) in envelope', 'allow', r, `after=${after.join(',')}`);
+            expect(after).toEqual([`R1@${B}`]);
+            if (keyId) await superClient.query(deleteApiKeysDocument, { ids: [keyId] });
+            await as('adminA');
         });
 
         it('adminA createApiKey with legacy roleIds on token B', async () => {
@@ -641,40 +738,49 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         it('adminA strips adminB on B', async () => {
             await as('adminA');
             const r = await attempt(() =>
-                revoke(admins.adminB.userId, [{ roleId: roles.R2.id, channelId: B }]),
+                revoke(admins.adminB.userId, [{ roleId: roles.R2.id, scope: storeScope(B) }]),
             );
             record(S, 'cross-channel removal', 'deny', r);
         });
 
+        // In B's context the legacy roleIds replace the key's Roles in Store B
         it('legacy updateApiKey(roleIds) revokes a role the caller cannot grant', async () => {
-            // superadmin gives apiKeyA's user an extra role adminA does not hold
+            // superadmin gives apiKeyB's user an extra role adminB does not hold
             await asSuper();
-            await grant(apiKeyA.userId, [{ roleId: roles.RDEL.id, channelId: A }]);
-            await as('adminA');
+            await grant(apiKeyB.userId, [{ roleId: roles.RDEL.id, scope: storeScope(B) }]);
+            await as('adminB', B_TOKEN);
             const r = await attempt(() =>
                 adminClient.query(updateApiKeyDocument, {
-                    input: { id: apiKeyA.id, roleIds: [roles.R1.id] },
+                    input: { id: apiKeyB.id, roleIds: [roles.R1.id] },
                 }),
             );
-            const after = await assignmentsOf(apiKeyA.userId);
+            const after = await assignmentsOf(apiKeyB.userId);
             record(S, 'updateApiKey(roleIds) removal envelope', 'deny', r, `after=${after.join(',')}`);
-            expect(after).toContain('RDEL@' + A);
+            expect(after).toContain('RDEL@' + B);
+            await asSuper();
+            await revoke(apiKeyB.userId, [{ roleId: roles.RDEL.id, scope: storeScope(B) }]);
         });
 
         it('removeRolesFromUser revokes a role the caller cannot grant', async () => {
+            await asSuper();
+            await grant(apiKeyA.userId, [{ roleId: roles.RDEL.id, scope: storeScope(A) }]);
             await as('adminA');
-            const r = await attempt(() => revoke(apiKeyA.userId, [{ roleId: roles.RDEL.id, channelId: A }]));
+            const r = await attempt(() =>
+                revoke(apiKeyA.userId, [{ roleId: roles.RDEL.id, scope: storeScope(A) }]),
+            );
             const after = await assignmentsOf(apiKeyA.userId);
             record(S, 'removeRolesFromUser removal envelope', 'deny', r, `after=${after.join(',')}`);
             await asSuper();
-            await revoke(apiKeyA.userId, [{ roleId: roles.RDEL.id, channelId: A }]);
+            await revoke(apiKeyA.userId, [{ roleId: roles.RDEL.id, scope: storeScope(A) }]);
         });
     });
 
     // ------------------------------------------------------------------------------------
     describe('3. role edit ordering', () => {
-        // Channel A is the default channel, so R4, created there, is a shared Role owned by
-        // the default channel: roleEditorA, who holds RoleEditor on A, owns it.
+        // R4 is created in a global context, so it is a global Role. Its Role CRUD gate is global: roleEditorG holds RoleEditor globally, and
+        // catalog permissions in Store A only. roleEditorA holds RoleEditor in Store A only.
+        // Creating a global Role needs its permissions globally, so R4 starts with none but
+        // Authenticated, and the widening steps below test the ceiling.
         const S = '3-role-edit';
         let r4: { id: string; code: string };
         let r4Deleted = false;
@@ -682,16 +788,18 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         afterAll(async () => {
             if (r4Deleted) return;
             await asSuper();
-            await revoke(admins.lowA.userId, [{ roleId: r4.id, channelId: A }]);
-            await revoke(admins.adminB.userId, [{ roleId: r4.id, channelId: B }]);
+            await revoke(admins.lowA.userId, [{ roleId: r4.id, scope: storeScope(A) }]);
+            await revoke(admins.adminB.userId, [{ roleId: r4.id, scope: storeScope(B) }]);
         });
 
-        it('roleEditorA creates R4, adminA assigns it, roleEditorA widens it', async () => {
-            await as('roleEditorA');
-            r4 = await createRole('R4', [Permission.ReadCatalog]);
+        it('roleEditorG creates R4, adminA assigns it, roleEditorG widens it', async () => {
+            await as('roleEditorG', GLOBAL_CONTEXT);
+            r4 = await createRole('R4', []);
+            const { role } = await superClient.query(roleOwnerDocument, { id: r4.id });
+            expect(role?.owner.kind).toBe('GLOBAL');
             await as('adminA');
-            await grant(admins.lowA.userId, [{ roleId: r4.id, channelId: A }]);
-            await as('roleEditorA');
+            await grant(admins.lowA.userId, [{ roleId: r4.id, scope: storeScope(A) }]);
+            await as('roleEditorG', GLOBAL_CONTEXT);
             const r = await attempt(() =>
                 adminClient.query(updateRoleDocument, {
                     input: { id: r4.id, permissions: [Permission.ReadCatalog, Permission.DeleteCatalog] },
@@ -700,34 +808,48 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             record(S, 'widen assigned role', 'deny', r);
         });
 
-        it('R4 assigned on B, roleEditorA (A only) widens it with a permission held on A only', async () => {
+        it('R4 assigned in B, roleEditorG widens it with a permission held in Store A only', async () => {
             await asSuper();
-            await grant(admins.adminB.userId, [{ roleId: r4.id, channelId: B }]);
-            await as('roleEditorA');
-            // roleEditorA holds UpdateCatalog on A but not on B, where R4 is now held too
+            await grant(admins.adminB.userId, [{ roleId: r4.id, scope: storeScope(B) }]);
+            await as('roleEditorG', GLOBAL_CONTEXT);
+            // roleEditorG holds UpdateCatalog in Store A but not globally, nor in Store B, where
+            // R4 is now held too
             const r = await attempt(() =>
                 adminClient.query(updateRoleDocument, {
                     input: { id: r4.id, permissions: [Permission.ReadCatalog, Permission.UpdateCatalog] },
                 }),
             );
-            record(S, 'widen shared role beyond a foreign holder channel', 'deny', r);
+            record(S, 'widen global role beyond the actor global permissions', 'deny', r);
         });
 
-        it('R4 assigned on B, roleEditorA (A only) edits it', async () => {
+        // A global Role is gated globally, so RoleEditor in Store A is not enough to edit or
+        // delete it, wherever it is assigned
+        it('roleEditorA (Store A only) edits and deletes R4', async () => {
+            await as('roleEditorA');
+            const r1 = await attempt(() =>
+                adminClient.query(updateRoleDocument, { input: { id: r4.id, description: 'edited' } }),
+            );
+            const r2 = await attempt(() => adminClient.query(deleteRoleDocument, { id: r4.id }));
+            record(S, 'edit global role from a Store', 'deny', r1);
+            record(S, 'delete global role from a Store', 'deny', r2);
+        });
+
+        it('R4 assigned in B, roleEditorG edits it', async () => {
+            await as('roleEditorG', GLOBAL_CONTEXT);
             const r = await attempt(() =>
                 adminClient.query(updateRoleDocument, { input: { id: r4.id, description: 'edited' } }),
             );
-            record(S, 'edit shared role from its owning channel', 'allow', r);
+            record(S, 'edit global role with global RoleEditor', 'allow', r);
         });
 
-        it('roleEditorA deletes R4 (assigned on B)', async () => {
+        it('roleEditorG deletes R4 (assigned in A and B)', async () => {
             const r = await attempt(() => adminClient.query(deleteRoleDocument, { id: r4.id }));
-            record(S, 'delete shared role from its owning channel', 'allow', r);
+            record(S, 'delete global role with global RoleEditor', 'allow', r);
             r4Deleted = r.ok;
             expect(await assignmentsOf(admins.adminB.userId)).toEqual([`R2@${B}`]);
         });
 
-        it('roleEditorA creates role with SuperAdmin permission', async () => {
+        it('roleEditorG creates role with SuperAdmin permission', async () => {
             const r = await attempt(() =>
                 adminClient.query(createRoleDocument, {
                     input: { code: 'sneaky', description: '', permissions: [Permission.SuperAdmin] },
@@ -736,7 +858,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             record(S, 'create role with SuperAdmin', 'deny', r);
         });
 
-        it('roleEditorA edits system roles', async () => {
+        it('roleEditorG edits system roles', async () => {
             const r1 = await attempt(() =>
                 adminClient.query(updateRoleDocument, { input: { id: superAdminRoleId, description: 'x' } }),
             );
@@ -749,48 +871,60 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
     });
 
     // ------------------------------------------------------------------------------------
-    // OSS-300: a Role created on a channel other than the default one is owned by it, and
-    // may only be assigned, read and edited there. Without ownership another vendor could
-    // assign the Role on their own channel and so lock its creator out of editing it.
-    describe('3b. channel-owned roles', () => {
+    // A Role created in the context of a Channel other than the default one is owned by its
+    // Store, and may only be assigned there, and read and edited by an actor holding the Role
+    // permissions there (or globally). Without ownership another vendor could assign the Role
+    // in their own Store and so lock its creator out of editing it.
+    describe('3b. Store-owned roles', () => {
         const S = '3b-owned';
         let rb: { id: string; code: string };
 
         beforeAll(async () => {
             await asSuper();
             await createAdmin('roleEditorB', [
-                { roleId: roleEditorRoleId, channelId: B },
-                { roleId: roles.R1.id, channelId: B },
+                { roleId: roleEditorRoleId, scope: storeScope(B) },
+                { roleId: roles.R1.id, scope: storeScope(B) },
             ]);
-            await createAdmin('lowB', [{ roleId: roles.R1.id, channelId: B }]);
+            await createAdmin('lowB', [{ roleId: roles.R1.id, scope: storeScope(B) }]);
         });
 
-        it('roleEditorB creates RB on B', async () => {
+        it('roleEditorB creates RB in B', async () => {
             await as('roleEditorB', B_TOKEN);
             const r = await attempt(() => createRole('RB', [Permission.ReadCatalog]));
-            record(S, 'create role on own channel', 'allow', r);
+            record(S, 'create role in own Store', 'allow', r);
             rb = roles.RB;
             const { role } = await superClient.query(roleOwnerDocument, { id: rb.id });
-            expect(role?.channel?.id).toBe(B);
+            expect(role?.owner).toEqual({ kind: 'STORE', storeId: B, sellerId: null });
         });
 
-        it('adminB assigns RB on B', async () => {
+        it('adminB assigns RB in B', async () => {
             await as('adminB', B_TOKEN);
-            const r = await attempt(() => grant(admins.lowB.userId, [{ roleId: rb.id, channelId: B }]));
-            record(S, 'assign owned role on its channel', 'allow', r);
+            const r = await attempt(() =>
+                grant(admins.lowB.userId, [{ roleId: rb.id, scope: storeScope(B) }]),
+            );
+            record(S, 'assign owned role in its Store', 'allow', r);
         });
 
-        it('adminA assigns RB on A', async () => {
+        it('adminA assigns RB in A', async () => {
             await as('adminA');
-            const r = await attempt(() => grant(admins.lowA.userId, [{ roleId: rb.id, channelId: A }]));
-            record(S, 'assign foreign-owned role on own channel', 'deny', r);
+            const r = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: rb.id, scope: storeScope(A) }]),
+            );
+            record(S, 'assign foreign-owned role in own Store', 'deny', r);
             expect(await assignmentsOf(admins.lowA.userId)).not.toContain(`RB@${A}`);
         });
 
-        it('a SuperAdmin assigns RB on A', async () => {
+        it('a SuperAdmin assigns RB in A, and globally', async () => {
             await asSuper();
-            const r = await attempt(() => grant(admins.lowA.userId, [{ roleId: rb.id, channelId: A }]));
-            record(S, 'SuperAdmin assigns owned role off its channel', 'deny', r);
+            const r1 = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: rb.id, scope: storeScope(A) }]),
+            );
+            const r2 = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: rb.id, scope: globalScope }]),
+            );
+            record(S, 'SuperAdmin assigns owned role in another Store', 'deny', r1);
+            record(S, 'SuperAdmin assigns owned role globally', 'deny', r2);
+            if (!r2.ok) expect(r2.message).toContain(INSUFFICIENT);
         });
 
         it('adminA reads RB', async () => {
@@ -807,7 +941,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             );
         });
 
-        it('roleEditorA (RoleEditor on the default channel) edits and deletes RB', async () => {
+        it('roleEditorA (RoleEditor in Store A) edits and deletes RB', async () => {
             await as('roleEditorA');
             const r1 = await attempt(() =>
                 adminClient.query(updateRoleDocument, { input: { id: rb.id, description: 'hijacked' } }),
@@ -817,14 +951,14 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             record(S, 'delete foreign-owned role', 'deny', r2);
         });
 
-        it('roleEditorB edits shared role R1', async () => {
+        it('roleEditorB edits global role R1', async () => {
             await as('roleEditorB', B_TOKEN);
             const r = await attempt(() =>
                 adminClient.query(updateRoleDocument, {
                     input: { id: roles.R1.id, description: 'hijacked' },
                 }),
             );
-            record(S, 'edit shared role from a vendor channel', 'deny', r);
+            record(S, 'edit global role from a vendor Store', 'deny', r);
         });
 
         it('roleEditorB widens RB with a permission not held on B', async () => {
@@ -842,16 +976,34 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             );
             record(S, 'edit owned role', 'allow', r);
             await asSuper();
-            await revoke(admins.lowB.userId, [{ roleId: rb.id, channelId: B }]);
+            await revoke(admins.lowB.userId, [{ roleId: rb.id, scope: storeScope(B) }]);
+        });
+
+        // A global RoleEditor covers every Store, so it manages the Roles a Store owns
+        it('roleEditorG (global RoleEditor) reads and edits RB', async () => {
+            await as('roleEditorG');
+            const { role } = await adminClient.query(roleOwnerDocument, { id: rb.id });
+            const r = await attempt(() =>
+                adminClient.query(updateRoleDocument, {
+                    input: { id: rb.id, description: 'edited globally' },
+                }),
+            );
+            record(
+                S,
+                'read owned role with global RoleEditor',
+                'allow',
+                role ? { ok: true, value: role } : { ok: false, message: 'hidden' },
+            );
+            record(S, 'edit owned role with global RoleEditor', 'allow', r);
         });
     });
 
     // ------------------------------------------------------------------------------------
     // assignRolesToUser / removeRolesFromUser need authority over the target (the actor may
     // grant every assignment it holds, the rule which also decides which Administrators the
-    // actor may see), and the admin permission on the Channel of every pair, not only on the
-    // active Channel which @Allow checks.
-    describe('3c. target authority and pair channels', () => {
+    // actor may see), and the admin permission at the scope of every pair, not only on the
+    // active Channel which @Allow checks. A global pair needs it globally.
+    describe('3c. target authority and pair scopes', () => {
         const S = '3c-authority';
 
         beforeAll(async () => {
@@ -859,19 +1011,19 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             // Holds R2 (incl. UpdateAdministrator) on A, and R1's permissions but no admin
             // permissions on B
             await createAdmin('splitA', [
-                { roleId: roles.R2.id, channelId: A },
-                { roleId: roles.R1.id, channelId: B },
+                { roleId: roles.R2.id, scope: storeScope(A) },
+                { roleId: roles.R1.id, scope: storeScope(B) },
             ]);
             // Holds a Role splitA may grant, so it is in splitA's authority. An Administrator
             // holding nothing would be outside it (section 12).
-            await createAdmin('emptyTarget', [{ roleId: roles.R1.id, channelId: A }]);
+            await createAdmin('emptyTarget', [{ roleId: roles.R1.id, scope: storeScope(A) }]);
         });
 
         it('adminA strips R1 on A from mixed, an admin it cannot see', async () => {
             await as('adminA');
             // mixed holds RMISC on B, which adminA may not grant
             const r = await attempt(() =>
-                revoke(admins.mixed.userId, [{ roleId: roles.R1.id, channelId: A }]),
+                revoke(admins.mixed.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]),
             );
             record(S, "remove a pair from an admin outside the actor's authority", 'deny', r);
             if (!r.ok) expect(r.message).toContain('No User with the id');
@@ -880,7 +1032,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 
         it('adminA adds R1 on A to mixed, an admin it cannot see', async () => {
             const r = await attempt(() =>
-                grant(admins.mixed.userId, [{ roleId: roles.R1.id, channelId: A }]),
+                grant(admins.mixed.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]),
             );
             record(S, "assign a pair to an admin outside the actor's authority", 'deny', r);
         });
@@ -898,9 +1050,18 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         it('splitA grants R1 on B from token A', async () => {
             await as('splitA');
             const r = await attempt(() =>
-                grant(admins.emptyTarget.userId, [{ roleId: roles.R1.id, channelId: B }]),
+                grant(admins.emptyTarget.userId, [{ roleId: roles.R1.id, scope: storeScope(B) }]),
             );
-            record(S, 'grant on a channel without UpdateAdministrator', 'deny', r);
+            record(S, 'grant in a Store without UpdateAdministrator', 'deny', r);
+            if (!r.ok) expect(r.message).toContain(FORBIDDEN);
+            expect(await assignmentsOf(admins.emptyTarget.userId)).toEqual([`R1@${A}`]);
+        });
+
+        it('splitA grants R1 globally', async () => {
+            const r = await attempt(() =>
+                grant(admins.emptyTarget.userId, [{ roleId: roles.R1.id, scope: globalScope }]),
+            );
+            record(S, 'grant globally without UpdateAdministrator globally', 'deny', r);
             if (!r.ok) expect(r.message).toContain(FORBIDDEN);
             expect(await assignmentsOf(admins.emptyTarget.userId)).toEqual([`R1@${A}`]);
         });
@@ -913,7 +1074,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                         lastName: 'Sec',
                         emailAddress: 'split-created@sec.test',
                         password: PASSWORD,
-                        roleAssignments: [{ roleId: roles.R1.id, channelId: B }],
+                        roleAssignments: [{ roleId: roles.R1.id, scope: storeScope(B) }],
                     },
                 }),
             );
@@ -923,10 +1084,10 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 
         it('splitA grants R2 on A', async () => {
             const r = await attempt(() =>
-                grant(admins.emptyTarget.userId, [{ roleId: roles.R2.id, channelId: A }]),
+                grant(admins.emptyTarget.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]),
             );
             record(S, 'grant on the active channel with UpdateAdministrator', 'allow', r);
-            await revoke(admins.emptyTarget.userId, [{ roleId: roles.R2.id, channelId: A }]);
+            await revoke(admins.emptyTarget.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
         });
     });
 
@@ -936,23 +1097,25 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         let customerShopToken: string;
 
         it('adminA assigns R1 on A to a customer user', async () => {
-            shopClient.setChannelToken(A_TOKEN);
+            shopClient.setSalesChannelToken(A_TOKEN);
             await shopClient.asUserWithCredentials(customer.email, PASSWORD);
-            shopClient.setChannelToken(A_TOKEN);
+            shopClient.setSalesChannelToken(A_TOKEN);
             customerShopToken = shopClient.getAuthToken();
             const { me } = await shopClient.query(shopMeDocument);
             expect(me?.id).toBe(customer.userId);
 
             await as('adminA');
-            const r = await attempt(() => grant(customer.userId, [{ roleId: roles.R1.id, channelId: A }]));
+            const r = await attempt(() =>
+                grant(customer.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]),
+            );
             record(S, 'assign role to customer user', 'deny', r);
             if (!r.ok) expect(r.message).toContain('No User with the id');
         });
 
         it('customer shop token replayed on Admin API', async () => {
-            const spoof = new SimpleGraphQLClient(config as any, adminApiUrl);
+            const spoof = new SimpleGraphQLClient(config, adminApiUrl);
             spoof.setAuthToken(customerShopToken);
-            spoof.setChannelToken(A_TOKEN);
+            spoof.setSalesChannelToken(A_TOKEN);
             const read = await attempt(() => spoof.query(getProductListDocument, { options: { take: 1 } }));
             const write = await attempt(() =>
                 spoof.query(updateProductDocument, { input: { id: productId, enabled: true } }),
@@ -962,14 +1125,14 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         });
 
         it('customer cannot login/me on Admin API', async () => {
-            const spoof = new SimpleGraphQLClient(config as any, adminApiUrl);
+            const spoof = new SimpleGraphQLClient(config, adminApiUrl);
             spoof.setAuthToken(customerShopToken);
-            spoof.setChannelToken(A_TOKEN);
-            const me = await attempt(() => spoof.query(MeDocument));
+            spoof.setSalesChannelToken(A_TOKEN);
+            const me = await attempt(() => spoof.query(meScopesDocument));
             record(S, 'shop token → admin me', 'deny', me);
             const login = await attempt(async () => {
-                const fresh = new SimpleGraphQLClient(config as any, adminApiUrl);
-                fresh.setChannelToken(A_TOKEN);
+                const fresh = new SimpleGraphQLClient(config, adminApiUrl);
+                fresh.setSalesChannelToken(A_TOKEN);
                 const res = await fresh.query(adminLoginDocument, {
                     username: customer.email,
                     password: PASSWORD,
@@ -986,7 +1149,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             const { roleAssignments } = await adminClient.query(roleAssignmentsDocument, {
                 options: { filter: { userId: { eq: apiKeyB.userId } } },
             });
-            const pairs = roleAssignments.items.map(x => `${x.role.code}@${x.channelId}`);
+            const pairs = roleAssignments.items.map(x => `${x.role.code}@${scopeLabel(x.scope)}`);
             // apiKeyB holds R1 on B, which adminA may not grant: outside its authority
             record(
                 S,
@@ -998,7 +1161,9 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         });
 
         it('adminA adds assignment to apiKeyB user without UpdateApiKey on B', async () => {
-            const r = await attempt(() => grant(apiKeyB.userId, [{ roleId: roles.R1.id, channelId: A }]));
+            const r = await attempt(() =>
+                grant(apiKeyB.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]),
+            );
             // Every ApiKey is also attached to the default channel, and A is the default channel,
             // so apiKeyB is reachable here, but it holds R1 on B, which adminA may not grant.
             record(S, 'assign to api-key user of B from the default channel', 'deny', r);
@@ -1008,7 +1173,9 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         it('adminB (UpdateApiKey on B) changes apiKeyA user roles from B', async () => {
             // apiKeyA belongs to A only, so it is not reachable on B.
             await as('adminB', B_TOKEN);
-            const r = await attempt(() => grant(apiKeyA.userId, [{ roleId: roles.R1.id, channelId: B }]));
+            const r = await attempt(() =>
+                grant(apiKeyA.userId, [{ roleId: roles.R1.id, scope: storeScope(B) }]),
+            );
             record(S, 'assign to foreign api-key user', 'deny', r);
             if (!r.ok) expect(r.message).toContain('No User with the id');
             await as('adminA');
@@ -1016,14 +1183,18 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 
         it('adminA (UpdateApiKey on A) changes apiKeyA user roles', async () => {
             await as('adminA');
-            const r = await attempt(() => grant(apiKeyA.userId, [{ roleId: roles.R2.id, channelId: A }]));
+            const r = await attempt(() =>
+                grant(apiKeyA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]),
+            );
             record(S, 'assign to own-channel api-key user', 'allow', r);
-            await revoke(apiKeyA.userId, [{ roleId: roles.R2.id, channelId: A }]);
+            await revoke(apiKeyA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
         });
 
         it('updA (UpdateAdministrator, no UpdateApiKey) changes apiKeyA user roles', async () => {
             await as('updA');
-            const r = await attempt(() => revoke(apiKeyA.userId, [{ roleId: roles.R1.id, channelId: A }]));
+            const r = await attempt(() =>
+                revoke(apiKeyA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]),
+            );
             record(S, 'api-key target without UpdateApiKey', 'deny', r);
             // updA may not grant apiKeyA's R1 (it lacks UpdateCatalog), so the key's User is
             // outside its authority and reported as not found before UpdateApiKey is checked
@@ -1032,10 +1203,10 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 
         it('adminA assigns to a soft-deleted administrator', async () => {
             await asSuper();
-            const del = await createAdmin('deleted', [{ roleId: roles.R1.id, channelId: A }]);
+            const del = await createAdmin('deleted', [{ roleId: roles.R1.id, scope: storeScope(A) }]);
             await adminClient.query(deleteAdministratorDocument, { id: del.id });
             await as('adminA');
-            const r = await attempt(() => grant(del.userId, [{ roleId: roles.R2.id, channelId: A }]));
+            const r = await attempt(() => grant(del.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]));
             record(S, 'assign to deleted admin', 'deny', r);
         });
     });
@@ -1051,18 +1222,18 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             );
             expect(warm.ok).toBe(true);
             await asSuper();
-            await revoke(admins.lowA.userId, [{ roleId: roles.R1.id, channelId: A }]);
+            await revoke(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
             const r = await attempt(() =>
                 victimClient.query(updateProductDocument, { input: { id: productId, enabled: true } }),
             );
             record(S, 'stale session after removal', 'deny', r);
-            await grant(admins.lowA.userId, [{ roleId: roles.R1.id, channelId: A }]);
+            await grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
         });
 
         it('api-key session sees removal immediately', async () => {
-            const keyClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+            const keyClient = new SimpleGraphQLClient(config, adminApiUrl);
             (keyClient as any).headers[DEFAULT_APIKEY_HEADER_KEY] = apiKeyA.key;
-            keyClient.setChannelToken(A_TOKEN);
+            keyClient.setSalesChannelToken(A_TOKEN);
             const warm = await attempt(() =>
                 keyClient.query(getProductListDocument, { options: { take: 1 } }),
             );
@@ -1070,24 +1241,24 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                 record(S, 'api-key warm-up', 'allow', warm);
             }
             await asSuper();
-            await revoke(apiKeyA.userId, [{ roleId: roles.R1.id, channelId: A }]);
+            await revoke(apiKeyA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
             const r = await attempt(() => keyClient.query(getProductListDocument, { options: { take: 1 } }));
             record(S, 'api-key stale after removal', 'deny', r);
-            await grant(apiKeyA.userId, [{ roleId: roles.R1.id, channelId: A }]);
+            await grant(apiKeyA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
         });
 
         it('channel switch mid-session then removal', async () => {
             await loginAdmin(victimClient, 'lowA');
-            victimClient.setChannelToken(B_TOKEN);
+            victimClient.setSalesChannelToken(B_TOKEN);
             await attempt(() => victimClient.query(getProductListDocument, { options: { take: 1 } }));
-            victimClient.setChannelToken(A_TOKEN);
+            victimClient.setSalesChannelToken(A_TOKEN);
             await asSuper();
-            await revoke(admins.lowA.userId, [{ roleId: roles.R1.id, channelId: A }]);
+            await revoke(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
             const r = await attempt(() =>
                 victimClient.query(getProductListDocument, { options: { take: 1 } }),
             );
             record(S, 'stale after channel switch', 'deny', r);
-            await grant(admins.lowA.userId, [{ roleId: roles.R1.id, channelId: A }]);
+            await grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]);
         });
 
         it('new grant visible without re-login', async () => {
@@ -1095,10 +1266,10 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             const before = await attempt(() => victimClient.query(getAdministratorsDocument, {}));
             expect(before.ok).toBe(false);
             await asSuper();
-            await grant(admins.lowA.userId, [{ roleId: roles.R2.id, channelId: A }]);
+            await grant(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
             const r = await attempt(() => victimClient.query(getAdministratorsDocument, {}));
             record(S, 'new grant live', 'allow', r);
-            await revoke(admins.lowA.userId, [{ roleId: roles.R2.id, channelId: A }]);
+            await revoke(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
         });
     });
 
@@ -1124,21 +1295,24 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             record(S, 'lowA products on B', 'deny', r);
         });
 
-        // The DefaultCustomerChannelAssignmentStrategy joins the customer to B on their first
-        // request there, so activeCustomer resolves because the customer is now a member. A
-        // declined channel resolves them as a guest instead (customer-channel-assignment-strategy
-        // e2e).
+        // The DefaultCustomerStoreLinkStrategy links the customer to B's Store on their first
+        // request there, so activeCustomer resolves because the customer is now linked. A
+        // declined Store resolves them as a guest instead (customer-store-link-strategy e2e).
         it('customer on channel B (shop API) is auto-joined by the default strategy', async () => {
             async function isMemberOfB() {
-                superClient.setChannelToken(B_TOKEN);
-                const { customers } = await superClient.query(getCustomerListDocument);
-                superClient.setChannelToken(A_TOKEN);
-                return customers.items.some(c => c.emailAddress === customer.email);
+                const storeB = await server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(Store)
+                    .findOneByOrFail({ defaultSalesChannel: { token: B_TOKEN } });
+                return server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(CustomerStore)
+                    .exists({ where: { storeId: storeB.id, customer: { emailAddress: customer.email } } });
             }
             expect(await isMemberOfB()).toBe(false);
 
             await shopClient.asUserWithCredentials(customer.email, PASSWORD);
-            shopClient.setChannelToken(B_TOKEN);
+            shopClient.setSalesChannelToken(B_TOKEN);
             const r = await attempt(async () => {
                 const { activeCustomer } = await shopClient.query(shopActiveCustomerDocument);
                 if (!activeCustomer) throw new Error('activeCustomer is null');
@@ -1152,7 +1326,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                 r.ok ? `activeCustomer=${JSON.stringify(r.value)}` : undefined,
             );
             expect(await isMemberOfB()).toBe(true);
-            shopClient.setChannelToken(A_TOKEN);
+            shopClient.setSalesChannelToken(A_TOKEN);
         });
 
         it('mixed admin: catalog perms on A do not reach B', async () => {
@@ -1167,9 +1341,73 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             await as('adminA');
             const r = await attempt(async () => {
                 const { activeAdministrator } = await adminClient.query(activeAdminAssignmentsDocument);
-                return activeAdministrator?.user.roleAssignments.map(x => `${x.role.code}@${x.channelId}`);
+                return activeAdministrator?.user.roleAssignments.map(
+                    x => `${x.role.code}@${scopeLabel(x.scope)}`,
+                );
             });
             record(S, 'self-read', 'observe', r, r.ok ? JSON.stringify(r.value) : undefined);
+        });
+    });
+
+    // ------------------------------------------------------------------------------------
+    // A permission's scope tags limit what a Store or Seller assignment grants. A global
+    // assignment grants every permission of its Role.
+    describe('6b. permission scope tags', () => {
+        const S = '6b-scope-tags';
+        let availableLanguages: LanguageCode[];
+        // Writes the current value back, so the update changes nothing
+        const updateGlobalSettings = () =>
+            adminClient.query(updateGlobalSettingsDocument, { input: { availableLanguages } });
+        const expectForbidden = (r: Attempt) => {
+            expect(r.ok ? 'allowed' : r.message).toContain('not currently authorized');
+        };
+
+        beforeAll(async () => {
+            await asSuper();
+            const { globalSettings } = await adminClient.query(getGlobalSettingsDocument);
+            availableLanguages = globalSettings.availableLanguages;
+            await createRole('RGLOBALONLY', [Permission.ReadCatalog, Permission.UpdateGlobalSettings]);
+            await createRole('RSETTINGS', [Permission.ReadSettings, Permission.UpdateSettings]);
+            await createAdmin('globalOnlyA', [{ roleId: roles.RGLOBALONLY.id, scope: storeScope(A) }]);
+            await createAdmin('settingsA', [{ roleId: roles.RSETTINGS.id, scope: storeScope(A) }]);
+            await createAdmin('settingsG', [{ roleId: roles.RSETTINGS.id, scope: globalScope }]);
+        });
+
+        it('a Store role with a global-only permission grants nothing with it in that Store', async () => {
+            await as('globalOnlyA');
+            const r = await attempt(updateGlobalSettings);
+            record(S, 'UpdateGlobalSettings held in a Store', 'deny', r);
+            expectForbidden(r);
+            const { me } = await adminClient.query(meScopesDocument);
+            expect(me?.scopes.global).toEqual([]);
+            expect(me?.scopes.stores).toEqual([
+                { storeId: A, permissions: [Permission.Authenticated, Permission.ReadCatalog] },
+            ]);
+            // The rest of the Role still applies in the Store
+            const read = await attempt(() =>
+                adminClient.query(getProductListDocument, { options: { take: 1 } }),
+            );
+            expect(read.ok).toBe(true);
+        });
+
+        it("a Store admin's global settings update is refused", async () => {
+            await as('settingsA');
+            const r = await attempt(updateGlobalSettings);
+            record(S, 'UpdateSettings in a Store updates global settings', 'deny', r);
+            expectForbidden(r);
+        });
+
+        it('the same Role assigned globally may update the global settings', async () => {
+            await as('settingsG');
+            const r = await attempt(updateGlobalSettings);
+            record(S, 'UpdateSettings globally updates global settings', 'allow', r);
+            const { me } = await adminClient.query(meScopesDocument);
+            expect(me?.scopes.stores).toEqual([]);
+            expect(me?.scopes.sellers).toEqual([]);
+            expect(me?.scopes.global).toEqual(
+                expect.arrayContaining([Permission.ReadSettings, Permission.UpdateSettings]),
+            );
+            await asSuper();
         });
     });
 
@@ -1179,7 +1417,11 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 
         it('shop schema does not expose assignments or hashes', async () => {
             const r = await attempt(async () => {
-                const res = await shopClient.query(shopIntrospectDocument);
+                // The generated types resolve `__type` to `{}`.
+                const res = (await shopClient.query(shopIntrospectDocument)) as Record<
+                    'user' | 'customer',
+                    { fields?: Array<{ name: string }> } | null
+                >;
                 const userFields = (res.user?.fields ?? []).map(f => f.name);
                 const customerFields = (res.customer?.fields ?? []).map(f => f.name);
                 const bad = [...userFields, ...customerFields].filter(f =>
@@ -1198,9 +1440,9 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         });
 
         it('shop User.roles for a customer', async () => {
-            shopClient.setChannelToken(A_TOKEN);
+            shopClient.setSalesChannelToken(A_TOKEN);
             await shopClient.asUserWithCredentials(customer.email, PASSWORD);
-            shopClient.setChannelToken(A_TOKEN);
+            shopClient.setSalesChannelToken(A_TOKEN);
             const r = await attempt(async () => {
                 const { activeCustomer } = await shopClient.query(shopCustomerRolesDocument);
                 return activeCustomer?.user?.roles.map(x => x.code);
@@ -1223,6 +1465,42 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             );
         });
 
+        // A global assignment of R1 is one adminA may not grant (it holds R1's permissions in
+        // Store A only), so an Administrator holding it is outside adminA's authority, in the
+        // lists as in a direct read.
+        it('adminA reads an Administrator holding a global assignment it may not grant', async () => {
+            await asSuper();
+            const globalOnly = await createAdmin('globalonly', [{ roleId: roles.R1.id, scope: globalScope }]);
+            await as('adminA');
+            const { administrator } = await adminClient.query(getAdministratorDocument, {
+                id: globalOnly.id,
+            });
+            const { administrators } = await adminClient.query(getAdministratorsDocument, {
+                options: { filter: { emailAddress: { eq: globalOnly.email } } },
+            });
+            const { roleAssignments } = await adminClient.query(roleAssignmentsDocument, {
+                options: { filter: { userId: { eq: globalOnly.userId } } },
+            });
+            record(
+                S,
+                'read global-only admin directly',
+                'deny',
+                administrator ? { ok: true, value: administrator.id } : { ok: false, message: 'hidden' },
+            );
+            record(
+                S,
+                'administrators list shows global-only admin',
+                'deny',
+                administrators.totalItems ? { ok: true, value: 0 } : { ok: false, message: 'not listed' },
+            );
+            record(
+                S,
+                'roleAssignments list shows global assignment',
+                'deny',
+                roleAssignments.totalItems ? { ok: true, value: 0 } : { ok: false, message: 'not listed' },
+            );
+        });
+
         it('lowA reads roleAssignments', async () => {
             await as('lowA');
             const r = await attempt(() => adminClient.query(roleAssignmentsDocument, {}));
@@ -1232,7 +1510,9 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         it('lowA self-read via activeAdministrator', async () => {
             const r = await attempt(async () => {
                 const { activeAdministrator } = await adminClient.query(activeAdminAssignmentsDocument);
-                return activeAdministrator?.user.roleAssignments.map(x => `${x.role.code}@${x.channelId}`);
+                return activeAdministrator?.user.roleAssignments.map(
+                    x => `${x.role.code}@${scopeLabel(x.scope)}`,
+                );
             });
             record(S, 'lowA self-read', 'observe', r, r.ok ? JSON.stringify(r.value) : undefined);
         });
@@ -1246,55 +1526,72 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         it('duplicate pairs', async () => {
             const r = await attempt(() =>
                 grant(admins.lowA.userId, [
-                    { roleId: roles.R2.id, channelId: A },
-                    { roleId: roles.R2.id, channelId: A },
+                    { roleId: roles.R2.id, scope: storeScope(A) },
+                    { roleId: roles.R2.id, scope: storeScope(A) },
                 ]),
             );
             const after = await assignmentsOf(admins.lowA.userId);
             record(S, 'duplicate pairs', 'observe', r, `after=${after.join(',')}`);
-            await revoke(admins.lowA.userId, [{ roleId: roles.R2.id, channelId: A }]);
+            await revoke(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]);
         });
 
         it('non-existent ids', async () => {
-            const r1 = await attempt(() => grant(admins.lowA.userId, [{ roleId: 'T_9999', channelId: A }]));
-            const r2 = await attempt(() =>
-                grant(admins.lowA.userId, [{ roleId: roles.R1.id, channelId: 'T_9999' }]),
+            const r1 = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: 'T_9999', scope: storeScope(A) }]),
             );
-            const r3 = await attempt(() => grant('T_9999', [{ roleId: roles.R1.id, channelId: A }]));
+            const r2 = await attempt(() =>
+                grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope('T_9999') }]),
+            );
+            const r3 = await attempt(() => grant('T_9999', [{ roleId: roles.R1.id, scope: storeScope(A) }]));
             record(S, 'bad roleId', 'deny', r1);
-            record(S, 'bad channelId', 'deny', r2);
+            record(S, 'bad storeId', 'deny', r2);
             record(S, 'bad userId', 'deny', r3);
+        });
+
+        it('scope ids which do not match the kind', async () => {
+            const invalid = [
+                { kind: 'STORE' as const },
+                { kind: 'GLOBAL' as const, storeId: A },
+                { kind: 'SELLER' as const, storeId: A },
+                { kind: 'STORE' as const, storeId: A, sellerId: 'T_1' },
+            ];
+            for (const scope of invalid) {
+                const r = await attempt(() =>
+                    adminClient.query(assignRolesToUserDocument, {
+                        input: { userId: admins.lowA.userId, assignments: [{ roleId: roles.R1.id, scope }] },
+                    }),
+                );
+                record(S, `scope ${JSON.stringify(scope)}`, 'deny', r);
+                if (!r.ok) expect(r.message).toContain('A role assignment scope of kind');
+            }
         });
 
         it('deleted channel', async () => {
             await asSuper();
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'channel-c',
-                    token: 'channel-c-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    currencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'channel-c',
+                token: 'channel-c-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
-            await adminClient.query(deleteChannelDocument, { id: createChannel.id });
+            await adminClient.query(deleteStoreDocument, { id: storeId });
             const r = await attempt(() =>
-                grant(admins.lowA.userId, [{ roleId: roles.R1.id, channelId: createChannel.id }]),
+                grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(storeId) }]),
             );
-            record(S, 'deleted channel', 'deny', r);
+            record(S, 'Store of a deleted channel', 'deny', r);
         });
 
         it('granting a held pair and revoking an unheld pair are no-ops', async () => {
             await as('adminA');
             const before = await assignmentsOf(admins.lowA.userId);
             const r1 = await attempt(() =>
-                grant(admins.lowA.userId, [{ roleId: roles.R1.id, channelId: A }]),
+                grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(A) }]),
             );
             const r2 = await attempt(() =>
-                revoke(admins.lowA.userId, [{ roleId: roles.R2.id, channelId: A }]),
+                revoke(admins.lowA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]),
             );
             const after = await assignmentsOf(admins.lowA.userId);
             const unchanged = `unchanged=${String(JSON.stringify(before) === JSON.stringify(after))}`;
@@ -1305,10 +1602,9 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
     });
 
     // ------------------------------------------------------------------------------------
-    // deleteAdministrator resolves its target globally: master 3.7.3 limits it to targets the
-    // actor could grant every pair of (GHSA-v85r). That row asserts the ported rule and fails
-    // until the port lands (OSS-845). deleteApiKeys is channel-scoped, and every key
-    // is also on the default channel, so from token A it reaches B's keys as on master.
+    // deleteAdministrator is limited to targets the actor could grant every pair of.
+    // deleteApiKeys is channel-scoped, and every key is also on the default channel, so from
+    // token A it reaches B's keys.
     describe('11. deletes across channels', () => {
         const S = '11-deletes';
         type Key = { id: string; userId: string };
@@ -1318,7 +1614,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             await as(owner, channelToken);
             const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleAssignments: [{ roleId: roles.R1.id, channelId }],
+                    roleAssignments: [{ roleId: roles.R1.id, scope: storeScope(channelId) }],
                     translations: [{ languageCode: LanguageCode.en, name }],
                 },
             });
@@ -1341,10 +1637,10 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                 Permission.ReadApiKey,
                 Permission.DeleteApiKey,
             ]);
-            await createAdmin('delA', [{ roleId: roles.RDA.id, channelId: A }]);
-            await createAdmin('targetA', [{ roleId: roles.R1.id, channelId: A }]);
-            await createAdmin('targetB', [{ roleId: roles.R1.id, channelId: B }]);
-            await createAdmin('targetB2', [{ roleId: roles.R1.id, channelId: B }]);
+            await createAdmin('delA', [{ roleId: roles.RDA.id, scope: storeScope(A) }]);
+            await createAdmin('targetA', [{ roleId: roles.R1.id, scope: storeScope(A) }]);
+            await createAdmin('targetB', [{ roleId: roles.R1.id, scope: storeScope(B) }]);
+            await createAdmin('targetB2', [{ roleId: roles.R1.id, scope: storeScope(B) }]);
             await createKey('keyA', 'adminA', A, A_TOKEN);
             await createKey('keyB', 'adminB', B, B_TOKEN);
             await createKey('keyB2', 'adminB', B, B_TOKEN);
@@ -1409,34 +1705,38 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
     // ------------------------------------------------------------------------------------
     describe('12. unassigned administrators, SSO grants and reserved codes', () => {
         const S = '12-review';
-        const ssoClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+        const ssoClient = new SimpleGraphQLClient(config, adminApiUrl);
 
         beforeAll(async () => {
             await asSuper(B_TOKEN);
             await createRole('RBOWN', [Permission.ReadCatalog, Permission.UpdateCatalog]);
             await asSuper();
-            // Holds ReadAdministrator and UpdateAdministrator on every Channel
-            const { channels } = await adminClient.query(channelIdsDocument);
+            // Holds ReadAdministrator and UpdateAdministrator globally
+            await createAdmin('platform', [{ roleId: roles.R2.id, scope: globalScope }]);
+            // Holds them in every Store which exists, one assignment each, but not globally
+            const { stores } = await adminClient.query(storeIdsDocument);
             await createAdmin(
-                'platform',
-                channels.items.map(channel => ({ roleId: roles.R2.id, channelId: channel.id })),
+                'everyStore',
+                stores.items.map(store => ({ roleId: roles.R2.id, scope: storeScope(store.id) })),
             );
             // Suspended by channel B: all of its Roles removed
-            await createAdmin('suspended', [{ roleId: roles.R1.id, channelId: B }]);
-            await revoke(admins.suspended.userId, [{ roleId: roles.R1.id, channelId: B }]);
+            await createAdmin('suspended', [{ roleId: roles.R1.id, scope: storeScope(B) }]);
+            await revoke(admins.suspended.userId, [{ roleId: roles.R1.id, scope: storeScope(B) }]);
         });
 
         // A Role owned by B, granted by an SSO strategy, must not land on the Channel the
         // unauthenticated client names in its vendure-token header
         it('SSO login naming another Channel grants a B-owned Role on B only', async () => {
-            ssoClient.setChannelToken(A_TOKEN);
+            ssoClient.setSalesChannelToken(A_TOKEN);
             const r = await attempt(() =>
                 ssoClient.query(ssoAuthenticateDocument, { email: 'sso-b@sec.test', roleCode: 'RBOWN' }),
             );
             record(S, 'SSO grant follows Role ownership', 'allow', r);
             if (r.ok) {
-                const channelIds = r.value.authenticate.channels.map((c: { id: string }) => c.id);
-                expect(channelIds).toEqual([B]);
+                const storeIds = r.value.authenticate.scopes.stores.map(
+                    (entry: { storeId: string }) => entry.storeId,
+                );
+                expect(storeIds).toEqual([B]);
             }
         });
 
@@ -1468,7 +1768,29 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             if (!r.ok) expect(r.message).toContain('No Administrator with the id');
         });
 
-        it('an Administrator holding ReadAdministrator on every Channel manages them', async () => {
+        // An Administrator with no assignments belongs to no Store, so it is in the authority
+        // of an actor holding the permission globally only. Holding it in every Store which
+        // exists today is not the same: a Store created later would not be covered.
+        it('an Administrator holding ReadAdministrator in every Store, but not globally, does not see them', async () => {
+            await as('everyStore');
+            const { administrators } = await adminClient.query(getAdministratorsDocument, {
+                options: { filter: { emailAddress: { eq: admins.suspended.email } } },
+            });
+            record(
+                S,
+                'list unassigned admin with the permission in every Store',
+                'deny',
+                administrators.totalItems ? { ok: true, value: 0 } : { ok: false, message: 'not listed' },
+            );
+            const r = await attempt(() =>
+                adminClient.query(updateAdministratorDocument, {
+                    input: { id: admins.suspended.id, firstName: 'Taken' },
+                }),
+            );
+            record(S, 'update unassigned admin with the permission in every Store', 'deny', r);
+        });
+
+        it('an Administrator holding ReadAdministrator globally manages them', async () => {
             await as('platform');
             const { administrators } = await adminClient.query(getAdministratorsDocument, {
                 options: { filter: { emailAddress: { eq: admins.suspended.email } } },
@@ -1479,7 +1801,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                     input: { id: admins.suspended.id, firstName: 'Suspended' },
                 }),
             );
-            record(S, 'update unassigned admin with the permission everywhere', 'allow', r);
+            record(S, 'update unassigned admin with the permission globally', 'allow', r);
         });
 
         it('a Role cannot take a system Role code', async () => {
@@ -1504,12 +1826,14 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         it('superadmin strips the sole SuperAdmin', async () => {
             await asSuper();
             // the auditor is the second SuperAdmin; with it gone the superadmin is the only one
-            await revoke(admins.auditor.userId, [{ roleId: superAdminRoleId, channelId: A }]);
+            await revoke(admins.auditor.userId, [{ roleId: superAdminRoleId, scope: globalScope }]);
             const { administrators } = await adminClient.query(getAdministratorsDocument, {
                 options: { filter: { emailAddress: { eq: 'superadmin' } } },
             });
             const superUserId = administrators.items[0].user.id;
-            const r = await attempt(() => revoke(superUserId, [{ roleId: superAdminRoleId, channelId: A }]));
+            const r = await attempt(() =>
+                revoke(superUserId, [{ roleId: superAdminRoleId, scope: globalScope }]),
+            );
             record(S, 'sole superadmin', 'deny', r);
         });
     });
@@ -1520,7 +1844,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
         it('adminA removes own last assignment', async () => {
             await as('adminA');
             const r = await attempt(() =>
-                revoke(admins.adminA.userId, [{ roleId: roles.R2.id, channelId: A }]),
+                revoke(admins.adminA.userId, [{ roleId: roles.R2.id, scope: storeScope(A) }]),
             );
             const after = await attempt(() => adminClient.query(getAdministratorsDocument, {}));
             record(S, 'self lockout', 'deny', r, `subsequent admin query ok=${String(after.ok)}`);
@@ -1563,12 +1887,12 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                     lastName: 'Sec',
                     emailAddress: email,
                     password: PASSWORD,
-                    roleAssignments: [{ roleId: superAdminRoleId, channelId: A }],
+                    roleAssignments: [{ roleId: superAdminRoleId, scope: globalScope }],
                 },
             });
-            const client = new SimpleGraphQLClient(config as any, adminApiUrl);
+            const client = new SimpleGraphQLClient(config, adminApiUrl);
             await client.asUserWithCredentials(email, PASSWORD);
-            client.setChannelToken(A_TOKEN);
+            client.setSalesChannelToken(A_TOKEN);
             return { client, userId: createAdministrator.user.id, adminId: createAdministrator.id, email };
         }
 
@@ -1610,7 +1934,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                             actor.client.query(removeRolesFromUserDocument, {
                                 input: {
                                     userId: pair[1 - i].userId,
-                                    assignments: [{ roleId: superAdminRoleId, channelId: A }],
+                                    assignments: [{ roleId: superAdminRoleId, scope: globalScope }],
                                 },
                             }),
                         ),
@@ -1718,7 +2042,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             });
 
             it('cannot log in again', async () => {
-                const client = new SimpleGraphQLClient(config as any, adminApiUrl);
+                const client = new SimpleGraphQLClient(config, adminApiUrl);
                 const r = await attempt(() => loginOrThrow(client, victim.email));
                 record(S, 'deleted SuperAdmin: login', 'deny', r);
             });
@@ -1734,7 +2058,7 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
                 await survivor.client.query(removeRolesFromUserDocument, {
                     input: {
                         userId: victim.userId,
-                        assignments: [{ roleId: superAdminRoleId, channelId: A }],
+                        assignments: [{ roleId: superAdminRoleId, scope: globalScope }],
                     },
                 });
             });
@@ -1745,13 +2069,17 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             });
 
             it('can log in again but holds no permissions', async () => {
-                const client = new SimpleGraphQLClient(config as any, adminApiUrl);
+                const client = new SimpleGraphQLClient(config, adminApiUrl);
                 const r = await attempt(() => loginOrThrow(client, victim.email));
                 record(S, 'removed SuperAdmin: login', 'allow', r);
-                client.setChannelToken(A_TOKEN);
-                const { me } = await client.query(MeDocument);
-                const permissions = (me?.channels ?? []).flatMap(c => c.permissions);
+                const { me } = await client.query(meScopesDocument);
+                const permissions = [
+                    ...(me?.scopes.global ?? []),
+                    ...(me?.scopes.stores ?? []).flatMap(entry => entry.permissions),
+                    ...(me?.scopes.sellers ?? []).flatMap(entry => entry.permissions),
+                ];
                 expect(permissions.filter(p => p !== Permission.Authenticated)).toEqual([]);
+                client.setSalesChannelToken(A_TOKEN);
                 const list = await attempt(() => client.query(getAdministratorsDocument, {}));
                 record(S, 'removed SuperAdmin: administrators after login', 'deny', list);
             });
@@ -1760,9 +2088,35 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
 });
 
 // ----------------------------------------------------------------------------------------
-const channelIdsDocument = graphql(`
-    query SecChannelIds {
-        channels {
+const getAdministratorDocument = graphql(`
+    query SecAdministrator($id: ID!) {
+        administrator(id: $id) {
+            id
+        }
+    }
+`);
+
+const meScopesDocument = graphql(`
+    query SecurityMeScopes {
+        me {
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
+                sellers {
+                    sellerId
+                    permissions
+                }
+            }
+        }
+    }
+`);
+
+const storeIdsDocument = graphql(`
+    query SecStoreIds {
+        stores {
             items {
                 id
             }
@@ -1786,8 +2140,10 @@ const roleOwnerDocument = graphql(`
         role(id: $id) {
             id
             code
-            channel {
-                id
+            owner {
+                kind
+                storeId
+                sellerId
             }
         }
     }
@@ -1800,7 +2156,11 @@ const roleAssignmentsDocument = graphql(`
             items {
                 id
                 userId
-                channelId
+                scope {
+                    kind
+                    storeId
+                    sellerId
+                }
                 role {
                     code
                 }
@@ -1863,9 +2223,9 @@ const deleteRoleDocument = graphql(`
     }
 `);
 
-const deleteChannelDocument = graphql(`
-    mutation SecDeleteChannel($id: ID!) {
-        deleteChannel(id: $id) {
+const deleteStoreDocument = graphql(`
+    mutation SecDeleteStore($id: ID!) {
+        deleteStore(id: $id) {
             result
             message
         }
@@ -1879,7 +2239,11 @@ const activeAdminAssignmentsDocument = graphql(`
             user {
                 id
                 roleAssignments {
-                    channelId
+                    scope {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     role {
                         code
                     }

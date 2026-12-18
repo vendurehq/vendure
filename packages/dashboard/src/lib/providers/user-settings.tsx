@@ -1,13 +1,16 @@
 import { LS_KEY_USER_SETTINGS, SETTINGS_STORE_KEY_USER_SETTINGS } from '@/vdb/constants.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { ColumnFiltersState } from '@tanstack/react-table';
 import React, { createContext, useEffect, useRef, useState } from 'react';
+
 import { api } from '../graphql/api.js';
 import {
     getSettingsStoreValueDocument,
     setSettingsStoreValueDocument,
 } from '../graphql/settings-store-operations.js';
+
 import { Theme } from './theme-provider.js';
 
 export interface TableSettings {
@@ -36,7 +39,14 @@ export interface UserSettings {
     theme: Theme;
     displayUiExtensionPoints: boolean;
     mainNavExpanded: boolean;
-    activeChannelId: string;
+    /**
+     * @description
+     * The scope the user last worked in, which the Dashboard returns to. Replaces
+     * `activeChannelId`, which the Dashboard still reads as a Store scope.
+     *
+     * @since 4.0.0
+     */
+    activeScope?: DashboardScope;
     devMode: boolean;
     hasSeenOnboarding: boolean;
     tableSettings?: Record<string, TableSettings>;
@@ -66,7 +76,6 @@ const defaultSettings: UserSettings = {
     theme: 'system',
     displayUiExtensionPoints: false,
     mainNavExpanded: true,
-    activeChannelId: '',
     devMode: false,
     hasSeenOnboarding: false,
     tableSettings: {},
@@ -88,6 +97,13 @@ export interface UserSettingsContextType {
      * seed from the authoritative (server) values rather than the transient local ones.
      */
     settingsReady: boolean;
+    /**
+     * @description
+     * Changes whenever the settings are initialized from the server, including after a late
+     * successful read that follows a failed one. `settingsReady` stays true in that case, so
+     * consumers which seed their state from the settings re-seed it when this value changes.
+     */
+    settingsInitializedAt: number;
     settings: UserSettings;
     /**
      * @description
@@ -102,7 +118,13 @@ export interface UserSettingsContextType {
     setTheme: (theme: Theme) => void;
     setDisplayUiExtensionPoints: (display: boolean) => void;
     setMainNavExpanded: (expanded: boolean) => void;
-    setActiveChannelId: (channelId: string) => void;
+    /**
+     * @description
+     * Saves the scope the user works in. The {@link ScopeProvider} calls it.
+     *
+     * @since 4.0.0
+     */
+    setActiveScope: (scope: DashboardScope) => void;
     setDevMode: (devMode: boolean) => void;
     setHasSeenOnboarding: (hasSeen: boolean) => void;
     setTableSettings: <K extends keyof TableSettings>(
@@ -110,11 +132,6 @@ export interface UserSettingsContextType {
         key: K,
         value: TableSettings[K],
     ) => void;
-    /**
-     * @deprecated Superseded by `saveWidgetInstanceLayouts`. The legacy `widgetLayout` field it
-     * writes to is only read as a migration fallback and is no longer written by the Insights page.
-     */
-    setWidgetLayout: (layoutConfig: Record<string, { x: number; y: number; w: number; h: number }>) => void;
     /**
      * @description
      * Persists the layout for the given widget instances, preserving each instance's
@@ -140,6 +157,48 @@ export interface UserSettingsContextType {
         config: Record<string, unknown>;
     }) => void;
     setHiddenWidgets: (widgetIds: string[]) => void;
+}
+
+/**
+ * Applies the changes the user made since a failed read (`base` is the local state at the time of
+ * the failure, `current` the local state now) over the stored value. Table settings are merged per
+ * table and per key, so a change to one key keeps the table's other stored keys.
+ */
+function mergeChangesSince(base: UserSettings, current: UserSettings, stored: UserSettings): UserSettings {
+    const changed = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+    const merged: Record<string, unknown> = { ...stored };
+    const currentRecord = current as unknown as Record<string, unknown>;
+    const baseRecord = base as unknown as Record<string, unknown>;
+    for (const key of Object.keys(currentRecord)) {
+        if (key !== 'tableSettings' && changed(currentRecord[key], baseRecord[key])) {
+            merged[key] = currentRecord[key];
+        }
+    }
+    const tableIds = new Set([
+        ...Object.keys(base.tableSettings ?? {}),
+        ...Object.keys(current.tableSettings ?? {}),
+    ]);
+    if (tableIds.size > 0) {
+        const tableSettings: Record<string, TableSettings> = {
+            ...(stored.tableSettings ?? {}),
+        };
+        for (const tableId of tableIds) {
+            const baseTable: Record<string, unknown> = { ...(base.tableSettings?.[tableId] ?? {}) };
+            const currentTable: Record<string, unknown> = {
+                ...(current.tableSettings?.[tableId] ?? {}),
+            };
+            const table: Record<string, unknown> = { ...(stored.tableSettings?.[tableId] ?? {}) };
+            const keys = new Set([...Object.keys(baseTable), ...Object.keys(currentTable)]);
+            for (const key of keys) {
+                if (changed(currentTable[key], baseTable[key])) {
+                    table[key] = currentTable[key];
+                }
+            }
+            tableSettings[tableId] = table as TableSettings;
+        }
+        merged.tableSettings = tableSettings;
+    }
+    return merged as unknown as UserSettings;
 }
 
 export const UserSettingsContext = createContext<UserSettingsContextType | undefined>(undefined);
@@ -169,6 +228,10 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
     const [isReady, setIsReady] = useState(false);
     const previousContentLanguage = useRef(settings.contentLanguage);
     const saveInProgressRef = useRef(false);
+    // The local settings as they were when a read failed (other than FORBIDDEN). Changes made after
+    // that point are merged over the stored value once a later read succeeds.
+    const failedReadSnapshotRef = useRef<UserSettings | null>(null);
+    const [settingsInitializedAt, setSettingsInitializedAt] = useState<number>(0);
 
     // Load settings from server on mount
     const {
@@ -224,18 +287,27 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
             return;
         }
         if (serverSettingsLoaded) {
+            // Consume the snapshot taken at a failed read, so that it only applies to this read
+            const failedReadSnapshot = failedReadSnapshotRef.current;
+            failedReadSnapshotRef.current = null;
+            setSettingsInitializedAt(prev => Math.max(Date.now(), prev + 1));
             try {
                 const serverSettingsData =
                     serverSettingsResponse?.getSettingsStoreValue as UserSettings | null;
                 if (serverSettingsData) {
-                    // Server has settings, use them
-                    const mergedSettings = { ...defaultSettings, ...serverSettingsData };
+                    // Server has settings, use them. Changes made since a failed read are kept on top
+                    // of the stored value; the save effect then saves the merged result.
+                    const storedSettings: UserSettings = { ...defaultSettings, ...serverSettingsData };
+                    const mergedSettings = failedReadSnapshot
+                        ? mergeChangesSince(failedReadSnapshot, settings, storedSettings)
+                        : storedSettings;
                     setSettings(mergedSettings);
-                    setServerSettings(mergedSettings);
+                    setServerSettings(storedSettings);
                     setIsReady(true);
                 } else {
-                    // Server has no settings, use local settings
-                    setServerSettings(settings);
+                    // Server has no settings, use local settings. After a failed read, compare with the
+                    // local copy as it was at the failure, so only changes made since then are saved.
+                    setServerSettings(failedReadSnapshot ?? settings);
                     setIsReady(true);
                 }
             } catch (e) {
@@ -253,6 +325,9 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
             // `settingsReady` don't hang forever, but leave `serverSettings` unset: the local
             // copy was never read from the server, so it must not be saved over the stored
             // value. A later successful read still initializes the settings.
+            if (failedReadSnapshotRef.current === null) {
+                failedReadSnapshotRef.current = settings;
+            }
             setIsReady(true);
         }
     }, [
@@ -300,6 +375,7 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
     };
 
     const resetServerSettings = () => {
+        failedReadSnapshotRef.current = null;
         setServerSettings(null);
         setIsReady(false);
         // Without the SettingsStore, the local copy is the only place the settings are kept
@@ -311,6 +387,7 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
     const contextValue: UserSettingsContextType = {
         settingsStoreIsAvailable,
         settingsReady: isReady || !settingsStoreIsAvailable,
+        settingsInitializedAt,
         settings,
         resetServerSettings,
         setDisplayLanguage: language => updateSetting('displayLanguage', language),
@@ -319,7 +396,7 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
         setTheme: theme => updateSetting('theme', theme),
         setDisplayUiExtensionPoints: display => updateSetting('displayUiExtensionPoints', display),
         setMainNavExpanded: expanded => updateSetting('mainNavExpanded', expanded),
-        setActiveChannelId: channelId => updateSetting('activeChannelId', channelId),
+        setActiveScope: scope => updateSetting('activeScope', scope),
         setDevMode: devMode => updateSetting('devMode', devMode),
         setHasSeenOnboarding: hasSeen => updateSetting('hasSeenOnboarding', hasSeen),
         setTableSettings: (tableId, key, value) => {
@@ -331,7 +408,6 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
                 },
             }));
         },
-        setWidgetLayout: layoutConfig => updateSetting('widgetLayout', layoutConfig),
         saveWidgetInstanceLayouts: (layouts, loadedWidgetIds) => {
             setSettings(prev => {
                 const loaded = new Set(loadedWidgetIds);

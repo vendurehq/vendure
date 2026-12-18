@@ -3,6 +3,11 @@ import {
     DEFAULT_APIKEY_HEADER_KEY,
     DEFAULT_AUTH_TOKEN_HEADER_KEY,
     DEFAULT_CHANNEL_TOKEN_KEY,
+    DEFAULT_MARKET_CODE_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+    DEFAULT_SELLER_HEADER_KEY,
+    DEFAULT_STORE_HEADER_KEY,
+    INCLUDE_STACK_IN_ERRORS_ENV_VAR,
     SUPER_ADMIN_USER_IDENTIFIER,
     SUPER_ADMIN_USER_PASSWORD,
 } from '@vendure/common/lib/shared-constants';
@@ -12,6 +17,8 @@ import { InMemoryJobQueueStrategy } from '../job-queue/in-memory-job-queue-strat
 import { InMemoryJobBufferStorageStrategy } from '../job-queue/job-buffer/in-memory-job-buffer-storage-strategy';
 import { NoopSchedulerStrategy } from '../scheduler/noop-scheduler-strategy';
 import { cleanSessionsTask } from '../scheduler/tasks/clean-sessions-task';
+import { cleanStockReservationsTask } from '../scheduler/tasks/clean-stock-reservations-task';
+import { priceListValidityTask } from '../scheduler/tasks/price-list-validity-task';
 
 import { RandomBytesApiKeyStrategy } from './api-key-strategy/random-bytes-api-key-strategy';
 import { DefaultAssetImportStrategy } from './asset-import-strategy/default-asset-import-strategy';
@@ -19,16 +26,20 @@ import { DefaultAssetNamingStrategy } from './asset-naming-strategy/default-asse
 import { NoAssetPreviewStrategy } from './asset-preview-strategy/no-asset-preview-strategy';
 import { NoAssetStorageStrategy } from './asset-storage-strategy/no-asset-storage-strategy';
 import { BcryptPasswordHashingStrategy } from './auth/bcrypt-password-hashing-strategy';
-import { DefaultCustomerChannelAssignmentStrategy } from './auth/default-customer-channel-assignment-strategy';
+import { DefaultCustomerImpersonationStrategy } from './auth/default-customer-impersonation-strategy';
+import { DefaultCustomerStoreLinkStrategy } from './auth/default-customer-store-link-strategy';
 import { DefaultEntityAccessControlStrategy } from './auth/default-entity-access-control-strategy';
 import { DefaultPasswordValidationStrategy } from './auth/default-password-validation-strategy';
 import { DefaultVerificationTokenStrategy } from './auth/default-verification-token-strategy';
 import { NativeAuthenticationStrategy } from './auth/native-authentication-strategy';
+import { defaultBuyerTargetStrategies } from './catalog/default-buyer-target-strategies';
 import { defaultCollectionFilters } from './catalog/default-collection-filters';
+import { DefaultListingApprovalStrategy } from './catalog/default-listing-approval-strategy';
+import { DefaultOfferSelectionStrategy } from './catalog/default-offer-selection-strategy';
+import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-product-variant-buyer-price-strategy';
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
-import { DefaultProductVariantPriceSelectionStrategy } from './catalog/default-product-variant-price-selection-strategy';
-import { DefaultProductVariantPriceUpdateStrategy } from './catalog/default-product-variant-price-update-strategy';
 import { DefaultStockDisplayStrategy } from './catalog/default-stock-display-strategy';
+import { DefaultVariantComponentStrategy } from './catalog/default-variant-component-strategy';
 import { MultiChannelStockLocationStrategy } from './catalog/multi-channel-stock-location-strategy';
 import { AutoIncrementIdStrategy } from './entity/auto-increment-id-strategy';
 import { DefaultMoneyStrategy } from './entity/default-money-strategy';
@@ -37,14 +48,18 @@ import { defaultEntityDuplicators } from './entity/entity-duplicators/index';
 import { defaultFulfillmentProcess } from './fulfillment/default-fulfillment-process';
 import { manualFulfillmentHandler } from './fulfillment/manual-fulfillment-handler';
 import { DefaultLogger } from './logger/default-logger';
+import { DefaultMarketResolutionStrategy } from './market/default-market-resolution-strategy';
+import { CartHoldStockReservationStrategy } from './order/cart-hold-stock-reservation-strategy';
 import { DefaultActiveOrderStrategy } from './order/default-active-order-strategy';
 import { DefaultChangedPriceHandlingStrategy } from './order/default-changed-price-handling-strategy';
 import { DefaultGuestCheckoutStrategy } from './order/default-guest-checkout-strategy';
 import { DefaultOrderItemPriceCalculationStrategy } from './order/default-order-item-price-calculation-strategy';
 import { DefaultOrderLineDiscountDistributionStrategy } from './order/default-order-line-discount-distribution-strategy';
 import { DefaultOrderPlacedStrategy } from './order/default-order-placed-strategy';
+import { DefaultOrderPricingStrategy } from './order/default-order-pricing-strategy';
 import { defaultOrderProcess } from './order/default-order-process';
 import { DefaultOrderSellerStrategy } from './order/default-order-seller-strategy';
+import { DefaultPromotionFreezeStrategy } from './order/default-promotion-freeze-strategy';
 import { DefaultStockAllocationStrategy } from './order/default-stock-allocation-strategy';
 import { MergeOrdersStrategy } from './order/merge-orders-strategy';
 import { NoOrderRecalculationStrategy } from './order/no-order-recalculation-strategy';
@@ -63,7 +78,6 @@ import { DefaultEncryptionStrategy } from './system/default-encryption-strategy'
 import { InMemoryCacheStrategy } from './system/in-memory-cache-strategy';
 import { NoopInstrumentationStrategy } from './system/noop-instrumentation-strategy';
 import { PermissionSecretAccessStrategy } from './system/permission-secret-access-strategy';
-import { DefaultOrderTaxCalculationStrategy } from './tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from './tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from './tax/default-tax-zone-strategy';
 import { RuntimeVendureConfig } from './vendure-config';
@@ -75,36 +89,37 @@ import { RuntimeVendureConfig } from './vendure-config';
  * @docsCategory configuration
  */
 export const defaultConfig: RuntimeVendureConfig = {
-    defaultChannelToken: null,
+    defaultSalesChannelToken: null,
     defaultLanguageCode: LanguageCode.en,
     logger: new DefaultLogger(),
     apiOptions: {
         hostname: '',
         port: 3000,
         adminApiPath: 'admin-api',
-        adminApiPlayground: false,
-        adminApiDebug: false,
         adminListQueryLimit: 1000,
         adminApiValidationRules: [],
         shopApiPath: 'shop-api',
-        shopApiPlayground: false,
-        shopApiDebug: false,
         shopListQueryLimit: 100,
         shopApiValidationRules: [],
+        salesChannelTokenKey: DEFAULT_SALES_CHANNEL_TOKEN_KEY,
         channelTokenKey: DEFAULT_CHANNEL_TOKEN_KEY,
+        marketCodeKey: DEFAULT_MARKET_CODE_KEY,
+        storeHeaderKey: DEFAULT_STORE_HEADER_KEY,
+        sellerHeaderKey: DEFAULT_SELLER_HEADER_KEY,
+        marketResolutionStrategy: new DefaultMarketResolutionStrategy(),
         cors: {
-            origin: true,
+            origin: false,
             credentials: true,
         },
-        csrfPrevention: false,
+        csrfPrevention: true,
         trustProxy: false,
         middleware: [],
         introspection: true,
+        // `vendure dev` sets the variable for the server it starts. A value in the project's config wins.
+        includeStackInErrors: process.env[INCLUDE_STACK_IN_ERRORS_ENV_VAR] === 'true',
         apolloServerPlugins: [],
     },
-    entityIdStrategy: new AutoIncrementIdStrategy(),
     authOptions: {
-        disableAuth: false,
         tokenMethod: 'cookie',
         cookieOptions: {
             secret: randomBytes(16).toString('base64url'),
@@ -129,19 +144,26 @@ export const defaultConfig: RuntimeVendureConfig = {
         shopApiKeyStrategy: new RandomBytesApiKeyStrategy(),
         customPermissions: [],
         passwordHashingStrategy: new BcryptPasswordHashingStrategy(),
-        passwordValidationStrategy: new DefaultPasswordValidationStrategy({ minLength: 4, maxLength: 72 }),
+        passwordValidationStrategy: new DefaultPasswordValidationStrategy({ minLength: 8, maxLength: 72 }),
         verificationTokenStrategy: new DefaultVerificationTokenStrategy(),
         entityAccessControlStrategy: new DefaultEntityAccessControlStrategy(),
-        customerChannelAssignmentStrategy: new DefaultCustomerChannelAssignmentStrategy(),
+        customerStoreLinkStrategy: new DefaultCustomerStoreLinkStrategy(),
+        customerImpersonation: {
+            sessionDuration: '30m',
+            impersonationStrategy: new DefaultCustomerImpersonationStrategy(),
+        },
     },
     catalogOptions: {
         collectionFilters: defaultCollectionFilters,
-        productVariantPriceSelectionStrategy: new DefaultProductVariantPriceSelectionStrategy(),
+        buyerTargetStrategies: defaultBuyerTargetStrategies,
+        buyerVisibilityStrategies: [],
         productVariantPriceCalculationStrategy: new DefaultProductVariantPriceCalculationStrategy(),
-        productVariantPriceUpdateStrategy: new DefaultProductVariantPriceUpdateStrategy({
-            syncPricesAcrossChannels: false,
-        }),
+        productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
+        offerSelectionStrategy: new DefaultOfferSelectionStrategy(),
+        listingApprovalStrategy: new DefaultListingApprovalStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
+        variantComponentStrategy: new DefaultVariantComponentStrategy(),
+        storeCatalogMigration: { allStores: 'detect' },
         stockLocationStrategy: new MultiChannelStockLocationStrategy(),
     },
     assetOptions: {
@@ -159,10 +181,12 @@ export const defaultConfig: RuntimeVendureConfig = {
         entityIdStrategy: new AutoIncrementIdStrategy(),
         moneyStrategy: new DefaultMoneyStrategy(),
         entityDuplicators: defaultEntityDuplicators,
-        channelCacheTtl: 30000,
+        entityInterceptors: [],
+        storeCacheTtl: 30000,
         zoneCacheTtl: 30000,
         taxRateCacheTtl: 30000,
         metadataModifiers: [],
+        timestampColumnType: 'timestamptz',
         slugStrategy: new DefaultSlugStrategy(),
     },
     promotionOptions: {
@@ -173,7 +197,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         shippingEligibilityCheckers: [defaultShippingEligibilityChecker],
         shippingCalculators: [defaultShippingCalculator],
         shippingLineAssignmentStrategy: new DefaultShippingLineAssignmentStrategy(),
-        customFulfillmentProcess: [],
         process: [defaultFulfillmentProcess],
         fulfillmentHandlers: [manualFulfillmentHandler],
     },
@@ -181,10 +204,13 @@ export const defaultConfig: RuntimeVendureConfig = {
         orderItemsLimit: 999,
         orderLineItemsLimit: 999,
         orderItemPriceCalculationStrategy: new DefaultOrderItemPriceCalculationStrategy(),
+        orderPricingStrategy: new DefaultOrderPricingStrategy(),
+        roundingPartLimit: (ctx, order, defaultLimit) => defaultLimit,
         mergeStrategy: new MergeOrdersStrategy(),
         checkoutMergeStrategy: new UseGuestStrategy(),
         process: [defaultOrderProcess],
         stockAllocationStrategy: new DefaultStockAllocationStrategy(),
+        stockReservationStrategy: new CartHoldStockReservationStrategy(),
         orderCodeStrategy: new DefaultOrderCodeStrategy(),
         orderByCodeAccessStrategy: new DefaultOrderByCodeAccessStrategy('2h'),
         changedPriceHandlingStrategy: new DefaultChangedPriceHandlingStrategy(),
@@ -195,11 +221,11 @@ export const defaultConfig: RuntimeVendureConfig = {
         guestCheckoutStrategy: new DefaultGuestCheckoutStrategy(),
         orderInterceptors: [],
         orderRecalculationStrategy: new NoOrderRecalculationStrategy(),
+        promotionFreezeStrategy: new DefaultPromotionFreezeStrategy(),
     },
     paymentOptions: {
         paymentMethodEligibilityCheckers: [],
         paymentMethodHandlers: [],
-        customPaymentProcess: [],
         process: [defaultPaymentProcess],
         refundProcess: [defaultRefundProcess],
         refundDestinations: [],
@@ -207,7 +233,7 @@ export const defaultConfig: RuntimeVendureConfig = {
     taxOptions: {
         taxZoneStrategy: new DefaultTaxZoneStrategy(),
         taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-        orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
+        taxRounding: 'line',
     },
     importExportOptions: {
         importAssetsDir: __dirname,
@@ -221,7 +247,12 @@ export const defaultConfig: RuntimeVendureConfig = {
     },
     schedulerOptions: {
         schedulerStrategy: new NoopSchedulerStrategy(),
-        tasks: [cleanSessionsTask, cleanOrphanedSettingsStoreTask],
+        tasks: [
+            cleanSessionsTask,
+            cleanOrphanedSettingsStoreTask,
+            priceListValidityTask,
+            cleanStockReservationsTask,
+        ],
         runTasksInWorkerOnly: true,
     },
     customFields: {
@@ -238,6 +269,8 @@ export const defaultConfig: RuntimeVendureConfig = {
         Fulfillment: [],
         GlobalSettings: [],
         HistoryEntry: [],
+        Listing: [],
+        Market: [],
         Order: [],
         OrderLine: [],
         Payment: [],
@@ -246,11 +279,13 @@ export const defaultConfig: RuntimeVendureConfig = {
         ProductOption: [],
         ProductOptionGroup: [],
         ProductVariant: [],
-        ProductVariantPrice: [],
+        PriceList: [],
+        PriceListEntry: [],
         Promotion: [],
         Refund: [],
         Region: [],
         Role: [],
+        SalesChannel: [],
         Seller: [],
         Session: [],
         ShippingLine: [],
@@ -258,6 +293,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         StockLevel: [],
         StockLocation: [],
         StockMovement: [],
+        Store: [],
         TaxCategory: [],
         TaxRate: [],
         User: [],
@@ -267,7 +303,6 @@ export const defaultConfig: RuntimeVendureConfig = {
     plugins: [],
     systemOptions: {
         cacheStrategy: new InMemoryCacheStrategy({ cacheSize: 10_000 }),
-        healthChecks: [],
         errorHandlers: [],
         instrumentationStrategy: new NoopInstrumentationStrategy(),
         encryptionStrategy: new DefaultEncryptionStrategy(),

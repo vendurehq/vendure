@@ -1,12 +1,11 @@
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/index.js';
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { PageBreadcrumb } from '@/vdb/components/layout/generated-breadcrumbs.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
@@ -21,13 +20,26 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { useJobQueuePolling } from '@/vdb/hooks/use-job-queue-polling.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
+
 import {
     collectionDetailDocument,
     createCollectionDocument,
@@ -40,11 +52,30 @@ import { CollectionFiltersSelector } from './components/collection-filters-selec
 const pageId = 'collection-detail';
 
 export const Route = createFileRoute('/_authenticated/_collections/collections_/$id')({
-    component: CollectionDetailPage,
+    component: CollectionDetailRoute,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'side', blockId: 'privacy', content: 'list', rows: 3 },
+                { column: 'main', blockId: 'main-form', editor: true, media: true, translated: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'Collection',
+                },
+                { column: 'main', blockId: 'filters', content: 'list', rows: 4, title: true },
+                { column: 'main', blockId: 'contents', content: 'table' },
+            ],
+        },
+    },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: collectionDetailDocument,
-        breadcrumb: (isNew, entity) => {
+        localScope: getLocationStoreScope,
+        breadcrumb: (isNew, entity, location) => {
             const breadcrumb: PageBreadcrumb[] = [
                 { path: '/collections', label: <Trans>Collections</Trans> },
             ];
@@ -57,6 +88,7 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
                     ...ancestors.map(ancestor => ({
                         path: `/collections/${ancestor.id}`,
                         label: ancestor.name,
+                        search: getLocationStoreSearch(location),
                     })),
                     entity.name,
                 );
@@ -67,9 +99,19 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** The collection page reads and saves the collection in the Store of its `store` search param. */
+function CollectionDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <CollectionDetailPage />
+        </StoreSearchScope>
+    );
+}
+
 function CollectionDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
+    const storeSearch = useLocalStoreSearch();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const queryClient = useQueryClient();
@@ -84,9 +126,6 @@ function CollectionDetailPage() {
 
     const { form, submitHandler, entity, isPending, resetForm } = useDetailPage({
         pageId,
-        // OSS-567: the Collection update mutation is patch-style, so send only the fields the user
-        // changed and never clobber a concurrent edit to an untouched field.
-        sendOnlyChangedFields: true,
         queryDocument: collectionDetailDocument,
         createDocument: createCollectionDocument,
         transformCreateInput: values => {
@@ -96,6 +135,7 @@ function CollectionDetailPage() {
             };
         },
         updateDocument: updateCollectionDocument,
+        transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         extendSchema: creatingNewEntity ? requireGeneratedSlug : undefined,
         setValuesForUpdate: entity => {
             return {
@@ -132,10 +172,7 @@ function CollectionDetailPage() {
                 startPolling();
             }
             if (creatingNewEntity) {
-                await navigate({
-                    to: `../$id`,
-                    params: { id: data.id },
-                });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: storeSearch ?? {} });
             }
         },
         onError: err => {
@@ -144,6 +181,8 @@ function CollectionDetailPage() {
             });
         },
     });
+    // Only the owner, or a global admin, may edit it
+    const { isReadOnly, owner } = useEditableBaseData(entity?.owner, ['UpdateCatalog', 'UpdateCollection']);
 
     const shouldPreviewContents =
         form.getFieldState('inheritFilters').isDirty ||
@@ -159,6 +198,9 @@ function CollectionDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New collection</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem
                     itemId="save-button"
                     requiresPermission={['UpdateCollection', 'UpdateCatalog']}
@@ -166,6 +208,7 @@ function CollectionDetailPage() {
                     <Button
                         type="submit"
                         disabled={
+                            isReadOnly ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
                             isPending ||
@@ -184,17 +227,22 @@ function CollectionDetailPage() {
                         label={<Trans>Private</Trans>}
                         description={<Trans>Private collections are not visible in the shop</Trans>}
                         render={({ field }) => (
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={isReadOnly}
+                            />
                         )}
                     />
                 </PageBlock>
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                         <TranslatableFormFieldWrapper
                             control={form.control}
@@ -207,6 +255,7 @@ function CollectionDetailPage() {
                                     entityName="Collection"
                                     entityId={entity?.id}
                                     {...field}
+                                    disabled={isReadOnly}
                                 />
                             )}
                         />
@@ -215,10 +264,22 @@ function CollectionDetailPage() {
                         control={form.control}
                         name="description"
                         label={<Trans>Description</Trans>}
-                        render={({ field }) => <RichTextInput {...field} />}
+                        render={({ field }) => <RichTextInput {...field} disabled={isReadOnly} />}
+                    />
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                        updatePermissions={!isReadOnly}
+                        className="mt-6"
                     />
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="Collection" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="Collection"
+                    control={form.control}
+                    disabled={isReadOnly}
+                />
                 <PageBlock column="main" blockId="filters" title={<Trans>Filters</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
@@ -231,44 +292,28 @@ function CollectionDetailPage() {
                             </Trans>
                         }
                         render={({ field }) => (
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={isReadOnly}
+                            />
                         )}
                     />
                     <FormFieldWrapper
                         control={form.control}
                         name="filters"
                         render={({ field }) => (
-                            <CollectionFiltersSelector
-                                value={field.value ?? []}
-                                onChange={field.onChange}
-                                onValidityChange={setFiltersArgsValid}
-                            />
+                            <fieldset disabled={isReadOnly} className="contents">
+                                <CollectionFiltersSelector
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    onValidityChange={setFiltersArgsValid}
+                                />
+                            </fieldset>
                         )}
                     />
                 </PageBlock>
-                <PageBlock column="side" blockId="assets">
-                    <Field>
-                        <FieldLabel>
-                            <Trans>Assets</Trans>
-                        </FieldLabel>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? [], {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
                 <PageBlock column="main" blockId="contents" layout="bare">
                     {shouldPreviewContents || creatingNewEntity ? (
                         <CollectionContentsPreviewTable

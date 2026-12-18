@@ -82,7 +82,8 @@ async function runDashboardTests() {
         console.log('Verifying successful login...');
 
         // Wait for dashboard elements to appear with a more robust approach
-        const dashboardSelectors = ['h1:has-text("Insights")'];
+        // The home page title. It is visually hidden and stays the page's h1 for screen readers.
+        const dashboardSelectors = ['h1:has-text("Home")'];
 
         // Try to wait for any dashboard element to appear
         let dashboardElement = null;
@@ -91,7 +92,7 @@ async function runDashboardTests() {
         for (const selector of dashboardSelectors) {
             try {
                 // Wait up to 10 seconds for each selector
-                await page.waitForSelector(selector, { timeout: 10000 });
+                await page.waitForSelector(selector, { state: 'attached', timeout: 10000 });
                 dashboardElement = await page.locator(selector).first();
                 if (dashboardElement && (await dashboardElement.count()) > 0) {
                     foundSelector = selector;
@@ -128,23 +129,11 @@ async function runDashboardTests() {
         await page.screenshot({ path: '/tmp/dashboard-test-login.png' });
         console.log('Screenshot saved to /tmp/dashboard-test-login.png');
 
-        // navigate to the product list page by first expanding the "Catalog" section
-        // and then clicking the "Products" link in the sidebar
-        console.log('Expanding Catalog section...');
-        const catalogSection = await page.locator('button:has-text("Catalog")').first();
-        if (!catalogSection) {
-            throw new Error('Catalog section not found');
-        }
-        await catalogSection.click();
-
-        // Wait for the section to expand and Products link to be visible
-        console.log('Waiting for Products link to be visible...');
-        await page.waitForSelector('a:has-text("Products")', { timeout: 5000 });
-        
-        const productsLink = await page.locator('a:has-text("Products")').first();
-        if (!productsLink) {
-            throw new Error('Products link not found after expanding Catalog section');
-        }
+        // Navigate to the product list page. The "Products" nav section title is a link
+        // to the product list.
+        console.log('Opening the Products section...');
+        const productsLink = page.locator('a:has-text("Products")').first();
+        await productsLink.waitFor({ timeout: 5000 });
         await productsLink.click();
 
         // wait for the page to load and verify we're on the Products page
@@ -153,7 +142,8 @@ async function runDashboardTests() {
         // Wait for the Products page H1 to appear
         console.log('Waiting for Products page to load...');
         try {
-            await page.waitForSelector('h1:has-text("Products")', { timeout: 10000 });
+            // The page title is visually hidden and stays the page's h1 for screen readers.
+            await page.waitForSelector('h1:has-text("Products")', { state: 'attached', timeout: 10000 });
             console.log('Products page loaded successfully');
         } catch (e) {
             throw new Error('Products page did not load - H1 with "Products" text not found');

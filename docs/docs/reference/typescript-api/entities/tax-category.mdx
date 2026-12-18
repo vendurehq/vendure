@@ -2,9 +2,12 @@
 title: "TaxCategory"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/tax-category/tax-category.entity.ts" sourceLine="16" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/tax-category/tax-category.entity.ts" sourceLine="19" packageName="@vendure/core" />
 
 A TaxCategory defines what type of taxes to apply to a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant).
+
+TaxCategories are always global: a ProductVariant has one, so a Store-owned TaxCategory could
+not be used on a global Product.
 
 ```ts title="Signature"
 class TaxCategory extends VendureEntity implements HasCustomFields {

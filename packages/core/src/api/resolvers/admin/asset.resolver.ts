@@ -1,6 +1,5 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
-    MutationAssignAssetsToChannelArgs,
     MutationCreateAssetsArgs,
     MutationDeleteAssetArgs,
     MutationDeleteAssetsArgs,
@@ -74,14 +73,9 @@ export class AssetResolver {
     @Allow(Permission.DeleteCatalog, Permission.DeleteAsset)
     async deleteAsset(
         @Ctx() ctx: RequestContext,
-        @Args() { input: { assetId, force, deleteFromAllChannels } }: MutationDeleteAssetArgs,
+        @Args() { input: { assetId, force } }: MutationDeleteAssetArgs,
     ) {
-        return this.assetService.delete(
-            ctx,
-            [assetId],
-            force || undefined,
-            deleteFromAllChannels || undefined,
-        );
+        return this.assetService.delete(ctx, [assetId], force || undefined);
     }
 
     @Transaction()
@@ -89,23 +83,8 @@ export class AssetResolver {
     @Allow(Permission.DeleteCatalog, Permission.DeleteAsset)
     async deleteAssets(
         @Ctx() ctx: RequestContext,
-        @Args() { input: { assetIds, force, deleteFromAllChannels } }: MutationDeleteAssetsArgs,
+        @Args() { input: { assetIds, force } }: MutationDeleteAssetsArgs,
     ) {
-        return this.assetService.delete(
-            ctx,
-            assetIds,
-            force || undefined,
-            deleteFromAllChannels || undefined,
-        );
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateAsset)
-    async assignAssetsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() { input }: MutationAssignAssetsToChannelArgs,
-    ) {
-        return this.assetService.assignToChannel(ctx, input);
+        return this.assetService.delete(ctx, assetIds, force || undefined);
     }
 }

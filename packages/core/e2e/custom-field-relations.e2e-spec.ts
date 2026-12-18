@@ -1,5 +1,7 @@
 // this file relies on defintions that are only available at runtime, therefore we still use gql here.
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     assertFound,
     Asset,
@@ -9,11 +11,14 @@ import {
     CustomFields,
     defaultShippingCalculator,
     defaultShippingEligibilityChecker,
+    EventBus,
     Facet,
     FacetValue,
     Logger,
     manualFulfillmentHandler,
     mergeConfig,
+    OrderService,
+    PaymentMethodEvent,
     Product,
     productIdCollectionFilter,
     ProductOption,
@@ -27,11 +32,9 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { firstValueFrom } from 'rxjs';
 import { Repository } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { TestPlugin1636_1664 } from './fixtures/test-plugins/issue-1636-1664/issue-1636-1664-plugin';
@@ -45,7 +48,6 @@ const entitiesWithCustomFields: Array<keyof CustomFields> = [
     'Address',
     'Administrator',
     'Asset',
-    'Channel',
     'Collection',
     'Customer',
     'CustomerGroup',
@@ -65,6 +67,7 @@ const entitiesWithCustomFields: Array<keyof CustomFields> = [
     'Role',
     'Seller',
     'ShippingMethod',
+    'Store',
     'TaxCategory',
     'TaxRate',
     'User',
@@ -92,14 +95,17 @@ customFieldConfig.Product?.push(
     { name: 'cfShippingMethod', type: 'relation', entity: ShippingMethod, list: false },
     { name: 'cfInternalAsset', type: 'relation', entity: Asset, list: false, internal: true },
 );
-customFieldConfig.ProductVariant?.push({
-    name: 'cfRelatedProducts',
-    type: 'relation',
-    entity: Product,
-    list: true,
-    internal: false,
-    public: true,
-});
+customFieldConfig.ProductVariant?.push(
+    {
+        name: 'cfRelatedProducts',
+        type: 'relation',
+        entity: Product,
+        list: true,
+        internal: false,
+        public: true,
+    },
+    { name: 'cfEagerProduct', type: 'relation', entity: Product, list: false, eager: true },
+);
 
 const customConfig = mergeConfig(testConfig(), {
     paymentOptions: {
@@ -284,7 +290,7 @@ describe('Custom field relations', () => {
             assertTranslatableCustomFieldValues(createProduct);
         });
 
-        it('translatable entities get translated on findOneInChannel', async () => {
+        it('translatable entities get translated when found by id', async () => {
             const { product } = await adminClient.query(gql`
                 query {
                     product(id: "${productId}") { ${productCustomFieldRelationsSelection} }
@@ -348,6 +354,79 @@ describe('Custom field relations', () => {
                 priceWithTax: 155880,
             });
         });
+    });
+
+    it('loads the TaxCategory of ProductVariant targets in one query for a list', async () => {
+        const productIds: string[] = [];
+        for (const [i, variantId] of ['T_5', 'T_6', 'T_7'].entries()) {
+            const { createProduct } = await adminClient.query(gql`
+                mutation {
+                    createProduct(
+                        input: {
+                            translations: [
+                                { languageCode: en, name: "tax batch ${i}", slug: "tax-batch-${i}", description: "" }
+                            ]
+                            customFields: { cfProductVariantId: "${variantId}" }
+                        }
+                    ) {
+                        id
+                    }
+                }
+            `);
+            productIds.push(createProduct.id);
+        }
+
+        // Count the queries which read the TaxCategory table while the list resolves.
+        const dataSource = server.app.get(TransactionalConnection).rawConnection as any;
+        const originalLogger = dataSource.logger;
+        const taxCategoryQueries: string[] = [];
+        dataSource.logger = {
+            logQuery: (query: string) => {
+                if (/FROM "?`?tax_category"?`?/i.test(query)) {
+                    taxCategoryQueries.push(query);
+                }
+            },
+            logQueryError: () => undefined,
+            logQuerySlow: () => undefined,
+            logSchemaBuild: () => undefined,
+            logMigration: () => undefined,
+            log: () => undefined,
+        };
+        let products: any;
+        try {
+            ({ products } = await adminClient.query(
+                gql`
+                    query ($ids: [String!]!) {
+                        products(options: { filter: { id: { in: $ids } } }) {
+                            items {
+                                customFields {
+                                    cfProductVariant {
+                                        id
+                                        priceWithTax
+                                    }
+                                }
+                            }
+                        }
+                    }
+                `,
+                { ids: productIds },
+            ));
+        } finally {
+            dataSource.logger = originalLogger;
+        }
+
+        expect(products.items.map((p: any) => p.customFields.cfProductVariant.id).sort()).toEqual([
+            'T_5',
+            'T_6',
+            'T_7',
+        ]);
+        expect(
+            products.items.every(
+                (p: any) => typeof p.customFields.cfProductVariant.priceWithTax === 'number',
+            ),
+        ).toBe(true);
+        // One batched query for all three variants, rather than one per variant.
+        expect(taxCategoryQueries).toHaveLength(1);
     });
 
     it('ProductVariant without a specified property value returns null', async () => {
@@ -967,20 +1046,41 @@ describe('Custom field relations', () => {
                     id: 'T_1',
                 });
             });
+
+            it('loads an eager relation custom field of the order line variants', async () => {
+                await adminClient.query(gql`
+                    mutation {
+                        updateProductVariants(
+                            input: [{ id: "T_1", customFields: { cfEagerProductId: "T_2" } }]
+                        ) {
+                            id
+                        }
+                    }
+                `);
+                const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+                const order = await server.app
+                    .get(OrderService)
+                    .findOne(ctx, orderId.replace('T_', ''), ['lines', 'lines.productVariant']);
+
+                expect(order?.lines[0].productVariant.customFields).toMatchObject({
+                    cfEagerProduct: {
+                        id: 2,
+                        translations: [expect.objectContaining({ languageCode: 'en' })],
+                    },
+                });
+            });
         });
 
         describe('OrderLine entity', () => {
             it('shop addItemToOrder', async () => {
-                const { addItemToOrder } = await shopClient.query(
-                    gql`mutation {
+                const { addItemToOrder } = await shopClient.query(gql`mutation {
                         addItemToOrder(productVariantId: "T_1", quantity: 1, customFields: { singleId: "T_1", multiIds: ["T_1", "T_2"] }) {
                             ... on Order {
                                 id
                                 ${customFieldsSelection}
                             }
                         }
-                    }`,
-                );
+                    }`);
 
                 assertCustomFieldIds(addItemToOrder.customFields, 'T_1', ['T_1', 'T_2']);
             });
@@ -1556,6 +1656,20 @@ describe('Custom field relations', () => {
                 expect(updateShippingMethod.customFields.primitive).toBe('test');
             });
 
+            // https://github.com/vendurehq/vendure/issues/5763
+            it('a partial updateShippingMethod keeps the custom fields it does not name', async () => {
+                const { updateShippingMethod } = await adminClient.query(gql`
+                    mutation {
+                        updateShippingMethod(input: { id: "${shippingMethodId}", translations: [] }) {
+                            id
+                            ${customFieldsSelection}
+                        }
+                    }
+                `);
+                assertCustomFieldIds(updateShippingMethod.customFields, 'T_3', ['T_3', 'T_4']);
+                expect(updateShippingMethod.customFields.primitive).toBe('test');
+            });
+
             it('shop eligibleShippingMethods (ShippingMethodQuote)', async () => {
                 const { eligibleShippingMethods } = await shopClient.query(gql`
                     query {
@@ -1638,6 +1752,34 @@ describe('Custom field relations', () => {
                 expect(updatePaymentMethod.customFields.primitive).toBe('test');
             });
 
+            // https://github.com/vendurehq/vendure/issues/5763
+            it('the PaymentMethodEvent of an update holds the relations the input sets', async () => {
+                const eventPromise = firstValueFrom(server.app.get(EventBus).ofType(PaymentMethodEvent));
+                await adminClient.query(gql`
+                    mutation {
+                        updatePaymentMethod(input: { id: "${paymentMethodId}", customFields: { singleId: "T_3" } }) {
+                            id
+                        }
+                    }
+                `);
+                const event = await eventPromise;
+                expect(String((event.entity.customFields as any).single?.id)).toBe('3');
+            });
+
+            // https://github.com/vendurehq/vendure/issues/5763
+            it('a partial updatePaymentMethod keeps the custom fields it does not name', async () => {
+                const { updatePaymentMethod } = await adminClient.query(gql`
+                    mutation {
+                        updatePaymentMethod(input: { id: "${paymentMethodId}", enabled: true }) {
+                            id
+                            ${customFieldsSelection}
+                        }
+                    }
+                `);
+                assertCustomFieldIds(updatePaymentMethod.customFields, 'T_3', ['T_3', 'T_4']);
+                expect(updatePaymentMethod.customFields.primitive).toBe('test');
+            });
+
             it('shop eligiblePaymentMethods (PaymentMethodQuote)', async () => {
                 const { eligiblePaymentMethods } = await shopClient.query(gql`
                     query {
@@ -1704,7 +1846,7 @@ describe('Custom field relations', () => {
             });
 
             // https://github.com/vendurehq/vendure/issues/1636
-            it('calling TransactionalConnection.findOneInChannel() returns custom field relations', async () => {
+            it('loading an entity by id with the TransactionalConnection returns custom field relations', async () => {
                 TestPlugin1636_1664.testResolverSpy.mockReset();
                 await shopClient.query(gql`
                     query {
@@ -1844,7 +1986,7 @@ describe('Custom field relations', () => {
             const result = await repository.findOne({
                 where: { id: 1 },
                 loadEagerRelations: false,
-                relations: { customFields: { single: true } } as any,
+                relations: { customFields: { single: true } },
             });
             expect((result?.customFields as any).singleId).toBe(3);
             expect((result?.customFields as any).single?.id).toBe(3);
@@ -2002,7 +2144,7 @@ describe('Custom field relations', () => {
         const { updateCustomerAddress } = await adminClient.query(gql`
             mutation {
                 updateCustomerAddress(
-                    input: { id: "T_1", customFields: { singleId: null, multiIds: ["T_1", "null"] } }
+                    input: { id: "T_1", customFields: { singleId: null, multiIds: ["T_1"] } }
                 ) {
                     id
                     customFields {
@@ -2019,6 +2161,19 @@ describe('Custom field relations', () => {
 
         expect(updateCustomerAddress.customFields.single).toEqual(null);
         expect(updateCustomerAddress.customFields.multi).toEqual([{ id: 'T_1' }]);
+    });
+
+    // Before v4 an id which matched no entity, such as "null", was silently dropped from a list.
+    it('rejects an id in a list which matches no entity', async () => {
+        await expect(
+            adminClient.query(gql`
+                mutation {
+                    updateCustomerAddress(input: { id: "T_1", customFields: { multiIds: ["T_1", "null"] } }) {
+                        id
+                    }
+                }
+            `),
+        ).rejects.toThrow(/No Asset with the id/);
     });
 
     describe('bi-direction relations', () => {
@@ -2166,6 +2321,50 @@ describe('Custom field relations', () => {
             await expect(deleteCollection(parentId)).rejects.toThrow(/foreign key/i);
 
             expect(await getVariantCount(parentId)).toBe(variantCount);
+        });
+    });
+
+    describe('unknown relation ids', () => {
+        const updateProductCustomFields = (customFields: Record<string, any>) =>
+            adminClient.query(
+                gql`
+                    mutation ($input: UpdateProductInput!) {
+                        updateProduct(input: $input) {
+                            id
+                            customFields {
+                                single {
+                                    id
+                                }
+                                multi {
+                                    id
+                                }
+                            }
+                        }
+                    }
+                `,
+                { input: { id: 'T_1', customFields } },
+            );
+
+        it('rejects an unknown id on a single relation with ENTITY_NOT_FOUND', async () => {
+            await updateProductCustomFields({ singleId: 'T_1' });
+
+            await expect(updateProductCustomFields({ singleId: 'T_9999' })).rejects.toThrow(
+                /No Asset with the id "(T_)?9999" could be found/,
+            );
+
+            const { updateProduct } = await updateProductCustomFields({});
+            expect(updateProduct.customFields.single).toEqual({ id: 'T_1' });
+        });
+
+        it('rejects an unknown id in a list relation instead of dropping it', async () => {
+            await updateProductCustomFields({ multiIds: ['T_1'] });
+
+            await expect(updateProductCustomFields({ multiIds: ['T_2', 'T_9999'] })).rejects.toThrow(
+                /No Asset with the id "(T_)?9999" could be found/,
+            );
+
+            const { updateProduct } = await updateProductCustomFields({});
+            expect(updateProduct.customFields.multi).toEqual([{ id: 'T_1' }]);
         });
     });
 });

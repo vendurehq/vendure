@@ -1,0 +1,42 @@
+---
+title: "SearchItemCollection"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/entities/search-item-collection.entity.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+A Collection which contains an indexed ProductVariant, one row per (variant, Collection). The
+membership is global, so a Store's search reads the Collections the Store lists from it. A
+Collection slug is unique per Store, so the search resolves a slug to an id before the query.
+
+```ts title="Signature"
+class SearchItemCollection {
+    constructor(input?: Partial<SearchItemCollection>)
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productId: ID;
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productVariantId: ID;
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    collectionId: ID;
+}
+```
+
+<div className="members-wrapper">
+
+### productId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### collectionId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+
+
+</div>

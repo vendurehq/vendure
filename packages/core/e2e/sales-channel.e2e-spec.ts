@@ -1,0 +1,857 @@
+import { Query, Resolver } from '@nestjs/graphql';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import {
+    DEFAULT_CHANNEL_TOKEN_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+} from '@vendure/common/lib/shared-constants';
+import {
+    Ctx,
+    mergeConfig,
+    OrderService,
+    PluginCommonModule,
+    RequestContext,
+    RequestContextService,
+    Store,
+    StoreService,
+    VendurePlugin,
+} from '@vendure/core';
+import {
+    createSalesChannel as addSalesChannel,
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+} from '@vendure/testing';
+import gql from 'graphql-tag';
+import path from 'path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { graphql } from './graphql/graphql-admin';
+import {
+    createAdministratorDocument,
+    createPromotionDocument,
+    createRoleDocument,
+    deletePromotionDocument,
+} from './graphql/shared-definitions';
+import {
+    addItemToOrderDocument,
+    getActiveOrderDocument,
+    setOrderMarketDocument,
+} from './graphql/shop-definitions';
+import { storeScope } from './utils/role-scope';
+import { updateStoreDocument } from './utils/store-catalog-listing';
+
+/** The code of the Store, Market and SalesChannel which Vendure creates on a new install. */
+const DEFAULT_STORE_CODE = 'default-store';
+
+const deleteStoreDocument = graphql(`
+    mutation SalesChannelDeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            result
+        }
+    }
+`);
+
+async function expectRejects(operation: () => Promise<unknown>, message: string) {
+    await expect(operation()).rejects.toThrow(message);
+}
+
+/** Reports the Store, Market and SalesChannel of the request's context. */
+@Resolver()
+class ActiveSalesChannelResolver {
+    @Query()
+    activeSalesChannelProbe(@Ctx() ctx: RequestContext) {
+        return {
+            storeId: ctx.store?.id,
+            marketCode: ctx.market?.code,
+            salesChannelId: ctx.salesChannel?.id,
+            salesChannelCode: ctx.salesChannel?.code,
+        };
+    }
+}
+
+const probeSchema = gql`
+    type ActiveSalesChannelProbe {
+        storeId: ID
+        marketCode: String
+        salesChannelId: ID
+        salesChannelCode: String
+    }
+    extend type Query {
+        activeSalesChannelProbe: ActiveSalesChannelProbe!
+    }
+`;
+
+@VendurePlugin({
+    imports: [PluginCommonModule],
+    shopApiExtensions: { schema: probeSchema, resolvers: [ActiveSalesChannelResolver] },
+    adminApiExtensions: { schema: probeSchema, resolvers: [ActiveSalesChannelResolver] },
+})
+class ActiveSalesChannelProbePlugin {}
+
+const probeDocument = gql`
+    query ActiveSalesChannelProbe {
+        activeSalesChannelProbe {
+            storeId
+            marketCode
+            salesChannelId
+            salesChannelCode
+        }
+    }
+`;
+
+type Probe = {
+    activeSalesChannelProbe: {
+        storeId: string;
+        marketCode: string | null;
+        salesChannelId: string;
+        salesChannelCode: string;
+    };
+};
+
+const salesChannelFragment = graphql(`
+    fragment SalesChannelFields on SalesChannel {
+        id
+        storeId
+        code
+        token
+        isDefault
+        defaultMarket {
+            id
+            code
+        }
+        allowedMarkets {
+            id
+            code
+        }
+    }
+`);
+
+const salesChannelsDocument = graphql(
+    `
+        query SalesChannels($storeId: ID) {
+            salesChannels(storeId: $storeId) {
+                items {
+                    ...SalesChannelFields
+                }
+                totalItems
+            }
+        }
+    `,
+    [salesChannelFragment],
+);
+
+const salesChannelDocument = graphql(
+    `
+        query SalesChannel($id: ID!) {
+            salesChannel(id: $id) {
+                ...SalesChannelFields
+            }
+        }
+    `,
+    [salesChannelFragment],
+);
+
+const createSalesChannelDocument = graphql(
+    `
+        mutation CreateSalesChannel($input: CreateSalesChannelInput!) {
+            createSalesChannel(input: $input) {
+                ...SalesChannelFields
+            }
+        }
+    `,
+    [salesChannelFragment],
+);
+
+const updateSalesChannelDocument = graphql(
+    `
+        mutation UpdateSalesChannel($input: UpdateSalesChannelInput!) {
+            updateSalesChannel(input: $input) {
+                ...SalesChannelFields
+            }
+        }
+    `,
+    [salesChannelFragment],
+);
+
+const deleteSalesChannelDocument = graphql(`
+    mutation DeleteSalesChannel($id: ID!) {
+        deleteSalesChannel(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+const deleteMarketDocument = graphql(`
+    mutation DeleteMarketOfSalesChannel($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+/**
+ * A SalesChannel is where a sale happens. A Store can have several, each with its own token,
+ * which Shop API requests send in the SalesChannel token header (`vendure-token` stays as an
+ * alias). Each Store has a default SalesChannel.
+ */
+describe('SalesChannels', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), { plugins: [ActiveSalesChannelProbePlugin] }),
+    );
+
+    let defaultStoreId: string;
+    let defaultSalesChannelId: string;
+    let app: { id: string; token: string };
+
+    function probe() {
+        return shopClient.query<Probe>(probeDocument).then(result => result.activeSalesChannelProbe);
+    }
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    // A failed test must not leave its headers to the next one
+    afterEach(() => {
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+        shopClient.setMarketCode(null);
+    });
+
+    describe("a Store's default SalesChannel", () => {
+        it("is the Store's own SalesChannel, with the default token", async () => {
+            const { salesChannels } = await adminClient.query(salesChannelsDocument, {});
+            expect(salesChannels.totalItems).toBe(1);
+            const [salesChannel] = salesChannels.items;
+            defaultStoreId = salesChannel.storeId;
+            defaultSalesChannelId = salesChannel.id;
+            expect(salesChannel).toMatchObject({
+                code: DEFAULT_STORE_CODE,
+                token: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+                isDefault: true,
+                allowedMarkets: [],
+            });
+            // The default SalesChannel names no Market of its own: it takes the Store's default Market
+            expect(salesChannel.defaultMarket).toBeNull();
+        });
+
+        it('serves a Shop API request without a token while it is the only one', async () => {
+            shopClient.setSalesChannelToken(null);
+            expect(await probe()).toEqual({
+                storeId: defaultStoreId,
+                marketCode: DEFAULT_STORE_CODE,
+                salesChannelId: defaultSalesChannelId,
+                salesChannelCode: DEFAULT_STORE_CODE,
+            });
+        });
+
+        it("can't be deleted", async () => {
+            const { deleteSalesChannel } = await adminClient.query(deleteSalesChannelDocument, {
+                id: defaultSalesChannelId,
+            });
+            expect(deleteSalesChannel.result).toBe(DeletionResult.NOT_DELETED);
+            expect(deleteSalesChannel.message).toContain('default SalesChannel of its Store');
+        });
+    });
+
+    describe('a further SalesChannel', () => {
+        it("is created in the context's Store with the Store's default Market", async () => {
+            const { createSalesChannel } = await adminClient.query(createSalesChannelDocument, {
+                input: { code: 'app', token: 'app-token' },
+            });
+            app = createSalesChannel;
+            expect(createSalesChannel).toMatchObject({
+                storeId: defaultStoreId,
+                code: 'app',
+                token: 'app-token',
+                isDefault: false,
+                allowedMarkets: [],
+                defaultMarket: { code: DEFAULT_STORE_CODE },
+            });
+            const { salesChannels } = await adminClient.query(salesChannelsDocument, {});
+            // The list has no order of its own
+            expect(
+                salesChannels.items
+                    .map(s => [s.code, s.isDefault] as const)
+                    .sort((a, b) => a[0].localeCompare(b[0])),
+            ).toEqual([
+                ['app', false],
+                [DEFAULT_STORE_CODE, true],
+            ]);
+        });
+
+        it('gets a generated token when none is given', async () => {
+            const { createSalesChannel } = await adminClient.query(createSalesChannelDocument, {
+                input: { code: 'kiosk' },
+            });
+            expect(createSalesChannel.token).toMatch(/^[A-Za-z0-9]{16,}$/);
+            const { deleteSalesChannel } = await adminClient.query(deleteSalesChannelDocument, {
+                id: createSalesChannel.id,
+            });
+            expect(deleteSalesChannel.result).toBe(DeletionResult.DELETED);
+        });
+
+        it('rejects a code which the Store has, and a token which another SalesChannel has', async () => {
+            await expectRejects(
+                () => adminClient.query(createSalesChannelDocument, { input: { code: 'app' } }),
+                'already has a SalesChannel with the code "app"',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(createSalesChannelDocument, {
+                        input: { code: 'web', token: E2E_DEFAULT_SALES_CHANNEL_TOKEN },
+                    }),
+                'already has the token',
+            );
+        });
+
+        it('keeps a Store from taking a token which a SalesChannel has', async () => {
+            await expectRejects(
+                () =>
+                    createStore(adminClient, {
+                        code: 'clash',
+                        token: 'app-token',
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: false,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
+                    }),
+                'already has the token',
+            );
+        });
+
+    });
+
+    describe('Shop API requests', () => {
+        it('are in the SalesChannel whose token they send in the SalesChannel header', async () => {
+            shopClient.setSalesChannelToken(app.token);
+            expect(await probe()).toMatchObject({ storeId: defaultStoreId, salesChannelCode: 'app' });
+        });
+
+        it('accept the token in the deprecated vendure-token header', async () => {
+            shopClient.setSalesChannelToken(null);
+            shopClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, app.token);
+            expect(await probe()).toMatchObject({ salesChannelCode: 'app' });
+            // The SalesChannel header wins
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            expect(await probe()).toMatchObject({ salesChannelCode: DEFAULT_STORE_CODE });
+        });
+
+        it('fail without a token once the Store has several SalesChannels', async () => {
+            shopClient.setSalesChannelToken(null);
+            await expectRejects(
+                () => probe(),
+                `several SalesChannels, so a Shop API request must name one by its token in the "${DEFAULT_SALES_CHANNEL_TOKEN_KEY}" header`,
+            );
+        });
+
+        it('fail with a token which names no SalesChannel', async () => {
+            shopClient.setSalesChannelToken('no-such-token');
+            await expectRejects(
+                () => probe(),
+                'No SalesChannel with the token "no-such-token" could be found',
+            );
+        });
+
+        it('share the active order of the Store between its SalesChannels', async () => {
+            shopClient.setSalesChannelToken(app.token);
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            const order = addItemToOrder as { code?: string; message?: string };
+            expect(order.message).toBeUndefined();
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            expect(activeOrder?.code).toBe(order.code);
+        });
+    });
+
+    describe('allowed Markets', () => {
+        let atMarketId: string;
+        let pos: { id: string; token: string };
+
+        beforeAll(async () => {
+            ({ id: atMarketId } = await createMarket(adminClient, {
+                code: 'at',
+                currencyCode: CurrencyCode.USD,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
+            }));
+        });
+
+        it('default to the first allowed Market when the Store default is not allowed', async () => {
+            const { createSalesChannel } = await adminClient.query(createSalesChannelDocument, {
+                input: { code: 'pos', token: 'pos-token', allowedMarketIds: [atMarketId] },
+            });
+            pos = createSalesChannel;
+            expect(createSalesChannel.allowedMarkets.map(m => m.code)).toEqual(['at']);
+            expect(createSalesChannel.defaultMarket?.code).toBe('at');
+        });
+
+        it("limit the Market of a request to the SalesChannel's", async () => {
+            shopClient.setSalesChannelToken(pos.token);
+            expect(await probe()).toMatchObject({ salesChannelCode: 'pos', marketCode: 'at' });
+            shopClient.setMarketCode(DEFAULT_STORE_CODE);
+            await expectRejects(() => probe(), 'has no Market with the code "default-store"');
+        });
+
+        it("forbid setOrderMarket to a Market outside the SalesChannel's allowedMarkets, allow allowed Markets, and leave Admin unrestricted", async () => {
+            const { id: chMarketId } = await createMarket(adminClient, {
+                code: 'ch',
+                currencyCode: CurrencyCode.USD,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
+            });
+            const { createSalesChannel: multiPos } = await adminClient.query(createSalesChannelDocument, {
+                input: {
+                    code: 'multi-pos',
+                    token: 'multi-pos-token',
+                    allowedMarketIds: [atMarketId, chMarketId],
+                },
+            });
+
+            try {
+                shopClient.setSalesChannelToken(multiPos.token);
+                shopClient.setMarketCode(null);
+                await shopClient.asAnonymousUser();
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: 'T_1',
+                    quantity: 1,
+                });
+                const order = addItemToOrder as { id: string; code?: string };
+                expect(order.id).toBeDefined();
+
+                // Switching to another Market inside allowedMarkets succeeds
+                const { setOrderMarket: moved } = await shopClient.query(setOrderMarketDocument, {
+                    marketCode: 'ch',
+                });
+                expect(moved).toMatchObject({ id: order.id, currencyCode: CurrencyCode.USD });
+
+                // Switching to a Market outside allowedMarkets is rejected with the single service error
+                await expectRejects(
+                    () =>
+                        shopClient.query(setOrderMarketDocument, {
+                            marketCode: DEFAULT_STORE_CODE,
+                        }),
+                    'is not one of the allowed Markets of the SalesChannel "multi-pos"',
+                );
+
+                // Direct OrderService.setOrderMarket() call in a Shop context also enforces allowedMarkets
+                const shopCtx = await server.app.get(RequestContextService).create({
+                    apiType: 'shop',
+                    salesChannelToken: multiPos.token,
+                });
+                const defaultMarket = await server.app
+                    .get(StoreService)
+                    .getDefaultMarket(shopCtx, shopCtx.store as Store);
+                const numericOrderId = Number(order.id.replace('T_', ''));
+                await expectRejects(
+                    () =>
+                        server.app
+                            .get(OrderService)
+                            .setOrderMarket(shopCtx, numericOrderId, defaultMarket.id),
+                    'error.market-not-allowed-in-sales-channel',
+                );
+
+                // Admin context is unrestricted by SalesChannel.allowedMarkets
+                const adminCtx = await server.app.get(RequestContextService).create({
+                    apiType: 'admin',
+                    salesChannelToken: multiPos.token,
+                });
+                const adminMoved = await server.app
+                    .get(OrderService)
+                    .setOrderMarket(adminCtx, numericOrderId, defaultMarket.id);
+                expect('id' in adminMoved && String(adminMoved.marketId)).toBe(String(defaultMarket.id));
+            } finally {
+                await adminClient.query(deleteSalesChannelDocument, { id: multiPos.id });
+            }
+        });
+
+        it('leave Admin API requests in any Market of the Store', async () => {
+            adminClient.setSalesChannelToken(pos.token);
+            adminClient.setMarketCode(DEFAULT_STORE_CODE);
+            try {
+                const { activeSalesChannelProbe } = await adminClient.query<Probe>(probeDocument);
+                expect(activeSalesChannelProbe).toMatchObject({
+                    salesChannelCode: 'pos',
+                    marketCode: DEFAULT_STORE_CODE,
+                });
+            } finally {
+                adminClient.setMarketCode(null);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            }
+        });
+
+        it('keep the default Market among them', async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(updateSalesChannelDocument, {
+                        input: { id: pos.id, defaultMarketId: defaultStoreId },
+                    }),
+                'must be one of its allowed Markets',
+            );
+            const { updateSalesChannel } = await adminClient.query(updateSalesChannelDocument, {
+                input: { id: pos.id, allowedMarketIds: [], defaultMarketId: defaultStoreId },
+            });
+            expect(updateSalesChannel.allowedMarkets).toEqual([]);
+            expect(updateSalesChannel.defaultMarket?.code).toBe(DEFAULT_STORE_CODE);
+            await adminClient.query(updateSalesChannelDocument, {
+                input: { id: pos.id, allowedMarketIds: [atMarketId], defaultMarketId: atMarketId },
+            });
+        });
+
+        it("keep a Market of the SalesChannel's from being deleted", async () => {
+            const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: atMarketId });
+            expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
+            expect(deleteMarket.message).toContain('following SalesChannels: pos');
+        });
+
+        it('are Markets of its own Store', async () => {
+            const other = await createStore(adminClient, { code: 'other-store' });
+            await expectRejects(
+                () =>
+                    adminClient.query(updateSalesChannelDocument, {
+                        input: { id: pos.id, allowedMarketIds: [other.defaultMarketId] },
+                    }),
+                "is not a Market of the SalesChannel's Store",
+            );
+        });
+    });
+
+    describe('assortment', () => {
+        const assortmentDocument = graphql(`
+            mutation AddToSalesChannelAssortment($input: SalesChannelAssortmentInput!) {
+                addToSalesChannelAssortment(input: $input) {
+                    id
+                    assortment
+                    assortmentProductIds
+                    assortmentVariantIds
+                }
+            }
+        `);
+        const removeFromAssortmentDocument = graphql(`
+            mutation RemoveFromSalesChannelAssortment($input: SalesChannelAssortmentInput!) {
+                removeFromSalesChannelAssortment(input: $input) {
+                    id
+                    assortmentProductIds
+                    assortmentVariantIds
+                }
+            }
+        `);
+        const updateAssortmentDocument = graphql(`
+            mutation UpdateSalesChannelAssortment($input: UpdateSalesChannelInput!) {
+                updateSalesChannel(input: $input) {
+                    id
+                    assortment
+                    assortmentProductIds
+                    assortmentVariantIds
+                }
+            }
+        `);
+        const adminPurchasableDocument = graphql(`
+            query VariantPurchasableInSalesChannel($id: ID!) {
+                productVariant(id: $id) {
+                    purchasable {
+                        isPurchasable
+                        reason
+                    }
+                }
+            }
+        `);
+        const shopCatalogDocument = gql`
+            query ShopCatalogOfSalesChannel {
+                product(id: "T_1") {
+                    variants {
+                        id
+                    }
+                }
+                products {
+                    totalItems
+                }
+            }
+        `;
+        const activeOrderDiscountsDocument = gql`
+            query ActiveOrderDiscounts {
+                activeOrder {
+                    discounts {
+                        description
+                    }
+                }
+            }
+        `;
+        let kiosk: { id: string; token: string };
+        let outlet: { id: string; token: string };
+
+        async function shopCatalog(token: string) {
+            shopClient.setSalesChannelToken(token);
+            const result = await shopClient.query(shopCatalogDocument);
+            return {
+                variantIds: result.product?.variants.map((v: { id: string }) => v.id) ?? null,
+                totalItems: result.products.totalItems,
+            };
+        }
+
+        beforeAll(async () => {
+            kiosk = await addSalesChannel(adminClient, { code: 'kiosk', assortment: 'ONLY' });
+            outlet = await addSalesChannel(adminClient, { code: 'outlet' });
+        });
+
+        it('offers nothing through an ONLY SalesChannel with an empty list', async () => {
+            expect(await shopCatalog(kiosk.token)).toEqual({ variantIds: null, totalItems: 0 });
+        });
+
+        it('offers only the Products and variants of the list of an ONLY SalesChannel', async () => {
+            const { addToSalesChannelAssortment } = await adminClient.query(assortmentDocument, {
+                input: { salesChannelId: kiosk.id, productVariantIds: ['T_1', 'T_3'] },
+            });
+            expect(addToSalesChannelAssortment).toMatchObject({
+                assortment: 'ONLY',
+                assortmentVariantIds: ['T_1', 'T_3'],
+            });
+            expect(await shopCatalog(kiosk.token)).toEqual({ variantIds: ['T_1', 'T_3'], totalItems: 1 });
+
+            // A Product stands for all its variants
+            await adminClient.query(assortmentDocument, {
+                input: { salesChannelId: kiosk.id, productIds: ['T_1'] },
+            });
+            expect((await shopCatalog(kiosk.token)).variantIds).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
+            const { removeFromSalesChannelAssortment } = await adminClient.query(
+                removeFromAssortmentDocument,
+                { input: { salesChannelId: kiosk.id, productIds: ['T_1'] } },
+            );
+            expect(removeFromSalesChannelAssortment).toMatchObject({
+                assortmentProductIds: [],
+                assortmentVariantIds: ['T_1', 'T_3'],
+            });
+        });
+
+        it('hides the Products and variants of the list of an ALL_EXCEPT SalesChannel', async () => {
+            await adminClient.query(assortmentDocument, {
+                input: { salesChannelId: outlet.id, productVariantIds: ['T_4'] },
+            });
+            expect(await shopCatalog(outlet.token)).toEqual({
+                variantIds: ['T_1', 'T_2', 'T_3'],
+                totalItems: 1,
+            });
+            // Another SalesChannel of the Store is not affected
+            expect((await shopCatalog(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).variantIds).toHaveLength(4);
+        });
+
+        it('gives the Admin reason NOT_IN_SALES_CHANNEL, and UNAVAILABLE to a shopper', async () => {
+            adminClient.setSalesChannelToken(outlet.token);
+            try {
+                const { productVariant } = await adminClient.query(adminPurchasableDocument, { id: 'T_4' });
+                expect(productVariant?.purchasable).toEqual({
+                    isPurchasable: false,
+                    reason: 'NOT_IN_SALES_CHANNEL',
+                });
+            } finally {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            }
+            shopClient.setSalesChannelToken(outlet.token);
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_4',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toMatchObject({
+                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                reason: 'UNAVAILABLE',
+            });
+        });
+
+        it('empties the list when the assortment changes, as its meaning is reversed', async () => {
+            const { updateSalesChannel } = await adminClient.query(updateAssortmentDocument, {
+                input: { id: outlet.id, assortment: 'ONLY' },
+            });
+            expect(updateSalesChannel).toMatchObject({ assortment: 'ONLY', assortmentVariantIds: [] });
+            expect(await shopCatalog(outlet.token)).toEqual({ variantIds: null, totalItems: 0 });
+            await adminClient.query(updateAssortmentDocument, {
+                input: { id: outlet.id, assortment: 'ALL_EXCEPT' },
+            });
+            expect((await shopCatalog(outlet.token)).variantIds).toHaveLength(4);
+        });
+
+        it("refuses a ProductVariant which is not in the Store's catalog", async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(assortmentDocument, {
+                        input: { salesChannelId: kiosk.id, productVariantIds: ['T_999'] },
+                    }),
+                'No ProductVariant with the id',
+            );
+        });
+
+        it('lets a promotion apply through some SalesChannels only', async () => {
+            const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                input: {
+                    enabled: true,
+                    conditions: [
+                        {
+                            code: 'sales_channel',
+                            arguments: [{ name: 'salesChannelIds', value: JSON.stringify([kiosk.id]) }],
+                        },
+                    ],
+                    actions: [
+                        {
+                            code: 'order_percentage_discount',
+                            arguments: [{ name: 'discount', value: '10' }],
+                        },
+                    ],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Kiosk deal' }],
+                },
+            });
+            const discountsThrough = async (token: string) => {
+                shopClient.setSalesChannelToken(token);
+                await shopClient.asAnonymousUser();
+                await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+                const { activeOrder } = await shopClient.query(activeOrderDiscountsDocument);
+                return activeOrder.discounts.map((d: { description: string }) => d.description);
+            };
+            // A draft Order made through the kiosk keeps its SalesChannel, so the discount stays
+            // when an Admin request in another SalesChannel prices it again
+            const addToDraft = async (orderId: string, productVariantId: string) => {
+                const { addItemToDraftOrder } = await adminClient.query(
+                    gql`
+                        mutation AddToDraftInSalesChannel($orderId: ID!, $input: AddItemToDraftOrderInput!) {
+                            addItemToDraftOrder(orderId: $orderId, input: $input) {
+                                ... on Order {
+                                    discounts {
+                                        description
+                                    }
+                                }
+                                ... on ErrorResult {
+                                    message
+                                }
+                            }
+                        }
+                    `,
+                    { orderId, input: { productVariantId, quantity: 1 } },
+                );
+                return addItemToDraftOrder.discounts.map((d: { description: string }) => d.description);
+            };
+            try {
+                expect(await discountsThrough(kiosk.token)).toEqual(['Kiosk deal']);
+                expect(await discountsThrough(outlet.token)).toEqual([]);
+
+                adminClient.setSalesChannelToken(kiosk.token);
+                const { createDraftOrder } = await adminClient.query(gql`
+                    mutation {
+                        createDraftOrder {
+                            id
+                        }
+                    }
+                `);
+                expect(await addToDraft(createDraftOrder.id, 'T_1')).toEqual(['Kiosk deal']);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                expect(await addToDraft(createDraftOrder.id, 'T_3')).toEqual(['Kiosk deal']);
+            } finally {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                await adminClient.query(deletePromotionDocument, {
+                    id: (createPromotion as { id: string }).id,
+                });
+            }
+        });
+    });
+
+    describe('in other Stores', () => {
+        let euStore: { storeId: string; token: string; defaultMarketId: string };
+
+        // A request in a global context can work in every Store
+        beforeAll(async () => {
+            adminClient.setSalesChannelToken(null);
+            euStore = await createStore(adminClient, { code: 'eu-store', currencyCode: CurrencyCode.EUR });
+        });
+
+        afterAll(() => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        });
+
+        it("names the Store of a request by the SalesChannel's", async () => {
+            const { id, token } = await addSalesChannel(adminClient, {
+                storeId: euStore.storeId,
+                code: 'eu-app',
+            });
+            const { salesChannel } = await adminClient.query(salesChannelDocument, { id });
+            expect(salesChannel?.storeId).toBe(euStore.storeId);
+            shopClient.setSalesChannelToken(token);
+            expect(await probe()).toEqual({
+                storeId: euStore.storeId,
+                marketCode: 'eu-store',
+                salesChannelId: id,
+                salesChannelCode: 'eu-app',
+            });
+        });
+
+        it('gives a Store created after a further SalesChannel a SalesChannel of its own', async () => {
+            const later = await createStore(adminClient, { code: 'later-store' });
+            const { salesChannels } = await adminClient.query(salesChannelsDocument, {
+                storeId: later.storeId,
+            });
+            expect(salesChannels.items.map(s => [s.code, s.token, s.isDefault])).toEqual([
+                ['later-store', later.token, true],
+            ]);
+            shopClient.setSalesChannelToken(later.token);
+            expect(await probe()).toMatchObject({ storeId: later.storeId, salesChannelCode: 'later-store' });
+        });
+
+        it('needs a SalesChannel or Settings permission', async () => {
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'no-sales-channels',
+                    description: 'None',
+                    permissions: [Permission.ReadOrder],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'no-sales-channels@test.com',
+                    firstName: 'No',
+                    lastName: 'SalesChannels',
+                    password: 'test-password',
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
+                },
+            });
+            await adminClient.asUserWithCredentials('no-sales-channels@test.com', 'test-password');
+            adminClient.setSalesChannelToken(euStore.token);
+            try {
+                await expectRejects(
+                    () => adminClient.query(salesChannelsDocument, {}),
+                    'You are not currently authorized to perform this action',
+                );
+            } finally {
+                adminClient.setSalesChannelToken(null);
+                await adminClient.asSuperAdmin();
+            }
+        });
+
+        it('deletes the further SalesChannels of a Store with the Store', async () => {
+            const { salesChannels } = await adminClient.query(salesChannelsDocument, {
+                storeId: euStore.storeId,
+            });
+            expect(salesChannels.totalItems).toBe(2);
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: euStore.storeId });
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
+            const further = salesChannels.items.find(s => !s.isDefault);
+            const { salesChannel } = await adminClient.query(salesChannelDocument, { id: further?.id ?? '' });
+            expect(salesChannel).toBeNull();
+        });
+    });
+});

@@ -1,14 +1,20 @@
-import { DeepPartial } from '@vendure/common/lib/shared-types';
-import { Column, Entity, JoinColumn, JoinTable, ManyToMany, OneToMany, OneToOne } from 'typeorm';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
+import { Column, Entity, Index, JoinColumn, JoinTable, ManyToMany, OneToMany, OneToOne } from 'typeorm';
 
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import type { RequestContext } from '../../api/common/request-context';
+import { PoolScoped, SoftDeletable } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Address } from '../address/address.entity';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
+import {
+    ChannelCustomFieldsOptions,
+    readChannelCustomFields,
+} from '../channel-assignment/channel-custom-fields';
 import { CustomCustomerFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
+import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 import { Order } from '../order/order.entity';
+import { PoolScopedColumn } from '../pool/pool-scoped-column.decorator';
 import { User } from '../user/user.entity';
 
 /**
@@ -17,10 +23,17 @@ import { User } from '../user/user.entity';
  * a guest, in which case it has no associated {@link User}. Customers with registered account will
  * have an associated User entity.
  *
+ * A Customer belongs to one {@link CustomerPool}, the pool of the Store it was created in. An
+ * email address identifies at most one Customer, and at most one customer User, within a pool.
+ * The same email address in two pools is two Customers with separate logins.
+ *
  * @docsCategory entities
  */
+// The index on poolId and emailAddress also serves the pool's foreign key
+@PoolScopedColumn({ index: false })
 @Entity()
-export class Customer extends VendureEntity implements ChannelAware, HasCustomFields, SoftDeletable {
+@Index('IDX_CUSTOMER_POOL_EMAIL', ['poolId', 'emailAddress'])
+export class Customer extends VendureEntity implements PoolScoped, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<Customer>) {
         super(input);
     }
@@ -41,6 +54,19 @@ export class Customer extends VendureEntity implements ChannelAware, HasCustomFi
     @Column()
     emailAddress: string;
 
+    /**
+     * @description
+     * The id of the {@link CustomerPool} this Customer belongs to.
+     *
+     * @since 4.0.0
+     */
+    poolId: ID;
+
+    /**
+     * @since 4.0.0
+     */
+    pool?: CustomerPool;
+
     @ManyToMany(type => CustomerGroup, group => group.customers)
     @JoinTable()
     groups: CustomerGroup[];
@@ -58,7 +84,19 @@ export class Customer extends VendureEntity implements ChannelAware, HasCustomFi
     @Column(type => CustomCustomerFields)
     customFields: CustomCustomerFields;
 
-    @ManyToMany(type => Channel, channel => channel.customers)
-    @JoinTable()
-    channels: Channel[];
+    /**
+     * @description
+     * Returns the values of the Customer's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not linked to that Store (see {@link CustomerStore}). A Customer loaded with a
+     * RequestContext already has the values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * for when to use this method, and its options.
+     *
+     * @since 4.0.0
+     */
+    getChannelCustomFields(
+        ctx: RequestContext,
+        options?: ChannelCustomFieldsOptions<CustomCustomerFields>,
+    ): Promise<Partial<CustomCustomerFields> | undefined> {
+        return readChannelCustomFields(ctx, Customer, this, options);
+    }
 }

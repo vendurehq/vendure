@@ -1,12 +1,16 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ErrorCode, HistoryEntryType } from '@vendure/common/lib/generated-types';
 import {
-    CustomOrderProcess,
     defaultOrderProcess,
     HistoryService,
     mergeConfig,
     Order,
+    OrderProcess,
     OrderService,
+    OrderState,
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
@@ -14,13 +18,9 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
-import { orderFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
-import { FragmentOf as FragmentOfShop } from './graphql/graphql-shop';
+import { ResultOf } from './graphql/graphql-admin';
+import { FragmentOf as FragmentOfShop, ResultOf as ResultOfShop } from './graphql/graphql-shop';
 import { adminTransitionToStateDocument, getOrderDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -42,7 +42,7 @@ const transitionErrorSpy = vi.fn();
 
 describe('Order process', () => {
     const VALIDATION_ERROR_MESSAGE = 'Customer must have a company email address';
-    const customOrderProcess: CustomOrderProcess<'ValidatingCustomer' | 'PaymentProcessing'> = {
+    const customOrderProcess: OrderProcess<'ValidatingCustomer' | 'PaymentProcessing'> = {
         init(injector) {
             initSpy(injector.get(TransactionalConnection).rawConnection.isInitialized);
         },
@@ -80,7 +80,7 @@ describe('Order process', () => {
         },
     };
 
-    const customOrderProcess2: CustomOrderProcess<'ValidatingCustomer'> = {
+    const customOrderProcess2: OrderProcess<'ValidatingCustomer'> = {
         transitions: {
             ValidatingCustomer: {
                 to: ['Cancelled'],
@@ -96,7 +96,7 @@ describe('Order process', () => {
     // test enables it for the duration of its run.
     let failOnTransitionEndForState: string | null = null;
     const ROLLBACK_FAILURE_MESSAGE = 'simulated onTransitionEnd failure';
-    const failingOrderProcess: CustomOrderProcess<never> = {
+    const failingOrderProcess: OrderProcess<never> = {
         transitions: {},
         onTransitionEnd(fromState, toState) {
             if (failOnTransitionEndForState === toState) {
@@ -106,9 +106,14 @@ describe('Order process', () => {
     };
 
     // Create guards for different fragment types
-    type TestOrderFragmentType = FragmentOfShop<typeof testOrderFragment>;
+    type SuccessOf<R> = Exclude<NonNullable<R>, { errorCode: string }>;
+    type TestOrderFragmentType = SuccessOf<
+        ResultOfShop<typeof transitionToStateDocument>['transitionOrderToState']
+    >;
     type UpdatedOrderFragmentType = FragmentOfShop<typeof updatedOrderFragment>;
-    type AdminOrderFragmentType = FragmentOf<typeof orderFragment>;
+    type AdminOrderFragmentType = SuccessOf<
+        ResultOf<typeof adminTransitionToStateDocument>['transitionOrderToState']
+    >;
 
     const testOrderGuard: ErrorResultGuard<TestOrderFragmentType> = createErrorResultGuard(
         input => !!input.lines,
@@ -177,8 +182,8 @@ describe('Order process', () => {
         });
     });
 
-    describe('CustomOrderProcess', () => {
-        it('CustomOrderProcess is injectable', () => {
+    describe('OrderProcess', () => {
+        it('OrderProcess is injectable', () => {
             expect(initSpy).toHaveBeenCalled();
             expect(initSpy.mock.calls[0][0]).toBe(true);
         });
@@ -349,7 +354,7 @@ describe('Order process', () => {
             });
             testOrderGuard.assertSuccess(transitionOrderToState!);
 
-            order = transitionOrderToState as TestOrderFragmentType;
+            order = transitionOrderToState;
         });
 
         it('cannot manually transition to PaymentAuthorized', async () => {
@@ -524,7 +529,7 @@ describe('Order process', () => {
 
             let thrown: Error | undefined;
             try {
-                await orderService.transitionToState(ctx, orderId, 'ValidatingCustomer');
+                await orderService.transitionToState(ctx, orderId, 'ValidatingCustomer' as OrderState);
             } catch (e) {
                 thrown = e as Error;
             }
@@ -548,7 +553,7 @@ describe('Order process', () => {
             const failedTransitionEntry = history.items.find(
                 entry =>
                     entry.type === HistoryEntryType.ORDER_STATE_TRANSITION &&
-                    (entry.data as any)?.to === 'ValidatingCustomer',
+                    (entry.data)?.to === 'ValidatingCustomer',
             );
             expect(failedTransitionEntry).toBeUndefined();
         });

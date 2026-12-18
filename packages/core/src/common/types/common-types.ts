@@ -1,21 +1,103 @@
 import { LogicalOperator } from '@vendure/common/lib/generated-types';
-import { Type } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { VendureEntity } from '../../entity/base/base.entity';
-import { Channel } from '../../entity/channel/channel.entity';
+import type { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Tag } from '../../entity/tag/tag.entity';
 
 import { LocaleString } from './locale-types';
 
 /**
  * @description
- * Entities which can be assigned to Channels should implement this interface.
+ * Entities which are assigned to any number of Stores implement this interface, with a
+ * many-to-many `stores` relation to {@link Store}:
+ *
+ * ```ts
+ * \@Entity()
+ * export class Brand extends VendureEntity implements StoreAware {
+ *     \@ManyToMany(type => Store)
+ *     \@JoinTable()
+ *     stores: Store[];
+ * }
+ * ```
+ *
+ * Read them with {@link TransactionalConnection}`.findOneInStore()` and `findInStore()`, or the
+ * `storeId` option of the {@link ListQueryBuilder}, and assign them with the
+ * {@link StoreAssignmentService}, which publishes a {@link StoreAssignmentEvent}.
+ *
+ * Product, Collection and StockLocation are also assigned to Stores, through a Store assignment
+ * entity (see {@link StoreAssignment}) instead of a `stores` relation. The read methods above
+ * accept them.
  *
  * @docsCategory entities
  * @docsPage interfaces
+ * @since 4.0.0
  */
-export interface ChannelAware {
-    channels: Channel[];
+export interface StoreAware {
+    stores: Store[];
+}
+
+/**
+ * @description
+ * Order-book data which belongs to exactly one Store, such as a quote or a shopping list, implements
+ * this interface. Its columns are declared with the {@link StoreRecordColumns} decorator: a non-null
+ * `storeId` and the `store` relation.
+ *
+ * {@link TransactionalConnection}`.findOneInStore()` and `findInStore()`, and the `storeId`
+ * option of the {@link ListQueryBuilder}, limit Store records to the given Store.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export interface StoreRecord {
+    storeId: ID;
+    store?: Store;
+}
+
+/**
+ * @description
+ * A buyer-side root which belongs to exactly one {@link CustomerPool}, such as a Customer or a
+ * CustomerGroup, implements this interface. Its columns are declared with the
+ * {@link PoolScopedColumn} decorator: a non-null `poolId` and the `pool` relation.
+ *
+ * {@link TransactionalConnection}`.findOneInPool()` and `findInPool()`, and the
+ * {@link ListQueryBuilder}, limit pool-scoped entities to the pool of the context's Store, or to
+ * every pool in a global context. The ListQueryBuilder does so by default, and its `poolId` option
+ * names another pool.
+ *
+ * A record which hangs off a pool-scoped root, such as a Customer's addresses, needs no scope of
+ * its own: it is visible wherever its root is.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export interface PoolScoped {
+    poolId: ID;
+    pool?: CustomerPool;
+}
+
+/**
+ * @description
+ * Entities which have an owner implement this interface. The owner decides who may edit the
+ * entity. The owner is a Store or a Seller. When both are null, the entity is owned globally.
+ *
+ * The columns are declared with the {@link OwnerColumns} decorator, and queries can be limited to
+ * owners with {@link TransactionalConnection}`.findOneOwnedBy()` and the `owners` option of the
+ * {@link ListQueryBuilder}.
+ *
+ * @docsCategory entities
+ * @docsPage interfaces
+ * @since 4.0.0
+ */
+export interface Owned {
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 }
 
 /**
@@ -101,10 +183,10 @@ export type CustomFieldSortParameter = {
 
 // prettier-ignore
 export type FilterParameter<T extends VendureEntity> = {
-    [K in PrimitiveFields<T>]?: T[K] extends string | LocaleString ? StringOperators
-        : T[K] extends number ? NumberOperators
-            : T[K] extends boolean ? BooleanOperators
-                : T[K] extends Date ? DateOperators : StringOperators;
+    [K in PrimitiveFields<T>]?: NonNullable<T[K]> extends string | LocaleString ? StringOperators
+        : NonNullable<T[K]> extends number ? NumberOperators
+            : NonNullable<T[K]> extends boolean ? BooleanOperators
+                : NonNullable<T[K]> extends Date ? DateOperators : StringOperators;
 } & {
     _and?: Array<FilterParameter<T>>;
     _or?: Array<FilterParameter<T>>;
@@ -166,14 +248,42 @@ export type PaymentMetadata = {
 
 /**
  * @description
- * The result of the price calculation from the {@link ProductVariantPriceCalculationStrategy} or the
- * {@link OrderItemPriceCalculationStrategy}.
+ * The {@link PriceList} that a price comes from, by its ID and code. An OrderLine keeps it as
+ * `appliedPriceList`, with no foreign key, so a past order keeps the attribution after the list is
+ * deleted.
+ *
+ * @docsCategory Common
+ * @since 4.0.0
+ */
+export interface AppliedPriceList {
+    id: ID;
+    code: string;
+}
+
+/**
+ * @description
+ * The result of the price calculation from the {@link ProductVariantPriceCalculationStrategy}, the
+ * {@link ProductVariantBuyerPriceStrategy} or the {@link OrderItemPriceCalculationStrategy}.
  *
  * @docsCategory Common
  */
 export type PriceCalculationResult = {
     price: number;
     priceIncludesTax: boolean;
+    /**
+     * @description
+     * Optional data about the calculation, for example the price rule that applied. Vendure saves
+     * only `appliedPriceList`, an {@link AppliedPriceList}: when the result prices an OrderLine, the
+     * line records it as its `appliedPriceList`, and a result without it clears the line's. The
+     * {@link DefaultProductVariantBuyerPriceStrategy} sets it to the list that the price comes from.
+     * The {@link DefaultOrderItemPriceCalculationStrategy} returns the metadata of the
+     * {@link ProductVariantBuyerPriceStrategy}, so an outer layer can read it, for example to write
+     * the rest to the OrderLine custom fields. An outer layer that replaces the price should leave
+     * `appliedPriceList` out, or name its own list.
+     *
+     * @since 4.0.0
+     */
+    metadata?: Record<string, unknown>;
 };
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type

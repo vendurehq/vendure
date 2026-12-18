@@ -2,7 +2,7 @@
 title: "UserService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/user.service.ts" sourceLine="36" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/user.service.ts" sourceLine="37" packageName="@vendure/core" />
 
 Contains methods relating to [User](/reference/typescript-api/entities/user#user) entities.
 
@@ -10,15 +10,17 @@ Contains methods relating to [User](/reference/typescript-api/entities/user#user
 class UserService {
     constructor(connection: TransactionalConnection, configService: ConfigService, passwordCipher: PasswordCipher, verificationTokenGenerator: VerificationTokenGenerator, moduleRef: ModuleRef)
     getUserById(ctx: RequestContext, userId: ID) => Promise<User | undefined>;
-    getUserByEmailAddress(ctx: RequestContext, emailAddress: string, userType?: 'administrator' | 'customer') => Promise<User | undefined>;
+    getUserByEmailAddress(ctx: RequestContext, emailAddress: string, userType?: 'administrator' | 'customer', poolId?: ID) => Promise<User | undefined>;
     createCustomerUser(ctx: RequestContext, identifier: string, password?: string) => Promise<User | PasswordValidationError>;
     addNativeAuthenticationMethod(ctx: RequestContext, user: User, identifier: string, password?: string) => Promise<User | PasswordValidationError>;
     addUnactivatedNativeAuthenticationMethod(ctx: RequestContext, user: User, identifier: string, password?: string) => Promise<User | PasswordValidationError>;
     createAdminUser(ctx: RequestContext, identifier: string, password: string) => Promise<User>;
+    createInvitedAdminUser(ctx: RequestContext, identifier: string) => Promise<User>;
     createApiKeyUser(ctx: RequestContext, identifier: string) => Promise<User>;
     softDelete(ctx: RequestContext, userId: ID) => ;
     setVerificationToken(ctx: RequestContext, user: User) => Promise<User>;
     verifyUserByToken(ctx: RequestContext, verificationToken: string, password?: string) => Promise<ErrorResultUnion<VerifyCustomerAccountResult, User>>;
+    getUserByVerificationToken(ctx: RequestContext, verificationToken: string) => Promise<User | undefined>;
     verifyUserWithoutToken(ctx: RequestContext, userId: ID, password?: string) => Promise<User | MissingPasswordError | PasswordAlreadySetError | PasswordValidationError>;
     setPasswordResetToken(ctx: RequestContext, emailAddress: string) => Promise<User | undefined>;
     setPasswordResetTokenForUser(ctx: RequestContext, user: User) => Promise<User | undefined>;
@@ -34,6 +36,7 @@ class UserService {
         | IdentifierChangeTokenExpiredError
     >;
     updatePassword(ctx: RequestContext, userId: ID, currentPassword: string, newPassword: string) => Promise<boolean | InvalidCredentialsError | PasswordValidationError>;
+    deleteSessionsAfterPasswordChange(ctx: RequestContext, userId: ID, options: { keepCurrentSession?: boolean } = {}) => Promise<void>;
 }
 ```
 
@@ -46,15 +49,16 @@ class UserService {
 
 ### getUserByEmailAddress
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, emailAddress: string, userType?: 'administrator' | 'customer') => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, emailAddress: string, userType?: 'administrator' | 'customer', poolId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}   />
 
-
+Finds a User by email address. Customer Users are looked up in a [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool): the
+pool of the active Store unless `poolId` is given. Administrator Users are not scoped.
 ### createCustomerUser
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, identifier: string, password?: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | PasswordValidationError>`}   />
 
 Creates a new customer User using the [NativeAuthenticationStrategy](/reference/typescript-api/auth/native-authentication-strategy#nativeauthenticationstrategy). The
-Customer role's permissions are derived from the Customer's channel memberships at
+Customer role's permissions are derived from the Customer's store memberships at
 permission-resolution time, so no role bookkeeping happens here.
 ### addNativeAuthenticationMethod
 
@@ -92,6 +96,13 @@ account-existence oracle.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, identifier: string, password: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a>>`}   />
 
 Creates a new verified User using the [NativeAuthenticationStrategy](/reference/typescript-api/auth/native-authentication-strategy#nativeauthenticationstrategy).
+### createInvitedAdminUser
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, identifier: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a>>`}  since="3.9.0"  />
+
+Creates the User of an Administrator who is invited rather than given a password. The User is
+unverified and has no authentication method: the [AuthenticationStrategy](/reference/typescript-api/auth/authentication-strategy#authenticationstrategy) which sends
+the invite adds one in its `inviteAdministrator()` method.
 ### createApiKeyUser
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, identifier: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a>>`}   />
@@ -119,6 +130,13 @@ Verifies a verificationToken by looking for a User which has previously had it s
 `setVerificationToken()` method, and checks that the token is valid and has not expired.
 
 If valid, the User will be set to `verified: true`.
+### getUserByVerificationToken
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, verificationToken: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | undefined>`}  since="3.9.0"  />
+
+Returns the User whose [NativeAuthenticationMethod](/reference/typescript-api/entities/authentication-method#nativeauthenticationmethod) has the given `verificationToken`.
+A soft-deleted User is not returned. Like `UserService.getUserByPasswordResetToken`,
+this does not check whether the token has expired, and it does not use the token up.
 ### verifyUserWithoutToken
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, password?: string) => Promise<<a href='/reference/typescript-api/entities/user#user'>User</a> | MissingPasswordError | PasswordAlreadySetError | PasswordValidationError>`}  since="3.8.0"  />
@@ -189,6 +207,19 @@ new email address, with the token previously set using the `setIdentifierChangeT
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, currentPassword: string, newPassword: string) => Promise<boolean | InvalidCredentialsError | PasswordValidationError>`}   />
 
 Updates the password for a User with the [NativeAuthenticationMethod](/reference/typescript-api/entities/authentication-method#nativeauthenticationmethod).
+### deleteSessionsAfterPasswordChange
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: { keepCurrentSession?: boolean } = {}) => Promise<void>`}  since="3.8.3"  />
+
+Logs the User out everywhere after their password has changed, so that a session obtained
+with the old password stops working. API-key sessions are kept.
+
+With `keepCurrentSession`, the session of the request is kept if it belongs to this User, so
+that a User who changed their own password stays logged in. A password reset should not keep
+it, because the reset is how a User recovers an account someone else may be using.
+
+`updatePassword()` and `resetPasswordByToken()` call this already. Call it after setting a
+new password hash any other way.
 
 
 </div>

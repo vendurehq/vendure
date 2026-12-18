@@ -4,14 +4,14 @@ import { RichTextDescriptionCell } from '@/vdb/components/shared/table-cell/orde
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
-import {
-    AssignPaymentMethodsToChannelBulkAction,
-    DeletePaymentMethodsBulkAction,
-    RemovePaymentMethodsFromChannelBulkAction,
-} from './components/payment-method-bulk-actions.js';
+
+import { useNewRecordSearch } from '../../../common/owner/use-new-record-search.js';
+
+import { DeletePaymentMethodsBulkAction } from './components/payment-method-bulk-actions.js';
 import { paymentMethodListQuery } from './payment-methods.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_payment-methods/payment-methods')({
@@ -20,14 +20,19 @@ export const Route = createFileRoute('/_authenticated/_payment-methods/payment-m
 });
 
 function PaymentMethodListPage() {
+    const owner = useOwnerColumn();
+    const newRecordSearch = useNewRecordSearch();
     const { t } = useLingui();
     return (
         <ListPage
             pageId="payment-method-list"
+            transformVariables={owner.transformVariables}
+            additionalColumns={owner.additionalColumns}
             listQuery={paymentMethodListQuery}
             route={Route}
             title={<Trans>Payment Methods</Trans>}
             defaultVisibility={{
+                ...owner.defaultVisibility,
                 name: true,
                 code: true,
                 enabled: true,
@@ -39,6 +44,7 @@ function PaymentMethodListPage() {
                 };
             }}
             facetedFilters={{
+                ...owner.facetedFilters,
                 enabled: {
                     title: t`Enabled`,
                     options: [
@@ -48,6 +54,7 @@ function PaymentMethodListPage() {
                 },
             }}
             customizeColumns={{
+                ...owner.customizeColumns,
                 name: {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
@@ -61,23 +68,13 @@ function PaymentMethodListPage() {
             bulkActions={[
                 [
                     {
-                        component: AssignPaymentMethodsToChannelBulkAction,
-                        order: 100,
-                    },
-                    {
-                        component: RemovePaymentMethodsFromChannelBulkAction,
-                        order: 200,
-                    },
-                ],
-                [
-                    {
                         component: DeletePaymentMethodsBulkAction,
                     },
                 ],
             ]}
         >
             <ActionBarItem itemId="create-button" requiresPermission={['CreatePaymentMethod']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={newRecordSearch} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Payment Method</Trans>
                 </Button>

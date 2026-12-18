@@ -14,7 +14,7 @@ export function useMcpColumnVisibility<V extends ColumnVisibility>(defaultVisibi
                 setTableSettings(pageId, 'columnVisibility', newVisibility);
             }
         },
-        defaultVisibility: { ...defaultVisibility, ...savedVisibility } as V,
+        defaultVisibility: { ...defaultVisibility, ...savedVisibility },
     };
 }
 

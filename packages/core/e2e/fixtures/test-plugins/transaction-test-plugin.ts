@@ -9,6 +9,7 @@ import {
     NativeAuthenticationMethod,
     PluginCommonModule,
     RequestContext,
+    RequestContextService,
     Transaction,
     TransactionalConnection,
     User,
@@ -31,6 +32,10 @@ export class TestEvent extends VendureEvent {
 export const TRIGGER_NO_OPERATION = 'trigger-no-operation';
 export const TRIGGER_ATTEMPTED_UPDATE_EMAIL = 'trigger-attempted-update-email';
 export const TRIGGER_ATTEMPTED_READ_EMAIL = 'trigger-attempted-read-email';
+export const TRANSACTION_ENDED_BY_DATABASE = 'transaction-ended-by-database';
+/** How often `retryAfterDeadlockInNestedTransaction` has been attempted. */
+export const nestedDeadlock = { attempts: 0 };
+export const FAILED_AFTER_RETRY = 'failed-after-retry';
 
 @Injectable()
 class TestUserService {
@@ -90,7 +95,15 @@ class TestResolver {
         private testAdminService: TestAdminService,
         private connection: TransactionalConnection,
         private eventBus: EventBus,
+        private requestContextService: RequestContextService,
     ) {}
+
+    @Mutation()
+    @Transaction()
+    async createTestAdministratorInCreatedContext(@Ctx() ctx: RequestContext, @Args() args: any) {
+        const createdCtx = await this.requestContextService.create({ apiType: 'admin', ctx });
+        return this.testAdminService.createAdministrator(createdCtx, args.emailAddress, args.fail);
+    }
 
     @Mutation()
     @Transaction()
@@ -202,36 +215,26 @@ class TestResolver {
 
     @Mutation()
     async createNTestAdministrators2(@Ctx() ctx: RequestContext, @Args() args: any) {
-        let error: any;
-
-        const promises: Array<Promise<any>> = [];
-        const result = await this.connection
-            .withTransaction(ctx, _ctx => {
-                for (let i = 0; i < args.n; i++) {
-                    promises.push(
-                        new Promise(resolve => setTimeout(resolve, i * 10)).then(() =>
-                            this.testAdminService.createAdministrator(
-                                _ctx,
-                                `${args.emailAddress}${i}`,
-                                i < args.n * args.failFactor,
-                            ),
+        return this.connection.withTransaction(ctx, async _ctx => {
+            const promises: Array<Promise<any>> = [];
+            for (let i = 0; i < args.n; i++) {
+                promises.push(
+                    new Promise(resolve => setTimeout(resolve, i * 10)).then(() =>
+                        this.testAdminService.createAdministrator(
+                            _ctx,
+                            `${args.emailAddress}${i}`,
+                            i < args.n * args.failFactor,
                         ),
-                    );
-                }
+                    ),
+                );
+            }
 
-                return Promise.all(promises);
-            })
-            .catch((e: any) => {
-                error = e;
-            });
-
-        await this.allSettled(promises);
-
-        if (error) {
-            throw error;
-        }
-
-        return result;
+            // Wait for every write to end before the transaction ends. A write that is still
+            // running after the rollback goes to the same connection outside the transaction,
+            // and the database keeps it.
+            await this.allSettled(promises);
+            return Promise.all(promises);
+        });
     }
 
     @Mutation()
@@ -266,10 +269,67 @@ class TestResolver {
         return result;
     }
 
+    /**
+     * Ends the transaction from inside a nested transaction and then fails, as MySQL and MariaDB
+     * do on a deadlock. Publishes an event first, which must be dropped like any event published
+     * in a transaction which was rolled back.
+     */
+    @Mutation()
+    @Transaction()
+    async failAfterDatabaseEndedNestedTransaction(@Ctx() ctx: RequestContext) {
+        await this.connection.withTransaction(ctx, async innerCtx => {
+            await this.eventBus.publish(
+                new TestEvent(innerCtx, { emailAddress: TRIGGER_NO_OPERATION } as Administrator),
+            );
+            await this.connection.getRepository(innerCtx, User).query('ROLLBACK');
+            throw new Error(TRANSACTION_ENDED_BY_DATABASE);
+        });
+        return true;
+    }
+
+    /**
+     * Fails its first attempt with a deadlock from inside a nested transaction, after ending the
+     * transaction as MySQL and MariaDB do on a deadlock. Later attempts succeed.
+     */
+    @Mutation()
+    @Transaction()
+    async retryAfterDeadlockInNestedTransaction(@Ctx() ctx: RequestContext) {
+        const attempt = ++nestedDeadlock.attempts;
+        await this.connection.withTransaction(ctx, async innerCtx => {
+            if (attempt === 1) {
+                await this.connection.getRepository(innerCtx, User).query('ROLLBACK');
+                throw Object.assign(new Error('simulated deadlock'), {
+                    code: process.env.DB === 'postgres' ? '40P01' : 'ER_LOCK_DEADLOCK',
+                });
+            }
+        });
+        return attempt;
+    }
+
+    /**
+     * Like `retryAfterDeadlockInNestedTransaction`, but the retried attempt creates an
+     * Administrator and then fails. Nothing of the retried attempt may then be committed.
+     */
+    @Mutation()
+    @Transaction()
+    async failAfterRetryingDeadlockInNestedTransaction(@Ctx() ctx: RequestContext, @Args() args: any) {
+        const attempt = ++nestedDeadlock.attempts;
+        await this.connection.withTransaction(ctx, async innerCtx => {
+            if (attempt === 1) {
+                await this.connection.getRepository(innerCtx, User).query('ROLLBACK');
+                throw Object.assign(new Error('simulated deadlock'), {
+                    code: process.env.DB === 'postgres' ? '40P01' : 'ER_LOCK_DEADLOCK',
+                });
+            }
+            await this.testAdminService.createAdministrator(innerCtx, args.emailAddress, false);
+        });
+        throw new Error(FAILED_AFTER_RETRY);
+    }
+
     @Query()
     async verify() {
-        const admins = await this.connection.getRepository(Administrator).find();
-        const users = await this.connection.getRepository(User).find();
+        const admins = await this.connection.rawConnection.getRepository(Administrator).find();
+        const users = await this.connection.rawConnection.getRepository(User).find();
         return {
             admins,
             users,
@@ -304,6 +364,7 @@ class TestResolver {
         schema: gql`
             extend type Mutation {
                 createTestAdministrator(emailAddress: String!, fail: Boolean!): Administrator
+                createTestAdministratorInCreatedContext(emailAddress: String!, fail: Boolean!): Administrator
                 createTestAdministrator2(emailAddress: String!, fail: Boolean!): Administrator
                 createTestAdministrator3(emailAddress: String!, fail: Boolean!): Administrator
                 createTestAdministrator4(emailAddress: String!, fail: Boolean!): Administrator
@@ -316,6 +377,9 @@ class TestResolver {
                 createNTestAdministrators(emailAddress: String!, failFactor: Float!, n: Int!): JSON
                 createNTestAdministrators2(emailAddress: String!, failFactor: Float!, n: Int!): JSON
                 createNTestAdministrators3(emailAddress: String!, failFactor: Float!, n: Int!): JSON
+                failAfterDatabaseEndedNestedTransaction: Boolean
+                retryAfterDeadlockInNestedTransaction: Int
+                failAfterRetryingDeadlockInNestedTransaction(emailAddress: String!): Boolean
             }
             type VerifyResult {
                 admins: [Administrator!]!
@@ -371,7 +435,7 @@ export class TransactionTestPlugin implements OnApplicationBootstrap {
             if (administrator.emailAddress?.includes(TRIGGER_ATTEMPTED_READ_EMAIL)) {
                 TransactionTestPlugin.callHandler();
                 // note the ctx is not passed here, so we are not inside the ongoing transaction
-                const adminRepository = this.connection.getRepository(Administrator);
+                const adminRepository = this.connection.rawConnection.getRepository(Administrator);
                 try {
                     await adminRepository.findOneOrFail({ where: { id: administrator.id } });
                 } catch (e: any) {

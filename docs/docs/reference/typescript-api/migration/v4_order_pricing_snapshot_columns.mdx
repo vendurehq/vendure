@@ -1,0 +1,12 @@
+---
+title: "V4_ORDER_PRICING_SNAPSHOT_COLUMNS"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_snapshot_columns.ts" sourceLine="89" packageName="@vendure/core" since="4.0.0" />
+
+Every column that stores the price of an order: the line, shipping and surcharge prices, the
+order totals, the tax summary and the cancellation values, plus `OrderLine.pricingKey`.
+
+The entities declare these columns, and a spec checks them against this list both ways. A
+migration from 3.x adds or fills exactly these columns.
+

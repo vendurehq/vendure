@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     AdministratorEvent,
     defaultShippingCalculator,
@@ -5,6 +7,7 @@ import {
     dummyPaymentHandler,
     EventBus,
     LanguageCode,
+    PaymentMethodEligibilityChecker,
     PaymentMethodEvent,
     PromotionCondition,
     PromotionEvent,
@@ -17,9 +20,6 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { filter, firstValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     createAdministratorDocument,
@@ -55,6 +55,13 @@ const testPromoAction = new PromotionOrderAction({
  *
  * See https://github.com/vendurehq/vendure/issues/4351
  */
+const alwaysEligibleChecker = new PaymentMethodEligibilityChecker({
+    code: 'always-eligible',
+    description: [{ languageCode: LanguageCode.en, value: 'Always eligible' }],
+    args: {},
+    check: () => true,
+});
+
 describe('Entity event updated state', () => {
     const { server, adminClient } = createTestEnvironment({
         ...testConfig(),
@@ -68,6 +75,7 @@ describe('Entity event updated state', () => {
         },
         paymentOptions: {
             paymentMethodHandlers: [dummyPaymentHandler],
+            paymentMethodEligibilityCheckers: [alwaysEligibleChecker],
         },
     });
 
@@ -322,8 +330,13 @@ describe('Entity event updated state', () => {
             const assigned = await assignedPromise;
             expect(assigned.user.id).toEqual(event.entity.user.id);
             expect(
-                assigned.assignments.map(a => ({ roleId: `T_${a.roleId}`, channelId: `T_${a.channelId}` })),
-            ).toEqual([{ roleId: secondRoleId, channelId: 'T_1' }]);
+                assigned.assignments.map(a => ({
+                    roleId: `T_${a.roleId}`,
+                    storeId: a.scope.storeId == null ? null : `T_${a.scope.storeId}`,
+                    sellerId: a.scope.sellerId,
+                })),
+                // roleIds assign globally in the default Channel
+            ).toEqual([{ roleId: secondRoleId, storeId: null, sellerId: null }]);
         });
     });
 
@@ -350,6 +363,27 @@ describe('Entity event updated state', () => {
             });
             paymentMethodId = createPaymentMethod.id;
             expect(paymentMethodId).toBeDefined();
+        });
+
+        // https://github.com/vendurehq/vendure/issues/5763
+        it('emits the stored checker after a partial update', async () => {
+            await adminClient.query(UPDATE_PAYMENT_METHOD, {
+                input: {
+                    id: paymentMethodId,
+                    checker: {
+                        code: alwaysEligibleChecker.code,
+                        arguments: [],
+                    },
+                },
+            });
+            const eventPromise = firstValueFrom(eventBus.ofType(PaymentMethodEvent));
+
+            await adminClient.query(UPDATE_PAYMENT_METHOD, {
+                input: { id: paymentMethodId, enabled: true },
+            });
+
+            const event = await eventPromise;
+            expect(event.entity.checker?.code).toBe(alwaysEligibleChecker.code);
         });
 
         it('emits event after entity is fully persisted', async () => {

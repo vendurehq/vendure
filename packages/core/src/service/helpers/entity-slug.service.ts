@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, Repository } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { getStoreAssignmentOf } from '../../entity/channel-assignment/channel-assignment-registry';
 
+import { SlugScope, SlugValidator } from './slug-validator/slug-validator';
 import { SlugService } from './slug.service';
 
 /**
@@ -30,6 +33,12 @@ export interface GenerateSlugFromInputParams {
     entityId?: string | number;
 }
 
+interface StoreScope {
+    translationEntity: Type<any>;
+    relation: string;
+    scope: Exclude<SlugScope, 'global'>;
+}
+
 /**
  * @description
  * A service that handles slug generation for entities, ensuring uniqueness
@@ -43,12 +52,18 @@ export class EntitySlugService {
     constructor(
         private slugService: SlugService,
         private connection: TransactionalConnection,
+        private slugValidator: SlugValidator,
     ) {}
 
     /**
      * @description
      * Generates a slug from input value for an entity, ensuring uniqueness.
      * Automatically detects if the field exists on the base entity or its translation entity.
+     *
+     * A new entity, without an `entityId`, is checked as one owned by the context's default owner,
+     * because the `slugForEntity` input names no parent. A Collection created in a global context
+     * under a Store's Collection belongs to that Store, and is validated as such on creation, so
+     * its saved slug can differ from this suggestion.
      *
      * @param ctx The request context
      * @param params Parameters for slug generation
@@ -68,8 +83,29 @@ export class EntitySlugService {
             return baseSlug;
         }
 
-        const { entityMetadata, resolvedColumnName, isTranslationEntity, ownerRelationColumnName } =
-            this.findEntityWithField(entityName, fieldName);
+        const {
+            entityMetadata,
+            resolvedColumnName,
+            isTranslationEntity,
+            ownerRelationColumnName,
+            ownerRelationPropertyName,
+            ownerIsStoreAssigned,
+        } = this.findEntityWithField(entityName, fieldName);
+
+        // Translated slugs of store-aware entities (Product, Collection) are unique per
+        // Store, so the suggestion must use the same scope as the SlugValidator.
+        let storeScope: StoreScope | undefined;
+        // The SlugValidator scopes through the `base` relation, which every core translation uses.
+        if (isTranslationEntity && ownerIsStoreAssigned && ownerRelationPropertyName === 'base') {
+            const scope = await this.slugValidator.getScope(ctx, entityMetadata.target as any, entityId);
+            if (scope !== 'global') {
+                storeScope = {
+                    translationEntity: entityMetadata.target as any,
+                    relation: ownerRelationPropertyName,
+                    scope,
+                };
+            }
+        }
 
         const repository = this.connection.getRepository(ctx, entityMetadata.target);
         let slug = baseSlug;
@@ -82,7 +118,16 @@ export class EntitySlugService {
                   ? { columnName: 'id', value: entityId }
                   : undefined;
 
-        while (await this.fieldValueExists(ctx, repository, resolvedColumnName, slug, exclusionConfig)) {
+        while (
+            await this.fieldValueExists(
+                ctx,
+                repository,
+                resolvedColumnName,
+                slug,
+                exclusionConfig,
+                storeScope,
+            )
+        ) {
             slug = `${baseSlug}-${counter}`;
             counter++;
         }
@@ -108,6 +153,8 @@ export class EntitySlugService {
         resolvedColumnName: string;
         isTranslationEntity: boolean;
         ownerRelationColumnName?: string;
+        ownerRelationPropertyName?: string;
+        ownerIsStoreAssigned?: boolean;
     } {
         // First, try to find the base entity
         const entityMetadata = this.connection.rawConnection.entityMetadatas.find(
@@ -165,6 +212,8 @@ export class EntitySlugService {
                 resolvedColumnName: translationColumn.databaseName,
                 isTranslationEntity: true,
                 ownerRelationColumnName: ownerColumnName,
+                ownerRelationPropertyName: ownerRelation?.propertyName,
+                ownerIsStoreAssigned: !!getStoreAssignmentOf(entityMetadata.target as Type<any>),
             };
         }
 
@@ -175,11 +224,12 @@ export class EntitySlugService {
     }
 
     private async fieldValueExists(
-        _ctx: RequestContext,
+        ctx: RequestContext,
         repository: Repository<ObjectLiteral>,
         resolvedColumnName: string,
         value: string,
         exclusionConfig?: { columnName: string; value: string | number },
+        storeScope?: StoreScope,
     ): Promise<boolean> {
         const qb = repository
             .createQueryBuilder('entity')
@@ -191,7 +241,11 @@ export class EntitySlugService {
             });
         }
 
-        const count = await qb.getCount();
-        return count > 0;
+        if (!storeScope) {
+            return (await qb.getCount()) > 0;
+        }
+        qb.innerJoin(`entity.${storeScope.relation}`, 'base');
+        await this.slugValidator.restrictToScope(ctx, qb, storeScope.translationEntity, storeScope.scope);
+        return (await qb.getCount()) > 0;
     }
 }

@@ -1,7 +1,7 @@
 import { log } from '@clack/prompts';
 import pc from 'picocolors';
 
-import { CheckStatus, DoctorReport } from '../types';
+import { CheckStatus, DoctorReport } from '../types.js';
 
 const STATUS_LABELS: Record<CheckStatus, string> = {
     pass: pc.green('pass'),
@@ -42,9 +42,10 @@ export function formatConsoleReport(report: DoctorReport): void {
         if (warnCount > 0) parts.push(`${warnCount} warning${warnCount > 1 ? 's' : ''}`);
         log.error(`Result: ${pc.red('failed')} (${parts.join(', ')})`);
     } else {
-        const msg = warnCount > 0
-            ? `Result: ${pc.green('passed')} (${warnCount} warning${warnCount > 1 ? 's' : ''})`
-            : `Result: ${pc.green('passed')}`;
+        const msg =
+            warnCount > 0
+                ? `Result: ${pc.green('passed')} (${warnCount} warning${warnCount > 1 ? 's' : ''})`
+                : `Result: ${pc.green('passed')}`;
         log.success(msg);
     }
 }

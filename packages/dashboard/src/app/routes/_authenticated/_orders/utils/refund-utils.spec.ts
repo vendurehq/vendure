@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
     allocateRefundTotal,
+    calculateRefundTotal,
+    getKitLineSelections,
     mergeRefundTargets,
     reconcileRefundTargets,
     RefundTarget,
@@ -21,6 +23,19 @@ function target(overrides: Partial<RefundTarget> & { id: string }): RefundTarget
         ...overrides,
     };
 }
+
+describe('calculateRefundTotal', () => {
+    it('adds the previewed line total and the selected shipping once', () => {
+        const order = {
+            shippingLines: [
+                { id: 'shipping', discountedPriceWithTax: 200 },
+                { id: 'other', discountedPriceWithTax: 300 },
+            ],
+        } as Parameters<typeof calculateRefundTotal>[0];
+        expect(calculateRefundTotal(order, ['shipping'], 10595)).toBe(10795);
+        expect(calculateRefundTotal(order, [], 0)).toBe(0);
+    });
+});
 
 describe('mergeRefundTargets', () => {
     it('returns the rebuilt targets with their defaults when the current list is empty', () => {
@@ -222,5 +237,33 @@ describe('reconcileRefundTargets', () => {
             ['payment-P1', 600],
             ['dest-credit', 400],
         ]);
+    });
+});
+
+describe('getKitLineSelections', () => {
+    const lines = [
+        { id: 'L1', groupQuantity: 1 },
+        { id: 'L2', groupQuantity: 2 },
+    ];
+
+    it('selects the units of each line for the kits and cancels them', () => {
+        expect(getKitLineSelections(lines, 2, true, () => 10)).toEqual({
+            L1: { quantity: 2, cancel: true },
+            L2: { quantity: 4, cancel: true },
+        });
+    });
+
+    it('limits each line to what can still be refunded', () => {
+        expect(getKitLineSelections(lines, 2, false, l => (l.id === 'L2' ? 3 : 10))).toEqual({
+            L1: { quantity: 2, cancel: false },
+            L2: { quantity: 3, cancel: false },
+        });
+    });
+
+    it('does not cancel a line with no units selected', () => {
+        expect(getKitLineSelections(lines, 0, true, () => 10)).toEqual({
+            L1: { quantity: 0, cancel: false },
+            L2: { quantity: 0, cancel: false },
+        });
     });
 });

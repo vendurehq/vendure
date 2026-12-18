@@ -1,14 +1,18 @@
 import { log } from '@clack/prompts';
 import type { GraphQLTypesLoader as GraphQLTypesLoaderType } from '@nestjs/graphql';
-import { writeFileSync } from 'fs-extra';
+import type { VendureConfig } from '@vendure/core';
+import fs from 'fs-extra';
 import path from 'node:path';
 
-import { exitCliCommand, rethrowCliCommandExit } from '../../../shared/cli-command-exit';
-import { loadVendureConfigFile } from '../../../shared/load-vendure-config-file';
-import { requireFromProject, requireProjectCore } from '../../../shared/project-core';
-import { analyzeProject } from '../../../shared/shared-prompts';
-import { VendureConfigRef } from '../../../shared/vendure-config-ref';
-import { type SchemaOptions } from '../schema';
+import { exitCliCommand, rethrowCliCommandExit } from '../../../shared/cli-command-exit.js';
+import {
+    describeConfigError,
+    describeConfigSource,
+    loadProjectConfig,
+} from '../../../shared/load-project-config.js';
+import { requireFromProjectCore, requireProjectCore } from '../../../shared/project-core.js';
+import { openAnalyzedProject } from '../../../shared/shared-prompts.js';
+import { type SchemaOptions } from '../schema.js';
 
 const cancelledMessage = 'Generate schema cancelled';
 
@@ -19,27 +23,24 @@ export async function generateSchema(options: SchemaOptions) {
     // different copy here would give the two of them separate singletons, so
     // the config written below would not be the config read back.
     const core = requireProjectCore();
-    // The project's GraphQL, for the same reason as core, and for one more: the
-    // schema these functions are given was built by the project's copy. Two
-    // physical copies of the same version do not recognise each other's types,
-    // so printing a project schema with the CLI's copy fails with "Cannot use
-    // GraphQLObjectType from another module or realm".
+    // The GraphQL that the project's core uses, for the same reason as core,
+    // and for one more: the schema these functions are given was built by
+    // core's copy. Two physical copies of the same version do not recognise
+    // each other's types, so printing a core schema with any other copy fails
+    // with "Cannot use GraphQLObjectType from another module or realm".
     const { getIntrospectionQuery, graphqlSync, printSchema } =
-        requireFromProject<typeof import('graphql')>('graphql');
+        requireFromProjectCore<typeof import('graphql')>('graphql');
     core.resetConfig();
     try {
-        const { project, vendureTsConfig } = await analyzeProject({ cancelledMessage });
-        const vendureConfig = new VendureConfigRef(project, options.config);
-        log.info('Using VendureConfig from ' + vendureConfig.getPathRelativeToProjectRoot());
-        const config = await loadVendureConfigFile(vendureConfig, vendureTsConfig);
+        const config = await loadSchemaConfig(options.config);
         await core.setConfig(config);
 
         const apiType = options.api === 'shop' ? 'shop' : 'admin';
         const typePaths =
             apiType === 'shop' ? core.VENDURE_SHOP_API_TYPE_PATHS : core.VENDURE_ADMIN_API_TYPE_PATHS;
 
-        const runtimeConfig = await core.runPluginConfigurations(core.getConfig() as any);
-        const { GraphQLTypesLoader } = requireFromProject<{
+        const runtimeConfig = await core.runPluginConfigurations(core.getConfig());
+        const { GraphQLTypesLoader } = requireFromProjectCore<{
             GraphQLTypesLoader: new () => GraphQLTypesLoaderType;
         }>('@nestjs/graphql');
         const typesLoader = new GraphQLTypesLoader();
@@ -54,18 +55,32 @@ export async function generateSchema(options: SchemaOptions) {
         const fileName = options.fileName ?? `schema${apiType === 'shop' ? '-shop' : ''}.${ext}`;
         const outFile = path.join(options.outputDir ?? process.cwd(), fileName);
         if (format === 'sdl') {
-            writeFileSync(outFile, printSchema(schema));
+            fs.writeFileSync(outFile, printSchema(schema));
         } else {
             const jsonSchema = graphqlSync({
                 schema,
                 source: getIntrospectionQuery(),
             }).data;
-            writeFileSync(outFile, JSON.stringify(jsonSchema));
+            fs.writeFileSync(outFile, JSON.stringify(jsonSchema));
         }
         log.info(`Generated schema: ${outFile}`);
     } catch (e: unknown) {
         rethrowCliCommandExit(e);
-        log.error(e instanceof Error ? e.message : String(e));
+        log.error(describeConfigError(e));
         exitCliCommand(1);
     }
+}
+
+/**
+ * The project's config, from the config resolver of an enabled package, or else from the
+ * `VendureConfig` in its source. `vendure schema` is not a `defineCommand` command, so it has no
+ * signal for the resolver: a resolver it runs cannot be cancelled.
+ */
+async function loadSchemaConfig(configFile: string | undefined): Promise<VendureConfig> {
+    const loaded = await loadProjectConfig({
+        configFile,
+        openProject: openAnalyzedProject({ cancelledMessage }),
+    });
+    log.info(`Using the VendureConfig from ${describeConfigSource(loaded)}`);
+    return loaded.config;
 }

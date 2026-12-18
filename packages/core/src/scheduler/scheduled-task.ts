@@ -3,7 +3,6 @@ import CronTime from 'cron-time-generator';
 import { RequestContext } from '../api';
 import { Injector } from '../common/index';
 import { RequestContextService } from '../service/helpers/request-context/request-context.service';
-import { ChannelService } from '../service/services/channel.service';
 
 /**
  * @description
@@ -141,12 +140,10 @@ export class ScheduledTask<C extends Record<string, any> = Record<string, any>> 
 
     async execute(injector: Injector) {
         const requestContextService = injector.get(RequestContextService);
-        const channelService = injector.get(ChannelService);
-        const defaultChannel = await channelService.getDefaultChannel();
-
+        // A global context, which sees the data of every Store
         const scheduledContext = await requestContextService.create({
             apiType: 'admin',
-            channelOrToken: defaultChannel,
+            isGlobal: true,
         });
 
         return this.config.execute({

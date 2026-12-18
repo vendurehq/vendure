@@ -1,4 +1,3 @@
-import type { CurrencyCode } from '@vendure/common/lib/generated-types';
 import type {
     CachedSession,
     DeserializedCachedSession,
@@ -6,7 +5,13 @@ import type {
     Order,
     RequestContext,
 } from '@vendure/core';
-import { ActiveOrderService, IllegalOperationError, Session, TransactionalConnection } from '@vendure/core';
+import {
+    ActiveOrderService,
+    IllegalOperationError,
+    RequestContextService,
+    Session,
+    TransactionalConnection,
+} from '@vendure/core';
 
 /**
  * @description
@@ -105,7 +110,8 @@ export async function findOrCreateActiveOrder(
     session.activeOrderId = order.id;
     // Bound to the request context, not the transaction context: the transaction's query runner is
     // released when the transaction ends.
-    return { order, ctx: inCurrency(ctx, order.currencyCode) };
+    // In the cart's own Market, in which core prices it
+    return { order, ctx: await injector.get(RequestContextService).forOrderMarket(ctx, order) };
 }
 
 // The lock holds until the transaction ends, so a second call waits here and then reads the order
@@ -135,17 +141,4 @@ async function lockSessionRow(
     if (row) {
         session.activeOrderId = row.activeOrderId ?? undefined;
     }
-}
-
-// Sets the same private field core sets when it changes a cart's currency. The MCP plugin's
-// McpToolRegistryService.inCartCurrency does the same for tools with `usesActiveOrder: true`, so
-// this changes the context only when the order's currency differs from that of the given context.
-// Keep the two in step.
-function inCurrency(ctx: RequestContext, currencyCode: CurrencyCode): RequestContext {
-    if (ctx.currencyCode === currencyCode) {
-        return ctx;
-    }
-    const copy = ctx.copy();
-    (copy as any)._currencyCode = currencyCode;
-    return copy;
 }

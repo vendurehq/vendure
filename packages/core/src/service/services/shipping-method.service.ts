@@ -1,17 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignShippingMethodsToChannelInput,
     ConfigurableOperationDefinition,
     CreateShippingMethodInput,
     DeletionResponse,
     DeletionResult,
     Permission,
-    RemoveShippingMethodsFromChannelInput,
     UpdateShippingMethodInput,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { IsNull } from 'typeorm';
+import { In, IsNull, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -31,10 +29,15 @@ import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-even
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import {
+    OwnerAccessChecker,
+    STORE_OR_SELLER_OWNED,
+} from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { changeOwner } from '../helpers/utils/owner-assignment';
+import { getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
 /**
@@ -51,12 +54,12 @@ export class ShippingMethodService {
         private configService: ConfigService,
         private roleService: RoleService,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private configArgService: ConfigArgService,
         private translatableSaver: TranslatableSaver,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private translator: TranslatorService,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     /** @internal */
@@ -79,7 +82,8 @@ export class ShippingMethodService {
             .build(ShippingMethod, options, {
                 relations,
                 where: { deletedAt: IsNull() },
-                channelId: ctx.channelId,
+                owners: getReadableOwners(ctx),
+                orderBy: options?.sort ? undefined : { createdAt: 'ASC' },
                 ctx,
             })
             .getManyAndCount()
@@ -94,38 +98,40 @@ export class ShippingMethodService {
         shippingMethodId: ID,
         includeDeleted = false,
         relations: RelationPaths<ShippingMethod> = [],
-        filterOnChannel = true,
+        filterOnStore?: boolean,
     ): Promise<Translated<ShippingMethod> | undefined> {
-        let shippingMethod: ShippingMethod | undefined | null;
-
-        if (!filterOnChannel) {
-            shippingMethod = await this.connection.getRepository(ctx, ShippingMethod).findOne({
-                where: {
-                    id: shippingMethodId,
-                    ...(includeDeleted ? {} : { deletedAt: IsNull() }),
-                },
-                relations: findOptionsArrayToObject<ShippingMethod>(relations),
-            });
-        } else {
-            shippingMethod = await this.connection.findOneInChannel(
-                ctx,
-                ShippingMethod,
-                shippingMethodId,
-                ctx.channelId,
-                {
-                    relations,
-                    ...(includeDeleted === false ? { where: { deletedAt: IsNull() } } : {}),
-                },
-            );
-        }
-
-        return (shippingMethod && this.translator.translate(shippingMethod, ctx)) ?? undefined;
+        const shippingMethod = await this.connection.getRepository(ctx, ShippingMethod).findOne({
+            where: {
+                id: shippingMethodId,
+                ...(includeDeleted ? {} : { deletedAt: IsNull() }),
+            },
+            relations: findOptionsArrayToObject<ShippingMethod>(relations),
+        });
+        // Omitted, the read is an Admin API read, limited to the owners the context reads. `true`
+        // is for pricing, which uses the methods of the context's Store and the Sellers' methods,
+        // which ship only their Seller's lines. `false` is not limited.
+        const visible =
+            shippingMethod &&
+            (filterOnStore === false ||
+                (filterOnStore === true
+                    ? shippingMethod.ownerSellerId != null ||
+                      (shippingMethod.ownerStoreId != null &&
+                          idsAreEqual(shippingMethod.ownerStoreId, ctx.storeId))
+                    : isReadableOwned(ctx, shippingMethod)));
+        return visible ? this.translator.translate(shippingMethod, ctx) : undefined;
     }
 
     async create(ctx: RequestContext, input: CreateShippingMethodInput): Promise<Translated<ShippingMethod>> {
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(
+            ctx,
+            input.owner,
+            [Permission.CreateShippingMethod, Permission.CreateSettings],
+            STORE_OR_SELLER_OWNED,
+        );
+        this.assertAvailableToSellersAllowed(owner.ownerSellerId, input.availableToSellers);
         const shippingMethod = await this.translatableSaver.create({
             ctx,
-            input,
+            input: omit(input, ['owner', 'availableToSellers']),
             entityType: ShippingMethod,
             translationType: ShippingMethodTranslation,
             beforeSave: method => {
@@ -138,9 +144,11 @@ export class ShippingMethodService {
                     input.checker,
                 );
                 method.calculator = this.configArgService.parseInput('ShippingCalculator', input.calculator);
+                method.availableToSellers = input.availableToSellers ?? false;
+                method.ownerStoreId = owner.ownerStoreId;
+                method.ownerSellerId = owner.ownerSellerId;
             },
         });
-        await this.channelService.assignToCurrentChannel(shippingMethod, ctx);
         const newShippingMethod = await this.connection
             .getRepository(ctx, ShippingMethod)
             .save(shippingMethod);
@@ -153,7 +161,7 @@ export class ShippingMethodService {
         await this.eventBus.publish(
             new ShippingMethodEvent(ctx, shippingMethodWithRelations, 'created', input),
         );
-        return assertFound(this.findOne(ctx, newShippingMethod.id));
+        return this.findSaved(ctx, newShippingMethod.id);
     }
 
     async update(ctx: RequestContext, input: UpdateShippingMethodInput): Promise<Translated<ShippingMethod>> {
@@ -161,50 +169,94 @@ export class ShippingMethodService {
         if (!shippingMethod) {
             throw new EntityNotFoundError('ShippingMethod', input.id);
         }
+        const permissions = [Permission.UpdateShippingMethod, Permission.UpdateSettings];
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: shippingMethod,
+            entityType: ShippingMethod,
+            entity: shippingMethod,
+            input: omit(input, ['owner']),
+            storeFields: [],
+            currentValues: { fulfillmentHandler: shippingMethod.fulfillmentHandlerCode },
+            permissions,
+        });
+        if (input.owner) {
+            await this.ownerAccessChecker.assertCanEdit(ctx, shippingMethod, permissions);
+        }
+        this.assertAvailableToSellersAllowed(
+            input.owner ? input.owner.sellerId : shippingMethod.ownerSellerId,
+            input.availableToSellers ?? shippingMethod.availableToSellers,
+        );
         const updatedShippingMethod = await this.translatableSaver.update({
             ctx,
-            input: omit(input, ['checker', 'calculator']),
+            input: omit(input, ['checker', 'calculator', 'owner', 'availableToSellers']),
             entityType: ShippingMethod,
             translationType: ShippingMethodTranslation,
+            beforeSave: sm => {
+                if (input.availableToSellers != null) {
+                    sm.availableToSellers = input.availableToSellers;
+                }
+                if (input.checker) {
+                    sm.checker = this.configArgService.parseInput(
+                        'ShippingEligibilityChecker',
+                        input.checker,
+                        shippingMethod.checker ?? undefined,
+                    );
+                }
+                if (input.calculator) {
+                    sm.calculator = this.configArgService.parseInput(
+                        'ShippingCalculator',
+                        input.calculator,
+                        shippingMethod.calculator ?? undefined,
+                    );
+                }
+                if (input.fulfillmentHandler) {
+                    sm.fulfillmentHandlerCode = this.ensureValidFulfillmentHandlerCode(
+                        sm.code ?? shippingMethod.code,
+                        input.fulfillmentHandler,
+                    );
+                }
+            },
         });
-        if (input.checker) {
-            updatedShippingMethod.checker = this.configArgService.parseInput(
-                'ShippingEligibilityChecker',
-                input.checker,
-                shippingMethod.checker ?? undefined,
-            );
-        }
-        if (input.calculator) {
-            updatedShippingMethod.calculator = this.configArgService.parseInput(
-                'ShippingCalculator',
-                input.calculator,
-                shippingMethod.calculator ?? undefined,
-            );
-        }
-        if (input.fulfillmentHandler) {
-            updatedShippingMethod.fulfillmentHandlerCode = this.ensureValidFulfillmentHandlerCode(
-                updatedShippingMethod.code,
-                input.fulfillmentHandler,
-            );
-        }
         await this.customFieldRelationService.updateRelations(
             ctx,
             ShippingMethod,
             input,
             updatedShippingMethod,
         );
-        await this.connection
-            .getRepository(ctx, ShippingMethod)
-            .save(updatedShippingMethod, { reload: false });
-        await this.eventBus.publish(new ShippingMethodEvent(ctx, updatedShippingMethod, 'updated', input));
-        return assertFound(this.findOne(ctx, shippingMethod.id));
+        const previousOwner = await changeOwner(
+            ctx,
+            {
+                connection: this.connection,
+                ownerAccessChecker: this.ownerAccessChecker,
+            },
+            ShippingMethod,
+            shippingMethod,
+            input.owner,
+            permissions,
+        );
+        // The reloaded entity, as `updatedShippingMethod` has `null` for every nullable column the
+        // input left out (see TranslatableSaver.update()).
+        const updated = await this.findSaved(
+            ctx,
+            shippingMethod.id,
+            this.customFieldRelationService.getRelationPathsInInput(
+                ShippingMethod,
+                input,
+            ) as RelationPaths<ShippingMethod>,
+        );
+        await this.eventBus.publish(new ShippingMethodEvent(ctx, updated, 'updated', input, previousOwner));
+        return updated;
     }
 
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const shippingMethod = await this.connection.getEntityOrThrow(ctx, ShippingMethod, id, {
-            channelId: ctx.channelId,
+            owners: getReadableOwners(ctx),
             where: { deletedAt: IsNull() },
         });
+        await this.ownerAccessChecker.assertCanEdit(ctx, shippingMethod, [
+            Permission.DeleteShippingMethod,
+            Permission.DeleteSettings,
+        ]);
         shippingMethod.deletedAt = new Date();
         await this.connection.getRepository(ctx, ShippingMethod).save(shippingMethod, { reload: false });
         await this.eventBus.publish(new ShippingMethodEvent(ctx, shippingMethod, 'deleted', id));
@@ -213,78 +265,22 @@ export class ShippingMethodService {
         };
     }
 
-    async assignShippingMethodsToChannel(
-        ctx: RequestContext,
-        input: AssignShippingMethodsToChannelInput,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateShippingMethod,
-            Permission.UpdateSettings,
-        ]);
-        if (!hasPermission) {
-            throw new ForbiddenError();
+    private assertAvailableToSellersAllowed(ownerSellerId: ID | null | undefined, value?: boolean | null) {
+        if (ownerSellerId != null && value) {
+            throw new UserInputError('error.shipping-method-seller-owned-not-available-to-sellers');
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const shippingMethods = await this.connection.findByIdsInChannel(
-            ctx,
-            ShippingMethod,
-            input.shippingMethodIds,
-            ctx.channelId,
-            {},
-        );
-        for (const shippingMethod of shippingMethods) {
-            await this.channelService.assignToChannels(ctx, ShippingMethod, shippingMethod.id, [
-                input.channelId,
-            ]);
-        }
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                ShippingMethod,
-                shippingMethods.map(method => method.id),
-                ctx.channelId,
-                {},
-            )
-            .then(methods => methods.map(method => this.translator.translate(method, ctx)));
     }
 
-    async removeShippingMethodsFromChannel(
+    /** The saved ShippingMethod, even if its new owner is not readable in the context. */
+    private async findSaved(
         ctx: RequestContext,
-        input: RemoveShippingMethodsFromChannelInput,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteShippingMethod,
-            Permission.DeleteSettings,
-        ]);
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const shippingMethods = await this.connection.findByIdsInChannel(
-            ctx,
-            ShippingMethod,
-            input.shippingMethodIds,
-            ctx.channelId,
-            {},
+        id: ID,
+        relations: RelationPaths<ShippingMethod> = [],
+    ): Promise<Translated<ShippingMethod>> {
+        return (
+            (await this.findOne(ctx, id, false, relations)) ??
+            assertFound(this.findOne(ctx, id, false, relations, false))
         );
-        for (const shippingMethod of shippingMethods) {
-            await this.channelService.removeFromChannels(ctx, ShippingMethod, shippingMethod.id, [
-                input.channelId,
-            ]);
-        }
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                ShippingMethod,
-                shippingMethods.map(method => method.id),
-                ctx.channelId,
-                {},
-            )
-            .then(methods => methods.map(method => this.translator.translate(method, ctx)));
     }
 
     getShippingEligibilityCheckers(ctx: RequestContext): ConfigurableOperationDefinition[] {
@@ -301,14 +297,24 @@ export class ShippingMethodService {
         return this.configArgService.getDefinitions('FulfillmentHandler').map(x => x.toGraphQlType(ctx));
     }
 
-    async getActiveShippingMethods(ctx: RequestContext): Promise<ShippingMethod[]> {
+    /**
+     * @description
+     * The ShippingMethods of the context's Store, and, since 4.0.0, those of the given Sellers: the
+     * Sellers of an Order's lines, whose methods ship only their own lines.
+     */
+    async getActiveShippingMethods(ctx: RequestContext, sellerIds: ID[] = []): Promise<ShippingMethod[]> {
+        const relations = { customFields: true };
         const shippingMethods = await this.connection.getRepository(ctx, ShippingMethod).find({
-            relations: { channels: true, customFields: true },
-            where: { deletedAt: IsNull() },
+            where: { ownerStoreId: ctx.storeId, deletedAt: IsNull() },
+            relations,
         });
-        return shippingMethods
-            .filter(sm => sm.channels.find(c => idsAreEqual(c.id, ctx.channelId)))
-            .map(m => this.translator.translate(m, ctx));
+        const sellerMethods = sellerIds.length
+            ? await this.connection.getRepository(ctx, ShippingMethod).find({
+                  where: { ownerSellerId: In(sellerIds), deletedAt: IsNull() },
+                  relations,
+              })
+            : [];
+        return [...shippingMethods, ...sellerMethods].map(m => this.translator.translate(m, ctx));
     }
 
     /**

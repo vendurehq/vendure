@@ -3,6 +3,7 @@ import {
     DefaultAssetNamingStrategy,
     defaultConfig,
     DefaultLogger,
+    DefaultPasswordValidationStrategy,
     mergeConfig,
     NoopLogger,
     VendureConfig,
@@ -12,7 +13,17 @@ import { TestingAssetPreviewStrategy } from './testing-asset-preview-strategy';
 import { TestingAssetStorageStrategy } from './testing-asset-storage-strategy';
 import { TestingEntityIdStrategy } from './testing-entity-id-strategy';
 
-export const E2E_DEFAULT_CHANNEL_TOKEN = 'e2e-default-channel';
+/**
+ * The token of the SalesChannel of the first Store in an e2e test server.
+ *
+ * @since 4.0.0
+ */
+export const E2E_DEFAULT_SALES_CHANNEL_TOKEN = 'e2e-default-channel';
+
+/**
+ * @deprecated Use `E2E_DEFAULT_SALES_CHANNEL_TOKEN`.
+ */
+export const E2E_DEFAULT_CHANNEL_TOKEN = E2E_DEFAULT_SALES_CHANNEL_TOKEN;
 
 const logger = process.env.LOG ? new DefaultLogger() : new NoopLogger();
 
@@ -26,6 +37,8 @@ const logger = process.env.LOG ? new DefaultLogger() : new NoopLogger();
  * * `logger: new NoopLogger()` Do no output logs by default
  * * `assetStorageStrategy: new TestingAssetStorageStrategy()` This strategy does not actually persist any binary data to disk.
  * * `assetPreviewStrategy: new TestingAssetPreviewStrategy()` This strategy is a no-op.
+ * * `passwordValidationStrategy: new DefaultPasswordValidationStrategy({ minLength: 4, maxLength: 72 })`
+ *   Allows the short passwords used by test fixtures, such as `'test'` in `populateCustomers()`.
  *
  * ## Logging
  * By default, the testConfig does not output any log messages. This is most desirable to keep a clean CI output.
@@ -46,13 +59,14 @@ export const testConfig: Required<VendureConfig> = mergeConfig(defaultConfig, {
         shopApiPath: SHOP_API_PATH,
         cors: true,
     },
-    defaultChannelToken: E2E_DEFAULT_CHANNEL_TOKEN,
+    defaultSalesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     authOptions: {
         tokenMethod: 'bearer',
         requireVerification: true,
         cookieOptions: {
             secret: 'some-secret',
         },
+        passwordValidationStrategy: new DefaultPasswordValidationStrategy({ minLength: 4, maxLength: 72 }),
     },
     dbConnectionOptions: {
         type: 'sqljs',

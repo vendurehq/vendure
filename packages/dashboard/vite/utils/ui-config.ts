@@ -2,6 +2,9 @@ import {
     ADMIN_API_PATH,
     DEFAULT_AUTH_TOKEN_HEADER_KEY,
     DEFAULT_CHANNEL_TOKEN_KEY,
+    DEFAULT_MARKET_CODE_KEY,
+    DEFAULT_SELLER_HEADER_KEY,
+    DEFAULT_STORE_HEADER_KEY,
 } from '@vendure/common/lib/shared-constants';
 import type { VendureConfig } from '@vendure/core';
 
@@ -36,6 +39,12 @@ export function getUiConfig(
             DEFAULT_AUTH_TOKEN_HEADER_KEY,
         channelTokenKey:
             pluginOptions.api?.channelTokenKey ?? apiOptions.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY,
+        storeHeaderKey:
+            pluginOptions.api?.storeHeaderKey ?? apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
+        sellerHeaderKey:
+            pluginOptions.api?.sellerHeaderKey ?? apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY,
+        marketCodeKey:
+            pluginOptions.api?.marketCodeKey ?? apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY,
     };
 
     // Merge i18n configuration with defaults

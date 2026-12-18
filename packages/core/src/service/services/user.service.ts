@@ -19,12 +19,13 @@ import {
     VerificationTokenInvalidError,
 } from '../../common/error/generated-graphql-shop-errors';
 import { Instrument } from '../../common/instrument-decorator';
-import { isEmailAddressLike, normalizeEmailAddress } from '../../common/utils';
+import { idsAreEqual, isEmailAddressLike, normalizeEmailAddress } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { NativeAuthenticationMethod } from '../../entity/authentication-method/native-authentication-method.entity';
 import { User } from '../../entity/user/user.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
+import { getActivePoolId } from '../helpers/utils/pool-scope';
 import { VerificationTokenGenerator } from '../helpers/verification-token-generator/verification-token-generator';
 
 /**
@@ -56,10 +57,16 @@ export class UserService {
             .then(result => result ?? undefined);
     }
 
+    /**
+     * @description
+     * Finds a User by email address. Customer Users are looked up in a {@link CustomerPool}: the
+     * pool of the active Store unless `poolId` is given. Administrator Users are not scoped.
+     */
     async getUserByEmailAddress(
         ctx: RequestContext,
         emailAddress: string,
         userType?: 'administrator' | 'customer',
+        poolId?: ID,
     ): Promise<User | undefined> {
         const entity = userType ?? (ctx.apiType === 'admin' ? 'administrator' : 'customer');
         const table = `${this.configService.dbConnectionOptions.entityPrefix ?? ''}${entity}`;
@@ -70,6 +77,14 @@ export class UserService {
             .innerJoin(table, table, `${table}.userId = user.id`)
             .leftJoinAndSelect('user.authenticationMethods', 'authenticationMethods')
             .where('user.deletedAt IS NULL');
+
+        if (entity === 'customer') {
+            // Customer identity is scoped by pool: the same email address can belong to a different
+            // Customer (and User) in another pool. Administrators are not scoped.
+            qb.andWhere(`${table}.poolId = :poolId`, {
+                poolId: poolId ?? (await getActivePoolId(ctx, this.connection)),
+            });
+        }
 
         if (isEmailAddressLike(emailAddress)) {
             qb.andWhere('LOWER(user.identifier) = :identifier', {
@@ -86,7 +101,7 @@ export class UserService {
     /**
      * @description
      * Creates a new customer User using the {@link NativeAuthenticationStrategy}. The
-     * Customer role's permissions are derived from the Customer's channel memberships at
+     * Customer role's permissions are derived from the Customer's store memberships at
      * permission-resolution time, so no role bookkeeping happens here.
      */
     async createCustomerUser(
@@ -271,6 +286,23 @@ export class UserService {
 
     /**
      * @description
+     * Creates the User of an Administrator who is invited rather than given a password. The User is
+     * unverified and has no authentication method: the {@link AuthenticationStrategy} which sends
+     * the invite adds one in its `inviteAdministrator()` method.
+     *
+     * @since 3.9.0
+     */
+    createInvitedAdminUser(ctx: RequestContext, identifier: string): Promise<User> {
+        const user = new User({
+            identifier: normalizeEmailAddress(identifier),
+            verified: false,
+            authenticationMethods: [],
+        });
+        return this.connection.getRepository(ctx, User).save(user);
+    }
+
+    /**
+     * @description
      * Creates a new User which will be responsible for the permissions of an API-Key.
      *
      * IMPORTANT: The caller is responsible for granting the User its Roles via
@@ -344,6 +376,29 @@ export class UserService {
         } else {
             return new VerificationTokenInvalidError();
         }
+    }
+
+    /**
+     * @description
+     * Returns the User whose {@link NativeAuthenticationMethod} has the given `verificationToken`.
+     * A soft-deleted User is not returned. Like {@link UserService.getUserByPasswordResetToken},
+     * this does not check whether the token has expired, and it does not use the token up.
+     *
+     * @since 3.9.0
+     */
+    async getUserByVerificationToken(
+        ctx: RequestContext,
+        verificationToken: string,
+    ): Promise<User | undefined> {
+        const user = await this.connection
+            .getRepository(ctx, User)
+            .createQueryBuilder('user')
+            .leftJoinAndSelect('user.authenticationMethods', 'aums')
+            .leftJoin('user.authenticationMethods', 'authenticationMethod')
+            .where('authenticationMethod.verificationToken = :verificationToken', { verificationToken })
+            .andWhere('user.deletedAt IS NULL')
+            .getOne();
+        return user ?? undefined;
     }
 
     /**
@@ -524,6 +579,7 @@ export class UserService {
             // gate would keep the now-owned credential non-authenticatable.
             nativeAuthMethod.verificationToken = null;
             await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
+            await this.deleteSessionsAfterPasswordChange(ctx, user.id);
             if (user.verified === false && this.configService.authOptions.requireVerification) {
                 // This code path represents an edge-case in which the Customer creates an account,
                 // but prior to verifying their email address, they start the password reset flow.
@@ -661,7 +717,37 @@ export class UserService {
         await this.connection
             .getRepository(ctx, NativeAuthenticationMethod)
             .save(nativeAuthMethod, { reload: false });
+        await this.deleteSessionsAfterPasswordChange(ctx, userId, { keepCurrentSession: true });
         return true;
+    }
+
+    /**
+     * @description
+     * Logs the User out everywhere after their password has changed, so that a session obtained
+     * with the old password stops working. API-key sessions are kept.
+     *
+     * With `keepCurrentSession`, the session of the request is kept if it belongs to this User, so
+     * that a User who changed their own password stays logged in. A password reset should not keep
+     * it, because the reset is how a User recovers an account someone else may be using.
+     *
+     * `updatePassword()` and `resetPasswordByToken()` call this already. Call it after setting a
+     * new password hash any other way.
+     *
+     * @since 3.8.3
+     */
+    async deleteSessionsAfterPasswordChange(
+        ctx: RequestContext,
+        userId: ID,
+        options: { keepCurrentSession?: boolean } = {},
+    ): Promise<void> {
+        const exceptSessionToken =
+            options.keepCurrentSession && ctx.session && idsAreEqual(ctx.activeUserId, userId)
+                ? ctx.session.token
+                : undefined;
+        // Dynamic import to avoid the circular dependency of SessionService
+        await this.moduleRef
+            .get((await import('./session.service.js')).SessionService)
+            .deleteLoginSessionsByUser(ctx, userId, { exceptSessionToken });
     }
 
     private async validatePassword(

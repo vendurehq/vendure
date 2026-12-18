@@ -7,6 +7,17 @@ order: 3
 
 An Order is created whenever someone adds an item to their cart in the storefront. In Vendure, there is no distinction between a "cart" and an "order". Thus a "cart" is just an Order which has not yet passed through the checkout process.
 
+## The Order List
+
+The Order List shows the orders of the Store you work in. Its **Store** column shows the Store of each order.
+You can also show the Market and the Sales channel of each order from the column settings. The
+Sales channel column needs a permission to read Sales channels.
+
+If you can work in more than one Store, pick the Store in the **Store** picker above the list. If
+you can work in all Stores, the picker also offers **All Stores**, which lists the orders of every
+Store. The Store you pick is part of the page address, so a link to the list opens it with the same
+Store. An order opens in its own Store, whichever Store the list shows.
+
 ## The Order Workflow
 
 The exact set of stages that an Order goes through can be customized in Vendure to suit your particular business needs, but we can look at the default steps to get a good idea of the typical workflow:

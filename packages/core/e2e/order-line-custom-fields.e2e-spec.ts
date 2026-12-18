@@ -1,16 +1,26 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
-import { mergeConfig, OrderLine, Product, TransactionalConnection } from '@vendure/core';
+import {
+    ConfigService,
+    mergeConfig,
+    OrderLine,
+    OrderService,
+    Product,
+    RequestContextService,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { FragmentOf as AdminFragmentOf, graphql as adminGraphql } from './graphql/graphql-admin';
 import { FragmentOf, graphql } from './graphql/graphql-shop';
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
+
+// The generated shop types declare no fields for OrderLineCustomFieldsInput.
+const customFieldsInput = (input: Record<string, unknown>) => input as never;
 
 const orderWithCustomFieldsFragment = graphql(`
     fragment OrderWithCustomFields on Order {
@@ -300,6 +310,8 @@ const customConfig = mergeConfig(testConfig(), {
                     { name: 'b', type: 'string' },
                 ],
             },
+            // Only server-side code can set an internal field.
+            { name: 'internalField', type: 'string', internal: true, nullable: true },
             {
                 name: 'superAdminField',
                 type: 'string',
@@ -336,7 +348,11 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-                customFields: { stringField: 'test value', intField: 42, booleanField: true },
+                customFields: customFieldsInput({
+                    stringField: 'test value',
+                    intField: 42,
+                    booleanField: true,
+                }),
             });
             orderGuard.assertSuccess(addItemToOrder);
 
@@ -354,7 +370,7 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_2',
                 quantity: 1,
-                customFields: { relationFieldId: 'T_1' },
+                customFields: customFieldsInput({ relationFieldId: 'T_1' }),
             });
             orderGuard.assertSuccess(addItemToOrder);
 
@@ -368,12 +384,12 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_3',
                 quantity: 1,
-                customFields: {
+                customFields: customFieldsInput({
                     stringField: 'initial value',
                     intField: 100,
                     booleanField: false,
                     nullableField: 'not null',
-                },
+                }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             const orderLineId = addItemToOrder.lines[0].id;
@@ -381,14 +397,14 @@ describe('OrderLine Custom Fields', () => {
             const { adjustOrderLine } = await shopClient.query(adjustOrderLineWithCustomFieldsDocument, {
                 orderLineId,
                 quantity: 2,
-                customFields: {
+                customFields: customFieldsInput({
                     stringField: 'updated value',
-                },
+                }),
             });
             orderGuard.assertSuccess(adjustOrderLine);
 
             const updatedLine = adjustOrderLine.lines.find(line => line.id === orderLineId);
-            expect(updatedLine.customFields).toEqual({
+            expect(updatedLine?.customFields).toEqual({
                 stringField: 'updated value', // updated
                 intField: 100, // preserved
                 booleanField: false, // preserved
@@ -403,12 +419,12 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
-                customFields: {
+                customFields: customFieldsInput({
                     stringField: 'initial value',
                     intField: 100,
                     booleanField: false,
                     nullableField: 'not null',
-                },
+                }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             const orderLineId = addItemToOrder.lines[0].id;
@@ -416,15 +432,15 @@ describe('OrderLine Custom Fields', () => {
             const { adjustOrderLine } = await shopClient.query(adjustOrderLineWithCustomFieldsDocument, {
                 orderLineId,
                 quantity: 2,
-                customFields: {
+                customFields: customFieldsInput({
                     intField: 200,
                     booleanField: true,
-                },
+                }),
             });
             orderGuard.assertSuccess(adjustOrderLine);
 
             const updatedLine = adjustOrderLine.lines.find(line => line.id === orderLineId);
-            expect(updatedLine.customFields).toEqual({
+            expect(updatedLine?.customFields).toEqual({
                 stringField: 'initial value', // preserved
                 intField: 200, // updated
                 booleanField: true, // updated
@@ -439,12 +455,12 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-                customFields: {
+                customFields: customFieldsInput({
                     stringField: 'initial value',
                     intField: 100,
                     booleanField: false,
                     nullableField: 'not null',
-                },
+                }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             const orderLineId = addItemToOrder.lines[0].id;
@@ -452,14 +468,14 @@ describe('OrderLine Custom Fields', () => {
             const { adjustOrderLine } = await shopClient.query(adjustOrderLineWithCustomFieldsDocument, {
                 orderLineId,
                 quantity: 2,
-                customFields: {
+                customFields: customFieldsInput({
                     nullableField: null,
-                },
+                }),
             });
             orderGuard.assertSuccess(adjustOrderLine);
 
             const updatedLine = adjustOrderLine.lines.find(line => line.id === orderLineId);
-            expect(updatedLine.customFields).toEqual({
+            expect(updatedLine?.customFields).toEqual({
                 stringField: 'initial value', // preserved
                 intField: 100, // preserved
                 booleanField: false, // preserved
@@ -474,12 +490,12 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_2',
                 quantity: 1,
-                customFields: {
+                customFields: customFieldsInput({
                     stringField: 'initial value',
                     intField: 100,
                     booleanField: false,
                     nullableField: 'not null',
-                },
+                }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             const orderLineId = addItemToOrder.lines[0].id;
@@ -487,14 +503,14 @@ describe('OrderLine Custom Fields', () => {
             const { adjustOrderLine } = await shopClient.query(adjustOrderLineWithCustomFieldsDocument, {
                 orderLineId,
                 quantity: 2,
-                customFields: {
+                customFields: customFieldsInput({
                     relationFieldId: 'T_1',
-                },
+                }),
             });
             orderGuard.assertSuccess(adjustOrderLine);
 
             const updatedLine = adjustOrderLine.lines.find(line => line.id === orderLineId);
-            expect(updatedLine.customFields).toEqual({
+            expect(updatedLine?.customFields).toEqual({
                 stringField: 'initial value', // preserved
                 intField: 100, // preserved
                 booleanField: false, // preserved
@@ -512,13 +528,13 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_3',
                 quantity: 1,
-                customFields: {
+                customFields: customFieldsInput({
                     stringField: 'initial value',
                     intField: 100,
                     booleanField: false,
                     nullableField: 'not null',
                     relationFieldId: 'T_1',
-                },
+                }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             const orderLineId = addItemToOrder.lines[0].id;
@@ -526,14 +542,14 @@ describe('OrderLine Custom Fields', () => {
             const { adjustOrderLine } = await shopClient.query(adjustOrderLineWithCustomFieldsDocument, {
                 orderLineId,
                 quantity: 2,
-                customFields: {
+                customFields: customFieldsInput({
                     relationFieldId: null,
-                },
+                }),
             });
             orderGuard.assertSuccess(adjustOrderLine);
 
             const updatedLine = adjustOrderLine.lines.find(line => line.id === orderLineId);
-            expect(updatedLine.customFields).toEqual({
+            expect(updatedLine?.customFields).toEqual({
                 stringField: 'initial value', // preserved
                 intField: 100, // preserved
                 booleanField: false, // preserved
@@ -557,7 +573,7 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId,
                 quantity: 1,
-                customFields: { defaultedField: 'explicit value' },
+                customFields: customFieldsInput({ defaultedField: 'explicit value' }),
             });
             orderGuard.assertSuccess(addItemToOrder);
             return addItemToOrder.lines[0].id;
@@ -568,7 +584,7 @@ describe('OrderLine Custom Fields', () => {
         it('applies the default to an addItemToOrder selected through an inline fragment', async () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderInlineFragmentDocument, {
                 productVariantId: 'T_1',
-                customFields: { defaultedField: null },
+                customFields: customFieldsInput({ defaultedField: null }),
             });
             orderGuard.assertSuccess(addItemToOrder);
 
@@ -582,9 +598,9 @@ describe('OrderLine Custom Fields', () => {
                 adjustOrderLineThenAddItemToOrderDocument,
                 {
                     orderLineId: adjustedLineId,
-                    adjustCustomFields: {},
+                    adjustCustomFields: customFieldsInput({}),
                     productVariantId: 'T_2',
-                    addCustomFields: { defaultedField: null },
+                    addCustomFields: customFieldsInput({ defaultedField: null }),
                 },
             );
             orderGuard.assertSuccess(adjustOrderLine);
@@ -600,9 +616,9 @@ describe('OrderLine Custom Fields', () => {
                 addItemToOrderThenAdjustOrderLineDocument,
                 {
                     orderLineId: adjustedLineId,
-                    adjustCustomFields: { defaultedField: null },
+                    adjustCustomFields: customFieldsInput({ defaultedField: null }),
                     productVariantId: 'T_2',
-                    addCustomFields: {},
+                    addCustomFields: customFieldsInput({}),
                 },
             );
             orderGuard.assertSuccess(addItemToOrder);
@@ -863,12 +879,97 @@ describe('OrderLine Custom Fields', () => {
         });
     });
 
+    // A plugin can write a readonly or an internal OrderLine custom field after it creates the line.
+    // The API input cannot contain such a field, so the field must not prevent a merge.
+    describe('readonly and internal fields set by server-side code', () => {
+        // The service layer uses the database ID, not the "T_" ID of the API.
+        function decodeId(id: string) {
+            const { entityIdStrategy } = server.app.get(ConfigService).entityOptions;
+            if (!entityIdStrategy?.decodeId) {
+                throw new Error('The entityIdStrategy cannot decode IDs');
+            }
+            return entityIdStrategy.decodeId(id);
+        }
+
+        async function setServerSideFields(orderLineId: string) {
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(OrderLine)
+                .update(decodeId(orderLineId), {
+                    customFields: { readonlyField: 'server value', internalField: 'server value' },
+                } as any);
+        }
+
+        it('merges into the existing line when the input has custom fields', async () => {
+            const input = { productVariantId: 'T_1', quantity: 1, customFields: { stringField: 'merge' } };
+            const { addItemToOrder: first } = await shopClient.query(
+                addItemToOrderWithCustomFieldsDocument,
+                input,
+            );
+            orderGuard.assertSuccess(first);
+            await setServerSideFields(first.lines[0].id);
+
+            const { addItemToOrder: second } = await shopClient.query(
+                addItemToOrderWithCustomFieldsDocument,
+                input,
+            );
+            orderGuard.assertSuccess(second);
+
+            expect(second.lines.length).toBe(1);
+            expect(second.lines[0].id).toBe(first.lines[0].id);
+            expect(second.lines[0].quantity).toBe(2);
+        });
+
+        it('merges into the existing line when the input has no custom fields', async () => {
+            const input = { productVariantId: 'T_1', quantity: 1 };
+            const { addItemToOrder: first } = await shopClient.query(
+                addItemToOrderWithCustomFieldsDocument,
+                input,
+            );
+            orderGuard.assertSuccess(first);
+            await setServerSideFields(first.lines[0].id);
+
+            const { addItemToOrder: second } = await shopClient.query(
+                addItemToOrderWithCustomFieldsDocument,
+                input,
+            );
+            orderGuard.assertSuccess(second);
+
+            expect(second.lines.length).toBe(1);
+            expect(second.lines[0].quantity).toBe(2);
+        });
+
+        it('compares a readonly field that a service-level input specifies', async () => {
+            const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+                customFields: { stringField: 'service' },
+            });
+            orderGuard.assertSuccess(addItemToOrder);
+            await setServerSideFields(addItemToOrder.lines[0].id);
+
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const orderService = server.app.get(OrderService);
+            const addReadonlyValue = (readonlyField: string) =>
+                orderService.addItemToOrder(ctx, decodeId(addItemToOrder.id), decodeId('T_1'), 1, {
+                    stringField: 'service',
+                    readonlyField,
+                });
+
+            const matching = await addReadonlyValue('server value');
+            expect((matching as any).lines.length).toBe(1);
+
+            const different = await addReadonlyValue('other value');
+            expect((different as any).lines.length).toBe(2);
+        });
+    });
+
     describe('edge cases', () => {
         it('should handle empty custom fields object', async () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
-                customFields: {},
+                customFields: customFieldsInput({}),
             });
             orderGuard.assertSuccess(addItemToOrder);
 
@@ -887,7 +988,7 @@ describe('OrderLine Custom Fields', () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-                customFields: { stringField: 'will be preserved', intField: 999 },
+                customFields: customFieldsInput({ stringField: 'will be preserved', intField: 999 }),
             });
             orderGuard.assertSuccess(addItemToOrder);
 
@@ -896,12 +997,12 @@ describe('OrderLine Custom Fields', () => {
             const { adjustOrderLine } = await shopClient.query(adjustOrderLineWithCustomFieldsDocument, {
                 orderLineId: lineId,
                 quantity: 2,
-                customFields: {},
+                customFields: customFieldsInput({}),
             });
             orderGuard.assertSuccess(adjustOrderLine);
 
             const updatedLine = adjustOrderLine.lines.find(line => line.id === lineId);
-            expect(updatedLine.customFields).toEqual({
+            expect(updatedLine?.customFields).toEqual({
                 stringField: 'will be preserved', // preserved when empty object passed
                 intField: 999, // preserved when empty object passed
                 booleanField: null, // default value for unset fields

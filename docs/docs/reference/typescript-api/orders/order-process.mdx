@@ -21,7 +21,7 @@ your VendureConfig.
 :::
 
 ```ts title="Signature"
-interface OrderProcess<State extends keyof CustomOrderStates | string> extends InjectableStrategy {
+interface OrderProcess<State extends keyof OrderStates | string> extends InjectableStrategy {
     transitions?: Transitions<State, State | OrderState> & Partial<Transitions<OrderState | State>>;
     onTransitionStart?: OnTransitionStartFn<State | OrderState, OrderTransitionData>;
     onTransitionEnd?: OnTransitionEndFn<State | OrderState, OrderTransitionData>;
@@ -59,7 +59,7 @@ interface OrderProcess<State extends keyof CustomOrderStates | string> extends I
 </div>
 ## DefaultOrderProcessOptions
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="51" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="55" packageName="@vendure/core" since="2.0.0" />
 
 Options which can be passed to the [configureDefaultOrderProcess](/reference/typescript-api/orders/order-process#configuredefaultorderprocess) function
 to configure an instance of the default [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess). By default, all
@@ -74,6 +74,8 @@ interface DefaultOrderProcessOptions {
     arrangingPaymentRequiresCustomer?: boolean;
     arrangingPaymentRequiresShipping?: boolean;
     arrangingPaymentRequiresStock?: boolean;
+    arrangingPaymentRequiresPurchasableLines?: boolean;
+    arrangingPaymentRequiresFinalPrices?: boolean;
     checkPaymentsCoverTotal?: boolean;
     checkAllItemsBeforeCancel?: boolean;
     checkFulfillmentStates?: boolean;
@@ -93,8 +95,8 @@ with the Modification.
 
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
 
-Prevents an Order from transitioning out of the `ArrangingAdditionalPayment` state if
-the Order's Payments do not cover the full amount of `totalWithTax`.
+Prevents an Order from transitioning out of the `ArrangingAdditionalPayment` state (except
+to `Cancelled`) if the Order's Payments do not cover the full amount of `totalWithTax`.
 ### checkAllVariantsExist
 
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
@@ -117,13 +119,33 @@ associated with it.
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
 
 Prevents transition to the `ArrangingPayment` state if the active Order has no shipping
-method set.
+method set, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
+such as a ShippingMethod that is no longer eligible: see [OrderPricingReason](/reference/typescript-api/orders/order-pricing-reason#orderpricingreason). With an
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) other than the [DefaultOrderPricingStrategy](/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy), the eligibility
+of the chosen ShippingMethods is also checked directly.
 ### arrangingPaymentRequiresStock
 
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
 
 Prevents transition to the `ArrangingPayment` state if there is insufficient saleable
 stock to cover the contents of the Order.
+### arrangingPaymentRequiresPurchasableLines
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+Prevents the transition from `AddingItems` to `ArrangingPayment` while a line of the Order
+can't be bought, as `OrderService.checkOrderLines()` finds. Each such line records why in its
+`notPurchasableReason`, and `OrderService.transitionToState()` returns an
+`OrderLinesNotPurchasableError` listing them. A line with no saleable stock (`OUT_OF_STOCK`)
+blocks only while `arrangingPaymentRequiresStock` is on.
+### arrangingPaymentRequiresFinalPrices
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+Prevents transition to the `ArrangingPayment` state while the Order's `pricingStatus` is
+`estimate`, for example while an external price service is unavailable, or while the Order
+has a pricing problem that makes its prices an estimate. The prices are checked after the
+Order is priced for payment.
 ### checkPaymentsCoverTotal
 
 <MemberInfo kind="property" type={`boolean`} default={`true`}   />
@@ -144,11 +166,14 @@ Prevents transition to the `Shipped`, `PartiallyShipped`, `Delivered` & `Partial
 there are corresponding Fulfillments in the correct states to allow this. E.g. `Shipped` only if all items in
 the Order are part of a Fulfillment which itself is in the `Shipped` state.
 
+`OrderType.Aggregate` Orders always skip these direct fulfillment-line checks because Fulfillments belong
+to their `SellerOrder`s rather than the aggregate Order itself.
+
 
 </div>
 ## configureDefaultOrderProcess
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="164" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="197" packageName="@vendure/core" since="2.0.0" />
 
 Used to configure a customized instance of the default [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) that ships with Vendure.
 Using this function allows you to turn off certain checks and constraints that are enabled by default.
@@ -183,7 +208,7 @@ Parameters
 
 ## defaultOrderProcess
 
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="529" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-process.ts" sourceLine="661" packageName="@vendure/core" since="2.0.0" />
 
 This is the built-in [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) that ships with Vendure. A customized version of this process
 can be created using the [configureDefaultOrderProcess](/reference/typescript-api/orders/order-process#configuredefaultorderprocess) function, which allows you to pass in an object
@@ -191,7 +216,7 @@ to enable/disable certain checks.
 
 ## OrderStates
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-state-machine/order-state.ts" sourceLine="21" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/order-state-machine/order-state.ts" sourceLine="12" packageName="@vendure/core" since="2.0.0" />
 
 An interface to extend the [OrderState](/reference/typescript-api/orders/order-process#orderstate) type.
 
@@ -202,7 +227,7 @@ interface OrderStates {
 ```
 ## OrderState
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-state-machine/order-state.ts" sourceLine="42" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/order-state-machine/order-state.ts" sourceLine="33" packageName="@vendure/core" />
 
 These are the default states of the Order process. They can be augmented and
 modified by using the [OrderOptions](/reference/typescript-api/orders/order-options#orderoptions) `process` property, and by default
@@ -219,16 +244,11 @@ the [defaultOrderProcess](/reference/typescript-api/orders/order-process#default
 - `ArrangingAdditionalPayment`
 
 ```ts title="Signature"
-type OrderState = | 'Created'
-    | 'Draft'
-    | 'AddingItems'
-    | 'Cancelled'
-    | keyof CustomOrderStates
-    | keyof OrderStates
+type OrderState = 'Created' | 'Draft' | 'AddingItems' | 'Cancelled' | keyof OrderStates
 ```
 ## OrderTransitionData
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-state-machine/order-state.ts" sourceLine="57" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/order-state-machine/order-state.ts" sourceLine="42" packageName="@vendure/core" />
 
 This is the object passed to the [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) state transition hooks.
 

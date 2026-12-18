@@ -1,6 +1,6 @@
 import { cn } from '@/vdb/lib/utils.js';
 import { Image } from 'lucide-react';
-import React from 'react';
+import React, { useState } from 'react';
 
 /**
  * @description
@@ -99,8 +99,8 @@ export interface VendureImageProps extends React.ImgHTMLAttributes<HTMLImageElem
     useFocalPoint?: boolean;
     /**
      * @description
-     * The fallback to show if no asset is provided. If no fallback is provided,
-     * a default placeholder will be shown.
+     * The fallback to show if no asset is provided or the image fails to load. If no
+     * fallback is provided, a default placeholder will be shown.
      */
     fallback?: React.ReactNode;
     /**
@@ -123,6 +123,9 @@ export interface VendureImageProps extends React.ImgHTMLAttributes<HTMLImageElem
  * * Quality
  * * Focal point
  * * Fallback
+ *
+ * When the image fails to load, the `<img>` element is replaced by the fallback or the
+ * placeholder.
  *
  * @example
  * ```tsx
@@ -152,8 +155,11 @@ export function VendureImage({
     className,
     style,
     ref,
+    onError,
     ...imgProps
 }: VendureImageProps) {
+    const [failedImage, setFailedImage] = useState<string>();
+
     if (!asset?.preview) {
         return fallback ? (
             <>{fallback}</>
@@ -192,6 +198,32 @@ export function VendureImage({
 
     const minDimensions = getMinDimensions(preset, width, height);
 
+    const imageKey = JSON.stringify([asset.id, imgProps.src ?? url.toString(), imgProps.srcSet]);
+    // Forget a failure once the image changes, so that going back to it tries again.
+    if (failedImage && failedImage !== imageKey) {
+        setFailedImage(undefined);
+    }
+    if (failedImage === imageKey) {
+        return fallback ? (
+            <>{fallback}</>
+        ) : (
+            // The size is a class, not an inline style, so that the caller's size classes
+            // win over it, as they do over the width and height of the image.
+            <PlaceholderImage
+                className={cn('h-(--vdr-image-height) w-(--vdr-image-width)', className)}
+                style={
+                    {
+                        // The `full` preset has no size here. 1200 is its placeholder size.
+                        '--vdr-image-width': `${minDimensions.width ?? 1200}px`,
+                        '--vdr-image-height': `${minDimensions.height ?? 1200}px`,
+                        ...style,
+                    } as React.CSSProperties
+                }
+                onClick={imgProps.onClick}
+            />
+        );
+    }
+
     return (
         <img
             src={url.toString()}
@@ -203,6 +235,10 @@ export function VendureImage({
             loading="lazy"
             ref={ref}
             {...imgProps}
+            onError={event => {
+                onError?.(event);
+                setFailedImage(imageKey);
+            }}
         />
     );
 }
@@ -270,8 +306,16 @@ export function PlaceholderImage({
         }
     }
     return (
-        <div className={cn(className, 'rounded-sm bg-muted')} style={{ width, height }} {...props}>
-            <Image className="w-full h-full text-muted-foreground" />
+        // A quiet box with a small centred icon, so a row without an image does not draw the eye.
+        <div
+            className={cn(className, 'flex shrink-0 items-center justify-center rounded-sm bg-muted')}
+            style={{ width, height }}
+            {...props}
+        >
+            <Image
+                aria-hidden
+                className="size-2/5 max-h-12 max-w-12 stroke-[1.75] text-muted-foreground/70"
+            />
         </div>
     );
 }

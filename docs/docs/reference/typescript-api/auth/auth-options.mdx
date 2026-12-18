@@ -2,13 +2,12 @@
 title: "AuthOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="443" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="522" packageName="@vendure/core" />
 
 The AuthOptions define how authentication and authorization is managed.
 
 ```ts title="Signature"
 interface AuthOptions {
-    disableAuth?: boolean;
     tokenMethod?: 'cookie' | 'bearer' | ReadonlyArray<'cookie' | 'bearer' | 'api-key'>;
     cookieOptions?: CookieOptions;
     authTokenHeaderKey?: string;
@@ -28,20 +27,14 @@ interface AuthOptions {
     passwordValidationStrategy?: PasswordValidationStrategy;
     verificationTokenStrategy?: VerificationTokenStrategy;
     entityAccessControlStrategy?: EntityAccessControlStrategy;
-    customerChannelAssignmentStrategy?: CustomerChannelAssignmentStrategy;
+    customerStoreLinkStrategy?: CustomerStoreLinkStrategy;
     disableLastLoginUpdate?: boolean;
+    customerImpersonation?: CustomerImpersonationOptions;
 }
 ```
 
 <div className="members-wrapper">
 
-### disableAuth
-
-<MemberInfo kind="property" type={`boolean`} default={`false`}   />
-
-Disable authentication & permissions checks.
-NEVER set the to true in production. It exists
-only to aid certain development tasks.
 ### tokenMethod
 
 <MemberInfo kind="property" type={`'cookie' | 'bearer' | ReadonlyArray<'cookie' | 'bearer' | 'api-key'>`} default={`'cookie'`}   />
@@ -120,6 +113,9 @@ Sets the length of time that a verification token is valid for, after which the 
 
 If passed as a number should represent milliseconds and if passed as a string describes a time span per
 [zeit/ms](https://github.com/zeit/ms.js).  Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
+
+The expiry of an Administrator invite, as shown in the invite email and the admin UI, is also
+calculated from this value. A custom `verificationTokenStrategy` should use the same lifetime.
 ### superadminCredentials
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/superadmin-credentials#superadmincredentials'>SuperadminCredentials</a>`}   />
@@ -143,6 +139,9 @@ is handled in the Admin API.
 
 Allows custom Permissions to be defined, which can be used to restrict access to custom
 GraphQL resolvers defined in plugins.
+
+Each definition may list the `scopes` at which it applies: `global`, `store` and `seller`.
+A definition without `scopes` applies at all three.
 ### passwordHashingStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/password-hashing-strategy#passwordhashingstrategy'>PasswordHashingStrategy</a>`} default={`<a href='/reference/typescript-api/auth/bcrypt-password-hashing-strategy#bcryptpasswordhashingstrategy'>BcryptPasswordHashingStrategy</a>`}  since="1.3.0"  />
@@ -182,6 +181,9 @@ policy, which you can do like this:
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/verification-token-strategy#verificationtokenstrategy'>VerificationTokenStrategy</a>`} default={`<a href='/reference/typescript-api/auth/default-verification-token-strategy#defaultverificationtokenstrategy'>DefaultVerificationTokenStrategy</a>`}  since="3.2.0"  />
 
 Allows you to customize the way verification tokens are generated.
+
+Administrator invites show an expiry of `verificationTokenDuration` after the invite was sent,
+so a strategy which validates tokens for a different length of time should use that option too.
 ### entityAccessControlStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/entity-access-control-strategy#entityaccesscontrolstrategy'>EntityAccessControlStrategy</a>`} default={`<a href='/reference/typescript-api/auth/entity-access-control-strategy#defaultentityaccesscontrolstrategy'>DefaultEntityAccessControlStrategy</a>`}  since="3.6.0" experimental="true" />
@@ -193,13 +195,13 @@ Allows you to define access control for entity queries at three levels:
 - `applyAccessControl()` — synchronous row-level QB filtering (every entity query)
 
 **Developer preview:** this API is subject to change in future releases.
-### customerChannelAssignmentStrategy
+### customerStoreLinkStrategy
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/customer-channel-assignment-strategy#customerchannelassignmentstrategy'>CustomerChannelAssignmentStrategy</a>`} default={`<a href='/reference/typescript-api/auth/customer-channel-assignment-strategy#defaultcustomerchannelassignmentstrategy'>DefaultCustomerChannelAssignmentStrategy</a>`}  since="3.7.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy'>CustomerStoreLinkStrategy</a>`} default={`<a href='/reference/typescript-api/auth/customer-store-link-strategy#defaultcustomerstorelinkstrategy'>DefaultCustomerStoreLinkStrategy</a>`}  since="4.0.0"  />
 
-Determines whether an authenticated Customer is auto-assigned to the active Channel.
-This is skipped for the default channel, `disableAuth`, and registration/checkout flows.
-The default strategy always assigns.
+Determines whether Vendure links an authenticated Customer to the active Store in the
+Customer's pool on sign-in. Vendure skips this strategy in a global context and when a
+Customer is created in the Store. The default strategy always links.
 ### disableLastLoginUpdate
 
 <MemberInfo kind="property" type={`boolean`} default={`false`}  since="3.8.0"  />
@@ -207,6 +209,12 @@ The default strategy always assigns.
 When set to `true`, the `User.lastLogin` field is not updated when a user logs in.
 Each login otherwise writes to the `user` table, which can become a bottleneck for
 storefronts that authenticate on a large proportion of requests.
+### customerImpersonation
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/customer-impersonation-options#customerimpersonationoptions'>CustomerImpersonationOptions</a>`}  since="4.0.0"  />
+
+Configures how administrators log in to the storefront as a Customer. See
+[CustomerImpersonationOptions](/reference/typescript-api/auth/customer-impersonation-options#customerimpersonationoptions).
 
 
 </div>

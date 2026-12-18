@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { SelectQueryBuilder } from 'typeorm';
+import { EntityMetadata, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { ConfigService } from '../../../config/config.service';
+import { CustomFields, isStoreScopedCustomField } from '../../../config/custom-field/custom-field-types';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
@@ -56,7 +58,7 @@ import { mergeDeep } from './merge-deep';
  * This `hydrate` method will _also_ automatically take care or translating any
  * translatable entities (e.g. Product, Collection, Facet), and if the `applyProductVariantPrices`
  * options is used (see {@link HydrateOptions}), any related ProductVariant will have the correct
- * Channel-specific prices applied to them.
+ * Store-specific prices applied to them.
  *
  * Custom field relations may also be hydrated:
  *
@@ -78,6 +80,7 @@ export class EntityHydrator {
         private connection: TransactionalConnection,
         private productPriceApplicator: ProductPriceApplicator,
         private translator: TranslatorService,
+        private configService: ConfigService,
     ) {}
 
     /**
@@ -105,6 +108,7 @@ export class EntityHydrator {
         options: HydrateOptions<Entity>,
     ): Promise<Entity> {
         if (options.relations) {
+            this.assertNoStoreScopedCustomFields(target, options.relations as string[]);
             let missingRelations = this.getMissingRelations(target, options);
 
             if (options.applyProductVariantPrices === true) {
@@ -159,7 +163,9 @@ export class EntityHydrator {
                         // Applied sequentially rather than with Promise.all: relation arrays are
                         // unbounded in size, and applyChannelPriceAndTax() is applied per variant
                         // the same way in ProductVariantService.assignProductVariantsToChannel()
-                        for (const variant of this.getProductVariantsToPrice(relationWithEntities.entity)) {
+                        const variants = this.getProductVariantsToPrice(relationWithEntities.entity);
+                        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+                        for (const variant of variants) {
                             await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
                         }
                     }
@@ -176,6 +182,40 @@ export class EntityHydrator {
             }
         }
         return target;
+    }
+
+    /**
+     * Store-scoped custom fields are stored on the channel assignment row of the entity, not on the
+     * entity, so they cannot be hydrated. Without this check, TypeORM would fail with an error which
+     * does not say why.
+     */
+    private assertNoStoreScopedCustomFields(target: VendureEntity, relations: string[]) {
+        for (const path of relations) {
+            const segments = path.split('.');
+            if (!segments.includes('customFields')) {
+                continue;
+            }
+            let metadata: EntityMetadata | undefined = this.connection.rawConnection.entityMetadatas.find(
+                m => m.target === target.constructor,
+            );
+            for (let i = 0; i < segments.length - 1 && metadata; i++) {
+                if (segments[i] === 'customFields') {
+                    const entityName = metadata.name;
+                    const field = this.configService.customFields[entityName as keyof CustomFields]?.find(
+                        f => f.name === segments[i + 1],
+                    );
+                    if (field && isStoreScopedCustomField(field)) {
+                        throw new InternalServerError(
+                            `Cannot hydrate "${path}": "${field.name}" is a Store-scoped custom field of ` +
+                                `${entityName}, which is not stored on the entity. Read it with ` +
+                                `getChannelCustomFields(ctx, { relations: ['${field.name}'] }) on the ${entityName}.`,
+                        );
+                    }
+                    break;
+                }
+                metadata = metadata.findRelationWithPropertyPath(segments[i])?.inverseEntityMetadata;
+            }
+        }
     }
 
     private assignSettableProperties<Entity extends VendureEntity>(target: Entity, source: Entity) {
@@ -282,8 +322,8 @@ export class EntityHydrator {
         for (const relation of missingRelations) {
             const entityType = this.getRelationEntityTypeAtPath(target, relation);
             if (entityType === ProductVariant) {
+                // The prices of the active Store are loaded when the variant is priced.
                 relationsToAdd.push([relation, 'taxCategory'].join('.'));
-                relationsToAdd.push([relation, 'productVariantPrices'].join('.'));
             }
         }
         return relationsToAdd;
@@ -336,13 +376,13 @@ export class EntityHydrator {
     }
 
     /**
-     * Returns the ProductVariants found at a relation path, to which Channel prices should be
+     * Returns the ProductVariants found at a relation path, to which Store prices should be
      * applied. A relation array can contain `null`/`undefined` entries — getRelationEntityAtPath()
      * pushes them deliberately — and only some of its elements may be ProductVariants, so the type
      * is tested per element rather than sampled from element [0]. Sampling [0] was wrong in both
      * directions: a hole at [0] suppressed pricing for every real ProductVariant in the array, and
      * a ProductVariant at [0] passed the holes behind it straight into applyChannelPriceAndTax(),
-     * which dereferences `variant.productVariantPrices` and throws.
+     * which reads the variant's tax category and throws.
      */
     private getProductVariantsToPrice(entity: VendureEntity | VendureEntity[] | undefined): ProductVariant[] {
         const candidates = Array.isArray(entity) ? entity : [entity];

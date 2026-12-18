@@ -5,8 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ConsoleCommandDependencies, consoleCommand } from './console';
-import { ConsoleReporter } from './console-reporter';
+import { ConsoleReporter } from './console-reporter.js';
 import {
     NOW,
     PROJECT_ID,
@@ -14,10 +13,21 @@ import {
     createCliConfigDir,
     manifest,
     projectList,
+    runConsoleForTest,
     singleAccountBody,
     storeLogin,
-} from './console.fixtures';
-import { getProjectLinkManifestPath } from './project-link-manifest';
+} from './console.fixtures.js';
+import { ConsoleCommandDependencies, ConsoleCommandOptions } from './console.js';
+import { getProjectLinkManifestPath } from './project-link-manifest.js';
+
+/** Runs a `vendure console` action through the engine, for its exit code. */
+async function runExitCode(
+    action: 'link' | 'unlink',
+    options: ConsoleCommandOptions,
+    dependencies: Partial<ConsoleCommandDependencies>,
+): Promise<number> {
+    return (await runConsoleForTest(action, options, dependencies)).exitCode;
+}
 
 let server: Server | undefined;
 let projectRoot: string | undefined;
@@ -84,7 +94,7 @@ describe('Console project-link integration', () => {
             reporter,
         };
 
-        expect(await consoleCommand('link', {}, dependencies)).toBe(0);
+        expect(await runExitCode('link', {}, dependencies)).toBe(0);
         expect(fs.readJsonSync(getProjectLinkManifestPath(projectRoot))).toEqual({
             ...manifest,
             schemaVersion: 1,

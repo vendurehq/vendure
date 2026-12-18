@@ -2,6 +2,7 @@ import { CustomerGroupChip } from '@/vdb/components/shared/customer-group-chip.j
 import { CustomerGroupSelector } from '@/vdb/components/shared/customer-group-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -13,9 +14,10 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
-import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -29,24 +31,34 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwnerScope } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
 import { CustomerHistoryContainer } from './components/customer-history/customer-history-container.js';
 import { customerHistoryQueryKey } from './components/customer-history/use-customer-history.js';
 import { CustomerOrderTable } from './components/customer-order-table.js';
+import { CustomerPoolBadge } from './components/customer-pool-badge.js';
 import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import {
     addCustomerToGroupDocument,
     createCustomerAddressDocument,
     createCustomerDocument,
+    createCustomerImpersonationCodeDocument,
     customerDetailDocument,
     removeCustomerFromGroupDocument,
     requestCustomerPasswordResetDocument,
@@ -66,8 +78,31 @@ function errorResultDescription(result: { message: string; validationErrorMessag
 
 export const Route = createFileRoute('/_authenticated/_customers/customers_/$id')({
     component: CustomerDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 3 },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'Customer',
+                },
+                { column: 'main', blockId: 'addresses', content: 'list', rows: 7, title: true },
+                { column: 'main', blockId: 'orders', content: 'table' },
+                { column: 'main', blockId: 'history', content: 'list', rows: 4, title: true },
+                { column: 'side', blockId: 'status', content: 'list', rows: 1, title: true },
+                { column: 'side', blockId: 'groups', content: 'list', rows: 1, title: true },
+            ],
+        },
+    },
+    // A customer is in the customer pool of a Store. A link from a page of another Store, such as
+    // an order's, gives that Store, so that the page reads the customer in its pool.
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: () =>
             addCustomFields(customerDetailDocument, {
                 includeNestedFragments: ['Address'],
@@ -80,10 +115,33 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** A new Customer is created in a Store: it joins the Store's customer pool and is linked to it. */
+const CUSTOMER_STORE_KINDS = ['STORE'] as const;
+
 function CustomerDetailPage() {
+    return (
+        <NewEntityOwnerScope kinds={CUSTOMER_STORE_KINDS}>
+            {newOwner => <CustomerDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
+    const search = Route.useSearch();
+    const scopedApi = useScopedApi();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
+    const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
+    const { store } = useScope();
+    // With several customer pools, a Customer belongs to the pool of the Store it is created in.
+    // Creating one in the default Store is rarely what is meant. A global administrator picks the
+    // Store on the page instead.
+    const creatingInDefaultCustomerBase =
+        creatingNewEntity &&
+        !newOwner.canPickOwner &&
+        hasSeveralCustomerPools &&
+        store?.code === V3_DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);
@@ -122,7 +180,11 @@ function CustomerDetailPage() {
                 );
                 resetForm();
                 if (creatingNewEntity) {
-                    await navigate({ to: `../$id`, params: { id: data.id } });
+                    await navigate({
+                        to: `../$id`,
+                        params: { id: data.id },
+                        search: newOwner.createdSearch ?? search,
+                    });
                 } else {
                     await queryClient.invalidateQueries({ queryKey: customerHistoryQueryKey(data.id) });
                 }
@@ -140,7 +202,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: createAddress } = useMutation({
-        mutationFn: api.mutate(createCustomerAddressDocument),
+        mutationFn: scopedApi.mutate(createCustomerAddressDocument),
         onSuccess: () => {
             setNewAddressOpen(false);
             refreshEntity();
@@ -151,7 +213,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: addCustomerToGroup } = useMutation({
-        mutationFn: api.mutate(addCustomerToGroupDocument),
+        mutationFn: scopedApi.mutate(addCustomerToGroupDocument),
         onSuccess: () => {
             refreshEntity();
         },
@@ -161,7 +223,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: removeCustomerFromGroup } = useMutation({
-        mutationFn: api.mutate(removeCustomerFromGroupDocument),
+        mutationFn: scopedApi.mutate(removeCustomerFromGroupDocument),
         onSuccess: () => {
             refreshEntity();
         },
@@ -193,22 +255,52 @@ function CustomerDetailPage() {
                         />
                     </ActionBarItem>
                 )}
+                {entity?.user && (
+                    <ActionBarItem itemId="log-in-as-button" requiresPermission={['ImpersonateCustomer']}>
+                        <LogInAsCustomerDialog customerId={entity.id} customerName={customerName} />
+                    </ActionBarItem>
+                )}
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateCustomer']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            !newOwner.isComplete ||
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            isPending
+                        }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.canPickOwner && (
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                        {hasSeveralCustomerPools && (
+                            <p className="text-sm text-muted-foreground mt-2">
+                                <Trans>The customer joins the customer pool of this Store.</Trans>
+                            </p>
+                        )}
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
+                    {creatingInDefaultCustomerBase && (
+                        <Alert className="mb-4">
+                            <AlertDescription>
+                                <Trans>
+                                    This customer will belong to the default Store's customer pool. To create
+                                    a customer for another storefront, switch to that Store first.
+                                </Trans>
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     <DetailFormGrid>
                         <FormFieldWrapper
                             control={form.control}
                             name="title"
-                            label={<Trans>Title</Trans>}
+                            label={<Trans context="customer">Title</Trans>}
                             render={({ field }) => <Input {...field} />}
                         />
                         <div></div>
@@ -234,7 +326,9 @@ function CustomerDetailPage() {
                             control={form.control}
                             name="phoneNumber"
                             label={<Trans>Phone number</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => (
+                                <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} />
+                            )}
                         />
                         {/* Not a FormFieldWrapper: the generated form is built from
                             CreateCustomerInput, which has no password field. */}
@@ -317,6 +411,11 @@ function CustomerDetailPage() {
                         <PageBlock column="side" blockId="status" title={<Trans>Status</Trans>}>
                             <CustomerStatusBadge user={entity.user} />
                         </PageBlock>
+                        {hasSeveralCustomerPools && (
+                            <PageBlock column="side" blockId="pool" title={<Trans>Customer pool</Trans>}>
+                                <CustomerPoolBadge pool={entity.pool} />
+                            </PageBlock>
+                        )}
                         <PageBlock column="side" blockId="groups" title={<Trans>Customer groups</Trans>}>
                             <div
                                 className={`flex flex-col gap-2 ${entity?.groups?.length > 0 ? 'mb-2' : ''}`}
@@ -354,6 +453,7 @@ function CustomerDetailPage() {
  */
 function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; onVerified: () => void }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string>();
@@ -364,7 +464,7 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
     }
 
     const { mutate: verifyCustomer, isPending } = useMutation({
-        mutationFn: api.mutate(verifyCustomerAccountDocument),
+        mutationFn: scopedApi.mutate(verifyCustomerAccountDocument),
         onSuccess: ({ verifyCustomerAccount: result }: ResultOf<typeof verifyCustomerAccountDocument>) => {
             if (result.__typename !== 'Customer') {
                 setError(errorResultDescription(result));
@@ -405,10 +505,10 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
                         </Trans>
                     </DialogDescription>
                 </DialogHeader>
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="verify-password">
+                <Field data-invalid={!!error || undefined}>
+                    <FieldLabel htmlFor="verify-password">
                         <Trans>Password</Trans>
-                    </Label>
+                    </FieldLabel>
                     <Input
                         id="verify-password"
                         type="password"
@@ -420,18 +520,14 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
                             setError(undefined);
                         }}
                     />
-                    <p className="text-muted-foreground text-sm">
+                    <FieldDescription>
                         <Trans>
                             Needed only for a customer who has no password yet, since that account cannot be
                             logged into. Leave empty for a customer who already has one.
                         </Trans>
-                    </p>
-                    {error && (
-                        <p className="text-destructive text-sm" data-testid="verify-account-error">
-                            {error}
-                        </p>
-                    )}
-                </div>
+                    </FieldDescription>
+                    {error && <FieldError data-testid="verify-account-error">{error}</FieldError>}
+                </Field>
                 <DialogFooter>
                     <DialogClose render={<Button type="button" variant="secondary" />}>
                         <Trans>Cancel</Trans>
@@ -451,10 +547,11 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
 
 function ResetPasswordDialog({ customerId, onSent }: { customerId: string; onSent: () => void }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
 
     const { mutate: requestPasswordReset, isPending } = useMutation({
-        mutationFn: api.mutate(requestCustomerPasswordResetDocument),
+        mutationFn: scopedApi.mutate(requestCustomerPasswordResetDocument),
         onSuccess: () => {
             toast.success(t`Password reset requested`);
             setOpen(false);
@@ -486,6 +583,88 @@ function ResetPasswordDialog({ customerId, onSent }: { customerId: string; onSen
                         onClick={() => requestPasswordReset({ id: customerId })}
                     >
                         <Trans>Send reset link</Trans>
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
+ * Opens the storefront in a new tab, logged in as the Customer. The tab is opened before the
+ * one-time code is created, because a browser blocks a tab that is not opened in the click
+ * handler. The storefront URL contains the code, so the tab does not get a reference to the
+ * Dashboard (`opener`).
+ */
+function LogInAsCustomerDialog({ customerId, customerName }: { customerId: string; customerName: string }) {
+    const { t } = useLingui();
+    const scopedApi = useScopedApi();
+    const [open, setOpen] = useState(false);
+    const { mutateAsync: createCode, isPending } = useMutation({
+        mutationFn: scopedApi.mutate(createCustomerImpersonationCodeDocument),
+    });
+
+    async function logIn() {
+        const tab = window.open('', '_blank');
+        if (tab) {
+            tab.opener = null;
+        }
+        try {
+            const { createCustomerImpersonationCode: result } = await createCode({ customerId });
+            if (result.__typename !== 'CustomerImpersonationCode') {
+                tab?.close();
+                toast.error(t`Failed to log in as customer`, {
+                    description: 'message' in result ? result.message : undefined,
+                });
+                return;
+            }
+            if (!result.storefrontUrl) {
+                tab?.close();
+                toast.error(t`No storefront URL is configured`, {
+                    description: t`Set the getStorefrontUrl function in the customer impersonation options of the auth options.`,
+                });
+                return;
+            }
+            if (tab) {
+                tab.location.href = result.storefrontUrl;
+            } else {
+                window.open(result.storefrontUrl, '_blank', 'noopener');
+            }
+            setOpen(false);
+        } catch (err) {
+            tab?.close();
+            toast.error(t`Failed to log in as customer`, {
+                description: err instanceof Error ? err.message : t`Unknown error`,
+            });
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button type="button" variant="secondary" />}>
+                <LogIn className="w-4 h-4" />
+                <Trans>Log in as customer</Trans>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>
+                        <Trans>Log in as {customerName}</Trans>
+                    </DialogTitle>
+                    <DialogDescription>
+                        <Trans>
+                            Opens the storefront in a new tab, logged in as this customer. You can place
+                            orders for the customer, but you cannot change their password or email address.
+                            The session ends after a time limit, when you log out in the storefront, or when
+                            it is ended in the impersonation sessions list.
+                        </Trans>
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose render={<Button type="button" variant="secondary" />}>
+                        <Trans>Cancel</Trans>
+                    </DialogClose>
+                    <Button type="button" disabled={isPending} onClick={() => void logIn()}>
+                        <Trans>Open storefront</Trans>
                     </Button>
                 </DialogFooter>
             </DialogContent>

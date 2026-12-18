@@ -132,13 +132,13 @@ defineDashboardExtension({
             shouldRender: context => {
                 // You can use custom and build-in hooks
                 // in this function
-                const { activeChannel } = useChannel();
+                const { market } = useScope();
 
                 const hasTaxSettings = context.entity?.customFields?.taxSettings
                 // This block will only render if the entity has the
-                // expected custom field data, and the active channel has
+                // expected custom field data, and the active Market has
                 // the given tax setting
-                return hasTaxSettings && activeChannel.pricesIncludeTax === false;
+                return hasTaxSettings && market?.pricesIncludeTax === false;
             },
         },
     ],
@@ -238,7 +238,10 @@ To find the `pageId` and `blockId` values for positioning your blocks:
 
 :::tip[Best Practices]
 
-1. **Use descriptive IDs**: Choose clear, unique IDs for your blocks
+1. **Give each extension block a stable ID.** Make its `id` unique on the page. Several extensions can target the same
+   `position.blockId`, the existing block that they are placed next to or replace. When JSX switches between blocks in one
+   position, give each block a distinct stable `blockId`. If you set React keys, make those distinct too. Otherwise the new block
+   can inherit unsaved input.
 2. **Position thoughtfully**: Consider the user experience when placing blocks
 3. **Handle loading states**: Show appropriate loading indicators for async operations
 4. **Follow design patterns**: Use the dashboard's existing UI components for consistency

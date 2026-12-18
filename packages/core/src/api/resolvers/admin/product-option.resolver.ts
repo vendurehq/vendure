@@ -1,13 +1,11 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     DeletionResponse,
-    MutationAssignProductOptionGroupsToChannelArgs,
     MutationCreateProductOptionArgs,
     MutationCreateProductOptionGroupArgs,
     MutationDeleteProductOptionArgs,
     MutationDeleteProductOptionGroupArgs,
     MutationDeleteProductOptionGroupsArgs,
-    MutationRemoveProductOptionGroupsFromChannelArgs,
     MutationUpdateProductOptionArgs,
     MutationUpdateProductOptionGroupArgs,
     Permission,
@@ -15,7 +13,6 @@ import {
     QueryProductOptionGroupArgs,
     QueryProductOptionGroupsArgs,
     QueryProductOptionsArgs,
-    RemoveProductOptionGroupFromChannelResult,
 } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
@@ -162,25 +159,5 @@ export class ProductOptionResolver {
         @Args() { id }: MutationDeleteProductOptionArgs,
     ): Promise<DeletionResponse> {
         return this.productOptionService.delete(ctx, id);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.CreateCatalog, Permission.CreateProduct)
-    async assignProductOptionGroupsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignProductOptionGroupsToChannelArgs,
-    ): Promise<Array<Translated<ProductOptionGroup>>> {
-        return this.productOptionGroupService.assignProductOptionGroupsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.DeleteCatalog, Permission.DeleteProduct)
-    async removeProductOptionGroupsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveProductOptionGroupsFromChannelArgs,
-    ): Promise<Array<ErrorResultUnion<RemoveProductOptionGroupFromChannelResult, ProductOptionGroup>>> {
-        return this.productOptionGroupService.removeProductOptionGroupsFromChannel(ctx, args.input);
     }
 }

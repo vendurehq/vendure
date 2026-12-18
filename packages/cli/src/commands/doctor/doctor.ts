@@ -1,17 +1,18 @@
 import { log } from '@clack/prompts';
 import type { RuntimeVendureConfig } from '@vendure/core';
 
-import { runConfigCheck } from './checks/config-check';
-import { runDatabaseCheck } from './checks/database-check';
-import { runDependencyCheck } from './checks/dependency-check';
-import { runProductionCheck } from './checks/production-check';
-import { runProjectCheck } from './checks/project-check';
-import { runSchemaCheck } from './checks/schema-check';
-import { formatConsoleReport } from './formatters/console-formatter';
-import { formatJsonReport } from './formatters/json-formatter';
-import { CheckResult, DoctorOptions, DoctorReport } from './types';
+import { runConfigCheck } from './checks/config-check.js';
+import { runDatabaseCheck } from './checks/database-check.js';
+import { runDependencyCheck } from './checks/dependency-check.js';
+import { runProductionCheck } from './checks/production-check.js';
+import { runProjectCheck } from './checks/project-check.js';
+import { runSchemaCheck } from './checks/schema-check.js';
+import { runTypeScriptCheck } from './checks/typescript-check.js';
+import { formatConsoleReport } from './formatters/console-formatter.js';
+import { formatJsonReport } from './formatters/json-formatter.js';
+import { CheckResult, DoctorOptions, DoctorReport } from './types.js';
 
-const ALL_CHECKS = ['project', 'dependencies', 'config', 'schema', 'database'] as const;
+const ALL_CHECKS = ['project', 'dependencies', 'typescript', 'config', 'schema', 'database'] as const;
 const VALID_PROFILES = ['production'] as const;
 
 /**
@@ -19,8 +20,21 @@ const VALID_PROFILES = ['production'] as const;
  * Runs diagnostic checks on a Vendure project and reports results.
  */
 export async function doctorCommand(options?: DoctorOptions) {
-    const checksToRun = resolveChecks(options?.check);
-    validateProfile(options?.profile);
+    const report = await collectDoctorReport(options, message => log.warn(message));
+    return outputReport(report, options);
+}
+
+/**
+ * Runs the checks and returns the report without printing it. Warnings about the options go to
+ * `warn`, so the caller decides where they are shown.
+ */
+export async function collectDoctorReport(
+    options: DoctorOptions | undefined,
+    warn: (message: string) => void,
+    signal?: AbortSignal,
+): Promise<DoctorReport> {
+    const checksToRun = resolveChecks(options?.check, warn);
+    validateProfile(options?.profile, warn);
 
     const results: CheckResult[] = [];
     let loadedConfig: RuntimeVendureConfig | undefined;
@@ -49,7 +63,7 @@ export async function doctorCommand(options?: DoctorOptions) {
                     message: 'Skipped due to project check failure',
                 });
             }
-            return outputReport(buildReport(results, options, { vendureVersion, packageManager }), options);
+            return buildReport(results, options, { vendureVersion, packageManager });
         }
     }
 
@@ -60,9 +74,14 @@ export async function doctorCommand(options?: DoctorOptions) {
         results.push(await runDependencyCheck());
     }
 
-    // Check 3: Config loading, validation, plugin compatibility
+    // Check 3: tsconfig compatibility with TypeScript 7
+    if (checksToRun.includes('typescript')) {
+        results.push(runTypeScriptCheck());
+    }
+
+    // Check 4: Config loading, validation, plugin compatibility
     if (checksToRun.includes('config')) {
-        const configResult = await runConfigCheck(options?.config);
+        const configResult = await runConfigCheck(options?.config, signal);
         results.push(configResult.check);
         loadedConfig = configResult.config;
         vendureVersion = configResult.vendureVersion;
@@ -84,11 +103,11 @@ export async function doctorCommand(options?: DoctorOptions) {
                     message: 'Skipped due to config check failure',
                 });
             }
-            return outputReport(buildReport(results, options, { vendureVersion, packageManager }), options);
+            return buildReport(results, options, { vendureVersion, packageManager });
         }
     }
 
-    // Check 4: GraphQL schema generation
+    // Check 5: GraphQL schema generation
     if (checksToRun.includes('schema')) {
         if (loadedConfig) {
             results.push(await runSchemaCheck(loadedConfig));
@@ -101,7 +120,7 @@ export async function doctorCommand(options?: DoctorOptions) {
         }
     }
 
-    // Check 5: Database connectivity
+    // Check 6: Database connectivity
     if (checksToRun.includes('database')) {
         if (loadedConfig) {
             results.push(await runDatabaseCheck(loadedConfig));
@@ -114,7 +133,7 @@ export async function doctorCommand(options?: DoctorOptions) {
         }
     }
 
-    // Check 6: Production profile checks (only with --profile production)
+    // Check 7: Production profile checks (only with --profile production)
     if (options?.profile === 'production') {
         if (loadedConfig) {
             results.push(await runProductionCheck(loadedConfig));
@@ -127,24 +146,24 @@ export async function doctorCommand(options?: DoctorOptions) {
         }
     }
 
-    return outputReport(buildReport(results, options, { vendureVersion, packageManager }), options);
+    return buildReport(results, options, { vendureVersion, packageManager });
 }
 
-function resolveChecks(checkFlags?: string[]): string[] {
+function resolveChecks(checkFlags: string[] | undefined, warn: (message: string) => void): string[] {
     if (!checkFlags || checkFlags.length === 0) {
         return [...ALL_CHECKS];
     }
     const valid = checkFlags.filter(c => (ALL_CHECKS as readonly string[]).includes(c));
     const invalid = checkFlags.filter(c => !(ALL_CHECKS as readonly string[]).includes(c));
     if (invalid.length > 0) {
-        log.warn(`Unknown check(s): ${invalid.join(', ')}. Valid checks: ${ALL_CHECKS.join(', ')}`);
+        warn(`Unknown check(s): ${invalid.join(', ')}. Valid checks: ${ALL_CHECKS.join(', ')}`);
     }
     return valid;
 }
 
-function validateProfile(profile?: string): void {
+function validateProfile(profile: string | undefined, warn: (message: string) => void): void {
     if (profile && !(VALID_PROFILES as readonly string[]).includes(profile)) {
-        log.warn(`Unknown profile: ${profile}. Valid profiles: ${VALID_PROFILES.join(', ')}`);
+        warn(`Unknown profile: ${profile}. Valid profiles: ${VALID_PROFILES.join(', ')}`);
     }
 }
 

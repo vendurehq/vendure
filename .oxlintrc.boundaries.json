@@ -1,0 +1,384 @@
+{
+    // Module boundary rules between the packages of this repository.
+    //
+    // .oxlintrc.json extends this config. CI also runs it alone with `bun run lint:boundaries`,
+    // without type information, so that the check is fast and other lint errors do not block it.
+    //
+    // The vendure/module-boundaries rule (tools/oxlint/plugin.mjs) uses the `nx.tags` in the
+    // package.json of each project in packages/* and tools/*:
+    // - `scope:core`      core and common. Can only import each other.
+    // - `scope:plugin`    Vendure plugin packages.
+    // - `scope:util`      libraries for plugins and tests, for example testing and mcp-sdk.
+    // - `scope:dashboard` the dashboard.
+    // - `scope:tool`      the CLI, create and repository tooling.
+    // - `scope:app`       the dev server.
+    //
+    // A project without a matching tag cannot import any project, so a project with no tags fails.
+    //
+    // The boundary rule applies to the published source of each package. Tests and e2e specs are not
+    // checked yet: they import `@vendure/core` from inside core, and files of other packages by
+    // relative path. The rule against `dist` imports applies to all files of the plugin packages,
+    // tests included.
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": [
+        "eslint"
+    ],
+    "jsPlugins": [
+        "./tools/oxlint/plugin.mjs"
+    ],
+    "categories": {
+        "correctness": "off"
+    },
+    "ignorePatterns": [
+        "**/generated*",
+        "**/*.js",
+        "**/*.cjs",
+        "**/*.mjs",
+        "**/*.d.ts"
+    ],
+    "overrides": [
+        {
+            "files": [
+                "packages/*/index.ts",
+                "packages/*/src/**/*.ts",
+                "packages/*/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "**/*.spec.ts",
+                "**/*.spec.tsx",
+                "**/*.spec-d.ts"
+            ],
+            "rules": {
+                "vendure/module-boundaries": [
+                    "error",
+                    {
+                        "allow": [],
+                        "depConstraints": [
+                            {
+                                "sourceTag": "scope:core",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:plugin",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util",
+                                    "scope:dashboard",
+                                    "scope:plugin"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:util",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:dashboard",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util",
+                                    "scope:dashboard"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:tool",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util",
+                                    "scope:dashboard",
+                                    "scope:tool"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:app",
+                                "onlyDependOnLibsWithTags": [
+                                    "*"
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        // The populate CLI imports the `@vendure/core` that the project installs, on purpose.
+        {
+            "files": [
+                "packages/core/src/cli/populate.ts"
+            ],
+            "rules": {
+                "vendure/module-boundaries": [
+                    "error",
+                    {
+                        "allow": [
+                            "^@vendure/core$"
+                        ],
+                        "depConstraints": [
+                            {
+                                "sourceTag": "scope:core",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:plugin",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util",
+                                    "scope:dashboard",
+                                    "scope:plugin"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:util",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:dashboard",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util",
+                                    "scope:dashboard"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:tool",
+                                "onlyDependOnLibsWithTags": [
+                                    "scope:core",
+                                    "scope:util",
+                                    "scope:dashboard",
+                                    "scope:tool"
+                                ]
+                            },
+                            {
+                                "sourceTag": "scope:app",
+                                "onlyDependOnLibsWithTags": [
+                                    "*"
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        // Files that must import other packages through their public entry points, not from `dist`.
+        // Today these are the plugin packages. To extend the rule to more packages, add their globs here.
+        // The excluded files are existing deep imports into `@vendure/core/dist`. Remove an entry when
+        // its import is fixed.
+        {
+            "files": [
+                "packages/*-plugin/**/*.ts",
+                "packages/*-plugin/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/email-plugin/src/plugin.spec.ts",
+                "packages/telemetry-plugin/src/instrumentation.ts"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@vendure/*/dist/**"
+                                ],
+                                "message": "Import from the public entry point of the package, not from its dist folder."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        // Browser code of the Dashboard app. `@vendure/common/lib/command/manifest` and
+        // `@vendure/common/lib/local-trust` use Node built-ins, so only Node code imports them.
+        // The Dashboard's `vite` and `plugin` folders run in Node and are not included.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.ts",
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@vendure/common/lib/command/manifest",
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "name": "@vendure/common/lib/local-trust",
+                                "message": "`@vendure/common/lib/local-trust` uses Node built-ins and runs only in Node, in the server and the CLI."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@vendure/common/lib/command/manifest/*"
+                                ],
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        // Browser code of the plugin packages: their Dashboard extensions and the GraphiQL UI.
+        // oxlint applies the options of the last override that matches a file, so this one repeats
+        // the dist ban of the plugin packages.
+        {
+            "files": [
+                "packages/*-plugin/src/dashboard/**/*.ts",
+                "packages/*-plugin/src/dashboard/**/*.tsx",
+                "packages/graphiql-plugin/src/ui/**/*.ts",
+                "packages/graphiql-plugin/src/ui/**/*.tsx"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@vendure/common/lib/command/manifest",
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "name": "@vendure/common/lib/local-trust",
+                                "message": "`@vendure/common/lib/local-trust` uses Node built-ins and runs only in Node, in the server and the CLI."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@vendure/common/lib/command/manifest/*"
+                                ],
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "group": [
+                                    "@vendure/*/dist/**"
+                                ],
+                                "message": "Import from the public entry point of the package, not from its dist folder."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        // The command contract lives in `@vendure/common/lib/command`, so the CLI never loads the
+        // MCP SDK, which pulls in NestJS.
+        {
+            "files": [
+                "packages/cli/src/**/*.ts"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@vendure/mcp-sdk",
+                                "message": "Import the command contract from `@vendure/common/lib/command`."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@vendure/mcp-sdk/*"
+                                ],
+                                "message": "Import the command contract from `@vendure/common/lib/command`."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        // Command implementations report through `ctx` and start processes through `ctx.spawn`.
+        // The host owns stdout, the prompts and the process, so that `--json` and MCP get a clean
+        // document. Renderers (`*.render.ts`) and the host are exempt.
+        {
+            "files": [
+                "packages/cli/src/**/*.run.ts",
+                "packages/cli/src/**/*.plan.ts"
+            ],
+            "rules": {
+                "no-console": "error",
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "paths": [
+                            {
+                                "name": "@vendure/mcp-sdk",
+                                "message": "Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "name": "@clack/prompts",
+                                "message": "A command never prompts. Return `incomplete()`."
+                            },
+                            {
+                                "name": "picocolors",
+                                "message": "A command never prints. Use a `render()` module."
+                            },
+                            {
+                                "name": "child_process",
+                                "message": "Start processes through `ctx.spawn`."
+                            },
+                            {
+                                "name": "node:child_process",
+                                "message": "Start processes through `ctx.spawn`."
+                            },
+                            {
+                                "name": "cross-spawn",
+                                "message": "Start processes through `ctx.spawn`."
+                            },
+                            {
+                                "name": "execa",
+                                "message": "Start processes through `ctx.spawn`."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@vendure/mcp-sdk/*"
+                                ],
+                                "message": "Import the command contract from `@vendure/common/lib/command`."
+                            }
+                        ]
+                    }
+                ],
+                "no-restricted-properties": [
+                    "error",
+                    {
+                        "object": "process",
+                        "property": "stdout",
+                        "message": "A command never reads or writes the process streams. Use `ctx`."
+                    },
+                    {
+                        "object": "process",
+                        "property": "stderr",
+                        "message": "A command never reads or writes the process streams. Use `ctx`."
+                    },
+                    {
+                        "object": "process",
+                        "property": "stdin",
+                        "message": "A command never reads or writes the process streams. Use `ctx`."
+                    }
+                ],
+                "vendure/restricted-syntax": [
+                    "error",
+                    {
+                        "selector": "Property[key.name='stdio'][value.value='inherit']",
+                        "message": "Start processes through `ctx.spawn`, which keeps stdout clean."
+                    }
+                ]
+            }
+        }
+    ]
+}

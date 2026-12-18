@@ -12,14 +12,21 @@ import {
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { InternalServerError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
+import { idsAreEqual } from '../../common/utils';
+import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
 import { AvailableStock } from '../../config/catalog/stock-location-strategy';
+import { getStockSettings } from '../../config/catalog/stock-settings';
+import { resolveTrackInventory } from '../../config/catalog/track-inventory';
+import { VariantComponent } from '../../config/catalog/variant-component-strategy';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
+import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { StockLocationService } from './stock-location.service';
@@ -42,7 +49,7 @@ export interface StockLevelReadOptions {
      * locks (SQLite and SQL.js) fall back to an unlocked read.
      *
      * The lock covers every StockLevel row of the ProductVariant, whatever its
-     * {@link StockLocation} or Channel, because that is the set the figures are derived from.
+     * {@link StockLocation} or Store, because that is the set the figures are derived from.
      * Two checkouts of the same variant therefore wait for each other even when they draw on
      * different stock locations, which {@link MultiChannelStockLocationStrategy} otherwise
      * treats as independent.
@@ -50,6 +57,31 @@ export interface StockLevelReadOptions {
      * @default false
      */
     lockStockLevels?: boolean;
+    /**
+     * @description
+     * The ProductVariant, when the caller already has it, so its `trackInventory` need not be
+     * loaded. Otherwise it is loaded with a request-scoped batching loader.
+     *
+     * @since 4.0.0
+     */
+    productVariant?: Pick<ProductVariant, 'id' | 'trackInventory'>;
+    /**
+     * @description
+     * The Seller whose offer the stock is for. Its stock is that of the Seller's own locations (see
+     * `StockLocationService.getOfferStockLocationIds()`). `null` or omitted is the shop's own offer.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
+    /**
+     * @description
+     * The Order whose stock reservations do not count against the saleable stock, so that an Order
+     * does not compete with its own reservations. Only read by
+     * `ProductVariantService.getSaleableStockLevel()`.
+     *
+     * @since 4.0.0
+     */
+    orderId?: ID;
 }
 
 /**
@@ -104,6 +136,119 @@ export class StockLevelService {
 
     /**
      * @description
+     * Returns the components of the ProductVariant, as the configured
+     * {@link VariantComponentStrategy} gives them. Components with the same ProductVariant are
+     * merged. A ProductVariant which is not a kit returns itself with quantity 1. The result is
+     * cached for the duration of the request.
+     *
+     * @since 4.0.0
+     */
+    async getVariantComponents(
+        ctx: RequestContext,
+        productVariant: ID | ProductVariant,
+    ): Promise<VariantComponent[]> {
+        const id = typeof productVariant === 'object' ? productVariant.id : productVariant;
+        if (this.hasDefaultComponentStrategy()) {
+            // The default needs no ProductVariant to be loaded
+            return [{ productVariantId: id, quantity: 1 }];
+        }
+        return this.requestCache.get(ctx, `StockLevelService.variantComponents:${String(id)}`, async () => {
+            const variant =
+                typeof productVariant === 'object'
+                    ? productVariant
+                    : await this.connection.getRepository(ctx, ProductVariant).findOne({
+                          where: { id },
+                          loadEagerRelations: false,
+                      });
+            if (!variant) {
+                // Not for the strategy to judge: the caller reports the unknown id
+                return [{ productVariantId: id, quantity: 1 }];
+            }
+            const { variantComponentStrategy } = this.configService.catalogOptions;
+            const components: VariantComponent[] = [];
+            for (const component of await variantComponentStrategy.getComponents(ctx, variant)) {
+                if (!Number.isInteger(component.quantity) || component.quantity < 1) {
+                    throw new InternalServerError(
+                        `The VariantComponentStrategy gave ProductVariant ${String(id)} a component ` +
+                            `with the quantity ${component.quantity}, which is not a positive integer`,
+                    );
+                }
+                const existing = components.find(c =>
+                    idsAreEqual(c.productVariantId, component.productVariantId),
+                );
+                if (existing) {
+                    existing.quantity += component.quantity;
+                } else {
+                    components.push({
+                        productVariantId: component.productVariantId,
+                        quantity: component.quantity,
+                    });
+                }
+            }
+            if (!components.length) {
+                throw new InternalServerError(
+                    `The VariantComponentStrategy gave ProductVariant ${String(id)} no components`,
+                );
+            }
+            if (isOwnComponent(id, components)) {
+                return components;
+            }
+            for (const component of components) {
+                if (idsAreEqual(component.productVariantId, id)) {
+                    throw new InternalServerError(
+                        `The VariantComponentStrategy gave ProductVariant ${String(id)} itself as a component`,
+                    );
+                }
+                const nested = await this.getVariantComponents(ctx, component.productVariantId);
+                if (!isOwnComponent(component.productVariantId, nested)) {
+                    throw new InternalServerError(
+                        `The VariantComponentStrategy gave ProductVariant ${String(id)} the component ` +
+                            `${String(component.productVariantId)}, which has components itself`,
+                    );
+                }
+            }
+            return components;
+        });
+    }
+
+    /**
+     * @description
+     * Returns `true` when the ProductVariant is a kit: it has components other than itself (see
+     * {@link VariantComponentStrategy}).
+     *
+     * @since 4.0.0
+     */
+    async isKit(ctx: RequestContext, productVariant: ID | ProductVariant): Promise<boolean> {
+        const id = typeof productVariant === 'object' ? productVariant.id : productVariant;
+        return !isOwnComponent(id, await this.getVariantComponents(ctx, productVariant));
+    }
+
+    /**
+     * @description
+     * Returns the ids of the kits which contain any of the given ProductVariants, as the
+     * `getVariantsUsingComponents` method of the {@link VariantComponentStrategy} gives them.
+     * Returns an empty list when the strategy does not have that method.
+     *
+     * @since 4.0.0
+     */
+    async getVariantsUsingComponents(ctx: RequestContext, componentVariantIds: ID[]): Promise<ID[]> {
+        const { variantComponentStrategy } = this.configService.catalogOptions;
+        const ids = unique(componentVariantIds);
+        if (!ids.length || typeof variantComponentStrategy.getVariantsUsingComponents !== 'function') {
+            return [];
+        }
+        return unique(await variantComponentStrategy.getVariantsUsingComponents(ctx, ids));
+    }
+
+    private hasDefaultComponentStrategy(): boolean {
+        const { variantComponentStrategy } = this.configService.catalogOptions;
+        return (
+            variantComponentStrategy.getComponents === DefaultVariantComponentStrategy.prototype.getComponents
+        );
+    }
+
+    /**
+     * @description
      * Returns the StockLevel for the given {@link ProductVariant} and {@link StockLocation}.
      */
     async getStockLevel(ctx: RequestContext, productVariantId: ID, stockLocationId: ID): Promise<StockLevel> {
@@ -133,7 +278,9 @@ export class StockLevelService {
     /**
      * @description
      * Returns the available stock (on hand and allocated) for the given {@link ProductVariant}. This is determined
-     * by the configured {@link StockLocationStrategy}.
+     * by the configured {@link StockLocationStrategy}, from the levels in the locations which serve
+     * the context (see `StockLocationService.getUsableStockLocationIds()`). A global context without
+     * a Store makes no sales, and counts the levels in every location.
      *
      * Pass `{ lockStockLevels: true }` when the caller is about to allocate stock based on the
      * returned figures. This takes a write lock on the underlying StockLevel rows which is held
@@ -153,7 +300,102 @@ export class StockLevelService {
         const stockLevels = options?.lockStockLevels
             ? await this.getLockedStockLevelsForVariant(ctx, productVariantId)
             : await this.getStockLevelLoader(ctx).load(productVariantId);
-        return stockLocationStrategy.getAvailableStock(ctx, productVariantId, stockLevels);
+        // A caller's variant is only used if it carries `trackInventory`: partially loaded
+        // entities (e.g. from a select) would otherwise resolve as INHERIT by accident.
+        const productVariant =
+            options?.productVariant?.trackInventory != null
+                ? options.productVariant
+                : await this.getVariantTrackingLoader(ctx).load(productVariantId);
+        // A global context without a Store makes no sales: it counts the stock of every location
+        const usableIds =
+            ctx.isGlobal && !ctx.store && !ctx.isSellerContext
+                ? undefined
+                : await this.stockLocationService.getUsableStockLocationIds(ctx, options?.sellerId ?? null);
+        return stockLocationStrategy.getAvailableStock(
+            ctx,
+            productVariantId,
+            usableIds
+                ? stockLevels.filter(level => usableIds.some(id => idsAreEqual(id, level.stockLocationId)))
+                : stockLevels,
+            productVariant,
+        );
+    }
+
+    /**
+     * @description
+     * Whether the ProductVariant can be sold without limit in the active Store: at least one
+     * StockLevel the StockLocationStrategy counts does not track inventory (or there is none and
+     * the variant/Store does not track it). A strategy written before v4.0 does not report this,
+     * in which case the variant/Store setting decides, as it did before StockLevel overrides.
+     *
+     * @since 4.0.0
+     */
+    async hasUntrackedStock(
+        ctx: RequestContext,
+        productVariant: Pick<ProductVariant, 'id' | 'trackInventory'>,
+        available?: AvailableStock,
+    ): Promise<boolean> {
+        const { hasUntrackedStock } =
+            available ?? (await this.getAvailableStock(ctx, productVariant.id, { productVariant }));
+        if (hasUntrackedStock !== undefined) {
+            return hasUntrackedStock;
+        }
+        return !(await this.isInventoryTracked(ctx, productVariant));
+    }
+
+    /**
+     * @description
+     * Whether inventory is tracked for the ProductVariant in the active Store, at the given
+     * StockLevel when one is passed. Delegates to `StockLocationStrategy.isInventoryTracked` when
+     * the configured strategy implements it, else uses {@link resolveTrackInventory}.
+     *
+     * @since 4.0.0
+     */
+    async isInventoryTracked(
+        ctx: RequestContext,
+        productVariant: Pick<ProductVariant, 'id' | 'trackInventory'>,
+        stockLevel?: StockLevel,
+    ): Promise<boolean> {
+        const { stockLocationStrategy } = this.configService.catalogOptions;
+        if (typeof stockLocationStrategy.isInventoryTracked === 'function') {
+            return stockLocationStrategy.isInventoryTracked(ctx, productVariant, stockLevel);
+        }
+        return resolveTrackInventory({
+            stockLevel: stockLevel?.trackInventory,
+            variant: productVariant.trackInventory,
+            store: getStockSettings(ctx).trackInventory,
+        });
+    }
+
+    /**
+     * @description
+     * Whether inventory is tracked at the given StockLevel in the active Store. The
+     * ProductVariant's setting is read with the batching loader.
+     *
+     * @since 4.0.0
+     */
+    async isStockLevelTracked(ctx: RequestContext, stockLevel: StockLevel): Promise<boolean> {
+        const productVariant = await this.getVariantTrackingLoader(ctx).load(stockLevel.productVariantId);
+        return this.isInventoryTracked(ctx, productVariant, stockLevel);
+    }
+
+    /**
+     * @description
+     * Whether inventory is tracked for the ProductVariant at the given StockLocation. Loads the
+     * StockLevel if it exists.
+     *
+     * @since 4.0.0
+     */
+    async isInventoryTrackedAtLocation(
+        ctx: RequestContext,
+        productVariant: Pick<ProductVariant, 'id' | 'trackInventory'>,
+        stockLocationId: ID,
+    ): Promise<boolean> {
+        const stockLevel = await this.connection.getRepository(ctx, StockLevel).findOne({
+            where: { productVariantId: productVariant.id, stockLocationId },
+            loadEagerRelations: false,
+        });
+        return this.isInventoryTracked(ctx, productVariant, stockLevel ?? undefined);
     }
 
     /**
@@ -172,6 +414,42 @@ export class StockLevelService {
         );
     }
 
+    /**
+     * Batches the `trackInventory` of the variants whose stock is read in one tick (e.g. a list of
+     * variants), so the StockLocationStrategy gets it without one query per variant. Keyed per
+     * RequestContext and not memoized, like the StockLevel loader, so a change earlier in the
+     * request is seen.
+     */
+    private getVariantTrackingLoader(
+        ctx: RequestContext,
+    ): DataLoader<ID, Pick<ProductVariant, 'id' | 'trackInventory'>> {
+        return this.requestCache.get(
+            ctx,
+            'StockLevelService.variantTrackingById',
+            () =>
+                new DataLoader<ID, Pick<ProductVariant, 'id' | 'trackInventory'>>(
+                    async ids => {
+                        const variants = await this.connection.getRepository(ctx, ProductVariant).find({
+                            where: { id: In(this.uniqueIds(ids as ID[])) },
+                            select: { id: true, trackInventory: true },
+                            loadEagerRelations: false,
+                            withDeleted: true,
+                        });
+                        // An unknown id resolves as INHERIT, so its stock reads as zero as it did
+                        // before v4.0, rather than throwing.
+                        return ids.map(
+                            id =>
+                                variants.find(v => idsAreEqual(v.id, id)) ?? {
+                                    id,
+                                    trackInventory: GlobalFlag.INHERIT,
+                                },
+                        );
+                    },
+                    { cache: false },
+                ),
+        );
+    }
+
     private async batchLoadStockLevels(ctx: RequestContext, ids: ID[]): Promise<StockLevel[][]> {
         const stockLevels = await this.connection.getRepository(ctx, StockLevel).find({
             where: {
@@ -182,8 +460,8 @@ export class StockLevelService {
     }
 
     /**
-     * Held against the RequestContext which also supplies the channel filter below, so a single
-     * loader per ctx cannot mix channels. `cache: false` batches without memoizing, so a write
+     * Held against the RequestContext which also supplies the store filter below, so a single
+     * loader per ctx cannot mix stores. `cache: false` batches without memoizing, so a write
      * earlier in the request is not masked, for the same reason as `getStockLevelLoader`.
      */
     private getChannelStockLevelsLoader(ctx: RequestContext): DataLoader<ID, StockLevel[]> {
@@ -198,19 +476,29 @@ export class StockLevelService {
     }
 
     private async batchLoadChannelStockLevels(ctx: RequestContext, ids: ID[]): Promise<StockLevel[][]> {
-        const stockLevels = await this.connection
+        const qb = this.connection
             .getRepository(ctx, StockLevel)
             .createQueryBuilder('stockLevel')
-            .leftJoinAndSelect('stockLevel.stockLocation', 'stockLocation')
-            .leftJoin('stockLocation.channels', 'channel')
+            .innerJoinAndSelect('stockLevel.stockLocation', 'stockLocation')
             .where('stockLevel.productVariantId IN (:...productVariantIds)', {
                 productVariantIds: this.uniqueIds(ids),
             })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
             // An IN (...) query gives no row order guarantee, so sort to keep the order of
             // `stockLevels` stable for API clients.
-            .orderBy('stockLevel.stockLocationId', 'ASC')
-            .getMany();
+            .orderBy('stockLevel.stockLocationId', 'ASC');
+        if (ctx.isSellerContext && !ctx.store) {
+            // A Seller context without a Store sees the levels in the Seller's own locations
+            const sellerLocationIds = await this.stockLocationService.getUsableStockLocationIds(ctx);
+            if (!sellerLocationIds.length) {
+                return ids.map(() => []);
+            }
+            qb.andWhere('stockLocation.id IN (:...sellerLocationIds)', { sellerLocationIds });
+        } else if (ctx.store || !ctx.isGlobal) {
+            // The levels in the locations which serve the Store
+            restrictToStoreStockLocations(qb, 'stockLocation', ctx.storeId);
+        }
+        // A global context without a Store sees the levels in every location
+        const stockLevels = await qb.getMany();
         return this.groupByVariantId(ids, stockLevels);
     }
 
@@ -351,6 +639,8 @@ export class StockLevelService {
      * Two such transactions then take their locks in the same order, so they cannot deadlock, and
      * later stock writes in the transaction meet rows it already holds.
      *
+     * A kit (see {@link VariantComponentStrategy}) locks the StockLevels of its components.
+     *
      * Variants which do not track inventory are skipped by default: nothing is checked or counted
      * for them, so locking them would only serialize their checkouts. Pass
      * `{ includeUntrackedVariants: true }` when the transaction derives what it writes from the
@@ -369,32 +659,58 @@ export class StockLevelService {
         if (!ids.length) {
             return;
         }
-        const idsToLock = options?.includeUntrackedVariants ? ids : await this.filterToTrackedIds(ctx, ids);
+        // A kit has no stock of its own: its components are locked
+        for (const id of [...ids]) {
+            for (const component of await this.getVariantComponents(ctx, id)) {
+                if (!ids.some(i => idsAreEqual(i, component.productVariantId))) {
+                    ids.push(component.productVariantId);
+                }
+            }
+        }
+        const idsToLock = options?.includeUntrackedVariants ? ids : await this.getTrackedVariantIds(ctx, ids);
         for (const productVariantId of [...idsToLock].sort(compareIdsForLockOrder)) {
             await this.getLockedStockLevelsForVariant(ctx, productVariantId);
         }
     }
 
-    private async filterToTrackedIds(ctx: RequestContext, ids: ID[]): Promise<ID[]> {
-        const { trackInventory } = await this.globalSettingsService.getSettings(ctx);
+    /**
+     * @description
+     * The ids of the given ProductVariants which track inventory in the active Store: at the
+     * variant/Store level, or because one of their StockLevels overrides it to tracked. These
+     * are the variants whose StockLevels need locking before a saleable stock check.
+     *
+     * @since 4.0.0
+     */
+    async getTrackedVariantIds(ctx: RequestContext, ids: ID[]): Promise<ID[]> {
         const variants = await this.connection.getRepository(ctx, ProductVariant).find({
             where: { id: In(ids) },
             select: { id: true, trackInventory: true },
             loadEagerRelations: false,
         });
-        return variants
-            .filter(
-                v =>
-                    v.trackInventory === GlobalFlag.TRUE ||
-                    (v.trackInventory === GlobalFlag.INHERIT && trackInventory),
-            )
-            .map(v => v.id);
+        const stockLevels = await this.connection.getRepository(ctx, StockLevel).find({
+            where: { productVariantId: In(ids) },
+            loadEagerRelations: false,
+        });
+        const tracked: ID[] = [];
+        for (const variant of variants) {
+            if (await this.isInventoryTracked(ctx, variant)) {
+                tracked.push(variant.id);
+                continue;
+            }
+            for (const level of stockLevels.filter(l => idsAreEqual(l.productVariantId, variant.id))) {
+                if (await this.isInventoryTracked(ctx, variant, level)) {
+                    tracked.push(variant.id);
+                    break;
+                }
+            }
+        }
+        return tracked;
     }
 
     /**
      * @description
      * Returns every {@link StockLevel} of the given {@link ProductVariant}, whatever its
-     * {@link StockLocation} or Channel, with a write lock (`SELECT ... FOR UPDATE`) held until
+     * {@link StockLocation} or Store, with a write lock (`SELECT ... FOR UPDATE`) held until
      * the surrounding transaction commits. Use it when the returned figures decide how much
      * stock to allocate and the allocation happens in the same transaction: a second
      * transaction for the same variant waits here until the first commits, then reads the
@@ -475,4 +791,12 @@ export class StockLevelService {
             });
         }
     }
+}
+
+function isOwnComponent(productVariantId: ID, components: VariantComponent[]): boolean {
+    return (
+        components.length === 1 &&
+        idsAreEqual(components[0].productVariantId, productVariantId) &&
+        components[0].quantity === 1
+    );
 }

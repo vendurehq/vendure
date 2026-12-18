@@ -7,8 +7,10 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/vdb/components/ui/sheet.js';
+import { FullWidthPageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
 import { Trans } from '@lingui/react/macro';
 import { PanelLeftOpen } from 'lucide-react';
+
 import { CollectionContentsTable } from './collection-contents-table.js';
 
 export interface CollectionContentsSheetProps {
@@ -28,7 +30,7 @@ export function CollectionContentsSheet({
                 {children}
                 <PanelLeftOpen className="w-4 h-4" />
             </SheetTrigger>
-            <SheetContent className="min-w-[90vw] lg:min-w-[800px]">
+            <SheetContent size="xl">
                 <SheetHeader>
                     <SheetTitle>
                         <Trans>Collection contents for {collectionName}</Trans>
@@ -40,7 +42,9 @@ export function CollectionContentsSheet({
                     </SheetDescription>
                 </SheetHeader>
                 <div className="px-4">
-                    <CollectionContentsTable collectionId={collectionId} />
+                    <FullWidthPageBlock blockId="collection-contents-sheet-table">
+                        <CollectionContentsTable collectionId={collectionId} />
+                    </FullWidthPageBlock>
                 </div>
             </SheetContent>
         </Sheet>

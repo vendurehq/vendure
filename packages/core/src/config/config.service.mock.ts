@@ -9,25 +9,26 @@ import { DefaultOrderLineDiscountDistributionStrategy } from './order/default-or
 import { OrderOptions } from './vendure-config';
 
 export class MockConfigService implements MockClass<ConfigService> {
+    // The mock does not set these. They are declared so that the class satisfies `MockClass<ConfigService>`.
+    declare schedulerOptions: ConfigService['schedulerOptions'];
+    declare settingsStoreFields: ConfigService['settingsStoreFields'];
     apiOptions = {
         channelTokenKey: 'vendure-token',
+        salesChannelTokenKey: 'vendure-sales-channel-token',
+        storeHeaderKey: 'vendure-store',
+        sellerHeaderKey: 'vendure-seller',
         adminApiPath: 'admin-api',
-        adminApiPlayground: false,
-        adminApiDebug: true,
         shopApiPath: 'shop-api',
-        shopApiPlayground: false,
-        shopApiDebug: true,
         port: 3000,
         cors: false,
         middleware: [],
         apolloServerPlugins: [],
     };
     authOptions: {};
-    defaultChannelToken: 'channel-token';
+    defaultSalesChannelToken: 'channel-token';
     defaultLanguageCode: Mock<any>;
     roundingStrategy: {};
-    entityIdStrategy = new MockIdStrategy();
-    entityOptions = {};
+    entityOptions = { entityIdStrategy: new MockIdStrategy() };
     assetOptions = {
         assetNamingStrategy: {} as any,
         assetStorageStrategy: {} as any,

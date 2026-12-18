@@ -5,23 +5,25 @@ import {
     OrderStateCell,
 } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { SortingState } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
+
 import { latestOrdersQuery } from './latest-orders-widget.graphql.js';
 
 export const WIDGET_ID = 'latest-orders-widget';
 
 export function LatestOrdersWidget() {
     const { t } = useLingui();
-    const { formatRelativeDate } = useLocalFormat();
     const { dateRange } = useWidgetFilters();
     const { setTableSettings, settings } = useUserSettings();
     const tableSettings = settings.tableSettings?.[WIDGET_ID];
@@ -34,6 +36,13 @@ export function LatestOrdersWidget() {
     ]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(tableSettings?.pageSize ?? 10);
+    // Another Store of the Insights page starts at the first page, without the orders of the Store before
+    const { queryKey: scopeKey } = useInsightsWidgetScope();
+    const [pageScopeKey, setPageScopeKey] = useState(scopeKey);
+    if (pageScopeKey !== scopeKey) {
+        setPageScopeKey(scopeKey);
+        setPage(1);
+    }
 
     // Update page size if user settings change
     useEffect(() => {
@@ -55,8 +64,9 @@ export function LatestOrdersWidget() {
             {/* The plain frame resolves its band and edge-cell spacing against the
                 host card's --card-px, so the CardContent padding around the widget
                 body must be cancelled for the bands to run edge to edge. */}
-            <div className="-mx-(--card-px)">
+            <div className="-ms-(--card-ps) -me-(--card-px)">
                 <PaginatedListDataTable
+                    key={scopeKey ?? 'dashboard-scope'}
                     frame="plain"
                     page={page}
                     transformVariables={variables => ({
@@ -107,9 +117,10 @@ export function LatestOrdersWidget() {
                             header: t`Placed At`,
                             cell: ({ row }) => {
                                 return (
-                                    <span className="capitalize">
-                                        {formatRelativeDate(row.original.orderPlacedAt ?? new Date())}
-                                    </span>
+                                    <RelativeTime
+                                        className="capitalize"
+                                        value={row.original.orderPlacedAt ?? new Date()}
+                                    />
                                 );
                             },
                         },

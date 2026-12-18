@@ -6,6 +6,11 @@ export const promotionListDocument = graphql(`
         promotions(options: $options) {
             items {
                 id
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 createdAt
                 updatedAt
                 name
@@ -27,6 +32,10 @@ export const promotionDetailDocument = graphql(
         query PromotionDetail($id: ID!) {
             promotion(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                }
                 createdAt
                 updatedAt
                 name
@@ -91,22 +100,6 @@ export const deletePromotionDocument = graphql(`
         deletePromotion(id: $id) {
             result
             message
-        }
-    }
-`);
-
-export const assignPromotionsToChannelDocument = graphql(`
-    mutation AssignPromotionsToChannel($input: AssignPromotionsToChannelInput!) {
-        assignPromotionsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removePromotionsFromChannelDocument = graphql(`
-    mutation RemovePromotionsFromChannel($input: RemovePromotionsFromChannelInput!) {
-        removePromotionsFromChannel(input: $input) {
-            id
         }
     }
 `);

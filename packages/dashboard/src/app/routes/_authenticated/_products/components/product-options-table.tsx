@@ -9,6 +9,7 @@ import { Link } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
+
 import { deleteProductOptionDocument } from '../product-option-groups.graphql.js';
 
 export const productOptionListDocument = graphql(`
@@ -60,7 +61,6 @@ export function ProductOptionsTable({
                 <Button
                     render={<Link to={newOptionHref ?? './options/new'} search={linkSearch} />}
                     variant="outline"
-                    size="sm"
                 >
                     <PlusIcon />
                     <Trans>Add product option</Trans>

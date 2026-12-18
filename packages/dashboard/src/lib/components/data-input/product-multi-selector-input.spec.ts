@@ -19,6 +19,7 @@ describe('ProductMultiSelector by-id mapping', () => {
             productId: 'p1',
             productName: 'Laptop',
             slug: 'laptop',
+            storeIds: [],
             productAsset: { id: 'a1', preview: 'p1.jpg' },
         });
         // No featuredAsset → null, not undefined.
@@ -38,6 +39,7 @@ describe('ProductMultiSelector by-id mapping', () => {
             productVariantId: 'v1',
             productVariantName: 'Laptop 13"',
             sku: 'LP-13',
+            storeIds: [],
             productVariantAsset: { id: 'a2', preview: 'v1.jpg' },
         });
         expect(result[1].productVariantAsset).toBeNull();

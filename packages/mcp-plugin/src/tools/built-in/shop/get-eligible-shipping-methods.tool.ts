@@ -11,7 +11,10 @@ const getEligibleShippingMethodsInput = z.strictObject({});
 @McpTool({
     name: 'get_eligible_shipping_methods',
     toolset: 'shop',
-    description: 'List shipping methods eligible for the active cart.',
+    description:
+        'List shipping methods eligible for the active cart. Each lists its options, cheapest first; ' +
+        'a method with more than one option (e.g. several carrier services) needs the chosen ' +
+        "option's code passed to set_shipping_method, otherwise the cheapest is used.",
     keywords: [
         'delivery options',
         'how will my order ship',
@@ -38,6 +41,8 @@ export class GetEligibleShippingMethodsTool implements McpToolHandler<Record<str
         if (!order) return { methods: [], message: NO_CART_MESSAGE };
         const quotes = await this.orderService.getEligibleShippingMethods(ctx, order.id);
         // The currency comes from the order because a quote does not carry one.
-        return { methods: quotes.map(quote => this.serializer.shippingQuote(quote, order.currencyCode)) };
+        return {
+            methods: quotes.map(quote => this.serializer.shippingQuote(ctx, quote, order.currencyCode)),
+        };
     }
 }

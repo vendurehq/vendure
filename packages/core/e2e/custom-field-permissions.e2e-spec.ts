@@ -1,3 +1,7 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { Asset, mergeConfig } from '@vendure/core';
 import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
@@ -5,9 +9,6 @@ import { fail } from 'assert';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { ResultOf } from './graphql/graphql-admin';
 import {
@@ -17,6 +18,7 @@ import {
     getProductWithPublicCustomFieldsDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
+import { globalScope } from './utils/role-scope';
 
 describe('Custom field permissions', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -103,7 +105,7 @@ describe('Custom field permissions', () => {
             id: 'T_1',
         });
 
-        expect(product.customFields).toEqual({
+        expect(product!.customFields).toEqual({
             publicField: 'publicField Value',
             authenticatedField: 'authenticatedField Value',
             updateProductField: 'updateProductField Value',
@@ -119,7 +121,7 @@ describe('Custom field permissions', () => {
             id: 'T_1',
         });
 
-        expect(product.customFields).toEqual({
+        expect(product!.customFields).toEqual({
             publicField: 'publicField Value',
             authenticatedField: 'authenticatedField Value',
             updateProductField: null,
@@ -135,7 +137,7 @@ describe('Custom field permissions', () => {
             id: 'T_1',
         });
 
-        expect(product.customFields).toEqual({
+        expect(product!.customFields).toEqual({
             publicField: 'publicField Value',
             authenticatedField: 'authenticatedField Value',
             updateProductField: 'updateProductField Value',
@@ -163,7 +165,7 @@ describe('Custom field permissions', () => {
             id: 'T_1',
         });
 
-        expect(product.customFields).toEqual({
+        expect(product!.customFields).toEqual({
             publicField: 'new publicField Value',
             authenticatedField: 'new authenticatedField Value',
             updateProductField: 'new updateProductField Value',
@@ -187,7 +189,7 @@ describe('Custom field permissions', () => {
             id: 'T_1',
         });
 
-        expect(product.customFields.updateProductField).toBe('new updateProductField Value 2');
+        expect(product!.customFields.updateProductField).toBe('new updateProductField Value 2');
     });
 
     it('readProductUpdateProductAdmin cannot update superadminField', async () => {
@@ -236,7 +238,7 @@ describe('Custom field permissions', () => {
                 id: 'T_1',
             });
 
-            expect(product.customFields).toEqual({
+            expect(product!.customFields).toEqual({
                 publicField: 'new publicField Value',
                 authenticatedField: 'new authenticatedField Value',
                 updateProductField: 'new updateProductField Value 2',
@@ -306,7 +308,9 @@ async function createAdminWithPermissions(input: {
             firstName: name,
             lastName: 'LastName',
             emailAddress: `${name}@test.com`,
-            roleIds: [createRole.id],
+            // Global: the Products of the default Channel are global, and editing them needs a
+            // global assignment
+            roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             password: 'test',
         },
     });

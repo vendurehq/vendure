@@ -45,7 +45,7 @@ describe('buildRegexpTester()', () => {
                 return this.re.test(value);
             }
         }
-        const test = buildRegexpTester(CountingRegExp as any);
+        const test = buildRegexpTester(CountingRegExp);
         test('foo', 'foo');
         test('foo', 'barfoo');
         test('foo', 'nope');

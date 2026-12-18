@@ -121,6 +121,33 @@ Packages must be built (i.e. TypeScript compiled, Dashboard built, certain asset
 
 Note that this can take a few minutes.
 
+#### Plugin packages
+
+Most packages are Vendure plugins with the same folder structure. A local Nx plugin in [`tools/nx-plugin`](./tools/nx-plugin) finds these packages and creates their targets, so a plugin package has almost no build configuration:
+
+```
+packages/<name>/
+  package.json              name, version, main, nx.tags
+  tsconfig*.json            written by `bunx nx sync`, do not edit
+  index.ts or src/index.ts  public entry point
+  src/*.plugin.ts           marks the package as a Vendure plugin (also src/plugin.ts or src/*/plugin.ts)
+  src/**/*.spec.ts          unit tests, run by the `test` target
+  src/**/*.spec-d.ts        type-level tests, run by the `test` target with `--typecheck`
+  e2e/*.e2e-spec.ts         e2e tests, run by the `e2e` target
+```
+
+The targets are `build`, `watch`, `lint`, `test` (when there are unit tests) and `e2e` (when there are e2e tests). The build writes to the first folder of `main` in `package.json`, for example `lib`. Run `bunx nx show project <package>` to see the targets. A script in `package.json` with the same name replaces the inferred target. Use this only when a package needs a different command, for example an extra build step.
+
+To create a new plugin package, run `bunx nx g ./tools/nx-plugin:package <name>-plugin`.
+
+When you add or remove an entry point, a `*.spec-d.ts` file or a `.tsx` file, run `bunx nx sync` to update the `tsconfig*.json` files. CI runs `bunx nx sync:check` and fails when they are out of date.
+
+Each package has a scope tag in `nx.tags`. A local oxlint rule uses the tags to stop `core` and `common` from importing any package other than each other. See [`.oxlintrc.boundaries.json`](./.oxlintrc.boundaries.json) and [`tools/oxlint/plugin.mjs`](./tools/oxlint/plugin.mjs). Run `bun run lint:boundaries` to check them. Every project must have a tag.
+
+The repository is linted with [oxlint](https://oxc.rs/docs/guide/usage/linter). `bun run lint` lints all packages, and `bunx nx run <package>:lint` lints one package. The type-aware rules run through `oxlint-tsgolint`. The rules are in [`.oxlintrc.json`](./.oxlintrc.json).
+
+The code is formatted with [oxfmt](https://oxc.rs/docs/guide/usage/formatter). Run `bun run format`. The options are in [`.oxfmtrc.json`](./.oxfmtrc.json). A commit runs oxlint and oxfmt on the staged files.
+
 ### 3. Start the docker containers
 
 All the necessary infrastructure is defined in the root [docker-compose.yml](./docker-compose.yml) file. At a minimum,
@@ -205,8 +232,7 @@ This same workflow can be used for other packages as well.
 **Terminal 1** - Watch changes to the package:
 
 ```bash
-cd packages/email-plugin
-bun run watch
+bunx nx run @vendure/email-plugin:watch
 ```
 
 **Terminal 2** - Run the development server:
@@ -230,7 +256,7 @@ bun run watch:core-common
 
 #### Development Workflow Summary
 
-1. Start your package watcher (bun run watch)
+1. Start your package watcher (bunx nx run <package>:watch)
 2. Start the dev-server (bun run dev)
 3. Make code changes
 4. Wait for compilation to complete
@@ -405,7 +431,7 @@ Running `bun run codegen` will generate the following files:
 
 #### Server Unit Tests
 
-The core and several other packages have unit tests which can be run all together by running `bun run test` from the root directory, or individually by running it from the package directory.
+The core and several other packages have unit tests which can be run all together by running `bun run test` from the root directory, or individually with `bunx nx test <package>`, for example `bunx nx test @vendure/email-plugin`.
 
 Unit tests are co-located with the files which they test, and have the suffix `.spec.ts`.
 
@@ -413,11 +439,28 @@ If you're getting `Error: Bindings not found.`, please run `bun install --force`
 
 #### End-to-end Tests
 
-Certain packages have e2e tests, which are located at `/packages/<n>/e2e/`. All e2e tests can be run by running `bun run e2e` from the root directory, or individually by running it from the package directory.
+Certain packages have e2e tests, which are located at `/packages/<n>/e2e/`. All e2e tests can be run by running `bun run e2e` from the root directory, or individually with `bunx nx e2e <package>`.
 
 e2e tests use the `@vendure/testing` package. For details of how the setup works, see the [Testing docs](https://docs.vendure.io/guides/developer-guide/testing/).
 
 When **debugging e2e tests**, set an environment variable `E2E_DEBUG=true` which will increase the global Jest timeout and allow you to step through the e2e tests without the tests automatically failing due to timeout.
+
+#### Tests in CI
+
+A push to `master`, `minor` or `major`, a manual run, and a pull request to `master` or `minor` run the full tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. These runs use Node 22 and 24 and every database.
+
+A pull request to `major` runs focused tests instead. Each one is a single job on Node 22, with no matrix. `.github/workflows/scripts/plan-tests.js` selects them from the full diff between the base and the head of the pull request:
+
+- Build and unit tests: the projects that the changed product files affect, with the projects that depend on them. A changed unit spec or e2e file adds only the unit tests of its own package. The files in `.github`, `docs/` and the Markdown files at the root select nothing, except the local actions that the test jobs run (`TEST_ACTIONS` in `plan-tests.js`: `setup` and `restore-nx-cache`). A change to them runs both smoke specs. The `detect changes` job tests the workflow scripts.
+- e2e tests on sqljs: a changed e2e spec runs that spec. Another change in a package with an e2e target runs the whole target of that package, except core, which has more than 250 e2e specs. `CORE_AREAS` in `plan-tests.js` lists the core areas that have an e2e spec with the same name. A change to the service, the entity folder or the Admin API resolver of such an area runs its spec, for example `src/service/services/order.service.ts` runs `e2e/order.e2e-spec.ts`. Another change to core, `@vendure/common`, `@vendure/testing`, `tools/e2e`, `package.json` or `bun.lock` runs one smoke spec, `packages/core/e2e/shop-order.e2e-spec.ts`.
+- Dashboard Playwright: a changed spec runs that spec. `DASHBOARD_AREAS` maps the route folders in `src/app/routes/_authenticated/` to the specs of their pages, for example `_orders` to `e2e/tests/sales/orders.spec.ts`. Another change to the Dashboard app, its other e2e files, `package.json` or `bun.lock` runs `packages/dashboard/e2e/tests/auth/login.spec.ts`. A change to `packages/dashboard/plugin` runs the Dashboard e2e target, which tests the plugin.
+- A smoke spec runs only when the change selects no other spec of its project. A deleted spec runs nothing. A renamed file counts as deleted and added. A file outside these rules selects no e2e test.
+
+The job summary of `detect changes` lists the selected tests, the e2e suites that the pull request does not run in full, and the changed files that select no e2e test. To see the same plan before you push, run `node .github/workflows/scripts/plan-tests.js explain [base]` (the default base is `origin/major`). It runs no tests.
+
+A pull request to `major` does not run the other databases, Node 24, the full e2e suites, the Dashboard Playwright shards, the Dashboard bundle audit or the Publish & Install jobs. A change to the Publish & Install fixtures or the Verdaccio config is tested only by those jobs. The push to `major` after the merge runs all of them, so a failure there can come from a change that the pull request did not test. To run them before the merge, start Build & Test and Publish & Install by hand on the branch of the pull request.
+
+`all-passed` is the required check. For a pull request to `major` it fails when a job of the plan failed, did not run, or was cancelled, or when the plan is missing. A new push to a pull request cancels the run of its earlier head, so a series of quick pushes runs the tests once for the last head. All jobs except `detect changes` wait for the plan. Marking a draft as ready for review does not start a new run.
 
 ### Release Process
 
@@ -429,7 +472,7 @@ To make a release:
 
 It will run `nx release version` which will prompt for which version to update to. Although we are using [conventional commits](https://www.conventionalcommits.org), the version is not automatically being calculated from the commit messages. Therefore, the next version should be manually selected.
 
-Next it will refresh the Platform catalog snapshot (`packages/common/src/platform-promotion-snapshot.ts`) from `https://api.vendure.io/v1/catalog`. The Dashboard build and the Core startup banner use this snapshot. Then it will build all packages to ensure the distributed files are up to date. Do not set `VENDURE_DASHBOARD_SKIP_PLATFORM_CATALOG_FETCH` for a release. Check the output for `Platform catalog snapshot updated`. If it says `Platform catalog snapshot not changed`, the release keeps the old snapshot. After the command, `git show --stat HEAD` lists the snapshot file if the catalog data changed.
+Next it will build all packages to ensure the distributed files are up to date.
 
 Finally, the command will create changelog entries for this release and create a tagged commit.
 

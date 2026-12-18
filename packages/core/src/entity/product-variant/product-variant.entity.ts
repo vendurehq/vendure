@@ -1,30 +1,128 @@
 import { CurrencyCode, GlobalFlag } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
+import {
+    Column,
+    Entity,
+    Index,
+    JoinTable,
+    ManyToMany,
+    ManyToOne,
+    OneToMany,
+    SelectQueryBuilder,
+} from 'typeorm';
 
+import type { RequestContext } from '../../api/common/request-context';
 import { Calculated } from '../../common/calculated-decorator';
 import { roundMoney } from '../../common/round-money';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { AppliedPriceList, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
+import { globalDefaultPriceListCode } from '../../service/helpers/price-list/global-default-price-list';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
+import {
+    ChannelCustomFieldsOptions,
+    readChannelCustomFields,
+} from '../channel-assignment/channel-custom-fields';
 import { Collection } from '../collection/collection.entity';
 import { CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { OrderLine } from '../order-line/order-line.entity';
-import { Product } from '../product/product.entity';
+import { PriceListEntry } from '../price-list/price-list-entry.entity';
+import { PriceList } from '../price-list/price-list.entity';
 import { ProductOption } from '../product-option/product-option.entity';
+import { Product } from '../product/product.entity';
 import { StockLevel } from '../stock-level/stock-level.entity';
 import { StockMovement } from '../stock-movement/stock-movement.entity';
 import { TaxCategory } from '../tax-category/tax-category.entity';
 import { TaxRate } from '../tax-rate/tax-rate.entity';
 
 import { ProductVariantAsset } from './product-variant-asset.entity';
-import { ProductVariantPrice } from './product-variant-price.entity';
 import { ProductVariantTranslation } from './product-variant-translation.entity';
+
+/** The alias under which the list query joins the base price, named in the `price` expressions. */
+const PRICES_LIST_QUERY_ALIAS = 'productvariant__baseprice';
+
+/**
+ * Joins the base price so that a list of variants can be sorted or filtered by price: the entry at
+ * quantity 1 in a base list in the currency of the list's RequestContext, by the owner rule of
+ * {@link BasePriceService}. In a Store that is the Store's base list, or else, for a global Product,
+ * the global default list. In a global context it is the global default list for a global Product,
+ * and the owner Store's base list for a Store's Product, in the currency of the context or, without
+ * one, of the owner Store's default Market. It is the base price, not the
+ * price that the {@link PriceList}s resolve to in a Market: resolving every variant of a list to sort
+ * it would cost as much as an index build.
+ *
+ * The entry is joined as an entity, through a subquery which picks its list, so that the sort can
+ * name `<alias>.price`: TypeORM orders a paginated query only by columns or selected aliases. It is
+ * selected, as the paginated query needs for its sort, but not stored on the variants.
+ *
+ * It is a `query` rather than a `relations` entry of `@Calculated()`, because the `@Relations()`
+ * decorator loads the `relations` of every selected calculated field. The prices are resolved when a
+ * variant is priced instead.
+ */
+function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContext) {
+    if (qb.expressionMap.joinAttributes.some(join => join.alias.name === PRICES_LIST_QUERY_ALIAS)) {
+        return;
+    }
+    const list = `${PRICES_LIST_QUERY_ALIAS}_list`;
+    const entry = `${PRICES_LIST_QUERY_ALIAS}_entry`;
+    const product = `${PRICES_LIST_QUERY_ALIAS}_product`;
+    const storeId = ctx?.isGlobal ? undefined : ctx?.store?.id;
+    // The Store whose base list prices the variant: the context's, or in a global context the owner
+    const baseListStore = ctx?.isGlobal ? `${product}.ownerStoreId` : ':lqbPriceStoreId';
+    const ofList = (alias: string) =>
+        `${alias}.productVariantId = ${qb.alias}.id AND ${alias}.minQuantity = :lqbPriceMinQuantity`;
+    const currencyCode = ctx?.currencyCode;
+    // A global context with several Stores has no currency: a Store's Product is then priced in the
+    // currency of its owner Store's default Market. Named by entity name, as the entities import this.
+    const ownerMarket = `${PRICES_LIST_QUERY_ALIAS}_market`;
+    const ownerStore = `${PRICES_LIST_QUERY_ALIAS}_store`;
+    const baseListCurrency =
+        ctx?.isGlobal && !currencyCode
+            ? qb
+                  .subQuery()
+                  .select(`${ownerMarket}.currencyCode`)
+                  .from('Market', ownerMarket)
+                  .innerJoin('Store', ownerStore, `${ownerStore}.defaultMarketId = ${ownerMarket}.id`)
+                  .where(`${ownerStore}.id = ${product}.ownerStoreId`)
+                  .getQuery()
+            : ':lqbPriceCurrencyCode';
+    const listOfPrice = qb
+        .subQuery()
+        .select(`${list}.id`)
+        .from(PriceList, list)
+        .innerJoin(PriceListEntry, entry, `${entry}.priceListId = ${list}.id AND ${ofList(entry)}`)
+        .innerJoin(Product, product, `${product}.id = ${qb.alias}.productId`)
+        .where(
+            // Global lists price only global Products
+            `(${list}.ownerStoreId IS NULL AND ${list}.ownerSellerId IS NULL AND ` +
+                `${list}.code = :lqbPriceDefaultCode AND ${product}.ownerStoreId IS NULL AND ` +
+                `${product}.ownerSellerId IS NULL)` +
+                (ctx?.isGlobal || storeId != null
+                    ? ` OR (${list}.isBase = :lqbPriceIsBase AND ${list}.ownerStoreId = ${baseListStore} AND ` +
+                      `${list}.currencyCode = ${baseListCurrency})`
+                    : ''),
+        )
+        // The Store's base price wins over the global default price
+        .orderBy(`${list}.isBase`, 'DESC')
+        .limit(1)
+        .getQuery();
+    qb.leftJoinAndSelect(
+        PriceListEntry,
+        PRICES_LIST_QUERY_ALIAS,
+        `${ofList(PRICES_LIST_QUERY_ALIAS)} AND ${PRICES_LIST_QUERY_ALIAS}.priceListId = ${listOfPrice}`,
+        {
+            lqbPriceMinQuantity: 1,
+            // Without a context there is no currency, and so no price
+            lqbPriceDefaultCode: currencyCode ? globalDefaultPriceListCode(currencyCode) : '',
+            lqbPriceIsBase: true,
+            lqbPriceStoreId: storeId,
+            lqbPriceCurrencyCode: currencyCode,
+        },
+    );
+}
 
 /**
  * @description
@@ -36,10 +134,7 @@ import { ProductVariantTranslation } from './product-variant-translation.entity'
  * @docsCategory entities
  */
 @Entity()
-export class ProductVariant
-    extends VendureEntity
-    implements Translatable, HasCustomFields, SoftDeletable, ChannelAware
-{
+export class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductVariant>) {
         super(input);
     }
@@ -52,13 +147,15 @@ export class ProductVariant
     @Column({ default: true })
     enabled: boolean;
 
+    @Index()
     @Column()
     sku: string;
 
     /**
-     * Calculated at run-time
+     * Calculated at run-time. It is `null` when the variant has no price in the Store and currency
+     * of the context, see {@link ProductPriceApplicator}.
      */
-    listPrice: number;
+    listPrice: number | null;
 
     /**
      * Calculated at run-time
@@ -66,17 +163,26 @@ export class ProductVariant
     listPriceIncludesTax: boolean;
 
     /**
-     * Calculated at run-time
+     * @description
+     * Calculated at run-time: the {@link PriceList} that `listPrice` comes from, or `null` when the
+     * variant has no price.
+     *
+     * @since 4.0.0
      */
-    currencyCode: CurrencyCode;
+    listPriceList: AppliedPriceList | null;
+
+    /**
+     * Calculated at run-time: the currency of the active Market, undefined in a context without one
+     */
+    currencyCode: CurrencyCode | undefined;
 
     @Calculated({
-        relations: ['productVariantPrices'],
-        expression: 'productvariant__productVariantPrices.price',
+        query: joinPricesForListQuery,
+        expression: `${PRICES_LIST_QUERY_ALIAS}.price`,
     })
-    get price(): number {
+    get price(): number | null {
         if (this.listPrice == null) {
-            return 0;
+            return null;
         }
         return roundMoney(
             this.listPriceIncludesTax ? this.taxRateApplied.netPriceOf(this.listPrice) : this.listPrice,
@@ -84,16 +190,16 @@ export class ProductVariant
     }
 
     @Calculated({
-        relations: ['productVariantPrices'],
+        query: joinPricesForListQuery,
         // Note: this works fine for sorting by priceWithTax, but filtering will return inaccurate
         // results due to this expression not taking taxes into account. This is because the tax
         // rate is calculated at run-time in the application layer based on the current context,
         // and is unknown to the database.
-        expression: 'productvariant__productVariantPrices.price',
+        expression: `${PRICES_LIST_QUERY_ALIAS}.price`,
     })
-    get priceWithTax(): number {
+    get priceWithTax(): number | null {
         if (this.listPrice == null) {
-            return 0;
+            return null;
         }
         return roundMoney(
             this.listPriceIncludesTax ? this.listPrice : this.taxRateApplied.grossPriceOf(this.listPrice),
@@ -124,9 +230,6 @@ export class ProductVariant
     @EntityId({ nullable: true })
     taxCategoryId: ID;
 
-    @OneToMany(type => ProductVariantPrice, price => price.variant, { eager: true })
-    productVariantPrices: ProductVariantPrice[];
-
     @OneToMany(type => ProductVariantTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<ProductVariant>>;
 
@@ -147,8 +250,11 @@ export class ProductVariant
 
     /**
      * @description
-     * When true, the `outOfStockThreshold` value will be taken from the GlobalSettings and the
-     * value set on this ProductVariant will be ignored.
+     * When true, the `outOfStockThreshold` of the Store is used and the value set on this
+     * ProductVariant is ignored. The Store is the one of the request, or of the Order when stock
+     * is allocated or sold.
+     *
+     * @since 4.0.0 - The threshold is taken from the Store, not from the GlobalSettings
      */
     @Column({ default: true })
     useGlobalOutOfStockThreshold: boolean;
@@ -173,16 +279,28 @@ export class ProductVariant
     @Column(type => CustomProductVariantFields)
     customFields: CustomProductVariantFields;
 
+    /**
+     * @description
+     * Returns the values of the ProductVariant's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A ProductVariant loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * for when to use this method, and its options.
+     *
+     * @since 4.0.0
+     */
+    getChannelCustomFields(
+        ctx: RequestContext,
+        options?: ChannelCustomFieldsOptions<CustomProductVariantFields>,
+    ): Promise<Partial<CustomProductVariantFields> | undefined> {
+        return readChannelCustomFields(ctx, ProductVariant, this, options);
+    }
+
     // Declared explicitly: TypeORM 1.1.1+ defaults an undeclared inverse junction FK rule to CASCADE (#5594).
     @ManyToMany(type => Collection, collection => collection.productVariants, {
         onDelete: 'NO ACTION',
         onUpdate: 'NO ACTION',
     })
     collections: Collection[];
-
-    @ManyToMany(type => Channel, channel => channel.productVariants)
-    @JoinTable()
-    channels: Channel[];
 
     @OneToMany(type => OrderLine, orderLine => orderLine.productVariant)
     lines: OrderLine[];

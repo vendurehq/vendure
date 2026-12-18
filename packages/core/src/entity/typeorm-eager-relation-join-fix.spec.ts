@@ -149,7 +149,7 @@ describe('joinEagerRelationsInsteadOfQuerying()', () => {
         ({ relations }) => {
             joinEagerRelations.mockClear();
             const translations = relation('translations');
-            const prices = relation('productVariantPrices');
+            const prices = relation('stockLevels');
             const qb = queryBuilder({ eagerRelations: [translations, prices], relations });
 
             joinEagerRelationsInsteadOfQuerying(qb);

@@ -1,0 +1,31 @@
+---
+title: "OrderViewOfLines"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-lines-view.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+
+The Order as some of its lines make it up, for a [Promotion](/reference/typescript-api/entities/promotion#promotion) or [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod)that sees only the lines of its owner. A Seller's Promotion, for example, tests and discounts only
+the lines of that Seller.
+
+The view's `lines` are the given lines: the same objects as in the Order, so that a discount
+added to a line of the view is added to the Order's line. Its `shippingLines` are those whose
+order lines are all in the view, and it has no Surcharges. Its `subTotal`, `shipping` and
+`total` fields, with and without tax, are those of its own lines, worked out as the order
+pricing works out the Order's. Every other field is read from the Order. A field set on the
+view stays on the view.
+
+When `lines` are all the lines of the Order, the Order itself is returned.
+
+```ts title="Signature"
+function orderViewOfLines(order: Order, lines: OrderLine[]): Order
+```
+Parameters
+
+### order
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>`} />
+
+### lines
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]`} />
+

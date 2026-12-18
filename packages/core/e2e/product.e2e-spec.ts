@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DeletionResult, ErrorCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
@@ -6,17 +8,11 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { Logger as TypeOrmLogger } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type {
-    productVariantFragment,
-    productWithOptionsFragment,
-    productWithVariantsFragment,
-} from './graphql/fragments-admin';
+
+import type { productVariantFragment, productWithVariantsFragment } from './graphql/fragments-admin';
 import type { ResultOf, VariablesOf } from './graphql/graphql-admin';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     addOptionGroupToProductDocument,
     createProductDocument,
@@ -33,12 +29,13 @@ import {
     getProductWithVariantListDocument,
     getProductWithVariantsDocument,
     removeOptionGroupFromProductDocument,
-    updateChannelDocument,
     updateGlobalSettingsDocument,
     updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
+import { addItemToOrderDocument, updatedOrderFragment } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
@@ -63,13 +60,22 @@ describe('Product resolver', () => {
             logging: ['query'],
             logger: countingLogger,
         },
+        customFields: {
+            ProductVariant: [
+                { name: 'lengthMm', type: 'int' },
+                { name: 'widthMm', type: 'int' },
+                { name: 'heightMm', type: 'int' },
+                { name: 'packQty', type: 'int' },
+            ],
+        },
     });
 
-    const removeOptionGuard: ErrorResultGuard<ResultOf<typeof productWithOptionsFragment>> =
-        createErrorResultGuard(input => !!input && 'optionGroups' in input);
-
-    const updateChannelGuard: ErrorResultGuard<ResultOf<typeof updateChannelDocument>['updateChannel']> =
-        createErrorResultGuard(input => !!input && 'id' in input);
+    const removeOptionGuard: ErrorResultGuard<
+        Exclude<
+            ResultOf<typeof removeOptionGroupFromProductDocument>['removeOptionGroupFromProduct'],
+            { errorCode: string }
+        >
+    > = createErrorResultGuard(input => !!input && 'optionGroups' in input);
 
     const productGuard: ErrorResultGuard<
         NonNullable<ResultOf<typeof getProductWithVariantsDocument>['product']>
@@ -82,6 +88,10 @@ describe('Product resolver', () => {
     const productQueryGuard: ErrorResultGuard<
         NonNullable<ResultOf<typeof getProductSimpleDocument>['product']>
     > = createErrorResultGuard(input => !!input && 'id' in input);
+
+    const orderGuard: ErrorResultGuard<ResultOf<typeof updatedOrderFragment>> = createErrorResultGuard(
+        input => !!input && 'lines' in input,
+    );
 
     const updateVariantGuard: ErrorResultGuard<
         NonNullable<ResultOf<typeof updateProductVariantsDocument>['updateProductVariants'][number]>
@@ -1805,7 +1815,7 @@ describe('Product resolver', () => {
             });
 
             // https://github.com/vendurehq/vendure/issues/1631
-            describe('changing the Channel default language', () => {
+            describe('changing the default language of the default Market', () => {
                 let productId: string;
 
                 function getProductWithVariantsInLanguage(
@@ -1856,12 +1866,7 @@ describe('Product resolver', () => {
 
                 afterAll(async () => {
                     // Restore the default language to English for the subsequent tests
-                    await adminClient.query(updateChannelDocument, {
-                        input: {
-                            id: 'T_1',
-                            defaultLanguageCode: LanguageCode.en,
-                        },
-                    });
+                    await updateDefaultMarket(adminClient, 'T_1', { defaultLanguageCode: LanguageCode.en });
                 });
 
                 it('returns all variants', async () => {
@@ -1874,15 +1879,11 @@ describe('Product resolver', () => {
                     );
                     expect(product1?.variants.length).toBe(1);
 
-                    // Change the default language of the channel to "de"
-                    const { updateChannel } = await adminClient.query(updateChannelDocument, {
-                        input: {
-                            id: 'T_1',
-                            defaultLanguageCode: LanguageCode.de,
-                        },
+                    // Change the default language of the default Market to "de"
+                    const { updateMarket } = await updateDefaultMarket(adminClient, 'T_1', {
+                        defaultLanguageCode: LanguageCode.de,
                     });
-                    updateChannelGuard.assertSuccess(updateChannel);
-                    expect((updateChannel as any).defaultLanguageCode).toBe(LanguageCode.de);
+                    expect(updateMarket.defaultLanguageCode).toBe(LanguageCode.de);
 
                     // Fetch the product in en, it should still return 1 variant
                     const { product: product2 } = await getProductWithVariantsInLanguage(
@@ -2004,6 +2005,136 @@ describe('Product resolver', () => {
                     const createdVariant = createProductVariants[0];
                     variantGuard.assertSuccess(createdVariant);
                     expect(createdVariant.options).toEqual([]);
+                });
+            });
+
+            // https://github.com/vendurehq/vendure/issues/5015
+            describe('variants told apart by custom field measurements', () => {
+                const boxes = [
+                    { sku: 'BOX-A', lengthMm: 400, widthMm: 300, heightMm: 200, packQty: 25 },
+                    { sku: 'BOX-B', lengthMm: 410, widthMm: 305, heightMm: 205, packQty: 25 },
+                    { sku: 'BOX-F', lengthMm: 430, widthMm: 400, heightMm: 300, packQty: 20 },
+                    { sku: 'BOX-C', lengthMm: 430, widthMm: 310, heightMm: 210, packQty: 25 },
+                    { sku: 'BOX-D', lengthMm: 500, widthMm: 400, heightMm: 300, packQty: 20 },
+                    { sku: 'BOX-E', lengthMm: 455, widthMm: 333, heightMm: 222, packQty: 25 },
+                ];
+                let boxProductId: string;
+                let createdBoxes: Array<
+                    NonNullable<ResultOf<typeof createBoxVariantsDocument>['createProductVariants'][number]>
+                >;
+                const variantIdBySku = new Map<string, string>();
+
+                function boxVariantInput({ sku, ...customFields }: (typeof boxes)[number]) {
+                    return {
+                        productId: boxProductId,
+                        sku,
+                        price: 1000,
+                        stockOnHand: 100,
+                        optionIds: [],
+                        translations: [{ languageCode: LanguageCode.en, name: `Box ${sku}` }],
+                        customFields,
+                    };
+                }
+
+                beforeAll(async () => {
+                    const { createProduct } = await adminClient.query(createProductDocument, {
+                        input: {
+                            translations: [
+                                {
+                                    languageCode: LanguageCode.en,
+                                    name: 'Folding box',
+                                    slug: 'folding-box',
+                                    description: 'A folding box',
+                                },
+                            ],
+                        },
+                    });
+                    boxProductId = createProduct.id;
+
+                    const { createProductVariants } = await adminClient.query(createBoxVariantsDocument, {
+                        input: boxes.map(boxVariantInput),
+                    });
+                    createdBoxes = createProductVariants.filter(notNullOrUndefined);
+                    for (const variant of createdBoxes) {
+                        variantIdBySku.set(variant.sku, variant.id);
+                    }
+                });
+
+                it('stores the measurements of each variant in custom fields', () => {
+                    expect(createdBoxes.map(v => v.options)).toEqual(boxes.map(() => []));
+                    expect(createdBoxes.map(v => v.customFields)).toEqual(
+                        boxes.map(({ sku, ...measurements }) => measurements),
+                    );
+                });
+
+                it('adds a further size without creating any product options', async () => {
+                    const { productOptions: before } = await adminClient.query(getProductOptionCountDocument);
+                    const extraBox = { sku: 'BOX-G', lengthMm: 600, widthMm: 500, heightMm: 400, packQty: 10 };
+
+                    const { createProductVariants } = await adminClient.query(createBoxVariantsDocument, {
+                        input: [boxVariantInput(extraBox)],
+                    });
+                    expect(createProductVariants.map(v => v?.sku)).toEqual(['BOX-G']);
+
+                    const { productOptions: after } = await adminClient.query(getProductOptionCountDocument);
+                    expect(after.totalItems).toBe(before.totalItems);
+                });
+
+                it('filters productVariants by a range of a measurement', async () => {
+                    const { productVariants } = await adminClient.query(getBoxVariantsDocument, {
+                        options: {
+                            filter: { lengthMm: { between: { start: 400, end: 430 } }, widthMm: { lte: 305 } },
+                            sort: { lengthMm: SortOrder.ASC },
+                        },
+                    });
+
+                    expect(productVariants.items.map(v => v.sku)).toEqual(['BOX-A', 'BOX-B']);
+                });
+
+                it('filters and sorts the Shop API variantList by measurements', async () => {
+                    const { product } = await shopClient.query(getShopBoxVariantsDocument, {
+                        slug: 'folding-box',
+                        options: {
+                            filter: { heightMm: { gte: 205 }, packQty: { eq: 25 } },
+                            sort: { lengthMm: SortOrder.ASC },
+                        },
+                    });
+
+                    expect(product?.variantList.items.map(v => v.sku)).toEqual(['BOX-B', 'BOX-C', 'BOX-E']);
+                });
+
+                it('finds the smallest variant that holds the given measurements', async () => {
+                    const { product } = await shopClient.query(getShopBoxVariantsDocument, {
+                        slug: 'folding-box',
+                        options: {
+                            filter: { lengthMm: { gte: 420 }, widthMm: { gte: 300 }, heightMm: { gte: 200 } },
+                            sort: {
+                                lengthMm: SortOrder.ASC,
+                                widthMm: SortOrder.ASC,
+                                heightMm: SortOrder.ASC,
+                            },
+                            take: 1,
+                        },
+                    });
+
+                    expect(product?.variantList.items.map(v => v.sku)).toEqual(['BOX-C']);
+                });
+
+                it('adds a chosen variant to the order by its id', async () => {
+                    await shopClient.asAnonymousUser();
+                    const boxCId = variantIdBySku.get('BOX-C');
+                    if (!boxCId) {
+                        throw new Error('BOX-C was not created');
+                    }
+                    const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                        productVariantId: boxCId,
+                        quantity: 2,
+                    });
+                    orderGuard.assertSuccess(addItemToOrder);
+
+                    expect(addItemToOrder.lines.map(l => [l.productVariant.id, l.quantity])).toEqual([
+                        [boxCId, 2],
+                    ]);
                 });
             });
 
@@ -2243,6 +2374,57 @@ const getProductFacetValuesDocument = graphql(`
             id
             facetValues {
                 id
+            }
+        }
+    }
+`);
+
+const createBoxVariantsDocument = graphql(`
+    mutation CreateBoxVariants($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+            sku
+            options {
+                id
+            }
+            customFields {
+                lengthMm
+                widthMm
+                heightMm
+                packQty
+            }
+        }
+    }
+`);
+
+const getBoxVariantsDocument = graphql(`
+    query GetBoxVariants($options: ProductVariantListOptions) {
+        productVariants(options: $options) {
+            items {
+                id
+                sku
+            }
+        }
+    }
+`);
+
+const getProductOptionCountDocument = graphql(`
+    query GetProductOptionCount {
+        productOptions {
+            totalItems
+        }
+    }
+`);
+
+const getShopBoxVariantsDocument = shopGraphql(`
+    query GetShopBoxVariants($slug: String!, $options: ProductVariantListOptions) {
+        product(slug: $slug) {
+            id
+            variantList(options: $options) {
+                items {
+                    id
+                    sku
+                }
             }
         }
     }

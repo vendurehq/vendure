@@ -7,8 +7,12 @@ import {
     EntitySchema,
     FindManyOptions,
     FindOneOptions,
+    FindOptionsRelations,
+    FindOptionsWhere,
+    IsNull,
     ObjectLiteral,
     ObjectType,
+    QueryRunner,
     ReplicationMode,
     Repository,
     SelectQueryBuilder,
@@ -16,19 +20,78 @@ import {
 
 import { RequestContext } from '../api/common/request-context';
 import { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
-import { TRANSACTION_MANAGER_KEY } from '../common/constants';
-import { EntityNotFoundError } from '../common/error/errors';
-import { ChannelAware, SoftDeletable } from '../common/types/common-types';
+import {
+    TRANSACTION_ISOLATION_LEVEL_KEY,
+    TRANSACTION_MANAGER_KEY,
+    TRANSACTION_NO_RETRY_KEY,
+} from '../common/constants';
+import { EntityNotFoundError, ForbiddenError, InternalServerError } from '../common/error/errors';
+import { Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
+import { isStoreScopedCustomField } from '../config/custom-field/custom-field-types';
 import { VendureEntity } from '../entity/base/base.entity';
+import { getAssignmentScopeId } from '../entity/channel-assignment/assignment-scope-id';
+import {
+    getChannelAssignmentEntities,
+    LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
+    rowFilterSql,
+} from '../entity/channel-assignment/channel-assignment-registry';
+import {
+    applyChannelCustomFields,
+    assertChannelCustomFieldsWritable,
+    persistChannelCustomFields,
+} from '../entity/channel-assignment/channel-custom-fields';
+import {
+    getStoreCatalogAssignment,
+    restrictToStoreMembers,
+} from '../service/helpers/channel-assignment/store-catalog-membership';
+import { getReadPoolId, isPoolScoped, restrictToPool } from '../service/helpers/utils/pool-scope';
+import { getStoreScope, restrictToStore, StoreScope } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
+import { getDatabaseType } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
+import { applyOwnerFilter } from './owner-filter';
+import { readsSellerRowsOnly, restrictToSellerRows } from './seller-read-scope';
+import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
+import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';
-import { GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
+import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
+
+/**
+ * The databases on which `lockRow()` and `lockRows()` take locks. SQLite and sql.js support no row
+ * locks, and run every write on a single connection.
+ */
+const ROW_LOCKING_DB_TYPES: string[] = ['postgres', 'aurora-postgres', 'mysql', 'mariadb', 'aurora-mysql'];
+
+/**
+ * @description
+ * Options for {@link TransactionalConnection}`.lockRow()` and `.lockRows()`.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export interface LockRowOptions {
+    /**
+     * @description
+     * Only take the lock where the reads which follow it see what the previous lock holder
+     * committed, which needs `READ COMMITTED`. Set this when the lock serializes a
+     * read-modify-write: there, a writer which waited for the lock but still read its first
+     * snapshot would overwrite the changes of the writer before it every time, which is worse than
+     * not serializing at all.
+     *
+     * The lock is skipped on Aurora MySQL, whose TypeORM driver never applies an isolation level so
+     * that it always runs at `REPEATABLE READ`, and in a transaction which runs at
+     * `REPEATABLE READ`, whether through `entityOptions.transactionIsolationLevel` or the
+     * `@Transaction()` decorator.
+     *
+     * @default false
+     */
+    requireReadCommitted?: boolean;
+}
 
 /**
  * Repository methods intercepted by the access control Proxy.
@@ -61,6 +124,33 @@ const QB_TERMINAL_METHODS = new Set([
 ]);
 
 /**
+ * Repository read methods after which the Store-scoped custom fields of the loaded entities are
+ * set on their `customFields` (see {@link applyChannelCustomFields}).
+ */
+const CHANNEL_CUSTOM_FIELDS_REPOSITORY_METHODS = new Set([
+    'find',
+    'findBy',
+    'findOne',
+    'findOneBy',
+    'findOneOrFail',
+    'findOneByOrFail',
+    'findAndCount',
+    'findAndCountBy',
+]);
+
+/**
+ * SelectQueryBuilder methods which return entities, after which their Store-scoped custom fields
+ * are set.
+ */
+const CHANNEL_CUSTOM_FIELDS_QB_METHODS = new Set([
+    'getMany',
+    'getOne',
+    'getOneOrFail',
+    'getManyAndCount',
+    'getRawAndEntities',
+]);
+
+/**
  * @description
  * The TransactionalConnection is a wrapper around the TypeORM `Connection` object which works in conjunction
  * with the {@link Transaction} decorator to implement per-request transactions. All services which access the
@@ -74,10 +164,14 @@ const QB_TERMINAL_METHODS = new Set([
  */
 @Injectable()
 export class TransactionalConnection {
+    private hasStoreScopedCustomFields: boolean | undefined;
+    private storeScopedEntities: Set<unknown> | undefined;
+
     constructor(
         @InjectDataSource() private dataSource: DataSource,
         private transactionWrapper: TransactionWrapper,
         private configService: ConfigService,
+        private transactionStorage: TransactionStorage,
     ) {}
 
     /**
@@ -92,23 +186,16 @@ export class TransactionalConnection {
 
     /**
      * @description
-     * Returns a TypeORM repository. Note that when no RequestContext is supplied, the repository will not
-     * be aware of any existing transaction. Therefore, calling this method without supplying a RequestContext
-     * is discouraged without a deliberate reason.
-     *
-     * @deprecated since 1.7.0: Use {@link TransactionalConnection.rawConnection rawConnection.getRepository()} function instead.
-     */
-    getRepository<Entity extends ObjectLiteral>(
-        target: ObjectType<Entity> | EntitySchema<Entity> | string,
-    ): Repository<Entity>;
-    /**
-     * @description
      * Returns a TypeORM repository which is bound to any existing transactions. It is recommended to _always_ pass
      * the RequestContext argument when possible, otherwise the queries will be executed outside of any
      * ongoing transactions which have been started by the {@link Transaction} decorator.
      *
      * The `options` parameter allows specifying additional configurations, such as the `replicationMode`,
      * which determines whether the repository should interact with the master or replica database.
+     *
+     * In a transaction, when an {@link EntityInterceptor} lists the entity, `update()`, `updateAll()`,
+     * `delete()`, `deleteAll()`, `softDelete()`, `increment()` and `decrement()` of the repository
+     * load the rows which match and run its interceptors.
      *
      * @param ctx - The RequestContext, which ensures the repository is aware of any existing transactions.
      * @param target - The entity type or schema for which the repository is returned.
@@ -122,55 +209,30 @@ export class TransactionalConnection {
         options?: {
             replicationMode?: ReplicationMode;
         },
-    ): Repository<Entity>;
-    /**
-     * @description
-     * Returns a TypeORM repository. Depending on the parameters passed, it will either be transaction-aware
-     * or not. If `RequestContext` is provided, the repository is bound to any ongoing transactions. The
-     * `options` parameter allows further customization, such as selecting the replication mode (e.g., 'master').
-     *
-     * @param ctxOrTarget - Either the RequestContext, which binds the repository to ongoing transactions, or the entity type/schema.
-     * @param maybeTarget - The entity type or schema for which the repository is returned (if `ctxOrTarget` is a RequestContext).
-     * @param options - Additional options for configuring the repository, such as the `replicationMode`.
-     *
-     * @returns A TypeORM repository for the specified entity type.
-     */
-    getRepository<Entity extends ObjectLiteral>(
-        ctxOrTarget: RequestContext | ObjectType<Entity> | EntitySchema<Entity> | string | undefined,
-        maybeTarget?: ObjectType<Entity> | EntitySchema<Entity> | string,
-        options?: {
-            replicationMode?: ReplicationMode;
-        },
     ): Repository<Entity> {
-        if (ctxOrTarget instanceof RequestContext) {
-            const transactionManager = this.getTransactionManager(ctxOrTarget);
+        if (ctx) {
+            const transactionManager = this.getTransactionManager(ctx);
             let repo: Repository<Entity>;
             if (transactionManager) {
-                // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                repo = transactionManager.getRepository(maybeTarget!);
-            } else if (ctxOrTarget.replicationMode === 'master' || options?.replicationMode === 'master') {
-                // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                repo = this.dataSource.createQueryRunner('master').manager.getRepository(maybeTarget!);
+                repo = transactionManager.getRepository(target);
+            } else if (ctx.replicationMode === 'master' || options?.replicationMode === 'master') {
+                repo = this.dataSource.createQueryRunner('master').manager.getRepository(target);
             } else {
-                // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-                repo = this.rawConnection.getRepository(maybeTarget!);
+                repo = this.rawConnection.getRepository(target);
             }
             const strategy = this.configService.authOptions.entityAccessControlStrategy;
-            if (strategy?.applyAccessControl && maybeTarget && typeof maybeTarget === 'function') {
-                return this.wrapWithAccessControl(repo, maybeTarget, ctxOrTarget, strategy);
+            if (strategy?.applyAccessControl && typeof target === 'function') {
+                repo = this.wrapWithAccessControl(repo, target, ctx, strategy);
+            }
+            if (this.readsChannelCustomFields(target)) {
+                repo = wrapWithChannelCustomFields(repo, ctx, this.getStoreScopedEntities());
             }
             return repo;
-        } else {
-            if (options?.replicationMode === 'master') {
-                /* eslint-disable @typescript-eslint/no-non-null-assertion */
-                return this.dataSource
-                    .createQueryRunner(options.replicationMode)
-                    .manager.getRepository(maybeTarget!);
-                /* eslint-enable @typescript-eslint/no-non-null-assertion */
-            }
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            return this.rawConnection.getRepository(ctxOrTarget ?? maybeTarget!);
         }
+        if (options?.replicationMode === 'master') {
+            return this.dataSource.createQueryRunner(options.replicationMode).manager.getRepository(target);
+        }
+        return this.rawConnection.getRepository(target);
     }
 
     /**
@@ -235,13 +297,55 @@ export class TransactionalConnection {
 
     /**
      * @description
+     * The isolation level Vendure starts transactions at when none is asked for: the configured
+     * `entityOptions.transactionIsolationLevel`, then (with TypeORM v1) an `isolationLevel` set in
+     * `dbConnectionOptions`, otherwise `READ COMMITTED` on MySQL and MariaDB, otherwise `undefined`,
+     * meaning the database default. To run a TypeORM transaction of your own at this level, use
+     * {@link TransactionalConnection}`.withRawTransaction()`.
+     *
+     * @since 4.0.0
+     */
+    getDefaultIsolationLevel(): TransactionIsolationLevel | undefined {
+        return this.transactionWrapper.resolveIsolationLevel(undefined, this.rawConnection);
+    }
+
+    /**
+     * @description
+     * Runs `work` in a TypeORM transaction of its own, on a connection of its own, at the isolation
+     * level of {@link TransactionalConnection}`.getDefaultIsolationLevel()`. Unlike
+     * `withTransaction()`, it does not join the transaction of a RequestContext and is never
+     * retried, so it suits background work such as job queue and scheduler bookkeeping.
+     *
+     * @example
+     * ```ts
+     * await this.connection.withRawTransaction(async manager => {
+     *     const record = await manager.getRepository(MyRecord).findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+     *     // ...
+     * });
+     * ```
+     *
+     * @since 4.0.0
+     */
+    withRawTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
+        const isolationLevel = this.getDefaultIsolationLevel();
+        return isolationLevel
+            ? this.rawConnection.transaction(isolationLevel, work)
+            : this.rawConnection.transaction(work);
+    }
+
+    /**
+     * @description
      * Manually start a transaction if one is not already in progress. This method should be used in
-     * conjunction with the `'manual'` mode of the {@link Transaction} decorator.
+     * conjunction with the `'manual'` mode of the {@link Transaction} decorator. Without an
+     * `isolationLevel`, it starts at {@link TransactionalConnection}`.getDefaultIsolationLevel()`.
      */
     async startTransaction(ctx: RequestContext, isolationLevel?: TransactionIsolationLevel) {
         const transactionManager = this.getTransactionManager(ctx);
-        if (transactionManager?.queryRunner?.isTransactionActive === false) {
-            await transactionManager.queryRunner.startTransaction(isolationLevel);
+        const queryRunner = transactionManager?.queryRunner;
+        if (queryRunner?.isTransactionActive === false) {
+            const level = this.transactionWrapper.resolveIsolationLevel(isolationLevel, this.rawConnection);
+            await queryRunner.startTransaction(level);
+            queryRunner.data[TRANSACTION_ISOLATION_LEVEL_KEY] = level;
         }
     }
 
@@ -251,10 +355,19 @@ export class TransactionalConnection {
      * and the internal TransactionInterceptor take care of this automatically. Use-cases include situations
      * in which the worker thread needs to access changes made in the current transaction, or when using the
      * Transaction decorator in manual mode.
+     *
+     * It throws the {@link EntityInterceptorRejection} instead of committing when an
+     * {@link EntityInterceptor} rejected a write of the transaction.
      */
     async commitOpenTransaction(ctx: RequestContext) {
         const transactionManager = this.getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
+            const rejection = this.transactionStorage.getRunningTransaction(
+                transactionManager.queryRunner,
+            )?.rejection;
+            if (rejection) {
+                throw rejection;
+            }
             await transactionManager.queryRunner.commitTransaction();
         }
     }
@@ -269,6 +382,183 @@ export class TransactionalConnection {
         const transactionManager = this.getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
             await transactionManager.queryRunner.rollbackTransaction();
+        }
+    }
+
+    /**
+     * @description
+     * Takes a write lock on a single row, so that concurrent requests which want to modify the
+     * same row are serialized rather than overwriting each other. The lock is held until the
+     * surrounding transaction commits or rolls back.
+     *
+     * The lock is a standalone `SELECT ... FOR UPDATE` by primary key (`FOR NO KEY UPDATE` on
+     * Postgres, which does not block inserts of rows referencing this one). It deliberately does not
+     * load relations: locking a query which left-joins is rejected by Postgres, and making the
+     * join inner to satisfy it would silently change which rows the query returns.
+     *
+     * Two conditions have to hold, and the call is a no-op otherwise:
+     *
+     * * The database must support row locking. SQLite and sql.js do not, but they are also
+     *   single-connection, so the race a lock would prevent cannot occur on them.
+     * * The context must already be inside a transaction. A lock taken in autocommit is released
+     *   by the next statement and protects nothing, and this is what keeps read-only requests,
+     *   which are not wrapped by the {@link Transaction} decorator, from taking locks at all.
+     *
+     * When several rows are locked in one request, always lock them in the same order across the
+     * whole codebase, or two requests can deadlock by taking the same pair in opposite orders.
+     * The lock order Vendure uses is:
+     *
+     * 1. Session
+     * 2. User
+     * 3. Order, several of them in ascending id order
+     * 4. the rows an order operation goes on to lock: the Promotion of a coupon code, then StockLevels
+     *    in ascending ProductVariant id order
+     * 5. PriceListEntries, which a save of price list entry changes locks with `lockRows()`
+     *
+     * Reads which follow the lock only see what the previous lock holder committed under
+     * `READ COMMITTED`. Under `REPEATABLE READ` they keep reading the transaction's first
+     * snapshot. See `entityOptions.transactionIsolationLevel` and {@link LockRowOptions}.
+     *
+     * @since 4.0.0
+     */
+    async lockRow<T extends VendureEntity>(
+        ctx: RequestContext,
+        entityType: ObjectType<T>,
+        id: ID,
+        options?: LockRowOptions,
+    ): Promise<void> {
+        const lockManager = this.getRowLockManager(ctx, options);
+        if (!lockManager) {
+            return;
+        }
+        await lockManager
+            .getRepository(entityType)
+            .createQueryBuilder('entity')
+            .select('entity.id')
+            .setLock(this.getRowLockMode())
+            .where('entity.id = :id', { id })
+            .getOne();
+    }
+
+    /**
+     * @description
+     * Reads the rows which match `where` and locks them as {@link TransactionalConnection}`.lockRow()`
+     * locks one row: with the same lock, on the same databases, only inside a transaction, and
+     * with the same {@link LockRowOptions}. Where it takes no lock, it reads the rows without one.
+     *
+     * The rows are read by the locking statement itself, in ascending id order, and without
+     * relations. A locking read returns the latest committed version of a row at any isolation
+     * level on MySQL and MariaDB. On Postgres, under `REPEATABLE READ`, it fails with a
+     * serialization error if another transaction changed the row since the snapshot, and Vendure
+     * retries the transaction. The reads which follow the lock are subject to the caveat of
+     * `lockRow()`, which is what `requireReadCommitted` is for.
+     *
+     * `where` takes conditions on the entity's own columns. Several conditions match the rows which
+     * match any of them, and an empty list matches no rows.
+     *
+     * Postgres locks the rows in id order. MySQL and MariaDB lock them in the order the query plan
+     * reads them. Calls with the same conditions therefore lock rows they share in the same order.
+     *
+     * @since 4.0.0
+     */
+    async lockRows<T extends VendureEntity>(
+        ctx: RequestContext,
+        entityType: ObjectType<T>,
+        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
+        options?: LockRowOptions,
+    ): Promise<T[]> {
+        if (Array.isArray(where) && !where.length) {
+            return [];
+        }
+        const lockManager = this.getRowLockManager(ctx, options);
+        const qb = (lockManager ?? this.getTransactionManager(ctx) ?? this.rawConnection.manager)
+            .getRepository(entityType)
+            .createQueryBuilder('entity')
+            .where(where)
+            .orderBy('entity.id', 'ASC');
+        if (lockManager) {
+            qb.setLock(this.getRowLockMode());
+        }
+        return qb.getMany();
+    }
+
+    /**
+     * The transaction's manager, where `lockRow()` and `lockRows()` take locks, or undefined. It is
+     * the manager's own repository which locks, rather than `getRepository(ctx)`: an
+     * EntityAccessControlStrategy could otherwise add joins, which would lock their rows too (or be
+     * rejected by Postgres), or filters, which could leave rows unlocked.
+     */
+    private getRowLockManager(ctx: RequestContext, options?: LockRowOptions): EntityManager | undefined {
+        if (!ROW_LOCKING_DB_TYPES.includes(this.rawConnection.options.type)) {
+            return undefined;
+        }
+        const transactionManager = this.getTransactionManager(ctx);
+        const queryRunner = transactionManager?.queryRunner;
+        // A manager without an active transaction is a `@Transaction('manual')` context whose
+        // transaction has not been started yet, or has already ended. TypeORM refuses a lock there.
+        if (!transactionManager || !queryRunner?.isTransactionActive) {
+            return undefined;
+        }
+        if (options?.requireReadCommitted && !this.readsSeeCommitsAfterLock(queryRunner)) {
+            return undefined;
+        }
+        return transactionManager;
+    }
+
+    /**
+     * On Postgres, FOR NO KEY UPDATE: it serializes writers like FOR UPDATE, but does not conflict
+     * with the FOR KEY SHARE lock an insert of a row referencing a locked one takes, which a plain
+     * UPDATE of the row would not block either.
+     */
+    private getRowLockMode() {
+        return isPostgresDatabase(getDatabaseType(this.rawConnection))
+            ? 'for_no_key_update'
+            : 'pessimistic_write';
+    }
+
+    /**
+     * Whether a read made after a row lock sees what the previous holder of the lock committed. See
+     * {@link LockRowOptions}.
+     */
+    private readsSeeCommitsAfterLock(queryRunner: QueryRunner): boolean {
+        const dbType = getDatabaseType(this.rawConnection);
+        if (dbType === 'aurora-mysql') {
+            return false;
+        }
+        // The level the transaction was started at, which TransactionWrapper and startTransaction()
+        // record. It can differ from the default, e.g. with `@Transaction('auto', 'REPEATABLE READ')`.
+        const level: TransactionIsolationLevel | undefined =
+            TRANSACTION_ISOLATION_LEVEL_KEY in queryRunner.data
+                ? queryRunner.data[TRANSACTION_ISOLATION_LEVEL_KEY]
+                : this.getDefaultIsolationLevel();
+        if (level) {
+            return level !== 'REPEATABLE READ';
+        }
+        // The database default: REPEATABLE READ on InnoDB, READ COMMITTED elsewhere.
+        return dbType !== 'mysql' && dbType !== 'mariadb';
+    }
+
+    /**
+     * @description
+     * Marks the current attempt of the transaction as not safe to retry.
+     *
+     * When the database rejects a transaction with a deadlock or a serialization failure,
+     * Vendure rolls it back and runs the whole unit of work again. That is safe for database
+     * writes, which the rollback discards, but not for work outside the database. Call this
+     * before such work, for example a call to a payment provider, and a failure after it is
+     * thrown instead of being retried. Vendure does this before calling the methods of a
+     * {@link PaymentMethodHandler}, and a {@link FulfillmentHandler}'s `createFulfillment()` and
+     * `onFulfillmentTransition()`. Other code, such as an {@link AuthenticationStrategy}'s
+     * `authenticate()`, runs again on a retry unless it calls this.
+     *
+     * A no-op outside a transaction.
+     *
+     * @since 4.0.0
+     */
+    preventTransactionRetry(ctx: RequestContext): void {
+        const queryRunner = this.getTransactionManager(ctx)?.queryRunner;
+        if (queryRunner) {
+            queryRunner.data[TRANSACTION_NO_RETRY_KEY] = true;
         }
     }
 
@@ -312,15 +602,27 @@ export class TransactionalConnection {
         options: GetEntityOrThrowOptions = {},
     ): Promise<T> {
         let entity: T | undefined;
-        if (options.channelId != null) {
-            const { channelId, ...optionsWithoutChannelId } = options;
-            entity = await this.findOneInChannel(
+        // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
+        const sellerScoped = readsSellerRowsOnly(ctx) && 'storeId' in options;
+        const scoped = sellerScoped || [options.owners, options.storeId].some(o => o != null);
+        if ([options.owners, options.storeId].filter(o => o != null).length > 1) {
+            throw new InternalServerError('getEntityOrThrow() takes only one of owners and storeId');
+        }
+        if (sellerScoped && !options.owners) {
+            const { storeId, ...optionsWithoutScope } = options;
+            entity = await this.findOneOfSeller(ctx, entityType, id, optionsWithoutScope);
+        } else if (options.owners) {
+            const { owners, ...optionsWithoutOwners } = options;
+            entity = await this.findOneOwnedBy(
                 ctx,
-                entityType as Type<T & ChannelAware>,
+                entityType as Type<T & Owned>,
                 id,
-                options.channelId,
-                optionsWithoutChannelId,
+                owners,
+                optionsWithoutOwners,
             );
+        } else if (options.storeId != null) {
+            const { storeId, ...optionsWithoutStoreId } = options;
+            entity = await this.findOneInStore(ctx, entityType, id, storeId, optionsWithoutStoreId);
         } else {
             const optionsWithId = {
                 ...toTypeOrmFindOptions<T, GetEntityOrThrowOptions<T>>(options),
@@ -333,102 +635,295 @@ export class TransactionalConnection {
                 .findOne(optionsWithId)
                 .then(result => result ?? undefined);
         }
+        if (!entity && readsSellerRowsOnly(ctx) && scoped) {
+            // A Seller context reads only its own rows. Another owner's row which exists is
+            // refused rather than reported missing, so that a change to it fails as forbidden.
+            // A soft-deleted row is reported missing, as it is to any other context
+            const softDeletable =
+                this.rawConnection.getMetadata(entityType).findColumnsWithPropertyPath('deletedAt').length >
+                0;
+            const where = softDeletable && !options.includeSoftDeleted ? { id, deletedAt: IsNull() } : { id };
+            const exists = await this.getRepository(ctx, entityType).exists({ where: where as any });
+            if (exists) {
+                throw new ForbiddenError();
+            }
+        }
         if (
             !entity ||
             (entity.hasOwnProperty('deletedAt') &&
                 (entity as T & SoftDeletable).deletedAt !== null &&
                 options.includeSoftDeleted !== true)
         ) {
-            throw new EntityNotFoundError(entityType.name as any, id);
+            throw new EntityNotFoundError(entityType.name, id);
         }
         return entity;
     }
 
     /**
      * @description
-     * Like the TypeOrm `Repository.findOne()` method, but limits the results to
-     * the given Channel.
+     * Like the TypeOrm `Repository.findOne()` method, but limits the result to an entity in the
+     * given Store: a {@link StoreAware} entity assigned to it, or a {@link StoreRecord} which
+     * belongs to it. A Product, Collection or ProductVariant is found if it is in the Store's
+     * catalog, with or without an assignment row (a ProductVariant through its Listings). Throws
+     * an error for an entity which is not scoped to Stores.
+     *
+     * To scope a read to the active Store, pass `ctx.storeId`, which throws in a global context
+     * without a Store.
+     *
+     * @since 4.0.0
      */
-    findOneInChannel<T extends ChannelAware & VendureEntity>(
+    async findOneInStore<T extends VendureEntity>(
         ctx: RequestContext,
         entity: Type<T>,
         id: ID,
-        channelId: ID,
+        storeId: ID | undefined,
         options: VendureFindOneOptions<T> = {},
-    ) {
-        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        const findOptions = toTypeOrmFindOptions<T, VendureFindOneOptions<T>>(options);
-
-        if (findOptions.relations && Object.keys(findOptions.relations).length > 0) {
-            const joinedRelations = joinTreeRelationsDynamically(qb, entity, findOptions.relations);
-            // Remove any relations which are related to the 'collection' tree, as these are handled separately
-            // to avoid duplicate joins.
-            findOptions.relations = findOptionsArrayToObject<T>(
-                findOptionsObjectToArray(findOptions.relations).filter(
-                    relationPath => !joinedRelations.has(relationPath),
-                ),
-            );
+    ): Promise<T | undefined> {
+        const scope = this.getStoreScopeOrThrow(entity);
+        if (readsSellerRowsOnly(ctx)) {
+            return this.findOneOfSeller(ctx, entity, id, options);
         }
-        qb.setFindOptions({
-            relationLoadStrategy: 'query', // default to query strategy for maximum performance
-            ...findOptions,
-        });
-
-        qb.leftJoin('entity.channels', '__channel')
-            .andWhere('entity.id = :id', { id })
-            .andWhere('__channel.id = :channelId', { channelId });
-
-        return qb.getOne().then(result => {
-            return result ?? undefined;
-        });
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        qb.andWhere('entity.id = :id', { id });
+        restrictToScope(qb, entity, scope, scopeIdOf(storeId));
+        return (await qb.getOne()) ?? undefined;
     }
 
     /**
      * @description
-     * Like the TypeOrm `Repository.findByIds()` method, but limits the results to
-     * the given Channel.
+     * Like the TypeOrm `Repository.find()` method, but limits the results to entities in the given
+     * Store, as {@link TransactionalConnection}`.findOneInStore()` does.
+     *
+     * @since 4.0.0
      */
-    findByIdsInChannel<T extends ChannelAware | VendureEntity>(
+    async findInStore<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        storeId: ID | undefined,
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const scope = this.getStoreScopeOrThrow(entity);
+        if (readsSellerRowsOnly(ctx)) {
+            return this.findOfSeller(ctx, entity, options);
+        }
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        restrictToScope(qb, entity, scope, scopeIdOf(storeId));
+        return await qb.getMany();
+    }
+
+    /**
+     * @description
+     * Like {@link TransactionalConnection}`.findInStore()`, limited to the entities with the given ids.
+     *
+     * @since 4.0.0
+     */
+    async findByIdsInStore<T extends VendureEntity>(
         ctx: RequestContext,
         entity: Type<T>,
         ids: ID[],
-        channelId: ID,
+        storeId: ID | undefined,
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const scope = this.getStoreScopeOrThrow(entity);
+        // An empty IN list is not valid SQL
+        if (ids.length === 0) {
+            return [];
+        }
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        qb.andWhere('entity.id IN (:...ids)', { ids });
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        } else {
+            restrictToScope(qb, entity, scope, scopeIdOf(storeId));
+        }
+        return await qb.getMany();
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.findOne()` method, but limits the result to a {@link PoolScoped}
+     * entity, such as a Customer or a CustomerGroup, in the pool the context reads: the pool of
+     * its Store, or every pool in a global context outside the Shop API. Throws an error for an
+     * entity which is not pool-scoped.
+     *
+     * It limits by pool only. For an entity with Store links, a Store's administrators should also
+     * see only the linked rows: use {@link restrictToVisibleInStore}.
+     *
+     * @example
+     * ```ts
+     * const account = await this.connection.findOneInPool(ctx, BuyerAccount, id);
+     * ```
+     *
+     * @since 4.0.0
+     */
+    async findOneInPool<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        options: VendureFindOneOptions<T> = {},
+    ): Promise<T | undefined> {
+        const qb = await this.poolScopedQuery(ctx, entity, options);
+        qb.andWhere(`${qb.alias}.id = :id`, { id });
+        return (await qb.getOne()) ?? undefined;
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.find()` method, but limits the results to {@link PoolScoped}
+     * entities in the pool the context reads, as {@link TransactionalConnection}`.findOneInPool()`
+     * does.
+     *
+     * @since 4.0.0
+     */
+    async findInPool<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const qb = await this.poolScopedQuery(ctx, entity, options);
+        return await qb.getMany();
+    }
+
+    private async poolScopedQuery<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
         options: VendureFindManyOptions<T>,
     ) {
-        // the syntax described in https://github.com/typeorm/typeorm/issues/1239#issuecomment-366955628
-        // breaks if the array is empty
-        if (ids.length === 0) {
-            return Promise.resolve([]);
+        if (!isPoolScoped(this.rawConnection.getMetadata(entity))) {
+            throw new InternalServerError(`${entity.name} is not PoolScoped`);
         }
-
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        const findOptions = toTypeOrmFindOptions<T, VendureFindManyOptions<T>>(options);
+        this.setScopedQueryFindOptions(qb, entity, options);
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+            return qb;
+        }
+        const poolId = await getReadPoolId(ctx, this);
+        if (poolId != null) {
+            restrictToPool(qb, 'entity', poolId);
+        }
+        return qb;
+    }
 
+    private getStoreScopeOrThrow(entity: Type<any>) {
+        // A ProductVariant is in a Store's catalog through its Listings
+        if (getStoreCatalogAssignment(entity)) {
+            return 'storeAssignment';
+        }
+        const scope = getStoreScope(this.rawConnection.getMetadata(entity));
+        if (!scope) {
+            throw new InternalServerError(
+                `${entity.name} is not scoped to Stores: it is neither StoreAware nor a StoreRecord`,
+            );
+        }
+        return scope;
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.findOne()` method, but limits the result to an {@link Owned}
+     * entity with one of the given owners. For example, the owners a Store admin may edit could be
+     * `[{ kind: 'global' }, { kind: 'store', storeId }]`. No owners find nothing.
+     *
+     * @since 4.0.0
+     */
+    findOneOwnedBy<T extends Owned & VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        owners: readonly EntityOwner[],
+        options: VendureFindOneOptions<T> = {},
+    ): Promise<T | undefined> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        qb.andWhere('entity.id = :id', { id });
+        applyOwnerFilter(qb, owners, 'entity');
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        }
+        return qb.getOne().then(result => result ?? undefined);
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.find()` method, but limits the results to {@link Owned}
+     * entities with any of the given owners. No owners find nothing.
+     *
+     * @since 4.0.0
+     */
+    findOwnedBy<T extends Owned & VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        owners: readonly EntityOwner[],
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        applyOwnerFilter(qb, owners, 'entity');
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        }
+        return qb.getMany();
+    }
+
+    /**
+     * The Store-scoped reads of a Seller context: the Seller's own rows, whatever Store
+     * the caller names (see {@link restrictToSellerRows}).
+     */
+    private findOneOfSeller<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        options: VendureFindOneOptions<T>,
+    ): Promise<T | undefined> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        qb.andWhere('entity.id = :id', { id });
+        return restrictToSellerRows(qb, ctx)
+            ? qb.getOne().then(result => result ?? undefined)
+            : Promise.resolve(undefined);
+    }
+
+    private findOfSeller<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T>,
+    ): Promise<T[]> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        return restrictToSellerRows(qb, ctx) ? qb.getMany() : Promise.resolve([]);
+    }
+
+    /**
+     * Sets the find options of the `*InStore()` and `*OwnedBy()` queries. Relations
+     * of the 'collection' tree are joined separately, so that they are not joined twice, and the other
+     * relations are loaded with separate queries (`relationLoadStrategy: 'query'`) for performance.
+     */
+    private setScopedQueryFindOptions<T extends ObjectLiteral>(
+        qb: SelectQueryBuilder<T>,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T>,
+    ) {
+        const findOptions = toTypeOrmFindOptions<T, VendureFindManyOptions<T>>(options);
         if (findOptions.relations && Object.keys(findOptions.relations).length > 0) {
             const joinedRelations = joinTreeRelationsDynamically(
-                qb as SelectQueryBuilder<VendureEntity>,
-                entity,
-                findOptions.relations,
+                qb as unknown as SelectQueryBuilder<VendureEntity>,
+                entity as unknown as Type<VendureEntity>,
+                findOptions.relations as FindOptionsRelations<VendureEntity>,
             );
-            // Remove any relations which are related to the 'collection' tree, as these are handled separately
-            // to avoid duplicate joins.
             findOptions.relations = findOptionsArrayToObject<T>(
                 findOptionsObjectToArray(findOptions.relations).filter(
                     relationPath => !joinedRelations.has(relationPath),
                 ),
             );
         }
-
         qb.setFindOptions({
-            relationLoadStrategy: 'query', // default to query strategy for maximum performance
+            relationLoadStrategy: 'query',
             ...findOptions,
         });
-
-        qb.leftJoin('entity.channels', 'channel')
-            .andWhere('entity.id IN (:...ids)', { ids })
-            .andWhere('channel.id = :channelId', { channelId });
-
-        return qb.getMany();
     }
 
     private wrapWithAccessControl<Entity extends ObjectLiteral>(
@@ -449,7 +944,7 @@ export class TransactionalConnection {
                     return (options: FindOneOptions<Entity> | FindManyOptions<Entity> = {}) => {
                         const alias = obj.metadata.name;
                         const qb = obj.createQueryBuilder(alias);
-                        qb.setFindOptions(options as FindManyOptions<Entity>);
+                        qb.setFindOptions(options);
                         strategy.applyAccessControl?.(qb as SelectQueryBuilder<any>, target as any, ctx);
                         switch (prop) {
                             case 'find':
@@ -475,6 +970,40 @@ export class TransactionalConnection {
                 return Reflect.get(obj, prop, receiver);
             },
         });
+    }
+
+    /**
+     * Whether reads of the given entity type should set the Store-scoped custom fields of the
+     * loaded entities: only when some entity has Store-scoped custom fields, and not for the
+     * channel assignment entities themselves, which hold those values.
+     */
+    private readsChannelCustomFields(target: unknown): boolean {
+        if (this.hasStoreScopedCustomFields === undefined) {
+            this.hasStoreScopedCustomFields = Object.values(this.configService.customFields ?? {}).some(
+                fields => fields?.some(isStoreScopedCustomField),
+            );
+        }
+        return (
+            this.hasStoreScopedCustomFields &&
+            !(typeof target === 'function' && getChannelAssignmentEntities().has(target as Type<any>))
+        );
+    }
+
+    /**
+     * The entity types which have Store-scoped custom fields.
+     */
+    private getStoreScopedEntities(): Set<unknown> {
+        if (!this.storeScopedEntities) {
+            const names = new Set(
+                Object.entries(this.configService.customFields ?? {})
+                    .filter(([, fields]) => fields?.some(isStoreScopedCustomField))
+                    .map(([name]) => name),
+            );
+            this.storeScopedEntities = new Set(
+                this.dataSource.entityMetadatas.filter(m => names.has(m.name)).map(m => m.target),
+            );
+        }
+        return this.storeScopedEntities;
     }
 
     private getTransactionManager(ctx: RequestContext): EntityManager | undefined {
@@ -511,4 +1040,204 @@ function wrapQueryBuilder<Entity extends ObjectLiteral>(
             return Reflect.get(obj, prop, receiver);
         },
     });
+}
+
+/**
+ * Wraps a repository so that the entities loaded by its reads, and by the reads of its
+ * QueryBuilders, get the values of their Store-scoped custom fields in the Store of `ctx` on
+ * their `customFields` object. See `ChannelAssignmentService.applyChannelCustomFields()`.
+ *
+ * If the repository's entity has Store-scoped custom fields, its reads join the entity's
+ * assignment row in that Store, so that
+ * only entities loaded as relations take a query, and `save()` writes the Store-scoped values
+ * changed on the saved entities to that Store (see
+ * `ChannelAssignmentService.persistChannelCustomFields()`). A context without a Store reads `null`,
+ * and `save()` throws if a Store-scoped value changed.
+ */
+function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
+    repo: Repository<Entity>,
+    ctx: RequestContext,
+    storeScopedEntities: Set<unknown>,
+): Repository<Entity> {
+    const hasStoreScopedFields = storeScopedEntities.has(repo.metadata.target);
+    // Without a Store in the context, reads get null and a changed value throws on save()
+    const joinsAssignment =
+        hasStoreScopedFields && getStoreScopedValuesRow(ctx, repo.metadata.target) !== undefined;
+    return new Proxy(repo, {
+        get(obj, prop, receiver) {
+            if (prop === 'createQueryBuilder') {
+                return (...args: any[]) =>
+                    wrapQueryBuilderWithChannelCustomFields(
+                        (obj as any).createQueryBuilder(...args),
+                        ctx,
+                        storeScopedEntities,
+                    );
+            }
+            if (prop === 'save' && hasStoreScopedFields) {
+                // Writes the Store-scoped values changed on the saved entities to the ctx Store
+                return async (...args: any[]) => {
+                    // Before the save, so that a save without a Store writes nothing
+                    assertChannelCustomFieldsWritable(ctx, args[0], obj.metadata.target);
+                    const result = await (obj as any).save(...args);
+                    await persistChannelCustomFields(ctx, result, obj.metadata.target);
+                    return result;
+                };
+            }
+            if (typeof prop === 'string' && CHANNEL_CUSTOM_FIELDS_REPOSITORY_METHODS.has(prop)) {
+                if (joinsAssignment) {
+                    // Run the read as a QueryBuilder query, which joins the assignment row
+                    return (options: any = {}) => {
+                        const byWhere = prop.endsWith('By') || prop === 'findOneByOrFail';
+                        let findOptions = byWhere ? { where: options } : options;
+                        if (prop.startsWith('findOne')) {
+                            // As TypeORM's findOne()
+                            if (!findOptions.where) {
+                                return Promise.reject(
+                                    new Error(
+                                        'You must provide selection conditions in order to find a single row.',
+                                    ),
+                                );
+                            }
+                            findOptions = { ...findOptions, take: 1 };
+                        }
+                        const qb = wrapQueryBuilderWithChannelCustomFields(
+                            (obj as any).createQueryBuilder(obj.metadata.name),
+                            ctx,
+                            storeScopedEntities,
+                        );
+                        qb.setFindOptions(findOptions);
+                        if (prop === 'findOneOrFail' || prop === 'findOneByOrFail') {
+                            return qb.getOneOrFail();
+                        }
+                        if (prop.startsWith('findOne')) {
+                            return qb.getOne();
+                        }
+                        if (prop.startsWith('findAndCount')) {
+                            return qb.getManyAndCount();
+                        }
+                        return qb.getMany();
+                    };
+                }
+                return async (...args: any[]) => {
+                    const result = await (obj as any)[prop](...args);
+                    await applyChannelCustomFields(ctx, result);
+                    return result;
+                };
+            }
+            return Reflect.get(obj, prop, receiver);
+        },
+    });
+}
+
+function wrapQueryBuilderWithChannelCustomFields<Entity extends ObjectLiteral>(
+    qb: SelectQueryBuilder<Entity>,
+    ctx: RequestContext,
+    storeScopedEntities: Set<unknown>,
+): SelectQueryBuilder<Entity> {
+    return new Proxy(qb, {
+        get(obj, prop, receiver) {
+            if (typeof prop === 'string' && CHANNEL_CUSTOM_FIELDS_QB_METHODS.has(prop)) {
+                return async (...args: any[]) => {
+                    joinChannelAssignment(obj, ctx, storeScopedEntities);
+                    const result = await (obj as any)[prop](...args);
+                    await applyChannelCustomFields(ctx, result);
+                    return result;
+                };
+            }
+            return Reflect.get(obj, prop, receiver);
+        },
+    });
+}
+
+/**
+ * If the main entity of the query has Store-scoped custom fields, joins its assignment row in the
+ * Store of `ctx`, unless the query already loads it (the ListQueryBuilder's
+ * `loadChannelAssignment` option).
+ *
+ * Queries with a lock or a GROUP BY are left as they are: Postgres rejects `FOR UPDATE` on the
+ * nullable side of an outer join, and the joined columns are not in the GROUP BY. The rows of their
+ * entities are loaded by a separate query instead (see `applyChannelCustomFields()`).
+ */
+function joinChannelAssignment(
+    qb: SelectQueryBuilder<any>,
+    ctx: RequestContext,
+    storeScopedEntities: Set<unknown>,
+) {
+    const mainAlias = qb.expressionMap.mainAlias;
+    if (
+        !mainAlias?.hasMetadata ||
+        qb.expressionMap.lockMode ||
+        // A lock given in the find options of setFindOptions() is only applied when the query runs
+        (qb as any).findOptions?.lock ||
+        qb.expressionMap.groupBys.length
+    ) {
+        return;
+    }
+    const target = mainAlias.metadata.target;
+    const property = `${mainAlias.name}.${LOADED_CHANNEL_ASSIGNMENT_PROPERTY}`;
+    if (
+        !storeScopedEntities.has(target) ||
+        qb.expressionMap.joinAttributes.some(join => join.mapToProperty === property)
+    ) {
+        return;
+    }
+    const assignment = getStoreScopedValuesRow(ctx, target);
+    if (!assignment) {
+        return;
+    }
+    const { assignmentTarget, options, scopeColumn, scopeId } = assignment;
+    const alias = `${mainAlias.name}__channelAssignment`;
+    qb.leftJoinAndMapOne(
+        property,
+        assignmentTarget,
+        alias,
+        `${alias}.${options.entityProperty}Id = ${mainAlias.name}.id AND ${alias}.${scopeColumn} = :${alias}ScopeId` +
+            rowFilterSql(options, alias),
+        { [`${alias}ScopeId`]: scopeId },
+    );
+}
+
+/**
+ * The assignment entity whose row holds the Store-scoped custom field values of `target` in the
+ * context, and the id of that row's Store. `undefined` if `target` has no assignment entity, or
+ * the context has no Store to read the values of.
+ */
+function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
+    const assignment = Array.from(getChannelAssignmentEntities()).find(
+        ([, entityOptions]) => entityOptions.entity() === target,
+    );
+    if (!assignment) {
+        return undefined;
+    }
+    const [assignmentTarget, options] = assignment;
+    const scopeColumn = 'storeId';
+    const scopeId = getAssignmentScopeId(ctx);
+    return scopeId == null ? undefined : { assignmentTarget, options, scopeColumn, scopeId };
+}
+
+/**
+ * Limits the query to the entities in the Store: the members of the Store for an entity with a
+ * Store assignment entity (see `restrictToStoreMembers()`), and otherwise the rows assigned to the
+ * Store or belonging to it.
+ */
+function restrictToScope(
+    qb: SelectQueryBuilder<any>,
+    entity: Type<any>,
+    scope: StoreScope,
+    storeId: ID,
+): void {
+    if (scope === 'storeAssignment') {
+        restrictToStoreMembers(qb, entity, 'entity', storeId);
+    } else {
+        restrictToStore(qb, scope, 'entity', storeId);
+    }
+}
+
+/**
+ * A Store id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
+ * are limited to its Seller's rows before the id is read. Elsewhere it is passed on as before: a
+ * context without a Store id, such as one made by `RequestContext.empty()`, has none either.
+ */
+function scopeIdOf(id: ID | undefined): ID {
+    return id as ID;
 }

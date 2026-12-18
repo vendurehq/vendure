@@ -1,0 +1,39 @@
+type Query {
+    "The CustomerPools. Only available in a global context. Since 4.0.0"
+    customerPools(options: CustomerPoolListOptions): CustomerPoolList!
+    "Only available in a global context. Since 4.0.0"
+    customerPool(id: ID!): CustomerPool
+}
+
+type Mutation {
+    "Create a new CustomerPool. Only available in a global context. Since 4.0.0"
+    createCustomerPool(input: CreateCustomerPoolInput!): CustomerPool!
+    "Update an existing CustomerPool. Only available in a global context. Since 4.0.0"
+    updateCustomerPool(input: UpdateCustomerPoolInput!): CustomerPool!
+    "Delete a CustomerPool which no Store uses. Only available in a global context. Since 4.0.0"
+    deleteCustomerPool(id: ID!): DeletionResponse!
+}
+
+"The customer accounts which one or more Stores share. Since 4.0.0"
+type CustomerPool implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    code: String!
+}
+
+type CustomerPoolList implements PaginatedList {
+    items: [CustomerPool!]!
+    totalItems: Int!
+}
+
+input CustomerPoolListOptions
+
+input CreateCustomerPoolInput {
+    code: String!
+}
+
+input UpdateCustomerPoolInput {
+    id: ID!
+    code: String
+}

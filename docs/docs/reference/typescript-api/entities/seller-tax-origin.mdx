@@ -1,0 +1,60 @@
+---
+title: "SellerTaxOrigin"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/seller/seller-tax-origin.entity.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+The tax origin of a [Seller](/reference/typescript-api/entities/seller#seller) in one [Market](/reference/typescript-api/entities/market#market): the country the Seller's goods are
+taxed from when they are sold there. It overrides the Seller's `countryCode` in that Market.
+There is at most one per Seller and Market.
+
+```ts title="Signature"
+class SellerTaxOrigin extends VendureEntity {
+    constructor(input?: DeepPartial<SellerTaxOrigin>)
+    @ManyToOne(type => Seller, seller => seller.taxOrigins, { onDelete: 'CASCADE' })
+    seller: Seller;
+    @EntityId()
+    sellerId: ID;
+    @Index()
+    @ManyToOne(type => Market, { onDelete: 'CASCADE' })
+    market: Market;
+    @EntityId()
+    marketId: ID;
+    @Column('varchar', { length: 8 })
+    countryCode: string;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+
+<div className="members-wrapper">
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>`}   />
+
+
+### marketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### countryCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+An ISO 3166-1 alpha-2 country code, such as `DE`.
+
+
+</div>

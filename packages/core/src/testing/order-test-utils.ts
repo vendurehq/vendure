@@ -1,16 +1,48 @@
-import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
 import { Omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { RequestContext } from '../api/common/request-context';
+import { RequestContext, RequestContextScope } from '../api/common/request-context';
+import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
+import { SnapshotTaxLine, TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
+import { StoredTaxLine } from '../common/tax-utils';
+import type { OrderTaxRounding } from '../config/tax/order-tax-rounding';
+import type { TaxOrigin } from '../config/tax/tax-zone-strategy';
 import { Surcharge } from '../entity';
-import { Channel } from '../entity/channel/channel.entity';
-import { Order } from '../entity/order/order.entity';
+import { Market } from '../entity/market/market.entity';
 import { OrderLine } from '../entity/order-line/order-line.entity';
+import { Order } from '../entity/order/order.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
+import { Country } from '../entity/region/country.entity';
+import type { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
+import { Store } from '../entity/store/store.entity';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../entity/zone/zone.entity';
+import { groupTaxSummary, TaxSummaryParts } from '../service/helpers/order-pricing/order-price-snapshot';
+import { defineLivePrices } from '../service/helpers/order-pricing/order-pricing-working-copy';
+import type { TaxRateTarget } from '../service/services/tax-rate.service';
+
+/**
+ * A stand-in for the ShippingCalculator helper in unit tests of order pricing: no other
+ * ShippingMethod is eligible, and `getQuotes()` passes the TaxOrigin of a method's Seller owner,
+ * as `originOf` gives it, to the method's `applyQuotes()`.
+ */
+export function mockShippingCalculator(originOf: (sellerId: ID) => string | undefined = () => undefined) {
+    return {
+        getEligibleShippingMethods: () => [],
+        getQuotes: (
+            ctx: RequestContext,
+            order: Order,
+            method: Pick<ShippingMethod, 'applyQuotes'> & { ownerSellerId?: ID | null },
+        ) => {
+            const sellerId = method.ownerSellerId;
+            const origin: TaxOrigin | undefined =
+                sellerId == null ? undefined : { sellerId, countryCode: originOf(sellerId) };
+            return method.applyQuotes(ctx, order, origin);
+        },
+    };
+}
 
 export type SimpleLine = { productVariantId: ID; quantity: number; lineId: ID; customFields?: any };
 
@@ -30,20 +62,61 @@ export function createOrderFromLines(simpleLines: SimpleLine[]): Order {
     });
 }
 
-export function createRequestContext(options: { pricesIncludeTax: boolean }): RequestContext {
-    const channel = new Channel({
-        defaultTaxZone: zoneDefault,
-        pricesIncludeTax: options.pricesIncludeTax,
+/**
+ * The settings of the Store and default Market which {@link storeScopeOf} builds for a unit test.
+ */
+export interface TestStoreOptions {
+    id: ID;
+    code?: string;
+    currencyCode?: CurrencyCode;
+    defaultLanguageCode?: LanguageCode;
+    availableLanguageCodes?: LanguageCode[];
+    pricesIncludeTax?: boolean;
+    taxCountryCode?: string | null;
+    defaultTaxZone?: Zone;
+    defaultShippingZone?: Zone;
+}
+
+/**
+ * A Store with its default Market, for a unit test's RequestContext. The Market has the id of the
+ * Store.
+ */
+export function storeScopeOf(options: TestStoreOptions): RequestContextScope {
+    const code = options.code ?? `store-${options.id}`;
+    const defaultLanguageCode = options.defaultLanguageCode ?? LanguageCode.en;
+    const market = new Market({
+        id: options.id,
+        storeId: options.id,
+        code,
+        currencyCode: options.currencyCode ?? CurrencyCode.USD,
+        defaultLanguageCode,
+        availableLanguageCodes: options.availableLanguageCodes ?? [defaultLanguageCode],
+        pricesIncludeTax: options.pricesIncludeTax ?? false,
+        taxCountryCode: options.taxCountryCode ?? null,
+        defaultTaxZone: options.defaultTaxZone,
+        defaultTaxZoneId: options.defaultTaxZone?.id,
+        defaultShippingZone: options.defaultShippingZone,
+        defaultShippingZoneId: options.defaultShippingZone?.id,
     });
-    const ctx = new RequestContext({
+    const store = new Store({
+        id: options.id,
+        code,
+        defaultLanguageCode,
+        defaultMarketId: options.id,
+        defaultMarket: market,
+    });
+    return { store, market };
+}
+
+export function createRequestContext(options: { pricesIncludeTax: boolean }): RequestContext {
+    return new RequestContext({
         apiType: 'admin',
-        channel,
+        ...storeScopeOf({ id: 1, defaultTaxZone: zoneDefault, pricesIncludeTax: options.pricesIncludeTax }),
         authorizedAsOwnerOnly: false,
         languageCode: LanguageCode.en,
         isAuthorized: true,
         session: {} as any,
     });
-    return ctx;
 }
 
 export const taxCategoryStandard = new TaxCategory({
@@ -121,6 +194,17 @@ export const taxRateOtherReduced = new TaxRate({
     categoryId: taxCategoryReduced.id,
 });
 
+export const taxRateCountryStandard = new TaxRate({
+    id: 'taxRateCountryStandard',
+    name: 'Country Standard',
+    value: 19,
+    enabled: true,
+    region: new Country({ id: 'countryXC', code: 'XC', type: 'country' }),
+    regionId: 'countryXC',
+    category: taxCategoryStandard,
+    categoryId: taxCategoryStandard.id,
+});
+
 export class MockTaxRateService {
     private activeTaxRates = [
         taxRateDefaultStandard,
@@ -136,11 +220,30 @@ export class MockTaxRateService {
 
     async getApplicableTaxRate(
         ctx: RequestContext,
-        zone: Zone | ID,
+        target: TaxRateTarget | Zone | ID,
         taxCategory: TaxCategory | ID,
     ): Promise<TaxRate> {
+        const isTarget = typeof target === 'object' && 'zone' in target;
+        const countryCode = isTarget ? target.countryCode : undefined;
+        if (countryCode && taxRateCountryStandard.testRegion(countryCode, taxCategory)) {
+            return taxRateCountryStandard;
+        }
+        const zone = isTarget ? target.zone : target;
         const rate = this.activeTaxRates.find(r => r.test(zone, taxCategory));
         return rate || taxRateDefaultStandard;
+    }
+
+    async findIncludedTaxRate(
+        ctx: RequestContext,
+        market: Pick<Market, 'taxCountryCode' | 'defaultTaxZone'>,
+        taxCategory: TaxCategory | ID,
+    ): Promise<TaxRate | undefined> {
+        const countryCode = market.taxCountryCode;
+        if (countryCode && taxRateCountryStandard.testRegion(countryCode, taxCategory)) {
+            return taxRateCountryStandard;
+        }
+        const zone = market.defaultTaxZone;
+        return zone ? this.activeTaxRates.find(r => r.test(zone, taxCategory)) : undefined;
     }
 }
 
@@ -163,17 +266,76 @@ export function createOrder(
                 quantity,
                 orderPlacedQuantity: 0,
                 listPrice,
-                listPriceIncludesTax: orderConfig.ctx.channel.pricesIncludeTax,
+                listPriceIncludesTax: orderConfig.ctx.requireMarket().pricesIncludeTax,
                 taxLines: [],
                 adjustments: [],
             }),
     );
 
     return new Order({
+        // The currency of the Market of createRequestContext()
+        currencyCode: orderConfig.currencyCode ?? CurrencyCode.USD,
         couponCodes: [],
         lines,
         shippingLines: [],
         surcharges: orderConfig.surcharges || [],
         modifications: [],
     });
+}
+
+/**
+ * Tax lines with rates, as the pricing pipeline sets them on a part. {@link withRateAmounts} sets
+ * their amounts.
+ */
+export function rates(taxLines: TaxRateLine[]): TaxLine[] {
+    return taxLines.map(t => ({ amount: 0, ...t }));
+}
+
+/**
+ * Prepares an Order for reading its prices, as the pricing working copy does, and sets the amount
+ * of every tax line from the rates, as the pricing pipeline does after each step. A part whose tax
+ * lines the test gave amounts, each with its `taxBase`, keeps them.
+ */
+export function withRateAmounts(order: Order, taxRounding: OrderTaxRounding = 'line') {
+    defineLivePrices(order);
+    for (const [part, taxLines] of rateTaxAmounts(order, taxRounding)) {
+        if (!part.taxLines?.length || part.taxLines.some(t => (t as StoredTaxLine).taxBase == null)) {
+            part.taxLines = taxLines;
+        }
+    }
+}
+
+/**
+ * The tax summary that a pricing run stores for the Order: its parts' tax lines grouped as
+ * {@link groupTaxSummary} groups them, with the amounts set from the rates (see
+ * {@link withRateAmounts}).
+ */
+export function rateTaxSummary(order: Order, taxRounding: OrderTaxRounding = 'line') {
+    withRateAmounts(order, taxRounding);
+    const amounts = (taxLines: readonly TaxLine[] | undefined): SnapshotTaxLine[] =>
+        (taxLines ?? []).map(t => ({
+            description: t.description,
+            taxRate: t.taxRate,
+            amount: t.amount ?? 0,
+            ...((t as TaxRateLine).code != null ? { code: (t as TaxRateLine).code } : {}),
+        }));
+    const parts: TaxSummaryParts = {
+        lines: (order.lines ?? []).map(line => ({
+            taxLines: amounts(line.taxLines),
+            proratedLinePrice: line.proratedLinePrice,
+            charges: (line.charges ?? []).map(charge => ({
+                amount: charge.amount,
+                taxLines: charge.taxLines && amounts(charge.taxLines),
+            })),
+        })),
+        shippingLines: (order.shippingLines ?? []).map(shippingLine => ({
+            taxLines: amounts(shippingLine.taxLines),
+            discountedPrice: shippingLine.discountedPrice,
+        })),
+        surcharges: (order.surcharges ?? []).map(surcharge => ({
+            taxLines: amounts(surcharge.taxLines),
+            price: surcharge.price,
+        })),
+    };
+    return groupTaxSummary(parts);
 }

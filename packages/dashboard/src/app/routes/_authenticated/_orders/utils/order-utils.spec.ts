@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
 import { Order } from './order-types.js';
-import { getMaxRefundableQuantity, getRefundableQuantity, lineCanBeRefunded } from './order-utils.js';
+import {
+    canCancelOrderWithoutRefund,
+    compareModificationDiscounts,
+    computePendingOrder,
+    couponCodesChanged,
+    getDraftCompletionBlocker,
+    getMaxRefundableQuantity,
+    getPricingProblemTarget,
+    getRefundableQuantity,
+    getSeller,
+    getShippingLineLabel,
+    lineCanBeRefunded,
+    toAddressCustomFieldsInput,
+    toCustomFieldsInput,
+    toModifyOrderInput,
+    transformOrderListVariables,
+} from './order-utils.js';
 
 // #4728 — refund dialog must reflect quantities/items changed during order modification.
 // Lines added or increased while the order is in `Modifying` keep `orderPlacedQuantity` at
@@ -64,6 +80,67 @@ describe('lineCanBeRefunded', () => {
     });
 });
 
+describe('canCancelOrderWithoutRefund', () => {
+    function placedOrder(overrides: Record<string, unknown> = {}): Order {
+        return {
+            type: 'Regular',
+            active: false,
+            state: 'PaymentAuthorized',
+            nextStates: ['PaymentSettled', 'Cancelled', 'Modifying', 'ArrangingAdditionalPayment'],
+            payments: [{ state: 'Authorized' }],
+            ...overrides,
+        } as any;
+    }
+
+    it('allows cancelling a placed order whose only payment is authorized', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder())).toBe(true);
+    });
+
+    it('allows cancelling an order awaiting an additional payment with only an authorized payment', () => {
+        const order = placedOrder({
+            state: 'ArrangingAdditionalPayment',
+            nextStates: ['PaymentAuthorized', 'PaymentSettled', 'Cancelled'],
+        });
+        expect(canCancelOrderWithoutRefund(order)).toBe(true);
+    });
+
+    it('ignores payments which never settled', () => {
+        const order = placedOrder({
+            payments: [{ state: 'Declined' }, { state: 'Cancelled' }, { state: 'Authorized' }],
+        });
+        expect(canCancelOrderWithoutRefund(order)).toBe(true);
+    });
+
+    it('does not allow it when a payment is settled, because the order can be refunded', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ payments: [{ state: 'Settled' }] }))).toBe(false);
+        expect(
+            canCancelOrderWithoutRefund(
+                placedOrder({ payments: [{ state: 'Authorized' }, { state: 'Settled' }] }),
+            ),
+        ).toBe(false);
+    });
+
+    it('does not allow it when the order cannot move to Cancelled', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ state: 'Cancelled', nextStates: [] }))).toBe(false);
+        expect(
+            canCancelOrderWithoutRefund(
+                placedOrder({ state: 'Modifying', nextStates: ['PaymentAuthorized'] }),
+            ),
+        ).toBe(false);
+    });
+
+    it('does not allow it for active orders', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ active: true, state: 'ArrangingPayment' }))).toBe(
+            false,
+        );
+    });
+
+    it('does not allow it for seller and aggregate orders', () => {
+        expect(canCancelOrderWithoutRefund(placedOrder({ type: 'Seller', payments: [] }))).toBe(false);
+        expect(canCancelOrderWithoutRefund(placedOrder({ type: 'Aggregate' }))).toBe(false);
+    });
+});
+
 describe('getMaxRefundableQuantity', () => {
     it('returns the current quantity for a line added after placement', () => {
         const order = orderWithRefunds([]);
@@ -83,5 +160,392 @@ describe('getMaxRefundableQuantity', () => {
     it('never returns a negative quantity', () => {
         const order = orderWithRefunds([{ orderLineId: 'L1', quantity: 2 }]);
         expect(getMaxRefundableQuantity(order, line({ orderPlacedQuantity: 2, quantity: 0 }))).toBe(0);
+    });
+});
+
+describe('toCustomFieldsInput', () => {
+    const giftFrom = { name: 'giftFrom', type: 'relation' };
+    const giftTags = { name: 'giftTags', type: 'relation', list: true };
+    const note = { name: 'note', type: 'string' };
+
+    it('replaces a single relation with its id', () => {
+        expect(toCustomFieldsInput({ giftFrom: { id: '3', name: 'x' } }, [giftFrom])).toEqual({
+            giftFromId: '3',
+        });
+    });
+
+    it('converts a null relation to a null id', () => {
+        expect(toCustomFieldsInput({ giftFrom: null }, [giftFrom])).toEqual({ giftFromId: null });
+    });
+
+    it('replaces a list relation with its ids', () => {
+        expect(toCustomFieldsInput({ giftTags: [{ id: '1' }, { id: '2' }] }, [giftTags])).toEqual({
+            giftTagsIds: ['1', '2'],
+        });
+        expect(toCustomFieldsInput({ giftTags: null }, [giftTags])).toEqual({ giftTagsIds: null });
+    });
+
+    it('leaves non-relation fields unchanged', () => {
+        expect(toCustomFieldsInput({ note: 'hi', giftFrom: null }, [note, giftFrom])).toEqual({
+            note: 'hi',
+            giftFromId: null,
+        });
+    });
+
+    it('keeps a value already set under the input name', () => {
+        expect(toCustomFieldsInput({ giftFrom: { id: '3' }, giftFromId: '7' }, [giftFrom])).toEqual({
+            giftFromId: '7',
+        });
+    });
+
+    it('returns undefined for undefined custom fields', () => {
+        expect(toCustomFieldsInput(undefined, [giftFrom])).toBeUndefined();
+    });
+});
+
+// #3439 — the custom fields of an Address must be kept when it is set on a draft order
+describe('toAddressCustomFieldsInput', () => {
+    const deliveryNote = { name: 'deliveryNote', type: 'string' };
+    const verifiedAt = { name: 'verifiedAt', type: 'datetime', readonly: true };
+    const depot = { name: 'depot', type: 'relation' };
+
+    it('keeps writable fields', () => {
+        expect(toAddressCustomFieldsInput({ deliveryNote: 'Side door' }, [deliveryNote])).toEqual({
+            deliveryNote: 'Side door',
+        });
+    });
+
+    it('leaves out readonly fields, which are not part of the input', () => {
+        expect(
+            toAddressCustomFieldsInput({ deliveryNote: 'Side door', verifiedAt: '2026-01-01' }, [
+                deliveryNote,
+                verifiedAt,
+            ]),
+        ).toEqual({ deliveryNote: 'Side door' });
+    });
+
+    it('replaces a relation with its id', () => {
+        expect(toAddressCustomFieldsInput({ depot: { id: '4' } }, [depot])).toEqual({ depotId: '4' });
+    });
+
+    it('leaves out keys that are not configured custom fields', () => {
+        expect(
+            toAddressCustomFieldsInput({ deliveryNote: 'Side door', __typename: 'AddressCustomFields' }, [
+                deliveryNote,
+            ]),
+        ).toEqual({ deliveryNote: 'Side door' });
+    });
+
+    it('returns undefined when there are no custom fields', () => {
+        expect(toAddressCustomFieldsInput(undefined, [deliveryNote])).toBeUndefined();
+        expect(toAddressCustomFieldsInput(null, [deliveryNote])).toBeUndefined();
+    });
+});
+
+describe('toModifyOrderInput', () => {
+    it('converts the custom fields of adjusted and added lines', () => {
+        const input = {
+            orderId: '1',
+            dryRun: true,
+            adjustOrderLines: [{ orderLineId: 'L1', quantity: 2, customFields: { giftFrom: { id: '3' } } }],
+            addItems: [{ productVariantId: 'V1', quantity: 1, customFields: { giftFrom: null } }],
+        } as any;
+        const result = toModifyOrderInput(input, [{ name: 'giftFrom', type: 'relation' }]) as any;
+        expect(result.adjustOrderLines[0].customFields).toEqual({ giftFromId: '3' });
+        expect(result.addItems[0].customFields).toEqual({ giftFromId: null });
+        expect(input.adjustOrderLines[0].customFields).toEqual({ giftFrom: { id: '3' } });
+    });
+});
+
+// OSS-1003 / #2649 — a ShippingMethod can offer several priced options
+describe('computePendingOrder shipping options', () => {
+    const order = { lines: [], shippingLines: [] } as unknown as Order;
+    const carrier = {
+        id: 'SM1',
+        name: 'Carrier',
+        priceWithTax: 500,
+        options: [
+            { code: 'economy', name: 'Economy', priceWithTax: 500 },
+            { code: 'express', name: 'Express', priceWithTax: 1500 },
+        ],
+    };
+
+    it('previews the chosen option', () => {
+        const pending = computePendingOrder(
+            order,
+            {
+                orderId: '1',
+                dryRun: true,
+                shippingMethods: [{ shippingMethodId: 'SM1', shippingOptionCode: 'express' }],
+            },
+            new Map(),
+            [carrier],
+        );
+        expect(pending.shippingLines[0]).toMatchObject({
+            discountedPriceWithTax: 1500,
+            shippingOptionCode: 'express',
+            shippingOptionName: 'Express',
+        });
+        expect(pending.shippingLines[0].shippingMethod).not.toHaveProperty('options');
+    });
+
+    it('previews the cheapest option when only the ShippingMethod id is given', () => {
+        const pending = computePendingOrder(
+            order,
+            { orderId: '1', dryRun: true, shippingMethodIds: ['SM1'] },
+            new Map(),
+            [carrier],
+        );
+        expect(pending.shippingLines[0]).toMatchObject({
+            discountedPriceWithTax: 500,
+            shippingOptionCode: 'economy',
+        });
+    });
+});
+
+// OSS-1837 — a line's stored charges are for its old quantity
+describe('computePendingOrder charges', () => {
+    const charge = { description: 'Deposit', amountWithTax: 500 };
+    const order = {
+        lines: [
+            { id: 'L1', quantity: 1, charges: [charge] },
+            { id: 'L2', quantity: 1, charges: [charge] },
+        ],
+        shippingLines: [],
+    } as unknown as Order;
+
+    it('drops the charges of a line whose quantity changes, and keeps the others', () => {
+        const pending = computePendingOrder(
+            order,
+            { orderId: '1', dryRun: true, adjustOrderLines: [{ orderLineId: 'L1', quantity: 3 }] },
+            new Map(),
+        );
+        expect(pending.lines[0].charges).toEqual([]);
+        expect(pending.lines[1].charges).toEqual([charge]);
+    });
+});
+
+describe('getShippingLineLabel', () => {
+    it('appends the name of the chosen option', () => {
+        expect(
+            getShippingLineLabel({ shippingMethod: { name: 'Carrier' }, shippingOptionName: 'Express' }),
+        ).toBe('Carrier: Express');
+    });
+
+    it('is the ShippingMethod name when there is no option', () => {
+        expect(
+            getShippingLineLabel({ shippingMethod: { name: 'Flat rate' }, shippingOptionName: null }),
+        ).toBe('Flat rate');
+    });
+
+    // OSS-1837 — an imported ShippingLine may have no ShippingMethod
+    it('is the option name, or empty, when there is no ShippingMethod', () => {
+        expect(getShippingLineLabel({ shippingMethod: null, shippingOptionName: 'Express' })).toBe('Express');
+        expect(getShippingLineLabel({ shippingMethod: null, shippingOptionName: null })).toBe('');
+    });
+});
+
+// OSS-1837 — a pricing problem names the line it is about
+describe('getPricingProblemTarget', () => {
+    const order = {
+        lines: [{ id: 'L1', productVariant: { name: 'Laptop' } }],
+        shippingLines: [{ id: 'S1', shippingMethod: { name: 'Courier' }, shippingOptionName: null }],
+    };
+
+    it('names the OrderLine', () => {
+        expect(getPricingProblemTarget(order, { orderLineId: 'L1', shippingLineId: null })).toBe('Laptop');
+    });
+
+    it('names the ShippingLine', () => {
+        expect(getPricingProblemTarget(order, { orderLineId: null, shippingLineId: 'S1' })).toBe('Courier');
+    });
+
+    it('is undefined for a problem with the whole Order, or an unknown line', () => {
+        expect(getPricingProblemTarget(order, { orderLineId: null, shippingLineId: null })).toBeUndefined();
+        expect(getPricingProblemTarget(order, { orderLineId: 'L9', shippingLineId: null })).toBeUndefined();
+    });
+});
+
+// #5356 — the modification preview asks which discounts to keep when re-applying the
+// promotions would change them
+describe('compareModificationDiscounts', () => {
+    const tenPercent = { adjustmentSource: 'PROMOTION:1', description: '10% off', amountWithTax: -400 };
+
+    it('returns nothing when both previews are the same', () => {
+        const preview = { totalWithTax: 3600, discounts: [tenPercent] };
+        expect(compareModificationDiscounts(preview, { ...preview })).toEqual([]);
+    });
+
+    it('lists a discount which re-applying the promotions removes', () => {
+        expect(
+            compareModificationDiscounts(
+                { totalWithTax: 3600, discounts: [tenPercent] },
+                { totalWithTax: 4000, discounts: [] },
+            ),
+        ).toEqual([
+            {
+                adjustmentSource: 'PROMOTION:1',
+                description: '10% off',
+                keptAmountWithTax: -400,
+                reappliedAmountWithTax: null,
+            },
+        ]);
+    });
+
+    it('lists a discount whose amount changes', () => {
+        expect(
+            compareModificationDiscounts(
+                { totalWithTax: 5600, discounts: [tenPercent] },
+                { totalWithTax: 5400, discounts: [{ ...tenPercent, amountWithTax: -600 }] },
+            ),
+        ).toEqual([
+            {
+                adjustmentSource: 'PROMOTION:1',
+                description: '10% off',
+                keptAmountWithTax: -400,
+                reappliedAmountWithTax: -600,
+            },
+        ]);
+    });
+});
+
+describe('couponCodesChanged', () => {
+    it('ignores case and order', () => {
+        expect(couponCodesChanged(['SUMMER', 'Gift'], ['gift', 'summer'])).toBe(false);
+    });
+
+    it('is false when no coupon codes are given', () => {
+        expect(couponCodesChanged(['SUMMER'], undefined)).toBe(false);
+    });
+
+    it('detects an added or a removed code', () => {
+        expect(couponCodesChanged(['SUMMER'], ['SUMMER', 'NEW'])).toBe(true);
+        expect(couponCodesChanged(['SUMMER'], [])).toBe(true);
+    });
+});
+
+// OSS-1837 — the default order process refuses to move an estimate to payment
+describe('getDraftCompletionBlocker', () => {
+    const ready = {
+        hasCustomer: true,
+        hasLines: true,
+        hasShippingMethod: true,
+        isDraftState: true,
+        isEstimate: false,
+    };
+
+    it('returns nothing for a draft that can be completed', () => {
+        expect(getDraftCompletionBlocker(ready)).toBeUndefined();
+    });
+
+    it('blocks a draft whose prices are an estimate', () => {
+        expect(getDraftCompletionBlocker({ ...ready, isEstimate: true })).toBe('estimate');
+    });
+
+    it('reports the missing customer before the estimate', () => {
+        expect(getDraftCompletionBlocker({ ...ready, hasCustomer: false, isEstimate: true })).toBe(
+            'customer',
+        );
+    });
+});
+
+describe('computePendingOrder kits', () => {
+    it('changes the quantity of each line of a kit with the kit', () => {
+        const order = {
+            lines: [
+                { id: 'L1', quantity: 1, group: null, charges: [] },
+                { id: 'L2', quantity: 2, group: { id: 'G1' }, groupQuantity: 1, charges: [{ price: 1 }] },
+                { id: 'L3', quantity: 4, group: { id: 'G1' }, groupQuantity: 2, charges: [] },
+            ],
+            lineGroups: [{ id: 'G1', quantity: 2 }],
+            shippingLines: [],
+        } as unknown as Order;
+        const pending = computePendingOrder(
+            order,
+            { orderId: '1', dryRun: true, adjustOrderLineGroups: [{ orderLineGroupId: 'G1', quantity: 3 }] },
+            new Map(),
+        );
+        expect(pending.lineGroups).toEqual([{ id: 'G1', quantity: 3 }]);
+        expect(pending.lines.map(l => [l.id, l.quantity])).toEqual([
+            ['L1', 1],
+            ['L2', 3],
+            ['L3', 6],
+        ]);
+        expect(pending.lines[1].charges).toEqual([]);
+    });
+});
+
+describe('getSeller', () => {
+    it('returns order.seller directly when present', () => {
+        expect(
+            getSeller({
+                seller: { id: '2', name: 'Acme' },
+            }),
+        ).toEqual({ id: '2', name: 'Acme' });
+    });
+
+    it('returns undefined when seller is not present', () => {
+        expect(getSeller({ seller: null })).toBeUndefined();
+    });
+});
+
+describe('transformOrderListVariables', () => {
+    it('maps seller faceted filter to sellerId in Store and Global scopes', () => {
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ state: { in: ['PaymentSettled'] } }, { seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: false },
+            ),
+        ).toEqual({
+            options: {
+                filter: {
+                    _and: [{ state: { in: ['PaymentSettled'] } }, { sellerId: { in: ['2'] } }],
+                },
+            },
+        });
+    });
+
+    it('strips any persisted seller filter clause in Seller scope while preserving other filters', () => {
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ state: { in: ['PaymentSettled'] } }, { seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: true },
+            ),
+        ).toEqual({
+            options: {
+                filter: {
+                    _and: [{ state: { in: ['PaymentSettled'] } }],
+                },
+            },
+        });
+
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: true },
+            ),
+        ).toEqual({
+            options: {
+                filter: undefined,
+            },
+        });
     });
 });

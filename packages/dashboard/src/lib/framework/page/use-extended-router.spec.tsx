@@ -104,7 +104,7 @@ describe('useExtendedRouter base route tree', () => {
             authenticated: false,
             component: () => null,
         } as any);
-        const routeTree = buildBaseRouteTree();
+        const routeTree = buildBaseRouteTree() as any;
         const authenticatedRoute = routeTree.children.find((r: any) => r.id === '/_authenticated');
         const rootChildren = routeTree.children;
         const rootChildIds = rootChildren.map((r: any) => r.id);
@@ -138,5 +138,30 @@ describe('useExtendedRouter base route tree', () => {
         expect(secondRouteIds).toContain('/_authenticated/my-page');
         expect(secondRouteIds).toContain('/public');
         expect(warn).not.toHaveBeenCalled();
+    });
+});
+
+// OSS-1733
+describe('extension route pending breadcrumbs', () => {
+    afterEach(() => extensionRoutes.clear());
+
+    it.each([true, false])('keeps the loading trail when authenticated is %s', authenticated => {
+        const path = '/articles/$id';
+        const pendingBreadcrumb = { leading: [{ path: '/articles', label: 'Articles' }], entityCrumbs: 2 };
+        extensionRoutes.set(path, {
+            path,
+            authenticated,
+            staticData: { pendingBreadcrumb },
+            component: () => null,
+        });
+
+        const tree = buildBaseRouteTree();
+        function Probe() {
+            const router = useExtendedRouter(tree, {});
+            const page = router.matchRoutes('/articles/1').at(-1);
+            expect(page?.staticData?.pendingBreadcrumb).toEqual(pendingBreadcrumb);
+            return null;
+        }
+        renderToStaticMarkup(<Probe />);
     });
 });

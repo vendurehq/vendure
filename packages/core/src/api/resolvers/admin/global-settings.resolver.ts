@@ -3,6 +3,7 @@ import {
     EntityCustomFields,
     CustomFieldConfig as GraphQLCustomFieldConfig,
     CustomFields as GraphQLCustomFields,
+    PermissionScope as GraphQLPermissionScope,
     RelationCustomFieldConfig as GraphQLRelationCustomFieldConfig,
     StructCustomFieldConfig as GraphQLStructCustomFieldConfig,
     MutationUpdateGlobalSettingsArgs,
@@ -24,7 +25,8 @@ import {
 
 import { getAllPermissionsMetadata } from '../../../common/constants';
 import { ErrorResultUnion } from '../../../common/error/error-result';
-import { ChannelDefaultLanguageError } from '../../../common/error/generated-graphql-admin-errors';
+import { DefaultLanguageInUseError } from '../../../common/error/generated-graphql-admin-errors';
+import { PermissionScope } from '../../../common/permission-definition';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
@@ -32,8 +34,12 @@ import {
     RelationCustomFieldConfig,
     StructCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
+import { getMoneyPrecision } from '../../../config/entity/money-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
-import { ChannelService } from '../../../service/services/channel.service';
+import { Market } from '../../../entity/market/market.entity';
+import { Store } from '../../../entity/store/store.entity';
+import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
 import { OrderService } from '../../../service/services/order.service';
 import { RequestContext } from '../../common/request-context';
@@ -41,13 +47,20 @@ import { Allow } from '../../decorators/allow.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
 
+const graphQLScopes = {
+    global: GraphQLPermissionScope.GLOBAL,
+    store: GraphQLPermissionScope.STORE,
+    seller: GraphQLPermissionScope.SELLER,
+} satisfies Record<PermissionScope, GraphQLPermissionScope>;
+
 @Resolver('GlobalSettings')
 export class GlobalSettingsResolver {
     constructor(
         private configService: ConfigService,
         private globalSettingsService: GlobalSettingsService,
-        private channelService: ChannelService,
+        private connection: TransactionalConnection,
         private orderService: OrderService,
+        private customerPoolService: CustomerPoolService,
     ) {}
 
     @Query()
@@ -60,17 +73,24 @@ export class GlobalSettingsResolver {
      * Exposes a subset of the VendureConfig which may be of use to clients.
      */
     @ResolveField()
-    serverConfig(@Info() info: GraphQLResolveInfo): ServerConfig {
-        const permissions = getAllPermissionsMetadata(
-            this.configService.authOptions.customPermissions,
-        ).filter(p => !p.internal);
+    async serverConfig(@Ctx() ctx: RequestContext, @Info() info: GraphQLResolveInfo): Promise<ServerConfig> {
+        const permissions = getAllPermissionsMetadata(this.configService.authOptions.customPermissions)
+            .filter(p => !p.internal)
+            .map(p => ({ ...p, scopes: p.scopes.map(scope => graphQLScopes[scope]) }));
         return {
             customFieldConfig: this.generateCustomFieldConfig(info),
             entityCustomFields: this.generateEntityCustomFieldConfig(info),
             orderProcess: this.orderService.getOrderProcessStates(),
             permittedAssetTypes: this.configService.assetOptions.permittedFileTypes,
             permissions,
-            moneyStrategyPrecision: this.configService.entityOptions.moneyStrategy.precision ?? 2,
+            moneyStrategyPrecision: getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
+            customerPoolCount: await this.customerPoolService.count(ctx),
+            adminAuthenticationStrategies: this.configService.authOptions.adminAuthenticationStrategy.map(
+                strategy => ({
+                    name: strategy.name,
+                    canInviteAdministrators: typeof strategy.inviteAdministrator === 'function',
+                }),
+            ),
         };
     }
 
@@ -81,18 +101,21 @@ export class GlobalSettingsResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateGlobalSettingsArgs,
     ): Promise<ErrorResultUnion<UpdateGlobalSettingsResult, GlobalSettings>> {
-        // This validation is performed here in the resolver rather than at the service
-        // layer to avoid a circular dependency [ChannelService <> GlobalSettingsService]
+        // The default languages of the Stores and Markets must stay available
         const { availableLanguages } = args.input;
         if (availableLanguages) {
-            const channels = await this.channelService.findAll(ctx);
-            const unavailableDefaults = channels.items.filter(
-                c => !availableLanguages.includes(c.defaultLanguageCode),
-            );
-            if (unavailableDefaults.length) {
-                return new ChannelDefaultLanguageError({
-                    language: unavailableDefaults.map(c => c.defaultLanguageCode).join(', '),
-                    channelCode: unavailableDefaults.map(c => c.code).join(', '),
+            const holders = [
+                ...(await this.connection.getRepository(ctx, Store).find({
+                    select: { code: true, defaultLanguageCode: true },
+                })),
+                ...(await this.connection.getRepository(ctx, Market).find({
+                    select: { code: true, defaultLanguageCode: true },
+                })),
+            ].filter(holder => !availableLanguages.includes(holder.defaultLanguageCode));
+            if (holders.length) {
+                return new DefaultLanguageInUseError({
+                    language: [...new Set(holders.map(h => h.defaultLanguageCode))].join(', '),
+                    codes: [...new Set(holders.map(h => h.code))].join(', '),
                 });
             }
         }
@@ -106,7 +129,7 @@ export class GlobalSettingsResolver {
             exposedCustomFieldConfig[entityType as keyof CustomFields] = customFields
                 // Do not expose custom fields marked as "internal".
                 ?.filter(c => !c.internal)
-                .map(c => ({ ...c, list: !!c.list as any }))
+                .map(c => ({ ...c, list: !!c.list as any, scope: c.scope ?? 'global' }))
                 .map((c: any) => {
                     // In the VendureConfig, the relation entity is specified
                     // as the class, but the GraphQL API exposes it as a string.
@@ -133,7 +156,7 @@ export class GlobalSettingsResolver {
                 const customFieldsConfig = customFields
                     // Do not expose custom fields marked as "internal" or hidden from the dashboard.
                     .filter(c => !c.internal && (c as any).ui?.dashboard !== false)
-                    .map(c => ({ ...c, list: !!c.list as any }))
+                    .map(c => ({ ...c, list: !!c.list as any, scope: c.scope ?? 'global' }))
                     .map(c => {
                         const { requiresPermission, deprecated } = c;
                         const result: any = { ...c };

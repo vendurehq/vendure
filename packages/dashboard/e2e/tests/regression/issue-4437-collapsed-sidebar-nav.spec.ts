@@ -20,19 +20,21 @@ test.describe('Issue #4437: Collapsed sidebar nav items with sub-items', () => {
         await page.locator('[data-sidebar="trigger"]').first().click();
         await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 
-        // Hover over the Catalog nav item (a section with sub-items like Products, Facets, Collections)
-        const catalogButton = sidebar.getByRole('button', { name: 'Catalog' });
-        await catalogButton.hover();
+        // Hover over the Products nav section (sub-items: Products, Facets, Collections).
+        // The section links to its first page, so it is a link.
+        const productsButton = sidebar.getByRole('link', { name: 'Products', exact: true });
+        await productsButton.hover();
 
         // The hover card popover should appear with the section title and sub-item links
         const hoverCardContent = page.locator('[data-slot="hover-card-content"]');
         await expect(hoverCardContent).toBeVisible({ timeout: 5_000 });
 
         // Verify the hover card contains the section title
-        await expect(hoverCardContent.getByTestId('sidebar-hover-title')).toHaveText('Catalog');
+        await expect(hoverCardContent.getByTestId('sidebar-hover-title')).toHaveText('Products');
 
-        // Verify sub-item links are present
-        await expect(hoverCardContent.getByRole('link', { name: 'Products' })).toBeVisible();
+        // Verify sub-item links are present. The section itself links to Products,
+        // so the hover card leaves that page out.
+        await expect(hoverCardContent.getByRole('link', { name: 'Product Variants' })).toBeVisible();
         await expect(hoverCardContent.getByRole('link', { name: 'Facets' })).toBeVisible();
         await expect(hoverCardContent.getByRole('link', { name: 'Collections' })).toBeVisible();
     });
@@ -46,17 +48,17 @@ test.describe('Issue #4437: Collapsed sidebar nav items with sub-items', () => {
         await page.locator('[data-sidebar="trigger"]').first().click();
         await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
 
-        // Hover over Catalog to open hover card
-        const catalogButton = sidebar.getByRole('button', { name: 'Catalog' });
-        await catalogButton.hover();
+        // Hover over the Products section to open the hover card
+        const productsButton = sidebar.getByRole('link', { name: 'Products', exact: true });
+        await productsButton.hover();
 
         const hoverCardContent = page.locator('[data-slot="hover-card-content"]');
         await expect(hoverCardContent).toBeVisible({ timeout: 5_000 });
 
-        // Click the "Products" link in the hover card
-        await hoverCardContent.getByRole('link', { name: 'Products' }).click();
+        // Click the "Facets" link in the hover card
+        await hoverCardContent.getByRole('link', { name: 'Facets' }).click();
 
         // Verify navigation occurred
-        await expect(page).toHaveURL(/\/products/, { timeout: 5_000 });
+        await expect(page).toHaveURL(/\/facets/, { timeout: 5_000 });
     });
 });

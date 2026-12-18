@@ -1,11 +1,10 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     createAdministratorDocument,
@@ -15,6 +14,7 @@ import {
     updateAdministratorDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 /**
  * `AdministratorService.update` must only allow the active user to modify an administrator over whom
@@ -61,7 +61,7 @@ describe('AdministratorService.update privilege-escalation guard', () => {
                 firstName: 'Stan',
                 lastName: 'Staff',
                 password: 'test-password',
-                roleAssignments: [{ roleId: staffRole.id, channelId: DEFAULT_CHANNEL_ID }],
+                roleAssignments: [{ roleId: staffRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
             },
         });
         staffId = staff.id;
@@ -85,7 +85,7 @@ describe('AdministratorService.update privilege-escalation guard', () => {
                 firstName: 'Manny',
                 lastName: 'Manager',
                 password: manager.password,
-                roleAssignments: [{ roleId: managerRole.id, channelId: DEFAULT_CHANNEL_ID }],
+                roleAssignments: [{ roleId: managerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);

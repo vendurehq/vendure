@@ -1,15 +1,24 @@
+import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { act, createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FieldInfo } from '../document-introspection/get-document-structure.js';
-import { useGeneratedForm } from './use-generated-form.js';
+
+import { GeneratedFormSubmitMeta, useGeneratedForm } from './use-generated-form.js';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('../../hooks/use-channel.js', () => ({
-    useChannel: () => ({ activeChannel: { defaultLanguageCode: 'en' } }),
-}));
+const storeScope = {
+    scope: { kind: 'STORE', storeId: '1' },
+    market: { defaultLanguageCode: 'en' },
+    store: { defaultLanguageCode: 'en' },
+};
+const allStoresScope = { scope: { kind: 'GLOBAL' } };
+const mocks = vi.hoisted(() => ({ scope: {} as object, inputFields: [] as object[] }));
+mocks.scope = storeScope;
+
+vi.mock('../../hooks/use-scope.js', () => ({ useScope: () => mocks.scope }));
 
 vi.mock('../../hooks/use-server-config.js', () => ({
     useServerConfig: () => ({ availableLanguages: ['en'] }),
@@ -45,11 +54,13 @@ vi.mock('virtual:admin-api-schema', () => {
 
 vi.mock('../document-introspection/get-document-structure.js', async importOriginal => ({
     ...(await importOriginal<object>()),
-    getOperationVariablesFields: () => inputFields,
+    getOperationVariablesFields: () => mocks.inputFields,
 }));
 
+mocks.inputFields = inputFields;
+
 // The document is only read through the mocked `getOperationVariablesFields` above.
-const createDocument = {} as any;
+const createDocument = {} as TypedDocumentNode<any, { input: any }>;
 
 const customFieldConfig = [{ name: 'defaultMinStock', type: 'int', nullable: false }] as any;
 
@@ -57,6 +68,7 @@ async function renderForm(initialEntity?: Record<string, any>) {
     let form: ReturnType<typeof useGeneratedForm>['form'] | undefined;
     let isValid: boolean | undefined;
     let setEntity: (entity: Record<string, any>) => void = () => undefined;
+    let firstRenderValues: Record<string, any> | undefined;
     function Probe() {
         const [entity, set] = useState(initialEntity);
         setEntity = set;
@@ -68,6 +80,7 @@ async function renderForm(initialEntity?: Record<string, any>) {
             setValues: e => ({ name: e.name, customFields: e.customFields }),
         }).form;
         isValid = form.formState.isValid;
+        firstRenderValues ??= structuredClone(form.getValues());
         return null;
     }
     const root = createRoot(document.createElement('div'));
@@ -77,6 +90,7 @@ async function renderForm(initialEntity?: Record<string, any>) {
     return {
         getForm: () => form as NonNullable<typeof form>,
         getIsValid: () => isValid,
+        getFirstRenderValues: () => firstRenderValues,
         setEntity: (entity: Record<string, any>) => act(async () => setEntity(entity)),
         unmount: () => act(() => root.unmount()),
     };
@@ -129,5 +143,147 @@ describe('useGeneratedForm with a nullable: false custom field', () => {
         });
         expect(validAfter).toBe(false);
         unmount();
+    });
+});
+
+// OSS-1316 — a loaded entity must show on the first render, so a switch does not slide into place
+describe('useGeneratedForm first render', () => {
+    it('renders a loaded entity on the first render', async () => {
+        const { getFirstRenderValues, getForm, unmount } = await renderForm(existingStockLocation);
+        expect(getFirstRenderValues()).toMatchObject({
+            name: 'Warehouse',
+            customFields: { defaultMinStock: 5 },
+        });
+        expect(getForm().formState.isDirty).toBe(false);
+        unmount();
+    });
+});
+
+// A Store-scoped custom field has a value per Store, so the server refuses any value for it, also
+// null, in a request without a Store.
+describe('useGeneratedForm with a Store-scoped custom field', () => {
+    const customField = (name: string, type: string, list = false): FieldInfo => ({
+        name,
+        type,
+        nullable: true,
+        list,
+        isPaginatedList: false,
+        isScalar: true,
+    });
+    const fields: FieldInfo[] = [
+        inputFields[0],
+        {
+            ...inputFields[1],
+            typeInfo: [
+                customField('color', 'String'),
+                customField('storeNote', 'String'),
+                customField('storeMinStock', 'Int'),
+                customField('storeAssetId', 'ID'),
+                customField('storeAssetsIds', 'ID', true),
+            ],
+        },
+    ];
+    const config = [
+        { name: 'color', type: 'string', nullable: true, scope: 'global' },
+        { name: 'storeNote', type: 'string', nullable: true, scope: 'store', defaultValue: 'New' },
+        { name: 'storeMinStock', type: 'int', nullable: false, scope: 'store', defaultValue: 3 },
+        { name: 'storeAsset', type: 'relation', nullable: true, scope: 'store' },
+        { name: 'storeAssets', type: 'relation', nullable: true, list: true, scope: 'store' },
+    ] as any;
+
+    afterEach(() => {
+        mocks.scope = storeScope;
+        mocks.inputFields = inputFields;
+    });
+
+    /** Renders the form in the scope, makes the change, and returns what it submits. */
+    async function submit(
+        scope: object,
+        entity: Record<string, any> | undefined,
+        change: Record<string, unknown>,
+    ) {
+        mocks.scope = scope;
+        mocks.inputFields = fields;
+        const onSubmit = vi.fn<(values: any, meta?: GeneratedFormSubmitMeta) => void>();
+        let generated: ReturnType<typeof useGeneratedForm> | undefined;
+        function Probe() {
+            generated = useGeneratedForm({
+                document: createDocument,
+                varName: 'input',
+                entity,
+                customFieldConfig: config,
+                setValues: e => ({ name: e.name, customFields: e.customFields }),
+                onSubmit,
+            });
+            return null;
+        }
+        const root = createRoot(document.createElement('div'));
+        await act(async () => root.render(createElement(Probe)));
+        await act(async () => {
+            for (const [name, value] of Object.entries(change)) {
+                generated?.form.setValue(name as any, value as any, { shouldDirty: true });
+            }
+        });
+        await act(async () => {
+            await generated?.submitHandler({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as any);
+        });
+        act(() => root.unmount());
+        expect(onSubmit).toHaveBeenCalledOnce();
+        const [values, meta] = onSubmit.mock.calls[0];
+        return { values, changedFields: [...(meta?.changedFields ?? [])] };
+    }
+
+    const entityInAllStores = {
+        id: '1',
+        name: 'Laptop',
+        customFields: {
+            color: 'red',
+            storeNote: null,
+            storeMinStock: null,
+            storeAsset: null,
+            storeAssets: [],
+        },
+    };
+
+    it('leaves the fields out of an update without a Store', async () => {
+        const { values, changedFields } = await submit(allStoresScope, entityInAllStores, {
+            'customFields.color': 'blue',
+        });
+
+        expect(values.customFields).toEqual({ color: 'blue' });
+        expect(changedFields).toContain('customFields');
+    });
+
+    it('does not count them as a change of the custom fields without a Store', async () => {
+        const { changedFields } = await submit(allStoresScope, entityInAllStores, { name: 'Laptop 2' });
+
+        expect(changedFields).toEqual(['name']);
+    });
+
+    it('leaves the fields out of a create without a Store, also one with a default value', async () => {
+        const { values } = await submit(allStoresScope, undefined, {
+            name: 'Laptop',
+            'customFields.color': 'blue',
+        });
+
+        expect(values).toEqual({ name: 'Laptop', customFields: { color: 'blue' } });
+    });
+
+    it('sends the fields in a Store, also while the Store is still loading', async () => {
+        const entity = {
+            ...entityInAllStores,
+            customFields: { ...entityInAllStores.customFields, storeMinStock: 3 },
+        };
+        for (const scope of [storeScope, { scope: storeScope.scope }]) {
+            const { values } = await submit(scope, entity, { 'customFields.storeNote': 'Only here' });
+
+            expect(values.customFields).toMatchObject({
+                color: 'red',
+                storeNote: 'Only here',
+                storeMinStock: 3,
+                storeAssetId: null,
+                storeAssetsIds: [],
+            });
+        }
     });
 });

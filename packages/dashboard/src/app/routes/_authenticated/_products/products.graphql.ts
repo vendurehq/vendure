@@ -15,6 +15,11 @@ export const productListDocument = graphql(`
                 name
                 slug
                 enabled
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 description
             }
             totalItems
@@ -26,6 +31,11 @@ export const productDetailFragment = graphql(
     `
         fragment ProductDetail on Product {
             id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
             createdAt
             updatedAt
             enabled
@@ -37,11 +47,6 @@ export const productDetailFragment = graphql(
             }
             assets {
                 ...Asset
-            }
-            channels {
-                id
-                code
-                token
             }
             translations {
                 id
@@ -190,30 +195,6 @@ export const deleteProductsDocument = graphql(`
         deleteProducts(ids: $ids) {
             result
             message
-        }
-    }
-`);
-
-export const assignProductsToChannelDocument = graphql(`
-    mutation AssignProductsToChannel($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
-            channels {
-                id
-                code
-            }
-        }
-    }
-`);
-
-export const removeProductsFromChannelDocument = graphql(`
-    mutation RemoveProductsFromChannel($input: RemoveProductsFromChannelInput!) {
-        removeProductsFromChannel(input: $input) {
-            id
-            channels {
-                id
-                code
-            }
         }
     }
 `);

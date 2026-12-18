@@ -63,6 +63,7 @@ export function generateActiveOrderTypes(
         { name: 'nextOrderStates', isMutation: false },
         { name: 'addItemToOrder', isMutation: true },
         { name: 'adjustOrderLine', isMutation: true },
+        { name: 'adjustOrderLineGroup', isMutation: true },
         { name: 'removeOrderLine', isMutation: true },
         { name: 'removeAllOrderLines', isMutation: true },
         { name: 'applyCouponCode', isMutation: true },

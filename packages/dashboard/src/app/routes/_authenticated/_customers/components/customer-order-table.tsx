@@ -1,11 +1,15 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { Button } from '@/vdb/components/ui/button.js';
-import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
-import { orderStateDictionary } from '@/vdb/utils/state-type.js';
-import { Link } from '@tanstack/react-router';
+import {
+    OrderCodeCell,
+    OrderStateCell,
+} from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
+import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
+import { DataTableSkeletonLine } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { ReactNode, useState } from 'react';
+
+import { OrderStoreLabel } from '../../_orders/components/order-list-cells.js';
 import { customerOrderListDocument } from '../customers.graphql.js';
 
 interface CustomerOrderTableProps {
@@ -13,7 +17,16 @@ interface CustomerOrderTableProps {
     title?: ReactNode;
 }
 
+/** As tall as a loaded date, which has its time on a second line, so a row keeps its height. */
+const dateSkeleton = (
+    <div className="flex flex-col">
+        <DataTableSkeletonLine className="text-sm" />
+        <DataTableSkeletonLine className="text-xs" />
+    </div>
+);
+
 export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrderTableProps>) {
+    const { t } = useLingui();
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([{ id: 'orderPlacedAt', desc: true }]);
@@ -22,7 +35,13 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
             listQuery={customerOrderListDocument}
+            // Draws as many skeleton rows as this customer had orders at the last load
+            rowCountKey={`customer-orders:${customerId}`}
+            skeletonCells={{ orderPlacedAt: dateSkeleton }}
+            // The customer is a query variable, which the default key leaves out
+            transformQueryKey={key => [...key, customerId]}
             transformVariables={variables => {
                 return {
                     ...variables,
@@ -36,45 +55,47 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
                 type: false,
                 currencyCode: false,
                 total: false,
+                // On a page in one Store, every order is in that Store
+                storeId: false,
             }}
             customizeColumns={{
                 total: {
-                    header: 'Total',
+                    header: () => <div className="text-end">{t`Total`}</div>,
                     cell: ({ cell, row }) => {
                         const value = cell.getValue();
                         const currencyCode = row.original.currencyCode;
-                        return <Money value={value} currency={currencyCode} />;
+                        return (
+                            <div className="text-end">
+                                <Money value={value} currency={currencyCode} />
+                            </div>
+                        );
                     },
                 },
                 totalWithTax: {
-                    header: 'Total with Tax',
+                    header: () => <div className="text-end">{t`Total with Tax`}</div>,
                     cell: ({ cell, row }) => {
                         const value = cell.getValue();
                         const currencyCode = row.original.currencyCode;
-                        return <Money value={value} currency={currencyCode} />;
+                        return (
+                            <div className="text-end">
+                                <Money value={value} currency={currencyCode} />
+                            </div>
+                        );
                     },
                 },
                 state: {
-                    header: 'State',
-                    cell: ({ cell }) => {
-                        const value = cell.getValue() as string | undefined;
-                        if (!value) {
-                            return null;
-                        }
-                        return <StatusBadge tone={orderStateDictionary.toneFor(value)}>{value}</StatusBadge>;
-                    },
+                    header: () => t`State`,
+                    cell: OrderStateCell,
                 },
+                // The link opens the order in its Store, also with the Store column hidden
                 code: {
-                    header: 'Code',
-                    cell: ({ cell, row }) => {
-                        const value = cell.getValue() as string;
-                        const id = row.original.id;
-                        return (
-                            <Button render={<Link to={`/orders/${id}`} />} variant="ghost">
-                                {value}
-                            </Button>
-                        );
-                    },
+                    header: () => t`Code`,
+                    meta: { dependencies: ['storeId'] },
+                    cell: OrderCodeCell,
+                },
+                storeId: {
+                    cell: ({ row }) =>
+                        row.original.storeId ? <OrderStoreLabel storeId={row.original.storeId} /> : null,
                 },
             }}
             page={page}

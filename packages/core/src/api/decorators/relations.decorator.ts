@@ -146,10 +146,10 @@ export const Relations: <T extends VendureEntity>(data: FieldsDecoratorConfig<T>
             return cachedResult;
         }
         const fields = graphqlFields(info);
-        const targetFields = isPaginatedListQuery(info) ? fields.items ?? {} : fields;
+        const targetFields = isPaginatedListQuery(info) ? (fields.items ?? {}) : fields;
         const entity = typeof data === 'function' ? data : data.entity;
-        const maxDepth = typeof data === 'function' ? DEFAULT_DEPTH : data.depth ?? DEFAULT_DEPTH;
-        const omit = typeof data === 'function' ? [] : data.omit ?? [];
+        const maxDepth = typeof data === 'function' ? DEFAULT_DEPTH : (data.depth ?? DEFAULT_DEPTH);
+        const omit = typeof data === 'function' ? [] : (data.omit ?? []);
         const relationFields = getRelationPaths(targetFields, entity, maxDepth);
         let result = unique(relationFields);
         for (const omitPath of omit) {
@@ -193,19 +193,10 @@ function getRelationPaths(
             const relationMetadata = relations.find(r => r.propertyName === property);
             if (relationMetadata) {
                 relationPaths.push(property);
-                const relatedEntity =
-                    typeof relationMetadata.type === 'function'
-                        ? // https://github.com/microsoft/TypeScript/issues/37663
-                          (relationMetadata.type as any)()
-                        : relationMetadata.type;
-                if (depth < maxDepth) {
+                const relatedEntity = resolveRelationTarget(relationMetadata.type);
+                if (relatedEntity && depth < maxDepth) {
                     depth++;
-                    const subPaths = getRelationPaths(
-                        value,
-                        relatedEntity as Type<VendureEntity>,
-                        maxDepth,
-                        depth,
-                    );
+                    const subPaths = getRelationPaths(value, relatedEntity, maxDepth, depth);
                     depth--;
                     for (const subPath of subPaths) {
                         relationPaths.push([property, subPath].join('.'));
@@ -223,6 +214,21 @@ function getRelationPaths(
         }
     }
     return relationPaths;
+}
+
+/**
+ * The entity class of a relation. A relation may name its target instead of importing it (as the
+ * owner, Store record and pool-scoped column decorators do), so a name is looked up among the
+ * registered entities. `undefined` if no entity has that name.
+ */
+function resolveRelationTarget(type: unknown): Type<VendureEntity> | undefined {
+    if (typeof type === 'string') {
+        return getMetadataArgsStorage().tables.find(
+            table => typeof table.target === 'function' && table.target.name === type,
+        )?.target as Type<VendureEntity> | undefined;
+    }
+    // https://github.com/microsoft/TypeScript/issues/37663
+    return typeof type === 'function' ? (type as () => Type<VendureEntity>)() : undefined;
 }
 
 function isGraphQLResolveInfo(input: unknown): input is GraphQLResolveInfo {

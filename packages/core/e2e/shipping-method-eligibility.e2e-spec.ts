@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ErrorCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     defaultShippingCalculator,
@@ -10,9 +12,6 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { FragmentOf, ResultOf } from './graphql/graphql-shop';
 import { createShippingMethodDocument } from './graphql/shared-definitions';
 import {
@@ -23,7 +22,6 @@ import {
     removeItemFromOrderDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
-    testOrderFragment,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 
@@ -90,7 +88,10 @@ describe('ShippingMethod eligibility', () => {
         input => !!input.lines,
     );
 
-    type TestOrderFragmentType = FragmentOf<typeof testOrderFragment>;
+    type TestOrderFragmentType = Exclude<
+        ResultOf<typeof setShippingMethodDocument>['setOrderShippingMethod'],
+        { errorCode: string }
+    >;
     const testOrderGuard: ErrorResultGuard<TestOrderFragmentType> = createErrorResultGuard(
         input => !!input.lines,
     );

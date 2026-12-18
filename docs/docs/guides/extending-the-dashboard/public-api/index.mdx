@@ -91,7 +91,7 @@ All custom hooks for accessing Dashboard state and services:
 
 ```tsx
 import {
-    useAuth, useChannel, usePermissions, useServerConfig,
+    useAuth, useScope, usePermissions, useServerConfig,
     useLocalFormat, useTheme, useAlerts, usePage, usePageBlock,
 } from '@vendure/dashboard';
 ```
@@ -218,7 +218,7 @@ that work with custom fields — it strips read-only and localized fields before
 ```tsx
 import {
     NEW_ENTITY_PATH, AUTHENTICATED_ROUTE_PREFIX,
-    DEFAULT_CHANNEL_CODE, SUPER_ADMIN_ROLE_CODE, CUSTOMER_ROLE_CODE,
+    SUPER_ADMIN_ROLE_CODE, CUSTOMER_ROLE_CODE,
 } from '@vendure/dashboard';
 ```
 
@@ -285,7 +285,7 @@ imported from `@vendure/dashboard`.
 |---|---|
 | UI components (Button, Dialog, Card, ...) | `@vendure/dashboard` |
 | Data components (TextInput, MoneyInput, ...) | `@vendure/dashboard` |
-| Hooks (useAuth, useChannel, useLocalFormat, ...) | `@vendure/dashboard` |
+| Hooks (useAuth, useScope, useLocalFormat, ...) | `@vendure/dashboard` |
 | Extension API (defineDashboardExtension, ...) | `@vendure/dashboard` |
 | GraphQL utilities (api, ResultOf, FragmentOf, ...) | `@vendure/dashboard` |
 | TanStack Query (useQuery, useMutation, ...) | `@vendure/dashboard` |

@@ -1,0 +1,136 @@
+{
+    "buyerPays": {
+        "default ann@example.com": {
+            "lines": {
+                "mug": "500/600"
+            },
+            "subTotal": "500/600"
+        }
+    },
+    "orderDestinations": {
+        "default": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 500"
+                ],
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "seller": null,
+                "store": "__default_channel__",
+                "type": "Regular"
+            }
+        }
+    },
+    "storefronts": {
+        "default": {
+            "channel": "__default_channel__",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4000,
+                            "priceWithTax": 4800,
+                            "sellerId": null
+                        },
+                        "price": 4000,
+                        "priceWithTax": 4800,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2000,
+                            "priceWithTax": 2400,
+                            "sellerId": null
+                        },
+                        "price": 2000,
+                        "priceWithTax": 2400,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "store": "__default_channel__"
+            },
+            "totalItems": 4
+        }
+    },
+    "visibleOrders": {
+        "admin:orders": {
+            "default": [
+                "ORDER-01"
+            ]
+        },
+        "apiKey:integration": {
+            "default": [
+                "ORDER-01"
+            ]
+        },
+        "superadmin": {
+            "default": [
+                "ORDER-01"
+            ]
+        }
+    }
+}

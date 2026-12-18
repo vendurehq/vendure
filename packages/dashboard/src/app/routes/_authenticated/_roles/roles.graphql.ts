@@ -8,9 +8,10 @@ export const roleItemFragment = graphql(`
         code
         description
         permissions
-        channel {
-            id
-            code
+        owner {
+            kind
+            storeId
+            sellerId
         }
     }
 `);

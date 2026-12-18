@@ -1,8 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ErrorCode } from '@vendure/common/lib/generated-types';
 import {
-    CustomFulfillmentProcess,
     defaultFulfillmentProcess,
+    FulfillmentProcess,
     manualFulfillmentHandler,
     mergeConfig,
     TransactionalConnection,
@@ -11,12 +14,8 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
-import { fulfillmentFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
+import { ResultOf } from './graphql/graphql-admin';
 import {
     createFulfillmentDocument,
     getCustomerListDocument,
@@ -33,12 +32,15 @@ const transitionEndSpy2 = vi.fn();
 const transitionErrorSpy = vi.fn();
 
 describe('Fulfillment process', () => {
-    type FulfillmentFragment = FragmentOf<typeof fulfillmentFragment>;
+    type FulfillmentFragment = Exclude<
+        ResultOf<typeof transitFulfillmentDocument>['transitionFulfillmentToState'],
+        { errorCode: unknown }
+    >;
     const fulfillmentGuard: ErrorResultGuard<FulfillmentFragment> = createErrorResultGuard(
         input => !!input.id,
     );
     const VALIDATION_ERROR_MESSAGE = 'Fulfillment must have a tracking code';
-    const customOrderProcess: CustomFulfillmentProcess<'AwaitingPickup'> = {
+    const customOrderProcess: FulfillmentProcess<'AwaitingPickup'> = {
         init(injector) {
             initSpy(injector.get(TransactionalConnection).rawConnection.isInitialized);
         },
@@ -67,7 +69,7 @@ describe('Fulfillment process', () => {
         },
     };
 
-    const customOrderProcess2: CustomFulfillmentProcess<'AwaitingPickup'> = {
+    const customOrderProcess2: FulfillmentProcess<'AwaitingPickup'> = {
         transitions: {
             AwaitingPickup: {
                 to: ['Cancelled'],
@@ -161,7 +163,7 @@ describe('Fulfillment process', () => {
         await server.destroy();
     });
 
-    describe('CustomFulfillmentProcess', () => {
+    describe('FulfillmentProcess', () => {
         it('is injectable', () => {
             expect(initSpy).toHaveBeenCalled();
             expect(initSpy.mock.calls[0][0]).toBe(true);

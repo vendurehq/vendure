@@ -9,20 +9,25 @@ import {
 } from '@/vdb/components/ui/sidebar.js';
 import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashboard-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
-import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
+import { useLingui } from '@lingui/react/macro';
 import * as React from 'react';
-import { ChannelSwitcher } from './channel-switcher.js';
+
+import { ContentLanguageMenu } from './content-language-menu.js';
+import { MarketPicker } from './market-picker.js';
+import { ScopeSwitcher } from './scope-switcher.js';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+    const { t } = useLingui();
     const { extensionsLoaded } = useDashboardExtensions();
-    const { isRTL } = useDisplayLocale();
     const { sections } = getNavMenuConfig();
 
     return (
         extensionsLoaded && (
-            <Sidebar collapsible="icon" variant="inset" {...props} side={isRTL ? 'right' : 'left'}>
-                <SidebarHeader className="md:pt-0">
-                    <ChannelSwitcher />
+            <Sidebar collapsible="icon" variant="sidebar" {...props} side="start">
+                <SidebarHeader>
+                    <ScopeSwitcher />
+                    <MarketPicker />
+                    <ContentLanguageMenu />
                 </SidebarHeader>
                 <SidebarContent>
                     <NavMain items={sections} />
@@ -30,7 +35,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 <SidebarFooter>
                     <NavUser />
                 </SidebarFooter>
-                <SidebarRail />
+                <SidebarRail aria-label={t`Toggle sidebar`} title={t`Toggle sidebar`} />
             </Sidebar>
         )
     );

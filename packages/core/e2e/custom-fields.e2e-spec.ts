@@ -1,7 +1,12 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     Asset,
     CustomFields,
+    dummyPaymentHandler,
     Logger,
     mergeConfig,
     OrderService,
@@ -9,19 +14,24 @@ import {
     ProductService,
     RequestContext,
     RequestContextService,
+    TaxCategory,
     TransactionalConnection,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createMarket,
+    createTestEnvironment,
+    ErrorResultGuard,
+} from '@vendure/testing';
+import gql from 'graphql-tag';
 import { fail } from 'node:assert';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { graphql, ResultOf } from './graphql/graphql-admin';
 import { graphql as graphqlShop, ResultOf as ResultOfShop } from './graphql/graphql-shop';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { currencyMarketCode } from './utils/currency-market';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
 
 fixPostgresTimezone();
@@ -32,6 +42,9 @@ const validateListInjectorSpy = vi.fn();
 const customConfig = mergeConfig(testConfig(), {
     dbConnectionOptions: {
         timezone: 'Z',
+    },
+    paymentOptions: {
+        paymentMethodHandlers: [dummyPaymentHandler],
     },
     customFields: {
         Product: [
@@ -63,7 +76,7 @@ const customConfig = mergeConfig(testConfig(), {
                 type: 'string',
                 validate: value => {
                     if (value !== 'valid') {
-                        return `The value ['${value as string}'] is not valid`;
+                        return `The value ['${value}'] is not valid`;
                     }
                 },
             },
@@ -75,7 +88,7 @@ const customConfig = mergeConfig(testConfig(), {
                         return [
                             {
                                 languageCode: LanguageCode.en,
-                                value: `The value ['${value as string}'] is not valid`,
+                                value: `The value ['${value}'] is not valid`,
                             },
                         ];
                     }
@@ -217,8 +230,13 @@ const customConfig = mergeConfig(testConfig(), {
             { name: 'secretKey2', type: 'string', defaultValue: '', public: false, internal: false },
         ],
         OrderLine: [{ name: 'validateInt', type: 'int', min: 0, max: 10 }],
+        // Only non-public, or only internal, custom fields: customFields has the JSON type
+        ShippingMethod: [{ name: 'privateNote', type: 'string', public: false, nullable: true }],
+        PaymentMethod: [{ name: 'privateNote', type: 'string', public: false, nullable: true }],
+        TaxCategory: [{ name: 'internalNote', type: 'string', internal: true, nullable: true }],
         Role: [{ name: 'note', type: 'string', nullable: true }],
-        ProductVariantPrice: [
+        // The custom fields of a ProductVariantPrice are those of its PriceListEntry
+        PriceListEntry: [
             {
                 name: 'costPrice',
                 type: 'int',
@@ -234,7 +252,7 @@ const customConfig = mergeConfig(testConfig(), {
                 nullable: true,
             },
         ],
-    } as CustomFields,
+    },
 });
 
 describe('Custom fields', () => {
@@ -425,12 +443,12 @@ describe('Custom fields', () => {
 
     it('dashboard: false field is still queryable via Admin API', async () => {
         const { product } = await adminClient.query(getProductDashboardHiddenDocument);
-        expect(product.customFields.dashboardHidden).toBeNull();
+        expect(product!.customFields.dashboardHidden).toBeNull();
     });
 
     it('dashboard: false field is still queryable via Shop API', async () => {
         const { product } = await shopClient.query(getShopProductDashboardHiddenDocument);
-        expect(product.customFields.dashboardHidden).toBeNull();
+        expect(product!.customFields.dashboardHidden).toBeNull();
     });
 
     it('ui.dashboard: false field is still writable via Admin API', async () => {
@@ -850,7 +868,7 @@ describe('Custom fields', () => {
                     );
                     fail('Should have thrown');
                 } catch (e) {
-                    expect(e.message).toContain(
+                    expect((e as Error).message).toContain(
                         'The custom field "validateInt" value [11] is greater than the maximum [10]',
                     );
                 }
@@ -887,7 +905,7 @@ describe('Custom fields', () => {
                     );
                     fail('Should have thrown');
                 } catch (e) {
-                    expect(e.message).toContain(
+                    expect((e as Error).message).toContain(
                         'The custom field "validateInt" value [11] is greater than the maximum [10]',
                     );
                 }
@@ -980,6 +998,109 @@ describe('Custom fields', () => {
 
             collectionGuard.assertSuccess(collection);
             expect(collection.customFields).toBe(null);
+        });
+
+        it('does not return non-public custom fields of shipping and payment method quotes', async () => {
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdateShippingMethodInput!) {
+                        updateShippingMethod(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { id: 'T_1', translations: [], customFields: { privateNote: 'shipping-note' } } },
+            );
+            await adminClient.query(
+                gql`
+                    mutation ($input: CreatePaymentMethodInput!) {
+                        createPaymentMethod(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        code: 'custom-fields-test',
+                        enabled: true,
+                        handler: {
+                            code: dummyPaymentHandler.code,
+                            arguments: [{ name: 'automaticSettle', value: 'true' }],
+                        },
+                        translations: [{ languageCode: LanguageCode.en, name: 'Test' }],
+                        customFields: { privateNote: 'payment-note' },
+                    },
+                },
+            );
+            await shopClient.asAnonymousUser();
+            await shopClient.query(gql`
+                mutation {
+                    addItemToOrder(productVariantId: "T_1", quantity: 1) {
+                        ... on Order {
+                            id
+                        }
+                    }
+                }
+            `);
+            const { eligibleShippingMethods, eligiblePaymentMethods } = await shopClient.query(gql`
+                query {
+                    eligibleShippingMethods {
+                        id
+                        customFields
+                    }
+                    eligiblePaymentMethods {
+                        id
+                        customFields
+                    }
+                }
+            `);
+
+            expect(eligibleShippingMethods.length).toBeGreaterThan(0);
+            expect(eligiblePaymentMethods.length).toBeGreaterThan(0);
+            for (const quote of [...eligibleShippingMethods, ...eligiblePaymentMethods]) {
+                expect(quote.customFields).toEqual({});
+            }
+        });
+
+        it('does not return internal custom fields in the Admin API', async () => {
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(TaxCategory)
+                .update(1, { customFields: { internalNote: 'internal-note' } });
+            const { taxCategories } = await adminClient.query(gql`
+                query {
+                    taxCategories {
+                        items {
+                            id
+                            customFields
+                        }
+                    }
+                }
+            `);
+
+            expect(taxCategories.items.length).toBeGreaterThan(0);
+            for (const taxCategory of taxCategories.items) {
+                expect(taxCategory.customFields).toEqual({});
+            }
+        });
+
+        // On an entity with no custom fields, customFields is typed JSON. It must not include the
+        // internal keys which the resolver attaches for the field resolvers.
+        it('returns an empty object as the JSON customFields of an entity without custom fields', async () => {
+            const { availableCountries } = await shopClient.query(
+                graphqlShop(`
+                    query AvailableCountriesCustomFields {
+                        availableCountries {
+                            id
+                            customFields
+                        }
+                    }
+                `),
+            );
+            expect(availableCountries.length).toBeGreaterThan(0);
+            for (const country of availableCountries) {
+                expect(country.customFields).toEqual({});
+            }
         });
     });
 
@@ -1108,7 +1229,8 @@ describe('Custom fields', () => {
                 fail('Should have thrown');
             } catch (e: any) {
                 let duplicateKeyErrMessage = 'unassigned';
-                switch (customConfig.dbConnectionOptions.type) {
+                // The TypeORM type union has no 'sqlite' member, so compare as a plain string.
+                switch (customConfig.dbConnectionOptions.type as string) {
                     case 'mariadb':
                     case 'mysql':
                         duplicateKeyErrMessage = "Duplicate entry 'foo' for key";
@@ -1164,25 +1286,14 @@ describe('Custom fields', () => {
 
     // https://github.com/vendurehq/vendure/issues/3909
     it('persists custom fields when creating a new ProductVariantPrice', async () => {
-        // First, add EUR to the channel's available currencies
-        await adminClient.query(
-            graphql(`
-                mutation UpdateChannel($input: UpdateChannelInput!) {
-                    updateChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            availableCurrencyCodes
-                        }
-                    }
-                }
-            `),
-            {
-                input: {
-                    id: 'T_1',
-                    availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR],
-                },
-            },
-        );
+        // First, add a Market in EUR to the default Store
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.EUR),
+            currencyCode: CurrencyCode.EUR,
+            defaultTaxZoneId: 'T_2',
+            defaultShippingZoneId: 'T_2',
+        });
 
         // Now create a new price in EUR with custom fields
         const { updateProductVariants } = await adminClient.query(
@@ -1225,7 +1336,7 @@ describe('Custom fields', () => {
             },
         );
 
-        expect(updateProductVariants[0].prices).toContainEqual({
+        expect(updateProductVariants[0]!.prices).toContainEqual({
             currencyCode: 'EUR',
             price: 99900,
             customFields: {

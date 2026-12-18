@@ -35,6 +35,14 @@ describe('Request context cache', () => {
         expect(cache.get(ctx, x)).toBe(1);
     });
 
+    it('computes a deleted value again', () => {
+        const ctx = RequestContext.empty();
+
+        expect(cache.get(ctx, 'test', () => 1)).toBe(1);
+        cache.delete(ctx, 'test');
+        expect(cache.get(ctx, 'test', () => 2)).toBe(2);
+    });
+
     it('uses separate stores per context', () => {
         const ctx = RequestContext.empty();
         const ctx2 = RequestContext.empty();

@@ -33,7 +33,7 @@ export interface DefaultJobQueueOptions {
      *
      * By default this equals `pollInterval`, so the interval does not change.
      *
-     * @since 3.8.0
+     * @since 3.9.0
      * @default pollInterval
      */
     maxIdlePollInterval?: number | ((queueName: string) => number);
@@ -92,13 +92,16 @@ export interface DefaultJobQueueOptions {
     setRetries?: (queueName: string, job: Job) => number;
     /**
      * @description
-     * If set to `true`, the database will be used to store buffered jobs. This is
-     * recommended for production.
+     * If set to `true`, the database is used to store buffered jobs (in the `JobRecordBuffer`
+     * entity), so that they survive a restart and are shared by every server instance.
      *
-     * When enabled, a new `JobRecordBuffer` database entity will be defined which will
-     * require a migration when first enabling this option.
+     * When not set, the in-memory default `jobBufferStorageStrategy` is replaced, but a strategy
+     * configured in `jobQueueOptions.jobBufferStorageStrategy` is kept. `true` always replaces it.
+     * Set to `false` to keep buffered jobs in memory, as before v4.0. Then the `JobRecordBuffer`
+     * table is not defined.
      *
      * @since 1.3.0
+     * @default true (false before v4.0)
      */
     useDatabaseForBuffer?: boolean;
     /**
@@ -112,12 +115,17 @@ export interface DefaultJobQueueOptions {
      * Each job added costs one extra database round trip, and Postgres commits
      * transactions which sent a notification one at a time. See {@link PgNotifyJobQueueStrategy}.
      *
+     * Every process which adds jobs needs `useNotify`, usually by sharing one config between
+     * the server and the worker. A process without it adds jobs without a notification, and
+     * the worker can take up to `safetyIntervalMs` (5 minutes by default) to find them. The
+     * same delay applies during a rolling upgrade, while processes without `useNotify` still run.
+     *
      * If `dbConnectionOptions` points at a connection pooler in transaction mode, such as
      * PgBouncer, pass an object with `listenerConnection` set to the direct database host.
      * See {@link PgNotifyJobQueueStrategyConfig}.
      *
      * @default false
-     * @since 3.8.0
+     * @since 3.9.0
      */
     useNotify?: boolean | Pick<PgNotifyJobQueueStrategyConfig, 'listenerConnection' | 'safetyIntervalMs'>;
     /**

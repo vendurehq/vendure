@@ -1,5 +1,4 @@
 import { Badge } from '@/vdb/components/ui/badge.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Command,
@@ -18,8 +17,12 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
+import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
-import { api } from '@/vdb/graphql/api.js';
+import { graphql } from '@/vdb/graphql/graphql.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -28,9 +31,45 @@ import { Check, Link, Plus, Save } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { optionGroupListDocument } from '../../_option-groups/option-groups.graphql.js';
 import { addOptionGroupToProductDocument, createProductOptionGroupDocument } from '../products.graphql.js';
+
 import { OptionGroup, optionGroupSchema, SingleOptionGroupEditor } from './option-groups-editor.js';
+
+const productOwnerDocument = graphql(`
+    query ProductOwnerForOptionGroup($id: ID!) {
+        product(id: $id) {
+            id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
+        }
+    }
+`);
+
+/**
+ * The owner of a new option group: the Product's, because a Product uses global option groups or
+ * those of its own owner. Without it the server gives the active Store, which a global Product
+ * can't use.
+ */
+function toOptionGroupOwner(
+    owner:
+        | { kind: 'GLOBAL' | 'STORE' | 'SELLER'; storeId?: string | null; sellerId?: string | null }
+        | null
+        | undefined,
+) {
+    if (!owner) {
+        return undefined;
+    }
+    return {
+        kind: owner.kind,
+        ...(owner.kind === 'STORE' && owner.storeId ? { storeId: owner.storeId } : {}),
+        ...(owner.kind === 'SELLER' && owner.sellerId ? { sellerId: owner.sellerId } : {}),
+    };
+}
 
 export function AddOptionGroupDialog({
     productId,
@@ -46,6 +85,10 @@ export function AddOptionGroupDialog({
     const [open, setOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<string>('existing');
     const { t } = useLingui();
+    const defaultLanguageCode = useDefaultLanguageCode();
+    // The page's scope, such as the Store of the product page's link
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
 
     const form = useForm<OptionGroup>({
         resolver: zodResolver(optionGroupSchema),
@@ -56,12 +99,24 @@ export function AddOptionGroupDialog({
         mode: 'onChange',
     });
 
+    // The option group is created with the Product's owner, so it can't be created before that is
+    // loaded, nor when it could not be
+    const {
+        data: productOwnerData,
+        error: ownerError,
+        refetch: refetchOwner,
+    } = useQuery({
+        queryKey: ['productOwnerForOptionGroup', productId, localQueryKey],
+        queryFn: () => scopedApi.query(productOwnerDocument, { id: productId }),
+        enabled: open,
+    });
+
     const createOptionGroupMutation = useMutation({
-        mutationFn: api.mutate(createProductOptionGroupDocument),
+        mutationFn: scopedApi.mutate(createProductOptionGroupDocument),
     });
 
     const addOptionGroupToProductMutation = useMutation({
-        mutationFn: api.mutate(addOptionGroupToProductDocument),
+        mutationFn: scopedApi.mutate(addOptionGroupToProductDocument),
     });
 
     const handleAssignExisting = async (optionGroupId: string) => {
@@ -83,14 +138,13 @@ export function AddOptionGroupDialog({
 
     const handleCreateNew = form.handleSubmit(async formValue => {
         try {
-            // TODO: use the active language code from the UI language context
-            // instead of hardcoding 'en'
             const createResult = await createOptionGroupMutation.mutateAsync({
                 input: {
+                    owner: toOptionGroupOwner(productOwnerData?.product?.owner),
                     code: formValue.name.toLowerCase().replace(/\s+/g, '-'),
                     translations: [
                         {
-                            languageCode: 'en',
+                            languageCode: defaultLanguageCode,
                             name: formValue.name,
                         },
                     ],
@@ -98,7 +152,7 @@ export function AddOptionGroupDialog({
                         code: value.value.toLowerCase().replace(/\s+/g, '-'),
                         translations: [
                             {
-                                languageCode: 'en',
+                                languageCode: defaultLanguageCode,
                                 name: value.value,
                             },
                         ],
@@ -137,12 +191,14 @@ export function AddOptionGroupDialog({
             {trigger ? (
                 <DialogTrigger render={trigger} />
             ) : (
-                <DialogTrigger render={<Button variant="outline" size="sm" type="button" className="w-full gap-2" />}>
+                <DialogTrigger
+                    render={<Button variant="outline" size="sm" type="button" className="w-full gap-2" />}
+                >
                     <Plus className="h-4 w-4" />
                     <Trans>Add option group</Trans>
                 </DialogTrigger>
             )}
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent showCloseButton size="lg">
                 <DialogHeader>
                     <DialogTitle>
                         <Trans>Add option group to product</Trans>
@@ -172,17 +228,23 @@ export function AddOptionGroupDialog({
                     <TabsContent value="new">
                         <div className="space-y-4">
                             <Form {...form}>
-                                <SingleOptionGroupEditor
-                                    control={form.control}
-                                    fieldArrayPath={''}
-                                />
+                                <SingleOptionGroupEditor control={form.control} fieldArrayPath={''} />
                             </Form>
+                            {ownerError && (
+                                <ErrorState
+                                    size="sm"
+                                    description={ownerError.message}
+                                    onRetry={() => void refetchOwner()}
+                                    retryLabel={t`Try again`}
+                                />
+                            )}
                         </div>
                         <DialogFooter className="mt-4">
                             <Button
                                 onClick={handleCreateNew}
                                 disabled={
                                     !form.formState.isValid ||
+                                    !productOwnerData?.product ||
                                     createOptionGroupMutation.isPending ||
                                     addOptionGroupToProductMutation.isPending
                                 }
@@ -210,17 +272,17 @@ function OptionGroupSearch({
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
 
     const { data, isLoading } = useQuery({
-        queryKey: ['option-groups-search', debouncedSearchTerm],
+        queryKey: ['option-groups-search', debouncedSearchTerm, localQueryKey],
         queryFn: () =>
-            api.query(optionGroupListDocument, {
+            scopedApi.query(optionGroupListDocument, {
                 options: {
                     take: 20,
                     sort: { name: 'ASC' },
-                    filter: debouncedSearchTerm
-                        ? { name: { contains: debouncedSearchTerm } }
-                        : undefined,
+                    filter: debouncedSearchTerm ? { name: { contains: debouncedSearchTerm } } : undefined,
                 },
             }),
     });

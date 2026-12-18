@@ -1,4 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { CurrencyCode, GlobalFlag } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
     MergedOrderLine,
@@ -11,12 +15,14 @@ import {
     UseGuestIfExistingEmptyStrategy,
     UseGuestStrategy,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createMarket,
+    createTestEnvironment,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { currentUserFragment } from './graphql/fragments-admin';
 import { FragmentOf, graphql, ResultOf, VariablesOf } from './graphql/graphql-shop';
@@ -24,12 +30,14 @@ import {
     attemptLoginDocument,
     getCustomerListDocument,
     updateProductDocument,
+    updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderCustomFieldsDocument,
     addItemToOrderDocument,
     getNextStatesDocument,
 } from './graphql/shop-definitions';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 import { sortById } from './utils/test-order-utils';
 
 /**
@@ -38,7 +46,11 @@ import { sortById } from './utils/test-order-utils';
  */
 class DelegateMergeStrategy implements OrderMergeStrategy {
     static activeStrategy: OrderMergeStrategy = new MergeOrdersStrategy();
-    merge(ctx: RequestContext, guestOrder: Order, existingOrder: Order): MergedOrderLine[] {
+    merge(
+        ctx: RequestContext,
+        guestOrder: Order,
+        existingOrder: Order,
+    ): MergedOrderLine[] | Promise<MergedOrderLine[]> {
         return DelegateMergeStrategy.activeStrategy.merge(ctx, guestOrder, existingOrder);
     }
 }
@@ -139,7 +151,7 @@ describe('Order merging', () => {
         await server.init({
             initialData,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
-            customerCount: 14,
+            customerCount: 15,
         });
         await adminClient.asSuperAdmin();
         const result = await adminClient.query(getCustomerListDocument);
@@ -364,14 +376,14 @@ describe('Order merging', () => {
         await shopClient.query(addItemToOrderCustomFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 2,
-        } as VariablesOf<typeof addItemToOrderCustomFieldsDocument>);
+        });
 
         // Step 2: Log out and create a guest order with a different product
         await shopClient.asAnonymousUser();
         await shopClient.query(addItemToOrderCustomFieldsDocument, {
             productVariantId: 'T_5',
             quantity: 1,
-        } as VariablesOf<typeof addItemToOrderCustomFieldsDocument>);
+        });
 
         // Step 3: Disable the product that owns variant T_5 (Curvy Monitor = product T_2).
         // This will cause addItemsToOrder to throw EntityNotFoundError when the merge
@@ -407,6 +419,106 @@ describe('Order merging', () => {
             input: { id: 'T_2', enabled: true },
         });
     });
+    // A guest line with no price in the currency of the Customer's Order is left out, and the
+    // other guest lines are still merged. Only a variant that is no longer listed fails the merge.
+    it('MergeOrdersStrategy leaves out a guest line that has no price in the currency of the Order', async () => {
+        DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.GBP),
+            currencyCode: CurrencyCode.GBP,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
+        });
+        // T_6 is priced in GBP only; T_4 is priced in USD and GBP
+        await adminClient.query(updateProductVariantsDocument, {
+            input: [
+                {
+                    id: 'T_6',
+                    prices: [
+                        { currencyCode: CurrencyCode.GBP, price: 1000 },
+                        { currencyCode: CurrencyCode.USD, price: 0, delete: true },
+                    ],
+                },
+                { id: 'T_4', prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }] },
+            ],
+        });
+        try {
+            await shopClient.asUserWithCredentials(customers[11].emailAddress, 'test');
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+
+            await shopClient.asAnonymousUser();
+            const gbp = inCurrencyMarket(CurrencyCode.GBP);
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_6', quantity: 1 }, gbp);
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 }, gbp);
+
+            const { login } = await shopClient.query(attemptLoginDocument, {
+                username: customers[11].emailAddress,
+                password: 'test',
+            });
+            loginResultGuard.assertSuccess(login);
+
+            const { activeOrder } = await shopClient.query(getActiveOrderWithCustomFieldsDocument);
+            expect(activeOrder?.lines.map(line => line.productVariant.id).sort()).toEqual(['T_1', 'T_4']);
+        } finally {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_6', prices: [{ currencyCode: CurrencyCode.USD, price: 1000 }] }],
+            });
+            // The GBP Market stays: the guest Order that used it refers to it
+        }
+    });
+
+    // A guest line that the Customer can't buy is kept with its reason, rather than dropped
+    it('MergeOrdersStrategy keeps a guest line that fails the check at login, with its reason', async () => {
+        DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
+        const lineReasonsDocument = graphql(`
+            query MergedLineReasons {
+                activeOrder {
+                    lines {
+                        quantity
+                        productVariant {
+                            id
+                        }
+                        notPurchasableReason
+                    }
+                }
+            }
+        `);
+        await shopClient.asUserWithCredentials(customers[14].emailAddress, 'test');
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.asAnonymousUser();
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_10', quantity: 2 });
+        // The variant sells out before the guest logs in
+        await adminClient.query(updateProductVariantsDocument, {
+            input: [{ id: 'T_10', trackInventory: GlobalFlag.TRUE, stockOnHand: 0 }],
+        });
+        try {
+            const { login } = await shopClient.query(attemptLoginDocument, {
+                username: customers[14].emailAddress,
+                password: 'test',
+            });
+            loginResultGuard.assertSuccess(login);
+
+            const { activeOrder } = await shopClient.query(lineReasonsDocument);
+            expect(
+                activeOrder?.lines
+                    .map(line => ({
+                        id: line.productVariant.id,
+                        quantity: line.quantity,
+                        reason: line.notPurchasableReason,
+                    }))
+                    .sort(sortById),
+            ).toEqual([
+                { id: 'T_1', quantity: 1, reason: null },
+                { id: 'T_10', quantity: 2, reason: 'OUT_OF_STOCK' },
+            ]);
+        } finally {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_10', trackInventory: GlobalFlag.INHERIT }],
+            });
+        }
+    });
+
     it('MergeOrdersStrategy preserves relation custom fields from guest order', async () => {
         const result = await testMerge({
             strategy: new MergeOrdersStrategy(),

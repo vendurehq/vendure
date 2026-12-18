@@ -1,13 +1,18 @@
 import { Type } from 'ts-morph';
 
+import { getCoreSymbolName } from '../shared/core-symbols.js';
+
 /**
- * The relations removed in v4, by entity: a User no longer has Roles and a Role no longer
- * has Channels. Both are replaced by the RoleAssignment entity, one row per
- * (user, role, channel).
+ * The relations and columns removed in v4, by entity: a User no longer has Roles and a Role no
+ * longer has Channels. Both are replaced by the RoleAssignment entity, one row per
+ * (user, role, scope), where the scope is global, a Store or a Seller. The interim v4 shapes,
+ * `Role.channel` / `Role.channelId` (the owning Channel) and `RoleAssignment.channel` /
+ * `RoleAssignment.channelId`, are replaced by the owner columns and the scope columns.
  */
 export const REMOVED_RELATIONS: Record<string, string[]> = {
     User: ['roles'],
-    Role: ['channels'],
+    Role: ['channels', 'channel', 'channelId'],
+    RoleAssignment: ['channel', 'channelId'],
 };
 
 /**
@@ -29,12 +34,24 @@ const RELATION_TARGETS: Record<string, Record<string, string>> = {
 export const Messages = {
     UserRoles:
         'User.roles was removed in v4. Read the Roles of a User with ' +
-        'RoleAssignmentService.resolveUserRoles(ctx, userId); grant or revoke them per Channel with ' +
-        'RoleAssignmentService.assign() / remove().',
+        'RoleAssignmentService.resolveUserRoles(ctx, userId); grant or revoke them per scope with ' +
+        'RoleAssignmentService.assign() / remove() and { roleId, scope: { storeId, sellerId } } pairs.',
     RoleChannels:
-        'Role.channels was removed in v4: a Role is owned by one Channel (Role.channel) and granted ' +
-        'per Channel. Find where a Role is assigned through the RoleAssignment entity ' +
-        '({ where: { roleId } }); grant it per Channel with RoleAssignmentService.assign().',
+        'Role.channels was removed in v4: a Role is global or owned by one Store or Seller ' +
+        '(Role.ownerStoreId / ownerSellerId) and granted per scope. Find where a Role is assigned ' +
+        'through the RoleAssignment entity ({ where: { roleId } }); grant it with ' +
+        'RoleAssignmentService.assign(ctx, userId, [{ roleId, scope: { storeId, sellerId: null } }]).',
+    RoleOwner:
+        'Role.channel and Role.channelId were removed in v4: the owner of a Role is ' +
+        'Role.ownerStoreId or Role.ownerSellerId, and both are null for a global Role (a Role ' +
+        'owned by the default Channel before). The Store of a Channel has the Channel id.',
+    RoleAssignmentChannel:
+        'RoleAssignment.channel and RoleAssignment.channelId were removed in v4: an assignment has ' +
+        'a scope, RoleAssignment.storeId or RoleAssignment.sellerId, and both are null for a global ' +
+        'assignment. The Store of a Channel has the Channel id.',
+    RoleAssignmentInputChannelId:
+        'RoleAssignmentInput.channelId was removed in v4: pass scope: { kind: STORE, storeId } ' +
+        '(the Store of a Channel has the Channel id), { kind: SELLER, sellerId } or { kind: GLOBAL }.',
     RemovedJoin:
         'This joins a role table removed in v4 (user_roles_role or role_channels_channel). ' +
         'Join the RoleAssignment entity instead.',
@@ -46,9 +63,9 @@ export const Messages = {
         'relations were removed in v4.',
     RoleChannelIds:
         'channelIds was removed from CreateRoleInput and UpdateRoleInput in v4: a Role is owned by ' +
-        'the active Channel it is created on. One created on the default Channel can be assigned on ' +
-        'any Channel, any other only on its owning Channel. Grant it to a User per Channel with ' +
-        'RoleAssignmentService.assign().',
+        'its context: one created in a global context is global and can be assigned in any Store, ' +
+        'one created in a Store only in that Store. Grant it to a User with ' +
+        'RoleAssignmentService.assign() and { roleId, scope } pairs.',
     GetChannelsForRole:
         'RoleService.getChannelsForRole() was removed in v4: a Role is no longer bound to Channels. ' +
         'Find where a Role is assigned through the RoleAssignment entity ({ where: { roleId } }).',
@@ -57,13 +74,13 @@ export const Messages = {
         "Customer's Channel memberships, so there is no Customer Role to read or grant.",
     AssignRoleToChannel:
         'RoleService.assignRoleToChannel() was removed in v4: a Role is no longer bound to Channels. ' +
-        'Grant it to a User per Channel with RoleAssignmentService.assign().',
+        'Grant it to a User per scope with RoleAssignmentService.assign() and { roleId, scope } pairs.',
     CreateApiKeyUser:
         'UserService.createApiKeyUser() no longer takes Roles in v4: call createApiKeyUser(ctx, identifier), ' +
-        'then grant the Roles per Channel with RoleAssignmentService.assign().',
+        'then grant the Roles per scope with RoleAssignmentService.assign().',
     RoleChannelAware:
         'Role is no longer ChannelAware in v4 and cannot be assigned to Channels. Grant it to a User ' +
-        'per Channel with RoleAssignmentService.assign().',
+        'per scope with RoleAssignmentService.assign().',
 };
 
 /**
@@ -77,8 +94,14 @@ export const REMOVED_METHODS: Record<string, Record<string, string>> = {
     },
 };
 
-export function messageForRemovedRelation(entity: string): string {
-    return entity === 'User' ? Messages.UserRoles : Messages.RoleChannels;
+export function messageForRemovedRelation(entity: string, relation?: string): string {
+    if (entity === 'User') {
+        return Messages.UserRoles;
+    }
+    if (entity === 'RoleAssignment') {
+        return Messages.RoleAssignmentChannel;
+    }
+    return relation === 'channel' || relation === 'channelId' ? Messages.RoleOwner : Messages.RoleChannels;
 }
 
 export function isRemovedRelation(entity: string, relation: string): boolean {
@@ -114,24 +137,6 @@ export function walkRelationPath(rootEntity: string | undefined, relationPath: s
         entity = getRelationTarget(entity, segment);
     }
     return { kind: 'kept' };
-}
-
-const VENDURE_CORE_PATH = /[\\/](@vendure[\\/]core|packages[\\/]core[\\/]src)[\\/]/;
-
-/**
- * Returns the name of the class or type if it is declared in `@vendure/core`. A user-defined
- * class that happens to be called `User` is not matched.
- */
-export function getCoreSymbolName(type: Type): string | undefined {
-    const nonNullable = type.getNonNullableType();
-    const symbol = nonNullable.getSymbol() ?? nonNullable.getAliasSymbol();
-    if (!symbol) {
-        return undefined;
-    }
-    const declaredInCore = symbol
-        .getDeclarations()
-        .some(declaration => VENDURE_CORE_PATH.test(declaration.getSourceFile().getFilePath()));
-    return declaredInCore ? symbol.getName() : undefined;
 }
 
 /**

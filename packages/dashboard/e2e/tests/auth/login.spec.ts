@@ -38,20 +38,20 @@ test.describe('Login', () => {
     });
 });
 
-// #5617 — an administrator without access to any channel cannot use the Dashboard
-test.describe('Administrator without access to any channel', () => {
+// #5617 — an administrator without access to any Store cannot use the Dashboard
+test.describe('Administrator without access to any Store', () => {
     const password = 'test-password';
 
-    // Without a channelId the administrator holds no role assignment, so it has access to no channel
-    async function createAdministrator(client: VendureAdminClient, channelId?: string) {
+    // Without a storeId the administrator holds no role assignment, so it has access to no Store
+    async function createAdministrator(client: VendureAdminClient, storeId?: string) {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
-        const emailAddress = `no-channel-${suffix}@test.com`;
+        const emailAddress = `no-store-${suffix}@test.com`;
         const { createRole } = await client.gql(
             `mutation ($input: CreateRoleInput!) { createRole(input: $input) { id } }`,
             {
                 input: {
-                    code: `no-channel-${suffix}`,
-                    description: 'Role for an administrator without channels',
+                    code: `no-store-${suffix}`,
+                    description: 'Role for an administrator without Stores',
                     permissions: ['ReadCatalog'],
                 },
             },
@@ -63,10 +63,12 @@ test.describe('Administrator without access to any channel', () => {
             {
                 input: {
                     firstName: 'No',
-                    lastName: 'Channel',
+                    lastName: 'Store',
                     emailAddress,
                     password,
-                    roleAssignments: channelId ? [{ roleId: createRole.id, channelId }] : [],
+                    roleAssignments: storeId
+                        ? [{ roleId: createRole.id, scope: { kind: 'STORE', storeId: storeId } }]
+                        : [],
                 },
             },
         );
@@ -128,7 +130,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
 
@@ -141,17 +143,22 @@ test.describe('Administrator without access to any channel', () => {
         }
     });
 
-    test('shows the login form after a reload when access to all channels was removed', async ({
+    test('shows the login form after a reload when access to all Stores was removed', async ({
         page,
         browser,
     }) => {
         const client = new VendureAdminClient(page);
         await client.login();
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
-        const administrator = await createAdministrator(client, activeChannel.id);
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const defaultStoreId = stores.items[0].id as string;
+        const administrator = await createAdministrator(client, defaultStoreId);
         const assignment = {
             userId: administrator.userId,
-            assignments: [{ roleId: administrator.roleId, channelId: activeChannel.id }],
+            assignments: [
+                { roleId: administrator.roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+            ],
         };
         const { context, page: adminPage, loginPage } = await newLoginPage(browser);
         try {
@@ -168,7 +175,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
 
@@ -186,7 +193,7 @@ test.describe('Administrator without access to any channel', () => {
         }
     });
 
-    test('does not report missing channel access when the current user cannot be loaded', async ({
+    test('does not report missing Store access when the current user cannot be loaded', async ({
         browser,
     }) => {
         const { context, page: adminPage, loginPage } = await newLoginPage(browser);
@@ -200,7 +207,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toHaveCount(0);
         } finally {
             await context.close();
@@ -223,7 +230,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
             expect(refetch.failedRefetch).toBe(true);
@@ -236,7 +243,7 @@ test.describe('Administrator without access to any channel', () => {
 
 // #5623 — after a logout, the next user's navigation should match their permissions without a reload
 test.describe('Switching user', () => {
-    test('shows the navigation of a user whose role is on another channel', async ({ page, browser }) => {
+    test('shows the navigation of a user whose role is on another Store', async ({ page, browser }) => {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
         const firstEmailAddress = `switch-first-user-${suffix}@test.com`;
         const emailAddress = `switch-user-${suffix}@test.com`;
@@ -245,43 +252,22 @@ test.describe('Switching user', () => {
         await client.login();
         // Logging out ends all sessions of a User, so a separate administrator is logged out
         // instead of the SuperAdmin which the other tests use. Its role is on the default
-        // channel rather than the SuperAdmin role: the SuperAdmin role gains every channel
+        // Store rather than the SuperAdmin role: the SuperAdmin role gains every Store
         // which a parallel test creates, and then this client's session may not grant it.
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
-        const { zones } = await client.gql(
-            `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
         );
-        const zoneId = zones.items[0]?.id as string;
-        expect(zoneId).toBeTruthy();
-        const { createChannel } = await client.gql(
-            `mutation ($input: CreateChannelInput!) {
-                createChannel(input: $input) {
-                    ... on Channel { id }
-                    ... on ErrorResult { errorCode message }
-                }
-            }`,
-            {
-                input: {
-                    code: `switch-user-${suffix}`,
-                    token: `switch-user-${suffix}`,
-                    defaultLanguageCode: 'en',
-                    pricesIncludeTax: false,
-                    defaultCurrencyCode: 'USD',
-                    availableCurrencyCodes: ['USD'],
-                    defaultTaxZoneId: zoneId,
-                    defaultShippingZoneId: zoneId,
-                },
-            },
-        );
-        const channelId = createChannel.id as string;
-        expect(channelId).toBeTruthy();
+        const defaultStoreId = stores.items[0].id as string;
+        const createdStore = await client.createStore(`switch-user-${suffix}`);
+        const secondStoreId = createdStore.id;
+        expect(secondStoreId).toBeTruthy();
         const roleIds: string[] = [];
         const administratorIds: string[] = [];
         const createAdministrator = async (
             code: string,
             lastName: string,
             administratorEmailAddress: string,
-            roleChannelId: string,
+            roleStoreId: string,
         ) => {
             const { createRole } = await client.gql(
                 `mutation ($input: CreateRoleInput!) { createRole(input: $input) { id } }`,
@@ -302,7 +288,9 @@ test.describe('Switching user', () => {
                         lastName,
                         emailAddress: administratorEmailAddress,
                         password,
-                        roleAssignments: [{ roleId: createRole.id, channelId: roleChannelId }],
+                        roleAssignments: [
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: roleStoreId } },
+                        ],
                     },
                 },
             );
@@ -316,9 +304,9 @@ test.describe('Switching user', () => {
                 `switch-first-user-${suffix}`,
                 'FirstUser',
                 firstEmailAddress,
-                activeChannel.id,
+                defaultStoreId,
             );
-            await createAdministrator(`switch-user-${suffix}`, 'User', emailAddress, channelId);
+            await createAdministrator(`switch-user-${suffix}`, 'User', emailAddress, secondStoreId);
 
             const userPage = await context.newPage();
             const loginPage = new LoginPage(userPage);
@@ -336,14 +324,14 @@ test.describe('Switching user', () => {
             await expect(userPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
 
             await expect(
-                userPage.locator('[data-sidebar="menu-button"]').filter({ hasText: 'Catalog' }),
+                userPage.locator('[data-sidebar="menu-button"]').filter({ hasText: 'Products' }),
             ).toBeVisible({
                 timeout: 10_000,
             });
         } finally {
             await context.close();
             // Remove the test data even if an assertion above failed, so that later tests
-            // which reuse the e2e database do not see an extra channel
+            // which reuse the e2e database do not see an extra Store
             await client
                 .gql(`mutation ($ids: [ID!]!) { deleteAdministrators(ids: $ids) { result } }`, {
                     ids: administratorIds,
@@ -352,9 +340,7 @@ test.describe('Switching user', () => {
             await client
                 .gql(`mutation ($ids: [ID!]!) { deleteRoles(ids: $ids) { result } }`, { ids: roleIds })
                 .catch(() => {});
-            await client
-                .gql(`mutation ($id: ID!) { deleteChannel(id: $id) { result } }`, { id: channelId })
-                .catch(() => {});
+            await client.deleteStore(secondStoreId).catch(() => {});
         }
     });
 });
@@ -364,12 +350,17 @@ test.describe('Stored user settings on login', () => {
     const MARKER_TABLE_ID = 'e2e-5595';
     const markerTableSettings = { pageSize: 37 };
 
+    // The emulated store may still be handling a request when a test ends, which would then fail
+    test.afterEach(async ({ page }) => {
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+    });
+
     /**
      * The e2e server has no DashboardPlugin, so the user settings store is emulated here. Each
      * request still goes to the server first, so that the server decides whether the session
      * may read the settings: without a valid session it answers FORBIDDEN, as with the plugin.
-     * The emulated stored value has no `activeChannelId`, so the Dashboard writes the settings
-     * back soon after the login, once it has set the active channel. `stores` holds one stored
+     * The emulated stored value has no `activeScope`, so the Dashboard writes the settings
+     * back soon after the login, once it has chosen the active scope. `stores` holds one stored
      * value per administrator, and `currentStore` names the one the current session reads and writes.
      */
     async function emulateUserSettingsStore(
@@ -467,7 +458,10 @@ test.describe('Stored user settings on login', () => {
         const password = 'test-password';
         const client = new VendureAdminClient(page);
         await client.login();
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const defaultStoreId = stores.items[0].id as string;
         const roleIds: string[] = [];
         const administratorIds: string[] = [];
         const createAdministrator = async (name: string) => {
@@ -491,7 +485,9 @@ test.describe('Stored user settings on login', () => {
                         lastName: name,
                         emailAddress,
                         password,
-                        roleAssignments: [{ roleId: createRole.id, channelId: activeChannel.id }],
+                        roleAssignments: [
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: defaultStoreId } },
+                        ],
                     },
                 },
             );
@@ -573,13 +569,13 @@ test.describe('Password reset', () => {
         // A confirmation is shown regardless of whether the email address exists,
         // to avoid leaking which accounts exist
         await expect(page.getByText('Check your email')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Back to sign in' })).toBeVisible();
     });
 
     test('reset password page without a token shows invalid link message', async ({ page }) => {
         await page.goto('/reset-password');
         await expect(page.getByText('This link is invalid or has expired')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Request a new link' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Request a new link' })).toBeVisible();
     });
 
     test('reset password shows error when passwords do not match', async ({ page }) => {

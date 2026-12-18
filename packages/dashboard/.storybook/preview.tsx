@@ -1,9 +1,9 @@
 import '../src/app/styles.css';
-
 import { registerDefaults } from '@/vdb/framework/defaults.js';
 import { defaultLocale, dynamicActivate } from '@/vdb/providers/i18n-provider.js';
 import type { Preview } from '@storybook/react-vite';
 import { useEffect } from 'react';
+
 import { CommonProviders } from './providers.js';
 import { transformDocumentNodeInSource } from './transform-document-node.js';
 
@@ -75,7 +75,9 @@ const preview: Preview = {
                 if (jsdocMatch) {
                     const jsdoc = jsdocMatch[0];
                     // Extract text after @description tag
-                    const descMatch = jsdoc.match(/@description\s*\n\s*\*\s*(.*?)(?=\n\s*\*\s*@|\n\s*\*\/)/s);
+                    const descMatch = jsdoc.match(
+                        /@description\s*\n\s*\*\s*([\s\S]*?)(?=\n\s*\*\s*@|\n\s*\*\/)/,
+                    );
                     if (descMatch) {
                         return descMatch[1].trim();
                     }
@@ -86,7 +88,7 @@ const preview: Preview = {
         },
     },
     decorators: [
-        Story => {
+        (Story, { parameters }) => {
             useEffect(() => {
                 // With this method we dynamically load the catalogs
                 void dynamicActivate(defaultLocale);
@@ -94,7 +96,7 @@ const preview: Preview = {
             }, []);
 
             return (
-                <CommonProviders>
+                <CommonProviders sampleData={parameters.sampleData}>
                     <Story />
                 </CommonProviders>
             );

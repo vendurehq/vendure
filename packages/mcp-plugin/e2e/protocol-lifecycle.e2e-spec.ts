@@ -1,15 +1,16 @@
 import { SERVER_INFO_META_KEY, SUPPORTED_PROTOCOL_VERSIONS } from '@modelcontextprotocol/server';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import http from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpPlugin } from '../src/plugin';
 import { McpPluginOptions } from '../src/types';
 
 import { McpTestToolsPlugin } from './fixtures/mcp-test-tools';
 import {
+    consentDigestOf,
     expectRateLimitRefusal,
     initializeParams,
     MCP_ACCEPT,
@@ -17,12 +18,14 @@ import {
     postMcp,
     postModernMcp,
     rpc,
+    withConsent,
 } from './utils/mcp-http-client';
 import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'protocol-lifecycle-secret-000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 
 describe('MCP protocol conformance (direct mode)', () => {
@@ -44,7 +47,7 @@ describe('MCP protocol conformance (direct mode)', () => {
         await adminClient.asSuperAdmin();
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         adminToken = flow.access_token;
@@ -307,7 +310,7 @@ describe('MCP discovery mode', () => {
         expect(res.body.result.content[0].text).toMatch(/Invalid arguments for tool "shop_echo"/);
     });
 
-    it('execute_tool gates a destructive tool, then runs it with confirm:true (wire schema accepts confirm)', async () => {
+    it('execute_tool gates a destructive tool, then runs it with the digest (wire schema accepts confirm)', async () => {
         const preview = await postMcp(
             baseUrl(),
             'shop',
@@ -318,23 +321,23 @@ describe('MCP discovery mode', () => {
             ),
         );
         expect(preview.body.result.isError).toBeUndefined();
-        expect(preview.body.result.structuredContent).toMatchObject({
-            status: 'confirmation_required',
-            confirmed: false,
-        });
+        expect(preview.body.result.structuredContent).toMatchObject({ status: 'incomplete' });
 
         // `confirm` exists only on the wire schema, so execute_tool must validate against that
         // schema (the tool's own schema would reject the unknown `confirm`) and then strip it.
         const confirmed = await postMcp(
             baseUrl(),
             'shop',
-            rpc(
-                'tools/call',
-                {
-                    name: 'execute_tool',
-                    arguments: { name: 'shop_delete', arguments: { id: 'abc', confirm: true } },
-                },
-                6,
+            withConsent(
+                rpc(
+                    'tools/call',
+                    {
+                        name: 'execute_tool',
+                        arguments: { name: 'shop_delete', arguments: { id: 'abc' } },
+                    },
+                    6,
+                ),
+                consentDigestOf(preview) ?? '',
             ),
         );
         // This mutation does not use the active order, so it creates no anonymous session.
@@ -414,7 +417,7 @@ describe('MCP rate limiting of bodies the SDK will refuse', () => {
         await adminClient.asSuperAdmin();
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         adminToken = flow.access_token;

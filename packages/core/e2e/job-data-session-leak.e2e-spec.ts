@@ -1,7 +1,10 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobState, Permission } from '@vendure/common/lib/generated-types';
 import {
     AdministratorPasswordResetEvent,
+    ConfigService,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
@@ -10,6 +13,7 @@ import {
     NativeAuthenticationMethod,
     PasswordResetEvent,
     PluginCommonModule,
+    RequestContextService,
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
@@ -18,9 +22,6 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import {
     createAdministratorDocument,
     createRoleDocument,
@@ -28,6 +29,7 @@ import {
 } from './graphql/shared-definitions';
 import { requestPasswordResetDocument } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
+import { globalScope } from './utils/role-scope';
 
 /**
  * Regression test for GHSA-32jm-mf7r-7qw5 and GHSA-x6ff-hvpj-gpvr.
@@ -148,6 +150,34 @@ class PasswordResetMailQueuePlugin implements OnApplicationBootstrap {
     }
 }
 
+/**
+ * Runs the jobs of a queue whose data holds only a serialized RequestContext, and records what
+ * the rebuilt context may do. Used for jobs which were queued by an earlier version of Vendure.
+ */
+@VendurePlugin({ imports: [PluginCommonModule] })
+class ContextPermissionsQueuePlugin implements OnApplicationBootstrap {
+    static results: Array<{ inStore: boolean; globally: boolean; globalOnly: boolean }> = [];
+
+    constructor(
+        private jobQueueService: JobQueueService,
+        private requestContextService: RequestContextService,
+    ) {}
+
+    async onApplicationBootstrap() {
+        await this.jobQueueService.createQueue<any>({
+            name: 'context-permissions',
+            process: async job => {
+                const ctx = await this.requestContextService.deserialize(job.data.ctx);
+                ContextPermissionsQueuePlugin.results.push({
+                    inStore: ctx.userHasPermissions([Permission.ReadCatalog]),
+                    globally: ctx.userHasPermissions([Permission.ReadCatalog], 'global'),
+                    globalOnly: ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global'),
+                });
+            },
+        });
+    }
+}
+
 /** Reads one job through each of `job`, `jobs` and `jobsById`. */
 async function readJobThroughAllQueries(client: SimpleGraphQLClient, jobId: string) {
     const { job } = await client.query(getJobDataDocument, { jobId });
@@ -168,6 +198,7 @@ describe('Serialized RequestContext in job data', () => {
                 DefaultJobQueuePlugin.init({ pollInterval: 50, gracefulShutdownTimeout: 1_000 }),
                 DefaultSearchPlugin,
                 PasswordResetMailQueuePlugin,
+                ContextPermissionsQueuePlugin,
             ],
         }),
     );
@@ -201,7 +232,8 @@ describe('Serialized RequestContext in job data', () => {
                 lastName: 'Settings',
                 emailAddress: restrictedAdminIdentifier,
                 password: restrictedAdminPassword,
-                roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                // The job queue is global, so ReadSettings must be held globally to read it
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             },
         });
 
@@ -215,11 +247,8 @@ describe('Serialized RequestContext in job data', () => {
         // context and index the catalogue.
         await waitForJobToComplete();
 
-        const { port, adminApiPath } = activeConfig.apiOptions;
-        restrictedClient = new SimpleGraphQLClient(
-            activeConfig,
-            `http://localhost:${port}/${adminApiPath as string}`,
-        );
+        const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
+        restrictedClient = new SimpleGraphQLClient(activeConfig, `http://localhost:${port}/${adminApiPath}`);
         await restrictedClient.asUserWithCredentials(restrictedAdminIdentifier, restrictedAdminPassword);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -290,6 +319,53 @@ describe('Serialized RequestContext in job data', () => {
         expect(job.data.ctx._session.token).toBeUndefined();
         expect(job.data.ctx._req).toBeUndefined();
         expect(JSON.stringify(job)).not.toContain(legacyToken);
+    });
+
+    // A job queued before v4.0 holds the user's permissions per Channel. The worker runs it with
+    // them: the default Channel saw everything, so its entry grants global permissions, and each
+    // other Channel's entry is the entry of the Store which mirrors the Channel.
+    it('runs a job whose context was serialized in the pre-v4.0 session shape', async () => {
+        const connection = server.app.get(TransactionalConnection);
+        await connection.rawConnection.getRepository('JobRecord').save({
+            queueName: 'context-permissions',
+            state: JobState.PENDING,
+            progress: 0,
+            isSettled: false,
+            retries: 0,
+            attempts: 0,
+            data: {
+                ctx: {
+                    _apiType: 'admin',
+                    _channel: { id: 1, code: '__default_channel__', token: 'e2e-default-channel' },
+                    _languageCode: 'en',
+                    _isAuthorized: true,
+                    _authorizedAsOwnerOnly: false,
+                    _session: {
+                        id: 1,
+                        user: {
+                            id: 1,
+                            identifier: 'superadmin',
+                            verified: true,
+                            channelPermissions: [
+                                {
+                                    id: 1,
+                                    token: 'e2e-default-channel',
+                                    code: '__default_channel__',
+                                    permissions: [Permission.ReadCatalog],
+                                },
+                            ],
+                            globalPermissions: [Permission.UpdateGlobalSettings],
+                        },
+                    },
+                },
+            },
+        });
+
+        await pollUntil(() => ContextPermissionsQueuePlugin.results.length > 0, { timeout: 10_000 });
+
+        expect(ContextPermissionsQueuePlugin.results).toEqual([
+            { inStore: true, globally: true, globalOnly: true },
+        ]);
     });
 
     // The EmailPlugin default handlers write the password reset,
@@ -375,12 +451,10 @@ describe('Serialized RequestContext in job data', () => {
                 expect(job.data.attachments).toEqual([
                     { filename: 'invoice.pdf', contentType: 'application/pdf' },
                 ]);
-                expect(job.data.ctx._channel).toEqual({
-                    // The e2e entity id strategy encodes every `id` in the response.
-                    id: 'T_1',
-                    code: '__default_channel__',
-                    token: 'e2e-default-channel',
-                });
+                // The row holds a pre-v4.0 `_channel`. The resolver prunes it to its id and code, so the
+                // SalesChannel token and the custom fields are not returned.
+                // The e2e entity id strategy encodes every `id` in the response.
+                expect(job.data.ctx._channel).toEqual({ id: 'T_1', code: '__default_channel__' });
                 expect(job.data.recipient).toBe('victim@test.com');
             }
         });
@@ -463,13 +537,13 @@ describe('Serialized RequestContext in job data', () => {
                     lastName: 'Settings',
                     emailAddress: 'delete-settings@test.com',
                     password: 'test',
-                    roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                    roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
                 },
             });
-            const { port, adminApiPath } = activeConfig.apiOptions;
+            const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
             const deleteSettingsClient = new SimpleGraphQLClient(
                 activeConfig,
-                `http://localhost:${port}/${adminApiPath as string}`,
+                `http://localhost:${port}/${adminApiPath}`,
             );
             await deleteSettingsClient.asUserWithCredentials('delete-settings@test.com', 'test');
 

@@ -1,6 +1,6 @@
-import { LabeledData } from '@/vdb/components/labeled-data.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { DescriptionList, DescriptionListItem } from '@/vdb/components/ui/description-list.js';
 import {
     Dialog,
     DialogContent,
@@ -10,11 +10,11 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -38,6 +38,7 @@ type FulfillmentDetailsProps = {
 };
 
 export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<FulfillmentDetailsProps>) {
+    const scopedApi = useScopedApi();
     const { formatDate } = useLocalFormat();
     const { t } = useLingui();
     const { getTranslatedFulfillmentState } = useDynamicTranslations();
@@ -52,7 +53,7 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
     const orderLinesMap = new Map(order.lines.map(line => [line.id, line]));
 
     const transitionFulfillmentMutation = useMutation({
-        mutationFn: api.mutate(transitionFulfillmentToStateDocument),
+        mutationFn: scopedApi.mutate(transitionFulfillmentToStateDocument),
         onSuccess: (result: ResultOf<typeof transitionFulfillmentToStateDocument>) => {
             const fulfillment = result.transitionFulfillmentToState;
             if (fulfillment.__typename === 'Fulfillment') {
@@ -111,6 +112,7 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
             actions.push({
                 label: t`Transition to ${getTranslatedFulfillmentState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
+                icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),
                 onClick: () => handleStateTransition(state),
                 disabled: transitionFulfillmentMutation.isPending,
@@ -134,14 +136,22 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
                         isLoading={transitionFulfillmentMutation.isPending}
                     />
                 </div>
-                <div className="grid gap-2 md:grid-cols-2 sm:col-start-1 sm:row-start-1">
-                    <LabeledData label={<Trans>Fulfillment ID</Trans>} value={fulfillment.id.slice(-8)} />
-                    <LabeledData label={<Trans>Method</Trans>} value={fulfillment.method} />
+                <DescriptionList className="grid gap-4 md:grid-cols-2 sm:col-start-1 sm:row-start-1">
+                    <DescriptionListItem label={<Trans>Fulfillment ID</Trans>}>
+                        {fulfillment.id.slice(-8)}
+                    </DescriptionListItem>
+                    <DescriptionListItem label={<Trans>Method</Trans>}>
+                        {fulfillment.method}
+                    </DescriptionListItem>
                     {fulfillment.trackingCode && (
-                        <LabeledData label={<Trans>Tracking code</Trans>} value={fulfillment.trackingCode} />
+                        <DescriptionListItem label={<Trans>Tracking code</Trans>}>
+                            {fulfillment.trackingCode}
+                        </DescriptionListItem>
                     )}
-                    <LabeledData label={<Trans>Created</Trans>} value={formatDate(fulfillment.createdAt)} />
-                </div>
+                    <DescriptionListItem label={<Trans>Created</Trans>}>
+                        {formatDate(fulfillment.createdAt)}
+                    </DescriptionListItem>
+                </DescriptionList>
             </div>
 
             {fulfillment.lines.length > 0 && (
@@ -153,7 +163,7 @@ export function FulfillmentDetails({ order, fulfillment, onSuccess }: Readonly<F
                                 {fulfillment.lines.reduce((acc, line) => acc + line.quantity, 0)})
                             </Trans>
                         </DialogTrigger>
-                        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+                        <DialogContent size="lg" className="max-h-[85vh] overflow-hidden flex flex-col">
                             <DialogHeader>
                                 <DialogTitle>
                                     <Trans>Fulfilled items</Trans>

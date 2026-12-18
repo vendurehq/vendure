@@ -5,8 +5,8 @@ import { IsNull, MoreThanOrEqual, Not, type Repository } from 'typeorm';
 import { ConfigService } from '../../config/config.service';
 import { getDatabaseType as getConfiguredDatabaseType } from '../../connection/database-type';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { coreEntitiesMap } from '../../entity/entities';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { toRangeBucket } from '../helpers/range-bucket.helper';
 import {
@@ -153,9 +153,9 @@ export class DatabaseCollector {
     }
 
     /**
-     * Collects internationalization breadth from the Channel table: the number
-     * of distinct language and currency codes across all channels (union of the
-     * default code and the available* simple-array columns).
+     * Collects internationalization breadth from the Market table: the number of distinct
+     * language codes (the default and available codes of each Market) and of distinct
+     * currency codes across all Markets.
      */
     private async collectI18nMetrics(): Promise<TelemetryI18nMetrics | undefined> {
         try {
@@ -163,28 +163,24 @@ export class DatabaseCollector {
             if (!rawConnection?.isInitialized) {
                 return undefined;
             }
-            const channels = await rawConnection.getRepository(Channel).find({
+            const markets = await rawConnection.getRepository(Market).find({
                 select: {
                     defaultLanguageCode: true,
                     availableLanguageCodes: true,
-                    defaultCurrencyCode: true,
-                    availableCurrencyCodes: true,
+                    currencyCode: true,
                 },
             });
             const languages = new Set<string>();
             const currencies = new Set<string>();
-            for (const channel of channels) {
-                if (channel.defaultLanguageCode) {
-                    languages.add(channel.defaultLanguageCode);
+            for (const market of markets) {
+                if (market.defaultLanguageCode) {
+                    languages.add(market.defaultLanguageCode);
                 }
-                for (const code of channel.availableLanguageCodes ?? []) {
+                for (const code of market.availableLanguageCodes ?? []) {
                     languages.add(code);
                 }
-                if (channel.defaultCurrencyCode) {
-                    currencies.add(channel.defaultCurrencyCode);
-                }
-                for (const code of channel.availableCurrencyCodes ?? []) {
-                    currencies.add(code);
+                if (market.currencyCode) {
+                    currencies.add(market.currencyCode);
                 }
             }
             return { languages: languages.size, currencies: currencies.size };

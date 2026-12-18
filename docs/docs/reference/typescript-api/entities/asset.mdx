@@ -2,14 +2,18 @@
 title: "Asset"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/asset/asset.entity.ts" sourceLine="26" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/asset/asset.entity.ts" sourceLine="33" packageName="@vendure/core" />
 
 An Asset represents a file such as an image which can be associated with certain other entities
 such as Products.
 
 ```ts title="Signature"
-class Asset extends VendureEntity implements Taggable, ChannelAware, HasCustomFields, Translatable {
+class Asset extends VendureEntity implements Taggable, Owned, HasCustomFields, Translatable {
     constructor(input?: DeepPartial<Asset>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     name: LocaleString;
     @Column('varchar') type: AssetType;
     @Column() mimeType: string;
@@ -23,9 +27,6 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, HasCustomFi
     @ManyToMany(type => Tag)
     @JoinTable()
     tags: Tag[];
-    @ManyToMany(type => Channel)
-    @JoinTable()
-    channels: Channel[];
     @OneToMany(type => Collection, collection => collection.featuredAsset)
     featuredInCollections?: Collection[];
     @OneToMany(type => ProductVariant, productVariant => productVariant.featuredAsset)
@@ -34,6 +35,7 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, HasCustomFi
     featuredInProducts?: Product[];
     @Column(type => CustomAssetFields)
     customFields: CustomAssetFields;
+    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomAssetFields>) => Promise<Partial<CustomAssetFields> | undefined>;
     @OneToMany(type => AssetTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<Asset>>;
 }
@@ -41,11 +43,31 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, HasCustomFi
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Taggable`](/reference/typescript-api/entities/interfaces#taggable), [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
+* Implements: [`Taggable`](/reference/typescript-api/entities/interfaces#taggable), [`Owned`](/reference/typescript-api/entities/interfaces#owned), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
 
 
 
 <div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
 
 ### name
 
@@ -97,11 +119,6 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, HasCustomFi
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/tag#tag'>Tag</a>[]`}   />
 
 
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
 ### featuredInCollections
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]`}   />
@@ -122,6 +139,13 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, HasCustomFi
 <MemberInfo kind="property" type={`CustomAssetFields`}   />
 
 
+### getChannelCustomFields
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomAssetFields>) => Promise<Partial<CustomAssetFields> | undefined>`}  since="4.0.0"  />
+
+Returns the values of the Asset's Store-scoped custom fields in a Store, or `undefined` if
+it is not assigned to that Store. An Asset loaded with a RequestContext already has the
+values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### translations
 
 <MemberInfo kind="property" type={`Array<Translation<<a href='/reference/typescript-api/entities/asset#asset'>Asset</a>>>`}   />

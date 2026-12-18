@@ -26,6 +26,7 @@ import { AttemptedLoginEvent } from '../../event-bus/events/attempted-login-even
 import { LoginEvent } from '../../event-bus/events/login-event';
 import { LogoutEvent } from '../../event-bus/events/logout-event';
 
+import { CustomerImpersonationService } from './customer-impersonation.service';
 import { SessionService } from './session.service';
 
 /**
@@ -42,6 +43,7 @@ export class AuthService {
         private configService: ConfigService,
         private sessionService: SessionService,
         private eventBus: EventBus,
+        private customerImpersonationService: CustomerImpersonationService,
     ) {}
 
     /**
@@ -184,6 +186,9 @@ export class AuthService {
     /**
      * @description
      * Deletes all sessions for the user associated with the given session token.
+     *
+     * For an impersonation session, deletes only that session: the Customer's own sessions stay
+     * logged in.
      */
     async destroyAuthenticatedSession(ctx: RequestContext, sessionToken: string): Promise<void> {
         const session = await this.connection.getRepository(ctx, AuthenticatedSession).findOne({
@@ -191,6 +196,9 @@ export class AuthService {
             relations: { user: { authenticationMethods: true } },
         });
 
+        if (session?.impersonatingAdministratorId != null) {
+            return this.customerImpersonationService.endSessionOnLogout(ctx, session.id);
+        }
         if (session) {
             const authenticationStrategy = this.getAuthenticationStrategy(
                 ctx.apiType,

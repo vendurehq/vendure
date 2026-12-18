@@ -44,8 +44,7 @@ export function OrderHistory({
         onUpdateNote?.(noteId, note, isPrivate);
     };
 
-    const { getTimelineIcon, getTitle, getIconColor, getActorName, isPrimaryEvent } =
-        orderHistoryUtils(order);
+    const { getTimelineIcon, getTitle, getTone, getActorName, isPrimaryEvent } = orderHistoryUtils(order);
 
     const renderEntryContent = (entry: HistoryEntryItem) => {
         const props: HistoryEntryProps = {
@@ -53,7 +52,7 @@ export function OrderHistory({
             title: getTitle(entry),
             actorName: getActorName(entry),
             timelineIcon: getTimelineIcon(entry),
-            timelineIconClassName: getIconColor(entry),
+            tone: getTone(entry),
             isPrimary: isPrimaryEvent(entry),
             children: null,
         };
@@ -72,24 +71,29 @@ export function OrderHistory({
         } else if (entry.type === 'ORDER_FULFILLMENT') {
             return <OrderFulfillmentComponent {...props} />;
         } else if (entry.type === 'ORDER_MODIFIED') {
-            return <OrderModifiedComponent {...props} />;
+            return <OrderModifiedComponent {...props} currencyCode={order?.currencyCode} />;
         } else if (entry.type === 'ORDER_CUSTOMER_UPDATED') {
             return <OrderCustomerUpdatedComponent {...props} />;
         } else if (entry.type === 'ORDER_CANCELLATION') {
-            return <OrderCancellationComponent {...props} />;
+            return <OrderCancellationComponent {...props} orderLines={order?.lines} />;
+        } else if (entry.type === 'ORDER_PLACED_ON_BEHALF') {
+            return <HistoryEntry {...props} />;
         }
         return (
             <HistoryEntry {...props}>
-                {entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data) && Object.keys(entry.data).length > 0 && (
-                    <div className="text-xs text-muted-foreground space-y-0.5">
-                        {Object.entries(entry.data).map(([key, value]) => (
-                            <p key={key}>
-                                <span className="font-medium">{key}:</span>{' '}
-                                {typeof value === 'object' ? JSON.stringify(value) : String(value)}
-                            </p>
-                        ))}
-                    </div>
-                )}
+                {entry.data &&
+                    typeof entry.data === 'object' &&
+                    !Array.isArray(entry.data) &&
+                    Object.keys(entry.data).length > 0 && (
+                        <div className="text-xs text-muted-foreground space-y-0.5">
+                            {Object.entries(entry.data).map(([key, value]) => (
+                                <p key={key}>
+                                    <span className="font-medium">{key}:</span>{' '}
+                                    {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                                </p>
+                            ))}
+                        </div>
+                    )}
             </HistoryEntry>
         );
     };

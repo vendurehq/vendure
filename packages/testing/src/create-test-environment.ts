@@ -59,11 +59,19 @@ export interface TestEnvironment {
  */
 export function createTestEnvironment(config: Required<VendureConfig>): TestEnvironment {
     const server = new TestServer(config);
-    const { port, adminApiPath, shopApiPath } = config.apiOptions;
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const adminClient = new SimpleGraphQLClient(config, `http://localhost:${port}/${adminApiPath!}`);
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const shopClient = new SimpleGraphQLClient(config, `http://localhost:${port}/${shopApiPath!}`);
+    const { adminApiPath, shopApiPath } = config.apiOptions;
+    // The URLs read the port for each request, because with `apiOptions.port: 0` the port is
+    // only known after the server listens (see TestServer).
+    const adminClient = new SimpleGraphQLClient(
+        config,
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        () => `http://localhost:${config.apiOptions.port}/${adminApiPath!}`,
+    );
+    const shopClient = new SimpleGraphQLClient(
+        config,
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        () => `http://localhost:${config.apiOptions.port}/${shopApiPath!}`,
+    );
     return {
         server,
         adminClient,

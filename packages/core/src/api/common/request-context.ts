@@ -1,7 +1,12 @@
 import { ExecutionContext } from '@nestjs/common';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
+import {
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+    DEFAULT_STORE_HEADER_KEY,
+} from '@vendure/common/lib/shared-constants';
 import { ID, JsonCompatible } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { Request } from 'express';
 import { TFunction } from 'i18next';
 import { EntityManager, ReplicationMode } from 'typeorm';
@@ -11,21 +16,177 @@ import {
     REQUEST_CONTEXT_MAP_KEY,
     TRANSACTION_MANAGER_KEY,
 } from '../../common/constants';
+import { InternalServerError } from '../../common/error/errors';
+import {
+    holdsAllPermissions,
+    holdsAnyPermission,
+    holdsPermissionInAnyScope,
+    PermissionTarget,
+} from '../../common/permission-coverage';
+import { PermissionDefinition } from '../../common/permission-definition';
 import { idsAreEqual } from '../../common/utils';
-import { CachedSession } from '../../config/session-cache/session-cache-strategy';
-import { Channel } from '../../entity/channel/channel.entity';
+import { getConfig } from '../../config/config-helpers';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
+    CachedSessionUser,
+} from '../../config/session-cache/session-cache-strategy';
+import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
+import { Market } from '../../entity/market/market.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
+import { V3_DEFAULT_CHANNEL_CODE } from '../../migration-utils/v3-channels';
 
 import { ApiType } from './get-api-type';
+import { getRequestId, getRequestIdOfRequest } from './request-id';
 
 export type SerializedRequestContext = {
     _session: JsonCompatible<Required<Omit<CachedSession, 'token'>>>;
     _apiType: ApiType;
-    _channel: JsonCompatible<Channel>;
+    /**
+     * The Channel of a context serialized before v4.0, for example in a job which was queued
+     * before the upgrade. Such a context has its scope here only. Since 4.0.0 it is read for the
+     * scope of such a context, and never written.
+     */
+    _channel?: SerializedV3Channel;
     _languageCode: LanguageCode;
+    /**
+     * The currency of the context. Since 4.0.0; a context serialized before v4.0 uses the
+     * default currency of its Channel.
+     */
+    _currencyCode?: CurrencyCode;
     _acceptedLanguageCodes?: LanguageCode[];
     _isAuthorized: boolean;
     _authorizedAsOwnerOnly: boolean;
+    _requestId?: string;
+    /**
+     * The scope fields below were added in v4.0. A context serialized by an earlier version has
+     * none of them, and `deserialize()` then derives the scope from its `_channel`. `_isGlobal`
+     * is always written, so it marks the new shape.
+     */
+    _store?: SerializedStore;
+    _market?: SerializedMarket;
+    _salesChannel?: SerializedSalesChannel;
+    _isGlobal?: boolean;
+    /**
+     * The Seller of a Seller context. Since 4.0.0.
+     */
+    _seller?: SerializedSeller;
 };
+
+/**
+ * The fields of the Channel of a {@link RequestContext} serialized before v4.0 which are read to
+ * deserialize it. The v4.0 migration gives the Store of each Channel the Channel's id.
+ */
+export type SerializedV3Channel = {
+    id: ID;
+    code?: string;
+    defaultLanguageCode?: LanguageCode;
+    defaultCurrencyCode?: CurrencyCode;
+};
+
+/**
+ * The columns of the Store, Market and SalesChannel which a serialized {@link RequestContext}
+ * carries: the ids and the scalar settings a worker reads. Custom fields, relations and the
+ * SalesChannel token are left out to keep job data, which is readable over the Admin API,
+ * minimal. `RequestContextService.deserialize()` loads the full rows again.
+ */
+const SERIALIZED_SCOPE_COLUMNS = {
+    store: [
+        'id',
+        'code',
+        'poolId',
+        'defaultLanguageCode',
+        'globalCatalog',
+        'trackInventory',
+        'outOfStockThreshold',
+        'defaultMarketId',
+    ],
+    market: [
+        'id',
+        'storeId',
+        'code',
+        'currencyCode',
+        'defaultLanguageCode',
+        'availableLanguageCodes',
+        'pricesIncludeTax',
+        'taxCountryCode',
+        'defaultTaxZoneId',
+        'defaultShippingZoneId',
+    ],
+    salesChannel: ['id', 'storeId', 'code', 'defaultMarketId', 'assortment'],
+    seller: ['id', 'name', 'countryCode'],
+} as const satisfies {
+    store: ReadonlyArray<keyof Store>;
+    market: ReadonlyArray<keyof Market>;
+    salesChannel: ReadonlyArray<keyof SalesChannel>;
+    seller: ReadonlyArray<keyof Seller>;
+};
+
+/**
+ * @description
+ * The Store columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedStore = JsonCompatible<Pick<Store, (typeof SERIALIZED_SCOPE_COLUMNS.store)[number]>>;
+
+/**
+ * @description
+ * The Market columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedMarket = JsonCompatible<Pick<Market, (typeof SERIALIZED_SCOPE_COLUMNS.market)[number]>>;
+
+/**
+ * @description
+ * The SalesChannel columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedSalesChannel = JsonCompatible<
+    Pick<SalesChannel, (typeof SERIALIZED_SCOPE_COLUMNS.salesChannel)[number]>
+>;
+
+/**
+ * @description
+ * The Seller columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedSeller = JsonCompatible<Pick<Seller, (typeof SERIALIZED_SCOPE_COLUMNS.seller)[number]>>;
+
+function pickColumns<T extends object>(entity: T | undefined, columns: readonly string[]): any {
+    if (!entity) {
+        return undefined;
+    }
+    const result: Record<string, unknown> = {};
+    for (const column of columns) {
+        result[column] = (entity as Record<string, unknown>)[column];
+    }
+    return result;
+}
+
+/**
+ * @description
+ * The Store, Market and SalesChannel a {@link RequestContext} is scoped to. Each one is optional:
+ * a global context without a Store, and a Seller context without one, have none of them. A
+ * context with a Store has the Store's default Market and SalesChannel, unless it names others.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export interface RequestContextScope {
+    store?: Store;
+    market?: Market;
+    salesChannel?: SalesChannel;
+}
 
 /**
  * @description
@@ -38,6 +199,15 @@ export type SerializedRequestContext = {
  * @since 3.8.0
  */
 export type DeserializedCachedSession = Omit<CachedSession, 'token'> & { token?: undefined };
+
+const NO_CUSTOM_PERMISSIONS: PermissionDefinition[] = [];
+
+/**
+ * The custom permissions of the config, whose scope tags the permission checks read.
+ */
+function getCustomPermissions(): PermissionDefinition[] {
+    return getConfig()?.authOptions?.customPermissions ?? NO_CUSTOM_PERMISSIONS;
+}
 
 /**
  * This object is used to store the RequestContext on the Express Request object.
@@ -139,6 +309,8 @@ export function internal_getRequestContext(
         }
     }
     if (!item) {
+        // The rule misreads this: without the assertion, tsc infers that item may be undefined below
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
         item = req[REQUEST_CONTEXT_KEY] as RequestContextStore;
     }
     const transactionalCtx =
@@ -160,7 +332,7 @@ export function internal_getRequestContext(
  * _all_ resolvers & REST handler, and then pass it through to the service layer.
  *
  * This allows the service layer to access information about the current user, the active language,
- * the active Channel, and so on. In addition, the {@link TransactionalConnection} relies on the
+ * the active Store, Market and SalesChannel, and so on. In addition, the {@link TransactionalConnection} relies on the
  * presence of the RequestContext object in order to correctly handle per-request database transactions.
  *
  * The RequestContext also provides mechanisms for managing the database replication mode via the
@@ -189,14 +361,20 @@ export function internal_getRequestContext(
 export class RequestContext {
     private readonly _languageCode: LanguageCode;
     private readonly _acceptedLanguageCodes: LanguageCode[];
-    private readonly _currencyCode: CurrencyCode;
-    private readonly _channel: Channel;
+    /** The currency of a context without a Market, which only a hand-built context has. */
+    private readonly _currencyCode?: CurrencyCode;
+    private readonly _store?: Store;
+    private readonly _market?: Market;
+    private readonly _salesChannel?: SalesChannel;
+    private readonly _seller?: Seller;
+    private readonly _isGlobal: boolean;
     private readonly _session?: CachedSession | DeserializedCachedSession;
     private readonly _isAuthorized: boolean;
     private readonly _authorizedAsOwnerOnly: boolean;
     private readonly _translationFn: TFunction;
     private readonly _apiType: ApiType;
     private readonly _req?: Request;
+    private readonly _requestId?: string;
     private _replicationMode?: ReplicationMode;
 
     /**
@@ -205,7 +383,11 @@ export class RequestContext {
     constructor(options: {
         req?: Request;
         apiType: ApiType;
-        channel: Channel;
+        store?: Store;
+        market?: Market;
+        salesChannel?: SalesChannel;
+        seller?: Seller;
+        isGlobal?: boolean;
         session?: CachedSession | DeserializedCachedSession;
         languageCode?: LanguageCode;
         acceptedLanguageCodes?: LanguageCode[];
@@ -213,18 +395,48 @@ export class RequestContext {
         isAuthorized: boolean;
         authorizedAsOwnerOnly: boolean;
         translationFn?: TFunction;
+        requestId?: string;
     }) {
-        const { req, apiType, channel, session, languageCode, currencyCode, translationFn } = options;
+        const { req, apiType, session, languageCode, currencyCode, translationFn } = options;
         this._req = req;
         this._apiType = apiType;
-        this._channel = channel;
+        this._seller = options.seller;
+        // A Seller context or a Shop API context is never global
+        this._isGlobal = RequestContext.canBeGlobal(apiType, options.seller) && options.isGlobal === true;
+        this._store = options.store;
+        this._market = options.market;
+        this._salesChannel = options.salesChannel;
         this._session = session;
-        this._languageCode = languageCode || (channel && channel.defaultLanguageCode);
+        this._languageCode = languageCode || RequestContext.defaultLanguageCode(options);
         this._acceptedLanguageCodes = options.acceptedLanguageCodes ?? [];
-        this._currencyCode = currencyCode || (channel && channel.defaultCurrencyCode);
+        // The Market's currency wins: a context with a Market has no other currency
+        this._currencyCode = options.market ? undefined : currencyCode;
         this._isAuthorized = options.isAuthorized;
         this._authorizedAsOwnerOnly = options.authorizedAsOwnerOnly;
         this._translationFn = translationFn || (((key: string) => key) as any);
+        this._requestId = options.requestId ?? getRequestIdOfRequest(req) ?? getRequestId();
+    }
+
+    /**
+     * Only an Admin API or system context which is not a Seller context can be global.
+     *
+     * @internal
+     */
+    static canBeGlobal(apiType: ApiType, seller: Seller | undefined): boolean {
+        return !seller && apiType !== 'shop';
+    }
+
+    /**
+     * The language of a context which was not given one: its Market's default language, else its
+     * Store's, else the `defaultLanguageCode` of the config. A global context in an installation
+     * with a single Store has that Store (the single-Store rule), and so its language too.
+     */
+    private static defaultLanguageCode(scope: RequestContextScope): LanguageCode {
+        return (
+            scope.market?.defaultLanguageCode ||
+            scope.store?.defaultLanguageCode ||
+            getConfig()?.defaultLanguageCode
+        );
     }
 
     /**
@@ -235,6 +447,11 @@ export class RequestContext {
      * is to use the {@link RequestContextService} `create()` method, which allows more control
      * over the resulting RequestContext object.
      *
+     * Since v4.0 the context is global and has no Store, Market or SalesChannel, whatever the
+     * number of Stores: `ctx.storeId` throws in it, as in any global context without a Store. Its
+     * language is the `defaultLanguageCode` of the config. Use `RequestContextService.create()`
+     * for work in a Store, which also applies the single-Store rule.
+     *
      * The `apiType` of `admin` is a placeholder, not a statement about a caller. A session created
      * from such a context records the Shop API, see `SessionService.createNewAuthenticatedSession()`.
      */
@@ -242,7 +459,7 @@ export class RequestContext {
         return new RequestContext({
             apiType: 'admin',
             authorizedAsOwnerOnly: false,
-            channel: new Channel(),
+            isGlobal: true,
             isAuthorized: true,
         });
     }
@@ -251,6 +468,10 @@ export class RequestContext {
      * @description
      * Creates a new RequestContext object from a serialized object created by the
      * `serialize()` method.
+     *
+     * The Store, Market and SalesChannel are rebuilt from the serialized ids and scalar columns
+     * only, without custom fields, relations or the SalesChannel token, and the pool has only its
+     * id. Use `RequestContextService.deserialize()` to get the full rows.
      */
     static deserialize(ctxObject: SerializedRequestContext): RequestContext {
         return new RequestContext(RequestContext.deserializedOptions(ctxObject));
@@ -267,106 +488,294 @@ export class RequestContext {
         ctxObject: SerializedRequestContext,
     ): ConstructorParameters<typeof RequestContext>[0] {
         const session = (ctxObject._session ?? {}) as Partial<CachedSession>;
+        const channel = ctxObject._channel;
         return {
             apiType: ctxObject._apiType,
-            channel: new Channel(ctxObject._channel),
+            ...RequestContext.deserializedScope(ctxObject, channel),
+            seller: ctxObject._seller && new Seller(ctxObject._seller),
+            // A context serialized before v4.0 has no `_isGlobal`: it was global if it was in the
+            // default Channel, which saw everything
+            isGlobal: ctxObject._isGlobal ?? channel?.code === V3_DEFAULT_CHANNEL_CODE,
             session: {
                 ...omit(session, ['token']),
                 expires: session.expires && new Date(session.expires),
+                user: session.user && RequestContext.deserializedSessionUser(session.user),
             } as DeserializedCachedSession,
             languageCode: ctxObject._languageCode,
+            // A context serialized without a currency, before v4.0, was in its Channel's default
+            // currency. A context with a Market has the Market's.
+            currencyCode: ctxObject._currencyCode ?? channel?.defaultCurrencyCode,
             acceptedLanguageCodes: ctxObject._acceptedLanguageCodes,
             isAuthorized: ctxObject._isAuthorized,
             authorizedAsOwnerOnly: ctxObject._authorizedAsOwnerOnly,
+            requestId: ctxObject._requestId,
+        };
+    }
+
+    /**
+     * The session user of a serialized context. A context serialized before v4.0, for example in a
+     * job which was queued before the upgrade, keeps the user's permissions per Channel in
+     * `channelPermissions`. The default Channel's entry becomes global permissions, because before
+     * v4.0 the default Channel saw everything. Each other Channel's entry becomes the entry of the
+     * Store which mirrors that Channel, with the Channel's id. So such a job runs with the
+     * permissions it was queued with.
+     */
+    private static deserializedSessionUser(user: CachedSessionUser): CachedSessionUser {
+        if (user.shapeVersion === CACHED_SESSION_USER_SHAPE_VERSION) {
+            return user;
+        }
+        const legacy = user as Partial<CachedSessionUser> & {
+            channelPermissions?: Array<{ id: ID; code?: string; permissions: Permission[] }>;
+        };
+        const channelPermissions = legacy.channelPermissions ?? [];
+        const defaultChannelPermissions = channelPermissions
+            .filter(entry => entry.code === V3_DEFAULT_CHANNEL_CODE)
+            .flatMap(entry => entry.permissions ?? []);
+        return {
+            id: user.id,
+            identifier: user.identifier,
+            verified: user.verified,
+            shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+            globalPermissions: unique([...(legacy.globalPermissions ?? []), ...defaultChannelPermissions]),
+            storePermissions:
+                legacy.storePermissions ??
+                channelPermissions
+                    .filter(entry => entry.code !== V3_DEFAULT_CHANNEL_CODE)
+                    .map(entry => ({
+                        storeId: entry.id,
+                        permissions: entry.permissions,
+                    })),
+            sellerPermissions: legacy.sellerPermissions ?? [],
+        };
+    }
+
+    /**
+     * A context serialized before v4.0 has no scope fields. Its scope is then built from its
+     * Channel: the Store with the Channel's id, which the upgrade gave the Store of each Channel,
+     * but no custom fields and no pool. A global one, in the default Channel, has that Store too.
+     */
+    private static hasSerializedScope(ctxObject: SerializedRequestContext): boolean {
+        // `_isGlobal` is always written, so its absence marks a context from before v4.0. The other
+        // scope fields are left out of the JSON when they are not set.
+        return (
+            '_isGlobal' in ctxObject ||
+            '_store' in ctxObject ||
+            '_market' in ctxObject ||
+            '_salesChannel' in ctxObject
+        );
+    }
+
+    private static deserializedScope(
+        ctxObject: SerializedRequestContext,
+        channel: SerializedV3Channel | undefined,
+    ): RequestContextScope {
+        if (!RequestContext.hasSerializedScope(ctxObject)) {
+            return channel?.id != null
+                ? {
+                      store: new Store({
+                          id: channel.id,
+                          code: channel.code,
+                          defaultLanguageCode: channel.defaultLanguageCode,
+                      }),
+                  }
+                : {};
+        }
+        // Only the serialized columns: RequestContextService.deserialize() loads the full rows.
+        const store = ctxObject._store && new Store(ctxObject._store);
+        if (store?.poolId != null) {
+            store.pool = new CustomerPool({ id: store.poolId });
+        }
+        return {
+            store,
+            market: ctxObject._market && new Market(ctxObject._market),
+            salesChannel: ctxObject._salesChannel && new SalesChannel(ctxObject._salesChannel),
         };
     }
 
     /**
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
-     * and that User has **at least one** of the specified permissions on the given Channel.
-     * The Channel defaults to the active Channel of this request.
+     * and that User has **at least one** of the specified permissions for the given target.
+     *
+     * The target defaults to the scope of this context: its Seller in a Seller context, else its
+     * Store, or the global scope for a global context without a Store. A global context in an installation with a single Store has
+     * that Store, and a global role assignment covers it, as it covers every Store. See
+     * {@link PermissionTarget} for the targets and which role assignments cover them:
+     *
+     * - `'global'`: only the User's global role assignments count. Use it for operations on
+     *   global data.
+     * - `{ storeId }`: the User's global assignments and those in that Store.
+     * - `{ sellerId }`: the User's global assignments and those for that Seller.
+     *
+     * A Store or Seller assignment only counts with the permissions which apply at its scope (see
+     * the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
+     * listed together with specific permissions, counts there only if all of those apply: so
+     * `[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment. In a Seller
+     * context every assignment, a global one too, counts only with the permissions which apply to a
+     * Seller: the kind of context decides.
+     *
+     * On the Admin API, when no explicit `target` is passed and the context is unscoped (not global,
+     * with no Store and no Seller — such as a headerless request from a multi-Store or multi-Seller
+     * administrator), `Permission.Authenticated` is satisfied if the user holds it in any scope.
+     * Explicit targets (e.g. `'global'`) and scoped contexts always check only that target.
      *
      * This method uses OR logic - it checks if the user has ANY of the given permissions,
      * not ALL of them. For AND logic, use {@link userHasAllPermissions}.
      *
      * @example
      * ```ts
-     * // Returns true if user has ReadProduct OR ReadCatalog on the active Channel
+     * // Returns true if user has ReadProduct OR ReadCatalog in the Store of this context
      * ctx.userHasPermissions([Permission.ReadProduct, Permission.ReadCatalog]);
      *
-     * // Returns true if user has UpdateChannel on the Channel with the given id
-     * ctx.userHasPermissions([Permission.UpdateChannel], channelId);
+     * // Returns true if user has UpdateStore in the Store with the given id
+     * ctx.userHasPermissions([Permission.UpdateStore], { storeId });
+     *
+     * // Returns true only if a global role assignment grants UpdateGlobalSettings
+     * ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param channelId The id of the Channel to check the permissions on. Defaults to the
-     * active Channel of this request. Since 3.7.3.
+     * @param target What to check the permissions for. Defaults to the scope of this context.
+     * Since 4.0.0. A plain id is deprecated and is read as a Store id.
      */
-    userHasPermissions(permissions: Permission[], channelId: ID = this.channelId): boolean {
+    userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
-        if (!user || !channelId) {
+        if (!user) {
             return false;
         }
-        if (user.globalPermissions && this.arraysIntersect(user.globalPermissions, permissions)) {
+        if (
+            this.isUnscopedAdminAuthenticatedCheck(permissions, target) &&
+            holdsPermissionInAnyScope(user, Permission.Authenticated)
+        ) {
             return true;
         }
-        const permissionsOnChannel = this.getUserPermissionsOnChannel(channelId);
-        if (permissionsOnChannel) {
-            return this.arraysIntersect(permissionsOnChannel, permissions);
-        }
-        return false;
+        return holdsAnyPermission(
+            user,
+            permissions,
+            this.toPermissionTarget(target),
+            getCustomPermissions(),
+            this.permissionScopeOfContext,
+        );
     }
 
     /**
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
-     * and that User has **all** of the specified permissions on the given Channel.
-     * The Channel defaults to the active Channel of this request.
+     * and that User has **all** of the specified permissions for the given target. The target and
+     * the rules are those of {@link userHasPermissions}, including the unscoped Admin API handling
+     * of `Permission.Authenticated` when no explicit `target` is passed. Each permission may be
+     * held through a different role assignment which covers the target.
      *
      * This method uses AND logic - it checks if the user has EVERY one of the given permissions.
      * For OR logic (any permission), use {@link userHasPermissions}.
      *
      * @example
      * ```ts
-     * // Returns true only if user has BOTH ReadProduct AND UpdateProduct on the active Channel
+     * // Returns true only if user has BOTH ReadProduct AND UpdateProduct in the Store of this context
      * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
      *
-     * // Returns true only if user has BOTH permissions on the Channel with the given id
-     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], channelId);
+     * // Returns true only if user has BOTH permissions in the Store with the given id
+     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param channelId The id of the Channel to check the permissions on. Defaults to the
-     * active Channel of this request. Since 3.7.3.
+     * @param target What to check the permissions for. Defaults to the scope of this context.
+     * Since 4.0.0. A plain id is deprecated, as in {@link userHasPermissions}.
      *
      * @since 3.6.0
      */
-    userHasAllPermissions(permissions: Permission[], channelId: ID = this.channelId): boolean {
+    userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
-        if (!user || !channelId) {
+        if (!user) {
             return false;
         }
-        const globalPermissions = user.globalPermissions ?? [];
-        const channelPermissions = this.getUserPermissionsOnChannel(channelId) ?? [];
-        if (globalPermissions.length === 0 && channelPermissions.length === 0) {
-            return false;
+        if (this.isUnscopedAdminAuthenticatedCheck(permissions, target)) {
+            if (!holdsPermissionInAnyScope(user, Permission.Authenticated)) {
+                return false;
+            }
+            const remaining = permissions.filter(p => p !== Permission.Authenticated);
+            if (!remaining.length) {
+                return true;
+            }
+            return holdsAllPermissions(
+                user,
+                remaining,
+                this.permissionTarget,
+                getCustomPermissions(),
+                this.permissionScopeOfContext,
+            );
         }
-        return permissions.every(
-            permission => globalPermissions.includes(permission) || channelPermissions.includes(permission),
+        return holdsAllPermissions(
+            user,
+            permissions,
+            this.toPermissionTarget(target),
+            getCustomPermissions(),
+            this.permissionScopeOfContext,
         );
     }
 
     /**
-     * Returns the permissions the session User holds on the given Channel, or `undefined` if there
-     * is no session User, no Channel id, or the User holds no Role on that Channel.
+     * @description
+     * Returns `true` when this context has no active scope: it is not global, has no Store,
+     * and is not a Seller context. On the Admin API this occurs when a multi-Store or
+     * multi-Seller administrator without a global role omits scope headers (`vendure-store` /
+     * `vendure-seller`).
+     *
+     * @since 4.0.0
      */
-    private getUserPermissionsOnChannel(channelId: ID): Permission[] | undefined {
-        const user = this.session?.user;
-        if (!user || !channelId) {
-            return undefined;
+    get isUnscoped(): boolean {
+        return !this._isGlobal && this._store == null && !this.isSellerContext;
+    }
+
+    /**
+     * @description
+     * The target a permission check of this context is about when it names none: its Seller in a
+     * Seller context, the global scope in a global context, else the context's Store. A global
+     * context which has a Store, as under the single-Store rule, checks the global scope, which
+     * only a global role assignment covers.
+     *
+     * @since 4.0.0
+     */
+    get permissionTarget(): PermissionTarget {
+        // The kind of context decides: in a Seller context, the Seller's assignments count, and an
+        // assignment in the Store which the context may also have does not
+        if (this._seller?.id != null) {
+            return { sellerId: this._seller.id };
         }
-        return user.channelPermissions.find(c => idsAreEqual(c.id, channelId))?.permissions;
+        if (this._isGlobal) {
+            return 'global';
+        }
+        const storeId = this._store?.id;
+        return storeId != null ? { storeId } : 'global';
+    }
+
+    /**
+     * The scope at which every permission of this context is checked, whatever role assignment
+     * grants it: the Seller scope in a Seller context, so that a global administrator there holds
+     * only the permissions which apply to a Seller.
+     */
+    private get permissionScopeOfContext(): 'seller' | undefined {
+        return this.isSellerContext ? 'seller' : undefined;
+    }
+
+    private isUnscopedAdminAuthenticatedCheck(permissions: Permission[], target: unknown): boolean {
+        return (
+            target == null &&
+            this._apiType === 'admin' &&
+            this.isUnscoped &&
+            permissions.includes(Permission.Authenticated)
+        );
+    }
+
+    private toPermissionTarget(target: PermissionTarget | ID | undefined): PermissionTarget {
+        if (target == null) {
+            return this.permissionTarget;
+        }
+        if (target === 'global' || typeof target === 'object') {
+            return target;
+        }
+        // A plain id is a Store id, as it was the id of the Channel which a Store mirrored
+        return { storeId: target };
     }
 
     /**
@@ -385,12 +794,19 @@ export class RequestContext {
         // fields a worker reads; never copy the instance (GHSA-32jm-mf7r-7qw5).
         const serializableThis = {
             _apiType: this._apiType,
-            _channel: this._channel,
+            // Ids and scalar settings only, see SERIALIZED_SCOPE_COLUMNS
+            _store: pickColumns(this._store, SERIALIZED_SCOPE_COLUMNS.store),
+            _market: pickColumns(this._market, SERIALIZED_SCOPE_COLUMNS.market),
+            _salesChannel: pickColumns(this._salesChannel, SERIALIZED_SCOPE_COLUMNS.salesChannel),
+            _seller: pickColumns(this._seller, SERIALIZED_SCOPE_COLUMNS.seller),
+            _isGlobal: this._isGlobal,
             _languageCode: this._languageCode,
+            _currencyCode: this.currencyCode,
             _acceptedLanguageCodes: this._acceptedLanguageCodes,
             _isAuthorized: this._isAuthorized,
             _authorizedAsOwnerOnly: this._authorizedAsOwnerOnly,
             _session: this._session && RequestContext.serializableSession(this._session),
+            _requestId: this._requestId,
         };
         return JSON.parse(JSON.stringify(serializableThis));
     }
@@ -403,22 +819,36 @@ export class RequestContext {
     private static serializableSession(
         session: CachedSession | DeserializedCachedSession,
     ): Omit<CachedSession, 'token'> {
-        const { id, expires, activeOrderId, authenticationStrategy, activeChannelId, cacheExpiry, user } =
-            session;
+        const {
+            id,
+            expires,
+            activeOrderId,
+            authenticationStrategy,
+            activeStoreId,
+            activeMarketId,
+            activeSalesChannelId,
+            cacheExpiry,
+            user,
+            impersonatingAdministratorId,
+        } = session;
         return {
             id,
             expires,
             activeOrderId,
             authenticationStrategy,
-            activeChannelId,
+            activeStoreId,
+            activeMarketId,
+            activeSalesChannelId,
             cacheExpiry,
+            impersonatingAdministratorId,
             user: user && {
                 id: user.id,
                 identifier: user.identifier,
                 verified: user.verified,
-                channelPermissions: user.channelPermissions,
-                // SuperAdmin access is held here rather than per Channel, so a worker needs it too
+                shapeVersion: user.shapeVersion,
                 globalPermissions: user.globalPermissions,
+                storePermissions: user.storePermissions,
+                sellerPermissions: user.sellerPermissions,
             },
         };
     }
@@ -437,23 +867,91 @@ export class RequestContext {
      * @description
      * Creates a shallow copy of the RequestContext instance. This means that
      * mutations to the copy itself will not affect the original, but deep mutations
-     * (e.g. copy.channel.code = 'new') *will* also affect the original.
+     * (e.g. copy.store.code = 'new') *will* also affect the original.
      *
-     * Passing a `channel` re-scopes the copy to it, switching language and currency
-     * to the channel's defaults so downstream logic runs in the target channel.
+     * Passing a `scope` re-scopes the copy to its Store, Market and SalesChannel, switching the
+     * language to the default of the new Market or Store. A scope without a Store gives a copy
+     * without one. This is the low-level API: to re-scope to another Store, prefer
+     * `RequestContextService.forStore()`, which loads the Store, Market and SalesChannel (with
+     * their custom fields and the Store's pool) through the context's transaction while
+     * preserving any active transaction manager.
+     *
+     * A global context stays global in its own Store, and when the copy has no Store. A copy in
+     * another Store is not global, unless `isGlobal: true` says otherwise. A copy is never more
+     * global than this context: `isGlobal: true` on a copy of a context which is not global has no
+     * effect. A Seller context and a Shop API context are never global. A copy of a Seller context
+     * keeps its Seller.
+     *
+     * A copy which has no Store keeps the language of this context.
+     *
+     * With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's language. Its
+     * currency is always the currency of its Market: so the currency is kept only when the copy has
+     * no Market, or a Market in this context's currency. To keep the currency in another Store,
+     * pass a Market of that Store in the currency as part of the `scope`, which is what
+     * `RequestContextService.forStore()` does.
+     *
+     * @example
+     * ```ts
+     * // Prefer RequestContextService.forStore(), which loads the full scope and preserves
+     * // any active database transaction:
+     * const targetCtx = await requestContextService.forStore(ctx, targetStoreId, {
+     *     keepCurrencyAndLanguage: true,
+     * });
+     * ```
      */
-    copy(channel?: Channel): RequestContext {
-        return Object.assign(
-            Object.create(Object.getPrototypeOf(this)),
-            this,
-            channel
-                ? {
-                      _channel: channel,
-                      _languageCode: channel.defaultLanguageCode,
-                      _currencyCode: channel.defaultCurrencyCode,
-                  }
-                : {},
-        );
+    copy(
+        scope?: RequestContextScope,
+        options?: {
+            /**
+             * @description
+             * Keeps the language of this context, rather than switching it to the default of the
+             * new Market or Store, and its currency when the copy has no Market. A copy with a
+             * Market is in the Market's currency. Since 4.0.0.
+             */
+            keepCurrencyAndLanguage?: boolean;
+            /**
+             * @description
+             * Whether the copy is global. By default, as described above. Since 4.0.0.
+             */
+            isGlobal?: boolean;
+        },
+    ): RequestContext {
+        if (!scope) {
+            return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
+        }
+        const newScope = { store: scope.store, market: scope.market, salesChannel: scope.salesChannel };
+        const storeId = newScope.store?.id;
+        const sameStore = storeId == null ? this._store?.id == null : idsAreEqual(storeId, this._store?.id);
+        // A copy can only narrow isGlobal, never widen it
+        const isGlobal =
+            RequestContext.canBeGlobal(this._apiType, this._seller) &&
+            this._isGlobal &&
+            (options?.isGlobal ?? (sameStore || storeId == null));
+        return Object.assign(Object.create(Object.getPrototypeOf(this)), this, {
+            _store: newScope.store,
+            _market: newScope.market,
+            _salesChannel: newScope.salesChannel,
+            _isGlobal: isGlobal,
+            ...(options?.keepCurrencyAndLanguage || !newScope.store
+                ? {}
+                : { _languageCode: RequestContext.defaultLanguageCode(newScope) }),
+            // The currency is the new Market's
+            _currencyCode:
+                options?.keepCurrencyAndLanguage && !newScope.market ? this.currencyCode : undefined,
+        });
+    }
+
+    /**
+     * @description
+     * The ID of the API request which this context belongs to. See {@link getRequestId}.
+     *
+     * A context which was rebuilt from a serialized object, e.g. in a job queue worker, keeps the ID
+     * of the request which serialized it. A context built outside any request has no ID.
+     *
+     * @since 4.0.0
+     */
+    get requestId(): string | undefined {
+        return this._requestId;
     }
 
     /**
@@ -480,14 +978,192 @@ export class RequestContext {
 
     /**
      * @description
-     * The active {@link Channel} of this request.
+     * The {@link Store} this context is scoped to, if any. A global context has one only in an
+     * installation with a single Store (the single-Store rule).
+     *
+     * @since 4.0.0
      */
-    get channel(): Channel {
-        return this._channel;
+    get store(): Store | undefined {
+        return this._store;
     }
 
-    get channelId(): ID {
-        return this._channel.id;
+    /**
+     * @description
+     * The id of {@link RequestContext.store}. Throws an error if the context has no Store, as
+     * Store-scoped work in a global context does.
+     *
+     * @since 4.0.0
+     */
+    get storeId(): ID {
+        return this.requireId(this.store, 'store', 'storeId');
+    }
+
+    /**
+     * @description
+     * The {@link Market} this context is scoped to, if any. Market-dependent fields, such as
+     * prices and currency, have no value without one.
+     *
+     * @since 4.0.0
+     */
+    get market(): Market | undefined {
+        return this._market;
+    }
+
+    /**
+     * @description
+     * The id of {@link RequestContext.market}. Throws an error if the context has no Market.
+     *
+     * @since 4.0.0
+     */
+    get marketId(): ID {
+        return this.requireId(this.market, 'market', 'marketId');
+    }
+
+    /**
+     * @description
+     * The {@link RequestContext.market}, for work which needs one, such as calculating a price or
+     * a tax. Throws an error if the context has no Market.
+     *
+     * @since 4.0.0
+     */
+    requireMarket(): Market {
+        this.requireId(this.market, 'market', 'requireMarket()');
+        return this.market as Market;
+    }
+
+    /**
+     * @description
+     * The {@link SalesChannel} this context is scoped to, if any. A Shop API request has the
+     * SalesChannel of its token. A context of a Store which names no SalesChannel has the Store's
+     * default one.
+     *
+     * @since 4.0.0
+     */
+    get salesChannel(): SalesChannel | undefined {
+        return this._salesChannel;
+    }
+
+    /**
+     * @description
+     * The id of {@link RequestContext.salesChannel}. Throws an error if the context has no
+     * SalesChannel.
+     *
+     * @since 4.0.0
+     */
+    get salesChannelId(): ID {
+        return this.requireId(this.salesChannel, 'salesChannel', 'salesChannelId');
+    }
+
+    /**
+     * @description
+     * The {@link CustomerPool} of {@link RequestContext.store}. It is derived from the Store, so it
+     * is not set when there is no Store, or when the Store's pool was not loaded.
+     *
+     * @since 4.0.0
+     */
+    get pool(): CustomerPool | undefined {
+        return this.store?.pool;
+    }
+
+    /**
+     * @description
+     * True if this context was created as global, such as an Admin API request which names no
+     * Store, a context from `RequestContextService.create()` without a Store, or
+     * `RequestContext.empty()`. A global context is global even when `store` is set: in an
+     * installation with a single Store, a global context also has that Store. So test this rather
+     * than `!ctx.store`.
+     *
+     * @since 4.0.0
+     */
+    get isGlobal(): boolean {
+        return this._isGlobal;
+    }
+
+    /**
+     * @description
+     * The {@link Seller} of a Seller context, such as an Admin API request of a Seller's
+     * administrator. It is not set in any other context.
+     *
+     * On the Admin API, a request is in a Seller context when it names a Seller in the Seller
+     * header (`apiOptions.sellerHeaderKey`), or when its administrator's only role assignments are
+     * for one Seller. A Seller context may also have a Store, named in the Store header. It is
+     * never global, and it checks permissions for its Seller.
+     *
+     * @since 4.0.0
+     */
+    get seller(): Seller | undefined {
+        return this._seller;
+    }
+
+    /**
+     * @description
+     * The id of {@link RequestContext.seller}. Throws an error if the context is not a Seller
+     * context.
+     *
+     * @since 4.0.0
+     */
+    get sellerId(): ID {
+        const id = this._seller?.id;
+        if (id == null) {
+            throw new InternalServerError('error.request-context-scope-not-set', {
+                field: 'seller',
+                accessor: 'sellerId',
+            });
+        }
+        return id;
+    }
+
+    /**
+     * @description
+     * True if this context is a Seller context: it has a {@link RequestContext.seller}. In a Seller
+     * context, the Seller's role assignments decide the permissions, and the Seller owns what is
+     * created. Test this rather than `ctx.seller`.
+     *
+     * @since 4.0.0
+     */
+    get isSellerContext(): boolean {
+        return this._seller?.id != null;
+    }
+
+    /**
+     * The id of the given scope field, or a clear error when it is not set.
+     *
+     * With one Store, the single-Store rule gives a global context that Store. A global context
+     * without a Store, and a Seller context which names none, get an error which says how to name
+     * one.
+     */
+    private requireId(
+        entity: { id: ID } | undefined,
+        field: 'store' | 'market' | 'salesChannel',
+        accessor: string,
+    ): ID {
+        if (entity?.id == null) {
+            if (this.isSellerContext) {
+                throw new InternalServerError('error.request-context-seller-without-store', {
+                    accessor,
+                    header: RequestContext.storeHeaderKey(this._apiType),
+                });
+            }
+            if (this.isGlobal) {
+                throw new InternalServerError('error.request-context-global-without-store', {
+                    accessor,
+                    header: RequestContext.storeHeaderKey(this._apiType),
+                });
+            }
+            throw new InternalServerError('error.request-context-scope-not-set', { field, accessor });
+        }
+        return entity.id;
+    }
+
+    /**
+     * The request header which names the Store: on the Admin API the Store header, and otherwise
+     * the SalesChannel token header, whose SalesChannel belongs to the Store.
+     */
+    private static storeHeaderKey(apiType: ApiType): string {
+        const apiOptions = getConfig()?.apiOptions;
+        return apiType === 'admin'
+            ? (apiOptions?.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY)
+            : (apiOptions?.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY);
     }
 
     get languageCode(): LanguageCode {
@@ -515,8 +1191,32 @@ export class RequestContext {
         return this._acceptedLanguageCodes;
     }
 
-    get currencyCode(): CurrencyCode {
-        return this._currencyCode;
+    /**
+     * @description
+     * The currency of the context: the currency of its {@link RequestContext.market}. Since v4.0 a
+     * Market has one currency, so a storefront switches currency by switching Market, with the
+     * Market header (`apiOptions.marketCodeKey`).
+     *
+     * A context without a Market, such as a global context without a Store, has no currency,
+     * unless it was built by hand with one.
+     */
+    get currencyCode(): CurrencyCode | undefined {
+        return this._market?.currencyCode ?? this._currencyCode;
+    }
+
+    /**
+     * @description
+     * The {@link RequestContext.currencyCode}, for work which needs one, such as pricing an Order.
+     * Throws an error if the context has no Market and no currency.
+     *
+     * @since 4.0.0
+     */
+    requireCurrencyCode(): CurrencyCode {
+        const currencyCode = this.currencyCode;
+        if (!currencyCode) {
+            this.requireId(undefined, 'market', 'currencyCode');
+        }
+        return currencyCode as CurrencyCode;
     }
 
     /**
@@ -538,12 +1238,13 @@ export class RequestContext {
 
     /**
      * @description
-     * True if the current session is authorized to access the current resolver method.
+     * The id of the {@link Administrator} who logged in to the storefront as the active User, if
+     * the session is an impersonation session. `activeUserId` is then the User of the Customer.
      *
-     * @deprecated Use `userHasPermissions()` method instead.
+     * @since 4.0.0
      */
-    get isAuthorized(): boolean {
-        return this._isAuthorized;
+    get impersonatingAdministratorId(): ID | undefined {
+        return this.session?.user ? this.session.impersonatingAdministratorId : undefined;
     }
 
     /**
@@ -565,15 +1266,6 @@ export class RequestContext {
         } catch (e: any) {
             return `Translation format error: ${JSON.stringify(e.message)}). Original key: ${key}`;
         }
-    }
-
-    /**
-     * Returns true if any element of arr1 appears in arr2.
-     */
-    private arraysIntersect<T>(arr1: T[], arr2: T[]): boolean {
-        return arr1.reduce((intersects, role) => {
-            return intersects || arr2.includes(role);
-        }, false as boolean);
     }
 
     /**

@@ -26,28 +26,22 @@ export function getRefundablePayments(payments: Payment[] | undefined | null): R
 }
 
 /**
- * Calculate total refund amount from line selections and shipping
+ * Calculate total refund amount from the server's line refund preview and the selected shipping.
+ * The line total comes from the `previewRefundLineTotal` query, so that it matches what the server
+ * refunds, including lines priced by `calculateLinePrices` and units that were already cancelled.
  */
 export function calculateRefundTotal(
-    lines: Order['lines'],
-    lineSelections: Record<string, LineSelection>,
-    shippingLines: Order['shippingLines'],
+    order: Order,
     refundShippingLineIds: string[],
+    lineTotal: number,
 ): number {
-    const itemTotal = lines.reduce((total, line) => {
-        const selection = lineSelections[line.id];
-        const refundCount = selection?.quantity || 0;
-        return total + line.proratedUnitPriceWithTax * refundCount;
-    }, 0);
-
-    const shippingTotal = shippingLines.reduce((total, line) => {
+    const shippingTotal = order.shippingLines.reduce((total, line) => {
         if (refundShippingLineIds.includes(line.id)) {
             return total + line.discountedPriceWithTax;
         }
         return total;
     }, 0);
-
-    return itemTotal + shippingTotal;
+    return lineTotal + shippingTotal;
 }
 
 /**
@@ -60,6 +54,25 @@ export function getOrderLineInputFromSelections(
     return Object.entries(lineSelections)
         .filter(([, line]) => line.quantity > 0 && filterFn(line))
         .map(([orderLineId, line]) => ({ orderLineId, quantity: line.quantity }));
+}
+
+/**
+ * Returns the selection of each line of a kit for refunding the given number of kits: the kits
+ * times the units of the line in one kit, limited to what can still be refunded on the line. With
+ * `cancel`, the units are cancelled too, which releases the stock of each component.
+ */
+export function getKitLineSelections<L extends { id: string; groupQuantity?: number | null }>(
+    lines: L[],
+    kits: number,
+    cancel: boolean,
+    maxQuantity: (line: L) => number,
+): Record<string, LineSelection> {
+    return Object.fromEntries(
+        lines.map(line => {
+            const quantity = Math.min(kits * (line.groupQuantity || 1), maxQuantity(line));
+            return [line.id, { quantity, cancel: cancel && quantity > 0 }];
+        }),
+    );
 }
 
 /**

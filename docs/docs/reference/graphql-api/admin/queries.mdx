@@ -21,19 +21,23 @@ generated: true
 }`}
 </GraphQLDoc>
 
-<a name="activechannel"></a>
+<a name="activescope"></a>
 
-## activeChannel
+## activeScope
 
 <GraphQLDoc
   type="query"
-  typeName="activeChannel"
+  typeName="activeScope"
   typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    ActiveScope: '/reference/graphql-api/admin/object-types#activescope',
   }}
 >
-{`type Query {
-  activeChannel: Channel!
+{`"""
+The scope of the request: global, or a Store with its Market and SalesChannel, and the Seller
+of a Seller context. It follows the Store, Seller and Market headers of the request. Since 4.0.0
+"""
+type Query {
+  activeScope: ActiveScope!
 }`}
 </GraphQLDoc>
 
@@ -51,6 +55,27 @@ generated: true
 >
 {`type Query {
   administrator(id: ID!): Administrator
+}`}
+</GraphQLDoc>
+
+<a name="administratorinvite"></a>
+
+## administratorInvite
+
+<GraphQLDoc
+  type="query"
+  typeName="administratorInvite"
+  typeLinks={{
+    AdministratorInviteResult: '/reference/graphql-api/admin/object-types#administratorinviteresult',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Looks up the invite with the given token, so that the page which accepts it can show who it is
+for. Looking it up does not use the token up: only \`acceptAdministratorInvite\` does.
+"""
+type Query {
+  administratorInvite(token: String!): AdministratorInviteResult!
 }`}
 </GraphQLDoc>
 
@@ -138,40 +163,6 @@ type Query {
 {`"""Get a list of Assets"""
 type Query {
   assets(options: AssetListOptions): AssetList!
-}`}
-</GraphQLDoc>
-
-<a name="channel"></a>
-
-## channel
-
-<GraphQLDoc
-  type="query"
-  typeName="channel"
-  typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`type Query {
-  channel(id: ID!): Channel
-}`}
-</GraphQLDoc>
-
-<a name="channels"></a>
-
-## channels
-
-<GraphQLDoc
-  type="query"
-  typeName="channels"
-  typeLinks={{
-    ChannelList: '/reference/graphql-api/admin/object-types#channellist',
-    ChannelListOptions: '/reference/graphql-api/admin/input-types#channellistoptions',
-  }}
->
-{`type Query {
-  channels(options: ChannelListOptions): ChannelList!
 }`}
 </GraphQLDoc>
 
@@ -309,6 +300,63 @@ type Query {
 >
 {`type Query {
   customerGroups(options: CustomerGroupListOptions): CustomerGroupList!
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationsessions"></a>
+
+## customerImpersonationSessions
+
+<GraphQLDoc
+  type="query"
+  typeName="customerImpersonationSessions"
+  typeLinks={{
+    CustomerImpersonationSessionList: '/reference/graphql-api/admin/object-types#customerimpersonationsessionlist',
+    CustomerImpersonationSessionListOptions: '/reference/graphql-api/admin/input-types#customerimpersonationsessionlistoptions',
+  }}
+>
+{`"""
+The active sessions in which an Administrator is logged in to the storefront as a Customer.
+Lists only the sessions of Customers which the active Administrator can see.
+"""
+type Query {
+  customerImpersonationSessions(options: CustomerImpersonationSessionListOptions): CustomerImpersonationSessionList!
+}`}
+</GraphQLDoc>
+
+<a name="customerpool"></a>
+
+## customerPool
+
+<GraphQLDoc
+  type="query"
+  typeName="customerPool"
+  typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Only available in a global context. Since 4.0.0"""
+type Query {
+  customerPool(id: ID!): CustomerPool
+}`}
+</GraphQLDoc>
+
+<a name="customerpools"></a>
+
+## customerPools
+
+<GraphQLDoc
+  type="query"
+  typeName="customerPools"
+  typeLinks={{
+    CustomerPoolList: '/reference/graphql-api/admin/object-types#customerpoollist',
+    CustomerPoolListOptions: '/reference/graphql-api/admin/input-types#customerpoollistoptions',
+  }}
+>
+{`"""The CustomerPools. Only available in a global context. Since 4.0.0"""
+type Query {
+  customerPools(options: CustomerPoolListOptions): CustomerPoolList!
 }`}
 </GraphQLDoc>
 
@@ -584,6 +632,113 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="listing"></a>
+
+## listing
+
+<GraphQLDoc
+  type="query"
+  typeName="listing"
+  typeLinks={{
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  listing(id: ID!): Listing
+}`}
+</GraphQLDoc>
+
+<a name="listings"></a>
+
+## listings
+
+<GraphQLDoc
+  type="query"
+  typeName="listings"
+  typeLinks={{
+    ListingList: '/reference/graphql-api/admin/object-types#listinglist',
+    ListingListOptions: '/reference/graphql-api/admin/input-types#listinglistoptions',
+  }}
+>
+{`"""
+Lists the Listing rows which the context reads: those of its Store, or of every Store in a
+global context. A Store lists some variants without a row (see the Listing entity), so this is
+not a list of everything a Store sells. Since 4.0.0
+"""
+type Query {
+  listings(options: ListingListOptions): ListingList!
+}`}
+</GraphQLDoc>
+
+<a name="market"></a>
+
+## market
+
+<GraphQLDoc
+  type="query"
+  typeName="market"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  market(id: ID!): Market
+}`}
+</GraphQLDoc>
+
+<a name="marketcurrencycodes"></a>
+
+## marketCurrencyCodes
+
+<GraphQLDoc
+  type="query"
+  typeName="marketCurrencyCodes"
+  typeLinks={{
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+  }}
+>
+{`"""
+The distinct currencies of the current Store's Markets, in ascending code order. In a global
+context this includes all Stores the administrator covers. A Seller context returns an empty
+list. Since 4.0.0
+"""
+type Query {
+  marketCurrencyCodes: [CurrencyCode!]!
+}`}
+</GraphQLDoc>
+
+<a name="markets"></a>
+
+## markets
+
+<GraphQLDoc
+  type="query"
+  typeName="markets"
+  typeLinks={{
+    MarketList: '/reference/graphql-api/admin/object-types#marketlist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    MarketListOptions: '/reference/graphql-api/admin/input-types#marketlistoptions',
+  }}
+>
+{`"""
+Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
+Store.
+
+With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
+has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
+only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
+pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
+"""
+type Query {
+  markets(storeId: ID, sellerId: ID, options: MarketListOptions): MarketList!
+}`}
+</GraphQLDoc>
+
 <a name="me"></a>
 
 ## me
@@ -716,6 +871,27 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="previewbuyerprices"></a>
+
+## previewBuyerPrices
+
+<GraphQLDoc
+  type="query"
+  typeName="previewBuyerPrices"
+  typeLinks={{
+    BuyerPricePreview: '/reference/graphql-api/admin/object-types#buyerpricepreview',
+    BuyerPricePreviewInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewinput',
+  }}
+>
+{`"""
+Compares buyer unit prices in explicitly selected contexts, in input order. This does not
+verify storefront routing or quote an order, delivery or promotions. Since 4.0.0
+"""
+type Query {
+  previewBuyerPrices(input: BuyerPricePreviewInput!): [BuyerPricePreview!]!
+}`}
+</GraphQLDoc>
+
 <a name="previewcollectionvariants"></a>
 
 ## previewCollectionVariants
@@ -732,6 +908,85 @@ type Query {
 {`"""Used for real-time previews of the contents of a Collection"""
 type Query {
   previewCollectionVariants(input: PreviewCollectionVariantsInput!, options: ProductVariantListOptions): ProductVariantList!
+}`}
+</GraphQLDoc>
+
+<a name="previewrefundlinetotal"></a>
+
+## previewRefundLineTotal
+
+<GraphQLDoc
+  type="query"
+  typeName="previewRefundLineTotal"
+  typeLinks={{
+    Money: '/reference/graphql-api/admin/object-types#money',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    OrderLineInput: '/reference/graphql-api/admin/input-types#orderlineinput',
+  }}
+>
+{`"""
+Returns the tax-inclusive refund amount for the given units, excluding shipping. Units that were
+cancelled are valued at the price recorded when they were cancelled, for lines priced by
+\`OrderItemPriceCalculationStrategy.calculateLinePrices\`. Returns an error if more units are
+requested than the line can still refund.
+"""
+type Query {
+  previewRefundLineTotal(orderId: ID!, lines: [OrderLineInput!]!): Money!
+}`}
+</GraphQLDoc>
+
+<a name="pricelist"></a>
+
+## priceList
+
+<GraphQLDoc
+  type="query"
+  typeName="priceList"
+  typeLinks={{
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  priceList(id: ID!): PriceList
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentries"></a>
+
+## priceListEntries
+
+<GraphQLDoc
+  type="query"
+  typeName="priceListEntries"
+  typeLinks={{
+    PriceListEntryList: '/reference/graphql-api/admin/object-types#pricelistentrylist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PriceListEntryListOptions: '/reference/graphql-api/admin/input-types#pricelistentrylistoptions',
+  }}
+>
+{`"""Lists the entries of a PriceList. Since 4.0.0"""
+type Query {
+  priceListEntries(priceListId: ID!, options: PriceListEntryListOptions): PriceListEntryList!
+}`}
+</GraphQLDoc>
+
+<a name="pricelists"></a>
+
+## priceLists
+
+<GraphQLDoc
+  type="query"
+  typeName="priceLists"
+  typeLinks={{
+    PriceListList: '/reference/graphql-api/admin/object-types#pricelistlist',
+    PriceListListOptions: '/reference/graphql-api/admin/input-types#pricelistlistoptions',
+  }}
+>
+{`"""Lists the PriceLists which can be read in the context. Since 4.0.0"""
+type Query {
+  priceLists(options: PriceListListOptions): PriceListList!
 }`}
 </GraphQLDoc>
 
@@ -823,6 +1078,30 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="productstorelistings"></a>
+
+## productStoreListings
+
+<GraphQLDoc
+  type="query"
+  typeName="productStoreListings"
+  typeLinks={{
+    ProductStoreListingList: '/reference/graphql-api/admin/object-types#productstorelistinglist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreListingListOptions: '/reference/graphql-api/admin/input-types#storelistinglistoptions',
+  }}
+>
+{`"""
+The listing of a Product in each Store the active administrator reads the catalog of: one row
+per Store, paged and sorted by Store code. In a Store context, only that Store. A Seller context
+without a Store reads the Stores in which its Seller has a Listing. A Store can list the Product
+without a row (see the implicit field), and such Stores are included. Since 4.0.0
+"""
+type Query {
+  productStoreListings(productId: ID!, options: StoreListingListOptions): ProductStoreListingList!
+}`}
+</GraphQLDoc>
+
 <a name="productvariant"></a>
 
 ## productVariant
@@ -838,6 +1117,28 @@ type Query {
 {`"""Get a ProductVariant by id"""
 type Query {
   productVariant(id: ID!): ProductVariant
+}`}
+</GraphQLDoc>
+
+<a name="productvariantstorelistings"></a>
+
+## productVariantStoreListings
+
+<GraphQLDoc
+  type="query"
+  typeName="productVariantStoreListings"
+  typeLinks={{
+    ProductVariantStoreListingList: '/reference/graphql-api/admin/object-types#productvariantstorelistinglist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreListingListOptions: '/reference/graphql-api/admin/input-types#storelistinglistoptions',
+  }}
+>
+{`"""
+The shop's listing of a ProductVariant in each Store the active administrator reads the catalog
+of, with the Sellers' Listings there. Paged and sorted like productStoreListings. Since 4.0.0
+"""
+type Query {
+  productVariantStoreListings(productVariantId: ID!, options: StoreListingListOptions): ProductVariantStoreListingList!
 }`}
 </GraphQLDoc>
 
@@ -1055,6 +1356,46 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="saleschannel"></a>
+
+## salesChannel
+
+<GraphQLDoc
+  type="query"
+  typeName="salesChannel"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  salesChannel(id: ID!): SalesChannel
+}`}
+</GraphQLDoc>
+
+<a name="saleschannels"></a>
+
+## salesChannels
+
+<GraphQLDoc
+  type="query"
+  typeName="salesChannels"
+  typeLinks={{
+    SalesChannelList: '/reference/graphql-api/admin/object-types#saleschannellist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    SalesChannelListOptions: '/reference/graphql-api/admin/input-types#saleschannellistoptions',
+  }}
+>
+{`"""
+Lists the SalesChannels of a Store: the given Store in a global context, and otherwise the
+context's Store. Since 4.0.0
+"""
+type Query {
+  salesChannels(storeId: ID, options: SalesChannelListOptions): SalesChannelList!
+}`}
+</GraphQLDoc>
+
 <a name="scheduledtasks"></a>
 
 ## scheduledTasks
@@ -1257,6 +1598,93 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="store"></a>
+
+## store
+
+<GraphQLDoc
+  type="query"
+  typeName="store"
+  typeLinks={{
+    Store: '/reference/graphql-api/admin/object-types#store',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""A Store the active administrator holds any permission in. Since 4.0.0"""
+type Query {
+  store(id: ID!): Store
+}`}
+</GraphQLDoc>
+
+<a name="storereadiness"></a>
+
+## storeReadiness
+
+<GraphQLDoc
+  type="query"
+  typeName="storeReadiness"
+  typeLinks={{
+    StoreReadinessReport: '/reference/graphql-api/admin/object-types#storereadinessreport',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
+active user holds ReadSettings, or only the given ones. It writes nothing.
+"""
+type Query {
+  storeReadiness(storeIds: [ID!]): StoreReadinessReport!
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingprices"></a>
+
+## storeReadinessMissingPrices
+
+<GraphQLDoc
+  type="query"
+  typeName="storeReadinessMissingPrices"
+  typeLinks={{
+    StoreReadinessMissingPriceList: '/reference/graphql-api/admin/object-types#storereadinessmissingpricelist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreReadinessMissingPricesOptions: '/reference/graphql-api/admin/input-types#storereadinessmissingpricesoptions',
+  }}
+>
+{`"""
+The product variants that a store.market.missing-prices finding counts: those the Market's
+Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
+and the list come from the same query. A converted price or another price from the
+ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
+ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+"""
+type Query {
+  storeReadinessMissingPrices(marketId: ID!, options: StoreReadinessMissingPricesOptions): StoreReadinessMissingPriceList!
+}`}
+</GraphQLDoc>
+
+<a name="stores"></a>
+
+## stores
+
+<GraphQLDoc
+  type="query"
+  typeName="stores"
+  typeLinks={{
+    StoreList: '/reference/graphql-api/admin/object-types#storelist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreListOptions: '/reference/graphql-api/admin/input-types#storelistoptions',
+  }}
+>
+{`"""
+Lists the Stores the active administrator holds any permission in: every Store for an
+administrator with a global role assignment. A Seller assignment covers no Store. With a
+poolId, only those of them whose customers come from that CustomerPool. Since 4.0.0
+"""
+type Query {
+  stores(poolId: ID, options: StoreListOptions): StoreList!
+}`}
+</GraphQLDoc>
+
 <a name="tag"></a>
 
 ## tag
@@ -1390,6 +1818,28 @@ type Query {
 >
 {`type Query {
   testShippingMethod(input: TestShippingMethodInput!): TestShippingMethodResult!
+}`}
+</GraphQLDoc>
+
+<a name="validatepricelistentrychanges"></a>
+
+## validatePriceListEntryChanges
+
+<GraphQLDoc
+  type="query"
+  typeName="validatePriceListEntryChanges"
+  typeLinks={{
+    PriceListEntryChangesValidation: '/reference/graphql-api/admin/object-types#pricelistentrychangesvalidation',
+    PriceListEntryChangesInput: '/reference/graphql-api/admin/input-types#pricelistentrychangesinput',
+  }}
+>
+{`"""
+Checks changes to the entries of one or more PriceLists as savePriceListEntryChanges does, and
+saves nothing. The entries can change before a save, which checks everything again.
+Since 4.0.0
+"""
+type Query {
+  validatePriceListEntryChanges(input: PriceListEntryChangesInput!): PriceListEntryChangesValidation!
 }`}
 </GraphQLDoc>
 

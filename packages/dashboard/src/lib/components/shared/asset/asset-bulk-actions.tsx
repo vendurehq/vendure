@@ -8,6 +8,7 @@ import type {
 } from '@/vdb/framework/extension-api/types/data-table.js';
 import { Table } from '@tanstack/react-table';
 import { useMemo } from 'react';
+
 import type { Asset } from './asset-gallery.js';
 
 /**
@@ -28,9 +29,7 @@ export type AssetBulkAction = Omit<BulkAction, 'component'> & {
 export type AssetBulkActionGroup = Omit<BulkActionGroup, 'actions'> & {
     actions: AssetBulkAction[];
 };
-export type AssetBulkActionsInput =
-    | AssetBulkAction[]
-    | Array<AssetBulkAction[] | AssetBulkActionGroup>;
+export type AssetBulkActionsInput = AssetBulkAction[] | Array<AssetBulkAction[] | AssetBulkActionGroup>;
 
 // Adapted components are cached per (action component, refetch) pair so that
 // re-running the adaptation (e.g. when a caller passes an inline `bulkActions`

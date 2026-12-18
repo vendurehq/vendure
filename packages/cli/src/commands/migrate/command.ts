@@ -1,5 +1,5 @@
-import { CliCommandDefinition } from '../../shared/cli-command-definition';
-import { runCliCommand } from '../../shared/cli-command-exit';
+import { CliCommandDefinition } from '../../shared/cli-command-definition.js';
+import { runCliCommand } from '../../shared/cli-command-exit.js';
 
 export const migrateCommandDef: CliCommandDefinition = {
     name: 'migrate',
@@ -9,18 +9,20 @@ export const migrateCommandDef: CliCommandDefinition = {
         {
             short: '-g',
             long: '--generate <name>',
-            description: 'Generate a new migration with the specified name',
+            description:
+                'Generate a new migration with the specified name. Same as `vendure migrate generate`',
             required: false,
         },
         {
             short: '-r',
             long: '--run',
-            description: 'Run pending migrations',
+            description: 'Run pending migrations. Same as `vendure migrate run`',
             required: false,
         },
         {
-            long: '--revert',
-            description: 'Revert the last migration',
+            long: '--channels',
+            description:
+                'Preview the data migration of v3 Channels, without changing anything. Same as `vendure migrate channels`',
             required: false,
         },
         {
@@ -44,8 +46,8 @@ export const migrateCommandDef: CliCommandDefinition = {
     ],
     action: async options => {
         return runCliCommand(async () => {
-            const { migrateCommand } = await import('./migrate');
-            await migrateCommand(options);
+            const { migrateCommand } = await import('./migrate.js');
+            return migrateCommand(options);
         });
     },
 };

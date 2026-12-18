@@ -15,7 +15,7 @@ export const orderPercentageDiscount = new PromotionOrderAction({
         },
     },
     execute(ctx, order, args) {
-        const orderTotal = ctx.channel.pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+        const orderTotal = ctx.requireMarket().pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
         return -orderTotal * (args.discount / 100);
     },
     description: [{ languageCode: LanguageCode.en, value: 'Discount order by { discount }%' }],

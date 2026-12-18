@@ -11,16 +11,16 @@ import {
     CardFooter,
     CardHeader,
     CardTitle,
-    ChannelCodeLabel,
+    StoreCodeLabel,
     CopyableText,
     DashboardRouteDefinition,
     PermissionGuard,
     Separator,
     Skeleton,
     useAuth,
-    useChannel,
     useMutation,
     useQuery,
+    useScope,
     z,
 } from '@vendure/dashboard';
 import { AlertTriangleIcon, ArrowRightIcon, ShieldCheckIcon } from 'lucide-react';
@@ -160,8 +160,8 @@ function ConsentDetails({
     const signedInAccount = user
         ? { name: `${user.firstName} ${user.lastName}`.trim(), emailAddress: user.emailAddress }
         : undefined;
-    // The grant is bound to whichever channel the dashboard's channel selector is on.
-    const { activeChannel } = useChannel();
+    // The grant is bound to whichever store the dashboard's scope selector is on.
+    const { store } = useScope();
 
     const redirectHost = hostnameOf(info.redirect_uri);
     const isCimdClient = info.client_id_source === 'cimd';
@@ -265,16 +265,27 @@ function ConsentDetails({
             <Separator />
 
             <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{info.toolset}</Badge>
+                <Badge
+                    // @ts-expect-error `secondary` is not a Badge variant in @vendure-io/ui v2. Not changed here, so the rendering stays the same.
+                    variant="secondary"
+                >
+                    {info.toolset}
+                </Badge>
                 <span className="text-sm text-muted-foreground">{scope.grant}</span>
             </div>
-            {info.toolset === 'admin' && activeChannel ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>The client will act on this channel:</Trans>{' '}
-                    <span className="font-medium text-foreground">
-                        <ChannelCodeLabel code={activeChannel.code} />
-                    </span>
-                </p>
+            {info.toolset === 'admin' ? (
+                store ? (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>The client will act on this store:</Trans>{' '}
+                        <span className="font-medium text-foreground">
+                            <StoreCodeLabel code={store.code} />
+                        </span>
+                    </p>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>The client will act across all stores (global scope).</Trans>
+                    </p>
+                )
             ) : null}
         </ConsentShell>
     );

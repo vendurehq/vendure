@@ -65,7 +65,7 @@ describe('DefaultEncryptionStrategy', () => {
         // Flip the last character of the ciphertext's data segment.
         const parts = encrypted.split(':');
         const data = parts[parts.length - 1];
-        const flipped = (data.slice(0, -1) + (data.endsWith('A') ? 'B' : 'A')) as string;
+        const flipped = (data.slice(0, -1) + (data.endsWith('A') ? 'B' : 'A'));
         parts[parts.length - 1] = flipped;
         expect(() => strategy.decrypt(parts.join(':'))).toThrow();
     });

@@ -168,7 +168,7 @@ When the database is reached over a network, as with a managed database, these q
 With 4 idle queues and the default settings, this is about 1.2 million queries to the `job_record` table and
 2.5GB of network traffic per day.
 
-Since v3.8.0, the DefaultJobQueuePlugin has two options which reduce this. Both are off by default.
+Since v3.9.0, the DefaultJobQueuePlugin has two options which reduce this. Both are off by default.
 
 - `maxIdlePollInterval` makes an idle queue poll less often. When a poll finds no job, the interval before the
   next poll doubles, up to this value. When a poll finds a job, the interval returns to `pollInterval`. This
@@ -179,6 +179,11 @@ Since v3.8.0, the DefaultJobQueuePlugin has two options which reduce this. Both 
   transaction which added it commits. Each job added costs one extra database round trip, and Postgres commits
   transactions which sent a notification one at a time. Under a high rate of concurrent writes which add jobs,
   such as orders being placed, this lowers throughput.
+
+Every process which adds jobs needs `useNotify`, usually by sharing one config between the server and the worker.
+A process without it adds jobs without a notification, and the worker can take up to `safetyIntervalMs`
+(5 minutes by default) to find them. The same delay applies during a rolling upgrade, while processes without
+`useNotify` still run.
 
 ```ts title="src/vendure-config.ts"
 import { DefaultJobQueuePlugin, VendureConfig } from '@vendure/core';
@@ -302,7 +307,7 @@ class ProductVideoService implements OnModuleInit {
                 // returns a new URL of the transcoded video, which we can then
                 // associate with the Product via the customFields.
                 const result = await transcode(job.data.videoUrl);
-                await this.connection.getRepository(Product).save({
+                await this.connection.rawConnection.getRepository(Product).save({
                     id: job.data.productId,
                     customFields: {
                         videoUrl: result.url,
@@ -447,7 +452,7 @@ import { JobQueue, JobQueueService,
 @Injectable()
 class ProductExportService implements OnModuleInit {
 
-    private jobQueue: JobQueue<{ channelToken: string; languageCode: LanguageCode; }>; // [!code highlight]
+    private jobQueue: JobQueue<{ storeId: ID; languageCode: LanguageCode; }>; // [!code highlight]
 
     constructor(private jobQueueService: JobQueueService,
                 private requestContextService: RequestContextService) {
@@ -459,7 +464,8 @@ class ProductExportService implements OnModuleInit {
             process: async job => {
                 // Reconstruct the RequestContext from the passed data // [!code highlight]
                 const ctx = await this.requestContextService.create({ // [!code highlight]
-                    channelOrToken: job.data.channelToken, // [!code highlight]
+                    apiType: 'admin', // [!code highlight]
+                    store: job.data.storeId, // [!code highlight]
                     languageCode: job.data.languageCode, // [!code highlight]
                 }) // [!code highlight]
                 // ... logic to export the product omitted for brevity
@@ -470,7 +476,7 @@ class ProductExportService implements OnModuleInit {
     exportAllProducts(ctx: RequestContext) {
         // Pass only the necessary data // [!code highlight]
         return this.jobQueue.add({ // [!code highlight]
-            channelId: ctx.channel.token, // [!code highlight]
+            storeId: ctx.storeId, // [!code highlight]
             languageCode: ctx.languageCode // [!code highlight]
         }); // [!code highlight]
     }

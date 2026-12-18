@@ -1,0 +1,38 @@
+---
+title: "StoreAssignmentEntity"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
+
+Declares a Store assignment entity (see [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment)) for an entity which is
+assigned to Stores. The rows are keyed by the entity's id and `storeId`, with a foreign key to
+the [Store](/reference/typescript-api/entities/store#store), and the table has the given name.
+
+```ts
+@StoreAssignmentEntity({
+    entity: () => Product,
+    entityProperty: 'product',
+    tableName: 'product_store',
+})
+export class ProductStore extends StoreAssignment {
+    productId: ID;
+    product: Product;
+
+    @Column({ default: true })
+    enabled: boolean;
+}
+```
+
+With `storage: 'entity'`, the assignment entity is a table of its own, which declares its own
+`@Entity()`, key columns and relations, and has its own primary key, such as [Listing](/reference/typescript-api/entities/listing#listing). The
+decorator then only registers it.
+
+```ts title="Signature"
+function StoreAssignmentEntity(options: StoreAssignmentEntityOptions): void
+```
+Parameters
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/entities/store-assignment-entity-options#storeassignmententityoptions'>StoreAssignmentEntityOptions</a>`} />
+

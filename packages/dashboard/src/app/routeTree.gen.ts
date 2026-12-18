@@ -12,60 +12,74 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedSplatRouteImport } from './routes/_authenticated/$'
 import { Route as AuthenticatedZonesZonesRouteImport } from './routes/_authenticated/_zones/zones'
 import { Route as AuthenticatedTaxRatesTaxRatesRouteImport } from './routes/_authenticated/_tax-rates/tax-rates'
 import { Route as AuthenticatedTaxCategoriesTaxCategoriesRouteImport } from './routes/_authenticated/_tax-categories/tax-categories'
 import { Route as AuthenticatedSystemSettingsStoreRouteImport } from './routes/_authenticated/_system/settings-store'
 import { Route as AuthenticatedSystemScheduledTasksRouteImport } from './routes/_authenticated/_system/scheduled-tasks'
 import { Route as AuthenticatedSystemJobQueueRouteImport } from './routes/_authenticated/_system/job-queue'
+import { Route as AuthenticatedStoresStoresRouteImport } from './routes/_authenticated/_stores/stores'
 import { Route as AuthenticatedStockLocationsStockLocationsRouteImport } from './routes/_authenticated/_stock-locations/stock-locations'
 import { Route as AuthenticatedShippingMethodsShippingMethodsRouteImport } from './routes/_authenticated/_shipping-methods/shipping-methods'
 import { Route as AuthenticatedSellersSellersRouteImport } from './routes/_authenticated/_sellers/sellers'
+import { Route as AuthenticatedSalesChannelsSalesChannelsRouteImport } from './routes/_authenticated/_sales-channels/sales-channels'
 import { Route as AuthenticatedRolesRolesRouteImport } from './routes/_authenticated/_roles/roles'
 import { Route as AuthenticatedPromotionsPromotionsRouteImport } from './routes/_authenticated/_promotions/promotions'
 import { Route as AuthenticatedProfileProfileRouteImport } from './routes/_authenticated/_profile/profile'
 import { Route as AuthenticatedProductsProductsRouteImport } from './routes/_authenticated/_products/products'
 import { Route as AuthenticatedProductVariantsProductVariantsRouteImport } from './routes/_authenticated/_product-variants/product-variants'
+import { Route as AuthenticatedPriceListsPriceListsRouteImport } from './routes/_authenticated/_price-lists/price-lists'
 import { Route as AuthenticatedPaymentMethodsPaymentMethodsRouteImport } from './routes/_authenticated/_payment-methods/payment-methods'
 import { Route as AuthenticatedOrdersOrdersRouteImport } from './routes/_authenticated/_orders/orders'
 import { Route as AuthenticatedOptionGroupsOptionGroupsRouteImport } from './routes/_authenticated/_option-groups/option-groups'
+import { Route as AuthenticatedMarketsMarketsRouteImport } from './routes/_authenticated/_markets/markets'
+import { Route as AuthenticatedListingsListingsRouteImport } from './routes/_authenticated/_listings/listings'
 import { Route as AuthenticatedGlobalSettingsGlobalSettingsRouteImport } from './routes/_authenticated/_global-settings/global-settings'
 import { Route as AuthenticatedFacetsFacetsRouteImport } from './routes/_authenticated/_facets/facets'
 import { Route as AuthenticatedCustomersCustomersRouteImport } from './routes/_authenticated/_customers/customers'
+import { Route as AuthenticatedCustomersCustomerImpersonationSessionsRouteImport } from './routes/_authenticated/_customers/customer-impersonation-sessions'
+import { Route as AuthenticatedCustomerPoolsCustomerPoolsRouteImport } from './routes/_authenticated/_customer-pools/customer-pools'
 import { Route as AuthenticatedCustomerGroupsCustomerGroupsRouteImport } from './routes/_authenticated/_customer-groups/customer-groups'
 import { Route as AuthenticatedCountriesCountriesRouteImport } from './routes/_authenticated/_countries/countries'
 import { Route as AuthenticatedCollectionsCollectionsRouteImport } from './routes/_authenticated/_collections/collections'
-import { Route as AuthenticatedChannelsChannelsRouteImport } from './routes/_authenticated/_channels/channels'
 import { Route as AuthenticatedAssetsAssetsRouteImport } from './routes/_authenticated/_assets/assets'
 import { Route as AuthenticatedApiKeysApiKeysRouteImport } from './routes/_authenticated/_api-keys/api-keys'
 import { Route as AuthenticatedAdministratorsAdministratorsRouteImport } from './routes/_authenticated/_administrators/administrators'
 import { Route as AuthenticatedZonesZonesIdRouteImport } from './routes/_authenticated/_zones/zones_.$id'
 import { Route as AuthenticatedTaxRatesTaxRatesIdRouteImport } from './routes/_authenticated/_tax-rates/tax-rates_.$id'
 import { Route as AuthenticatedTaxCategoriesTaxCategoriesIdRouteImport } from './routes/_authenticated/_tax-categories/tax-categories_.$id'
+import { Route as AuthenticatedStoresStoresIdRouteImport } from './routes/_authenticated/_stores/stores_.$id'
 import { Route as AuthenticatedStockLocationsStockLocationsIdRouteImport } from './routes/_authenticated/_stock-locations/stock-locations_.$id'
 import { Route as AuthenticatedShippingMethodsShippingMethodsIdRouteImport } from './routes/_authenticated/_shipping-methods/shipping-methods_.$id'
 import { Route as AuthenticatedSellersSellersIdRouteImport } from './routes/_authenticated/_sellers/sellers_.$id'
+import { Route as AuthenticatedSalesChannelsSalesChannelsIdRouteImport } from './routes/_authenticated/_sales-channels/sales-channels_.$id'
 import { Route as AuthenticatedRolesRolesIdRouteImport } from './routes/_authenticated/_roles/roles_.$id'
 import { Route as AuthenticatedPromotionsPromotionsIdRouteImport } from './routes/_authenticated/_promotions/promotions_.$id'
 import { Route as AuthenticatedProductsProductsIdRouteImport } from './routes/_authenticated/_products/products_.$id'
 import { Route as AuthenticatedProductVariantsProductVariantsIdRouteImport } from './routes/_authenticated/_product-variants/product-variants_.$id'
+import { Route as AuthenticatedPriceListsPriceListsEditPricesRouteImport } from './routes/_authenticated/_price-lists/price-lists_.edit-prices'
+import { Route as AuthenticatedPriceListsPriceListsIdRouteImport } from './routes/_authenticated/_price-lists/price-lists_.$id'
 import { Route as AuthenticatedPaymentMethodsPaymentMethodsIdRouteImport } from './routes/_authenticated/_payment-methods/payment-methods_.$id'
 import { Route as AuthenticatedOrdersOrdersIdRouteImport } from './routes/_authenticated/_orders/orders_.$id'
 import { Route as AuthenticatedOptionGroupsOptionGroupsIdRouteImport } from './routes/_authenticated/_option-groups/option-groups_.$id'
+import { Route as AuthenticatedMarketsMarketsIdRouteImport } from './routes/_authenticated/_markets/markets_.$id'
 import { Route as AuthenticatedFacetsFacetsIdRouteImport } from './routes/_authenticated/_facets/facets_.$id'
 import { Route as AuthenticatedCustomersCustomersIdRouteImport } from './routes/_authenticated/_customers/customers_.$id'
+import { Route as AuthenticatedCustomerPoolsCustomerPoolsIdRouteImport } from './routes/_authenticated/_customer-pools/customer-pools_.$id'
 import { Route as AuthenticatedCustomerGroupsCustomerGroupsIdRouteImport } from './routes/_authenticated/_customer-groups/customer-groups_.$id'
 import { Route as AuthenticatedCountriesCountriesIdRouteImport } from './routes/_authenticated/_countries/countries_.$id'
 import { Route as AuthenticatedCollectionsCollectionsIdRouteImport } from './routes/_authenticated/_collections/collections_.$id'
-import { Route as AuthenticatedChannelsChannelsIdRouteImport } from './routes/_authenticated/_channels/channels_.$id'
 import { Route as AuthenticatedAssetsAssetsIdRouteImport } from './routes/_authenticated/_assets/assets_.$id'
 import { Route as AuthenticatedApiKeysApiKeysIdRouteImport } from './routes/_authenticated/_api-keys/api-keys_.$id'
 import { Route as AuthenticatedAdministratorsAdministratorsIdRouteImport } from './routes/_authenticated/_administrators/administrators_.$id'
 import { Route as AuthenticatedProductsProductsIdVariantsRouteImport } from './routes/_authenticated/_products/products_.$id_.variants'
 import { Route as AuthenticatedOrdersOrdersDraftIdRouteImport } from './routes/_authenticated/_orders/orders_.draft.$id'
 import { Route as AuthenticatedOrdersOrdersIdModifyRouteImport } from './routes/_authenticated/_orders/orders_.$id_.modify'
+import { Route as AuthenticatedMarketsMarketsIdMissingPricesRouteImport } from './routes/_authenticated/_markets/markets_.$id_.missing-prices'
 import { Route as AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRouteImport } from './routes/_authenticated/_orders/orders_.$aggregateOrderId_.seller-orders.$sellerOrderId'
 import { Route as AuthenticatedOptionGroupsOptionGroupsGroupIdOptionsIdRouteImport } from './routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id'
 import { Route as AuthenticatedFacetsFacetsFacetIdValuesIdRouteImport } from './routes/_authenticated/_facets/facets_.$facetId.values_.$id'
@@ -85,6 +99,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AcceptInviteRoute = AcceptInviteRouteImport.update({
+  id: '/accept-invite',
+  path: '/accept-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -92,6 +111,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSplatRoute = AuthenticatedSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedZonesZonesRoute = AuthenticatedZonesZonesRouteImport.update({
@@ -129,6 +153,12 @@ const AuthenticatedSystemJobQueueRoute =
     path: '/job-queue',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedStoresStoresRoute =
+  AuthenticatedStoresStoresRouteImport.update({
+    id: '/_stores/stores',
+    path: '/stores',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedStockLocationsStockLocationsRoute =
   AuthenticatedStockLocationsStockLocationsRouteImport.update({
     id: '/_stock-locations/stock-locations',
@@ -145,6 +175,12 @@ const AuthenticatedSellersSellersRoute =
   AuthenticatedSellersSellersRouteImport.update({
     id: '/_sellers/sellers',
     path: '/sellers',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSalesChannelsSalesChannelsRoute =
+  AuthenticatedSalesChannelsSalesChannelsRouteImport.update({
+    id: '/_sales-channels/sales-channels',
+    path: '/sales-channels',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedRolesRolesRoute = AuthenticatedRolesRolesRouteImport.update({
@@ -176,6 +212,12 @@ const AuthenticatedProductVariantsProductVariantsRoute =
     path: '/product-variants',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedPriceListsPriceListsRoute =
+  AuthenticatedPriceListsPriceListsRouteImport.update({
+    id: '/_price-lists/price-lists',
+    path: '/price-lists',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPaymentMethodsPaymentMethodsRoute =
   AuthenticatedPaymentMethodsPaymentMethodsRouteImport.update({
     id: '/_payment-methods/payment-methods',
@@ -192,6 +234,18 @@ const AuthenticatedOptionGroupsOptionGroupsRoute =
   AuthenticatedOptionGroupsOptionGroupsRouteImport.update({
     id: '/_option-groups/option-groups',
     path: '/option-groups',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedMarketsMarketsRoute =
+  AuthenticatedMarketsMarketsRouteImport.update({
+    id: '/_markets/markets',
+    path: '/markets',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedListingsListingsRoute =
+  AuthenticatedListingsListingsRouteImport.update({
+    id: '/_listings/listings',
+    path: '/listings',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedGlobalSettingsGlobalSettingsRoute =
@@ -212,6 +266,18 @@ const AuthenticatedCustomersCustomersRoute =
     path: '/customers',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedCustomersCustomerImpersonationSessionsRoute =
+  AuthenticatedCustomersCustomerImpersonationSessionsRouteImport.update({
+    id: '/_customers/customer-impersonation-sessions',
+    path: '/customer-impersonation-sessions',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCustomerPoolsCustomerPoolsRoute =
+  AuthenticatedCustomerPoolsCustomerPoolsRouteImport.update({
+    id: '/_customer-pools/customer-pools',
+    path: '/customer-pools',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedCustomerGroupsCustomerGroupsRoute =
   AuthenticatedCustomerGroupsCustomerGroupsRouteImport.update({
     id: '/_customer-groups/customer-groups',
@@ -228,12 +294,6 @@ const AuthenticatedCollectionsCollectionsRoute =
   AuthenticatedCollectionsCollectionsRouteImport.update({
     id: '/_collections/collections',
     path: '/collections',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedChannelsChannelsRoute =
-  AuthenticatedChannelsChannelsRouteImport.update({
-    id: '/_channels/channels',
-    path: '/channels',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAssetsAssetsRoute =
@@ -272,6 +332,12 @@ const AuthenticatedTaxCategoriesTaxCategoriesIdRoute =
     path: '/tax-categories/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedStoresStoresIdRoute =
+  AuthenticatedStoresStoresIdRouteImport.update({
+    id: '/_stores/stores_/$id',
+    path: '/stores/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedStockLocationsStockLocationsIdRoute =
   AuthenticatedStockLocationsStockLocationsIdRouteImport.update({
     id: '/_stock-locations/stock-locations_/$id',
@@ -288,6 +354,12 @@ const AuthenticatedSellersSellersIdRoute =
   AuthenticatedSellersSellersIdRouteImport.update({
     id: '/_sellers/sellers_/$id',
     path: '/sellers/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedSalesChannelsSalesChannelsIdRoute =
+  AuthenticatedSalesChannelsSalesChannelsIdRouteImport.update({
+    id: '/_sales-channels/sales-channels_/$id',
+    path: '/sales-channels/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedRolesRolesIdRoute =
@@ -314,6 +386,18 @@ const AuthenticatedProductVariantsProductVariantsIdRoute =
     path: '/product-variants/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedPriceListsPriceListsEditPricesRoute =
+  AuthenticatedPriceListsPriceListsEditPricesRouteImport.update({
+    id: '/_price-lists/price-lists_/edit-prices',
+    path: '/price-lists/edit-prices',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedPriceListsPriceListsIdRoute =
+  AuthenticatedPriceListsPriceListsIdRouteImport.update({
+    id: '/_price-lists/price-lists_/$id',
+    path: '/price-lists/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPaymentMethodsPaymentMethodsIdRoute =
   AuthenticatedPaymentMethodsPaymentMethodsIdRouteImport.update({
     id: '/_payment-methods/payment-methods_/$id',
@@ -332,6 +416,12 @@ const AuthenticatedOptionGroupsOptionGroupsIdRoute =
     path: '/option-groups/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedMarketsMarketsIdRoute =
+  AuthenticatedMarketsMarketsIdRouteImport.update({
+    id: '/_markets/markets_/$id',
+    path: '/markets/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedFacetsFacetsIdRoute =
   AuthenticatedFacetsFacetsIdRouteImport.update({
     id: '/_facets/facets_/$id',
@@ -342,6 +432,12 @@ const AuthenticatedCustomersCustomersIdRoute =
   AuthenticatedCustomersCustomersIdRouteImport.update({
     id: '/_customers/customers_/$id',
     path: '/customers/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCustomerPoolsCustomerPoolsIdRoute =
+  AuthenticatedCustomerPoolsCustomerPoolsIdRouteImport.update({
+    id: '/_customer-pools/customer-pools_/$id',
+    path: '/customer-pools/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedCustomerGroupsCustomerGroupsIdRoute =
@@ -360,12 +456,6 @@ const AuthenticatedCollectionsCollectionsIdRoute =
   AuthenticatedCollectionsCollectionsIdRouteImport.update({
     id: '/_collections/collections_/$id',
     path: '/collections/$id',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
-const AuthenticatedChannelsChannelsIdRoute =
-  AuthenticatedChannelsChannelsIdRouteImport.update({
-    id: '/_channels/channels_/$id',
-    path: '/channels/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedAssetsAssetsIdRoute =
@@ -404,6 +494,12 @@ const AuthenticatedOrdersOrdersIdModifyRoute =
     path: '/orders/$id/modify',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedMarketsMarketsIdMissingPricesRoute =
+  AuthenticatedMarketsMarketsIdMissingPricesRouteImport.update({
+    id: '/_markets/markets_/$id_/missing-prices',
+    path: '/markets/$id/missing-prices',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRoute =
   AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRouteImport.update(
     {
@@ -427,30 +523,38 @@ const AuthenticatedFacetsFacetsFacetIdValuesIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/accept-invite': typeof AcceptInviteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/$': typeof AuthenticatedSplatRoute
   '/administrators': typeof AuthenticatedAdministratorsAdministratorsRoute
   '/api-keys': typeof AuthenticatedApiKeysApiKeysRoute
   '/assets': typeof AuthenticatedAssetsAssetsRoute
-  '/channels': typeof AuthenticatedChannelsChannelsRoute
   '/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/countries': typeof AuthenticatedCountriesCountriesRoute
   '/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  '/customer-pools': typeof AuthenticatedCustomerPoolsCustomerPoolsRoute
+  '/customer-impersonation-sessions': typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   '/customers': typeof AuthenticatedCustomersCustomersRoute
   '/facets': typeof AuthenticatedFacetsFacetsRoute
   '/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  '/listings': typeof AuthenticatedListingsListingsRoute
+  '/markets': typeof AuthenticatedMarketsMarketsRoute
   '/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/orders': typeof AuthenticatedOrdersOrdersRoute
   '/payment-methods': typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  '/price-lists': typeof AuthenticatedPriceListsPriceListsRoute
   '/product-variants': typeof AuthenticatedProductVariantsProductVariantsRoute
   '/products': typeof AuthenticatedProductsProductsRoute
   '/profile': typeof AuthenticatedProfileProfileRoute
   '/promotions': typeof AuthenticatedPromotionsPromotionsRoute
   '/roles': typeof AuthenticatedRolesRolesRoute
+  '/sales-channels': typeof AuthenticatedSalesChannelsSalesChannelsRoute
   '/sellers': typeof AuthenticatedSellersSellersRoute
   '/shipping-methods': typeof AuthenticatedShippingMethodsShippingMethodsRoute
   '/stock-locations': typeof AuthenticatedStockLocationsStockLocationsRoute
+  '/stores': typeof AuthenticatedStoresStoresRoute
   '/job-queue': typeof AuthenticatedSystemJobQueueRoute
   '/scheduled-tasks': typeof AuthenticatedSystemScheduledTasksRoute
   '/settings-store': typeof AuthenticatedSystemSettingsStoreRoute
@@ -460,25 +564,31 @@ export interface FileRoutesByFullPath {
   '/administrators/$id': typeof AuthenticatedAdministratorsAdministratorsIdRoute
   '/api-keys/$id': typeof AuthenticatedApiKeysApiKeysIdRoute
   '/assets/$id': typeof AuthenticatedAssetsAssetsIdRoute
-  '/channels/$id': typeof AuthenticatedChannelsChannelsIdRoute
   '/collections/$id': typeof AuthenticatedCollectionsCollectionsIdRoute
   '/countries/$id': typeof AuthenticatedCountriesCountriesIdRoute
   '/customer-groups/$id': typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
+  '/customer-pools/$id': typeof AuthenticatedCustomerPoolsCustomerPoolsIdRoute
   '/customers/$id': typeof AuthenticatedCustomersCustomersIdRoute
   '/facets/$id': typeof AuthenticatedFacetsFacetsIdRoute
+  '/markets/$id': typeof AuthenticatedMarketsMarketsIdRoute
   '/option-groups/$id': typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   '/orders/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/payment-methods/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  '/price-lists/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
+  '/price-lists/edit-prices': typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   '/product-variants/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/products/$id': typeof AuthenticatedProductsProductsIdRoute
   '/promotions/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
   '/roles/$id': typeof AuthenticatedRolesRolesIdRoute
+  '/sales-channels/$id': typeof AuthenticatedSalesChannelsSalesChannelsIdRoute
   '/sellers/$id': typeof AuthenticatedSellersSellersIdRoute
   '/shipping-methods/$id': typeof AuthenticatedShippingMethodsShippingMethodsIdRoute
   '/stock-locations/$id': typeof AuthenticatedStockLocationsStockLocationsIdRoute
+  '/stores/$id': typeof AuthenticatedStoresStoresIdRoute
   '/tax-categories/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/tax-rates/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/zones/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/markets/$id/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/orders/$id/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/orders/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/products/$id/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -487,31 +597,39 @@ export interface FileRoutesByFullPath {
   '/orders/$aggregateOrderId/seller-orders/$sellerOrderId': typeof AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRoute
 }
 export interface FileRoutesByTo {
+  '/accept-invite': typeof AcceptInviteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/$': typeof AuthenticatedSplatRoute
   '/': typeof AuthenticatedIndexRoute
   '/administrators': typeof AuthenticatedAdministratorsAdministratorsRoute
   '/api-keys': typeof AuthenticatedApiKeysApiKeysRoute
   '/assets': typeof AuthenticatedAssetsAssetsRoute
-  '/channels': typeof AuthenticatedChannelsChannelsRoute
   '/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/countries': typeof AuthenticatedCountriesCountriesRoute
   '/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  '/customer-pools': typeof AuthenticatedCustomerPoolsCustomerPoolsRoute
+  '/customer-impersonation-sessions': typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   '/customers': typeof AuthenticatedCustomersCustomersRoute
   '/facets': typeof AuthenticatedFacetsFacetsRoute
   '/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  '/listings': typeof AuthenticatedListingsListingsRoute
+  '/markets': typeof AuthenticatedMarketsMarketsRoute
   '/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/orders': typeof AuthenticatedOrdersOrdersRoute
   '/payment-methods': typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  '/price-lists': typeof AuthenticatedPriceListsPriceListsRoute
   '/product-variants': typeof AuthenticatedProductVariantsProductVariantsRoute
   '/products': typeof AuthenticatedProductsProductsRoute
   '/profile': typeof AuthenticatedProfileProfileRoute
   '/promotions': typeof AuthenticatedPromotionsPromotionsRoute
   '/roles': typeof AuthenticatedRolesRolesRoute
+  '/sales-channels': typeof AuthenticatedSalesChannelsSalesChannelsRoute
   '/sellers': typeof AuthenticatedSellersSellersRoute
   '/shipping-methods': typeof AuthenticatedShippingMethodsShippingMethodsRoute
   '/stock-locations': typeof AuthenticatedStockLocationsStockLocationsRoute
+  '/stores': typeof AuthenticatedStoresStoresRoute
   '/job-queue': typeof AuthenticatedSystemJobQueueRoute
   '/scheduled-tasks': typeof AuthenticatedSystemScheduledTasksRoute
   '/settings-store': typeof AuthenticatedSystemSettingsStoreRoute
@@ -521,25 +639,31 @@ export interface FileRoutesByTo {
   '/administrators/$id': typeof AuthenticatedAdministratorsAdministratorsIdRoute
   '/api-keys/$id': typeof AuthenticatedApiKeysApiKeysIdRoute
   '/assets/$id': typeof AuthenticatedAssetsAssetsIdRoute
-  '/channels/$id': typeof AuthenticatedChannelsChannelsIdRoute
   '/collections/$id': typeof AuthenticatedCollectionsCollectionsIdRoute
   '/countries/$id': typeof AuthenticatedCountriesCountriesIdRoute
   '/customer-groups/$id': typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
+  '/customer-pools/$id': typeof AuthenticatedCustomerPoolsCustomerPoolsIdRoute
   '/customers/$id': typeof AuthenticatedCustomersCustomersIdRoute
   '/facets/$id': typeof AuthenticatedFacetsFacetsIdRoute
+  '/markets/$id': typeof AuthenticatedMarketsMarketsIdRoute
   '/option-groups/$id': typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   '/orders/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/payment-methods/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  '/price-lists/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
+  '/price-lists/edit-prices': typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   '/product-variants/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/products/$id': typeof AuthenticatedProductsProductsIdRoute
   '/promotions/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
   '/roles/$id': typeof AuthenticatedRolesRolesIdRoute
+  '/sales-channels/$id': typeof AuthenticatedSalesChannelsSalesChannelsIdRoute
   '/sellers/$id': typeof AuthenticatedSellersSellersIdRoute
   '/shipping-methods/$id': typeof AuthenticatedShippingMethodsShippingMethodsIdRoute
   '/stock-locations/$id': typeof AuthenticatedStockLocationsStockLocationsIdRoute
+  '/stores/$id': typeof AuthenticatedStoresStoresIdRoute
   '/tax-categories/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/tax-rates/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/zones/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/markets/$id/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/orders/$id/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/orders/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/products/$id/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -550,31 +674,39 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/accept-invite': typeof AcceptInviteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/$': typeof AuthenticatedSplatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/_administrators/administrators': typeof AuthenticatedAdministratorsAdministratorsRoute
   '/_authenticated/_api-keys/api-keys': typeof AuthenticatedApiKeysApiKeysRoute
   '/_authenticated/_assets/assets': typeof AuthenticatedAssetsAssetsRoute
-  '/_authenticated/_channels/channels': typeof AuthenticatedChannelsChannelsRoute
   '/_authenticated/_collections/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/_authenticated/_countries/countries': typeof AuthenticatedCountriesCountriesRoute
   '/_authenticated/_customer-groups/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  '/_authenticated/_customer-pools/customer-pools': typeof AuthenticatedCustomerPoolsCustomerPoolsRoute
+  '/_authenticated/_customers/customer-impersonation-sessions': typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   '/_authenticated/_customers/customers': typeof AuthenticatedCustomersCustomersRoute
   '/_authenticated/_facets/facets': typeof AuthenticatedFacetsFacetsRoute
   '/_authenticated/_global-settings/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  '/_authenticated/_listings/listings': typeof AuthenticatedListingsListingsRoute
+  '/_authenticated/_markets/markets': typeof AuthenticatedMarketsMarketsRoute
   '/_authenticated/_option-groups/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/_authenticated/_orders/orders': typeof AuthenticatedOrdersOrdersRoute
   '/_authenticated/_payment-methods/payment-methods': typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  '/_authenticated/_price-lists/price-lists': typeof AuthenticatedPriceListsPriceListsRoute
   '/_authenticated/_product-variants/product-variants': typeof AuthenticatedProductVariantsProductVariantsRoute
   '/_authenticated/_products/products': typeof AuthenticatedProductsProductsRoute
   '/_authenticated/_profile/profile': typeof AuthenticatedProfileProfileRoute
   '/_authenticated/_promotions/promotions': typeof AuthenticatedPromotionsPromotionsRoute
   '/_authenticated/_roles/roles': typeof AuthenticatedRolesRolesRoute
+  '/_authenticated/_sales-channels/sales-channels': typeof AuthenticatedSalesChannelsSalesChannelsRoute
   '/_authenticated/_sellers/sellers': typeof AuthenticatedSellersSellersRoute
   '/_authenticated/_shipping-methods/shipping-methods': typeof AuthenticatedShippingMethodsShippingMethodsRoute
   '/_authenticated/_stock-locations/stock-locations': typeof AuthenticatedStockLocationsStockLocationsRoute
+  '/_authenticated/_stores/stores': typeof AuthenticatedStoresStoresRoute
   '/_authenticated/_system/job-queue': typeof AuthenticatedSystemJobQueueRoute
   '/_authenticated/_system/scheduled-tasks': typeof AuthenticatedSystemScheduledTasksRoute
   '/_authenticated/_system/settings-store': typeof AuthenticatedSystemSettingsStoreRoute
@@ -584,25 +716,31 @@ export interface FileRoutesById {
   '/_authenticated/_administrators/administrators_/$id': typeof AuthenticatedAdministratorsAdministratorsIdRoute
   '/_authenticated/_api-keys/api-keys_/$id': typeof AuthenticatedApiKeysApiKeysIdRoute
   '/_authenticated/_assets/assets_/$id': typeof AuthenticatedAssetsAssetsIdRoute
-  '/_authenticated/_channels/channels_/$id': typeof AuthenticatedChannelsChannelsIdRoute
   '/_authenticated/_collections/collections_/$id': typeof AuthenticatedCollectionsCollectionsIdRoute
   '/_authenticated/_countries/countries_/$id': typeof AuthenticatedCountriesCountriesIdRoute
   '/_authenticated/_customer-groups/customer-groups_/$id': typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
+  '/_authenticated/_customer-pools/customer-pools_/$id': typeof AuthenticatedCustomerPoolsCustomerPoolsIdRoute
   '/_authenticated/_customers/customers_/$id': typeof AuthenticatedCustomersCustomersIdRoute
   '/_authenticated/_facets/facets_/$id': typeof AuthenticatedFacetsFacetsIdRoute
+  '/_authenticated/_markets/markets_/$id': typeof AuthenticatedMarketsMarketsIdRoute
   '/_authenticated/_option-groups/option-groups_/$id': typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   '/_authenticated/_orders/orders_/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/_authenticated/_payment-methods/payment-methods_/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  '/_authenticated/_price-lists/price-lists_/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
+  '/_authenticated/_price-lists/price-lists_/edit-prices': typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   '/_authenticated/_product-variants/product-variants_/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/_authenticated/_products/products_/$id': typeof AuthenticatedProductsProductsIdRoute
   '/_authenticated/_promotions/promotions_/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
   '/_authenticated/_roles/roles_/$id': typeof AuthenticatedRolesRolesIdRoute
+  '/_authenticated/_sales-channels/sales-channels_/$id': typeof AuthenticatedSalesChannelsSalesChannelsIdRoute
   '/_authenticated/_sellers/sellers_/$id': typeof AuthenticatedSellersSellersIdRoute
   '/_authenticated/_shipping-methods/shipping-methods_/$id': typeof AuthenticatedShippingMethodsShippingMethodsIdRoute
   '/_authenticated/_stock-locations/stock-locations_/$id': typeof AuthenticatedStockLocationsStockLocationsIdRoute
+  '/_authenticated/_stores/stores_/$id': typeof AuthenticatedStoresStoresIdRoute
   '/_authenticated/_tax-categories/tax-categories_/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/_authenticated/_tax-rates/tax-rates_/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/_authenticated/_zones/zones_/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/_authenticated/_markets/markets_/$id_/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/_authenticated/_orders/orders_/$id_/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/_authenticated/_orders/orders_/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/_authenticated/_products/products_/$id_/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -614,30 +752,38 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accept-invite'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/$'
     | '/administrators'
     | '/api-keys'
     | '/assets'
-    | '/channels'
     | '/collections'
     | '/countries'
     | '/customer-groups'
+    | '/customer-pools'
+    | '/customer-impersonation-sessions'
     | '/customers'
     | '/facets'
     | '/global-settings'
+    | '/listings'
+    | '/markets'
     | '/option-groups'
     | '/orders'
     | '/payment-methods'
+    | '/price-lists'
     | '/product-variants'
     | '/products'
     | '/profile'
     | '/promotions'
     | '/roles'
+    | '/sales-channels'
     | '/sellers'
     | '/shipping-methods'
     | '/stock-locations'
+    | '/stores'
     | '/job-queue'
     | '/scheduled-tasks'
     | '/settings-store'
@@ -647,25 +793,31 @@ export interface FileRouteTypes {
     | '/administrators/$id'
     | '/api-keys/$id'
     | '/assets/$id'
-    | '/channels/$id'
     | '/collections/$id'
     | '/countries/$id'
     | '/customer-groups/$id'
+    | '/customer-pools/$id'
     | '/customers/$id'
     | '/facets/$id'
+    | '/markets/$id'
     | '/option-groups/$id'
     | '/orders/$id'
     | '/payment-methods/$id'
+    | '/price-lists/$id'
+    | '/price-lists/edit-prices'
     | '/product-variants/$id'
     | '/products/$id'
     | '/promotions/$id'
     | '/roles/$id'
+    | '/sales-channels/$id'
     | '/sellers/$id'
     | '/shipping-methods/$id'
     | '/stock-locations/$id'
+    | '/stores/$id'
     | '/tax-categories/$id'
     | '/tax-rates/$id'
     | '/zones/$id'
+    | '/markets/$id/missing-prices'
     | '/orders/$id/modify'
     | '/orders/draft/$id'
     | '/products/$id/variants'
@@ -674,31 +826,39 @@ export interface FileRouteTypes {
     | '/orders/$aggregateOrderId/seller-orders/$sellerOrderId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/accept-invite'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/$'
     | '/'
     | '/administrators'
     | '/api-keys'
     | '/assets'
-    | '/channels'
     | '/collections'
     | '/countries'
     | '/customer-groups'
+    | '/customer-pools'
+    | '/customer-impersonation-sessions'
     | '/customers'
     | '/facets'
     | '/global-settings'
+    | '/listings'
+    | '/markets'
     | '/option-groups'
     | '/orders'
     | '/payment-methods'
+    | '/price-lists'
     | '/product-variants'
     | '/products'
     | '/profile'
     | '/promotions'
     | '/roles'
+    | '/sales-channels'
     | '/sellers'
     | '/shipping-methods'
     | '/stock-locations'
+    | '/stores'
     | '/job-queue'
     | '/scheduled-tasks'
     | '/settings-store'
@@ -708,25 +868,31 @@ export interface FileRouteTypes {
     | '/administrators/$id'
     | '/api-keys/$id'
     | '/assets/$id'
-    | '/channels/$id'
     | '/collections/$id'
     | '/countries/$id'
     | '/customer-groups/$id'
+    | '/customer-pools/$id'
     | '/customers/$id'
     | '/facets/$id'
+    | '/markets/$id'
     | '/option-groups/$id'
     | '/orders/$id'
     | '/payment-methods/$id'
+    | '/price-lists/$id'
+    | '/price-lists/edit-prices'
     | '/product-variants/$id'
     | '/products/$id'
     | '/promotions/$id'
     | '/roles/$id'
+    | '/sales-channels/$id'
     | '/sellers/$id'
     | '/shipping-methods/$id'
     | '/stock-locations/$id'
+    | '/stores/$id'
     | '/tax-categories/$id'
     | '/tax-rates/$id'
     | '/zones/$id'
+    | '/markets/$id/missing-prices'
     | '/orders/$id/modify'
     | '/orders/draft/$id'
     | '/products/$id/variants'
@@ -736,31 +902,39 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/accept-invite'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/_authenticated/$'
     | '/_authenticated/'
     | '/_authenticated/_administrators/administrators'
     | '/_authenticated/_api-keys/api-keys'
     | '/_authenticated/_assets/assets'
-    | '/_authenticated/_channels/channels'
     | '/_authenticated/_collections/collections'
     | '/_authenticated/_countries/countries'
     | '/_authenticated/_customer-groups/customer-groups'
+    | '/_authenticated/_customer-pools/customer-pools'
+    | '/_authenticated/_customers/customer-impersonation-sessions'
     | '/_authenticated/_customers/customers'
     | '/_authenticated/_facets/facets'
     | '/_authenticated/_global-settings/global-settings'
+    | '/_authenticated/_listings/listings'
+    | '/_authenticated/_markets/markets'
     | '/_authenticated/_option-groups/option-groups'
     | '/_authenticated/_orders/orders'
     | '/_authenticated/_payment-methods/payment-methods'
+    | '/_authenticated/_price-lists/price-lists'
     | '/_authenticated/_product-variants/product-variants'
     | '/_authenticated/_products/products'
     | '/_authenticated/_profile/profile'
     | '/_authenticated/_promotions/promotions'
     | '/_authenticated/_roles/roles'
+    | '/_authenticated/_sales-channels/sales-channels'
     | '/_authenticated/_sellers/sellers'
     | '/_authenticated/_shipping-methods/shipping-methods'
     | '/_authenticated/_stock-locations/stock-locations'
+    | '/_authenticated/_stores/stores'
     | '/_authenticated/_system/job-queue'
     | '/_authenticated/_system/scheduled-tasks'
     | '/_authenticated/_system/settings-store'
@@ -770,25 +944,31 @@ export interface FileRouteTypes {
     | '/_authenticated/_administrators/administrators_/$id'
     | '/_authenticated/_api-keys/api-keys_/$id'
     | '/_authenticated/_assets/assets_/$id'
-    | '/_authenticated/_channels/channels_/$id'
     | '/_authenticated/_collections/collections_/$id'
     | '/_authenticated/_countries/countries_/$id'
     | '/_authenticated/_customer-groups/customer-groups_/$id'
+    | '/_authenticated/_customer-pools/customer-pools_/$id'
     | '/_authenticated/_customers/customers_/$id'
     | '/_authenticated/_facets/facets_/$id'
+    | '/_authenticated/_markets/markets_/$id'
     | '/_authenticated/_option-groups/option-groups_/$id'
     | '/_authenticated/_orders/orders_/$id'
     | '/_authenticated/_payment-methods/payment-methods_/$id'
+    | '/_authenticated/_price-lists/price-lists_/$id'
+    | '/_authenticated/_price-lists/price-lists_/edit-prices'
     | '/_authenticated/_product-variants/product-variants_/$id'
     | '/_authenticated/_products/products_/$id'
     | '/_authenticated/_promotions/promotions_/$id'
     | '/_authenticated/_roles/roles_/$id'
+    | '/_authenticated/_sales-channels/sales-channels_/$id'
     | '/_authenticated/_sellers/sellers_/$id'
     | '/_authenticated/_shipping-methods/shipping-methods_/$id'
     | '/_authenticated/_stock-locations/stock-locations_/$id'
+    | '/_authenticated/_stores/stores_/$id'
     | '/_authenticated/_tax-categories/tax-categories_/$id'
     | '/_authenticated/_tax-rates/tax-rates_/$id'
     | '/_authenticated/_zones/zones_/$id'
+    | '/_authenticated/_markets/markets_/$id_/missing-prices'
     | '/_authenticated/_orders/orders_/$id_/modify'
     | '/_authenticated/_orders/orders_/draft/$id'
     | '/_authenticated/_products/products_/$id_/variants'
@@ -799,6 +979,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AcceptInviteRoute: typeof AcceptInviteRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -827,6 +1008,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/accept-invite': {
+      id: '/accept-invite'
+      path: '/accept-invite'
+      fullPath: '/accept-invite'
+      preLoaderRoute: typeof AcceptInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
@@ -839,6 +1027,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/$': {
+      id: '/_authenticated/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof AuthenticatedSplatRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_zones/zones': {
@@ -883,6 +1078,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSystemJobQueueRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_stores/stores': {
+      id: '/_authenticated/_stores/stores'
+      path: '/stores'
+      fullPath: '/stores'
+      preLoaderRoute: typeof AuthenticatedStoresStoresRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_stock-locations/stock-locations': {
       id: '/_authenticated/_stock-locations/stock-locations'
       path: '/stock-locations'
@@ -902,6 +1104,13 @@ declare module '@tanstack/react-router' {
       path: '/sellers'
       fullPath: '/sellers'
       preLoaderRoute: typeof AuthenticatedSellersSellersRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_sales-channels/sales-channels': {
+      id: '/_authenticated/_sales-channels/sales-channels'
+      path: '/sales-channels'
+      fullPath: '/sales-channels'
+      preLoaderRoute: typeof AuthenticatedSalesChannelsSalesChannelsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_roles/roles': {
@@ -939,6 +1148,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProductVariantsProductVariantsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_price-lists/price-lists': {
+      id: '/_authenticated/_price-lists/price-lists'
+      path: '/price-lists'
+      fullPath: '/price-lists'
+      preLoaderRoute: typeof AuthenticatedPriceListsPriceListsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_payment-methods/payment-methods': {
       id: '/_authenticated/_payment-methods/payment-methods'
       path: '/payment-methods'
@@ -958,6 +1174,20 @@ declare module '@tanstack/react-router' {
       path: '/option-groups'
       fullPath: '/option-groups'
       preLoaderRoute: typeof AuthenticatedOptionGroupsOptionGroupsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_markets/markets': {
+      id: '/_authenticated/_markets/markets'
+      path: '/markets'
+      fullPath: '/markets'
+      preLoaderRoute: typeof AuthenticatedMarketsMarketsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_listings/listings': {
+      id: '/_authenticated/_listings/listings'
+      path: '/listings'
+      fullPath: '/listings'
+      preLoaderRoute: typeof AuthenticatedListingsListingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_global-settings/global-settings': {
@@ -981,6 +1211,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCustomersCustomersRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_customers/customer-impersonation-sessions': {
+      id: '/_authenticated/_customers/customer-impersonation-sessions'
+      path: '/customer-impersonation-sessions'
+      fullPath: '/customer-impersonation-sessions'
+      preLoaderRoute: typeof AuthenticatedCustomersCustomerImpersonationSessionsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_customer-pools/customer-pools': {
+      id: '/_authenticated/_customer-pools/customer-pools'
+      path: '/customer-pools'
+      fullPath: '/customer-pools'
+      preLoaderRoute: typeof AuthenticatedCustomerPoolsCustomerPoolsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_customer-groups/customer-groups': {
       id: '/_authenticated/_customer-groups/customer-groups'
       path: '/customer-groups'
@@ -1000,13 +1244,6 @@ declare module '@tanstack/react-router' {
       path: '/collections'
       fullPath: '/collections'
       preLoaderRoute: typeof AuthenticatedCollectionsCollectionsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/_channels/channels': {
-      id: '/_authenticated/_channels/channels'
-      path: '/channels'
-      fullPath: '/channels'
-      preLoaderRoute: typeof AuthenticatedChannelsChannelsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_assets/assets': {
@@ -1051,6 +1288,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTaxCategoriesTaxCategoriesIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_stores/stores_/$id': {
+      id: '/_authenticated/_stores/stores_/$id'
+      path: '/stores/$id'
+      fullPath: '/stores/$id'
+      preLoaderRoute: typeof AuthenticatedStoresStoresIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_stock-locations/stock-locations_/$id': {
       id: '/_authenticated/_stock-locations/stock-locations_/$id'
       path: '/stock-locations/$id'
@@ -1070,6 +1314,13 @@ declare module '@tanstack/react-router' {
       path: '/sellers/$id'
       fullPath: '/sellers/$id'
       preLoaderRoute: typeof AuthenticatedSellersSellersIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_sales-channels/sales-channels_/$id': {
+      id: '/_authenticated/_sales-channels/sales-channels_/$id'
+      path: '/sales-channels/$id'
+      fullPath: '/sales-channels/$id'
+      preLoaderRoute: typeof AuthenticatedSalesChannelsSalesChannelsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_roles/roles_/$id': {
@@ -1100,6 +1351,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProductVariantsProductVariantsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_price-lists/price-lists_/edit-prices': {
+      id: '/_authenticated/_price-lists/price-lists_/edit-prices'
+      path: '/price-lists/edit-prices'
+      fullPath: '/price-lists/edit-prices'
+      preLoaderRoute: typeof AuthenticatedPriceListsPriceListsEditPricesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_price-lists/price-lists_/$id': {
+      id: '/_authenticated/_price-lists/price-lists_/$id'
+      path: '/price-lists/$id'
+      fullPath: '/price-lists/$id'
+      preLoaderRoute: typeof AuthenticatedPriceListsPriceListsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_payment-methods/payment-methods_/$id': {
       id: '/_authenticated/_payment-methods/payment-methods_/$id'
       path: '/payment-methods/$id'
@@ -1121,6 +1386,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOptionGroupsOptionGroupsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_markets/markets_/$id': {
+      id: '/_authenticated/_markets/markets_/$id'
+      path: '/markets/$id'
+      fullPath: '/markets/$id'
+      preLoaderRoute: typeof AuthenticatedMarketsMarketsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_facets/facets_/$id': {
       id: '/_authenticated/_facets/facets_/$id'
       path: '/facets/$id'
@@ -1133,6 +1405,13 @@ declare module '@tanstack/react-router' {
       path: '/customers/$id'
       fullPath: '/customers/$id'
       preLoaderRoute: typeof AuthenticatedCustomersCustomersIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_customer-pools/customer-pools_/$id': {
+      id: '/_authenticated/_customer-pools/customer-pools_/$id'
+      path: '/customer-pools/$id'
+      fullPath: '/customer-pools/$id'
+      preLoaderRoute: typeof AuthenticatedCustomerPoolsCustomerPoolsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_customer-groups/customer-groups_/$id': {
@@ -1154,13 +1433,6 @@ declare module '@tanstack/react-router' {
       path: '/collections/$id'
       fullPath: '/collections/$id'
       preLoaderRoute: typeof AuthenticatedCollectionsCollectionsIdRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/_channels/channels_/$id': {
-      id: '/_authenticated/_channels/channels_/$id'
-      path: '/channels/$id'
-      fullPath: '/channels/$id'
-      preLoaderRoute: typeof AuthenticatedChannelsChannelsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_assets/assets_/$id': {
@@ -1205,6 +1477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrdersOrdersIdModifyRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_markets/markets_/$id_/missing-prices': {
+      id: '/_authenticated/_markets/markets_/$id_/missing-prices'
+      path: '/markets/$id/missing-prices'
+      fullPath: '/markets/$id/missing-prices'
+      preLoaderRoute: typeof AuthenticatedMarketsMarketsIdMissingPricesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_orders/orders_/$aggregateOrderId_/seller-orders/$sellerOrderId': {
       id: '/_authenticated/_orders/orders_/$aggregateOrderId_/seller-orders/$sellerOrderId'
       path: '/orders/$aggregateOrderId/seller-orders/$sellerOrderId'
@@ -1230,28 +1509,35 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedSplatRoute: typeof AuthenticatedSplatRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdministratorsAdministratorsRoute: typeof AuthenticatedAdministratorsAdministratorsRoute
   AuthenticatedApiKeysApiKeysRoute: typeof AuthenticatedApiKeysApiKeysRoute
   AuthenticatedAssetsAssetsRoute: typeof AuthenticatedAssetsAssetsRoute
-  AuthenticatedChannelsChannelsRoute: typeof AuthenticatedChannelsChannelsRoute
   AuthenticatedCollectionsCollectionsRoute: typeof AuthenticatedCollectionsCollectionsRoute
   AuthenticatedCountriesCountriesRoute: typeof AuthenticatedCountriesCountriesRoute
   AuthenticatedCustomerGroupsCustomerGroupsRoute: typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  AuthenticatedCustomerPoolsCustomerPoolsRoute: typeof AuthenticatedCustomerPoolsCustomerPoolsRoute
+  AuthenticatedCustomersCustomerImpersonationSessionsRoute: typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   AuthenticatedCustomersCustomersRoute: typeof AuthenticatedCustomersCustomersRoute
   AuthenticatedFacetsFacetsRoute: typeof AuthenticatedFacetsFacetsRoute
   AuthenticatedGlobalSettingsGlobalSettingsRoute: typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  AuthenticatedListingsListingsRoute: typeof AuthenticatedListingsListingsRoute
+  AuthenticatedMarketsMarketsRoute: typeof AuthenticatedMarketsMarketsRoute
   AuthenticatedOptionGroupsOptionGroupsRoute: typeof AuthenticatedOptionGroupsOptionGroupsRoute
   AuthenticatedOrdersOrdersRoute: typeof AuthenticatedOrdersOrdersRoute
   AuthenticatedPaymentMethodsPaymentMethodsRoute: typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  AuthenticatedPriceListsPriceListsRoute: typeof AuthenticatedPriceListsPriceListsRoute
   AuthenticatedProductVariantsProductVariantsRoute: typeof AuthenticatedProductVariantsProductVariantsRoute
   AuthenticatedProductsProductsRoute: typeof AuthenticatedProductsProductsRoute
   AuthenticatedProfileProfileRoute: typeof AuthenticatedProfileProfileRoute
   AuthenticatedPromotionsPromotionsRoute: typeof AuthenticatedPromotionsPromotionsRoute
   AuthenticatedRolesRolesRoute: typeof AuthenticatedRolesRolesRoute
+  AuthenticatedSalesChannelsSalesChannelsRoute: typeof AuthenticatedSalesChannelsSalesChannelsRoute
   AuthenticatedSellersSellersRoute: typeof AuthenticatedSellersSellersRoute
   AuthenticatedShippingMethodsShippingMethodsRoute: typeof AuthenticatedShippingMethodsShippingMethodsRoute
   AuthenticatedStockLocationsStockLocationsRoute: typeof AuthenticatedStockLocationsStockLocationsRoute
+  AuthenticatedStoresStoresRoute: typeof AuthenticatedStoresStoresRoute
   AuthenticatedSystemJobQueueRoute: typeof AuthenticatedSystemJobQueueRoute
   AuthenticatedSystemScheduledTasksRoute: typeof AuthenticatedSystemScheduledTasksRoute
   AuthenticatedSystemSettingsStoreRoute: typeof AuthenticatedSystemSettingsStoreRoute
@@ -1261,25 +1547,31 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdministratorsAdministratorsIdRoute: typeof AuthenticatedAdministratorsAdministratorsIdRoute
   AuthenticatedApiKeysApiKeysIdRoute: typeof AuthenticatedApiKeysApiKeysIdRoute
   AuthenticatedAssetsAssetsIdRoute: typeof AuthenticatedAssetsAssetsIdRoute
-  AuthenticatedChannelsChannelsIdRoute: typeof AuthenticatedChannelsChannelsIdRoute
   AuthenticatedCollectionsCollectionsIdRoute: typeof AuthenticatedCollectionsCollectionsIdRoute
   AuthenticatedCountriesCountriesIdRoute: typeof AuthenticatedCountriesCountriesIdRoute
   AuthenticatedCustomerGroupsCustomerGroupsIdRoute: typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
+  AuthenticatedCustomerPoolsCustomerPoolsIdRoute: typeof AuthenticatedCustomerPoolsCustomerPoolsIdRoute
   AuthenticatedCustomersCustomersIdRoute: typeof AuthenticatedCustomersCustomersIdRoute
   AuthenticatedFacetsFacetsIdRoute: typeof AuthenticatedFacetsFacetsIdRoute
+  AuthenticatedMarketsMarketsIdRoute: typeof AuthenticatedMarketsMarketsIdRoute
   AuthenticatedOptionGroupsOptionGroupsIdRoute: typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   AuthenticatedOrdersOrdersIdRoute: typeof AuthenticatedOrdersOrdersIdRoute
   AuthenticatedPaymentMethodsPaymentMethodsIdRoute: typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  AuthenticatedPriceListsPriceListsIdRoute: typeof AuthenticatedPriceListsPriceListsIdRoute
+  AuthenticatedPriceListsPriceListsEditPricesRoute: typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   AuthenticatedProductVariantsProductVariantsIdRoute: typeof AuthenticatedProductVariantsProductVariantsIdRoute
   AuthenticatedProductsProductsIdRoute: typeof AuthenticatedProductsProductsIdRoute
   AuthenticatedPromotionsPromotionsIdRoute: typeof AuthenticatedPromotionsPromotionsIdRoute
   AuthenticatedRolesRolesIdRoute: typeof AuthenticatedRolesRolesIdRoute
+  AuthenticatedSalesChannelsSalesChannelsIdRoute: typeof AuthenticatedSalesChannelsSalesChannelsIdRoute
   AuthenticatedSellersSellersIdRoute: typeof AuthenticatedSellersSellersIdRoute
   AuthenticatedShippingMethodsShippingMethodsIdRoute: typeof AuthenticatedShippingMethodsShippingMethodsIdRoute
   AuthenticatedStockLocationsStockLocationsIdRoute: typeof AuthenticatedStockLocationsStockLocationsIdRoute
+  AuthenticatedStoresStoresIdRoute: typeof AuthenticatedStoresStoresIdRoute
   AuthenticatedTaxCategoriesTaxCategoriesIdRoute: typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   AuthenticatedTaxRatesTaxRatesIdRoute: typeof AuthenticatedTaxRatesTaxRatesIdRoute
   AuthenticatedZonesZonesIdRoute: typeof AuthenticatedZonesZonesIdRoute
+  AuthenticatedMarketsMarketsIdMissingPricesRoute: typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   AuthenticatedOrdersOrdersIdModifyRoute: typeof AuthenticatedOrdersOrdersIdModifyRoute
   AuthenticatedOrdersOrdersDraftIdRoute: typeof AuthenticatedOrdersOrdersDraftIdRoute
   AuthenticatedProductsProductsIdVariantsRoute: typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -1289,26 +1581,34 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedSplatRoute: AuthenticatedSplatRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdministratorsAdministratorsRoute:
     AuthenticatedAdministratorsAdministratorsRoute,
   AuthenticatedApiKeysApiKeysRoute: AuthenticatedApiKeysApiKeysRoute,
   AuthenticatedAssetsAssetsRoute: AuthenticatedAssetsAssetsRoute,
-  AuthenticatedChannelsChannelsRoute: AuthenticatedChannelsChannelsRoute,
   AuthenticatedCollectionsCollectionsRoute:
     AuthenticatedCollectionsCollectionsRoute,
   AuthenticatedCountriesCountriesRoute: AuthenticatedCountriesCountriesRoute,
   AuthenticatedCustomerGroupsCustomerGroupsRoute:
     AuthenticatedCustomerGroupsCustomerGroupsRoute,
+  AuthenticatedCustomerPoolsCustomerPoolsRoute:
+    AuthenticatedCustomerPoolsCustomerPoolsRoute,
+  AuthenticatedCustomersCustomerImpersonationSessionsRoute:
+    AuthenticatedCustomersCustomerImpersonationSessionsRoute,
   AuthenticatedCustomersCustomersRoute: AuthenticatedCustomersCustomersRoute,
   AuthenticatedFacetsFacetsRoute: AuthenticatedFacetsFacetsRoute,
   AuthenticatedGlobalSettingsGlobalSettingsRoute:
     AuthenticatedGlobalSettingsGlobalSettingsRoute,
+  AuthenticatedListingsListingsRoute: AuthenticatedListingsListingsRoute,
+  AuthenticatedMarketsMarketsRoute: AuthenticatedMarketsMarketsRoute,
   AuthenticatedOptionGroupsOptionGroupsRoute:
     AuthenticatedOptionGroupsOptionGroupsRoute,
   AuthenticatedOrdersOrdersRoute: AuthenticatedOrdersOrdersRoute,
   AuthenticatedPaymentMethodsPaymentMethodsRoute:
     AuthenticatedPaymentMethodsPaymentMethodsRoute,
+  AuthenticatedPriceListsPriceListsRoute:
+    AuthenticatedPriceListsPriceListsRoute,
   AuthenticatedProductVariantsProductVariantsRoute:
     AuthenticatedProductVariantsProductVariantsRoute,
   AuthenticatedProductsProductsRoute: AuthenticatedProductsProductsRoute,
@@ -1316,11 +1616,14 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedPromotionsPromotionsRoute:
     AuthenticatedPromotionsPromotionsRoute,
   AuthenticatedRolesRolesRoute: AuthenticatedRolesRolesRoute,
+  AuthenticatedSalesChannelsSalesChannelsRoute:
+    AuthenticatedSalesChannelsSalesChannelsRoute,
   AuthenticatedSellersSellersRoute: AuthenticatedSellersSellersRoute,
   AuthenticatedShippingMethodsShippingMethodsRoute:
     AuthenticatedShippingMethodsShippingMethodsRoute,
   AuthenticatedStockLocationsStockLocationsRoute:
     AuthenticatedStockLocationsStockLocationsRoute,
+  AuthenticatedStoresStoresRoute: AuthenticatedStoresStoresRoute,
   AuthenticatedSystemJobQueueRoute: AuthenticatedSystemJobQueueRoute,
   AuthenticatedSystemScheduledTasksRoute:
     AuthenticatedSystemScheduledTasksRoute,
@@ -1333,36 +1636,47 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedAdministratorsAdministratorsIdRoute,
   AuthenticatedApiKeysApiKeysIdRoute: AuthenticatedApiKeysApiKeysIdRoute,
   AuthenticatedAssetsAssetsIdRoute: AuthenticatedAssetsAssetsIdRoute,
-  AuthenticatedChannelsChannelsIdRoute: AuthenticatedChannelsChannelsIdRoute,
   AuthenticatedCollectionsCollectionsIdRoute:
     AuthenticatedCollectionsCollectionsIdRoute,
   AuthenticatedCountriesCountriesIdRoute:
     AuthenticatedCountriesCountriesIdRoute,
   AuthenticatedCustomerGroupsCustomerGroupsIdRoute:
     AuthenticatedCustomerGroupsCustomerGroupsIdRoute,
+  AuthenticatedCustomerPoolsCustomerPoolsIdRoute:
+    AuthenticatedCustomerPoolsCustomerPoolsIdRoute,
   AuthenticatedCustomersCustomersIdRoute:
     AuthenticatedCustomersCustomersIdRoute,
   AuthenticatedFacetsFacetsIdRoute: AuthenticatedFacetsFacetsIdRoute,
+  AuthenticatedMarketsMarketsIdRoute: AuthenticatedMarketsMarketsIdRoute,
   AuthenticatedOptionGroupsOptionGroupsIdRoute:
     AuthenticatedOptionGroupsOptionGroupsIdRoute,
   AuthenticatedOrdersOrdersIdRoute: AuthenticatedOrdersOrdersIdRoute,
   AuthenticatedPaymentMethodsPaymentMethodsIdRoute:
     AuthenticatedPaymentMethodsPaymentMethodsIdRoute,
+  AuthenticatedPriceListsPriceListsIdRoute:
+    AuthenticatedPriceListsPriceListsIdRoute,
+  AuthenticatedPriceListsPriceListsEditPricesRoute:
+    AuthenticatedPriceListsPriceListsEditPricesRoute,
   AuthenticatedProductVariantsProductVariantsIdRoute:
     AuthenticatedProductVariantsProductVariantsIdRoute,
   AuthenticatedProductsProductsIdRoute: AuthenticatedProductsProductsIdRoute,
   AuthenticatedPromotionsPromotionsIdRoute:
     AuthenticatedPromotionsPromotionsIdRoute,
   AuthenticatedRolesRolesIdRoute: AuthenticatedRolesRolesIdRoute,
+  AuthenticatedSalesChannelsSalesChannelsIdRoute:
+    AuthenticatedSalesChannelsSalesChannelsIdRoute,
   AuthenticatedSellersSellersIdRoute: AuthenticatedSellersSellersIdRoute,
   AuthenticatedShippingMethodsShippingMethodsIdRoute:
     AuthenticatedShippingMethodsShippingMethodsIdRoute,
   AuthenticatedStockLocationsStockLocationsIdRoute:
     AuthenticatedStockLocationsStockLocationsIdRoute,
+  AuthenticatedStoresStoresIdRoute: AuthenticatedStoresStoresIdRoute,
   AuthenticatedTaxCategoriesTaxCategoriesIdRoute:
     AuthenticatedTaxCategoriesTaxCategoriesIdRoute,
   AuthenticatedTaxRatesTaxRatesIdRoute: AuthenticatedTaxRatesTaxRatesIdRoute,
   AuthenticatedZonesZonesIdRoute: AuthenticatedZonesZonesIdRoute,
+  AuthenticatedMarketsMarketsIdMissingPricesRoute:
+    AuthenticatedMarketsMarketsIdMissingPricesRoute,
   AuthenticatedOrdersOrdersIdModifyRoute:
     AuthenticatedOrdersOrdersIdModifyRoute,
   AuthenticatedOrdersOrdersDraftIdRoute: AuthenticatedOrdersOrdersDraftIdRoute,
@@ -1382,6 +1696,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AcceptInviteRoute: AcceptInviteRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,

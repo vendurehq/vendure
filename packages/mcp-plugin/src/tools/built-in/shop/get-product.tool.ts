@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Permission, ProductService, ProductVariantService, RequestContext } from '@vendure/core';
+import {
+    BuyerVisibilityService,
+    ChannelEnabledChecker,
+    Permission,
+    Product,
+    ProductService,
+    ProductVariantService,
+    RequestContext,
+} from '@vendure/core';
 import { idSchema, McpTool, McpToolHandler, shortText } from '@vendure/mcp-sdk';
 import { z } from 'zod';
 
@@ -39,15 +47,22 @@ export class ShopGetProductTool implements McpToolHandler<GetProductInput> {
         private readonly productService: ProductService,
         private readonly productVariantService: ProductVariantService,
         private readonly serializer: McpToolSerializerService,
+        private readonly channelEnabledChecker: ChannelEnabledChecker,
+        private readonly buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     async execute(ctx: RequestContext, input: GetProductInput) {
         const product = await this.findProduct(ctx, input);
-        if (product?.enabled !== true) {
+        if (
+            !product ||
+            !(await this.channelEnabledChecker.isOffered(ctx, Product, product)) ||
+            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, product.id)) ||
+            !(await this.buyerVisibilityService.isProductVisibleToActiveBuyer(ctx, product.id))
+        ) {
             return { product: null };
         }
         // Loading variants through ProductService instead would silently return them with no price,
-        // since only ProductVariantService works prices out per channel.
+        // since only ProductVariantService works prices out per store.
         const offset = input.variantOffset ?? 0;
         const variants = await this.productVariantService.getVariantsByProductId(
             ctx,
@@ -57,8 +72,8 @@ export class ShopGetProductTool implements McpToolHandler<GetProductInput> {
         );
         return {
             product: {
-                ...this.serializer.product(product),
-                variants: variants.items.map(variant => this.serializer.variant(variant)),
+                ...this.serializer.product(ctx, product),
+                variants: variants.items.map(variant => this.serializer.variant(ctx, variant)),
                 ...variantPaging(offset, variants),
             },
         };

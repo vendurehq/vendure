@@ -1,12 +1,13 @@
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { UserMinus } from 'lucide-react';
 import { toast } from 'sonner';
+
 import { removeCustomersFromGroupDocument } from '../customer-groups.graphql.js';
 
 /**
@@ -16,13 +17,14 @@ import { removeCustomersFromGroupDocument } from '../customer-groups.graphql.js'
  * dialog's open state mid-interaction.
  */
 export function createRemoveFromGroupBulkAction(customerGroupId: string): BulkActionComponent<any> {
-    return function RemoveFromGroupBulkAction({ selection, table }) {
+    return function RemoveFromGroupBulkAction({ selection, selectedRowIds, table }) {
         const { refetchPaginatedList } = usePaginatedList();
         const { t } = useLingui();
-        const count = selection.length;
+        const count = selectedRowIds.length;
+        const scopedApi = useScopedApi();
 
         const { mutate, isPending } = useMutation({
-            mutationFn: api.mutate(removeCustomersFromGroupDocument),
+            mutationFn: scopedApi.mutate(removeCustomersFromGroupDocument),
             onSuccess: () => {
                 // `plural` from @lingui/core/macro is used (not useLingui's `t`) because this is a
                 // non-JSX message: it compiles to an i18n._() call against the same global instance
@@ -49,20 +51,24 @@ export function createRemoveFromGroupBulkAction(customerGroupId: string): BulkAc
                 onClick={() =>
                     mutate({
                         customerGroupId,
-                        customerIds: selection.map(s => s.id),
+                        customerIds: selectedRowIds,
                     })
                 }
                 disabled={isPending}
                 label={<Trans>Remove from group</Trans>}
-                confirmationText={
+                confirmationTitle={
                     <Plural
                         value={count}
-                        one={`Are you sure you want to remove ${count} customer from this group?`}
-                        other={`Are you sure you want to remove ${count} customers from this group?`}
+                        one={`Remove ${count} customer from this group?`}
+                        other={`Remove ${count} customers from this group?`}
                     />
                 }
+                confirmationText={
+                    <Trans>The customers stay in the shop. Only the group membership is removed.</Trans>
+                }
+                confirmLabel={<Trans>Remove from group</Trans>}
                 icon={UserMinus}
-                className="text-destructive"
+                variant="destructive"
             />
         );
     };

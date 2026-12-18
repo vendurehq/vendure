@@ -1,0 +1,34 @@
+---
+title: "UseGrantableRoles"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-grantable-roles.ts" sourceLine="52" packageName="@vendure/dashboard" since="4.0.0" />
+
+Tells which Roles the active user may grant at which scope (globally, in a Store or for a
+Seller), to populate the pickers of a new role assignment. The rule is the server's
+`RoleService.canGrant`, applied to the active user's `me.scopes` (see the `role-grants`
+utils). Existing assignments need no check here: the server filters `User.roleAssignments`
+through the same rule.
+
+Each function takes a Role id and looks the Role up; the logic is in pure functions. Nothing
+is computed per Store or per Seller in advance, so the cost does not grow with the number of
+Stores.
+
+*Example*
+
+```tsx
+const { refusalAt, grantableIds } = useGrantableRoles();
+
+const reason = refusalAt(roleId, { kind: 'STORE', storeId });
+const stores = grantableIds(roleId, 'STORE'); // 'ALL' or a list of Store ids
+```
+
+```ts title="Signature"
+function useGrantableRoles(options: GrantOptions = {}): void
+```
+Parameters
+
+### options
+
+<MemberInfo kind="parameter" type={`GrantOptions`} />
+

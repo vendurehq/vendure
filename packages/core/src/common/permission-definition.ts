@@ -2,6 +2,78 @@ import { Permission } from '@vendure/common/lib/generated-types';
 
 /**
  * @description
+ * The kind of scope at which a role can be assigned: `global` (the whole installation),
+ * `store` (one Store) or `seller` (one Seller).
+ *
+ * @docsCategory auth
+ * @docsPage PermissionDefinition
+ * @since 4.0.0
+ */
+export type PermissionScope = 'global' | 'store' | 'seller';
+
+/** @internal */
+export const ALL_PERMISSION_SCOPES: readonly PermissionScope[] = ['global', 'store', 'seller'];
+
+/**
+ * @description
+ * Options of a {@link CrudPermissionDefinition}.
+ *
+ * @docsCategory auth
+ * @docsPage PermissionDefinition
+ * @since 4.0.0
+ */
+export interface CrudPermissionDefinitionOptions {
+    /**
+     * @description
+     * Returns the description of each of the permissions.
+     */
+    description?: (operation: 'create' | 'read' | 'update' | 'delete') => string;
+    /**
+     * @description
+     * The scopes at which the permissions apply: either one list for all operations, or a list
+     * per operation. An operation which is left out applies at all scopes. See
+     * {@link PermissionDefinitionConfig} for the meaning of a scope.
+     *
+     * @default ['global', 'store', 'seller']
+     */
+    scopes?: PermissionScope[] | Partial<Record<'create' | 'read' | 'update' | 'delete', PermissionScope[]>>;
+}
+
+/**
+ * @description
+ * Options of a {@link RwPermissionDefinition}.
+ *
+ * @docsCategory auth
+ * @docsPage PermissionDefinition
+ * @since 4.0.0
+ */
+export interface RwPermissionDefinitionOptions {
+    /**
+     * @description
+     * Returns the description of each of the permissions.
+     */
+    description?: (operation: 'read' | 'write') => string;
+    /**
+     * @description
+     * The scopes at which the permissions apply: either one list for both operations, or a list
+     * per operation. An operation which is left out applies at all scopes. See
+     * {@link PermissionDefinitionConfig} for the meaning of a scope.
+     *
+     * @default ['global', 'store', 'seller']
+     */
+    scopes?: PermissionScope[] | Partial<Record<'read' | 'write', PermissionScope[]>>;
+}
+
+function scopesFor<T extends string>(
+    scopes: PermissionScope[] | Partial<Record<T, PermissionScope[]>> | undefined,
+    operation: T,
+): PermissionScope[] {
+    const value = Array.isArray(scopes) ? scopes : scopes?.[operation];
+    return [...(value ?? ALL_PERMISSION_SCOPES)];
+}
+
+/**
+ * @description
  * Configures a {@link PermissionDefinition}
  *
  * @docsCategory auth
@@ -35,6 +107,18 @@ export interface PermissionDefinitionConfig {
      * @default false
      */
     internal?: boolean;
+    /**
+     * @description
+     * The scopes at which this permission applies. A role assigned to a Store or a Seller only
+     * grants the permission if the list includes `store` or `seller` respectively. A global
+     * assignment grants every permission of its role, whatever this list contains.
+     *
+     * For example, `['global']` defines a permission which a Store or Seller assignment never grants.
+     *
+     * @default ['global', 'store', 'seller']
+     * @since 4.0.0
+     */
+    scopes?: PermissionScope[];
 }
 
 /**
@@ -88,13 +172,14 @@ export class PermissionDefinition {
 
     /** @internal */
     getMetadata(): PermissionMetadata[] {
-        const { name, description, assignable, internal } = this.config;
+        const { name, description, assignable, internal, scopes } = this.config;
         return [
             {
                 name,
                 description: description || `Grants permissions on ${name} operations`,
                 assignable: assignable ?? true,
                 internal: internal ?? false,
+                scopes: [...(scopes ?? ALL_PERMISSION_SCOPES)],
             },
         ];
     }
@@ -117,6 +202,14 @@ export class PermissionDefinition {
  * @example
  * ```ts
  * export const wishlist = new CrudPermissionDefinition('Wishlist');
+ * ```
+ *
+ * ```ts
+ * export const warehouse = new CrudPermissionDefinition('Warehouse', {
+ *   description: operation => `Allows to ${operation} warehouses`,
+ *   // A Store or Seller role can read them, but only a global role can change them
+ *   scopes: { create: ['global'], update: ['global'], delete: ['global'] },
+ * });
  * ```
  *
  * ```ts
@@ -146,21 +239,22 @@ export class PermissionDefinition {
 export class CrudPermissionDefinition extends PermissionDefinition {
     constructor(
         name: string,
-        private descriptionFn?: (operation: 'create' | 'read' | 'update' | 'delete') => string,
+        private options: CrudPermissionDefinitionOptions = {},
     ) {
         super({ name });
     }
 
     /** @internal */
     getMetadata(): PermissionMetadata[] {
-        return ['Create', 'Read', 'Update', 'Delete'].map(operation => ({
+        return (['Create', 'Read', 'Update', 'Delete'] as const).map(operation => ({
             name: `${operation}${this.config.name}`,
             description:
-                typeof this.descriptionFn === 'function'
-                    ? this.descriptionFn(operation.toLocaleLowerCase() as any)
+                typeof this.options.description === 'function'
+                    ? this.options.description(operation.toLocaleLowerCase() as any)
                     : `Grants permission to ${operation.toLocaleLowerCase()} ${this.config.name}`,
             assignable: true,
             internal: false,
+            scopes: scopesFor(this.options.scopes, operation.toLowerCase() as Lowercase<typeof operation>),
         }));
     }
 
@@ -208,7 +302,9 @@ export class CrudPermissionDefinition extends PermissionDefinition {
  *
  * @example
  * ```ts
- * export const dashboardSavedViews = new RwPermissionDefinition('DashboardSavedViews');
+ * export const dashboardSavedViews = new RwPermissionDefinition('DashboardSavedViews', {
+ *   scopes: ['global', 'store'],
+ * });
  * ```
  *
  * ```ts
@@ -245,21 +341,22 @@ export class CrudPermissionDefinition extends PermissionDefinition {
 export class RwPermissionDefinition extends PermissionDefinition {
     constructor(
         name: string,
-        private descriptionFn?: (operation: 'read' | 'write') => string,
+        private options: RwPermissionDefinitionOptions = {},
     ) {
         super({ name });
     }
 
     /** @internal */
     getMetadata(): PermissionMetadata[] {
-        return ['Read', 'Write'].map(operation => ({
+        return (['Read', 'Write'] as const).map(operation => ({
             name: `${operation}${this.config.name}`,
             description:
-                typeof this.descriptionFn === 'function'
-                    ? this.descriptionFn(operation.toLocaleLowerCase() as any)
+                typeof this.options.description === 'function'
+                    ? this.options.description(operation.toLocaleLowerCase() as any)
                     : `Grants permission to ${operation.toLocaleLowerCase()} ${this.config.name}`,
             assignable: true,
             internal: false,
+            scopes: scopesFor(this.options.scopes, operation.toLowerCase() as Lowercase<typeof operation>),
         }));
     }
 

@@ -1,0 +1,17 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "shared.one"
+msgstr "One"
+
+#. js-lingui-explicit-id
+msgid "shared.two"
+msgstr "Two"
+
+#. js-lingui-explicit-id
+msgid "shared.three"
+msgstr "Three"

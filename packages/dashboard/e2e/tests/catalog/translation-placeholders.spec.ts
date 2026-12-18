@@ -2,6 +2,8 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Translation fallback placeholder feature:
@@ -125,28 +127,33 @@ test.describe('Translation fallback placeholders', () => {
             );
         }
 
-        // Then add German to the channel's available languages
-        const channelData = await client.gql(`
+        // Then add German to the default Store's default Market available languages
+        const storeData = await client.gql(`
             query {
-                activeChannel {
-                    id
-                    availableLanguageCodes
+                stores(options: { sort: { id: ASC }, take: 1 }) {
+                    items {
+                        defaultMarket {
+                            id
+                            availableLanguageCodes
+                        }
+                    }
                 }
             }
         `);
-        const channelId = channelData.activeChannel.id;
-        const currentLanguages: string[] = channelData.activeChannel.availableLanguageCodes;
+        const defaultMarket = storeData.stores.items[0].defaultMarket;
+        const marketId = defaultMarket.id as string;
+        const currentLanguages: string[] = defaultMarket.availableLanguageCodes;
         if (!currentLanguages.includes('de')) {
             await client.gql(
-                `mutation UpdateChannel($input: UpdateChannelInput!) {
-                    updateChannel(input: $input) {
-                        ... on Channel { id availableLanguageCodes }
-                        ... on LanguageNotAvailableError { errorCode message }
+                `mutation UpdateMarket($input: UpdateMarketInput!) {
+                    updateMarket(input: $input) {
+                        id
+                        availableLanguageCodes
                     }
                 }`,
                 {
                     input: {
-                        id: channelId,
+                        id: marketId,
                         availableLanguageCodes: [...currentLanguages, 'de'],
                     },
                 },
@@ -169,6 +176,24 @@ test.describe('Translation fallback placeholders', () => {
         // The name input should now show the English name as a placeholder
         const nameInput = detailPage(page).formItem('Product name').getByRole('textbox');
         await expect(nameInput).toHaveAttribute('placeholder', 'Fallback: Laptop', { timeout: 10_000 });
+    });
+
+    // OSS-2005 — All Stores has no Market or Store with a default language of its own
+    test('should show the fallback placeholder in All Stores', async ({ page, browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            // With a single Store, the server gives All Stores the default language of that Store
+            await fixtures.createStore(`e2e-fallback-${Date.now()}`);
+            await startInAllStores(page);
+            await goToLaptopProduct(page);
+            await switchContentLanguage(page, 'de');
+
+            const nameInput = detailPage(page).formItem('Product name').getByRole('textbox');
+            await expect(nameInput).toHaveAttribute('placeholder', 'Fallback: Laptop', { timeout: 10_000 });
+            await saveScreenshot(page, 'oss-2005-9c-fallback-all-stores');
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 
     // ── Test 2: Slug placeholder ────────────────────────────────────────
@@ -299,43 +324,131 @@ test.describe('Translation fallback placeholders', () => {
     // untouched. This asserts that omission, which subsumes the original stripUntouchedTranslations
     // guarantee for the non-translation-edit case.
     test('updating a non-translation field omits the untouched translations array', async ({ page }) => {
-        await goToLaptopProduct(page);
-        const productId = new URL(page.url()).pathname.split('/').pop() as string;
-
-        const dp = detailPage(page);
-        // Toggle Enabled to make the form dirty *without* touching any translation field.
-        const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
-        await expect(enabledSwitch).toBeVisible({ timeout: 10_000 });
-        // Read via isChecked() (aria-checked), not a data-state attribute — the Base UI switch
-        // doesn't expose data-state, so reading it would misdetect the state and make the toggle a
-        // no-op, leaving the form pristine and the Update button disabled.
-        const wasEnabled = await enabledSwitch.isChecked();
-        await enabledSwitch.setChecked(!wasEnabled);
-        // The toggle must have dirtied the form, enabling the Update button.
-        await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled({
-            timeout: 10_000,
-        });
-
-        const updateRequest = page.waitForRequest(
-            req => req.method() === 'POST' && (req.postData() ?? '').includes('mutation UpdateProduct('),
-            { timeout: 15_000 },
-        );
-        await page.getByRole('button', { name: 'Update', exact: true }).click();
-        const input = (await updateRequest).postDataJSON()?.variables?.input;
-
-        expect(input).toBeTruthy();
-        // `translations` was never touched, so the changed-fields-only update omits it — no empty
-        // `de` row (nor any other translation row) can be submitted on this edit path.
-        expect(input.translations).toBeUndefined();
-
-        await dp.expectSuccessToast();
-
-        // Restore the original enabled state so the shared Laptop product is unchanged for others.
+        // Use a dedicated product, not the seeded "Laptop": switching Laptop off makes the tests
+        // that run in parallel fail to add it to an order, and a failed restore leaves it off.
         const client = new VendureAdminClient(page);
         await client.login();
-        await client.gql(`mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`, {
-            input: { id: productId, enabled: wasEnabled },
-        });
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    enabled: true,
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: 'E2E Untouched Translations Product',
+                            slug: `e2e-untouched-translations-${Date.now()}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        const productId = createProduct.id as string;
+
+        try {
+            await page.goto(`/products/${productId}`);
+            await expect(detailPage(page).formItem('Product name').getByRole('textbox')).toHaveValue(
+                'E2E Untouched Translations Product',
+                { timeout: 10_000 },
+            );
+            await page.waitForLoadState('networkidle');
+            await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeDisabled({
+                timeout: 10_000,
+            });
+
+            const dp = detailPage(page);
+            // Toggle Enabled to make the form dirty *without* touching any translation field.
+            const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
+            await expect(enabledSwitch).toBeVisible({ timeout: 10_000 });
+            // Read via isChecked() (aria-checked), not a data-state attribute — the Base UI switch
+            // doesn't expose data-state, so reading it would misdetect the state and make the toggle a
+            // no-op, leaving the form pristine and the Update button disabled.
+            const wasEnabled = await enabledSwitch.isChecked();
+            await enabledSwitch.setChecked(!wasEnabled);
+            // The toggle must have dirtied the form, enabling the Update button.
+            await expect(page.getByRole('button', { name: 'Update', exact: true })).toBeEnabled({
+                timeout: 10_000,
+            });
+
+            const updateRequest = page.waitForRequest(
+                req => req.method() === 'POST' && (req.postData() ?? '').includes('mutation UpdateProduct('),
+                { timeout: 15_000 },
+            );
+            await page.getByRole('button', { name: 'Update', exact: true }).click();
+            const input = (await updateRequest).postDataJSON()?.variables?.input;
+
+            expect(input).toBeTruthy();
+            // `translations` was never touched, so the changed-fields-only update omits it — no empty
+            // `de` row (nor any other translation row) can be submitted on this edit path.
+            expect(input.translations).toBeUndefined();
+
+            await dp.expectSuccessToast();
+        } finally {
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
+        }
+    });
+
+    // #5408 — a stale tab must not revert a translation saved elsewhere. The page loads a product
+    // with `en` and `de` rows, then the `de` name changes behind the page's back (as if saved from
+    // another tab). Editing only the `en` name and saving must leave the newer `de` name alone.
+    test('editing one language does not revert another language saved elsewhere', async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const suffix = Date.now();
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    translations: [
+                        { languageCode: 'en', name: `EN ${suffix}`, slug: `en-${suffix}`, description: '' },
+                        {
+                            languageCode: 'de',
+                            name: `Stale DE ${suffix}`,
+                            slug: `de-${suffix}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        const productId = createProduct.id;
+
+        try {
+            const dp = detailPage(page);
+            await dp.gotoExisting(productId);
+            await expect(dp.formItem('Product name').getByRole('textbox')).toHaveValue(`EN ${suffix}`, {
+                timeout: 10_000,
+            });
+            await page.waitForLoadState('networkidle');
+
+            // Another tab saves a new German name.
+            await client.gql(
+                `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
+                {
+                    input: {
+                        id: productId,
+                        translations: [{ languageCode: 'de', name: `Fresh DE ${suffix}` }],
+                    },
+                },
+            );
+
+            // The stale page edits only the English name and saves.
+            await dp.fillInput('Product name', `Edited EN ${suffix}`);
+            await dp.clickUpdate();
+            await dp.expectSuccessToast();
+
+            const { product } = await client.gql(
+                `query ($id: ID!) { product(id: $id) { translations { languageCode name } } }`,
+                { id: productId },
+            );
+            const nameFor = (code: string) =>
+                product.translations.find((t: any) => t.languageCode === code)?.name;
+            expect(nameFor('en')).toBe(`Edited EN ${suffix}`);
+            expect(nameFor('de')).toBe(`Fresh DE ${suffix}`);
+        } finally {
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
+        }
     });
 
     // A create page with `setValuesForCreate`, reached from an edit page while the page stays mounted,
@@ -447,24 +560,28 @@ test.describe('Translation fallback placeholders', () => {
         const client = new VendureAdminClient(page);
         await client.login();
 
-        // Restore the channel to English only
-        const channelData = await client.gql(`
+        // Restore the default Store's default Market to English only
+        const storeData = await client.gql(`
             query {
-                activeChannel {
-                    id
+                stores(options: { sort: { id: ASC }, take: 1 }) {
+                    items {
+                        defaultMarket {
+                            id
+                        }
+                    }
                 }
             }
         `);
         await client.gql(
-            `mutation UpdateChannel($input: UpdateChannelInput!) {
-                updateChannel(input: $input) {
-                    ... on Channel { id availableLanguageCodes }
-                    ... on LanguageNotAvailableError { errorCode message }
+            `mutation UpdateMarket($input: UpdateMarketInput!) {
+                updateMarket(input: $input) {
+                    id
+                    availableLanguageCodes
                 }
             }`,
             {
                 input: {
-                    id: channelData.activeChannel.id,
+                    id: storeData.stores.items[0].defaultMarket.id,
                     availableLanguageCodes: ['en'],
                 },
             },

@@ -178,12 +178,7 @@ import { AssetServerOptions, ImageTransformPreset } from './types';
     configuration: async config => {
         const options = AssetServerPlugin.options;
         const storageStrategyFactory = options.storageStrategyFactory || defaultAssetStorageStrategyFactory;
-        config.assetOptions.assetPreviewStrategy =
-            options.previewStrategy ??
-            new SharpAssetPreviewStrategy({
-                maxWidth: options.previewMaxWidth,
-                maxHeight: options.previewMaxHeight,
-            });
+        config.assetOptions.assetPreviewStrategy = options.previewStrategy ?? new SharpAssetPreviewStrategy();
         config.assetOptions.assetStorageStrategy = await storageStrategyFactory(options);
         config.assetOptions.assetNamingStrategy = options.namingStrategy || new HashedAssetNamingStrategy();
         return config;
@@ -192,7 +187,8 @@ import { AssetServerOptions, ImageTransformPreset } from './types';
         { provide: ASSET_SERVER_PLUGIN_INIT_OPTIONS, useFactory: () => AssetServerPlugin.options },
         AssetServer,
     ],
-    compatibility: '^3.0.0',
+    // TODO(v4.0.0): '^4.0.0' once the workspace version is 4.x.
+    compatibility: '>=3.8.0 <5.0.0-0',
 })
 export class AssetServerPlugin implements NestModule, OnApplicationBootstrap, OnApplicationShutdown {
     private static options: AssetServerOptions;

@@ -1,0 +1,10 @@
+import { testConfig } from '@tools/e2e/test-config';
+import { describe } from 'vitest';
+
+import { multivendor } from './fixtures/v3-channels/multivendor';
+import { orderStoresMigrationSuite } from './utils/order-stores-migration-suite';
+
+// It has Aggregate and seller Orders
+describe('migrateOrdersToStores() with the multivendor fixture', () => {
+    orderStoresMigrationSuite([multivendor], testConfig());
+});

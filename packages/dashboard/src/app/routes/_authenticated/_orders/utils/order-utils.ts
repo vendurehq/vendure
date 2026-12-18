@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { getGraphQlInputName } from '@/vdb/framework/form-engine/form-schema-tools.js';
 import { VariablesOf } from 'gql.tada';
 
 import { modifyOrderDocument } from '../orders.graphql.js';
@@ -86,10 +86,156 @@ export function canAddFulfillment(order: Order): boolean {
     );
 }
 
-export function getSeller<T>(order: { channels: Array<{ code: string; seller: T }> }) {
-    // Find the seller channel (non-default channel)
-    const sellerChannel = order.channels.find(channel => channel.code !== DEFAULT_CHANNEL_CODE);
-    return sellerChannel?.seller;
+export function getSeller<T extends { id: string }>(order: { seller?: T | null }): T | null | undefined {
+    return order.seller ?? undefined;
+}
+
+/**
+ * Maps the Seller faceted filter (`seller`) to `sellerId` in Store/global scopes, and strips any
+ * persisted `seller` filter clause when active in a Seller scope where the Seller filter is hidden.
+ */
+export function transformOrderListVariables<T extends { options?: { filter?: Record<string, any> } }>(
+    input: T,
+    options: { isSellerScope: boolean },
+): T {
+    const filter = input.options?.filter;
+    if (!filter?._and || !Array.isArray(filter._and)) {
+        return input;
+    }
+    const nextAnd = options.isSellerScope
+        ? filter._and.filter((clause: Record<string, any>) => !('seller' in clause))
+        : filter._and.map((clause: Record<string, any>) =>
+              'seller' in clause ? { sellerId: clause.seller } : clause,
+          );
+    const nextFilter = { ...filter };
+    if (nextAnd.length > 0) {
+        nextFilter._and = nextAnd;
+    } else {
+        delete nextFilter._and;
+    }
+    return {
+        ...input,
+        options: {
+            ...input.options,
+            filter: Object.keys(nextFilter).length > 0 ? nextFilter : undefined,
+        },
+    };
+}
+
+type CustomFieldInputConfig = Parameters<typeof getGraphQlInputName>[0];
+
+/**
+ * Converts OrderLine custom field values, as returned by the order queries, to the shape of
+ * `OrderLineCustomFieldsInput`. Each relation field is renamed to its input name (e.g. `seller`
+ * to `sellerId`) and the related entity is replaced by its id. A value which is already present
+ * under the input name, as set by the custom fields form, is kept.
+ */
+export function toCustomFieldsInput(
+    customFields: Record<string, any> | undefined,
+    customFieldConfigs: CustomFieldInputConfig[],
+): Record<string, any> | undefined {
+    if (!customFields) {
+        return customFields;
+    }
+    const idOf = (value: any) => (value && typeof value === 'object' ? value.id : value);
+    const result = { ...customFields };
+    for (const config of customFieldConfigs) {
+        if (config.type !== 'relation' || !(config.name in result)) {
+            continue;
+        }
+        const value = result[config.name];
+        delete result[config.name];
+        const inputName = getGraphQlInputName(config);
+        if (!(inputName in result)) {
+            result[inputName] = config.list ? (value?.map(idOf) ?? null) : (idOf(value) ?? null);
+        }
+    }
+    return result;
+}
+
+/**
+ * Converts Address custom field values, as returned by the address queries, to the shape of
+ * the Address custom fields input used when setting an Order address. Readonly fields are not
+ * part of the input type, so only the writable fields are kept, and relation fields are
+ * converted by {@link toCustomFieldsInput}.
+ */
+export function toAddressCustomFieldsInput(
+    customFields: Record<string, any> | null | undefined,
+    customFieldConfigs: Array<CustomFieldInputConfig & { readonly?: boolean | null }>,
+): Record<string, any> | undefined {
+    if (!customFields) {
+        return undefined;
+    }
+    const writableConfigs = customFieldConfigs.filter(config => !config.readonly);
+    const writable: Record<string, any> = {};
+    for (const config of writableConfigs) {
+        for (const key of [config.name, getGraphQlInputName(config)]) {
+            if (key in customFields) {
+                writable[key] = customFields[key];
+            }
+        }
+    }
+    return toCustomFieldsInput(writable, writableConfigs);
+}
+
+/**
+ * Applies {@link toCustomFieldsInput} to the custom fields of each added and adjusted line.
+ */
+export function toModifyOrderInput(
+    input: ModifyOrderInput,
+    orderLineCustomFieldConfigs: CustomFieldInputConfig[],
+): ModifyOrderInput {
+    const convertLine = <T>(line: T): T => {
+        const customFields = (line as WithCustomFields<T>).customFields;
+        return customFields
+            ? { ...line, customFields: toCustomFieldsInput(customFields, orderLineCustomFieldConfigs) }
+            : line;
+    };
+    return {
+        ...input,
+        adjustOrderLines: input.adjustOrderLines?.map(convertLine),
+        addItems: input.addItems?.map(convertLine),
+    };
+}
+
+/**
+ * One of the options of a ShippingMethod, as listed by `eligibleShippingMethodsForDraftOrder`.
+ */
+export interface ShippingOptionInfo {
+    code?: string | null;
+    name?: string | null;
+    priceWithTax: number;
+}
+
+/**
+ * A ShippingMethod chosen for an Order, and optionally one of its options.
+ */
+export interface ShippingMethodSelection {
+    shippingMethodId: string;
+    /**
+     * The code of one of the ShippingMethod's options. Omitted to let the server pick the cheapest.
+     */
+    shippingOptionCode?: string | null;
+}
+
+/**
+ * The shipping method selections of a ModifyOrderInput, whichever of its two fields holds them.
+ */
+export function getShippingSelections(
+    input: Pick<ModifyOrderInput, 'shippingMethods' | 'shippingMethodIds'>,
+): ShippingMethodSelection[] | undefined {
+    return input.shippingMethods ?? input.shippingMethodIds?.map(shippingMethodId => ({ shippingMethodId }));
+}
+
+/**
+ * The option the server uses for a selection: the one with the given code or, without a code,
+ * the cheapest, which is listed first.
+ */
+export function findSelectedShippingOption<T extends { code?: string | null }>(
+    options: T[] | undefined,
+    shippingOptionCode: string | null | undefined,
+): T | undefined {
+    return shippingOptionCode != null ? options?.find(o => o.code === shippingOptionCode) : options?.[0];
 }
 
 /**
@@ -99,15 +245,35 @@ export function computePendingOrder(
     order: Order,
     input: ModifyOrderInput,
     addedVariants: Map<string, ProductVariantInfo>,
-    eligibleShippingMethods?: Array<{ id: string; name: string; priceWithTax: number }>,
+    eligibleShippingMethods?: Array<{
+        id: string;
+        name: string;
+        priceWithTax: number;
+        options?: ShippingOptionInfo[];
+    }>,
     orderLineCustomFieldNames?: string[],
 ): Order {
+    // Adjust kits: each line of a kit changes with the kit
+    const groupQuantity = (groupId: string | undefined) =>
+        input.adjustOrderLineGroups?.find(g => g.orderLineGroupId === groupId)?.quantity;
+    const lineGroups = order.lineGroups?.map(group => {
+        const quantity = groupQuantity(group.id);
+        return quantity != null ? { ...group, quantity } : group;
+    });
+
     // Adjust lines
     const lines = order.lines.map(line => {
+        const kitQuantity = groupQuantity(line.group?.id);
+        if (kitQuantity != null) {
+            return { ...line, quantity: kitQuantity * (line.groupQuantity ?? 1), charges: [] };
+        }
         const adjust = input.adjustOrderLines?.find(l => l.orderLineId === line.id);
         const adjustCf = (adjust as WithCustomFields<typeof adjust>)?.customFields;
         const lineCf = (line as WithCustomFields<typeof line>).customFields;
-        return adjust ? { ...line, quantity: adjust.quantity, customFields: adjustCf ?? lineCf } : line;
+        // The stored charges are for the old quantity. The preview shows the charges of the new one.
+        return adjust
+            ? { ...line, quantity: adjust.quantity, customFields: adjustCf ?? lineCf, charges: [] }
+            : line;
     });
 
     const customFieldsTemplate =
@@ -140,31 +306,77 @@ export function computePendingOrder(
         })
         .filter(x => x != null);
 
+    const shippingSelections = getShippingSelections(input);
+
     return {
         ...order,
         lines: [...lines, ...(addedLines ?? [])],
+        lineGroups,
         couponCodes: input.couponCodes ?? [],
-        shippingLines: input.shippingMethodIds
-            ? input.shippingMethodIds
-                  .map(shippingMethodId => {
+        shippingLines: shippingSelections
+            ? shippingSelections
+                  .map(({ shippingMethodId, shippingOptionCode }) => {
                       const shippingMethod = eligibleShippingMethods?.find(
                           method => method.id === shippingMethodId,
                       );
                       if (!shippingMethod) {
                           return;
                       }
+                      const option = findSelectedShippingOption(shippingMethod.options, shippingOptionCode);
+                      const { options: _options, ...method } = shippingMethod;
                       return {
                           shippingMethod: {
-                              ...shippingMethod,
+                              ...method,
                               fulfillmentHandlerCode: 'manual',
                           },
-                          discountedPriceWithTax: shippingMethod?.priceWithTax ?? 0,
+                          discountedPriceWithTax: option?.priceWithTax ?? shippingMethod.priceWithTax,
+                          shippingOptionCode: option?.code ?? null,
+                          shippingOptionName: option?.name ?? null,
                           id: shippingMethodId,
                       } as any;
                   })
                   .filter(x => x !== undefined)
             : order.shippingLines,
     };
+}
+
+/**
+ * The label for a ShippingLine: the ShippingMethod's name, followed by the chosen ShippingOption's
+ * name if the ShippingMethod offers several options. A ShippingLine without a ShippingMethod gives
+ * the option's name, or an empty string.
+ */
+export function getShippingLineLabel(shippingLine: {
+    shippingMethod?: { name: string } | null;
+    shippingOptionName?: string | null;
+}): string {
+    const methodName = shippingLine.shippingMethod?.name;
+    const optionName = shippingLine.shippingOptionName;
+    if (!methodName) {
+        // An imported ShippingLine may have no ShippingMethod
+        return optionName ?? '';
+    }
+    return optionName ? `${methodName}: ${optionName}` : methodName;
+}
+
+/**
+ * The name of the OrderLine or ShippingLine that a pricing problem is about, or `undefined` when
+ * the problem is with the whole Order.
+ */
+export function getPricingProblemTarget(
+    order: {
+        lines: ReadonlyArray<{ id: string; productVariant: { name: string } }>;
+        shippingLines: ReadonlyArray<Parameters<typeof getShippingLineLabel>[0] & { id: string }>;
+    },
+    problem: { orderLineId?: string | null; shippingLineId?: string | null },
+): string | undefined {
+    if (problem.orderLineId) {
+        return order.lines.find(line => line.id === problem.orderLineId)?.productVariant.name;
+    }
+    if (problem.shippingLineId) {
+        const shippingLine = order.shippingLines.find(line => line.id === problem.shippingLineId);
+        return shippingLine ? getShippingLineLabel(shippingLine) || undefined : undefined;
+    }
+    return undefined;
 }
 
 /**
@@ -227,4 +439,124 @@ export function canRefundOrder(order: Order): boolean {
     const hasSettled = orderHasSettledPayments(order);
     const notInInitialState = order.state !== 'PaymentAuthorized' && order.active !== true;
     return hasSettled && notInInitialState;
+}
+
+/**
+ * Determines if the "Cancel order" action should be shown for an order.
+ * Covers placed regular orders with no settled payment, which `canRefundOrder` excludes.
+ * Requires `Cancelled` in `nextStates` because `cancelOrder` cancels the lines before
+ * it attempts the state transition.
+ */
+export function canCancelOrderWithoutRefund(order: Order): boolean {
+    if (!order || order.type !== 'Regular' || order.active === true) return false;
+    return !orderHasSettledPayments(order) && order.nextStates.includes('Cancelled');
+}
+
+/**
+ * The parts of a modified Order that {@link compareModificationDiscounts} compares.
+ */
+export interface ModificationDiscountsPreview {
+    totalWithTax: number;
+    discounts: Array<{ adjustmentSource: string; description: string; amountWithTax: number }>;
+}
+
+/**
+ * One discount of a modification previewed twice: once keeping the discounts the Order was paid
+ * with, and once re-applying the promotions. An amount is `null` when the discount is absent.
+ */
+export interface DiscountComparisonRow {
+    adjustmentSource: string;
+    description: string;
+    keptAmountWithTax: number | null;
+    reappliedAmountWithTax: number | null;
+}
+
+/**
+ * Lines up the discounts of the two previews of a modification by their source. Returns an
+ * empty array when both previews have the same discounts and total, in which case there is
+ * nothing for the administrator to choose between.
+ */
+export function compareModificationDiscounts(
+    kept: ModificationDiscountsPreview,
+    reapplied: ModificationDiscountsPreview,
+): DiscountComparisonRow[] {
+    const rows = new Map<string, DiscountComparisonRow>();
+    for (const discount of kept.discounts) {
+        rows.set(discount.adjustmentSource, {
+            adjustmentSource: discount.adjustmentSource,
+            description: discount.description,
+            keptAmountWithTax: discount.amountWithTax,
+            reappliedAmountWithTax: null,
+        });
+    }
+    for (const discount of reapplied.discounts) {
+        const row = rows.get(discount.adjustmentSource);
+        if (row) {
+            row.reappliedAmountWithTax = discount.amountWithTax;
+        } else {
+            rows.set(discount.adjustmentSource, {
+                adjustmentSource: discount.adjustmentSource,
+                description: discount.description,
+                keptAmountWithTax: null,
+                reappliedAmountWithTax: discount.amountWithTax,
+            });
+        }
+    }
+    const differ =
+        kept.totalWithTax !== reapplied.totalWithTax ||
+        [...rows.values()].some(row => row.keptAmountWithTax !== row.reappliedAmountWithTax);
+    return differ ? [...rows.values()] : [];
+}
+
+/**
+ * Whether the coupon codes of a modification differ from the Order's, compared case-insensitively
+ * as the server does. The input usually carries the Order's coupon codes even when unchanged.
+ */
+export function couponCodesChanged(current: string[], next: string[] | null | undefined): boolean {
+    if (next == null) {
+        return false;
+    }
+    const lower = (codes: string[]) => new Set(codes.map(code => code.toLowerCase()));
+    const a = lower(current);
+    const b = lower(next);
+    return a.size !== b.size || [...a].some(code => !b.has(code));
+}
+
+/**
+ * What a draft order needs before it can be completed.
+ */
+export interface DraftCompletionState {
+    hasCustomer: boolean;
+    hasLines: boolean;
+    hasShippingMethod: boolean;
+    isDraftState: boolean;
+    /**
+     * The prices are an estimate. The default order process refuses to move such an order to
+     * payment, so the draft can't be completed until it is priced again.
+     */
+    isEstimate?: boolean;
+}
+
+export type DraftCompletionBlocker = 'customer' | 'lines' | 'shipping' | 'state' | 'estimate';
+
+/**
+ * The first reason why a draft order can't be completed, or `undefined` when it can.
+ */
+export function getDraftCompletionBlocker(state: DraftCompletionState): DraftCompletionBlocker | undefined {
+    if (!state.hasCustomer) {
+        return 'customer';
+    }
+    if (!state.hasLines) {
+        return 'lines';
+    }
+    if (!state.hasShippingMethod) {
+        return 'shipping';
+    }
+    if (!state.isDraftState) {
+        return 'state';
+    }
+    if (state.isEstimate) {
+        return 'estimate';
+    }
+    return undefined;
 }

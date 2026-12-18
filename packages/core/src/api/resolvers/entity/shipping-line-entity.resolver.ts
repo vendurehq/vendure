@@ -16,7 +16,7 @@ export class ShippingLineEntityResolver {
             // which is never exposed to the outside world.
             const shippingMethodId = shippingLine.shippingMethodId;
             // Fall back to an unscoped lookup only when the method is no longer in
-            // this channel (unassigned/deleted but still referenced), so the
+            // this store (unassigned/deleted but still referenced), so the
             // non-nullable field resolves without broadening visibility otherwise.
             const scoped = await this.shippingMethodService.findOne(ctx, shippingMethodId, true);
             return scoped ?? this.shippingMethodService.findOne(ctx, shippingMethodId, true, [], false);

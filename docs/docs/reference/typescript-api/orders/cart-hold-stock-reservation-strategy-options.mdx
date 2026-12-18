@@ -1,0 +1,40 @@
+---
+title: "CartHoldStockReservationStrategyOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/cart-hold-stock-reservation-strategy.ts" sourceLine="16" packageName="@vendure/core" since="4.0.0" />
+
+Options for the [CartHoldStockReservationStrategy](/reference/typescript-api/orders/cart-hold-stock-reservation-strategy#cartholdstockreservationstrategy).
+
+```ts title="Signature"
+interface CartHoldStockReservationStrategyOptions {
+    guestHoldTime?: string | number;
+    customerHoldTime?: string | number;
+    maxReservedQuantityPerOrderLine?: number;
+}
+```
+
+<div className="members-wrapper">
+
+### guestHoldTime
+
+<MemberInfo kind="property" type={`string | number`} default={`'5m'`}   />
+
+How long the cart of a guest holds its stock after the last change to the cart. A number of
+milliseconds, or a value for [ms](https://github.com/vercel/ms), e.g. `'5m'`.
+### customerHoldTime
+
+<MemberInfo kind="property" type={`string | number`} default={`'15m'`}   />
+
+How long the cart of a signed-in Customer (a Customer with a User) holds its stock after the
+last change to the cart. A number of milliseconds, or a value for
+[ms](https://github.com/vercel/ms), e.g. `'15m'`.
+### maxReservedQuantityPerOrderLine
+
+<MemberInfo kind="property" type={`number`} default={`no limit`}   />
+
+The most units one OrderLine reserves. A line with a larger quantity is accepted, and only
+this many of its units are reserved.
+
+
+</div>

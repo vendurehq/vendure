@@ -1,0 +1,19 @@
+---
+title: "ListingStatus"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/listing/listing.entity.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+The status of a [Listing](/reference/typescript-api/entities/listing#listing).
+
+- `PENDING`: waiting for approval. The variant is not on sale in the Store.
+- `APPROVED`: the variant is on sale in the Store, if it is also enabled.
+- `PAUSED`: taken off sale in the Store.
+
+```ts title="Signature"
+enum ListingStatus {
+    PENDING = 'PENDING'
+    APPROVED = 'APPROVED'
+    PAUSED = 'PAUSED'
+}
+```

@@ -11,6 +11,7 @@ import {
     SingleRelationInput,
     Textarea,
 } from '@vendure/dashboard';
+
 import { graphql } from '../../../graphql/graphql';
 
 export const TextareaCustomField: DashboardFormComponent = props => {

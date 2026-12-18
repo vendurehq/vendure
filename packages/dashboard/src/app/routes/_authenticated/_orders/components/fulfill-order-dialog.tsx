@@ -13,8 +13,7 @@ import {
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
-import { api } from '@/vdb/graphql/api.js';
-import { graphql } from '@/vdb/graphql/graphql.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
@@ -23,6 +22,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { fulfillmentHandlersDocument, fulfillOrderDocument } from '../orders.graphql.js';
+import { getAvailableKitUnits, getKitLineQuantities, getOrderTableRows } from '../utils/order-line-groups.js';
 import { Order } from '../utils/order-types.js';
 
 interface FulfillOrderDialogProps {
@@ -40,6 +40,7 @@ interface FulfillmentQuantity {
 }
 
 export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDialogProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [open, setOpen] = useState(false);
@@ -51,28 +52,12 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
     // Get fulfillment handlers
     const { data: fulfillmentHandlersData } = useQuery({
         queryKey: ['fulfillmentHandlers'],
-        queryFn: () => api.query(fulfillmentHandlersDocument),
-        staleTime: 1000 * 60 * 60 * 5,
-    });
-
-    // Get global settings for inventory tracking
-    const { data: globalSettingsData } = useQuery({
-        queryKey: ['globalSettings'],
-        queryFn: () =>
-            api.query(
-                graphql(`
-                    query GetGlobalSettings {
-                        globalSettings {
-                            trackInventory
-                        }
-                    }
-                `),
-            ),
+        queryFn: () => scopedApi.query(fulfillmentHandlersDocument),
         staleTime: 1000 * 60 * 60 * 5,
     });
 
     const fulfillOrderMutation = useMutation({
-        mutationFn: api.mutate(fulfillOrderDocument),
+        mutationFn: scopedApi.mutate(fulfillOrderDocument),
         onSuccess: (result: any) => {
             const { addFulfillmentToOrder } = result;
             if (addFulfillmentToOrder.__typename === 'Fulfillment') {
@@ -102,11 +87,9 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
 
     // Initialize fulfillment quantities when dialog opens
     const initializeFulfillmentQuantities = () => {
-        if (!globalSettingsData?.globalSettings) return;
-
         const quantities: { [lineId: string]: FulfillmentQuantity } = {};
         order.lines.forEach(line => {
-            const fulfillCount = getFulfillableCount(line, globalSettingsData.globalSettings.trackInventory);
+            const fulfillCount = getFulfillableCount(line);
             quantities[line.id] = { fulfillCount, max: fulfillCount };
         });
         setFulfillmentQuantities(quantities);
@@ -128,13 +111,12 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
         }
     };
 
-    const getFulfillableCount = (line: Order['lines'][number], globalTrackInventory: boolean): number => {
-        const { trackInventory, stockOnHand } = line.productVariant;
-        const effectiveTrackInventory =
-            trackInventory === 'INHERIT' ? globalTrackInventory : trackInventory === 'TRUE';
-
+    const getFulfillableCount = (line: Order['lines'][number]): number => {
+        // `tracksInventory` is resolved by the server (StockLevel, then variant, then Store), so
+        // the dialog does not re-implement that resolution.
+        const { tracksInventory, stockOnHand } = line.productVariant;
         const unfulfilledCount = getUnfulfilledCount(line);
-        return effectiveTrackInventory ? Math.min(unfulfilledCount, stockOnHand) : unfulfilledCount;
+        return tracksInventory ? Math.min(unfulfilledCount, stockOnHand) : unfulfilledCount;
     };
 
     const getUnfulfilledCount = (line: Order['lines'][number]): number => {
@@ -153,6 +135,103 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
             ...prev,
             [lineId]: { ...prev[lineId], fulfillCount },
         }));
+    };
+
+    const renderLineRow = (line: Order['lines'][number], isKitLine: boolean) => {
+        const quantity = fulfillmentQuantities[line.id];
+        if (!quantity || quantity.max <= 0) return null;
+
+        return (
+            <div
+                key={line.id}
+                className={`flex items-center justify-between p-3 border rounded-md ${isKitLine ? 'ms-6' : ''}`}
+            >
+                <div className="flex-1">
+                    <div className="font-medium">{line.productVariant.name}</div>
+                    <div className="text-sm text-muted-foreground">SKU: {line.productVariant.sku}</div>
+                    <div className="text-sm text-muted-foreground">
+                        <Trans>
+                            {quantity.max} of {line.quantity} available to fulfill
+                        </Trans>
+                    </div>
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Label htmlFor={`quantity-${line.id}`}>
+                        <Trans>Quantity</Trans>
+                    </Label>
+                    <Input
+                        id={`quantity-${line.id}`}
+                        type="number"
+                        min="0"
+                        max={quantity.max}
+                        value={quantity.fulfillCount}
+                        data-testid="fulfill-quantity"
+                        onChange={e => {
+                            const value = Number.parseInt(e.target.value) || 0;
+                            updateFulfillmentQuantity(line.id, value);
+                        }}
+                        className="w-20"
+                    />
+                </div>
+            </div>
+        );
+    };
+
+    // The header of a kit. Its quantity fills the quantity of each of its lines, so that whole
+    // kits are fulfilled. The lines can still be changed one by one.
+    const renderKitRow = (group: Order['lineGroups'][number], lines: Array<Order['lines'][number]>) => {
+        const maxKits = getAvailableKitUnits(lines, line => fulfillmentQuantities[line.id]?.max ?? 0);
+        if (!lines.some(line => (fulfillmentQuantities[line.id]?.max ?? 0) > 0)) {
+            return null;
+        }
+        const kits = getAvailableKitUnits(lines, line => fulfillmentQuantities[line.id]?.fulfillCount ?? 0);
+        return (
+            <div
+                key={`kit-${group.id}`}
+                className="flex items-center justify-between p-3 border rounded-md bg-muted/50"
+                data-testid="fulfill-kit"
+            >
+                <div className="flex-1">
+                    <div className="font-medium">
+                        {group.name}{' '}
+                        <span className="text-muted-foreground font-normal">
+                            (<Trans>Kit</Trans>)
+                        </span>
+                    </div>
+                    <div className="text-sm text-muted-foreground">SKU: {group.sku}</div>
+                    <div className="text-sm text-muted-foreground">
+                        <Trans>
+                            {maxKits} of {group.quantity} kits available to fulfill
+                        </Trans>
+                    </div>
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Label htmlFor={`kit-quantity-${group.id}`}>
+                        <Trans>Kits</Trans>
+                    </Label>
+                    <Input
+                        id={`kit-quantity-${group.id}`}
+                        type="number"
+                        min="0"
+                        max={maxKits}
+                        value={kits}
+                        data-testid="fulfill-kit-quantity"
+                        onChange={e => {
+                            const value = Math.min(Number.parseInt(e.target.value) || 0, maxKits);
+                            const quantities = getKitLineQuantities(lines, value);
+                            setFulfillmentQuantities(prev => {
+                                const next = { ...prev };
+                                for (const line of lines) {
+                                    next[line.id] = { ...prev[line.id], fulfillCount: quantities[line.id] };
+                                }
+                                return next;
+                            });
+                        }}
+                        className="w-20"
+                    />
+                </div>
+            </div>
+        );
     };
 
     const canSubmit = (): boolean => {
@@ -223,7 +302,7 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
                 <Trans>Fulfill order</Trans>
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-hidden flex flex-col">
+                <DialogContent size="xl" className="max-h-[90vh] overflow-hidden flex flex-col">
                     <DialogHeader>
                         <DialogTitle>
                             <Trans>Fulfill order</Trans>
@@ -244,46 +323,11 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
                                 <div className="font-medium">
                                     <Trans>Order lines</Trans>
                                 </div>
-                                {order.lines.map(line => {
-                                    const quantity = fulfillmentQuantities[line.id];
-                                    if (!quantity || quantity.max <= 0) return null;
-
-                                    return (
-                                        <div
-                                            key={line.id}
-                                            className="flex items-center justify-between p-3 border rounded-md"
-                                        >
-                                            <div className="flex-1">
-                                                <div className="font-medium">{line.productVariant.name}</div>
-                                                <div className="text-sm text-muted-foreground">
-                                                    SKU: {line.productVariant.sku}
-                                                </div>
-                                                <div className="text-sm text-muted-foreground">
-                                                    <Trans>
-                                                        {quantity.max} of {line.quantity} available to fulfill
-                                                    </Trans>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center space-x-2">
-                                                <Label htmlFor={`quantity-${line.id}`}>
-                                                    <Trans>Quantity</Trans>
-                                                </Label>
-                                                <Input
-                                                    id={`quantity-${line.id}`}
-                                                    type="number"
-                                                    min="0"
-                                                    max={quantity.max}
-                                                    value={quantity.fulfillCount}
-                                                    data-testid="fulfill-quantity"
-                                                    onChange={e => {
-                                                        const value = Number.parseInt(e.target.value) || 0;
-                                                        updateFulfillmentQuantity(line.id, value);
-                                                    }}
-                                                    className="w-20"
-                                                />
-                                            </div>
-                                        </div>
-                                    );
+                                {getOrderTableRows(order.lines, order.lineGroups).map(row => {
+                                    if (row.type === 'kit') {
+                                        return renderKitRow(row.group, row.lines);
+                                    }
+                                    return renderLineRow(row.line, row.type === 'kit-line');
                                 })}
                             </div>
 

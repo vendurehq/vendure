@@ -1,11 +1,14 @@
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
 import { Check } from 'lucide-react';
+
 import { testShippingMethodDocument } from '../shipping-methods.graphql.js';
+
 import { MetadataBadges } from './metadata-badges.js';
 import { PriceDisplay } from './price-display.js';
 import { ShippingMethodTestResultWrapper } from './shipping-method-test-result-wrapper.js';
+import { ShippingOptionList } from './shipping-option-list.js';
 
 export type TestShippingMethodResult = ResultOf<typeof testShippingMethodDocument>['testShippingMethod'];
 
@@ -19,15 +22,15 @@ interface TestSingleMethodResultProps {
 }
 
 export function TestSingleMethodResult({
-                                           testResult,
-                                           okToRun,
-                                           testDataUpdated,
-                                           hasTestedOnce,
-                                           onRunTest,
-                                           loading = false,
-                                       }: Readonly<TestSingleMethodResultProps>) {
-    const { activeChannel } = useChannel();
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    testResult,
+    okToRun,
+    testDataUpdated,
+    hasTestedOnce,
+    onRunTest,
+    loading = false,
+}: Readonly<TestSingleMethodResultProps>) {
+    const { market, store } = useScope();
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const showEmptyState = testResult === undefined && hasTestedOnce && !testDataUpdated && !loading;
 
     return (
@@ -67,6 +70,10 @@ export function TestSingleMethodResult({
                                     <div className="flex-1">
                                         <MetadataBadges metadata={testResult.quote.metadata} />
                                     </div>
+                                    <ShippingOptionList
+                                        options={testResult.options}
+                                        currencyCode={currencyCode}
+                                    />
                                 </div>
                             )}
                         </div>

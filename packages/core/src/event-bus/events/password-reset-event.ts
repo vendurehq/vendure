@@ -10,7 +10,10 @@ import { VendureEvent } from '../vendure-event';
  * @docsPage Event Types
  */
 export class PasswordResetEvent extends VendureEvent {
-    constructor(public ctx: RequestContext, public user: User) {
+    constructor(
+        public ctx: RequestContext,
+        public user: User,
+    ) {
         super();
     }
 }

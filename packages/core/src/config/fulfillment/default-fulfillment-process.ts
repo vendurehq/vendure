@@ -82,6 +82,10 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
         const { fulfillmentHandlers } = configService.shippingOptions;
         const fulfillmentHandler = fulfillmentHandlers.find(h => h.code === data.fulfillment.handlerCode);
         if (fulfillmentHandler) {
+            if (fulfillmentHandler.hasOnFulfillmentTransition) {
+                // The hook may call a carrier, which a retry of the transaction would call again.
+                connection.preventTransactionRetry(data.ctx);
+            }
             const result = await awaitPromiseOrObservable(
                 fulfillmentHandler.onFulfillmentTransition(fromState, toState, data),
             );
@@ -96,8 +100,10 @@ export const defaultFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
                 orderLineId: l.orderLineId,
                 quantity: l.quantity,
             }));
-            await stockMovementService.createCancellationsForOrderLines(ctx, orderLineInput);
-            await stockMovementService.createAllocationsForOrderLines(ctx, orderLineInput);
+            // Puts the sold units back on hand and allocates them to the lines again, with the
+            // same tracked state as the Sales being reversed, so the stock figures end up as they
+            // were before the Fulfillment whatever trackInventory is now.
+            await stockMovementService.reverseSalesForOrderLines(ctx, orderLineInput);
         }
         if (fromState === 'Created' && toState === 'Pending') {
             await stockMovementService.createSalesForOrder(ctx, fulfillment.lines);

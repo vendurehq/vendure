@@ -8,6 +8,16 @@ export const administratorItemFragment = graphql(`
         firstName
         lastName
         emailAddress
+        invite {
+            status
+            invitedAt
+            expiresAt
+            invitedBy {
+                id
+                firstName
+                lastName
+            }
+        }
         user {
             id
             identifier
@@ -47,16 +57,16 @@ export const administratorDetailDocument = graphql(
                     roleAssignments {
                         id
                         roleId
-                        channelId
+                        scope {
+                            kind
+                            storeId
+                            sellerId
+                        }
                         role {
                             id
                             code
                             description
                             permissions
-                        }
-                        channel {
-                            id
-                            code
                         }
                     }
                 }
@@ -71,6 +81,10 @@ export const createAdministratorDocument = graphql(`
     mutation CreateAdministrator($input: CreateAdministratorInput!) {
         createAdministrator(input: $input) {
             id
+            emailAddress
+            invite {
+                expiresAt
+            }
         }
     }
 `);
@@ -113,6 +127,29 @@ export const removeRolesFromUserDocument = graphql(`
     mutation RemoveRolesFromUser($input: RemoveRolesFromUserInput!) {
         removeRolesFromUser(input: $input) {
             id
+        }
+    }
+`);
+
+export const resendAdministratorInviteDocument = graphql(`
+    mutation ResendAdministratorInvite($administratorId: ID!) {
+        resendAdministratorInvite(administratorId: $administratorId) {
+            id
+            emailAddress
+            invite {
+                status
+                invitedAt
+                expiresAt
+            }
+        }
+    }
+`);
+
+export const revokeAdministratorInviteDocument = graphql(`
+    mutation RevokeAdministratorInvite($administratorId: ID!) {
+        revokeAdministratorInvite(administratorId: $administratorId) {
+            result
+            message
         }
     }
 `);

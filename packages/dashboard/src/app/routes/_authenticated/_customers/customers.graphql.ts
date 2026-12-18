@@ -19,6 +19,10 @@ export const customerListDocument = graphql(`
                     id
                     verified
                 }
+                pool {
+                    id
+                    code
+                }
             }
             totalItems
         }
@@ -60,6 +64,10 @@ export const customerDetailDocument = graphql(
                 lastName
                 phoneNumber
                 emailAddress
+                pool {
+                    id
+                    code
+                }
                 groups {
                     id
                     name
@@ -96,6 +104,7 @@ export const customerOrderListDocument = graphql(`
                     total
                     totalWithTax
                     currencyCode
+                    storeId
                 }
                 totalItems
             }
@@ -246,6 +255,54 @@ export const deleteCustomersDocument = graphql(`
 export const requestCustomerPasswordResetDocument = graphql(`
     mutation RequestCustomerPasswordReset($id: ID!) {
         requestCustomerPasswordReset(id: $id) {
+            success
+        }
+    }
+`);
+
+export const createCustomerImpersonationCodeDocument = graphql(`
+    mutation CreateCustomerImpersonationCode($customerId: ID!) {
+        createCustomerImpersonationCode(customerId: $customerId) {
+            __typename
+            ... on CustomerImpersonationCode {
+                storefrontUrl
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+export const customerImpersonationSessionListDocument = graphql(`
+    query GetCustomerImpersonationSessionList($options: CustomerImpersonationSessionListOptions) {
+        customerImpersonationSessions(options: $options) {
+            items {
+                id
+                createdAt
+                updatedAt
+                expiresAt
+                customer {
+                    id
+                    firstName
+                    lastName
+                    emailAddress
+                }
+                administrator {
+                    id
+                    firstName
+                    lastName
+                }
+            }
+            totalItems
+        }
+    }
+`);
+
+export const endCustomerImpersonationSessionDocument = graphql(`
+    mutation EndCustomerImpersonationSession($id: ID!) {
+        endCustomerImpersonationSession(id: $id) {
             success
         }
     }

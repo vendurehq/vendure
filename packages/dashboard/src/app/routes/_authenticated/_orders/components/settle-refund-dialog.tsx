@@ -20,11 +20,11 @@ type SettleRefundDialogProps = {
 };
 
 export function SettleRefundDialog({
-                                       open,
-                                       onOpenChange,
-                                       onSettle,
-                                       isLoading,
-                                   }: Readonly<SettleRefundDialogProps>) {
+    open,
+    onOpenChange,
+    onSettle,
+    isLoading,
+}: Readonly<SettleRefundDialogProps>) {
     const [transactionId, setTransactionId] = useState('');
 
     const handleSettle = () => {

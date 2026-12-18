@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     DefaultOrderPlacedStrategy,
@@ -12,9 +15,6 @@ import {
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
 import {
@@ -400,7 +400,7 @@ describe('Draft Orders resolver', () => {
 
         expect(setDraftOrderShippingMethod.shippingWithTax).toBe(1000);
         expect(setDraftOrderShippingMethod.shippingLines.length).toBe(1);
-        expect(setDraftOrderShippingMethod.shippingLines[0].shippingMethod.id).toBe('T_2');
+        expect(setDraftOrderShippingMethod.shippingLines[0].shippingMethod?.id).toBe('T_2');
     });
 
     // https://github.com/vendurehq/vendure/issues/2105

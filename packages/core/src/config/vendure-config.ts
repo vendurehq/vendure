@@ -5,9 +5,14 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ValidationContext } from 'graphql';
 import { DataSourceOptions } from 'typeorm';
 
+import type { RequestContext } from '../api/common/request-context';
+import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
+import type { Customer } from '../entity/customer/customer.entity';
+import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
+import { StoreCatalogMigrationOptions } from '../migration-utils/v4_0_stores_catalog';
 import { ScheduledTask } from '../scheduler/scheduled-task';
 import { SchedulerStrategy } from '../scheduler/scheduler-strategy';
 
@@ -17,27 +22,34 @@ import { AssetNamingStrategy } from './asset-naming-strategy/asset-naming-strate
 import { AssetPreviewStrategy } from './asset-preview-strategy/asset-preview-strategy';
 import { AssetStorageStrategy } from './asset-storage-strategy/asset-storage-strategy';
 import { AuthenticationStrategy } from './auth/authentication-strategy';
-import { CustomerChannelAssignmentStrategy } from './auth/customer-channel-assignment-strategy';
+import { CustomerImpersonationStrategy } from './auth/customer-impersonation-strategy';
+import { CustomerStoreLinkStrategy } from './auth/customer-store-link-strategy';
 import { EntityAccessControlStrategy } from './auth/entity-access-control-strategy';
 import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
+import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
+import { BuyerVisibilityStrategy } from './catalog/buyer-visibility-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
+import { ListingApprovalStrategy } from './catalog/listing-approval-strategy';
+import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
+import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
-import { ProductVariantPriceSelectionStrategy } from './catalog/product-variant-price-selection-strategy';
-import { ProductVariantPriceUpdateStrategy } from './catalog/product-variant-price-update-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
+import { VariantComponentStrategy } from './catalog/variant-component-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
 import { EntityIdStrategy } from './entity/entity-id-strategy';
+import { EntityInterceptor } from './entity/entity-interceptor';
 import { MoneyStrategy } from './entity/money-strategy';
 import { SlugStrategy } from './entity/slug-strategy';
 import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
 import { FulfillmentProcess } from './fulfillment/fulfillment-process';
 import { JobQueueStrategy } from './job-queue/job-queue-strategy';
 import { VendureLogger } from './logger/vendure-logger';
+import { MarketResolutionStrategy } from './market/market-resolution-strategy';
 import { ActiveOrderStrategy } from './order/active-order-strategy';
 import { ChangedPriceHandlingStrategy } from './order/changed-price-handling-strategy';
 import { GuestCheckoutStrategy } from './order/guest-checkout-strategy';
@@ -48,10 +60,13 @@ import { OrderItemPriceCalculationStrategy } from './order/order-item-price-calc
 import { OrderLineDiscountDistributionStrategy } from './order/order-line-discount-distribution-strategy';
 import { OrderMergeStrategy } from './order/order-merge-strategy';
 import { OrderPlacedStrategy } from './order/order-placed-strategy';
+import { OrderPricingStrategy } from './order/order-pricing-strategy';
 import { OrderProcess } from './order/order-process';
 import { OrderRecalculationStrategy } from './order/order-recalculation-strategy';
 import { OrderSellerStrategy } from './order/order-seller-strategy';
+import { PromotionFreezeStrategy } from './order/promotion-freeze-strategy';
 import { StockAllocationStrategy } from './order/stock-allocation-strategy';
+import { StockReservationStrategy } from './order/stock-reservation-strategy';
 import { PaymentMethodEligibilityChecker } from './payment/payment-method-eligibility-checker';
 import { PaymentMethodHandler } from './payment/payment-method-handler';
 import { PaymentProcess } from './payment/payment-process';
@@ -67,10 +82,9 @@ import { ShippingLineAssignmentStrategy } from './shipping-method/shipping-line-
 import { CacheStrategy } from './system/cache-strategy';
 import { EncryptionStrategy } from './system/encryption-strategy';
 import { ErrorHandlerStrategy } from './system/error-handler-strategy';
-import { HealthCheckStrategy } from './system/health-check-strategy';
 import { InstrumentationStrategy } from './system/instrumentation-strategy';
 import { SecretAccessStrategy } from './system/secret-access-strategy';
-import { OrderTaxCalculationStrategy } from './tax/order-tax-calculation-strategy';
+import { OrderTaxRounding } from './tax/order-tax-rounding';
 import { TaxLineCalculationStrategy } from './tax/tax-line-calculation-strategy';
 import { TaxZoneStrategy } from './tax/tax-zone-strategy';
 
@@ -112,44 +126,6 @@ export interface ApiOptions {
     shopApiPath?: string;
     /**
      * @description
-     * Enables the GraphQL landing page served at the admin API path. Since Apollo Server 5
-     * removed the GraphQL Playground, a truthy value now serves GraphiQL instead, and the
-     * object form is read as a boolean and otherwise ignored.
-     *
-     * @deprecated Use `\@vendure/graphiql-plugin` instead.
-     * @default false
-     */
-    adminApiPlayground?: boolean | Record<string, any>;
-    /**
-     * @description
-     * Enables the GraphQL landing page served at the shop API path. Since Apollo Server 5
-     * removed the GraphQL Playground, a truthy value now serves GraphiQL instead, and the
-     * object form is read as a boolean and otherwise ignored.
-     *
-     * @deprecated Use `\@vendure/graphiql-plugin` instead.
-     * @default false
-     */
-    shopApiPlayground?: boolean | Record<string, any>;
-    /**
-     * @description
-     * Has no effect. This option used to set the `debug` option of Apollo Server, which was
-     * removed in Apollo Server 4. Stack traces are never included in API error responses.
-     *
-     * @deprecated Will be removed in a future major version.
-     * @default false
-     */
-    adminApiDebug?: boolean;
-    /**
-     * @description
-     * Has no effect. This option used to set the `debug` option of Apollo Server, which was
-     * removed in Apollo Server 4. Stack traces are never included in API error responses.
-     *
-     * @deprecated Will be removed in a future major version.
-     * @default false
-     */
-    shopApiDebug?: boolean;
-    /**
-     * @description
      * The maximum number of items that may be returned by a query which returns a `PaginatedList` response. In other words,
      * this is the upper limit of the `take` input option.
      *
@@ -182,28 +158,97 @@ export interface ApiOptions {
     shopApiValidationRules?: Array<(context: ValidationContext) => any>;
     /**
      * @description
-     * The name of the property which contains the token of the
-     * active channel. This property can be included either in
-     * the request header or as a query string.
+     * The request header or query parameter name that carries the token of the request's
+     * {@link SalesChannel} (and therefore identifies its Store).
+     *
+     * If the request omits `salesChannelTokenKey`, Vendure reads the deprecated `channelTokenKey`
+     * instead.
+     *
+     * A Shop API request without a token resolves to the Store's single SalesChannel, or fails if
+     * the Store has multiple SalesChannels. Admin API requests and custom routes without a token
+     * use the Store's default SalesChannel.
+     *
+     * An unrecognized token in `salesChannelTokenKey` always fails, even when only one
+     * SalesChannel exists. By contrast, an unrecognized token in the deprecated `channelTokenKey`
+     * falls back to that single SalesChannel, matching pre-v4.0 behaviour.
+     *
+     * @default 'vendure-sales-channel-token'
+     * @since 4.0.0
+     */
+    salesChannelTokenKey?: string;
+    /**
+     * @description
+     * The request header or query parameter name which Vendure reads the {@link SalesChannel}
+     * token from when the request omits `salesChannelTokenKey`. Tokens should be sent in
+     * `salesChannelTokenKey`.
      *
      * @default 'vendure-token'
+     * @deprecated Send the token in `salesChannelTokenKey`.
      */
     channelTokenKey?: string;
     /**
      * @description
+     * The request header or query parameter name that specifies the request's {@link Market} code.
+     * {@link DefaultMarketResolutionStrategy} reads this value.
+     *
+     * @default 'vendure-market'
+     * @since 4.0.0
+     */
+    marketCodeKey?: string;
+    /**
+     * @description
+     * The request header or query parameter name that specifies the {@link Store} ID for an Admin
+     * API request. The administrator must hold either a global role assignment or a role assignment
+     * for that Store; otherwise the request fails with a `ForbiddenError`.
+     *
+     * For a global administrator, omitting `storeHeaderKey` creates a global context. When
+     * `storeHeaderKey` is omitted, Vendure falls back to the deprecated `channelTokenKey` and
+     * resolves the Store of that SalesChannel.
+     *
+     * @default 'vendure-store'
+     * @since 4.0.0
+     */
+    storeHeaderKey?: string;
+    /**
+     * @description
+     * The request header or query parameter name that specifies a {@link Seller} ID for an Admin
+     * API request, placing the request in a Seller context. The administrator must hold either a
+     * global role assignment or a role assignment for that Seller; otherwise the request fails
+     * with a `ForbiddenError`.
+     *
+     * An administrator whose role assignments belong to a single Seller can omit this header.
+     *
+     * @default 'vendure-seller'
+     * @since 4.0.0
+     */
+    sellerHeaderKey?: string;
+    /**
+     * @description
+     * Picks the {@link Market} of each request which has a Store.
+     *
+     * @default DefaultMarketResolutionStrategy
+     * @since 4.0.0
+     */
+    marketResolutionStrategy?: MarketResolutionStrategy;
+    /**
+     * @description
      * Set the CORS handling for the server. See the [express CORS docs](https://github.com/expressjs/cors#configuration-options).
      *
-     * :::warning
-     * The default value reflects the `Origin` header of any caller back as `Access-Control-Allow-Origin`
-     * and sets `Access-Control-Allow-Credentials: true`. This means that any website can make cross-origin
-     * requests to your Shop and Admin APIs. It is kept as the default because it is what makes a new
-     * project work with any storefront during development.
+     * By default no cross-origin browser requests are allowed: the server sends no
+     * `Access-Control-Allow-Origin` header, so a browser only lets pages on the server's own origin call
+     * the API. The Dashboard served by the `DashboardPlugin` is on that origin, so it works without any
+     * CORS setting. A storefront, or a Dashboard dev server, on another origin needs that origin listed
+     * in `origin`. Server-side requests, such as those from a server-rendered storefront, are not subject
+     * to CORS.
      *
-     * For production, replace `origin: true` with the list of origins you actually serve. If you set
-     * `authOptions.cookieOptions.sameSite` to `'none'` (needed when the storefront is on a different site
-     * to the server), an explicit origin list is the only thing preventing any website from acting as a
-     * logged-in user. Vendure logs a warning at startup when it detects `origin: true` together with
-     * `credentials: true`.
+     * Keep `credentials: true` when you list origins, so that cookie sessions work.
+     *
+     * :::warning
+     * Do not set `origin: true` outside local development. It reflects the `Origin` header of any caller
+     * back as `Access-Control-Allow-Origin`, and together with `credentials: true` it lets any website make
+     * cross-origin requests to your Shop and Admin APIs. If you also set `authOptions.cookieOptions.sameSite`
+     * to `'none'`, any website can act as a logged-in user. Vendure logs a warning at startup when it
+     * detects `origin: true` together with `credentials: true`.
      * :::
      *
      * @example
@@ -218,12 +263,13 @@ export interface ApiOptions {
      * };
      * ```
      *
-     * @default { origin: true, credentials: true }
+     * @default { origin: false, credentials: true }
      */
     cors?: boolean | CorsOptions;
     /**
      * @description
-     * Enables Apollo Server's built-in CSRF prevention on both the Shop API and the Admin API.
+     * Enables Apollo Server's built-in CSRF prevention on both the Shop API and the Admin API. It is on
+     * by default.
      *
      * When enabled, Apollo rejects any request whose `content-type` is one that a browser lets an
      * HTML form or a simple `fetch` send without a preflight, namely
@@ -238,32 +284,36 @@ export interface ApiOptions {
      * store a cookie with any `SameSite` value. The response sets a session cookie in the victim's
      * browser, and the victim continues shopping while logged in as the attacker.
      *
-     * Before enabling this, check that every client which uploads files to your API sends the
-     * `Apollo-Require-Preflight` header, since multipart uploads use one of the blocked content
-     * types. `@vendure/dashboard` and `@vendure/testing` both send it. A custom
-     * admin client built on `apollo-upload-client` does not send it unless you add it.
+     * Every client which uploads files to your API must send the `Apollo-Require-Preflight` header,
+     * since multipart uploads use one of the blocked content types. `@vendure/dashboard` and
+     * `@vendure/testing` both send it. A custom admin client built on `apollo-upload-client` does not
+     * send it unless you add it.
      *
      * The same applies to `GET` requests, which carry no content type at all: a storefront that uses
      * `GET` for cacheable queries must send the `Apollo-Require-Preflight` header as well.
      *
      * Passing an object instead of `true` replaces the list of headers which permit an operation,
      * which by default is `x-apollo-operation-name` and `apollo-require-preflight`. Use this when a
-     * client cannot be changed to send either of those: name a header the client already sends, for
-     * example `{ requestHeaders: ['x-my-client-header'] }`, rather than turning the protection off.
+     * client cannot be changed to send either of those: add a header the client already sends, for
+     * example `{ requestHeaders: ['x-my-client-header', 'apollo-require-preflight'] }`, rather than
+     * turning the protection off. Keep `apollo-require-preflight` in the list, since
+     * `@vendure/dashboard` and `@vendure/testing` send only that header.
      *
-     * The default is `false` to preserve the behaviour of existing clients. It is expected to change
-     * to `true` in a future major release.
+     * Setting it to `false` turns the protection off and makes Login CSRF possible for cookie
+     * sessions, and Vendure logs a warning at startup when you do. Bearer-only deployments are not
+     * affected by Login CSRF.
      *
      * @example
      * ```ts
      * const config: VendureConfig = {
      *   apiOptions: {
-     *     csrfPrevention: true,
+     *     // Also accept a header that a client which cannot send `Apollo-Require-Preflight` already sends
+     *     csrfPrevention: { requestHeaders: ['x-my-client-header', 'apollo-require-preflight'] },
      *   },
      * };
      * ```
      *
-     * @default false
+     * @default true
      * @since 3.7.3
      */
     csrfPrevention?: boolean | CSRFPreventionOptions;
@@ -313,6 +363,35 @@ export interface ApiOptions {
      * @since 1.5.0
      */
     introspection?: boolean;
+    /**
+     * @description
+     * Adds `extensions.stack` to each error which the Admin and Shop APIs return. It lists the frames
+     * of the error's stack which point at the project's own files: those under the working directory and
+     * not under `node_modules`, with paths relative to the working directory.
+     *
+     * This is meant for local development only, so that a developer or a coding agent can see where an
+     * error was thrown. The frames name the project's files and functions, so this must stay off on any
+     * server which untrusted callers can reach, including staging servers. When it is off, no error
+     * response carries a stack, whatever `NODE_ENV` is set to.
+     *
+     * When the config does not set it, it is on only if the `VENDURE_INCLUDE_STACK_IN_ERRORS`
+     * environment variable is `true` when `@vendure/core` is first imported. `vendure dev` sets that
+     * variable for the server it starts, so stacks show in local development without a config change.
+     * The variable must be set before the process starts: a `.env` file loaded by `dotenv` after the
+     * import does not count. A value in the config, `true` or `false`, always wins over the variable.
+     *
+     * @example
+     * ```ts
+     * {
+     *   // In a config file which is only used for local development
+     *   includeStackInErrors: true,
+     * }
+     * ```
+     *
+     * @default false
+     * @since 4.0.0
+     */
+    includeStackInErrors?: boolean;
 }
 
 /**
@@ -443,15 +522,6 @@ export interface CookieOptions {
 export interface AuthOptions {
     /**
      * @description
-     * Disable authentication & permissions checks.
-     * NEVER set the to true in production. It exists
-     * only to aid certain development tasks.
-     *
-     * @default false
-     */
-    disableAuth?: boolean;
-    /**
-     * @description
      * Sets the method by which the session token is delivered and read.
      *
      * * 'cookie': Upon login, a 'Set-Cookie' header will be returned to the client, setting a
@@ -541,6 +611,9 @@ export interface AuthOptions {
      * If passed as a number should represent milliseconds and if passed as a string describes a time span per
      * [zeit/ms](https://github.com/zeit/ms.js).  Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
      *
+     * The expiry of an Administrator invite, as shown in the invite email and the admin UI, is also
+     * calculated from this value. A custom `verificationTokenStrategy` should use the same lifetime.
+     *
      * @default '7d'
      */
     verificationTokenDuration?: string | number;
@@ -567,6 +640,9 @@ export interface AuthOptions {
      * @description
      * Allows custom Permissions to be defined, which can be used to restrict access to custom
      * GraphQL resolvers defined in plugins.
+     *
+     * Each definition may list the `scopes` at which it applies: `global`, `store` and `seller`.
+     * A definition without `scopes` applies at all three.
      *
      * @default []
      */
@@ -614,6 +690,9 @@ export interface AuthOptions {
      * @description
      * Allows you to customize the way verification tokens are generated.
      *
+     * Administrator invites show an expiry of `verificationTokenDuration` after the invite was sent,
+     * so a strategy which validates tokens for a different length of time should use that option too.
+     *
      * @default DefaultVerificationTokenStrategy
      * @since 3.2.0
      */
@@ -635,14 +714,14 @@ export interface AuthOptions {
     entityAccessControlStrategy?: EntityAccessControlStrategy;
     /**
      * @description
-     * Determines whether an authenticated Customer is auto-assigned to the active Channel.
-     * This is skipped for the default channel, `disableAuth`, and registration/checkout flows.
-     * The default strategy always assigns.
+     * Determines whether Vendure links an authenticated Customer to the active Store in the
+     * Customer's pool on sign-in. Vendure skips this strategy in a global context and when a
+     * Customer is created in the Store. The default strategy always links.
      *
-     * @default DefaultCustomerChannelAssignmentStrategy
-     * @since 3.7.0
+     * @default DefaultCustomerStoreLinkStrategy
+     * @since 4.0.0
      */
-    customerChannelAssignmentStrategy?: CustomerChannelAssignmentStrategy;
+    customerStoreLinkStrategy?: CustomerStoreLinkStrategy;
     /**
      * @description
      * When set to `true`, the `User.lastLogin` field is not updated when a user logs in.
@@ -653,6 +732,69 @@ export interface AuthOptions {
      * @since 3.8.0
      */
     disableLastLoginUpdate?: boolean;
+    /**
+     * @description
+     * Configures how administrators log in to the storefront as a Customer. See
+     * {@link CustomerImpersonationOptions}.
+     *
+     * @since 4.0.0
+     */
+    customerImpersonation?: CustomerImpersonationOptions;
+}
+
+/**
+ * @description
+ * Options for logging in to the storefront as a Customer ("impersonation").
+ *
+ * An administrator with the `ImpersonateCustomer` permission calls the
+ * `createCustomerImpersonationCode` mutation of the Admin API. It returns a one-time code, valid
+ * for 60 seconds, and the storefront URL built by `getStorefrontUrl`. The storefront exchanges
+ * the code for a session with the `startImpersonationSession` mutation of the Shop API.
+ *
+ * @docsCategory auth
+ * @since 4.0.0
+ */
+export interface CustomerImpersonationOptions {
+    /**
+     * @description
+     * The time after which an impersonation session ends. It counts from the start of the
+     * session and is not extended by activity.
+     *
+     * If passed as a number should represent milliseconds and if passed as a string describes a
+     * time span per [zeit/ms](https://github.com/zeit/ms.js). Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
+     *
+     * @default '30m'
+     */
+    sessionDuration?: string | number;
+    /**
+     * @description
+     * Returns the URL of the storefront page which exchanges the code for a session. The
+     * Dashboard opens this URL in a new tab. Without this function, the
+     * `createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
+     * administrator that logging in as a Customer is not configured.
+     *
+     * The code is a credential until it is used or expires. Put it in the URL fragment, or let
+     * the storefront page redirect to a URL without the code at once, so that it does not stay
+     * in browser history, server logs or `Referer` headers.
+     *
+     * @example
+     * ```ts
+     * getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+     * ```
+     *
+     * @default undefined
+     */
+    getStorefrontUrl?: (
+        ctx: RequestContext,
+        input: { code: string; customer: Customer; expiresAt: Date },
+    ) => string | undefined | Promise<string | undefined>;
+    /**
+     * @description
+     * Decides whether an administrator may log in as a given Customer.
+     *
+     * @default DefaultCustomerImpersonationStrategy
+     */
+    impersonationStrategy?: CustomerImpersonationStrategy;
 }
 
 /**
@@ -695,6 +837,38 @@ export interface OrderOptions {
     orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
     /**
      * @description
+     * Prices an order: returns the parts of its price (the lines, shipping lines and surcharges,
+     * with their discounts and tax) that Vendure adds up and stores. The default is
+     * {@link DefaultOrderPricingStrategy}.
+     * It runs its pricing steps over a working copy of the Order.
+     *
+     * @default DefaultOrderPricingStrategy
+     * @since 4.0.0
+     */
+    orderPricingStrategy?: OrderPricingStrategy;
+    /**
+     * @description
+     * The largest total of the `rounding` surcharges that a pricing run may return, in stored
+     * money units. Over it, Vendure stores the prices as an `estimate` with a
+     * `ROUNDING_LIMIT_EXCEEDED` pricing problem and logs an error, so the Order can't move to
+     * `ArrangingPayment` until the difference is explained.
+     *
+     * The default is one of the currency's smallest units (such as one cent) per tax line on the
+     * Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
+     * larger limit. A function gets the RequestContext, the Order as priced and the default
+     * limit, and may return a Promise, so the limit can depend on the Store or the currency.
+     * The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
+     * and totals, but not its Stores, payments, fulfillments, modifications or seller Orders.
+     * Read the Store from the RequestContext.
+     *
+     * @default (ctx, order, defaultLimit) => defaultLimit
+     * @since 4.0.0
+     */
+    roundingPartLimit?:
+        | number
+        | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
+    /**
+     * @description
      * Allows the definition of custom states and transition logic for the order process state machine.
      * Takes an array of objects implementing the {@link OrderProcess} interface.
      *
@@ -708,6 +882,15 @@ export interface OrderOptions {
      * @default DefaultStockAllocationStrategy
      */
     stockAllocationStrategy?: StockAllocationStrategy;
+    /**
+     * @description
+     * Decides whether the lines of an active Order reserve stock, how many units, and for how
+     * long. Set {@link NoStockReservationStrategy} to reserve nothing.
+     *
+     * @default CartHoldStockReservationStrategy
+     * @since 4.0.0
+     */
+    stockReservationStrategy?: StockReservationStrategy;
     /**
      * @description
      * Defines the strategy used to merge a guest Order and an existing Order when
@@ -784,13 +967,16 @@ export interface OrderOptions {
      * Note that if multiple strategies are defined, they will be checked in order and the first one that
      * returns an Order will be used.
      *
+     * A plugin adds an entry with {@link addStrategyToList}, and a project removes an entry with
+     * {@link removeStrategyFromList}. Core then sorts the list by priority.
+     *
      * @since 1.9.0
      * @default DefaultActiveOrderStrategy
      */
     activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
     /**
      * @description
-     * Defines how Orders will be split amongst multiple Channels in a multivendor scenario.
+     * Defines how Orders will be split amongst multiple Sellers in a multivendor scenario.
      *
      * @since 2.0.0
      * @default DefaultOrderSellerStrategy
@@ -826,6 +1012,18 @@ export interface OrderOptions {
      * @since 3.8.0
      */
     orderRecalculationStrategy?: OrderRecalculationStrategy;
+    /**
+     * @description
+     * Decides whether the Promotions on an Order are frozen when the Order is modified via the
+     * `modifyOrder` mutation, keeping the discounts the customer paid with, or re-tested. The
+     * default {@link DefaultPromotionFreezeStrategy} follows the mutation's `freezePromotions`
+     * option when it is set, and otherwise freezes unless the modification changes the OrderLines,
+     * the coupon codes or the shipping methods.
+     *
+     * @default DefaultPromotionFreezeStrategy
+     * @since 4.0.0
+     */
+    promotionFreezeStrategy?: PromotionFreezeStrategy;
 }
 
 /**
@@ -893,31 +1091,65 @@ export interface CatalogOptions {
     collectionFilters?: Array<CollectionFilter<any>>;
     /**
      * @description
-     * Defines the strategy used to select the price of a ProductVariant, based on factors
-     * such as the active Channel and active CurrencyCode.
+     * Strategies defining buyer target types (in addition to public targets) that PriceLists and
+     * other buyer-scoped features can target. Plugins append custom {@link BuyerTargetStrategy}
+     * instances to this array.
      *
-     * @since 2.0.0
-     * @default DefaultProductVariantPriceSelectionStrategy
+     * @since 4.0.0
+     * @default defaultBuyerTargetStrategies
      */
-    productVariantPriceSelectionStrategy?: ProductVariantPriceSelectionStrategy;
+    buyerTargetStrategies?: BuyerTargetStrategy[];
+    /**
+     * @description
+     * Strategies that decide which ProductVariants each buyer may see, such as the buyer catalogs
+     * of a B2B plugin. When empty, every buyer sees all ProductVariants permitted by the Listing,
+     * Market, and SalesChannel. When multiple strategies are configured, a ProductVariant is
+     * visible only if every strategy permits it. Plugins append custom
+     * {@link BuyerVisibilityStrategy} instances to this array.
+     *
+     * @since 4.0.0
+     * @default []
+     */
+    buyerVisibilityStrategies?: BuyerVisibilityStrategy[];
     /**
      * @description
      * Defines the strategy used for calculating the price of ProductVariants based
-     * on the Channel settings and active tax Zone.
+     * on the Store settings and active tax Zone.
      *
      * @default DefaultTaxCalculationStrategy
      */
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
     /**
      * @description
-     * Defines the strategy which determines what happens to a ProductVariant's prices
-     * when one of the prices gets updated. For instance, this can be used to synchronize
-     * prices across multiple Channels.
+     * Defines the strategy that calculates the unit price of a ProductVariant for a buyer and a
+     * quantity. The default OrderItemPriceCalculationStrategy uses it for the price of each OrderLine,
+     * and the Shop API `buyerPrice` and `buyerPrices` queries use it without an Order.
      *
-     * @default DefaultProductVariantPriceUpdateStrategy
-     * @since 2.2.0
+     * @default DefaultProductVariantBuyerPriceStrategy
+     * @since 4.0.0
      */
-    productVariantPriceUpdateStrategy?: ProductVariantPriceUpdateStrategy;
+    productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
+    /**
+     * @description
+     * Selects the default offer (the "buy box") for a ProductVariant from the shop's own offer and
+     * any Seller offers with an `APPROVED` Listing in the Store. The API exposes the selected offer
+     * as `ProductVariant.defaultOffer`, while `ProductVariant.price` remains the shop's own offer
+     * price.
+     *
+     * @default DefaultOfferSelectionStrategy
+     * @since 4.0.0
+     */
+    offerSelectionStrategy?: OfferSelectionStrategy;
+    /**
+     * @description
+     * Decides the status of a Seller's Listing when it is created: `PENDING`, for an administrator
+     * of the Store to approve, or `APPROVED`, so that a marketplace can put the offers of trusted
+     * Sellers on sale at once.
+     *
+     * @default DefaultListingApprovalStrategy
+     * @since 4.0.0
+     */
+    listingApprovalStrategy?: ListingApprovalStrategy;
     /**
      * @description
      * Defines how the `ProductVariant.stockLevel` value is obtained. It is usually not desirable
@@ -932,6 +1164,15 @@ export interface CatalogOptions {
     stockDisplayStrategy?: StockDisplayStrategy;
     /**
      * @description
+     * Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+     * ProductVariants. See {@link VariantComponentStrategy}.
+     *
+     * @default DefaultVariantComponentStrategy
+     * @since 4.0.0
+     */
+    variantComponentStrategy?: VariantComponentStrategy;
+    /**
+     * @description
      * Defines the strategy used to determine which StockLocation should be used when performing
      * stock operations such as allocating and releasing stock as well as determining the
      * amount of stock available for sale.
@@ -940,6 +1181,17 @@ export interface CatalogOptions {
      * @since 2.0.0
      */
     stockLocationStrategy?: StockLocationStrategy;
+    /**
+     * @description
+     * Options for the Store catalog migration that Vendure runs at startup when
+     * `dbConnectionOptions.synchronize` is enabled on a database upgraded from v3. For manual
+     * migrations, pass these options directly to {@link migrateStoreCatalog}. See
+     * {@link StoreCatalogMigrationOptions}.
+     *
+     * @default { allStores: 'detect' }
+     * @since 4.0.0
+     */
+    storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
 
 /**
@@ -981,14 +1233,6 @@ export interface ShippingOptions {
      * @since 2.0.0
      */
     shippingLineAssignmentStrategy?: ShippingLineAssignmentStrategy;
-    /**
-     * @description
-     * Allows the definition of custom states and transition logic for the fulfillment process state machine.
-     * Takes an array of objects implementing the {@link FulfillmentProcess} interface.
-     *
-     * @deprecated use `process`
-     */
-    customFulfillmentProcess?: Array<FulfillmentProcess<any>>;
     /**
      * @description
      * Allows the definition of custom states and transition logic for the fulfillment process state machine.
@@ -1048,10 +1292,6 @@ export interface PaymentOptions {
      */
     paymentMethodEligibilityCheckers?: PaymentMethodEligibilityChecker[];
     /**
-     * @deprecated use `process`
-     */
-    customPaymentProcess?: Array<PaymentProcess<any>>;
-    /**
      * @description
      * Allows the definition of custom states and transition logic for the payment process state machine.
      * Takes an array of objects implementing the {@link PaymentProcess} interface.
@@ -1103,17 +1343,13 @@ export interface TaxOptions {
     taxLineCalculationStrategy?: TaxLineCalculationStrategy;
     /**
      * @description
-     * Defines how order-level tax totals and the tax summary are calculated.
+     * How the tax of an Order is rounded when it comes from the rates: for each line, or once for
+     * each tax rate. See {@link OrderTaxRounding}.
      *
-     * The default strategy rounds tax at the individual line level and then sums
-     * (per-line rounding). The {@link OrderLevelTaxCalculationStrategy} alternative
-     * groups net subtotals by tax rate and rounds once per group (per-total rounding),
-     * which is required by certain jurisdictions and ERP systems.
-     *
-     * @default DefaultOrderTaxCalculationStrategy
-     * @since 3.6.0
+     * @default 'line'
+     * @since 4.0.0
      */
-    orderTaxCalculationStrategy?: OrderTaxCalculationStrategy;
+    taxRounding?: OrderTaxRounding;
 }
 
 /**
@@ -1268,6 +1504,15 @@ export interface EntityOptions {
     entityDuplicators?: Array<EntityDuplicator<any>>;
     /**
      * @description
+     * An array of {@link EntityInterceptor} instances which can reject the creation, update or
+     * deletion of an entity before it is saved. They run in the order of this array.
+     *
+     * @default []
+     * @since 4.0.0
+     */
+    entityInterceptors?: EntityInterceptor[];
+    /**
+     * @description
      * Defines the strategy used to store and round monetary values.
      *
      * @since 2.0.0
@@ -1276,15 +1521,15 @@ export interface EntityOptions {
     moneyStrategy?: MoneyStrategy;
     /**
      * @description
-     * Channels get cached in-memory as they are accessed very frequently. This
-     * setting determines how long the cache lives (in ms) until it is considered stale and
-     * refreshed. For multi-instance deployments (e.g. serverless, load-balanced), a
-     * smaller value here will prevent data inconsistencies between instances.
+     * Stores, with their Markets and SalesChannels, get cached in-memory as they are accessed
+     * very frequently. This setting determines how long the cache lives (in ms) until it is
+     * considered stale and refreshed. For multi-instance deployments (e.g. serverless,
+     * load-balanced), a smaller value here will prevent data inconsistencies between instances.
      *
-     * @since 1.3.0
+     * @since 4.0.0
      * @default 30000
      */
-    channelCacheTtl?: number;
+    storeCacheTtl?: number;
     /**
      * @description
      * Zones get cached in-memory as they are accessed very frequently. This
@@ -1327,6 +1572,60 @@ export interface EntityOptions {
      * @default DefaultSlugStrategy
      */
     slugStrategy?: SlugStrategy;
+    /**
+     * @description
+     * **Postgres only.** The column type used for every date-time column: the `createdAt`,
+     * `updatedAt` and `deletedAt` columns, every column whose TypeScript type is `Date`
+     * (for example `Order.orderPlacedAt`), and custom fields of type `datetime`. This
+     * applies to the built-in entities and to plugin entities.
+     *
+     * - `'timestamptz'` (`timestamp with time zone`) stores an absolute instant. The value
+     *   does not depend on the `TZ` of the Node.js process or on the timezone of the
+     *   Postgres server or session.
+     * - `'timestamp'` (`timestamp without time zone`) is the pre-v4 behaviour. node-postgres
+     *   writes and reads these columns in the local time of the Node.js process, and column
+     *   defaults such as `now()` use the session timezone. Values are only correct when the
+     *   process, the server and the session all use the same timezone, and are ambiguous
+     *   during the repeated hour when daylight saving time ends.
+     *
+     * Columns declared with an explicit string type such as `type: 'timestamp'` are not changed.
+     *
+     * Changing this setting on an existing database needs a migration. See the
+     * `migrateTimestampColumnsToTimestamptz()` helper.
+     *
+     * @since 4.0.0
+     * @default 'timestamptz'
+     */
+    timestampColumnType?: 'timestamptz' | 'timestamp';
+    /**
+     * @description
+     * The isolation level of the transactions Vendure starts, through the {@link Transaction}
+     * decorator or {@link TransactionalConnection}`.withTransaction()`, when no level is given
+     * explicitly.
+     *
+     * When not set, transactions on MySQL and MariaDB use `READ COMMITTED`, and on every other
+     * database the database's own default applies (which is `READ COMMITTED` on Postgres). With
+     * TypeORM v1, an `isolationLevel` set in `dbConnectionOptions` is used instead of that default.
+     * TypeORM 0.3 has no such option.
+     *
+     * Concurrent writes to the same Order are serialized with a row lock. Under InnoDB's own
+     * default of `REPEATABLE READ`, a transaction keeps reading the snapshot taken at its first
+     * read, so a request which waited for that lock would still read the data from before the
+     * request it waited for, and overwrite its changes. On MariaDB 11.6.2 and later such reads
+     * fail with `ER_CHECKREAD` instead. Setting `'REPEATABLE READ'` here on MySQL or MariaDB
+     * brings those problems back.
+     *
+     * :::note
+     * MySQL and MariaDB only allow `READ COMMITTED` with row-based or mixed binary logging. If the
+     * server uses `binlog_format=STATEMENT`, change it to `ROW` or `MIXED`.
+     * :::
+     *
+     * SQLite only supports `SERIALIZABLE` and `READ UNCOMMITTED`.
+     *
+     * @since 4.0.0
+     * @default 'READ COMMITTED' on MySQL and MariaDB, the database default otherwise
+     */
+    transactionIsolationLevel?: TransactionIsolationLevel;
 }
 
 /**
@@ -1337,19 +1636,6 @@ export interface EntityOptions {
  * @docsCategory configuration
  */
 export interface SystemOptions {
-    /**
-     * @description
-     * Defines an array of {@link HealthCheckStrategy} instances. Before v3.6.0 the `/health` endpoint ran these
-     * strategies to verify that critical systems which the Vendure server depends on were healthy. Since v3.6.0
-     * the strategies are not executed and this option has no effect on the `/health` response.
-     *
-     * @default []
-     * @since 1.6.0
-     * @deprecated Not executed since v3.6.0. Use infrastructure-level health checks (e.g. Kubernetes probes, Docker healthchecks,
-     * load balancer checks) instead of application-level health checks. The application should not
-     * be responsible for determining its own health. This config option will be removed in v4.0.0.
-     */
-    healthChecks?: HealthCheckStrategy[];
     /**
      * @description
      * Defines an array of {@link ErrorHandlerStrategy} instances which are used to define logic to be executed
@@ -1444,12 +1730,14 @@ export interface VendureConfig {
     dbConnectionOptions: DataSourceOptions;
     /**
      * @description
-     * The token for the default channel. If not specified, a token
-     * will be randomly generated.
+     * The token of the SalesChannel that Vendure creates with the first Store of a new
+     * installation. If not specified, a token will be randomly generated. Vendure does not
+     * change the token of an existing SalesChannel.
      *
      * @default null
+     * @since 4.0.0
      */
-    defaultChannelToken?: string | null;
+    defaultSalesChannelToken?: string | null;
     /**
      * @description
      * The default languageCode of the app.
@@ -1457,17 +1745,6 @@ export interface VendureConfig {
      * @default LanguageCode.en
      */
     defaultLanguageCode?: LanguageCode;
-    /**
-     * @description
-     * Defines the strategy used for both storing the primary keys of entities
-     * in the database, and the encoding & decoding of those ids when exposing
-     * entities via the API. The default uses a simple auto-increment integer
-     * strategy.
-     *
-     * @deprecated Use entityOptions.entityIdStrategy instead
-     * @default AutoIncrementIdStrategy
-     */
-    entityIdStrategy?: EntityIdStrategy<any>;
     entityOptions?: EntityOptions;
     /**
      * @description
@@ -1549,7 +1826,7 @@ export interface RuntimeVendureConfig extends Required<VendureConfig> {
     authOptions: Required<AuthOptions>;
     catalogOptions: Required<CatalogOptions>;
     customFields: Required<CustomFields>;
-    entityOptions: Required<Omit<EntityOptions, 'entityIdStrategy'>> & EntityOptions;
+    entityOptions: Required<Omit<EntityOptions, 'transactionIsolationLevel'>> & EntityOptions;
     importExportOptions: Required<ImportExportOptions>;
     jobQueueOptions: Required<JobQueueOptions>;
     schedulerOptions: Required<Omit<SchedulerOptions, 'timezone'>> & SchedulerOptions;

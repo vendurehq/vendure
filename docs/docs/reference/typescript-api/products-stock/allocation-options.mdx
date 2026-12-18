@@ -1,0 +1,25 @@
+---
+title: "AllocationOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/catalog/stock-location-strategy.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+
+What the customer chose about the fulfilment of an OrderLine, as passed to
+[StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy)`.forAllocation()`.
+
+```ts title="Signature"
+interface AllocationOptions {
+    collectAtStockLocation?: StockLocation;
+}
+```
+
+<div className="members-wrapper">
+
+### collectAtStockLocation
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>`}   />
+
+Where the Order is collected. The `stockLocations` passed with it hold only this one.
+
+
+</div>

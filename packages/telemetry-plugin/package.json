@@ -1,6 +1,6 @@
 {
     "name": "@vendure/telemetry-plugin",
-    "version": "3.8.1",
+    "version": "3.8.3",
     "description": "Telemetry for Vendure",
     "repository": {
         "type": "git",
@@ -12,11 +12,6 @@
     "private": false,
     "license": "GPL-3.0-or-later",
     "type": "commonjs",
-    "scripts": {
-        "build": "rimraf dist && tsc -p ./tsconfig.build.json",
-        "watch": "tsc -p ./tsconfig.build.json --watch",
-        "test": "vitest --config vitest.config.mts --run"
-    },
     "publishConfig": {
         "access": "public"
     },
@@ -56,8 +51,13 @@
         "javascript-stringify": "^2.1.0"
     },
     "devDependencies": {
-        "@vendure/common": "3.8.1",
-        "@vendure/core": "3.8.1",
-        "typescript": "5.8.2"
+        "@vendure/common": "3.8.3",
+        "@vendure/core": "3.8.3",
+        "typescript": "~7.1.1-rc"
+    },
+    "nx": {
+        "tags": [
+            "scope:plugin"
+        ]
     }
 }

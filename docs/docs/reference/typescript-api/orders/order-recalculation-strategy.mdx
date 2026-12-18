@@ -119,37 +119,3 @@ class TtlOrderRecalculationStrategy implements OrderRecalculationStrategy {
 
 
 </div>
-## ApplyPriceAdjustmentsOptions
-
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-calculator/order-calculator.ts" sourceLine="32" packageName="@vendure/core" since="3.8.0" />
-
-Options passed to `OrderService.applyPriceAdjustments` and `OrderCalculator.applyPriceAdjustments`.
-
-```ts title="Signature"
-interface ApplyPriceAdjustmentsOptions {
-    recalculateShipping?: boolean;
-    recalculateShippingPromotions?: boolean;
-}
-```
-
-<div className="members-wrapper">
-
-### recalculateShipping
-
-<MemberInfo kind="property" type={`boolean`}   />
-
-Whether the shipping method & rate should be re-evaluated — which may swap the Order's
-shipping method to a different eligible one. Defaults to `true`.
-### recalculateShippingPromotions
-
-<MemberInfo kind="property" type={`boolean`}   />
-
-When `recalculateShipping` is `false` (the chosen shipping method & rate are left
-untouched), this controls whether shipping *promotions* are still re-tested and their
-adjustments cleared/re-applied. Defaults to the value of `recalculateShipping`, so
-callers that freeze shipping entirely (e.g. order modification) are unaffected, while
-read-time recalculation can drop a now-inactive shipping promotion's discount without
-re-selecting the method.
-
-
-</div>

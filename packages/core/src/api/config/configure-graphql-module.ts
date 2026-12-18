@@ -7,6 +7,7 @@ import { ConfigModule } from '../../config/config.module';
 import { ConfigService } from '../../config/config.service';
 import { I18nModule } from '../../i18n/i18n.module';
 import { I18nService } from '../../i18n/i18n.service';
+import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import { ServiceModule } from '../../service/service.module';
 import { ApiSharedModule } from '../api-internal-modules';
 import { CustomFieldRelationResolverService } from '../common/custom-field-relation-resolver.service';
@@ -15,6 +16,7 @@ import { AssetInterceptorPlugin } from '../middleware/asset-interceptor-plugin';
 import { IdCodecPlugin } from '../middleware/id-codec-plugin';
 import { TranslateErrorsPlugin } from '../middleware/translate-errors-plugin';
 
+import { createFormatGraphQLError } from './format-graphql-error';
 import { generateResolvers } from './generate-resolvers';
 import { getFinalVendureSchema, isUsingDefaultEntityIdStrategy } from './get-final-vendure-schema';
 import { printSchemaWithDirectives } from './print-schema-with-directives';
@@ -23,7 +25,6 @@ export interface GraphQLApiOptions {
     apiType: 'shop' | 'admin';
     typePaths: string[];
     apiPath: string;
-    playground: boolean | Record<string, any>;
     // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
     resolverModule: Function;
     validationRules: Array<(context: ValidationContext) => any>;
@@ -43,6 +44,7 @@ export function configureGraphQLModule(
             idCodecService: IdCodecService,
             typesLoader: GraphQLTypesLoader,
             customFieldRelationResolverService: CustomFieldRelationResolverService,
+            channelAssignmentService: ChannelAssignmentService,
         ) => {
             return createGraphQLOptions(
                 i18nService,
@@ -50,6 +52,7 @@ export function configureGraphQLModule(
                 idCodecService,
                 typesLoader,
                 customFieldRelationResolverService,
+                channelAssignmentService,
                 getOptions(configService),
             );
         },
@@ -59,6 +62,7 @@ export function configureGraphQLModule(
             IdCodecService,
             GraphQLTypesLoader,
             CustomFieldRelationResolverService,
+            ChannelAssignmentService,
         ],
         imports: [ConfigModule, I18nModule, ApiSharedModule, ServiceModule],
     });
@@ -70,12 +74,14 @@ async function createGraphQLOptions(
     idCodecService: IdCodecService,
     typesLoader: GraphQLTypesLoader,
     customFieldRelationResolverService: CustomFieldRelationResolverService,
+    channelAssignmentService: ChannelAssignmentService,
     options: GraphQLApiOptions,
 ): Promise<ApolloDriverConfig> {
     const builtSchema = await buildSchemaForApi(options.apiType);
     const resolvers = await generateResolvers(
         configService,
         customFieldRelationResolverService,
+        channelAssignmentService,
         options.apiType,
         builtSchema,
     );
@@ -89,11 +95,7 @@ async function createGraphQLOptions(
     // a non-default EntityIdStrategy. This is a performance optimization
     // that prevents unnecessary traversal of each response when no
     // actual encoding/decoding is taking place.
-    if (
-        !isUsingDefaultEntityIdStrategy(
-            configService.entityOptions.entityIdStrategy ?? configService.entityIdStrategy,
-        )
-    ) {
+    if (!isUsingDefaultEntityIdStrategy(configService.entityOptions.entityIdStrategy)) {
         apolloServerPlugins.unshift(new IdCodecPlugin(idCodecService, options.apiType));
     }
 
@@ -108,13 +110,15 @@ async function createGraphQLOptions(
         // We no longer rely on the upload facility bundled with Apollo Server, and instead
         // manually configure the graphql-upload package. See https://github.com/vendurehq/vendure/issues/396
         uploads: false,
-        // `playground` is a deprecated boolean alias for GraphiQL in @nestjs/apollo v14.
-        // The options it used to accept configured the GraphQL Playground, which Apollo
-        // Server 5 removed, so only the truthiness of the configured value still means
-        // anything. Coercing also keeps the value from ever being `undefined`, which the
-        // driver reads as "serve GraphiQL unless NODE_ENV is production".
-        playground: !!options.playground,
-        csrfPrevention: configService.apiOptions.csrfPrevention ?? false,
+        // An explicit `false` stops the driver from serving GraphiQL when NODE_ENV is not
+        // "production". Use @vendure/graphiql-plugin for an in-browser IDE.
+        playground: false,
+        csrfPrevention: configService.apiOptions.csrfPrevention ?? true,
+        // Adds Vendure's fields to the extensions of every error. See `createFormatGraphQLError` for the list.
+        formatError: createFormatGraphQLError({
+            includeStack: configService.apiOptions.includeStackInErrors === true,
+            cwd: process.cwd(),
+        }),
         // Apollo Server includes stack traces in error responses unless NODE_ENV is "production"
         // or "test". They expose server file paths, so they are always turned off explicitly.
         includeStacktraceInErrorResponses: false,

@@ -1,11 +1,16 @@
 import { RefundOrderInput } from '@vendure/common/lib/generated-types';
 import {
+    Asset,
     CollectionFilter,
+    Customer,
+    CustomFieldConfig,
     CustomFields,
     dummyPaymentHandler,
     LanguageCode,
+    PaymentMethodEligibilityChecker,
     RefundDestinationStrategy,
     RequestContext,
+    ShippingCalculator,
 } from '@vendure/core';
 
 /**
@@ -21,6 +26,15 @@ import {
  * This file is separate from global-setup.ts because it contains only plain
  * data — no NestJS plugins or decorators that would require SWC compilation.
  */
+
+// A separate value per Store
+const storeNoteField = {
+    name: 'storeNote',
+    type: 'string',
+    nullable: true,
+    scope: 'store',
+    label: [{ languageCode: LanguageCode.en, value: 'Store Note' }],
+} satisfies CustomFieldConfig;
 
 export const e2eCustomFields: CustomFields = {
     Product: [
@@ -59,6 +73,7 @@ export const e2eCustomFields: CustomFields = {
             type: 'datetime',
             label: [{ languageCode: LanguageCode.en, value: 'Release Date' }],
         },
+        storeNoteField, // #490
         {
             name: 'additionalInfo',
             type: 'text',
@@ -76,6 +91,50 @@ export const e2eCustomFields: CustomFields = {
             nullable: true,
             label: [{ languageCode: LanguageCode.en, value: 'Feature Type' }],
             options: [{ value: 'standard' }, { value: 'premium' }],
+        },
+        // #4902 — readonly single relation with a custom form component: the component receives
+        // the related entity id as `value` and the object as `relatedEntity`. Seeded directly in
+        // global-setup.ts because readonly relations cannot be set via the Admin API.
+        {
+            name: 'relatedAsset',
+            type: 'relation',
+            entity: Asset,
+            list: false,
+            nullable: true,
+            readonly: true,
+            label: [{ languageCode: LanguageCode.en, value: 'Related Asset' }],
+            ui: { component: 'relation-cf.related-asset' },
+        },
+        // #4902 — the same for a readonly list relation: the ids as `value`, the objects as `relatedEntity`.
+        {
+            name: 'relatedAssets',
+            type: 'relation',
+            entity: Asset,
+            list: true,
+            readonly: true,
+            label: [{ languageCode: LanguageCode.en, value: 'Related Assets' }],
+            ui: { component: 'relation-cf.related-assets' },
+        },
+        // #4902 — readonly relations rendered by the built-in relation input, chosen by id and by
+        // default. The built-in input renders from the related entity id in `value`.
+        {
+            name: 'relatedAssetBuiltIn',
+            type: 'relation',
+            entity: Asset,
+            list: false,
+            nullable: true,
+            readonly: true,
+            label: [{ languageCode: LanguageCode.en, value: 'Related Asset Built In' }],
+            ui: { component: 'relation-form-input' },
+        },
+        {
+            name: 'relatedAssetPlain',
+            type: 'relation',
+            entity: Asset,
+            list: false,
+            nullable: true,
+            readonly: true,
+            label: [{ languageCode: LanguageCode.en, value: 'Related Asset Plain' }],
         },
         {
             // Used by the #4741 tests in catalog/custom-fields.spec.ts. Nullable, and the
@@ -176,9 +235,50 @@ export const e2eCustomFields: CustomFields = {
             ],
         },
     ],
+    ProductVariant: [storeNoteField],
+    // Has a value in every Store from the start, so the create page has one to leave out in All Stores
+    Collection: [{ ...storeNoteField, nullable: false, defaultValue: 'Default note' }],
+    Customer: [storeNoteField],
+    StockLocation: [storeNoteField],
+    OrderLine: [{ name: 'giftFrom', type: 'relation', entity: Customer, nullable: true }],
+    Address: [
+        {
+            name: 'deliveryNote',
+            type: 'string',
+            nullable: true,
+            label: [{ languageCode: LanguageCode.en, value: 'Delivery Note' }],
+        },
+    ],
 };
 
 export const e2ePaymentMethodHandlers = [dummyPaymentHandler];
+
+/**
+ * An eligibility checker with no arguments, so a test can select it without filling in a form. The
+ * core default list of payment eligibility checkers is empty.
+ */
+export const e2ePaymentMethodEligibilityCheckers = [
+    new PaymentMethodEligibilityChecker({
+        code: 'e2e-always-eligible',
+        description: [{ languageCode: LanguageCode.en, value: 'Always eligible' }],
+        args: {},
+        check: () => true,
+    }),
+    // Has a money argument, as the checker of a plugin can
+    new PaymentMethodEligibilityChecker({
+        code: 'e2e-order-minimum',
+        description: [{ languageCode: LanguageCode.en, value: 'Order minimum' }],
+        args: {
+            orderMinimum: {
+                type: 'int',
+                defaultValue: 0,
+                ui: { component: 'currency-form-input' },
+                label: [{ languageCode: LanguageCode.en, value: 'Order minimum' }],
+            },
+        },
+        check: (ctx, order, args) => order.subTotalWithTax >= args.orderMinimum,
+    }),
+];
 
 /**
  * A refund destination which always succeeds, used to exercise the non-default destination
@@ -227,7 +327,31 @@ class TestFailingVoucherDestination implements RefundDestinationStrategy {
     }
 }
 
-export const e2eRefundDestinations = [new TestStoreCreditDestination(), new TestFailingVoucherDestination()];
+/**
+ * A refund destination whose external service declines every refund. It returns a Refund in the
+ * 'Failed' state rather than throwing, as a payment provider which declines a refund does.
+ */
+class TestDecliningVoucherDestination implements RefundDestinationStrategy {
+    readonly code = 'declining-voucher';
+    readonly description = [{ languageCode: LanguageCode.en, value: 'Refund as voucher (always declined)' }];
+
+    isAvailable() {
+        return true;
+    }
+
+    createRefund() {
+        return {
+            state: 'Failed' as const,
+            metadata: { message: 'Voucher refund declined' },
+        };
+    }
+}
+
+export const e2eRefundDestinations = [
+    new TestStoreCreditDestination(),
+    new TestFailingVoucherDestination(),
+    new TestDecliningVoucherDestination(),
+];
 
 /**
  * A collection filter with a string list argument, used to reproduce #4987:
@@ -241,5 +365,22 @@ export const e2eCollectionFilters = [
         description: [{ languageCode: LanguageCode.en, value: 'Filter by external IDs' }],
         args: { externalIds: { type: 'string', list: true } },
         apply: qb => qb,
+    }),
+];
+
+/**
+ * A calculator which, like a carrier API, returns several priced options for one
+ * ShippingMethod (OSS-1003 / #2649). Its prices are above those of the seeded methods,
+ * so specs which pick the cheapest eligible method never pick it.
+ */
+export const e2eShippingCalculators = [
+    new ShippingCalculator({
+        code: 'e2e-carrier-rates',
+        description: [{ languageCode: LanguageCode.en, value: 'Carrier rates (several options)' }],
+        args: {},
+        calculate: () => [
+            { code: 'ground', name: 'Ground', price: 2000, priceIncludesTax: false, taxRate: 0 },
+            { code: 'next-day', name: 'Next day', price: 4000, priceIncludesTax: false, taxRate: 0 },
+        ],
     }),
 ];

@@ -1,0 +1,31 @@
+---
+title: "PromotionAndShippingOwnersMigrationResult"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_promotion_shipping_owners.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migratePromotionAndShippingOwners](/reference/typescript-api/migration/migrate-promotion-and-shipping-owners#migratepromotionandshippingowners). `migrated` counts the v3 rows which
+were given an owner.
+
+```ts title="Signature"
+interface PromotionAndShippingOwnersMigrationResult {
+    promotions: { migrated: number; copies: PromotionOrShippingMethodCopy[] };
+    shippingMethods: { migrated: number; copies: PromotionOrShippingMethodCopy[] };
+}
+```
+
+<div className="members-wrapper">
+
+### promotions
+
+<MemberInfo kind="property" type={`{ migrated: number; copies: <a href='/reference/typescript-api/migration/promotion-or-shipping-method-copy#promotionorshippingmethodcopy'>PromotionOrShippingMethodCopy</a>[] }`}   />
+
+
+### shippingMethods
+
+<MemberInfo kind="property" type={`{ migrated: number; copies: <a href='/reference/typescript-api/migration/promotion-or-shipping-method-copy#promotionorshippingmethodcopy'>PromotionOrShippingMethodCopy</a>[] }`}   />
+
+
+
+
+</div>

@@ -8,7 +8,7 @@ describe('joinCoversRelation()', () => {
     function relation(overrides: Partial<RelationMetadata> = {}): RelationMetadata {
         return {
             isEager: true,
-            propertyPath: 'productVariantPrices',
+            propertyPath: 'stockLevels',
             inverseEntityMetadata: { eagerRelations: [] },
             ...overrides,
         } as RelationMetadata;
@@ -78,22 +78,20 @@ describe('joinCoversRelation()', () => {
     it.each(['select', 'order', 'relations'] as const)(
         'does not cover a relation the find options narrow through "%s"',
         key => {
-            expect(
-                covers(eagerRelation, [join()], { [key]: { productVariantPrices: { price: true } } }),
-            ).toBe(false);
+            expect(covers(eagerRelation, [join()], { [key]: { stockLevels: { price: true } } })).toBe(false);
         },
     );
 
     it('covers a relation the find options merely name', () => {
-        expect(covers(eagerRelation, [join()], { relations: { productVariantPrices: true } })).toBe(true);
+        expect(covers(eagerRelation, [join()], { relations: { stockLevels: true } })).toBe(true);
     });
 
     it('covers a relation the find options merely name in an array', () => {
-        expect(covers(eagerRelation, [join()], { relations: ['productVariantPrices'] })).toBe(true);
+        expect(covers(eagerRelation, [join()], { relations: ['stockLevels'] })).toBe(true);
     });
 
     it('does not cover a relation with nested relations named in an array', () => {
-        expect(covers(eagerRelation, [join()], { relations: ['productVariantPrices.variant'] })).toBe(false);
+        expect(covers(eagerRelation, [join()], { relations: ['stockLevels.productVariant'] })).toBe(false);
     });
 
     it('covers a relation when the find options name an unrelated one', () => {

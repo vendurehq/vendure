@@ -1,0 +1,37 @@
+---
+title: "StoreAssignment"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.ts" sourceLine="23" packageName="@vendure/core" since="4.0.0" />
+
+The base class of a Store assignment entity: one row per (entity, Store), recording that the
+entity is assigned to the Store, plus any data that belongs to the entity *in that Store*, such
+as [ProductStore](/reference/typescript-api/entities/product-store#productstore) and [CollectionStore](/reference/typescript-api/entities/collection-store#collectionstore).
+
+Its rows are keyed by the entity's id and `storeId`, which refers to the [Store](/reference/typescript-api/entities/store#store).
+
+Subclasses are declared with the [StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity) decorator.
+
+```ts title="Signature"
+class StoreAssignment {
+    constructor(input?: DeepPartial<StoreAssignment>)
+    storeId: ID;
+    store: Store;
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+
+
+</div>

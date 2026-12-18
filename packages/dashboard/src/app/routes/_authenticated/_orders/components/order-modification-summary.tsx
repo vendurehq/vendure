@@ -1,10 +1,17 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
+import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { Trans } from '@lingui/react/macro';
 import { ResultOf, VariablesOf } from 'gql.tada';
 
 import { modifyOrderDocument, orderDetailDocument } from '../orders.graphql.js';
+import {
+    findSelectedShippingOption,
+    getShippingLineLabel,
+    getShippingSelections,
+    ShippingOptionInfo,
+} from '../utils/order-utils.js';
 
 type OrderFragment = NonNullable<ResultOf<typeof orderDetailDocument>['order']>;
 type ModifyOrderInput = VariablesOf<typeof modifyOrderDocument>['input'];
@@ -18,9 +25,11 @@ interface OrderModificationSummaryProps {
     eligibleShippingMethods: Array<{
         id: string;
         name: string;
+        options?: Array<Pick<ShippingOptionInfo, 'code' | 'name'>>;
     }>;
     onNoteChange?: (note: string) => void;
     onRecalculateShippingChange?: (recalculate: boolean) => void;
+    onRecalculateTaxChange?: (recalculate: boolean) => void;
 }
 
 interface LineAdjustment {
@@ -39,7 +48,11 @@ export function OrderModificationSummary({
     eligibleShippingMethods,
     onNoteChange,
     onRecalculateShippingChange,
+    onRecalculateTaxChange,
 }: Readonly<OrderModificationSummaryProps>) {
+    // A placed order keeps the tax that was paid unless the modification recalculates it, so the
+    // option applies to every order that has tax lines.
+    const hasTax = originalOrder.taxSummary.length > 0;
     // Map by line id for quick lookup
     const originalLineMap = new Map(originalOrder.lines.map(line => [line.id, line]));
 
@@ -65,6 +78,16 @@ export function OrderModificationSummary({
             return null;
         })
         .filter(Boolean) as LineAdjustment[];
+
+    // Kits with a new quantity. A quantity of 0 removes the kit.
+    const adjustedKits = (modifyOrderInput.adjustOrderLineGroups ?? [])
+        .map(adj => {
+            const orig = originalOrder.lineGroups.find(group => group.id === adj.orderLineGroupId);
+            return orig
+                ? { id: orig.id, name: orig.name, oldQuantity: orig.quantity, newQuantity: adj.quantity }
+                : null;
+        })
+        .filter(kit => kit != null);
 
     // Added lines: from addItems
     const addedLines = (modifyOrderInput.addItems ?? [])
@@ -98,15 +121,23 @@ export function OrderModificationSummary({
     const removedCouponCodes = Array.from(originalCoupons).filter(code => !modifiedCoupons.has(code));
 
     // Shipping method change detection
-    const originalShippingMethodId = originalOrder.shippingLines?.[0]?.shippingMethod?.id;
-    const modifiedShippingMethodId = modifyOrderInput.shippingMethodIds?.[0];
+    const originalShippingLine = originalOrder.shippingLines?.[0];
+    const modifiedShipping = getShippingSelections(modifyOrderInput)?.[0];
     let shippingMethodChanged = false;
     let newShippingMethodName = '';
-    if (modifiedShippingMethodId && modifiedShippingMethodId !== originalShippingMethodId) {
-        shippingMethodChanged = true;
-        newShippingMethodName =
-            eligibleShippingMethods.find(m => m.id === modifiedShippingMethodId)?.name ||
-            modifiedShippingMethodId;
+    if (modifiedShipping) {
+        const method = eligibleShippingMethods.find(m => m.id === modifiedShipping.shippingMethodId);
+        const option = findSelectedShippingOption(method?.options, modifiedShipping.shippingOptionCode);
+        if (
+            modifiedShipping.shippingMethodId !== originalShippingLine?.shippingMethod?.id ||
+            (option?.code ?? null) !== (originalShippingLine?.shippingOptionCode ?? null)
+        ) {
+            shippingMethodChanged = true;
+            newShippingMethodName = getShippingLineLabel({
+                shippingMethod: { name: method?.name || modifiedShipping.shippingMethodId },
+                shippingOptionName: option?.name,
+            });
+        }
     }
 
     // Added surcharges
@@ -114,6 +145,7 @@ export function OrderModificationSummary({
 
     const hasNoModifications =
         adjustedLines.length === 0 &&
+        adjustedKits.length === 0 &&
         addedLines.length === 0 &&
         removedLines.length === 0 &&
         addedCouponCodes.length === 0 &&
@@ -173,6 +205,22 @@ export function OrderModificationSummary({
                                         <Trans>Custom fields changed</Trans>
                                     </span>
                                 )}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {adjustedKits.length > 0 && (
+                <div className="mb-2">
+                    <div className="font-medium">
+                        <Trans>Adjusting {adjustedKits.length} kit(s)</Trans>
+                    </div>
+                    <ul className="list-disc ml-4">
+                        {adjustedKits.map(kit => (
+                            <li key={kit.id}>
+                                {kit.name}:{' '}
+                                <span className="text-muted-foreground">{kit.oldQuantity} → </span>
+                                {kit.newQuantity === 0 ? <Trans>removed</Trans> : kit.newQuantity}
                             </li>
                         ))}
                     </ul>
@@ -250,19 +298,30 @@ export function OrderModificationSummary({
                     <Trans>No modifications made</Trans>
                 </div>
             )}
-            <div className="mt-4 flex items-center gap-2" data-testid="recalculate-shipping-field">
+            <Field orientation="horizontal" className="mt-4" data-testid="recalculate-shipping-field">
                 <Checkbox
                     id="recalculate-shipping"
                     disabled={hasNoModifications}
                     checked={modifyOrderInput.options?.recalculateShipping ?? true}
-                    onCheckedChange={checked =>
-                        onRecalculateShippingChange?.(!!checked)
-                    }
+                    onCheckedChange={checked => onRecalculateShippingChange?.(!!checked)}
                 />
-                <label htmlFor="recalculate-shipping" className="text-sm cursor-pointer">
+                <FieldLabel htmlFor="recalculate-shipping">
                     <Trans>Recalculate shipping</Trans>
-                </label>
-            </div>
+                </FieldLabel>
+            </Field>
+            {hasTax && (
+                <Field orientation="horizontal" className="mt-2" data-testid="recalculate-tax-field">
+                    <Checkbox
+                        id="recalculate-tax"
+                        disabled={hasNoModifications}
+                        checked={modifyOrderInput.options?.recalculateTax ?? false}
+                        onCheckedChange={checked => onRecalculateTaxChange?.(!!checked)}
+                    />
+                    <FieldLabel htmlFor="recalculate-tax">
+                        <Trans>Recalculate tax, replacing the tax that was paid</Trans>
+                    </FieldLabel>
+                </Field>
+            )}
             <div className="mb-4 mt-4">
                 <div className="font-medium mb-2">
                     <Trans>Note</Trans>

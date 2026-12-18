@@ -13,6 +13,11 @@ export const collectionListDocument = graphql(
             collections(options: $options) {
                 items {
                     id
+                    owner {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     createdAt
                     updatedAt
                     featuredAsset {
@@ -47,6 +52,11 @@ export const collectionDetailDocument = graphql(
         query CollectionDetail($id: ID!) {
             collection(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 createdAt
                 updatedAt
                 name
@@ -131,22 +141,6 @@ export const getCollectionFiltersQueryOptions = queryOptions({
     queryKey: ['getCollectionFilters'],
     queryFn: () => api.query(getCollectionFiltersDocument),
 }) as DefinedInitialDataOptions<ResultOf<typeof getCollectionFiltersDocument>>;
-
-export const assignCollectionToChannelDocument = graphql(`
-    mutation AssignCollectionsToChannel($input: AssignCollectionsToChannelInput!) {
-        assignCollectionsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeCollectionFromChannelDocument = graphql(`
-    mutation RemoveCollectionsFromChannel($input: RemoveCollectionsFromChannelInput!) {
-        removeCollectionsFromChannel(input: $input) {
-            id
-        }
-    }
-`);
 
 export const deleteCollectionsDocument = graphql(`
     mutation DeleteCollections($ids: [ID!]!) {

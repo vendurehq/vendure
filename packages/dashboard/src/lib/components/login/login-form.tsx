@@ -2,18 +2,19 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent } from '@/vdb/components/ui/card.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
+import { toast } from '@/vdb/components/ui/sonner.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Loader2 } from 'lucide-react';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { toast } from '@/vdb/components/ui/sonner.js';
+
 import { useLoginExtensions } from '../../framework/extension-api/use-login-extensions.js';
 import { LogoMark } from '../shared/logo-mark.js';
-import { Form } from '../ui/form.js';
 import { Field, FieldError } from '../ui/field.js';
+import { Form } from '../ui/form.js';
 import { Separator } from '../ui/separator.js';
 
 export type LoginFormProps = Readonly<
@@ -61,13 +62,15 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                             className="flex flex-col items-center gap-6"
                             onSubmit={form.handleSubmit(data => onFormSubmit?.(data.username, data.password))}
                         >
-                            {loginExtensions.beforeForm ? (
-                                <div className="w-full">
-                                    <loginExtensions.beforeForm.component />
-                                </div>
+                            {loginExtensions.beforeForm.length ? (
+                                loginExtensions.beforeForm.map(extension => (
+                                    <div key={extension.id} className="w-full">
+                                        <extension.component />
+                                    </div>
+                                ))
                             ) : (
                                 <div className="flex flex-col items-center text-center gap-1">
-                                    <h1 className="text-2xl font-semibold tracking-tight">
+                                    <h1 className="text-style-page-title">
                                         <Trans>Welcome to Vendure</Trans>
                                     </h1>
                                     <p className="text-sm text-muted-foreground">
@@ -81,7 +84,12 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                     name="username"
                                     render={({ field, fieldState }) => (
                                         <Field data-invalid={fieldState.invalid || undefined}>
-                                            <Input {...field} id="field-username" placeholder={t`Email`} aria-invalid={fieldState.invalid || undefined} />
+                                            <Input
+                                                {...field}
+                                                id="field-username"
+                                                placeholder={t`Email`}
+                                                aria-invalid={fieldState.invalid || undefined}
+                                            />
                                             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                         </Field>
                                     )}
@@ -91,7 +99,12 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                     name="password"
                                     render={({ field, fieldState }) => (
                                         <Field data-invalid={fieldState.invalid || undefined}>
-                                            <PasswordInput {...field} id="field-password" placeholder={t`Password`} aria-invalid={fieldState.invalid || undefined} />
+                                            <PasswordInput
+                                                {...field}
+                                                id="field-password"
+                                                placeholder={t`Password`}
+                                                aria-invalid={fieldState.invalid || undefined}
+                                            />
                                             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                             <div className="flex justify-end">
                                                 <Link
@@ -107,17 +120,19 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                 <Button type="submit" className="w-full" disabled={isVerifying}>
                                     {isVerifying && (
                                         <>
-                                            <Loader2 className="animate-spin" />
+                                            <Spinner />
                                             Please wait
                                         </>
                                     )}
                                     {!isVerifying && <Trans>Sign in</Trans>}
                                 </Button>
                             </div>
-                            {loginExtensions.afterForm && (
+                            {loginExtensions.afterForm.length > 0 && (
                                 <>
                                     <Separator className="w-full" />
-                                    <loginExtensions.afterForm.component />
+                                    {loginExtensions.afterForm.map(extension => (
+                                        <extension.component key={extension.id} />
+                                    ))}
                                 </>
                             )}
                         </form>

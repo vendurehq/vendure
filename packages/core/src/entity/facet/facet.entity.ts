@@ -1,13 +1,21 @@
-import { DeepPartial } from '@vendure/common/lib/shared-types';
-import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
+import { Column, Entity, Index, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
-import { ChannelAware } from '../../common/types/common-types';
+import type { RequestContext } from '../../api/common/request-context';
+import { Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
+import {
+    ChannelCustomFieldsOptions,
+    readChannelCustomFields,
+} from '../channel-assignment/channel-custom-fields';
 import { CustomFacetFields } from '../custom-entity-fields';
 import { FacetValue } from '../facet-value/facet-value.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { FacetTranslation } from './facet-translation.entity';
 
@@ -22,19 +30,36 @@ import { FacetTranslation } from './facet-translation.entity';
  *
  * @docsCategory entities
  */
+@OwnerColumns()
+@Index(['code', 'ownerScopeKey'], { unique: true })
 @Entity()
-export class Facet extends VendureEntity implements Translatable, HasCustomFields, ChannelAware {
+export class Facet extends VendureEntity implements Translatable, HasCustomFields, Owned {
     constructor(input?: DeepPartial<Facet>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     name: LocaleString;
 
     @Column({ default: false })
     isPrivate: boolean;
 
-    @Column({ unique: true })
+    @Column()
     code: string;
+
+    /**
+     * @description
+     * The owner of the Facet as one key, so that the code is unique per owner: globally, and
+     * within each Store.
+     *
+     * @since 4.0.0
+     */
+    @ScopeKeyColumn(['ownerStoreId', 'ownerSellerId'])
+    readonly ownerScopeKey: string;
 
     @OneToMany(type => FacetTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<Facet>>;
@@ -45,7 +70,19 @@ export class Facet extends VendureEntity implements Translatable, HasCustomField
     @Column(type => CustomFacetFields)
     customFields: CustomFacetFields;
 
-    @ManyToMany(type => Channel, channel => channel.facets)
-    @JoinTable()
-    channels: Channel[];
+    /**
+     * @description
+     * Returns the values of the Facet's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A Facet loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * for when to use this method, and its options.
+     *
+     * @since 4.0.0
+     */
+    getChannelCustomFields(
+        ctx: RequestContext,
+        options?: ChannelCustomFieldsOptions<CustomFacetFields>,
+    ): Promise<Partial<CustomFacetFields> | undefined> {
+        return readChannelCustomFields(ctx, Facet, this, options);
+    }
 }

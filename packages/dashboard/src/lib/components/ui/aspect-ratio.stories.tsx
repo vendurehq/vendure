@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { AspectRatio } from './aspect-ratio.js';
 
 const meta = {
@@ -11,7 +12,7 @@ const meta = {
 } satisfies Meta<typeof AspectRatio>;
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof AspectRatio>;
 
 export const Playground: Story = {
     render: () => (

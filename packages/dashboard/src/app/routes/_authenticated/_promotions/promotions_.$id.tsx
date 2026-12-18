@@ -8,7 +8,9 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
-import {    CustomFieldsPageBlock,
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import {
+    CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
@@ -16,13 +18,20 @@ import {    CustomFieldsPageBlock,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { OwnerStoreScope } from '../../../common/owner/owner-store-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+
 import { PromotionActionsSelector } from './components/promotion-actions-selector.js';
 import { PromotionConditionsSelector } from './components/promotion-conditions-selector.js';
 import {
@@ -33,10 +42,32 @@ import {
 
 const pageId = 'promotion-detail';
 
+/** A Promotion is owned by a Store or a Seller, never shared. */
+const OWNER_KINDS = ['STORE', 'SELLER'] as const;
+
 export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$id')({
     component: PromotionDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'side', blockId: 'enabled', content: 'list', rows: 2 },
+                { column: 'main', blockId: 'main-form', rows: 3, editor: true, translated: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'Promotion',
+                },
+                { column: 'main', blockId: 'conditions', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'actions', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: promotionDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -49,6 +80,14 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$i
 });
 
 function PromotionDetailPage() {
+    return (
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <PromotionDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function PromotionDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
@@ -61,6 +100,8 @@ function PromotionDetailPage() {
         transformCreateInput: values => {
             return {
                 ...values,
+                // The owner picked on the page. Without one, the server gives the active Store
+                owner: newOwner.ownerInput,
                 startsAt: values.startsAt || undefined,
                 endsAt: values.endsAt || undefined,
                 conditions: values.conditions.filter(c => c.code !== ''),
@@ -68,6 +109,7 @@ function PromotionDetailPage() {
             };
         },
         updateDocument: updatePromotionDocument,
+        transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         setValuesForUpdate: entity => {
             return {
                 id: entity.id,
@@ -105,7 +147,7 @@ function PromotionDetailPage() {
                 );
                 resetForm();
                 if (creatingNewEntity) {
-                    await navigate({ to: `../$id`, params: { id: data.id } });
+                    await navigate({ to: `../$id`, params: { id: data.id }, search: newOwner.createdSearch });
                 }
             } else {
                 toast.error(
@@ -134,6 +176,7 @@ function PromotionDetailPage() {
                     <Button
                         type="submit"
                         disabled={
+                            !newOwner.isComplete ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
                             isPending ||
@@ -146,6 +189,7 @@ function PromotionDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}
@@ -226,30 +270,34 @@ function PromotionDetailPage() {
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Promotion" control={form.control} />
                 <PageBlock column="main" blockId="conditions" title={<Trans>Conditions</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="conditions"
-                        render={({ field }) => (
-                            <PromotionConditionsSelector
-                                value={field.value ?? []}
-                                onChange={field.onChange}
-                                onValidityChange={setConditionsArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="conditions"
+                            render={({ field }) => (
+                                <PromotionConditionsSelector
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    onValidityChange={setConditionsArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
                 <PageBlock column="main" blockId="actions" title={<Trans>Actions</Trans>}>
-                    <FormFieldWrapper
-                        control={form.control}
-                        name="actions"
-                        render={({ field }) => (
-                            <PromotionActionsSelector
-                                value={field.value ?? []}
-                                onChange={field.onChange}
-                                onValidityChange={setActionsArgsValid}
-                            />
-                        )}
-                    />
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="actions"
+                            render={({ field }) => (
+                                <PromotionActionsSelector
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    onValidityChange={setActionsArgsValid}
+                                />
+                            )}
+                        />
+                    </OwnerStoreScope>
                 </PageBlock>
             </PageLayout>
         </Page>

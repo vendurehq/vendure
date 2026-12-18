@@ -26,6 +26,14 @@ export const PERMISSIONS_METADATA_KEY = '__permissions__';
  *
  * For more information see [Understanding Permission.Owner](/reference/typescript-api/common/permission/#understanding-permissionowner).
  *
+ * ## Unscoped Admin API requests with `Permission.Authenticated`
+ * On the Admin API, an administrator with Store-scoped or Seller-scoped roles (and no global role)
+ * may call `@Allow(Permission.Authenticated)` operations without scope headers (`vendure-store` /
+ * `vendure-seller`), resulting in an unscoped `RequestContext` (`ctx.isUnscoped === true`).
+ * Handlers decorated with `@Allow(Permission.Authenticated)` must either support unscoped contexts
+ * (e.g. listing covered Stores or checking per-resource permissions) or explicitly reject
+ * `ctx.isUnscoped` (for example with `ForbiddenError`).
+ *
  * @example
  * ```ts
  *  \@Allow(Permission.SuperAdmin)

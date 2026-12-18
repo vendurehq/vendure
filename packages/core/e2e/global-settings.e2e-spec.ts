@@ -1,13 +1,12 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { globalSettingsFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
+import { FragmentOf, ResultOf } from './graphql/graphql-admin';
 import { getGlobalSettingsDocument, updateGlobalSettingsDocument } from './graphql/shared-definitions';
 
 describe('GlobalSettings resolver', () => {
@@ -21,8 +20,9 @@ describe('GlobalSettings resolver', () => {
     });
     let globalSettings: FragmentOf<typeof globalSettingsFragment>;
 
-    const globalSettingsGuard: ErrorResultGuard<FragmentOf<typeof globalSettingsFragment>> =
-        createErrorResultGuard(input => !!input.availableLanguages);
+    const globalSettingsGuard: ErrorResultGuard<
+        Exclude<ResultOf<typeof updateGlobalSettingsDocument>['updateGlobalSettings'], { errorCode: unknown }>
+    > = createErrorResultGuard(input => !!input.availableLanguages);
 
     beforeAll(async () => {
         await server.init({
@@ -31,11 +31,6 @@ describe('GlobalSettings resolver', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        await adminClient.query(updateGlobalSettingsDocument, {
-            input: {
-                trackInventory: false,
-            },
-        });
         const result = await adminClient.query(getGlobalSettingsDocument);
         globalSettings = result.globalSettings;
     }, TEST_SETUP_TIMEOUT_MS);
@@ -47,7 +42,6 @@ describe('GlobalSettings resolver', () => {
     describe('globalSettings query', () => {
         it('includes basic settings', () => {
             expect(globalSettings.availableLanguages).toEqual([LanguageCode.en]);
-            expect(globalSettings.trackInventory).toBe(false);
         });
 
         it('includes orderProcess', () => {
@@ -89,7 +83,7 @@ describe('GlobalSettings resolver', () => {
             globalSettingsGuard.assertErrorResult(updateGlobalSettings);
 
             expect(updateGlobalSettings.message).toBe(
-                'Cannot make language "en" unavailable as it is used as the defaultLanguage by the channel "__default_channel__"',
+                'Cannot make language "en" unavailable as it is the default language of "default-store"',
             );
         });
 
@@ -97,13 +91,11 @@ describe('GlobalSettings resolver', () => {
             const { updateGlobalSettings } = await adminClient.query(updateGlobalSettingsDocument, {
                 input: {
                     availableLanguages: [LanguageCode.en, LanguageCode.zh],
-                    trackInventory: true,
                 },
             });
             globalSettingsGuard.assertSuccess(updateGlobalSettings);
 
             expect(updateGlobalSettings.availableLanguages).toEqual([LanguageCode.en, LanguageCode.zh]);
-            expect(updateGlobalSettings.trackInventory).toBe(true);
         });
     });
 });

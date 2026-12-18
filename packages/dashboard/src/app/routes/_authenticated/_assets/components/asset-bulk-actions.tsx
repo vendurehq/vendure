@@ -1,6 +1,3 @@
-import { TrashIcon } from 'lucide-react';
-import { toast } from 'sonner';
-
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
 import { PaginatedListDataTableKey } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
@@ -9,12 +6,19 @@ import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TrashIcon } from 'lucide-react';
+import { toast } from 'sonner';
+
 import { deleteAssetsDocument } from '../assets.graphql.js';
 
-export const DeleteAssetsBulkAction: BulkActionComponent<AssetFragment> = ({ selection, table }) => {
+export const DeleteAssetsBulkAction: BulkActionComponent<AssetFragment> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const selectionLength = selection.length;
+    const selectionLength = selectedRowIds.length;
     const { mutate } = useMutation({
         mutationFn: api.mutate(deleteAssetsDocument),
         onSuccess: (result: ResultOf<typeof deleteAssetsDocument>) => {
@@ -29,16 +33,19 @@ export const DeleteAssetsBulkAction: BulkActionComponent<AssetFragment> = ({ sel
             queryClient.invalidateQueries({ queryKey: [PaginatedListDataTableKey] });
         },
         onError: () => {
-            toast.error(`Failed to delete ${selectionLength} assets`);
+            toast.error(t`Failed to delete ${selectionLength} assets`);
         },
     });
 
     return (
         <DataTableBulkActionItem
             requiresPermission={['DeleteCatalog', 'DeleteAsset']}
-            onClick={() => mutate({ input: { assetIds: selection.map(s => s.id) } })}
+            onClick={() => mutate({ input: { assetIds: selectedRowIds } })}
             label={<Trans>Delete</Trans>}
-            confirmationText={<Trans>Are you sure you want to delete {selectionLength} assets?</Trans>}
+            variant="destructive"
+            confirmationTitle={<Trans>Delete {selectionLength} assets?</Trans>}
+            confirmationText={<Trans>This cannot be undone.</Trans>}
+            confirmLabel={<Trans>Delete</Trans>}
             icon={TrashIcon}
         />
     );

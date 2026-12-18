@@ -5,6 +5,7 @@ import { DashboardCustomProviderDefinition } from './custom-providers.js';
 import {
     DashboardActionBarItem,
     DashboardAlertDefinition,
+    DashboardCommandPaletteItemDefinition,
     DashboardCustomFormComponents,
     DashboardDataTableExtensionDefinition,
     DashboardDetailFormExtensionDefinition,
@@ -13,10 +14,10 @@ import {
     DashboardLoginExtensions,
     DashboardNavSectionDefinition,
     DashboardPageBlockDefinition,
+    DashboardPriceListTargetInputDefinition,
     DashboardRefundDestinationDefinition,
     DashboardRouteDefinition,
     DashboardToolbarItemDefinition,
-    DashboardWidgetDefinition,
 } from './types/index.js';
 
 /**
@@ -35,6 +36,7 @@ import {
  * - Alerts
  * - History entries
  * - Toolbar items
+ * - Command palette entries
  *
  * @docsCategory extensions-api
  * @docsPage defineDashboardExtension
@@ -96,16 +98,10 @@ export interface DashboardExtension {
     /**
      * @description
      * Allows you to define custom alerts that can be displayed in the dashboard.
+     *
+     * @deprecated Alerts are removed in Vendure 4. The field still compiles, and the alerts it lists are ignored.
      */
     alerts?: DashboardAlertDefinition[];
-    /**
-     * @description
-     * Allows you to define custom widgets for the Insights page.
-     *
-     * @deprecated Use `insights.widgets` instead. This top-level option still works
-     * and is merged with `insights.widgets`, but will be removed in the next major version.
-     */
-    widgets?: DashboardWidgetDefinition[];
     /**
      * @description
      * Groups all Insights page extension options, such as custom widgets and
@@ -161,13 +157,28 @@ export interface DashboardExtension {
     refundDestinations?: DashboardRefundDestinationDefinition[];
     /**
      * @description
+     * Registers an input for a price list target type which a plugin's `BuyerTargetStrategy`
+     * adds. Without one, the price list page shows a text input for the type's `targetId`.
+     *
+     * @since 4.0.0
+     */
+    priceListTargetInputs?: DashboardPriceListTargetInputDefinition[];
+    /**
+     * @description
      * Allows you to define custom toolbar items in the app shell header bar.
-     * Toolbar items appear alongside the breadcrumbs, Dev Mode indicator,
-     * and alerts icon.
+     * Toolbar items appear alongside the breadcrumbs and the Dev Mode indicator.
      *
      * @since 3.5.3
      */
     toolbarItems?: DashboardToolbarItemDefinition[];
+    /**
+     * @description
+     * Adds entries to the ⌘K command palette, next to the pages of the nav menu. An entry
+     * opens a page or runs an action, and can be restricted by permission.
+     *
+     * @since 4.0.0
+     */
+    commandPaletteItems?: DashboardCommandPaletteItemDefinition[];
 
     /**
      * @description

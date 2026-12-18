@@ -7,9 +7,12 @@
     "moduleResolution": "nodenext",
     "resolveJsonModule": false,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": false,
+    "noEmit": false,
     "plugins": [],
     "declaration": true,
-    "outDir": "./dist/vite"
+    "outDir": "./dist/vite",
+    "rootDir": "./vite"
   },
   "include": [
     "vite/**/*"

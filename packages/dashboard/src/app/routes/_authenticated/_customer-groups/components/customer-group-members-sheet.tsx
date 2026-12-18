@@ -9,6 +9,7 @@ import {
 } from '@/vdb/components/ui/sheet.js';
 import { Trans } from '@lingui/react/macro';
 import { PanelLeftOpen } from 'lucide-react';
+
 import { CustomerGroupMembersTable } from './customer-group-members-table.js';
 
 export interface CustomerGroupMembersSheetProps {
@@ -28,7 +29,7 @@ export function CustomerGroupMembersSheet({
                 {children}
                 <PanelLeftOpen className="w-4 h-4" />
             </SheetTrigger>
-            <SheetContent className="min-w-[90vw] lg:min-w-[800px]">
+            <SheetContent size="xl">
                 <SheetHeader>
                     <SheetTitle>
                         <Trans>Customer group members for {customerGroupName}</Trans>

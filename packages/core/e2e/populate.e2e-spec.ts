@@ -1,29 +1,29 @@
-import { INestApplication } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { User } from '@vendure/core';
+import { CollectionStore, Listing, ProductStore, TransactionalConnection, User } from '@vendure/core';
 import { populate } from '@vendure/core/cli';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    CreatedStore,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { InitialData } from '../src/index';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
 import {
-    createChannelDocument,
     getAssetListDocument,
     getCollectionsDocument,
     getProductListDocument,
     getProductWithVariantsDocument,
 } from './graphql/shared-definitions';
 
-type ChannelFragment = FragmentOf<typeof channelFragment>;
-
 describe('populate() function', () => {
-    let channel2: ChannelFragment;
+    let channel2: CreatedStore;
+    const CHANNEL_2_TOKEN = 'channel-2';
     const { server, adminClient } = createTestEnvironment({
         ...testConfig(),
         // logger: new DefaultLogger(),
@@ -63,49 +63,83 @@ describe('populate() function', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-empty.csv'),
             customerCount: 1,
         });
-        await adminClient.asSuperAdmin();
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'Channel 2',
-                token: 'channel-2',
-                currencyCode: CurrencyCode.EUR,
-                defaultLanguageCode: LanguageCode.en,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_2',
-                pricesIncludeTax: true,
-            },
-        });
-        channel2 = createChannel as ChannelFragment;
         await server.destroy();
     }, TEST_SETUP_TIMEOUT_MS);
 
-    describe('populating default channel', () => {
-        let app: INestApplication;
+    /**
+     * Each bootstrap starts from the seeded data, so a Channel to populate is created in the
+     * bootstrap of its block, before populate() looks its token up.
+     */
+    async function createStore2() {
+        await adminClient.asSuperAdmin();
+        channel2 = await createStore(adminClient, {
+            code: 'Channel 2',
+            token: CHANNEL_2_TOKEN,
+            currencyCode: CurrencyCode.EUR,
+            defaultLanguageCode: LanguageCode.en,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_2',
+            pricesIncludeTax: true,
+        });
+    }
 
+    /**
+     * Runs `populate()` on the test server before the tests of a `describe` block, and closes the
+     * app it bootstrapped after them. The setup bootstraps a full server and imports products and
+     * assets, so it gets the setup timeout rather than the default hook timeout.
+     *
+     * The teardown closes the app even when the setup timed out. A timed-out setup keeps running,
+     * and its app would keep the port. The next block's bootstrap would then fail with EADDRINUSE.
+     */
+    function populateForBlock(
+        initialDataForPopulate: InitialData,
+        csvFile: string,
+        channelToken?: () => string,
+        afterBootstrap?: () => Promise<void>,
+    ): void {
+        let bootstrapping: Promise<void> | undefined;
         beforeAll(async () => {
-            const initialDataForPopulate: InitialData = {
-                defaultLanguage: initialData.defaultLanguage,
-                defaultZone: initialData.defaultZone,
-                taxRates: [],
-                shippingMethods: [],
-                paymentMethods: [],
-                countries: [],
-                collections: [{ name: 'Collection 1', filters: [] }],
-            };
-            const csvFile = path.join(__dirname, 'fixtures', 'product-import.csv');
-            app = await populate(
+            await populate(
                 async () => {
-                    await server.bootstrap();
+                    bootstrapping = server.bootstrap();
+                    await bootstrapping;
+                    await afterBootstrap?.();
                     return server.app;
                 },
                 initialDataForPopulate,
                 csvFile,
+                channelToken?.(),
             );
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
-            await app.close();
-        });
+            // Without an app this block started, `server.app` is the previous block's, which that
+            // block closed.
+            const started = await bootstrapping?.then(
+                () => true,
+                () => false,
+            );
+            if (started) {
+                await server.app.close();
+            }
+        }, TEST_SETUP_TIMEOUT_MS);
+    }
+
+    const initialDataWithCollection = (collectionName: string): InitialData => ({
+        defaultLanguage: initialData.defaultLanguage,
+        defaultZone: initialData.defaultZone,
+        taxRates: [],
+        shippingMethods: [],
+        paymentMethods: [],
+        countries: [],
+        collections: [{ name: collectionName, filters: [] }],
+    });
+
+    describe('populating default channel', () => {
+        populateForBlock(
+            initialDataWithCollection('Collection 1'),
+            path.join(__dirname, 'fixtures', 'product-import.csv'),
+        );
 
         it('populates products', async () => {
             await adminClient.asSuperAdmin();
@@ -133,36 +167,27 @@ describe('populate() function', () => {
             const { collections } = await adminClient.query(getCollectionsDocument);
             expect(collections.items.map(i => i.name).sort()).toEqual(['Collection 1']);
         });
+
+        // Populated without a Channel, the catalog is global: the default Store lists it without rows
+        it('writes no ProductStore, Listing or CollectionStore rows', async () => {
+            const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+            expect(await rawConnection.getRepository(ProductStore).count()).toBe(0);
+            expect(await rawConnection.getRepository(Listing).count()).toBe(0);
+            // Only the root Collection, which bootstrap creates, has a row
+            const collectionRows = await rawConnection
+                .getRepository(CollectionStore)
+                .find({ relations: { collection: true } });
+            expect(collectionRows.filter(row => !row.collection.isRoot)).toEqual([]);
+        });
     });
 
     describe('populating a non-default channel', () => {
-        let app: INestApplication;
-        beforeAll(async () => {
-            const initialDataForPopulate: InitialData = {
-                defaultLanguage: initialData.defaultLanguage,
-                defaultZone: initialData.defaultZone,
-                taxRates: [],
-                shippingMethods: [],
-                paymentMethods: [],
-                countries: [],
-                collections: [{ name: 'Collection 2', filters: [] }],
-            };
-            const csvFile = path.join(__dirname, 'fixtures', 'product-import-channel.csv');
-
-            app = await populate(
-                async () => {
-                    await server.bootstrap();
-                    return server.app;
-                },
-                initialDataForPopulate,
-                csvFile,
-                channel2.token,
-            );
-        });
-
-        afterAll(async () => {
-            await app.close();
-        });
+        populateForBlock(
+            initialDataWithCollection('Collection 2'),
+            path.join(__dirname, 'fixtures', 'product-import-channel.csv'),
+            () => CHANNEL_2_TOKEN,
+            createStore2,
+        );
 
         it('populates products', async () => {
             await adminClient.asSuperAdmin();
@@ -172,9 +197,11 @@ describe('populate() function', () => {
             expect(products.items.map(i => i.name).sort()).toEqual(['Model Hand']);
         });
 
+        // The Store also reads the global Assets, which an earlier block may have populated on a
+        // database which the blocks share
         it('populates assets', async () => {
             const { assets } = await adminClient.query(getAssetListDocument);
-            expect(assets.items.map(i => i.name).sort()).toEqual(['vincent-botta-736919-unsplash.jpg']);
+            expect(assets.items.map(i => i.name)).toContain('vincent-botta-736919-unsplash.jpg');
         });
 
         it('populates collections', async () => {
@@ -182,41 +209,20 @@ describe('populate() function', () => {
             expect(collections.items.map(i => i.name).sort()).toEqual(['Collection 2']);
         });
 
-        it('product also assigned to default channel', async () => {
+        // The Store owns what it populates, so the default Store does not list it
+        it('product is not listed in the default Store', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { products } = await adminClient.query(getProductListDocument);
-            expect(products.items.map(i => i.name).includes('Model Hand')).toBe(true);
+            expect(products.items.map(i => i.name)).not.toContain('Model Hand');
         });
     });
 
     // https://github.com/vendurehq/vendure/issues/1445
     describe('clashing option names', () => {
-        let app: INestApplication;
-
-        beforeAll(async () => {
-            const initialDataForPopulate: InitialData = {
-                defaultLanguage: initialData.defaultLanguage,
-                defaultZone: initialData.defaultZone,
-                taxRates: [],
-                shippingMethods: [],
-                paymentMethods: [],
-                countries: [],
-                collections: [{ name: 'Collection 1', filters: [] }],
-            };
-            const csvFile = path.join(__dirname, 'fixtures', 'product-import-option-values.csv');
-            app = await populate(
-                async () => {
-                    await server.bootstrap();
-                    return server.app;
-                },
-                initialDataForPopulate,
-                csvFile,
-            );
-        }, TEST_SETUP_TIMEOUT_MS);
-
-        afterAll(async () => {
-            await app.close();
-        });
+        populateForBlock(
+            initialDataWithCollection('Collection 1'),
+            path.join(__dirname, 'fixtures', 'product-import-option-values.csv'),
+        );
 
         it('populates variants & options', async () => {
             await adminClient.asSuperAdmin();

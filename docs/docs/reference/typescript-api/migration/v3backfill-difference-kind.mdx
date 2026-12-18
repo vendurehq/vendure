@@ -1,0 +1,16 @@
+---
+title: "V3BackfillDifferenceKind"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill_order.ts" sourceLine="162" packageName="@vendure/core" since="4.0.0" />
+
+The kind of the surcharge that holds a difference between the parts of a v3 Order and its
+stored totals:
+
+- `rounding`: "v3 migration rounding", up to 1 minor unit per tax line
+- `difference`: "v3 migration difference", a larger difference on an Order that wasn't imported
+- `imported`: "Imported order difference", any difference on an imported Order
+
+```ts title="Signature"
+type V3BackfillDifferenceKind = 'rounding' | 'difference' | 'imported'
+```

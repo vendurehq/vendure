@@ -4,16 +4,24 @@ import {
     DuplicateEntityResult,
     EntityDuplicatorDefinition,
 } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { DuplicateEntityError } from '../../../common/error/generated-graphql-admin-errors';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
-import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
+import { getRelationTargetScope } from '../custom-field-relation/relation-target-scope';
+import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
+import { assertOrderIsVisible } from '../utils/order-utils';
+import { getCatalogStoreIdOfRead, getReadableOwners } from '../utils/owner-scope';
+import { getReadStoreId, getStoreScope } from '../utils/store-scope';
+import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 /**
  * @description
@@ -29,6 +37,7 @@ export class EntityDuplicatorService {
         private configService: ConfigService,
         private configArgService: ConfigArgService,
         private connection: TransactionalConnection,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -76,7 +85,7 @@ export class EntityDuplicatorService {
 
         return await this.connection.withTransaction(ctx, async innerCtx => {
             try {
-                await this.assertSourceEntityIsInChannel(innerCtx, input.entityName, input.entityId);
+                await this.assertSourceEntityIsInScope(innerCtx, input.entityName, input.entityId);
                 const newEntity = await duplicator.duplicate({
                     ctx: innerCtx,
                     entityName: input.entityName,
@@ -95,24 +104,95 @@ export class EntityDuplicatorService {
     }
 
     /**
-     * If the entity being duplicated is ChannelAware, then the source entity must belong to the
-     * active Channel. Without this check, an Administrator with a Channel-scoped role could copy
-     * an entity out of a Channel they have no access to. The built-in duplicators also scope their
-     * own lookups, but a custom duplicator cannot be relied on to do so.
+     * If the entity being duplicated is StoreAware or a Store record, then the source entity must be
+     * in the active Store, except in a global admin context. A catalog entity which is read by owner,
+     * such as a Facet, must be readable in the context. A Product or Collection must be in the
+     * catalog of the Store the context reads, and another entity with a Store assignment entity assigned to that Store. An
+     * Order must be visible (see `assertOrderIsVisible()`), and a Promotion, ShippingMethod,
+     * PaymentMethod or other Owned entity readable by owner. A Seller context reads its own rows
+     * only. Without this check, a scoped Administrator could copy
+     * an entity they have no access to. The built-in duplicators also scope their own lookups, but
+     * a custom duplicator cannot be relied on to do so.
      */
-    private async assertSourceEntityIsInChannel(ctx: RequestContext, entityName: string, id: ID) {
+    private async assertSourceEntityIsInScope(ctx: RequestContext, entityName: string, id: ID) {
         const metadata = this.connection.rawConnection.entityMetadatas.find(m => m.name === entityName);
-        if (!metadata || !isChannelAwareMetadata(metadata)) {
+        if (!metadata) {
             return;
         }
-        const existsInChannel = await this.connection
-            .getRepository(ctx, metadata.target)
+        const entityType = metadata.target as Type<any>;
+        const storeScope = getStoreScope(metadata);
+        if (storeScope === 'storeAware' || storeScope === 'storeRecord') {
+            await this.assertSourceEntityIsInStore(ctx, entityType, entityName, id);
+            return;
+        }
+        if (isCatalogEntityReadByOwner(entityType)) {
+            if (!(await isCatalogEntityReadable(ctx, this.connection, entityType, id))) {
+                throw new EntityNotFoundError(entityName, id);
+            }
+            return;
+        }
+        // The same scope as a relation custom field of the type has
+        const scope = getRelationTargetScope(this.connection.rawConnection, entityType);
+        if (scope.order) {
+            await assertOrderIsVisible(ctx, this.connection, id, entityName, id);
+            return;
+        }
+        if (!scope.owned && !scope.stockLocation && !this.channelAssignmentService.getMetadata(entityType)) {
+            return;
+        }
+        const qb = this.connection
+            .getRepository(ctx, entityType)
             .createQueryBuilder('entity')
-            .leftJoin('entity.channels', 'channel')
-            .where('entity.id = :id', { id })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-            .getExists();
-        if (!existsInChannel) {
+            .where('entity.id = :id', { id });
+        if (readsSellerRowsOnly(ctx)) {
+            // An entity type which a Seller cannot own has no rows of the Seller
+            if (!restrictToSellerRows(qb, ctx, 'entity')) {
+                throw new EntityNotFoundError(entityName, id);
+            }
+        } else if (scope.stockLocation) {
+            // A global admin context reads every Store's locations
+            const storeId = getReadStoreId(ctx);
+            if (storeId == null) {
+                return;
+            }
+            restrictToStoreStockLocations(qb, 'entity', storeId);
+        } else if (scope.owned) {
+            // The global entities and those of the Store the context reads; every owner in a global
+            // context without a Store
+            const owners = getReadableOwners(ctx);
+            if (!owners) {
+                return;
+            }
+            applyOwnerFilter(qb, owners, 'entity');
+        } else {
+            // A global context without a Store reads every Store's entities
+            const storeId = getCatalogStoreIdOfRead(ctx);
+            if (storeId == null) {
+                return;
+            }
+            this.channelAssignmentService.restrictToStoreMembers(qb, entityType, 'entity', storeId);
+        }
+        if (!(await qb.getExists())) {
+            throw new EntityNotFoundError(entityName, id);
+        }
+    }
+
+    private async assertSourceEntityIsInStore(
+        ctx: RequestContext,
+        entityType: Type<any>,
+        entityName: string,
+        id: ID,
+    ) {
+        const storeId = getReadStoreId(ctx);
+        // A Seller context has no Store unless it names one, and reads only its own rows
+        if (storeId == null && !readsSellerRowsOnly(ctx)) {
+            return;
+        }
+        const found = await this.connection.findOneInStore(ctx, entityType, id, storeId, {
+            select: ['id'],
+            loadEagerRelations: false,
+        });
+        if (!found) {
             throw new EntityNotFoundError(entityName, id);
         }
     }

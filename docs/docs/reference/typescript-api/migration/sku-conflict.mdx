@@ -1,0 +1,55 @@
+---
+title: "SkuConflict"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_sku_conflicts.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+One SKU that more than one ProductVariant uses among the variants of Products with the same
+owner, where v4 requires it to be unique.
+
+```ts title="Signature"
+interface SkuConflict {
+    isGlobal: boolean;
+    ownerStoreId: string | null;
+    ownerStoreCode: string | null;
+    ownerSellerId: string | null;
+    sku: string;
+    variantIds: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### isGlobal
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### ownerStoreCode
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### sku
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### variantIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
