@@ -2,7 +2,13 @@
 
 import { testConfig } from '@tools/e2e/test-config';
 import { V3_FIXTURE_BUILD_TIMEOUT_MS, V3_FIXTURE_CUSTOM_FIELDS } from '@tools/e2e/v3-fixtures';
-import { mergeConfig, previewChannelsMigration } from '@vendure/core';
+import {
+    checkV4DataMigrations,
+    mergeConfig,
+    previewChannelsMigration,
+    PriceList,
+    Store,
+} from '@vendure/core';
 import {
     V4UpgradeVerification,
     verifyV4Upgrade,
@@ -12,6 +18,7 @@ import {
 import type { V4UpgradeDecisions } from '@vendure/core/dist/migration-utils/v4_0_upgrade_decisions';
 import fs from 'fs-extra';
 import path from 'path';
+import { IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
@@ -29,9 +36,9 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         // The custom fields of the database that Vendure 3.8 wrote
         mergeConfig(testConfig(), { customFields: V3_FIXTURE_CUSTOM_FIELDS }),
     );
-    // The pure Seller of the fixture stays a Store: the prices check refuses a pure Seller's
-    // prices while product_variant_price is kept, which a rolling deployment does.
-    const decisions: V4UpgradeDecisions = { rolling: true, sellerChannels: { 'bobs-parts': 'store' } };
+    // The fixture's pure Seller, bobs-parts, keeps its Store, which its Orders reference, while its
+    // base PriceLists move to the Seller. The prices check finds its prices in the Seller's lists.
+    const decisions: V4UpgradeDecisions = { rolling: true };
 
     let fixture: OpenedV3Fixture;
     let predicted: Awaited<ReturnType<typeof previewChannelsMigration>>['after'];
@@ -75,6 +82,35 @@ describe('Verify and finish the upgrade of a v3 database', () => {
 
     it('finds no data migration missing while the v3 tables are kept', () => {
         expect(rolling.dataMigrations).toEqual([]);
+    });
+
+    it("finds the prices of the pure Seller in the Seller's base PriceList", async () => {
+        const queryRunner = fixture.source.createQueryRunner();
+        try {
+            const bobsParts = fixture.manifest.channels.find(c => c.code === 'bobs-parts')!;
+            expect(bobsParts.sellerKind).toBe('seller');
+            // Its Orders keep its Store, but its base PriceLists moved to the Seller
+            expect(await queryRunner.manager.getRepository(Store).existsBy({ code: 'bobs-parts' })).toBe(
+                true,
+            );
+            // The v3 channel table, which v4 has no entity of
+            const esc = (name: string) => fixture.source.driver.escape(name);
+            const channel: { sellerId: string | number } = await queryRunner.manager
+                .createQueryBuilder()
+                .select(`c.${esc('sellerId')}`, 'sellerId')
+                .from('channel', 'c')
+                .where(`c.${esc('id')} = :id`, { id: bobsParts.id })
+                .getRawOne();
+            const lists = await queryRunner.manager.getRepository(PriceList).findBy({
+                ownerSellerId: channel.sellerId,
+                ownerStoreId: IsNull(),
+                isBase: true,
+            });
+            expect(lists.length).toBeGreaterThan(0);
+            expect(await checkV4DataMigrations(queryRunner, { checks: ['prices'] })).toEqual([]);
+        } finally {
+            await queryRunner.release();
+        }
     });
 
     it('finds the schema in sync, without the changes which the finish migration makes', () => {
@@ -135,7 +171,13 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         const finished = await verifyV4Upgrade(fixture.source);
 
         expect(finished.dataMigrations).toEqual([]);
-        expect(finished.counts).toEqual(rolling.counts);
+        // The Store of bobs-parts, which its Orders keep, is counted once the finish migration has
+        // dropped v4_seller_channel, which names it as a pure Seller's Store
+        expect(finished.counts).toEqual({
+            ...rolling.counts,
+            stores: rolling.counts!.stores + 1,
+            markets: rolling.counts!.markets + 1,
+        });
         expect(finished.schemaChanges).toEqual([]);
         expect(finished.deferredSchemaChanges).toEqual([]);
     });

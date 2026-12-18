@@ -5,6 +5,7 @@ import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
 import { DECISIONS_FILE_NAME, LoadedUpgradeDecisions } from './decisions-file.js';
 import type { UpgradePhase } from './phase.js';
 import type { DatabaseIdentity, SchemaReader } from './upgrade-database.js';
+import { isUpgradeMigrationClass } from './upgrade-files.js';
 
 /**
  * The codes of the preflight findings. They are stable: a script or an agent may match on them.
@@ -267,16 +268,18 @@ async function migrationFindings(
     }
     const applied = new Set(executed);
     const pending = loaded.filter(name => !applied.has(name));
-    // Before the upgrade, a pending migration is a v3 one. Once it has started, they are the upgrade's.
-    if (phase === 'v3' && pending.length) {
+    // Before the upgrade, a pending migration is a v3 one, unless the upgrade generated it. Once it
+    // has started, they are the upgrade's.
+    const v3Pending = pending.filter(name => !isUpgradeMigrationClass(name));
+    if (phase === 'v3' && v3Pending.length) {
         return {
             findings: [
                 {
                     code: PREFLIGHT_CODES.pendingV3Migrations,
                     severity: 'blocker',
                     message:
-                        `${pending.length} migration${pending.length === 1 ? ' has' : 's have'} not run: ` +
-                        `${pending.join(', ')}. Run them with the v3 project before the upgrade.`,
+                        `${v3Pending.length} migration${v3Pending.length === 1 ? ' has' : 's have'} not run: ` +
+                        `${v3Pending.join(', ')}. Run them with the v3 project before the upgrade.`,
                     fix: {
                         description: 'Run the pending migrations with the v3 project',
                         path: ['migrate', 'run'],

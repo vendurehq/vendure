@@ -18,6 +18,7 @@ import { initializeDataSource } from './connection/initialize-data-source';
 import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
 import { isMysqlDatabase, isPostgresDatabase } from './connection/timezone-utils';
 import { Product } from './entity/product/product.entity';
+import { wrapMigrationRun } from './migration-utils/migration-run-hooks';
 import { MigrationSql } from './migration-utils/migration-sql';
 import {
     mergeStores,
@@ -146,6 +147,14 @@ export interface RunMigrationsOptions {
      * does not suppress that output.
      */
     onDiagnostic?: (diagnostic: MigrationDiagnostic) => void;
+    /**
+     * @description
+     * Invoked when each migration starts and when it is done, with the name of its class. A
+     * migration that started and is not done when `runMigrations()` throws is the one that failed.
+     *
+     * @since 4.0.0
+     */
+    onMigration?: (event: { migration: string; state: 'started' | 'done' }) => void;
 }
 
 /**
@@ -171,6 +180,7 @@ export async function runMigrations(
         if (unmatched) {
             report(unmatched);
         }
+        wrapMigrationRun(connection, options?.onMigration);
         const migrations = await disableForeignKeysForSqLite(connection, () =>
             connection.runMigrations({ transaction: 'each' }),
         );
@@ -745,6 +755,154 @@ export async function writeV4UpgradeFinishMigration(
     return file;
 }
 
+/**
+ * @description
+ * Options for {@link generateV4UpgradeSchemaMigration}.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeSchemaMigration
+ * @since 4.0.0
+ */
+export interface V4UpgradeSchemaMigrationOptions {
+    /**
+     * The path of the schema migration of the upgrade, `<timestamp>-<name>.ts`, such as
+     * `1700000000002-v4-upgrade-2-schema.ts`. The migration keeps its name and its timestamp, so
+     * it runs where the file was in the order of the migrations.
+     */
+    file: string;
+    /**
+     * The decisions of the upgrade, as in `vendure-v4-upgrade.json`. Default: that file in the
+     * current working directory.
+     */
+    v4Upgrade?: V4UpgradeDecisions;
+}
+
+/**
+ * @description
+ * The schema migration of the upgrade from v3, generated again by
+ * {@link generateV4UpgradeSchemaMigration}.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeSchemaMigration
+ * @since 4.0.0
+ */
+export interface V4UpgradeSchemaMigration {
+    /** The content of the migration file. */
+    content: string;
+    /** The statements of its `up()`, as the generator writes them. */
+    statements: string[];
+}
+
+/**
+ * @description
+ * Generates the schema migration of the upgrade from v3 (`…-2-schema.ts`) again, from the schema
+ * the database has now, and returns its content without writing it. On MySQL and MariaDB each
+ * schema statement commits on its own, so a schema migration which stopped part way leaves some
+ * statements applied, and is not recorded as run. Its statements which ran are not in the new
+ * content, so running the new content continues the upgrade. The columns which the schema
+ * migration adds nullable, and which the data migrations after it fill, stay nullable.
+ * `vendure migrate upgrade run` uses it to resume the upgrade.
+ *
+ * @docsCategory migration
+ * @docsPage generateV4UpgradeSchemaMigration
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export async function generateV4UpgradeSchemaMigration(
+    userConfig: Partial<VendureConfig>,
+    options: V4UpgradeSchemaMigrationOptions,
+): Promise<V4UpgradeSchemaMigration> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        try {
+            return await getV4UpgradeSchemaMigration(connection, options);
+        } finally {
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * {@link generateV4UpgradeSchemaMigration} on an open connection with the v4 entities.
+ *
+ * @internal
+ */
+export async function getV4UpgradeSchemaMigration(
+    connection: DataSource,
+    options: V4UpgradeSchemaMigrationOptions,
+): Promise<V4UpgradeSchemaMigration> {
+    const match = /^(\d+)-(.+)\.[cm]?[jt]s$/.exec(path.basename(options.file));
+    if (!match) {
+        throw new Error(`${options.file} is not named as a generated migration, <timestamp>-<name>.ts`);
+    }
+    const [timestamp, name] = [Number(match[1]), match[2]];
+    const decisions = options.v4Upgrade
+        ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
+        : (readUpgradeDecisions() ?? {});
+    const entityMapping = readChannelsEntityMapping(decisions);
+    const pricingUpgrade =
+        (await getOrderPricingUpgrade(connection)) ?? (await getPendingOrderPricingUpgrade(connection));
+    const { sqlInMemory } = await logUpgradeSchemaChanges(connection, pricingUpgrade, { resume: true });
+    const isMysql = connection.driver instanceof MysqlDriver;
+    const queries = sqlInMemory.upQueries.map(q => q.query);
+    const formatted = sqlInMemory.upQueries.map(q => {
+        const portable = makeMetadataQueryPortable(
+            q,
+            getDatabaseType(connection),
+            connection.metadataTableName,
+            connection.driver.database,
+        );
+        return formatMigrationQuery(portable.query, portable.parameters, isMysql);
+    });
+    // The statements on the v3 join tables are in the migrations after this one
+    const statements = (await hasLegacyChannelTable(connection))
+        ? splitChannelsMigrationStatements(
+              queries,
+              formatted,
+              getDeferredChannelJoinTables(connection, entityMapping?.mapping),
+          ).beforeComposer
+        : formatted;
+    const content = getTemplate(
+        name,
+        timestamp,
+        statements,
+        [RESTORE_BACKUP_DOWN],
+        getTranslationTablesGainingUniqueConstraint(connection.entityMetadatas, queries),
+        `// The schema of the v4 upgrade, generated again from the database after an earlier run of\n` +
+            `// this migration stopped part way. The statements which had run are not repeated.\n`,
+    );
+    return { content, statements };
+}
+
+/**
+ * The order pricing upgrade of a database whose schema migration added the snapshot columns, and
+ * whose backfill has not filled them yet: `order.total` exists, and is nullable.
+ */
+async function getPendingOrderPricingUpgrade(
+    connection: DataSource,
+): Promise<OrderPricingUpgrade | undefined> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        const sql = new MigrationSql(queryRunner);
+        const table = await queryRunner.getTable(sql.qualified('order'));
+        const total = table?.findColumnByName('total');
+        if (!total?.isNullable) {
+            return;
+        }
+        return {
+            v37: false,
+            rescaledLines: 0,
+            layout: await detectV4UpgradeLayout(queryRunner),
+            quoteColumns: await hasV39QuoteColumns(queryRunner),
+        };
+    } finally {
+        await queryRunner.release();
+    }
+}
+
 async function hasLegacyChannelTable(connection: DataSource): Promise<boolean> {
     const queryRunner = connection.createQueryRunner();
     try {
@@ -770,6 +928,7 @@ async function hasLegacyChannelTable(connection: DataSource): Promise<boolean> {
 async function logUpgradeSchemaChanges(
     connection: DataSource,
     pricingUpgrade: OrderPricingUpgrade | undefined,
+    { resume = false }: { resume?: boolean } = {},
 ): Promise<{
     sqlInMemory: SqlInMemory;
     timestampColumns: TimestampColumnToMigrate[];
@@ -793,16 +952,24 @@ async function logUpgradeSchemaChanges(
     const { result: sqlInMemory, columns: timestampColumns } = await withUnconvertedTimestampColumns(
         connection,
         () =>
-            withMissingPoolColumnsNullable(connection, columnsAdded => {
-                poolUpgrade = columnsAdded > 0;
-                return withMissingStoreRecordColumnsNullable(connection, storeRecordColumnsAdded => {
-                    storeRecordUpgrade = storeRecordColumnsAdded > 0;
-                    return withPendingOrderStoreColumnNullable(connection, columnAdded => {
-                        orderStoreUpgrade = columnAdded;
-                        return logChanges();
-                    });
-                });
-            }),
+            withMissingPoolColumnsNullable(
+                connection,
+                columnsAdded => {
+                    poolUpgrade = columnsAdded > 0;
+                    return withMissingStoreRecordColumnsNullable(
+                        connection,
+                        storeRecordColumnsAdded => {
+                            storeRecordUpgrade = storeRecordColumnsAdded > 0;
+                            return withPendingOrderStoreColumnNullable(connection, columnAdded => {
+                                orderStoreUpgrade = columnAdded;
+                                return logChanges();
+                            });
+                        },
+                        { includeNullable: resume },
+                    );
+                },
+                { includeNullable: resume },
+            ),
     );
     return { sqlInMemory, timestampColumns, poolUpgrade, storeRecordUpgrade, orderStoreUpgrade };
 }

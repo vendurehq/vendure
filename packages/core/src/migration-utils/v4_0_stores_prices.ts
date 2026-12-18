@@ -334,11 +334,12 @@ async function hasPendingPrices(queryRunner: QueryRunner): Promise<boolean> {
     ) {
         return false;
     }
-    const { groups, unassigned } = await assignPriceLists(queryRunner, { create: false });
-    if (unassigned.length) {
+    const assigned = await assignPriceLists(queryRunner, { create: false });
+    const sellerGroups = await assignSellerBaseLists(queryRunner, assigned.unassigned);
+    if (sellerGroups.length < assigned.unassigned.length) {
         return true;
     }
-    for (const group of groups) {
+    for (const group of [...assigned.groups, ...sellerGroups]) {
         const copied: unknown[] = await queryRunner.query(
             `SELECT 1 FROM ${escTable(queryRunner, legacyTable)} l
              WHERE ${groupCondition(queryRunner, group)} AND ${entryExists(queryRunner, group)}
@@ -349,6 +350,53 @@ async function hasPendingPrices(queryRunner: QueryRunner): Promise<boolean> {
         }
     }
     return false;
+}
+
+/**
+ * The groups of pure Seller Channels among `unassigned`, each with the base PriceList of its
+ * currency that the Seller owns. The conversion of a pure Seller moves its Store's base lists to
+ * the Seller, and keeps the Store when other rows reference it, so its group finds no base list of
+ * the Store. A group without a Seller list is left out.
+ */
+async function assignSellerBaseLists(
+    queryRunner: QueryRunner,
+    unassigned: PriceGroup[],
+): Promise<PriceGroup[]> {
+    if (!unassigned.length) {
+        return [];
+    }
+    const pureSellers = await findPureSellerChannelIds(queryRunner.manager);
+    const sellerGroups = unassigned.filter(group => pureSellers.has(group.channelId));
+    if (!sellerGroups.length) {
+        return [];
+    }
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const channelIds = sellerGroups.map(group => sqlLiteral(group.channelId)).join(', ');
+    // Raw SQL on the v3 table: Vendure v4 has no Channel entity
+    const channels: Array<{ id: ID; sellerId: ID | null }> = await queryRunner.query(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('sellerId')} AS ${esc('sellerId')}
+         FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, 'channel'))}
+         WHERE ${esc('id')} IN (${channelIds})`,
+    );
+    const sellerOf = new Map(channels.map(channel => [String(channel.id), channel.sellerId]));
+    const sellerIds = [...new Set(channels.map(channel => channel.sellerId).filter(id => id != null))];
+    const lists = sellerIds.length
+        ? await queryRunner.manager.getRepository(PriceList).find({
+              where: { ownerSellerId: In(sellerIds), ownerStoreId: IsNull(), isBase: true },
+              select: { id: true, ownerSellerId: true, currencyCode: true },
+              order: { id: 'ASC' },
+          })
+        : [];
+    return sellerGroups.flatMap(group => {
+        const sellerId = sellerOf.get(group.channelId);
+        const list = lists.find(
+            l =>
+                sellerId != null &&
+                String(l.ownerSellerId) === String(sellerId) &&
+                l.currencyCode === group.currencyCode,
+        );
+        return list ? [{ ...group, priceListId: list.id }] : [];
+    });
 }
 
 /** The v3 rows that no group holds, because their variant or Channel is NULL. */
