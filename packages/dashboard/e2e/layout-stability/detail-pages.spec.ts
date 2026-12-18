@@ -4,6 +4,7 @@ import { startInDefaultStore } from '../utils/scope-fixtures.js';
 import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { TABLE, waitForList } from './harness/anchors.js';
 import { expect, test } from './harness/fixtures.js';
+import type { ResponseRewrite } from './harness/network.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
 
@@ -49,6 +50,32 @@ const RELATION_ASSET_ARRIVES: AllowRule = {
     label: /^released: GetAssetsForRelationSelector$/,
 };
 
+/** A customer's order, which fills the order table of the Customer page. */
+const WITH_AN_ORDER: ResponseRewrite = data => {
+    const date = '2026-01-01T12:00:00.000Z';
+    const order = {
+        id: 'T_1',
+        createdAt: date,
+        updatedAt: date,
+        type: 'Regular',
+        code: 'E2EORDER00000001',
+        orderPlacedAt: date,
+        state: 'PaymentSettled',
+        total: 100000,
+        totalWithTax: 120000,
+        currencyCode: 'USD',
+        storeId: DEFAULT_STORE_ID,
+    };
+    return { ...data, customer: { ...data.customer, orders: { items: [order], totalItems: 1 } } };
+};
+
+/** A second Store, so a Store-scoped custom field names the Store whose value it holds. */
+const WITH_TWO_STORES: ResponseRewrite = data => {
+    const [store] = data.stores.items;
+    const items = [store, { ...store, id: 'T_second', code: 'second-store' }];
+    return { ...data, stores: { items, totalItems: items.length } };
+};
+
 /**
  * The detail pages to check, each opened from the first row of its list or at
  * its own path, with the moves that belong to other components. The Collection
@@ -61,6 +88,8 @@ const PAGES: Array<{
     /** The search params of the list, which the link to the page keeps. */
     search?: string;
     path?: string;
+    /** Answers with more than the e2e data holds, by operation. */
+    rewrites?: Record<string, ResponseRewrite>;
     allow?: AllowRule[];
 }> = [
     { name: 'Product', list: '/products', allow: [RELATION_ASSET_ARRIVES] },
@@ -78,9 +107,10 @@ const PAGES: Array<{
         name: 'Product Variant in a Store',
         list: '/product-variants',
         search: `?store=${DEFAULT_STORE_ID}`,
+        rewrites: { ScopeStores: WITH_TWO_STORES },
     },
     { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
-    { name: 'Customer', list: '/customers' },
+    { name: 'Customer', list: '/customers', rewrites: { GetCustomerOrderList: WITH_AN_ORDER } },
     { name: 'Administrator', list: '/administrators' },
     // OSS-1710 — the profile picture is in the main column.
     { name: 'Profile', path: '/profile' },
@@ -109,8 +139,11 @@ test.describe('Detail page layout at 1440', () => {
     });
     test.describe.configure({ timeout: 300_000 });
 
-    for (const { name, list, search = '', path, allow } of PAGES) {
+    for (const { name, list, search = '', path, rewrites = {}, allow } of PAGES) {
         test(`${name}, cold reload`, async ({ layout }) => {
+            for (const [operation, rewrite] of Object.entries(rewrites)) {
+                layout.network.rewrite(operation, rewrite);
+            }
             await forEachOrder(layout, {
                 name: `cold reload (${name})`,
                 prepare: async ctx => {
@@ -150,6 +183,18 @@ test.describe('Product Variant main card height at 1440', () => {
     const VARIANT_SEARCH = 'Laptop 13 inch 8GB';
 
     test('no assets, open from the list', async ({ layout }) => {
+        // With several content languages, the main card has a row with the language select
+        const languages = ['en', 'de'];
+        layout.network.rewrite('GetServerConfig', data => ({
+            ...data,
+            globalSettings: { ...data.globalSettings, availableLanguages: languages },
+        }));
+        layout.network.rewrite('ActiveScope', ({ activeScope }) => ({
+            activeScope: {
+                ...activeScope,
+                market: activeScope.market && { ...activeScope.market, availableLanguageCodes: languages },
+            },
+        }));
         const results = await forEachOrder(layout, {
             name: 'open (Product Variant, no assets)',
             prepare: async ctx => {
