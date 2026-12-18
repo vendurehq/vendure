@@ -36,7 +36,7 @@ async function renderHook() {
         result.current = useCreateDraftOrder();
         return null;
     }
-    const client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: 0 } } });
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const root = createRoot(document.createElement('div'));
     mounted.push({ root, client });
     await act(async () =>
@@ -50,14 +50,15 @@ async function renderHook() {
 }
 
 /**
- * Runs `action`, then waits until the mutation it starts has settled and React has rendered the
- * outcome. The hook starts the mutation without returning its promise, and react-query notifies
- * its observers from a timer, so both have to finish inside `act`.
+ * Runs `action`, which starts one mutation, then waits until the mutation has settled and React
+ * has rendered the outcome (one navigation or one error toast). The hook does not return the
+ * promise of the mutation, and react-query notifies its observers from a timer, so the mutation
+ * and the notification timer both have to finish inside `act`.
  */
-async function perform(action: () => void, mutations: number) {
+async function perform(action: () => void) {
     await act(async () => {
         action();
-        await vi.waitFor(() => expect(mocks.mutate).toHaveBeenCalledTimes(mutations));
+        await vi.waitFor(() => expect(mocks.mutate).toHaveBeenCalledTimes(1));
         await Promise.allSettled(mocks.mutate.mock.results.map(r => r.value));
         await vi.waitFor(() =>
             expect(mocks.navigate.mock.calls.length + mocks.toastError.mock.calls.length).toBe(1),
@@ -89,7 +90,7 @@ describe('useCreateDraftOrder', () => {
     it('creates the draft in the Store of the page and opens it in that Store', async () => {
         mocks.scope = { kind: 'STORE', storeId: '3' };
         const draft = await renderHook();
-        await perform(() => draft.current.create(), 1);
+        await perform(() => draft.current.create());
         expect(mocks.mutate).toHaveBeenCalledTimes(1);
         expect(headersOf(0)).toBeUndefined();
         expect(draft.current.isPickingStore).toBe(false);
@@ -107,7 +108,7 @@ describe('useCreateDraftOrder', () => {
         expect(mocks.mutate).not.toHaveBeenCalled();
         expect(draft.current.isPickingStore).toBe(true);
 
-        await perform(() => draft.current.createInStore('3'), 1);
+        await perform(() => draft.current.createInStore('3'));
         expect(headersOf(0)).toEqual(expect.objectContaining({ [uiConfig.api.storeHeaderKey]: '3' }));
         expect(draft.current.isPickingStore).toBe(false);
         expect(mocks.navigate).toHaveBeenCalledWith(expect.objectContaining({ search: { store: '3' } }));
@@ -117,7 +118,7 @@ describe('useCreateDraftOrder', () => {
         mocks.scope = { kind: 'GLOBAL' };
         mocks.totalStores = 1;
         const draft = await renderHook();
-        await perform(() => draft.current.create(), 1);
+        await perform(() => draft.current.create());
         expect(draft.current.isPickingStore).toBe(false);
         expect(mocks.mutate).toHaveBeenCalledTimes(1);
     });
@@ -127,7 +128,7 @@ describe('useCreateDraftOrder', () => {
         mocks.mutate.mockRejectedValue(new Error('Forbidden'));
         const draft = await renderHook();
         await act(async () => draft.current.create());
-        await perform(() => draft.current.createInStore('3'), 1);
+        await perform(() => draft.current.createInStore('3'));
         expect(draft.current.isPickingStore).toBe(true);
         expect(mocks.navigate).not.toHaveBeenCalled();
         expect(mocks.toastError).toHaveBeenCalledWith('Failed to create draft order', {
