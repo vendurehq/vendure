@@ -263,12 +263,19 @@ const countingPaymentMethod = new PaymentMethodHandler({
     settlePayment: () => ({ success: true }),
 });
 
+/**
+ * Called by the slow payment provider as soon as it has been reached, so that a test can start a
+ * competing request while the provider call is in progress without guessing at a delay.
+ */
+let onSlowPaymentProviderCalled: (() => void) | undefined;
+
 /** A payment provider which takes a while to answer. */
 const slowPaymentMethod = new PaymentMethodHandler({
     code: 'slow-payment-method',
     description: [{ languageCode: LanguageCode.en, value: 'Slow payment method' }],
     args: {},
     createPayment: async (ctx, order, amount) => {
+        onSlowPaymentProviderCalled?.();
         await new Promise(resolve => setTimeout(resolve, 1500));
         return { amount, state: 'Settled', transactionId: `slow-${order.code}` };
     },
@@ -698,13 +705,18 @@ describeOnRealDb('Order concurrency', () => {
         });
         const guestOrderId = (transitionOrderToState as any).id as string;
 
+        const providerCalled = new Promise<void>(resolve => {
+            onSlowPaymentProviderCalled = resolve;
+        });
         const [payment, login] = await Promise.all([
             guest.query(addPaymentDocument, { input: { method: slowPaymentMethod.code, metadata: {} } }),
-            // Logs in while the payment provider is still busy.
-            new Promise(resolve => setTimeout(resolve, 300)).then(() =>
+            // Logs in only once the payment provider has been reached, so the login is
+            // guaranteed to overlap with the provider call, which is still busy for 1.5 s.
+            providerCalled.then(() =>
                 guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
             ),
         ]);
+        onSlowPaymentProviderCalled = undefined;
 
         expect((payment.addPaymentToOrder as any).state).toBe('PaymentSettled');
         expect((login.login as any).identifier).toBe(emailAddress);
