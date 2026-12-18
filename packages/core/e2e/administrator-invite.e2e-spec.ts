@@ -506,10 +506,15 @@ describe('Administrator invites', () => {
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: administrator.id, emailAddress: 'disabled-new@shop.example' },
             });
+            expect(sent).not.toHaveBeenCalled();
+
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: administrator.id, enabled: true },
             });
             expect(sent).not.toHaveBeenCalled();
+            const resent = nextEvent(AdministratorInvitedEvent);
+            await adminClient.query(resendInviteDocument, { administratorId: administrator.id });
+            const newToken = inviteToken(await resent);
 
             await adminClient.asAnonymousUser();
             const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
@@ -520,6 +525,12 @@ describe('Administrator invites', () => {
             expect(acceptAdministratorInvite.errorCode).toBe(
                 ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
             );
+            const { acceptAdministratorInvite: withNew } = await adminClient.query(acceptInviteDocument, {
+                token: newToken,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertSuccess(withNew);
+            expect(withNew.identifier).toBe('disabled-new@shop.example');
         });
     });
 

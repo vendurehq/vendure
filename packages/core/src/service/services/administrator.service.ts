@@ -452,8 +452,9 @@ export class AdministratorService {
                 updatedAdministrator = await this.resendInvite(ctx, administrator.id);
             } else {
                 // A disabled Administrator cannot accept an invite, so none is sent. The link sent
-                // to the old address must still stop working. Resend it once they are enabled.
-                await this.clearInviteToken(ctx, administrator.user.id);
+                // to the old address must still stop working, so the token is replaced. An
+                // administrator sends the new link with resendAdministratorInvite after enabling them.
+                await this.replaceInviteToken(ctx, administrator.user.id);
             }
         }
         await this.eventBus.publish(new AdministratorEvent(ctx, updatedAdministrator, 'updated', input));
@@ -719,11 +720,16 @@ export class AdministratorService {
         return administrator?.invitedAt ? administrator : undefined;
     }
 
-    private async clearInviteToken(ctx: RequestContext, userId: ID) {
+    /**
+     * Replaces the invite token without sending it. A `null` token would mark the credential as
+     * activated, so the token is replaced rather than cleared.
+     */
+    private async replaceInviteToken(ctx: RequestContext, userId: ID) {
         const user = await this.userService.getUserById(ctx, userId);
         const nativeAuthMethod = user?.getNativeAuthenticationMethod(false);
-        if (nativeAuthMethod) {
-            nativeAuthMethod.verificationToken = null;
+        if (nativeAuthMethod?.verificationToken != null) {
+            nativeAuthMethod.verificationToken =
+                await this.verificationTokenGenerator.generateVerificationToken(ctx);
             await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
         }
     }
