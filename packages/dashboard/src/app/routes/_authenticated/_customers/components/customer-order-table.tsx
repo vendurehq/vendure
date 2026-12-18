@@ -28,6 +28,8 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
             title={title}
             rowLinks
             listQuery={customerOrderListDocument}
+            // Draws as many skeleton rows as this customer had orders at the last load
+            rowCountKey={`customer-orders:${customerId}`}
             // The customer is a query variable, which the default key leaves out
             transformQueryKey={key => [...key, customerId]}
             transformVariables={variables => {

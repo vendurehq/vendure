@@ -69,6 +69,12 @@ const WITH_AN_ORDER: ResponseRewrite = data => {
     return { ...data, customer: { ...data.customer, orders: { items: [order], totalItems: 1 } } };
 };
 
+/** A customer without addresses, so the order table and the card below it are in the window. */
+const WITHOUT_ADDRESSES: ResponseRewrite = data => ({
+    ...data,
+    customer: { ...data.customer, addresses: [] },
+});
+
 /** A second Store, so a Store-scoped custom field names the Store whose value it holds. */
 const WITH_TWO_STORES: ResponseRewrite = data => {
     const [store] = data.stores.items;
@@ -110,7 +116,11 @@ const PAGES: Array<{
         rewrites: { ScopeStores: WITH_TWO_STORES },
     },
     { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
-    { name: 'Customer', list: '/customers', rewrites: { GetCustomerOrderList: WITH_AN_ORDER } },
+    {
+        name: 'Customer',
+        list: '/customers',
+        rewrites: { GetCustomerDetail: WITHOUT_ADDRESSES, GetCustomerOrderList: WITH_AN_ORDER },
+    },
     { name: 'Administrator', list: '/administrators' },
     // OSS-1710 — the profile picture is in the main column.
     { name: 'Profile', path: '/profile' },
