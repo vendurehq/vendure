@@ -75,7 +75,7 @@ Do this before the database migration: generating the migration loads your Vendu
 
 ### 5. Preview the data migrations
 
-Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations). `npx vendure migrate channels` shows what each Channel becomes, including the Channels that Seller detection makes Sellers. See [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration). The order pricing preview runs on a copy of the production database, and estimates how long the store is down while the existing Orders are converted. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations). `npx vendure migrate upgrade preview` shows what each Channel becomes, including the Channels that Seller detection makes Sellers. See [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration). The order pricing preview runs on a copy of the production database, and estimates how long the store is down while the existing Orders are converted. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
 
 **Done when:** you have read each preview report and acted on any section marked "action needed".
 

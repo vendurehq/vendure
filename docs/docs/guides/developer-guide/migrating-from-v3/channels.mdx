@@ -9,7 +9,7 @@ import { Callout } from '@vendure-io/docs-provider/components';
 
 A v3 Channel held a shop's team and orders, its currency and tax settings, its storefront token and its customers. In a marketplace it could also be a Seller. v4 gives each of these jobs its own entity. This guide shows what each of your Channels becomes, and takes you through the upgrade in this order:
 
-1. [Preview the migration](#preview-the-migration) with `npx vendure migrate channels`.
+1. [Preview the migration](#preview-the-migration) with `npx vendure migrate upgrade preview`.
 2. [Check Seller detection](#seller-detection), if you run a marketplace.
 3. [Update your plugin code](#update-your-plugin-code) with `npx vendure codemod channels`.
 4. [Migrate the data](#migrate-the-data) with the generated migration, which calls `migrateChannelsFromV3`.
@@ -35,10 +35,10 @@ The Store, default Market and default SalesChannel which the migration writes fo
 
 ## Preview the migration
 
-`npx vendure migrate channels` predicts what the migration will write, without changing anything. It only reads the v3 tables, so you can run it against production, before the v4 migration. Run it from the project root:
+`npx vendure migrate upgrade preview` predicts what the migration will write, without changing anything. It only reads the v3 tables, so you can run it against production, before the v4 migration. Run it from the project root:
 
 ```bash
-npx vendure migrate channels
+npx vendure migrate upgrade preview
 ```
 
 It takes these flags:
@@ -144,7 +144,7 @@ A pure Seller gets no Store. Its products, prices, stock locations and role gran
 If detection gets a Channel wrong, set its kind by its code with the `sellerChannels` option of `migrateChannelsFromV3`, and preview the result with the matching flags. Each flag names one Channel, and can be repeated:
 
 ```bash
-npx vendure migrate channels --seller bobs-parts --seller-and-store alices-wares --store wholesale
+npx vendure migrate upgrade preview --seller bobs-parts --seller-and-store alices-wares --store wholesale
 ```
 
 ```ts
