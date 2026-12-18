@@ -7,11 +7,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const apiQuery = vi.hoisted(() => vi.fn());
 const apiMutate = vi.hoisted(() => vi.fn());
 const localScope = vi.hoisted(() => ({ value: undefined as unknown }));
-const form = vi.hoisted(() => ({ onSubmit: undefined as undefined | ((values: unknown) => void) }));
+const customFieldConfig = vi.hoisted(() => ({ value: [] as unknown[] }));
+const form = vi.hoisted(() => ({
+    onSubmit: undefined as undefined | ((values: unknown, meta?: unknown) => void),
+}));
 
 vi.mock('../../graphql/api.js', () => ({ api: { query: apiQuery, mutate: apiMutate } }));
 vi.mock('../../hooks/use-local-scope.js', () => ({ useLocalScope: () => localScope.value }));
-vi.mock('../../hooks/use-custom-field-config.js', () => ({ useCustomFieldConfig: () => [] }));
+vi.mock('../../hooks/use-custom-field-config.js', () => ({
+    useCustomFieldConfig: () => customFieldConfig.value,
+}));
 vi.mock('../../hooks/use-extended-detail-query.js', () => ({
     useExtendedDetailQuery: (doc: unknown) => doc,
 }));
@@ -24,7 +29,7 @@ vi.mock('@tanstack/react-router', () => ({
     useParams: () => ({}),
 }));
 vi.mock('../form-engine/use-generated-form.js', () => ({
-    useGeneratedForm: (options: { onSubmit: (values: unknown) => void }) => {
+    useGeneratedForm: (options: { onSubmit: (values: unknown, meta?: unknown) => void }) => {
         form.onSubmit = options.onSubmit;
         return {
             form: { reset: vi.fn(), getValues: vi.fn(), formState: { isDirty: false, isValid: true } },
@@ -49,15 +54,23 @@ const updateDocument = parse(
 
 const storeTwo = { requestHeaders: { 'vendure-store': '2' }, queryKey: 'local-scope:STORE:2::' };
 
-function DetailPage(props: Readonly<{ id: string; createRequestHeaders?: () => Record<string, string> }>) {
+interface DetailPageProps {
+    id: string;
+    createRequestHeaders?: () => Record<string, string>;
+    sendOnlyChangedFields?: boolean;
+    transformUpdateInput?: (input: any) => any;
+}
+
+function DetailPage(props: Readonly<DetailPageProps>) {
     useDetailPage({
         queryDocument: queryDocument as any,
         createDocument: createDocument as any,
         updateDocument: updateDocument as any,
         entityName: 'Thing',
-        sendOnlyChangedFields: false,
+        sendOnlyChangedFields: props.sendOnlyChangedFields ?? false,
         params: { id: props.id },
         createRequestHeaders: props.createRequestHeaders,
+        transformUpdateInput: props.transformUpdateInput,
         setValuesForUpdate: (thing: any) => ({ id: thing.id, name: thing.name }),
     });
     return null;
@@ -73,6 +86,7 @@ describe('useDetailPage() in a page scope', () => {
         root = createRoot(container);
         queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
         localScope.value = undefined;
+        customFieldConfig.value = [];
         form.onSubmit = undefined;
         apiQuery.mockReset().mockResolvedValue({ thing: { id: '5', name: 'Fern' } });
         apiMutate.mockReset().mockResolvedValue({ createThing: { id: '6' }, updateThing: { id: '5' } });
@@ -96,8 +110,8 @@ describe('useDetailPage() in a page scope', () => {
         await act(() => vi.waitFor(() => expect(form.onSubmit).toBeDefined()));
     }
 
-    async function submit(values: unknown) {
-        await act(async () => form.onSubmit?.(values));
+    async function submit(values: unknown, meta?: unknown) {
+        await act(async () => form.onSubmit?.(values, meta));
         await act(() => vi.waitFor(() => expect(apiMutate).toHaveBeenCalled()));
     }
 
@@ -137,6 +151,66 @@ describe('useDetailPage() in a page scope', () => {
             { input: { id: '5', name: 'Cactus' } },
             storeTwo.requestHeaders,
         );
+    });
+
+    describe('custom fields', () => {
+        const config = [
+            { name: 'storeNote', type: 'string' },
+            { name: 'sizes', type: 'struct', list: true },
+            { name: 'brand', type: 'relation' },
+        ];
+        const values = {
+            id: '5',
+            name: 'Fern',
+            customFields: { storeNote: 'Here', sizes: [], brandId: null },
+        };
+        const meta = {
+            changedFields: new Set(['id', 'customFields']),
+            changedCustomFields: new Set(['storeNote', 'brandId']),
+        };
+        const changedOnly = { id: '5', customFields: { storeNote: 'Here', brandId: null } };
+
+        beforeEach(() => {
+            customFieldConfig.value = config;
+        });
+
+        it('sends only the changed ones, also a relation set to empty', async () => {
+            await render({ id: '5', sendOnlyChangedFields: true });
+            await submit(values, meta);
+
+            expect(apiMutate).toHaveBeenCalledWith(updateDocument, { input: changedOnly }, undefined);
+        });
+
+        it('sends all of them when the page sends all fields', async () => {
+            await render({ id: '5', sendOnlyChangedFields: false });
+            await submit(values, meta);
+
+            expect(apiMutate).toHaveBeenCalledWith(updateDocument, { input: values }, undefined);
+        });
+
+        it('sends all of them for a new entity', async () => {
+            const { id: _id, ...newValues } = values;
+            await render({ id: NEW_ENTITY_PATH, sendOnlyChangedFields: true });
+            await submit(newValues, {});
+
+            expect(apiMutate).toHaveBeenCalledWith(createDocument, { input: newValues }, undefined);
+        });
+
+        it('passes the changed ones to transformUpdateInput, and sends what it adds', async () => {
+            const transformUpdateInput = vi.fn((input: any) => ({
+                ...input,
+                customFields: { ...input.customFields, reviewed: true },
+            }));
+            await render({ id: '5', sendOnlyChangedFields: true, transformUpdateInput });
+            await submit(values, meta);
+
+            expect(transformUpdateInput).toHaveBeenCalledWith(changedOnly);
+            expect(apiMutate).toHaveBeenCalledWith(
+                updateDocument,
+                { input: { id: '5', customFields: { ...changedOnly.customFields, reviewed: true } } },
+                undefined,
+            );
+        });
     });
 
     it("creates the entity in the page's scope", async () => {

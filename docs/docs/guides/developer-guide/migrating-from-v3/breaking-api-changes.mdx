@@ -681,7 +681,7 @@ The `testConfig` of `@vendure/testing` keeps a `minLength` of `4`, so test fixtu
 
 ### Dashboard detail pages send only changed fields
 
-`useDetailPage` and the `DetailPage` component now default `sendOnlyChangedFields` to `true`: an update mutation receives `id`, the top-level fields the user changed and any non-nullable fields, rather than the whole form. This stops a page from overwriting a field that someone else changed since the page was loaded.
+`useDetailPage` and the `DetailPage` component now default `sendOnlyChangedFields` to `true`: an update mutation receives `id`, the top-level fields the user changed and any non-nullable fields, rather than the whole form. Its `customFields` hold only the custom fields the user changed. On the built-in pages, this is also the case for each language in `translations`. This stops a page from overwriting a field that someone else changed since the page was loaded.
 
 An update mutation of your own must leave an absent field unchanged, which it does if it uses `patchEntity()` or the `TranslatableSaver`. If it treats an absent field as empty, or derives a stored value from several input fields, set `sendOnlyChangedFields: false` on the page. A `transformUpdateInput` function now receives the partial input, and subscribers to entity events see the partial input in `event.input`.
 
