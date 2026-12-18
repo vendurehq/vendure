@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    getLocationStoreSearch,
     getStoreSearch,
     getStoreSearchScope,
     validateStoreListSearch,
@@ -55,6 +56,22 @@ describe('getStoreSearch', () => {
 
     it('is undefined for a Seller scope', () => {
         expect(getStoreSearch({ kind: 'SELLER', sellerId: '4' })).toBeUndefined();
+    });
+});
+
+// OSS-2005 — a breadcrumb to another page of the same records keeps the Store of the page
+describe('getLocationStoreSearch', () => {
+    it('is undefined without a Store', () => {
+        expect(getLocationStoreSearch({ search: {} })).toBeUndefined();
+        expect(getLocationStoreSearch({ search: { lang: 'de' } })).toBeUndefined();
+    });
+
+    it('is the Store only, as a string', () => {
+        expect(getLocationStoreSearch({ search: { store: 2, lang: 'de' } })).toEqual({ store: '2' });
+    });
+
+    it('keeps "all", so the linked page stays in All Stores', () => {
+        expect(getLocationStoreSearch({ search: { store: 'all' } })).toEqual({ store: 'all' });
     });
 });
 
