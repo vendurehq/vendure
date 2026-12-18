@@ -9,6 +9,8 @@ export const upgradeRehearseDefinition = defineCommand({
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration'],
     behavior: 'mutating',
     requires: { project: true },
+    // Not offered as an MCP tool until it is implemented
+    expose: { mcp: false },
     schemas: () => import('./upgrade-rehearse.schema.js'),
     errors: [phaseNotImplemented],
     examples: ['vendure migrate upgrade rehearse'],
