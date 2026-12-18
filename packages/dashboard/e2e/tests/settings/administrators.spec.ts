@@ -113,7 +113,7 @@ test.describe('Administrators', () => {
         await expect(lp.getRows().filter({ hasText: 'Updated Admin' }).first()).toBeVisible();
     });
 
-    // OSS-1878 — an administrator can be disabled from the detail page, and the list shows it
+    // An administrator can be disabled from the detail page, and the list shows it
     test('should disable the administrator and show it in the list', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();
@@ -133,7 +133,7 @@ test.describe('Administrators', () => {
         await expect(lp.getRows().filter({ hasText: 'Updated Admin' }).first()).toContainText('Disabled');
     });
 
-    // OSS-1878 — the enabled toggle is disabled on your own account
+    // The enabled toggle is disabled on your own account
     test('should not offer to disable your own account', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();

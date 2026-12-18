@@ -414,7 +414,7 @@ describe('Administrator resolver', () => {
             await adminClient.asSuperAdmin();
         });
 
-        // OSS-1878 — a new Administrator is enabled
+        // A new Administrator is enabled
         it('a new Administrator is enabled', async () => {
             const { administrator } = await adminClient.query(getAdministratorEnabledDocument, {
                 id: targetId,
@@ -422,7 +422,7 @@ describe('Administrator resolver', () => {
             expect(administrator?.user.enabled).toBe(true);
         });
 
-        // OSS-1878 — an Administrator who may manage another can disable and re-enable them
+        // An Administrator who may manage another can disable and re-enable them
         it('an administrator manager can disable and re-enable an Administrator', async () => {
             await adminClient.asUserWithCredentials(managerEmail, 'test');
 
@@ -439,7 +439,7 @@ describe('Administrator resolver', () => {
             expect(enabled.user.enabled).toBe(true);
         });
 
-        // OSS-1878 — only a SuperAdmin may disable a SuperAdmin
+        // Only a SuperAdmin may disable a SuperAdmin
         it('a non-SuperAdmin cannot disable a SuperAdmin', async () => {
             await adminClient.asUserWithCredentials(managerEmail, 'test');
 
@@ -459,7 +459,7 @@ describe('Administrator resolver', () => {
             expect(administrator?.user.enabled).toBe(true);
         });
 
-        // OSS-1878 — nobody may disable themselves
+        // Nobody may disable themselves
         it('an Administrator cannot disable themselves', async () => {
             await adminClient.asSuperAdmin();
 
@@ -473,7 +473,7 @@ describe('Administrator resolver', () => {
             )();
         });
 
-        // OSS-1878 — UpdateActiveAdministratorInput has no enabled field
+        // UpdateActiveAdministratorInput has no enabled field
         it('updateActiveAdministrator cannot change enabled', async () => {
             await assertThrowsWithMessage(
                 () =>
@@ -490,7 +490,7 @@ describe('Administrator resolver', () => {
             )();
         });
 
-        // OSS-1878 — a disabled SuperAdmin does not count towards keeping one SuperAdmin
+        // A disabled SuperAdmin does not count towards keeping one SuperAdmin
         describe('while the other SuperAdmin is disabled', () => {
             beforeAll(async () => {
                 await adminClient.asSuperAdmin();
@@ -506,7 +506,7 @@ describe('Administrator resolver', () => {
                 }
             });
 
-            // OSS-1878 — the last enabled SuperAdmin cannot be disabled
+            // The last enabled SuperAdmin cannot be disabled
             it(
                 'the last enabled SuperAdmin cannot be disabled',
                 assertThrowsWithMessage(
@@ -519,7 +519,7 @@ describe('Administrator resolver', () => {
                 ),
             );
 
-            // OSS-1878 — the last enabled SuperAdmin cannot be deleted
+            // The last enabled SuperAdmin cannot be deleted
             it(
                 'the last enabled SuperAdmin cannot be deleted',
                 assertThrowsWithMessage(
@@ -528,7 +528,7 @@ describe('Administrator resolver', () => {
                 ),
             );
 
-            // OSS-1878 — the last enabled SuperAdmin keeps the SuperAdmin Role
+            // The last enabled SuperAdmin keeps the SuperAdmin Role
             it(
                 'the SuperAdmin Role cannot be removed from the last enabled SuperAdmin',
                 assertThrowsWithMessage(
@@ -541,7 +541,7 @@ describe('Administrator resolver', () => {
             );
         });
 
-        // OSS-1878 — a disabled Administrator gets no password reset token
+        // A disabled Administrator gets no password reset token
         it('requestPasswordReset does nothing for a disabled Administrator', async () => {
             await adminClient.asSuperAdmin();
             await adminClient.query(setAdministratorEnabledDocument, { id: targetId, enabled: false });
@@ -559,7 +559,7 @@ describe('Administrator resolver', () => {
             }
         });
 
-        // OSS-1878 — a reset token issued before disabling cannot change the password
+        // A reset token issued before disabling cannot change the password
         it('resetPassword refuses a token issued before the Administrator was disabled', async () => {
             await adminClient.asSuperAdmin();
             sendEmailFn = vi.fn();
@@ -588,7 +588,7 @@ describe('Administrator resolver', () => {
             }
         });
 
-        // OSS-1878 — a disabled Customer gets no password reset token through the Shop API. No API
+        // A disabled Customer gets no password reset token through the Shop API. No API
         // disables a Customer, so the User is disabled in the database.
         it('the Shop API requestPasswordReset does nothing for a disabled User', async () => {
             await adminClient.asSuperAdmin();
@@ -613,7 +613,7 @@ describe('Administrator resolver', () => {
             }
         });
 
-        // OSS-1878 — the built-in superadmin can be disabled once another Administrator is a
+        // The built-in superadmin can be disabled once another Administrator is a
         // SuperAdmin, and the bootstrap check which restores a deleted superadmin leaves it disabled
         it('the built-in superadmin stays disabled across initAdministrators', async () => {
             await adminClient.asUserWithCredentials(secondSuperAdminEmail, 'test');
@@ -650,7 +650,7 @@ describe('Administrator resolver', () => {
             }
         });
 
-        // OSS-1878 — when no enabled SuperAdmin is left, bootstrap enables the built-in superadmin
+        // When no enabled SuperAdmin is left, bootstrap enables the built-in superadmin
         // again. The guard in updateAdministrator prevents this, so both are disabled in the database.
         it('initAdministrators enables the built-in superadmin when no enabled SuperAdmin is left', async () => {
             const userRepository = server.app.get(TransactionalConnection).rawConnection.getRepository(User);

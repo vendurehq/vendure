@@ -81,7 +81,8 @@ administrator's page in the Dashboard. Set it back to `true` to enable them agai
 While an Administrator is disabled:
 
 - Logging in fails with the same `InvalidCredentialsError` as a wrong password.
-- Their sessions are ended at once.
+- Their sessions are ended at once. A customer impersonation session that they opened earlier keeps
+  working until it expires, and an impersonation code that they have not used yet works for 60 seconds.
 - The API keys they created keep working. An API key is a credential of the store, with its own
   roles, and not a personal token of the Administrator who created it. Delete or rotate the keys of
   someone who should lose access.

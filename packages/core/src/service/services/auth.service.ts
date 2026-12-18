@@ -106,7 +106,7 @@ export class AuthService {
         }
         // A disabled User gets the same result as a wrong password rather than an ErrorResult of its
         // own, so that a correct guess of a disabled account's password cannot be told apart from a
-        // wrong one. See OSS-1878
+        // wrong one.
         if (!user.enabled) {
             return new InvalidCredentialsError({ authenticationError: '' });
         }

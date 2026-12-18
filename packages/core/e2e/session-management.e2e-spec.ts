@@ -143,7 +143,7 @@ describe('Session caching', () => {
         expect(deleteSpy.mock.calls.length).toBeGreaterThan(0);
     });
 
-    // OSS-1878 — the open session of a disabled Administrator is rejected on its next request
+    // The open session of a disabled Administrator is rejected on its next request
     it('rejects the cached session of an Administrator once disabled', async () => {
         await adminClient.asSuperAdmin();
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {

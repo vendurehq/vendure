@@ -391,8 +391,7 @@ export class RoleAssignmentService {
     /**
      * @description
      * Whether any non-deleted, enabled Administrator who is not waiting on an invite holds the
-     * SuperAdmin Role. Unlike
-     * {@link isSoleSuperAdminHolder} this takes no lock.
+     * SuperAdmin Role. Unlike {@link isSoleSuperAdminHolder} this takes no lock.
      *
      * @since 4.0.0
      */

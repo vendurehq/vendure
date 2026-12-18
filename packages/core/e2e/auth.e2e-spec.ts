@@ -135,7 +135,7 @@ describe('Authorization & permissions', () => {
                 });
             });
 
-            // OSS-1878 — a disabled Administrator's correct password gets the same result as a wrong one
+            // A disabled Administrator's correct password gets the same result as a wrong one
             it('cannot log in with the correct password', async () => {
                 const result = await adminClient.asUserWithCredentials(emailAddress, password);
 
@@ -146,7 +146,7 @@ describe('Authorization & permissions', () => {
                 )();
             });
 
-            // OSS-1878 — re-enabling an Administrator restores their login
+            // Re-enabling an Administrator restores their login
             it('can log in again once re-enabled', async () => {
                 await adminClient.asSuperAdmin();
                 await adminClient.query(setAdministratorEnabledDocument, {

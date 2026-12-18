@@ -296,7 +296,7 @@ describe('ApiKey resolver', () => {
         expect(afterReAuthentication?.id).toBeDefined();
     });
 
-    // OSS-1878 — disabling an Administrator does not affect the API keys they created. A key is
+    // Disabling an Administrator does not affect the API keys they created. A key is
     // treated as a credential of the store, not as a personal token of its owner.
     it('API-Key keeps working while its owner is disabled', async ({ expect }) => {
         await adminClient.asSuperAdmin();
