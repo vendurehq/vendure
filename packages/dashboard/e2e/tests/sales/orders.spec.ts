@@ -1,4 +1,4 @@
-import { type Page, type Response, expect, test } from '@playwright/test';
+import { type Locator, type Page, type Response, expect, test } from '@playwright/test';
 
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { E2E_KIT } from '../../fixtures/kit-strategy.js';
@@ -2506,8 +2506,7 @@ test.describe('Orders', () => {
 
             // Read the auto-calculated total from the payment row
             const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
-            const paymentAmountStr = await paymentRow.getByTestId('refund-target-amount').inputValue();
-            const fullAmount = Number.parseFloat(paymentAmountStr);
+            const fullAmount = Number.parseFloat(await readRefundAmount(paymentRow));
 
             // Split: half to original payment, half to store credit
             const halfAmount = (Math.floor((fullAmount * 100) / 2) / 100).toFixed(2);
@@ -2556,9 +2555,7 @@ test.describe('Orders', () => {
             await page.getByRole('option').first().click();
 
             const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
-            const fullAmount = Number.parseFloat(
-                await paymentRow.getByTestId('refund-target-amount').inputValue(),
-            );
+            const fullAmount = Number.parseFloat(await readRefundAmount(paymentRow));
             const halfAmount = (Math.floor((fullAmount * 100) / 2) / 100).toFixed(2);
             const remainingAmount = (fullAmount - Number.parseFloat(halfAmount)).toFixed(2);
 
@@ -3802,6 +3799,13 @@ async function getOrderLineQuantities(client: VendureAdminClient, orderId: strin
     return order.lines as Array<{ id: string; quantity: number }>;
 }
 
+/** Reads the refund amount of a payment, which stays empty until the server has calculated the total. */
+async function readRefundAmount(paymentRow: Locator) {
+    const amount = paymentRow.getByTestId('refund-target-amount');
+    await expect(amount).not.toHaveValue('');
+    return amount.inputValue();
+}
+
 /**
  * Opens the refund dialog, refunds one unit of the first line with "cancel" left checked, and moves
  * the whole refund from the original payment to the given destination.
@@ -3816,7 +3820,7 @@ async function allocateWholeRefundToDestination(page: Page, destinationCode: str
     await page.getByRole('option').first().click();
 
     const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
-    const fullAmount = await paymentRow.getByTestId('refund-target-amount').inputValue();
+    const fullAmount = await readRefundAmount(paymentRow);
     await paymentRow.getByRole('checkbox').uncheck();
     await dialog
         .getByTestId(`refund-target-${destinationCode}`)
