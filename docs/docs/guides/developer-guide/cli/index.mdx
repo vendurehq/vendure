@@ -1587,7 +1587,14 @@ await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, {
   by name, under another name, or through a namespace import. It adds the new plugin to the array literal of
   `property` in the call's first argument, and imports the plugin in that file.
 - **Which call:** a single call is used whatever its id. With several, the CLI picks the one whose `idProperty` is
-  `defaultId`, written as a string literal. With no such call, or more than one, it stops.
+  `defaultId`, written as a string literal. With no such call, and every call has its own id, a person at a terminal is asked
+  which one to use. When nobody can be asked, such as under `--json`, the command stops with
+  `add.plugin-list-not-editable`, and its fixes run the command again with `--extension <id>` for each id. With a
+  call that has no id, two calls with the same id, or more than one call with the default id, it stops with no
+  question and no fixes.
+- **Choosing the call:** `vendure add plugin --extension <id>` adds the plugin to the call whose `idProperty` is
+  that id, whatever the number of calls and the default. An id that no call has stops the command with
+  `add.extension-not-found`, which names the ids found.
 - **Order:** the descriptions of the packages the project enables come first, then those enabled for the whole
   machine, each in the order they are listed. The first description that matches a call is used, even when the
   source also declares a `VendureConfig`. When none matches, the CLI adds the plugin to the `VendureConfig` in the

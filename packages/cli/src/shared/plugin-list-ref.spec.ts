@@ -5,6 +5,7 @@ import {
     DeclaredPluginList,
     declaredPluginLists,
     findPluginList,
+    PluginListIdNotFoundError,
     PluginListNotEditableError,
     PluginListRef,
 } from './plugin-list-ref.js';
@@ -227,6 +228,118 @@ describe('findPluginList', () => {
 
         expect(idOfListAddedTo(findPluginList(single, [shopList]))).toBe('erp');
         expect(idOfListAddedTo(findPluginList(template, [shopList]))).toBe('store');
+    });
+});
+
+describe('findPluginList with an extension', () => {
+    const calls = [
+        "import { defineShopExtension } from '@acme/shop';",
+        "defineShopExtension({ id: 'erp', plugins: [] });",
+        "defineShopExtension({ id: 'crm', plugins: [] });",
+    ];
+
+    it('offers the ids to choose from when several calls have no default', () => {
+        const error = errorOf(() => findPluginList(projectWith({ 'a.ts': calls.join('\n') }), [shopList]));
+
+        expect(error.choices).toEqual(['erp', 'crm']);
+    });
+
+    it('offers no choice when a call has no id, or an id repeats, or several have the default', () => {
+        const noId = projectWith({
+            'a.ts': [...calls, 'defineShopExtension({ plugins: [] });'].join('\n'),
+        });
+        const repeated = projectWith({
+            'a.ts': [...calls, "defineShopExtension({ id: 'erp', plugins: [] });"].join('\n'),
+        });
+        const twoStores = projectWith({
+            'a.ts': [
+                "import { defineShopExtension } from '@acme/shop';",
+                "defineShopExtension({ id: 'store', plugins: [] });",
+                "defineShopExtension({ id: 'store', plugins: [] });",
+            ].join('\n'),
+        });
+
+        expect(errorOf(() => findPluginList(noId, [shopList])).choices).toBeUndefined();
+        expect(errorOf(() => findPluginList(repeated, [shopList])).choices).toBeUndefined();
+        expect(errorOf(() => findPluginList(twoStores, [shopList])).choices).toBeUndefined();
+    });
+
+    it('adds to the call with the id, where no call has the default', () => {
+        const project = projectWith({ 'a.ts': calls.join('\n') });
+
+        expect(idOfListAddedTo(findPluginList(project, [shopList], { extension: 'crm' }))).toBe('crm');
+    });
+
+    it('takes the id over the default, and over a single call', () => {
+        const withStore = projectWith({
+            'a.ts': [...calls, "defineShopExtension({ id: 'store', plugins: [] });"].join('\n'),
+        });
+        const single = projectWith({
+            'a.ts': "import { defineShopExtension } from '@acme/shop';\ndefineShopExtension({ id: 'erp', plugins: [] });",
+        });
+
+        expect(idOfListAddedTo(findPluginList(withStore, [shopList], { extension: 'erp' }))).toBe('erp');
+        expect(() => findPluginList(single, [shopList], { extension: 'store' })).toThrow(
+            PluginListIdNotFoundError,
+        );
+    });
+
+    it('finds the id in a later descriptor, and in the file --config names', () => {
+        const other: DeclaredPluginList = {
+            packageName: '@acme/other',
+            descriptor: {
+                function: 'defineOther',
+                modules: ['@acme/other'],
+                property: 'plugins',
+                idProperty: 'id',
+            },
+        };
+        const project = projectWith({
+            'a.ts': calls.join('\n'),
+            'b.ts': "import { defineOther } from '@acme/other';\ndefineOther({ id: 'extra', plugins: [] });",
+        });
+
+        expect(idOfListAddedTo(findPluginList(project, [shopList, other], { extension: 'extra' }))).toBe(
+            'extra',
+        );
+        expect(() =>
+            findPluginList(project, [shopList, other], { extension: 'extra', configFile: '/app/a.ts' }),
+        ).toThrow(PluginListIdNotFoundError);
+    });
+
+    it('names the ids found when no call has the id', () => {
+        const project = projectWith({ 'a.ts': calls.join('\n') });
+
+        let error: unknown;
+        try {
+            findPluginList(project, [shopList], { extension: 'nope' });
+        } catch (e) {
+            error = e;
+        }
+
+        expect(error).toBeInstanceOf(PluginListIdNotFoundError);
+        expect((error as PluginListIdNotFoundError).id).toBe('nope');
+        expect((error as PluginListIdNotFoundError).found).toEqual(['erp', 'crm']);
+        expect((error as PluginListIdNotFoundError).message).toBe('the ids found are "erp", "crm"');
+    });
+
+    it('fails when the project has no plugin list to choose from', () => {
+        const project = projectWith({ 'a.ts': 'export const config = {};' });
+
+        expect(() => findPluginList(project, [shopList], { extension: 'erp' })).toThrow(
+            'the project has no call to a plugin list function that has an id',
+        );
+        expect(() => findPluginList(project, [], { extension: 'erp' })).toThrow(PluginListIdNotFoundError);
+    });
+
+    it('stops when several calls have the id', () => {
+        const project = projectWith({
+            'a.ts': [...calls, "defineShopExtension({ id: 'erp', plugins: [] });"].join('\n'),
+        });
+
+        expect(errorOf(() => findPluginList(project, [shopList], { extension: 'erp' })).reason).toBe(
+            'there are 2 calls with the id "erp" (a.ts:2, a.ts:4)',
+        );
     });
 });
 
