@@ -92,9 +92,12 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(back).toBeVisible();
         await expect(sidebar.getByText('Orders', { exact: true })).toBeHidden();
 
-        // A detail page keeps the Settings level
+        // Another Settings page and its detail page keep the Settings level
         await sidebar.getByRole('link', { name: 'Tax Rates', exact: true }).click();
         await expect(page).toHaveURL(/\/tax-rates(?:\?.*)?$/);
+        await expect(back).toBeVisible();
+        await page.getByRole('table').getByRole('link').first().click();
+        await expect(page).toHaveURL(/\/tax-rates\/\d+(?:\?.*)?$/);
         await expect(back).toBeVisible();
 
         // Back to the list it came from, not to a path under the current Settings page
