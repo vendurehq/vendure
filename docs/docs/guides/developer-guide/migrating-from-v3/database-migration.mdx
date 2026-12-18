@@ -27,7 +27,7 @@ For what each v3 Channel becomes, and the order of the Channel upgrade from the 
 | `run` | Writes the upgrade migrations when the folder has none that have not run, then runs the ones that have not run. | Migration files and the database | Yes |
 | `verify` | Checks the database after the migrations ran. | Nothing | Yes |
 | `finish` | After a rolling deployment, removes the v3 tables. | A migration file and the database | Yes |
-| `rehearse` | Runs the upgrade on a copy of the database. See [Rehearsing on a copy](#rehearsing-on-a-copy). | The copy | Yes |
+| `rehearse` | Not available yet. The command exists, and always exits with the error `migrate.upgrade-phase-not-implemented`. See [Rehearsing on a copy](#rehearsing-on-a-copy). | Nothing | Not applicable |
 
 A command that needs v4 packages stops with the error `migrate.upgrade-needs-v4-packages` when the `@vendure/core` of the project is not v4. `status` and `preview` work with v3 packages, because the CLI carries the code of the previews. Both load your Vendure config, except `status` with `--db-url`.
 
@@ -159,11 +159,11 @@ npx vendure migrate upgrade verify --compare preview.json
 - the SKUs that more than one ProductVariant of the same owner uses;
 - what is left to do: the removal of the v3 tables, and the search index.
 
-It exits with 1 when a finding is a blocker. See [Findings](#findings).
+It exits with 1 when a finding is a blocker. A difference found by `--compare` is the warning `counts-differ`, which does not change the exit code, so read the output when you use `--compare`. See [Findings](#findings).
 
 Rebuild the search index once v4 runs. v4 searches an index of its own shape.
 
-**Done when:** `verify` reports no blocker, and Vendure v4 starts.
+**Done when:** `verify` reports no blocker and no `counts-differ` warning that you cannot explain, and Vendure v4 starts.
 
 ### 6. Finish a rolling deployment
 
@@ -185,7 +185,7 @@ npx vendure migrate upgrade finish
 | `role-assignments` | The role assignments the migration writes, the grants on the default Channel and where they go, the Customers who lose access to a Channel, and the Roles that become global. See [Role assignments](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration). |
 | `slug-conflicts` | The Products and Collections of one Store that share a slug. |
 | `timestamptz` | On PostgreSQL, the date columns to convert, and the offset between the process timezone and the database timezone for each month. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
-| `order-pricing` | The number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. See [Rehearsing on a copy](#rehearsing-on-a-copy). |
+| `order-pricing` | The number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
 | `stock-settings` | The Channels whose stock settings the migration overwrites with the global ones. |
 
 `preview` takes these flags beside the shared ones:
@@ -202,7 +202,7 @@ A database that is not on v3 is refused with the error `migrate.upgrade-preview-
 
 **Done when:** you have read each section, and the preview has no blocker and no open decision.
 
-### Findings
+## Findings
 
 Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `fix` and a `docs` link. `--json` returns them in `findings`. A script or an agent can match on the code. The severity is one of:
 
@@ -374,7 +374,7 @@ On MySQL and MariaDB, by migration:
 
 - **`2-schema`:** the next `run` generates the schema migration again from the database, and compares it with the file. When statements of the file have run, `run` asks for the `regenerateSchema` consent, keeps the old file as `<file>.orig`, and replaces the file with the statements that are left. Then it continues. Pass the digest with `--regenerate-schema`.
 - **`1-prepare`, `3-data`, the layout migration and the backfill:** these change data. They skip what is done, so a rerun continues. The backfill keeps the Orders it converted.
-- **`timestamptz`, `4-deferred-schema`, the order pricing constraints and the finish migration:** the statements that ran are committed, and running them again can fail. Check which of its statements ran and remove them from the file, or restore the backup.
+- **`4-deferred-schema`, the order pricing constraints and the finish migration:** the statements that ran are committed, and running them again can fail. Check which of its statements ran and remove them from the file, or restore the backup.
 
 The order pricing backfill runs outside a transaction on every database. It keeps the Orders it converted, and a rerun continues with the Orders that are left.
 
@@ -441,9 +441,14 @@ It refuses to drop the tables while rows of a Channel without a Store are left, 
 
 ## Rehearsing on a copy
 
-`vendure migrate upgrade rehearse --db-url <copy>` runs the upgrade on a copy of your database, so that you see the result, and the time it takes, before you touch production. It generates the migrations, runs them and verifies the result there, and times the order pricing backfill, which `preview` cannot do. It refuses to run unless the database of `--db-url` is another database than the one in your config. For its flags and its output, see `vendure migrate upgrade rehearse --help`.
+The `rehearse` phase is not available yet. `vendure migrate upgrade rehearse` exits with the error `migrate.upgrade-phase-not-implemented`, and the [CLI reference](/reference/cli/migrate) says "Not implemented yet". Rehearse by hand until it ships:
 
-Rehearse on a restored backup, not on production. The backfill writes to the copy. On a CLI version without the `rehearse` phase, the command exits with the error `migrate.upgrade-phase-not-implemented`. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill) for the manual way.
+1. Restore a backup of production to another database. Never rehearse on production, because the backfill writes to the copy.
+2. Point a copy of your project at it, or pass `--db-url <copy>`.
+3. Run `npx vendure migrate upgrade status`, `preview`, `generate` and `run` on the copy, in this order, as in [Running the migration](#running-the-migration).
+4. Note the time of each migration, and run `npx vendure migrate upgrade verify --compare preview.json`.
+
+To measure the order pricing backfill alone, see [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill). To compare what your Administrators and buyers see, use the [rehearsal harness](/developer-guide/migrating-from-v3/channels#rehearse-your-migration).
 
 ## Exit codes and errors
 
@@ -452,7 +457,7 @@ Every command ends with one of these statuses, as [JSON Output for Scripts and A
 | Status | Exit code | When |
 | --- | --- | --- |
 | `ok` | 0 | The command finished. |
-| `failed` | 1 | The command finished, and a check did not pass. A finding is a blocker, or `--compare` found a difference. `finish` also fails when the phase after the run is not `migrated`. |
+| `failed` | 1 | The command finished, and a check did not pass. A finding is a blocker. `preview --compare` also fails when a count differs. `verify --compare` does not: it reports a difference as the warning `counts-differ`. `finish` also fails when the phase after the run is not `migrated`. |
 | `incomplete` | 3 | The command needs something first: an answer in the decisions file (`preview`, `generate`, `run`), or a consent (`run`, `finish`). |
 | `error` | 1 | The command could not run. The `error` holds one of the codes below. |
 
@@ -481,29 +486,6 @@ The error codes of the upgrade:
 | `migrate.upgrade-finish-not-loaded` | The `migrations` patterns of the config do not load the finish migration. |
 | `migrate.upgrade-finish-failed` | Running the finish migration failed. |
 | `migrate.upgrade-phase-not-implemented` | The phase is not in this version of the CLI. |
-
-## With `synchronize: true`
-
-Set `dbConnectionOptions.synchronize` to `false` for the upgrade. The preflight reports `synchronize-on` as a blocker while it is `true`. You can switch `synchronize` back on afterwards.
-
-Vendure v4 migrates no data on startup. The upgrade from v3 needs data migrations that `synchronize` cannot do, so with `synchronize: true` Vendure v4 refuses to synchronize a database that v3 created: one with a `channel` table and no `store` table. The error names `npx vendure migrate upgrade` and links to this guide. Synchronizing first would drop v3 columns and tables that the data migrations read.
-
-Without `synchronize`, and with `synchronize` on a database whose schema is already v4, Vendure refuses to start until every data migration has run. It checks them all and lists each one that has not run in one error:
-
-- the [inventory tracking and out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#with-synchronize-true) migrations;
-- the [order pricing backfill](/developer-guide/migrating-from-v3/order-pricing#with-synchronize-true);
-- the [customer pools](#customer-pools) migration;
-- the Store of each Order (`migrateOrdersToStores`);
-- the Stores, Markets and SalesChannels of the Channels (`migrateChannelsToStores`);
-- the [role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) (`migrateRoleAssignmentData`);
-- the Product and Collection assignments (`migrateCatalogAssignmentsToStores`) and the Store catalog (`migrateStoreCatalog`);
-- the ProductVariant prices (`migrateProductVariantPricesToPriceLists`).
-
-`migrateChannelsFromV3` runs all of them except the order pricing backfill, which has its own migration. Before synchronizing, Vendure also checks the [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) and, on PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true).
-
-`verify` runs the same checks with [`checkV4DataMigrations`](/reference/typescript-api/migration/check-v4data-migrations), and reports what it finds without writing. You can call that function from your own code too.
-
-Once `migrateChannelsToStores` has run, Vendure writes on startup the Store, Market and SalesChannel of a Channel that a v3 server created during a rolling deployment, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
 
 ## The migration report
 
@@ -554,6 +536,29 @@ The preview is the merge itself, run in a transaction that is rolled back, so it
 `--apply` asks for consent to the preview, then merges in one transaction, and only if the merge still equals the preview. The source Stores and their Channels are removed. Back up the database first: reverting a migration does not undo a merge. Then restart the servers and workers, and rebuild the search index.
 
 The merge is refused, and nothing is written, when the Stores are on different CustomerPools, when a Store is a Seller's or the default Store is a source, or when the merged Store would have slug or SKU conflicts, two Promotions with one coupon code, two payment methods with one code and different configurations, or two Facets with one code. `--as sales-channels` also needs a target Market with the same settings for each source Market, and the same base prices where both Stores price a variant. In code, call [`previewStoreMerge`](/reference/typescript-api/migration/merge-stores#previewstoremerge) and [`mergeStores`](/reference/typescript-api/migration/merge-stores).
+
+## With `synchronize: true`
+
+Set `dbConnectionOptions.synchronize` to `false` for the upgrade. The preflight reports `synchronize-on` as a blocker while it is `true`. You can switch `synchronize` back on afterwards.
+
+Vendure v4 migrates no data on startup. The upgrade from v3 needs data migrations that `synchronize` cannot do, so with `synchronize: true` Vendure v4 refuses to synchronize a database that v3 created: one with a `channel` table and no `store` table. The error names `npx vendure migrate upgrade` and links to this guide. Synchronizing first would drop v3 columns and tables that the data migrations read.
+
+Without `synchronize`, and with `synchronize` on a database whose schema is already v4, Vendure refuses to start until every data migration has run. It checks them all and lists each one that has not run in one error:
+
+- the [inventory tracking and out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#with-synchronize-true) migrations;
+- the [order pricing backfill](/developer-guide/migrating-from-v3/order-pricing#with-synchronize-true);
+- the [customer pools](#customer-pools) migration;
+- the Store of each Order (`migrateOrdersToStores`);
+- the Stores, Markets and SalesChannels of the Channels (`migrateChannelsToStores`);
+- the [role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) (`migrateRoleAssignmentData`);
+- the Product and Collection assignments (`migrateCatalogAssignmentsToStores`) and the Store catalog (`migrateStoreCatalog`);
+- the ProductVariant prices (`migrateProductVariantPricesToPriceLists`).
+
+`migrateChannelsFromV3` runs all of them except the order pricing backfill, which has its own migration. Before synchronizing, Vendure also checks the [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) and, on PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true).
+
+`verify` runs the same checks with [`checkV4DataMigrations`](/reference/typescript-api/migration/check-v4data-migrations), and reports what it finds without writing. You can call that function from your own code too.
+
+Once `migrateChannelsToStores` has run, Vendure writes on startup the Store, Market and SalesChannel of a Channel that a v3 server created during a rolling deployment, and logs a warning. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
 
 ## The manual path
 
@@ -664,7 +669,7 @@ export class RemoveLegacyTables1234567891 implements MigrationInterface {
 
 For the whole removal, including the v3 Channel tables, call `removeLegacyChannelTables` as [above](#with-migrations). Running v4 servers pick the migration up without a restart.
 
-#### If a v4 preview release synchronized the database
+### If a v4 preview release synchronized the database
 
 Vendure v4 refuses to synchronize a v3 database, but a 4.0 preview release did not. If one synchronized your database, its schema is already v4, so `npx vendure migrate generate` finds no changes and creates no file, and Vendure refuses to start and lists the data migrations that have not run. The commands do not cover this case: they write the schema migration from the difference between the v3 schema and the entities, and here the schema is already v4. Create a migration by hand which calls `migrateChannelsFromV3`, with the options you would pass in the generated migration, and run it with `npx vendure migrate run`. It runs every Channel data-migration helper, including the customer pools, role assignment, catalog, price and Order Store helpers:
 

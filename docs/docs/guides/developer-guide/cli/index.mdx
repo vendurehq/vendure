@@ -395,7 +395,7 @@ needed.
 
 ### Upgrading a v3 Database
 
-`vendure migrate upgrade` takes a v3 database to v4. It has one command for each phase: `status`, `preview`, `generate`, `run`, `verify`, `finish` and `rehearse`.
+`vendure migrate upgrade` takes a v3 database to v4. It has one command for each phase: `status`, `preview`, `generate`, `run`, `verify` and `finish`. The `rehearse` phase is not available yet.
 
 ```bash
 npx vendure migrate upgrade status
@@ -404,7 +404,7 @@ npx vendure migrate upgrade run
 npx vendure migrate upgrade verify --compare preview.json
 ```
 
-`run` and `finish` ask for named consents, such as `--backup <digest>`, as `migrate revert` does. A decision that the upgrade needs, which you answer in `vendure-v4-upgrade.json`, makes a command return `incomplete` with exit code 3. See [Database migration](/developer-guide/migrating-from-v3/database-migration) for the steps, the decisions file, the findings and how to resume after a failure.
+`run` and `finish` ask for named consents, such as `--backup <digest>`, as `migrate revert` does. A decision that the upgrade needs, which you answer in `vendure-v4-upgrade.json`, makes a command return `incomplete` with exit code 3. With UUID ids on PostgreSQL or MariaDB 10.7+, do not run `run` directly: run `generate` first and delete the statements of the `2-schema` migration that drop and re-add id columns, as [Database migration](/developer-guide/migrating-from-v3/database-migration#4-run-the-migration) explains. See [Database migration](/developer-guide/migrating-from-v3/database-migration) for the steps, the decisions file, the findings and how to resume after a failure.
 
 ## The Schema Command
 

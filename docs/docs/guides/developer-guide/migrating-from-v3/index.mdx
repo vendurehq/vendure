@@ -86,7 +86,7 @@ npx vendure migrate upgrade preview --output preview.json
 
 `status` reads which phase of the upgrade the database is in, and runs the preflight checks. `preview` shows what each Channel becomes, including the Channels that Seller detection makes Sellers, and reports the role assignments, the date columns and the order pricing. A decision that it needs, such as where the grants on the default Channel go, stops it until you answer in `vendure-v4-upgrade.json`. See [Database migration](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations), [The decisions file](/developer-guide/migrating-from-v3/database-migration#the-decisions-file) and [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration).
 
-To time the conversion of the existing Orders, rehearse the upgrade on a copy of the production database. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy) and [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+To time the conversion of the existing Orders, rehearse the upgrade by hand on a restored copy of the production database. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy) and [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
 
 **Done when:** `status` and `preview` report no blocker and no open decision, and you have read each warning.
 
@@ -99,9 +99,15 @@ npx vendure migrate upgrade run
 npx vendure migrate upgrade verify --compare preview.json
 ```
 
-`run` writes the migrations, asks you to confirm the backup, and runs them. To read or change the migrations first, run `npx vendure migrate upgrade generate`, edit the files, then run `run`. `verify` checks the result against the preview. If `run` fails, fix the cause and run it again: it continues where it stopped. For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, and run `npx vendure migrate upgrade finish` once the last v3 server has stopped. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration), [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
+`run` writes the migrations, asks you to confirm the backup, and runs them. To read or change the migrations first, run `npx vendure migrate upgrade generate`, edit the files, then run `run`. `verify` checks the result against the preview, and reports a difference in the counts as a warning. If `run` fails, fix the cause and see [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) before you run it again: how a failed migration continues depends on the database.
 
-**Done when:** `run` succeeded, `verify` reports no blocker, and Vendure v4 starts. For a rolling deployment, also once `finish` has run.
+<Callout type="danger">
+With UUID ids on PostgreSQL or MariaDB 10.7+, do not run `run` directly. The generated `2-schema` migration drops and re-adds id columns, and deletes the data that `1-prepare` converted. Run `generate`, delete those statements, then run `run`. See [Running the migration](/developer-guide/migrating-from-v3/database-migration#4-run-the-migration).
+</Callout>
+
+For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, and run `npx vendure migrate upgrade finish` once the last v3 server has stopped. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration), [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
+
+**Done when:** `run` succeeded, `verify` reports no blocker and no `counts-differ` warning that you cannot explain, and Vendure v4 starts. For a rolling deployment, also once `finish` has run.
 
 ### 7. Update your storefront
 

@@ -15,7 +15,7 @@ A v3 Channel held a shop's team and orders, its currency and tax settings, its s
 4. [Migrate the data](#migrate-the-data) with `npx vendure migrate upgrade run`, which writes and runs migrations that call `migrateChannelsFromV3`.
 5. [Update your storefront](#update-your-storefront).
 
-Optionally, [rehearse the migration](#rehearse-your-migration) on a copy of your database.
+Optionally, [rehearse the migration](#rehearse-your-migration) on a restored copy of your database.
 
 The steps fit into the overall order of [Migrating from v3](/developer-guide/migrating-from-v3). The details of each data-migration helper are in [Database migration](/developer-guide/migrating-from-v3/database-migration).
 
@@ -362,7 +362,13 @@ GROUP BY s.code;
 
 ## Migrate the data
 
-Run the upgrade as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration). On a database with v3 Channels, `npx vendure migrate upgrade run` splits the upgrade into four migrations, which run one after the other. Each skips the work that is done, so if one stops, running the command again continues it:
+Run the upgrade as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
+
+<Callout type="danger">
+With UUID ids on PostgreSQL or MariaDB 10.7+, do not run `run` directly. The generated `2-schema` migration drops and re-adds id columns, and deletes the data that `1-prepare` converted. Run `generate`, delete those statements, then run `run`. See [Running the migration](/developer-guide/migrating-from-v3/database-migration#4-run-the-migration).
+</Callout>
+
+On a database with v3 Channels, `npx vendure migrate upgrade run` splits the upgrade into four migrations, which run one after the other. Each data migration skips the work that is done. How a failed migration continues depends on the database, so see [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) before you run the command again:
 
 1. `<timestamp>-v4-upgrade-1-prepare.ts` calls `prepareChannelsMigration`, **before** the generated statements. It removes references to deleted rows, which the new foreign keys would reject, and copies the seller Channel of each order line.
 2. `<timestamp>-v4-upgrade-2-schema.ts` holds the generated statements.
@@ -400,7 +406,7 @@ npx vendure migrate upgrade finish
 
 Before the removal drops each table, it applies or lists what v3 servers changed since the first migration. Until then, don't change Roles, Administrators, API keys or Channels, and avoid catalog and price changes on v3 servers. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment) and [Removing the legacy tables](/developer-guide/migrating-from-v3/database-migration#removing-the-legacy-tables).
 
-**Done when:** `run` has logged the Stores, Markets and SalesChannels it migrated, with no "Differs from the prediction" warning, `verify --compare` reports no difference, you have handled the conflicts of the plugin entities, the v3 tables are removed (by `4-deferred-schema`, or by `finish`), and Vendure v4 starts.
+**Done when:** `run` has logged the Stores, Markets and SalesChannels it migrated, with no "Differs from the prediction" warning, `verify --compare` reports no `counts-differ` warning that you cannot explain, you have handled the conflicts of the plugin entities, the v3 tables are removed (by `4-deferred-schema`, or by `finish`), and Vendure v4 starts.
 
 ## Update your storefront
 
