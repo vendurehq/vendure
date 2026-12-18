@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
@@ -1195,6 +1195,63 @@ test.describe('the Store which sells the products of the list', () => {
             } finally {
                 await close();
             }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a narrow action bar kept only its last button, so it hid the Store of the page
+    test('shows the Store of the list, the product and the variant on a narrow screen', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            // Long enough to leave no room for the actions in the same row
+            const storeCode = `narrow-screen-store-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const productName = `Narrow Lamp ${suffix}`;
+            const { productId, variantId } = await fixtures.createProduct(productName, {
+                salesChannelToken: storeCode,
+            });
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.setViewportSize({ width: 390, height: 844 });
+                const picker = page.getByTestId('store-picker');
+                const expectRowAbove = async (store: Locator, action: Locator) => {
+                    await expect(action).toBeInViewport({ ratio: 1 });
+                    await expect(store).toBeInViewport({ ratio: 1 });
+                    await expectNoOverlap(store, action);
+                    const storeBox = await store.boundingBox();
+                    const actionBox = await action.boundingBox();
+                    expect(storeBox!.y + storeBox!.height).toBeLessThanOrEqual(actionBox!.y);
+                };
+
+                await page.goto('/products');
+                const newButton = page.getByRole('link', { name: 'New Product' });
+                await expect(newButton).toBeInViewport({ ratio: 1, timeout: 15_000 });
+                await expect(picker).toContainText('All Stores');
+                await picker.click();
+                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(picker).toContainText(storeCode);
+                await expectRowAbove(picker, newButton);
+                await saveScreenshot(page, 'oss-2005-10b-products-narrow', { fullPage: false });
+
+                const updateButton = page.getByRole('button', { name: 'Update' });
+                await page.goto(`/product-variants/${variantId}?store=${storeId}`);
+                await expect(picker).toContainText(storeCode, { timeout: 15_000 });
+                await expectRowAbove(picker, updateButton);
+                await saveScreenshot(page, 'oss-2005-10b-variant-narrow', { fullPage: false });
+
+                await page.goto(`/products/${productId}?store=${storeId}`);
+                const label = page.getByTestId('page-store-label');
+                await expect(label).toContainText(storeCode, { timeout: 15_000 });
+                await expectRowAbove(label, updateButton);
+                await saveScreenshot(page, 'oss-2005-10b-product-narrow', { fullPage: false });
+            });
         } finally {
             await fixtures.cleanUp();
         }
