@@ -10,6 +10,7 @@ import {
     PaginatedListRefresherRegisterFn,
     RowAction,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { getViewOptionDefaults } from '@/vdb/framework/data-table/data-table-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { AnyRoute, AnyRouter, useNavigate } from '@tanstack/react-router';
@@ -272,7 +273,10 @@ export interface ListPageProps<
     defaultColumnOrder?: (keyof ListQueryFields<T> | keyof AC | CustomFieldKeysOfItem<ListQueryFields<T>>)[];
     /**
      * @description
-     * Allows you to specify the default sorting applied to the table.
+     * Allows you to specify the default sorting applied to the table when the URL
+     * has no active sort. A default sort registered by a plugin via the
+     * data table extension API (`viewOptionDefaults.defaultSort`) takes precedence
+     * over this prop.
      *
      * @example
      * ```tsx
@@ -607,8 +611,15 @@ export function ListPage<
             };
         });
 
-    if (defaultSort && !sorting.length) {
-        sorting.push(...defaultSort);
+    // Sort precedence: a non-empty URL sort > extension `viewOptionDefaults.defaultSort`
+    // > the page's own `defaultSort` prop. ListPage always registers its table as the
+    // `list-table` block, so that is the blockId extension defaults are looked up against.
+    const extensionDefaultSort = pageId ? getViewOptionDefaults(pageId, 'list-table').defaultSort : undefined;
+    if (!sorting.length) {
+        const nominalSort = extensionDefaultSort ?? defaultSort;
+        if (nominalSort?.length) {
+            sorting.push(...nominalSort);
+        }
     }
 
     function sortToString(sortingStates?: SortingState) {
