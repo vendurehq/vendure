@@ -1,10 +1,14 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { testConfig } from '@tools/e2e/test-config';
+import { V3_FIXTURE_BUILD_TIMEOUT_MS, V3_FIXTURE_CUSTOM_FIELDS } from '@tools/e2e/v3-fixtures';
 import {
     backfillOrderPricingSnapshot,
+    detectSellerChannels,
     findTimestampColumnsToMigrate,
     finishOrderPricingSnapshotColumns,
+    Market,
+    mergeConfig,
     Order,
     revertOrderPricingSnapshotColumns,
 } from '@vendure/core';
@@ -14,10 +18,11 @@ import { assertNoV3OrdersToSynchronize } from '@vendure/core/dist/migration-util
 import fs from 'fs-extra';
 import path from 'path';
 import { MigrationInterface } from 'typeorm';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { adminTransitionToStateDocument, modifyOrderDocument } from './graphql/shared-definitions';
 import { OrderPrices, setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
+import { OpenedV3Fixture, openV3Fixture } from './utils/v3-fixture-database';
 
 const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
 const isPostgres = process.env.DB === 'postgres';
@@ -38,7 +43,11 @@ describe('Order pricing upgrade from v3', () => {
         pricesOf,
         withQueryRunner,
         adminClient,
-    } = setUpOrderPricingUpgradeTests('order-pricing-upgrade', testConfig());
+    } = setUpOrderPricingUpgradeTests(
+        'order-pricing-upgrade',
+        // The custom fields of the database that Vendure 3.8 wrote, which the last tests upgrade
+        mergeConfig(testConfig(), { customFields: V3_FIXTURE_CUSTOM_FIELDS }),
+    );
 
     let direct: OrderPrices;
     let schemaFileOfDirect: string;
@@ -317,5 +326,122 @@ describe('Order pricing upgrade from v3', () => {
             await finishOrderPricingSnapshotColumns(qr);
         });
         await expect(initializer().onModuleInit()).resolves.toBeUndefined();
+    });
+
+    // A database that a real Vendure 3.8 release from npm wrote (tools/e2e/v3-fixtures), rather
+    // than a v4 database made to look like 3.8. Its Channels, roles, orders and stock are what 3.8
+    // wrote, so the upgrade meets the shapes that a v3 install has.
+    describe('a database that Vendure 3.8 wrote', () => {
+        let fixture: OpenedV3Fixture;
+        let files: string[];
+
+        beforeAll(async () => {
+            fixture = await openV3Fixture('3.8', ds(), {
+                name: 'order_pricing_upgrade_v3_8',
+                sqliteDir: migrationsDir,
+            });
+            files = await generate('v3-8-fixture', fixture.source);
+        }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+        afterAll(async () => {
+            await fixture?.close();
+        });
+
+        it('generates the upgrade migrations', async () => {
+            // 3.8 wrote its Postgres date columns as `timestamp`, in the session timezone of the
+            // fixture (not UTC), so they are converted first
+            expect(files.map(f => path.basename(f).replace(/^\d+-/, ''))).toEqual([
+                ...(isPostgres ? ['v3-8-fixture-timestamptz.ts'] : []),
+                'v3-8-fixture.ts',
+                'v3-8-fixture-order-pricing-backfill.ts',
+                'v3-8-fixture-order-pricing-constraints.ts',
+            ]);
+            const schema = await fs.readFile(files[isPostgres ? 1 : 0], 'utf-8');
+            expect(schema).toContain('await prepareChannelsMigration(queryRunner);');
+            expect(schema).toContain('await migrateChannelsFromV3(queryRunner);');
+        });
+
+        // The marketplace Channels of the fixture have the shape that the Seller detection reads,
+        // and a Seller whose products are in other Channels too stays a Store unless the
+        // `sellerChannels` option (`sellerChannels` in vendure-v4-upgrade.json) makes it a Seller.
+        // A seed change that breaks a shape fails here.
+        it('detects the kind of each Channel, and takes the sellerChannels override', async () => {
+            const queryRunner = fixture.source.createQueryRunner();
+            try {
+                const detected = await detectSellerChannels(queryRunner);
+                expect(Object.fromEntries(detected.map(c => [c.code, c.detectedKind]))).toEqual(
+                    Object.fromEntries(
+                        fixture.manifest.channels.filter(c => c.sellerKind).map(c => [c.code, c.sellerKind]),
+                    ),
+                );
+                expect(detected.find(c => c.code === 'carols-crafts')?.signals).toMatchObject({
+                    ownSeller: true,
+                    twoChannelShape: false,
+                });
+
+                const overridden = await detectSellerChannels(queryRunner, {
+                    sellerChannels: { 'carols-crafts': 'seller' },
+                });
+                expect(overridden.find(c => c.code === 'carols-crafts')).toMatchObject({
+                    kind: 'seller',
+                    detectedKind: 'store',
+                });
+                expect(overridden.filter(c => c.kind !== c.detectedKind).map(c => c.code)).toEqual([
+                    'carols-crafts',
+                ]);
+            } finally {
+                await queryRunner.release();
+            }
+        });
+
+        // loadMirroredChannels() reads `channel.taxCountryCode`, which no v3 release has. On
+        // Postgres, MySQL and MariaDB the step "channelsToStores" of migrateChannelsFromV3() throws,
+        // so the later tests run only on SQLite. Change this test once the upgrade passes there.
+        it('runs them', async () => {
+            const run = runMigrations(files, fixture.source);
+            if (isSqlite) {
+                expect((await run).length).toBe(files.length);
+            } else {
+                await expect(run).rejects.toThrow(/taxCountryCode/);
+            }
+        });
+
+        // Fails: on SQLite the quoted name of the missing column `channel.taxCountryCode` reads as
+        // a string, so every Market gets the tax country "taxCountryCode". Remove `.fails` once
+        // loadMirroredChannels() reads only columns that v3 has.
+        it.runIf(isSqlite).fails('gives the Markets no tax country, as no v3 Channel had one', async () => {
+            const markets = await fixture.source.getRepository(Market).find();
+            expect(markets.length).toBeGreaterThan(0);
+            expect(markets.map(m => m.taxCountryCode)).toEqual(markets.map(() => null));
+        });
+
+        it.runIf(isSqlite)('keeps the prices of every order', async () => {
+            // v3 counted the surcharges, such as the platform fee of a seller Order, in the
+            // subtotal. v4 keeps them in surchargeTotal.
+            const orders = await fixture.source.getRepository(Order).find({ order: { id: 'ASC' } });
+            expect(
+                orders.map(o => ({
+                    code: o.code,
+                    subTotal: o.subTotal + o.surchargeTotal,
+                    subTotalWithTax: o.subTotalWithTax + o.surchargeTotalWithTax,
+                    shipping: o.shipping,
+                    shippingWithTax: o.shippingWithTax,
+                    total: o.total,
+                    totalWithTax: o.totalWithTax,
+                })),
+            ).toEqual(fixture.manifest.orders.map(o => ({ code: o.code, ...o.totals })));
+        });
+
+        // Fails: the upgraded `facet` table still differs from the entities on SQLite (the v3
+        // unique index on `code`, and the owner check), so a second run generates a migration
+        // that rebuilds it. Remove `.fails` once that migration is empty.
+        it.runIf(isSqlite).fails('leaves a schema that matches the entities', async () => {
+            expect(
+                await writeMigrationFiles(fixture.source, {
+                    name: 'nothing',
+                    outputDir: path.join(migrationsDir, 'v3-8-fixture-none'),
+                }),
+            ).toBeUndefined();
+        });
     });
 });
