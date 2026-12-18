@@ -25,6 +25,8 @@ test.describe('price editor', () => {
     // Enough EUR lists to fill the 20 columns, with one more to try past the limit
     const extraIds: string[] = [];
     let variantIds: string[];
+    /** The SKU of the last variant. */
+    let lastSku: string;
     let laptopId: string;
     let ownSession: NonNullable<BrowserContextOptions['storageState']>;
 
@@ -44,11 +46,12 @@ test.describe('price editor', () => {
         storeId = await fixtures.createStore(storeCode);
         marketId = await fixtures.createMarket(storeCode, `${storeCode}-eur`, 'EUR');
         const { products } = await fixtures.gql(
-            `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id variants { id } } } }`,
+            `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id variants { id sku } } } }`,
         );
         const laptop = products.items[0];
         laptopId = laptop.id;
         variantIds = laptop.variants.map((variant: { id: string }) => variant.id);
+        lastSku = laptop.variants.at(-1).sku;
         await fixtures.gql(
             `mutation ($input: SetProductsStoreListingInput!) {
                 setProductsStoreListing(input: $input) { storeId }
@@ -847,14 +850,14 @@ test.describe('price editor', () => {
     test('filters and searches the rows, and keeps the drafts of hidden rows', async ({ page }) => {
         await deleteTiers(eurBaseId);
         await setPrices(eurBaseId, storeCode, [200000, 99950]);
-        // The last two variants miss an EUR base price
+        // All but the first two variants miss an EUR base price
         await deletePrices(eurBaseId, variantIds.slice(2));
         await openVariants(page, [eurBaseId]);
         await expect(rowHeaders(page)).toHaveCount(variantIds.length);
 
         await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
         await expect(page).toHaveURL(/filter=missing/);
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length - 2);
         await expect(cell(page, 0, 0)).toHaveAttribute('data-cell-kind', 'missing');
 
         // A draft does not change what Missing shows: it reads the stored prices
@@ -862,7 +865,7 @@ test.describe('price editor', () => {
         await page.keyboard.type('500');
         await page.keyboard.press('Enter');
         await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'set');
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length - 2);
         const drafted = (await rowHeaders(page).first().textContent()) ?? '';
         await saveScreenshot(page, 'price-editor-filter-missing');
 
@@ -909,9 +912,10 @@ test.describe('price editor', () => {
         await deletePrices(eurBaseId, variantIds.slice(2));
         await openVariants(page, [eurBaseId, contractId]);
         await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
-        await searchBox(page).fill('L22');
-        await expect(page).toHaveURL(/q=L22/);
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length - 2);
+        await searchBox(page).fill(lastSku);
+        await expect(page).toHaveURL(new RegExp(`q=${lastSku}`));
+        await expect(rowHeaders(page)).toHaveCount(1);
         await saveSelection(page, name);
 
         // A second selection of the same name is refused, and nothing is saved
@@ -932,8 +936,9 @@ test.describe('price editor', () => {
         await savedSelections(page).click();
         await page.getByRole('menuitem', { name }).click();
         await expect(page).toHaveURL(/filter=missing/);
-        await expect(searchBox(page)).toHaveValue('L22');
-        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(searchBox(page)).toHaveValue(lastSku);
+        await expect(rowHeaders(page)).toHaveCount(1);
+        await expect(rowHeaders(page)).toContainText(lastSku);
         await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
 
         // The Delete submenu lists the selections. The keyboard opens it on its first item.
