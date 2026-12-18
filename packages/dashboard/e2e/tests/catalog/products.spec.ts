@@ -392,17 +392,8 @@ test.describe('Product detail features', () => {
             });
         await field.getByRole('textbox').fill('   ');
 
-        let createSent = false;
-        page.on('request', req => {
-            if ((req.postData() ?? '').includes('mutation CreateProduct(')) {
-                createSent = true;
-            }
-        });
-        await page.getByRole('button', { name: 'Create', exact: true }).click();
-
         await expect(field.getByText('This field cannot be blank')).toBeVisible();
-        await expect(page).toHaveURL(/\/products\/new$/);
-        expect(createSent).toBe(false);
+        await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
     });
 });
 

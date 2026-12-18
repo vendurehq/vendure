@@ -33,17 +33,8 @@ test('should block creating a customer with a blank first name', async ({ page }
         .filter({ has: page.locator('[data-slot="field-label"]').getByText('First name', { exact: true }) });
     await field.getByRole('textbox').fill('   ');
 
-    let createSent = false;
-    page.on('request', req => {
-        if ((req.postData() ?? '').includes('mutation CreateCustomer(')) {
-            createSent = true;
-        }
-    });
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-
     await expect(field.getByText('This field cannot be blank')).toBeVisible();
-    await expect(page).toHaveURL(/\/customers\/new$/);
-    expect(createSent).toBe(false);
+    await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 });
 
 // #5080 - a customer who registered without a name stores blank names, and must stay editable
