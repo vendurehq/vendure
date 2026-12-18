@@ -650,7 +650,7 @@ export function PaginatedListDataTable<
     const paginatedListObjectPath = getObjectPathToPaginatedList(extendedListQuery);
 
     // Merge code-defined default view options with any view options configured via the Plugin Extension API
-    const { defaultColumnVisibility, defaultColumnOrder } = useViewOptionDefaults(
+    const { defaultColumnVisibility, savedColumnVisibility, defaultColumnOrder } = useViewOptionDefaults(
         _defaultVisibility,
         _defaultColumnOrder,
     );
@@ -669,6 +669,7 @@ export function PaginatedListDataTable<
         generatedColumns,
         defaultColumnVisibility,
         customFieldColumnNames,
+        savedColumnVisibility,
     );
     // DataTable owns column visibility and reports it via onColumnVisibilityChange. Mirror it
     // here so the list query selects every visible column, including when the caller does

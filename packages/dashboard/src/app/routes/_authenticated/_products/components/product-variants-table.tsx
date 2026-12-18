@@ -12,7 +12,7 @@ import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import type { DashboardScope } from '@/vdb/utils/scope.js';
+import { type DashboardScope, isWithoutListStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
@@ -74,7 +74,7 @@ function VariantsOfProductTable({
     const { t } = useLingui();
     const { scope, store } = useScope();
     // Prices and stock exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const hasNoStore = isWithoutListStore({ scope, store });
     // A variant of the table's Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
     const localScopeKey = useLocalScope()?.queryKey;

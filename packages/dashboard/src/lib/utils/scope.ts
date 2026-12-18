@@ -80,6 +80,18 @@ export function isWithoutStore({
 }
 
 /**
+ * True when a list has no Store whose prices and stock it can show. All Stores counts as without a
+ * Store here, also with a single Store, which the server then uses: the list holds the records of
+ * every Store and asks to pick one. That is the difference from {@link isWithoutStore}.
+ */
+export function isWithoutListStore({
+    scope,
+    store,
+}: Readonly<{ scope: DashboardScope | undefined; store: unknown }>): boolean {
+    return scope?.kind === 'GLOBAL' || isWithoutStore({ scope, store });
+}
+
+/**
  * Returns the scope in a form which is equal for equal scopes, so that a change of scope can be
  * told from setting the same one again.
  */
