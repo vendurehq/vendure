@@ -12,7 +12,7 @@ import { Column, Entity, Index } from 'typeorm';
  * @since 4.0.0
  */
 @Entity()
-@Index(['type', 'languageCode', 'storeId'])
+@Index(['type', 'languageCode', 'scopeKey'], { unique: true })
 export class EmailContentOverride extends VendureEntity {
     constructor(input?: DeepPartial<EmailContentOverride>) {
         super(input);
@@ -28,6 +28,14 @@ export class EmailContentOverride extends VendureEntity {
     /** Null when the text applies to all Stores. */
     @EntityId({ nullable: true })
     storeId: ID | null;
+
+    /**
+     * `all-stores`, or `store:<storeId>`. It is never null, so that the unique index on the type,
+     * the language and this key also holds for the text for all Stores: a unique index lets several
+     * rows with a null `storeId` through on every database.
+     */
+    @Column({ length: 64 })
+    scopeKey: string;
 
     /** Text by slot name. */
     @Column('simple-json')

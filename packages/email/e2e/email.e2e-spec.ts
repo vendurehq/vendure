@@ -1,11 +1,12 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { mergeConfig } from '@vendure/core';
+import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { defaultEmails } from '../src/emails';
+import { EmailContentOverride } from '../src/entities/email-content-override.entity';
 import { EmailPlugin } from '../src/plugin';
 
 const PASSWORD = 'test-password';
@@ -159,6 +160,77 @@ describe('@vendure/email', () => {
             expect(await errorOf(adminClient.query(PREVIEW_ORDER_EMAIL, input))).toMatch(
                 /not currently authorized/,
             );
+        });
+    });
+
+    describe('the stored text of an email', () => {
+        const type = 'password-reset';
+
+        function rowsForAllStores() {
+            return server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(EmailContentOverride)
+                .find({ where: { type, languageCode: 'en' as any, scopeKey: 'all-stores' } });
+        }
+
+        it('concurrent saves for all Stores store one row with the text of each', async () => {
+            await adminClient.asSuperAdmin();
+            const { emailContent } = await adminClient.query(EMAIL_CONTENT, {
+                type,
+                languageCode: 'en',
+                scope: 'ALL_STORES',
+            });
+            const names: string[] = emailContent.fields.map((f: { name: string }) => f.name);
+            expect(names.length).toBeGreaterThan(1);
+
+            await Promise.all(
+                names.map(name =>
+                    adminClient.query(UPDATE_EMAIL_CONTENT, {
+                        input: {
+                            type,
+                            languageCode: 'en',
+                            scope: 'ALL_STORES',
+                            content: { [name]: `${name} text` },
+                        },
+                    }),
+                ),
+            );
+
+            const rows = await rowsForAllStores();
+            expect(rows).toHaveLength(1);
+            expect(rows[0].storeId).toBeNull();
+            expect(rows[0].content).toEqual(Object.fromEntries(names.map(name => [name, `${name} text`])));
+        });
+
+        it('removes the row when all its text is removed', async () => {
+            const { emailContent } = await adminClient.query(EMAIL_CONTENT, {
+                type,
+                languageCode: 'en',
+                scope: 'ALL_STORES',
+            });
+            const content = Object.fromEntries(
+                emailContent.fields.map((f: { name: string }) => [f.name, '']),
+            );
+            await adminClient.query(UPDATE_EMAIL_CONTENT, {
+                input: { type, languageCode: 'en', scope: 'ALL_STORES', content },
+            });
+            expect(await rowsForAllStores()).toHaveLength(0);
+        });
+
+        it('the database refuses a second row for all Stores', async () => {
+            const repository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(EmailContentOverride);
+            const row = () =>
+                new EmailContentOverride({
+                    type: 'unique-check',
+                    languageCode: 'en' as any,
+                    storeId: null,
+                    scopeKey: 'all-stores',
+                    content: { subject: 'x' },
+                });
+            await repository.save(row());
+            await expect(repository.save(row())).rejects.toThrow();
         });
     });
 });

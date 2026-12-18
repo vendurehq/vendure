@@ -84,9 +84,8 @@ export class EmailContentService {
             throw new UserInputError(problems.join('\n'));
         }
         const storeId = this.storeIdFor(ctx, input.scope);
-        const repository = this.connection.getRepository(ctx, EmailContentOverride);
-        const existing = await this.findRow(ctx, input.type, input.languageCode, storeId);
-        const merged: Record<string, string> = { ...existing?.content };
+        const existing = await this.lockRow(ctx, input.type, input.languageCode, storeId);
+        const merged: Record<string, string> = { ...existing.content };
         for (const [name, text] of Object.entries(input.content)) {
             if (typeof text === 'string' && text.trim() !== '') {
                 merged[name] = text;
@@ -94,31 +93,53 @@ export class EmailContentService {
                 delete merged[name];
             }
         }
+        const repository = this.connection.getRepository(ctx, EmailContentOverride);
         if (!Object.keys(merged).length) {
-            if (existing) {
-                await repository.remove(existing);
-            }
+            await repository.delete(existing.id);
             return {};
         }
-        if (existing) {
-            existing.content = merged;
-            await repository.save(existing);
-        } else {
-            await repository.save(
-                new EmailContentOverride({
-                    type: input.type,
-                    languageCode: input.languageCode,
-                    storeId,
-                    content: merged,
-                }),
-            );
-        }
+        await repository.update(existing.id, { content: merged });
         return merged;
+    }
+
+    /**
+     * The row of the text, which this creates when there is none, locked until the transaction
+     * ends where the database supports row locks. The insert skips a row that exists, so two
+     * concurrent saves of new text end up with one row (see `EmailContentOverride.scopeKey`).
+     */
+    private async lockRow(
+        ctx: RequestContext,
+        type: string,
+        languageCode: LanguageCode,
+        storeId: ID | null,
+    ): Promise<EmailContentOverride> {
+        const scopeKey = scopeKeyFor(storeId);
+        const insert = this.connection
+            .getRepository(ctx, EmailContentOverride)
+            .createQueryBuilder()
+            .insert()
+            .values({ type, languageCode, storeId, scopeKey, content: {} })
+            // The row is read below. Reading back the generated id fails when the row exists.
+            .updateEntity(false);
+        const upsertTypes = this.connection.rawConnection.driver.supportedUpsertTypes;
+        if (upsertTypes.includes('on-conflict-do-update')) {
+            await insert.orIgnore().execute();
+        } else {
+            // MySQL and MariaDB: a no-op update. `orIgnore()` would be INSERT IGNORE, which also
+            // turns other errors into warnings.
+            await insert.orUpdate(['scopeKey'], ['type', 'languageCode', 'scopeKey']).execute();
+        }
+        const [row] = await this.connection.lockRows(ctx, EmailContentOverride, {
+            type,
+            languageCode,
+            scopeKey,
+        });
+        return row;
     }
 
     private findRow(ctx: RequestContext, type: string, languageCode: LanguageCode, storeId: ID | null) {
         return this.connection.getRepository(ctx, EmailContentOverride).findOne({
-            where: { type, languageCode, storeId: storeId ?? IsNull() },
+            where: { type, languageCode, scopeKey: scopeKeyFor(storeId) },
         });
     }
 
@@ -131,4 +152,8 @@ export class EmailContentService {
         }
         return ctx.store.id;
     }
+}
+
+function scopeKeyFor(storeId: ID | null): string {
+    return storeId == null ? 'all-stores' : `store:${String(storeId)}`;
 }
