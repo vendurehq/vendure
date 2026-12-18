@@ -10,6 +10,7 @@ import {
     getScopeRefusal,
     getStoreListHeaders,
     isScopeCovered,
+    isWithoutListStore,
     isWithoutStore,
     pickLastScope,
     readPageStore,
@@ -231,6 +232,27 @@ describe('isWithoutStore()', () => {
 
     it('is false in All Stores with a single Store, which the server then uses', () => {
         expect(isWithoutStore({ scope: { kind: 'GLOBAL' }, store })).toBe(false);
+    });
+});
+
+describe('isWithoutListStore()', () => {
+    const store = { id: '1' };
+
+    it('is true in All Stores, also with a single Store', () => {
+        expect(isWithoutListStore({ scope: { kind: 'GLOBAL' }, store: undefined })).toBe(true);
+        expect(isWithoutListStore({ scope: { kind: 'GLOBAL' }, store })).toBe(true);
+    });
+
+    it('is false in a Store, also while the Store is still loading', () => {
+        const scope = { kind: 'STORE', storeId: '1' } as const;
+        expect(isWithoutListStore({ scope, store })).toBe(false);
+        expect(isWithoutListStore({ scope, store: undefined })).toBe(false);
+    });
+
+    it('follows the Store of the server in a Seller scope which names no Store', () => {
+        const scope = { kind: 'SELLER', sellerId: '3' } as const;
+        expect(isWithoutListStore({ scope, store })).toBe(false);
+        expect(isWithoutListStore({ scope, store: undefined })).toBe(true);
     });
 });
 

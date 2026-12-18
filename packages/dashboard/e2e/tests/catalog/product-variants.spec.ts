@@ -9,6 +9,8 @@ import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
+const USER_SETTINGS_KEY = 'vendure.dashboard.userSettings';
+
 const productDetailConfig = {
     newPath: '/products/new',
     pathPrefix: '/products/',
@@ -2431,8 +2433,8 @@ test.describe('the Store whose prices the variants show', () => {
         ];
 
         /**
-         * Opens the list with the given saved columns. The settings belong to the administrator, so
-         * the changes of a test are not sent to the server.
+         * Opens the list with the given saved columns. The user settings belong to the administrator,
+         * so the changes of a test are not sent to the server.
          */
         async function openWithSavedColumns(
             page: Page,
@@ -2441,15 +2443,20 @@ test.describe('the Store whose prices the variants show', () => {
         ) {
             const settings = { tableSettings: { 'product-variant-list': { columnVisibility } } };
             await page.route('**/admin-api**', async route => {
-                const body = route.request().postData() ?? '';
-                if (body.includes('SetSettingsStoreValue')) {
-                    const setSettingsStoreValue = { key: 'userSettings', result: true, error: null };
-                    return route.fulfill({ json: { data: { setSettingsStoreValue } } });
+                const request = route.request();
+                const body = request.postData() ?? '';
+                const { variables } = body.includes('SettingsStoreValue') ? request.postDataJSON() : {};
+                const key = variables?.key ?? variables?.input?.key;
+                if (key !== USER_SETTINGS_KEY) {
+                    return route.continue();
                 }
-                if (body.includes('GetSettingsStoreValue')) {
-                    return route.fulfill({ json: { data: { getSettingsStoreValue: settings } } });
-                }
-                return route.continue();
+                return route.fulfill({
+                    json: {
+                        data: body.includes('SetSettingsStoreValue')
+                            ? { setSettingsStoreValue: { key, result: true, error: null } }
+                            : { getSettingsStoreValue: settings },
+                    },
+                });
             });
             await page.goto(`/product-variants?store=${store}`);
         }

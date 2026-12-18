@@ -50,12 +50,11 @@ describe('getColumnVisibility', () => {
     });
 
     it('gives a column that the saved settings do not name its default', () => {
-        const saved = { id: false, name: true, pricePrompt: true };
-        expect(getColumnVisibility(columns, { name: true }, undefined, saved)).toMatchObject({
-            name: true,
+        expect(getColumnVisibility(columns, { name: true }, undefined, { name: false })).toMatchObject({
+            name: false,
             code: false,
         });
-        expect(getColumnVisibility(columns, { name: false }, undefined, saved)).toMatchObject({
+        expect(getColumnVisibility(columns, { name: false }, undefined, { name: true })).toMatchObject({
             name: true,
             code: true,
         });
