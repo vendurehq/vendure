@@ -37,7 +37,8 @@ async function holdListQuery(page: Page, query = 'totalItems') {
     await page.route('**/admin-api**', async route => {
         if (!(route.request().postData() ?? '').includes(query)) return route.continue();
         await held;
-        await route.continue();
+        // To the route of a test that answers the query itself, or to the server
+        await route.fallback();
     });
     return release;
 }
@@ -111,6 +112,34 @@ for (const { name, open, query, header } of [
         }).toEqual(skeleton);
     });
 }
+
+test('/promotions: a list with dates keeps its height when the rows arrive', async ({ page }) => {
+    // No promotion is seeded. The list shows the start and the end, each a date with its time below it.
+    const promotion = {
+        id: 'T_1',
+        name: 'Summer sale',
+        couponCode: 'SUMMER',
+        enabled: true,
+        startsAt: '2026-06-01T08:00:00.000Z',
+        endsAt: '2026-08-31T20:00:00.000Z',
+    };
+    await page.route('**/admin-api**', async route => {
+        if (!(route.request().postData() ?? '').includes('query PromotionList')) return route.continue();
+        const response = await route.fetch();
+        const json = await response.json();
+        json.data.promotions = { ...json.data.promotions, items: [promotion], totalItems: 1 };
+        await route.fulfill({ response, json });
+    });
+    await page.goto('/promotions');
+    await page.locator(ROWS).first().waitFor();
+    const release = await holdListQuery(page, 'query PromotionList');
+    await page.reload();
+    await page.locator(`${TABLE} tbody[aria-busy="true"]`).waitFor();
+    const skeleton = await page.locator(TABLE).boundingBox();
+    release();
+    await page.locator(ROWS).first().waitFor();
+    expect((await page.locator(TABLE).boundingBox())?.height).toBe(skeleton?.height);
+});
 
 test('a cell cut to its column shows its full text in a tooltip', async ({ page }) => {
     // The token column fits a usual token, so give the first sales channel one that is too long for it.

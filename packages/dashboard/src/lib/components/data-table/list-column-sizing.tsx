@@ -1,5 +1,6 @@
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { FieldInfo } from '@/vdb/framework/document-introspection/get-document-structure.js';
+import { getDisplayComponent } from '@/vdb/framework/extension-api/display-component-extensions.js';
 import { CellContext, ColumnDef, flexRender, VisibilityState } from '@tanstack/react-table';
 import {
     DataTableSkeletonLine,
@@ -7,7 +8,8 @@ import {
 } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
 
-import { IDENTIFIER_FIELD_NAMES, isDateField } from './use-generated-columns.js';
+import { isDateField } from './date-field.js';
+import { IDENTIFIER_FIELD_NAMES } from './use-generated-columns.js';
 
 /** The columns whose cells keep their own size: the checkbox, the row menu and the drag handle. */
 const OWN_SIZE_COLUMNS = new Set(['selection', 'actions', '__drag_handle__']);
@@ -66,7 +68,11 @@ function isTextField(fieldInfo: FieldInfo | undefined): boolean {
     return widthForField(fieldInfo) == null || IDENTIFIER_FIELD_NAMES.has(fieldInfo.name);
 }
 
-type ColumnMeta = DataTableColumnMeta & { fieldInfo?: FieldInfo; hasCustomCell?: boolean };
+type ColumnMeta = DataTableColumnMeta & {
+    fieldInfo?: FieldInfo;
+    hasCustomCell?: boolean;
+    displayComponentId?: string;
+};
 
 const renderValue = (context: CellContext<any, any>) => context.renderValue()?.toString?.() ?? null;
 
@@ -165,18 +171,27 @@ export function sizeListColumns<TData>(
 /** The loading cell of an image column: the thumbnail's size, so a loading row is as tall as a loaded one. */
 const THUMBNAIL_SKELETON = <Skeleton className="size-[50px] rounded-sm" />;
 
-/** The loading cell of a date column: the date, and its time on a second line. */
-const DATE_SKELETON = (
-    <div className="flex flex-col">
-        <DataTableSkeletonLine className="text-sm" />
-        <DataTableSkeletonLine className="text-xs" />
-    </div>
-);
+/**
+ * The loading cell of a date column: the date, and its time on a second line. An extension's display
+ * component can draw a date on one line. It can be registered after the columns are made, so it is
+ * looked up when the cell is drawn.
+ */
+function DateSkeleton({ displayComponentId }: Readonly<{ displayComponentId?: string }>) {
+    if (displayComponentId && getDisplayComponent(displayComponentId)) return <DataTableSkeletonLine />;
+    return (
+        <div className="flex flex-col">
+            <DataTableSkeletonLine className="text-sm" />
+            <DataTableSkeletonLine className="text-xs" />
+        </div>
+    );
+}
 
-function skeletonCell({ fieldInfo, hasCustomCell }: ColumnMeta): React.ReactNode {
+function skeletonCell({ fieldInfo, hasCustomCell, displayComponentId }: ColumnMeta): React.ReactNode {
     if (fieldInfo?.type === 'Asset') return THUMBNAIL_SKELETON;
     // A custom cell can draw a date on one line, such as "2 hours ago"
-    if (fieldInfo && isDateField(fieldInfo) && !hasCustomCell) return DATE_SKELETON;
+    if (fieldInfo && isDateField(fieldInfo) && !hasCustomCell) {
+        return <DateSkeleton displayComponentId={displayComponentId} />;
+    }
     return undefined;
 }
 

@@ -54,6 +54,7 @@ import {
 import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { DataTableColumnHeader } from './data-table-column-header.js';
+import { isDateField } from './date-field.js';
 import { getRowLabel } from './row-label.js';
 
 /**
@@ -166,6 +167,7 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
                 meta: {
                     fieldInfo,
                     isCustomField,
+                    displayComponentId,
                     // The default cell of a Boolean is a StatusBadge. A declared inset lines the
                     // header up with the badge text while the skeleton shows too, so the column
                     // does not widen when the rows arrive.
@@ -467,11 +469,6 @@ function withDisplayComponentOverride(
         byKey.set(displayComponentId, wrapped);
     }
     return wrapped;
-}
-
-/** Whether the default cell of the field is a date, which has its time on a second line. */
-export function isDateField(fieldInfo: FieldInfo): boolean {
-    return fieldInfo.type === 'DateTime' && !fieldInfo.list;
 }
 
 /** As tall as a date, so that a row has the same height with and without one. */

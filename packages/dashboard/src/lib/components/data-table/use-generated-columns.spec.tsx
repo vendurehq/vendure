@@ -91,8 +91,8 @@ function generateColumn(
     columnId: string,
     additionalColumns?: AdditionalColumns<any>,
     columnFields = fields,
-): { id?: string; cell?: any } {
-    const captured: { columns?: Array<{ id?: string; cell?: any }> } = {};
+): { id?: string; cell?: any; meta?: any } {
+    const captured: { columns?: Array<{ id?: string; cell?: any; meta?: any }> } = {};
 
     function Harness() {
         const { columns } = useGeneratedColumns({
@@ -210,6 +210,19 @@ describe('useGeneratedColumns display component precedence', () => {
         });
 
         expect(renderCell(column)).toBe('<span>late-registered</span>');
+    });
+});
+
+describe('useGeneratedColumns meta for the loading cells', () => {
+    it('says which columns have a cell of their own, and the key of the display component of each', () => {
+        const pageId = 'test-page-meta';
+        expect(generateColumn(pageId, 'price').meta).toMatchObject({
+            hasCustomCell: true,
+            displayComponentId: `${pageId}_${BLOCK_ID}_price`,
+        });
+        const { meta } = generateColumn(pageId, 'sku');
+        expect(meta).toMatchObject({ displayComponentId: `${pageId}_${BLOCK_ID}_sku` });
+        expect(meta).not.toHaveProperty('hasCustomCell');
     });
 });
 
