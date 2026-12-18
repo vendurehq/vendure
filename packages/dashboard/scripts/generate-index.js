@@ -10,6 +10,7 @@ const TARGET_DIRS = ['components', 'framework', 'hooks', 'lib', 'graphql'];
 // entry point. Paths are relative to src/lib and use forward slashes.
 const EXCLUDED_PATHS = [
     'hooks/use-default-content-language-reset.ts',
+    'hooks/use-default-language-code.ts',
     'components/shared/page-language-select.tsx',
     'framework/nav-menu/resolve-nav-menu.ts',
     'components/data-input/day-picker-locales.ts',

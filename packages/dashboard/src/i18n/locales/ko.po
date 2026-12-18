@@ -3883,6 +3883,10 @@ msgstr "예약된 작업을 실행할 수 없습니다"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "고객 그룹은 이 스토어의 고객 풀에 추가됩니다."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

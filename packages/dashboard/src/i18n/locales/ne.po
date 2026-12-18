@@ -3889,6 +3889,10 @@ msgstr "अनुसूचित कार्य कार्यान्वय�
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "ग्राहक समूह यो स्टोरको ग्राहक पुलमा थपिन्छ।"
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

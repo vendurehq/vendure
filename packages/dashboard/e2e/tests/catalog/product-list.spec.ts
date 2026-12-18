@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
@@ -900,6 +901,70 @@ test.describe('the Store which sells the products of the list', () => {
                 storeCode,
             );
             expect(product.enabled).toBe(false);
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — the links to a new product keep the Store picked, so the product is created in that
+    // Store and opens there. The new Store sells nothing, so its list also shows the first-product link.
+    test('creates a product in the Store picked', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-new-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const productName = `Sold In Teapot ${suffix}`;
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await page.getByTestId('store-picker').click();
+                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+
+                const newProductUrl = new RegExp(`/products/new\\?(.*&)?store=${storeId}\\b`);
+                await expect(lp.newButton).toHaveAttribute('href', newProductUrl);
+                await page.getByRole('link', { name: 'Create your first product' }).click();
+                await expect(page).toHaveURL(newProductUrl);
+                const dp = new BaseDetailPage(page, {
+                    newPath: '/products/new',
+                    pathPrefix: '/products/',
+                    newTitle: 'New product',
+                });
+                await dp.expectNewPageLoaded();
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+                await dp.fillFields([{ label: 'Product name', value: productName }]);
+                await expect(dp.formItem('Slug').getByRole('textbox')).not.toHaveValue('');
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('CreateProduct'),
+                    ),
+                    dp.clickCreate(),
+                ]);
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                const { data } = await response.json();
+                const productId = data.createProduct.id as string;
+                fixtures.products.push({ id: productId, salesChannelToken: storeCode });
+
+                // The default Store can't read the product: the page reads it in its own Store
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                await expect(page.getByRole('heading', { name: productName })).toBeVisible();
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-9b-product-created-in-store');
+            });
         } finally {
             await fixtures.cleanUp();
         }

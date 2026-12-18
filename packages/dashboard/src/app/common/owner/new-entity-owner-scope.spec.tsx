@@ -50,10 +50,16 @@ import { NewEntityOwner } from './use-new-entity-owner.js';
 
 const KINDS = ['STORE', 'SELLER'] as const;
 
-function renderScope() {
+function renderScope(needsOwner?: boolean) {
     const children = vi.fn(() => null);
     const root = createRoot(window.document.createElement('div'));
-    act(() => root.render(<NewEntityOwnerScope kinds={KINDS}>{children}</NewEntityOwnerScope>));
+    act(() =>
+        root.render(
+            <NewEntityOwnerScope kinds={KINDS} needsOwner={needsOwner}>
+                {children}
+            </NewEntityOwnerScope>,
+        ),
+    );
     act(() => root.unmount());
     return children;
 }
@@ -75,6 +81,15 @@ describe('NewEntityOwnerScope', () => {
         expect(mocks.ownerArgs).toEqual({ kinds: KINDS, isNew: true, store: undefined });
         expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '3' });
         expect(children).toHaveBeenCalledWith(expect.objectContaining({ canPickOwner: true }));
+    });
+
+    // Such as a customer group in an installation with one customer pool
+    it('asks for no owner when the server finds it', () => {
+        mocks.params = { id: 'new' };
+        mocks.search = {};
+        renderScope(false);
+
+        expect(mocks.ownerArgs).toEqual({ kinds: KINDS, isNew: true, needsOwner: false, store: undefined });
     });
 
     // OSS-2005 — `/customers/new?store=7` with Store 7 deleted: the page works in the Dashboard's

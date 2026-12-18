@@ -14,8 +14,8 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { graphql, ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
@@ -127,8 +127,7 @@ export function AddProductVariantDialog({
 
 // The dialog content mounts on each open, so every open starts with a new form.
 function AddProductVariantForm({ productId, onCreated }: { productId: string; onCreated: () => void }) {
-    const { market, store } = useScope();
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const defaultLanguageCode = useDefaultLanguageCode();
     const pricing = useVariantPricing(productId);
     const { t } = useLingui();
     const scopedApi = useScopedApi();

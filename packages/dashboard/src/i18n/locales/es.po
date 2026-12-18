@@ -3889,6 +3889,10 @@ msgstr "No se pudo ejecutar la tarea programada"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "El grupo de clientes se añade al grupo de cuentas de clientes de esta tienda."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""
