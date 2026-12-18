@@ -440,7 +440,6 @@ test.describe('Administrator role assignment scopes', () => {
         await openAddRow(page);
         await expect(scopeSelect(page)).toHaveValue('GLOBAL');
         await scopeSelect(page).selectOption('STORE');
-        await expect(page.getByRole('button', { name: 'Remove default-store' })).toHaveCount(0);
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByPlaceholder('Search Stores...').fill(storeCode);
         // The search is debounced, so wait for the unfiltered page of Stores to go

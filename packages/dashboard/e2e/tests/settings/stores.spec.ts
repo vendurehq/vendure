@@ -283,7 +283,14 @@ test.describe('Markets and sales channels of the Store page', () => {
 
     // An administrator of two Stores, without a global role assignment, works in each of them
     test("should open the other store's markets for an administrator of both stores", async ({ browser }) => {
-        const permissions = ['ReadStore', 'ReadSettings', 'ReadMarket', 'CreateSettings', 'CreateMarket'];
+        const permissions = [
+            'ReadStore',
+            'ReadSettings',
+            'ReadMarket',
+            'ReadPriceList',
+            'CreateSettings',
+            'CreateMarket',
+        ];
         const roleId = await fixtures.createRole({
             code: `two-store-settings-${Date.now()}`,
             description: 'Two Store settings',
