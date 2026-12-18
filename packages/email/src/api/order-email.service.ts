@@ -5,6 +5,7 @@ import {
     EntityNotFoundError,
     ID,
     Injector,
+    isEmailAddressLike,
     Order,
     OrderService,
     RequestContext,
@@ -74,8 +75,9 @@ export class OrderEmailService {
     }
 
     async preview(ctx: RequestContext, input: OrderEmailInput) {
-        const { job } = await this.prepare(ctx, input);
-        const rendered = await this.renderService.render(ctx, {
+        // Rendered in the order's Store, so that it uses the same stored text as the send
+        const { job, emailCtx } = await this.prepare(ctx, input);
+        const rendered = await this.renderService.render(emailCtx, {
             type: job.type,
             from: job.from,
             templateVars: job.templateVars,
@@ -92,10 +94,14 @@ export class OrderEmailService {
     }
 
     async send(ctx: RequestContext, input: OrderEmailInput & { recipient?: string }) {
+        const recipient = input.recipient?.trim();
+        if (recipient && (recipient.length > 320 || !isEmailAddressLike(recipient))) {
+            throw new UserInputError(`"${recipient.slice(0, 320)}" is not an email address`);
+        }
         const { job, target } = await this.prepare(ctx, input);
         const queued: EmailJobData = {
             ...job,
-            recipient: input.recipient?.trim() || job.recipient,
+            recipient: recipient || job.recipient,
             metadata: {
                 ...job.metadata,
                 orderId: input.orderId,
@@ -126,7 +132,7 @@ export class OrderEmailService {
             const message = result.error instanceof Error ? result.error.message : String(result.error);
             throw new UserInputError(`Could not prepare the email (${result.stage}): ${message}`);
         }
-        return { job: result.job, target };
+        return { job: result.job, target, emailCtx };
     }
 
     private getOrderEmail(type: string): EmailDefinition<any, any> {

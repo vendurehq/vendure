@@ -48,10 +48,6 @@ const WIDTHS = { desktop: 600, mobile: 375 } as const;
 const FIELD_SLOTS = new Set(['subject', 'preview']);
 
 /**
- * Edits the text of an email inside its preview. Click text in the email to change it. Variables
- * show as `{{ name }}`. The subject and the inbox preview text, which aren't in the body, have fields.
- */
-/**
  * How the editor shows an email. The Emails page keeps it, so it stays the same when another email
  * is selected.
  */
@@ -70,6 +66,10 @@ export const defaultEmailEditorView: EmailEditorView = {
     scope: 'ALL_STORES',
 };
 
+/**
+ * Edits the text of an email inside its preview. Click text in the email to change it. Variables
+ * show as `{{ name }}`. The subject and the inbox preview text, which aren't in the body, have fields.
+ */
 export function EmailEditorBlock({
     email,
     initialOrderCode,

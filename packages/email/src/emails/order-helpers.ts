@@ -1,6 +1,8 @@
 import {
     ConfigService,
     EntityHydrator,
+    getConfig,
+    getMoneyPrecision,
     ID,
     Injector,
     Order,
@@ -11,6 +13,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 
+import { formatMoney } from '../components/formatting';
 import { OrderEmailTarget } from '../define-email';
 
 /**
@@ -78,6 +81,23 @@ export function toAbsoluteAssetUrls(ctx: RequestContext, order: Order, injector:
         }
     }
     return order;
+}
+
+/**
+ * An amount of the order for the target labels on the order page, with the precision of the
+ * configured MoneyStrategy, e.g. "$12.34".
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage Order email helpers
+ * @since 4.0.0
+ */
+export function formatOrderAmount(amount: number, currencyCode: string): string {
+    return formatMoney(
+        amount,
+        currencyCode,
+        'en',
+        getMoneyPrecision(getConfig().entityOptions.moneyStrategy),
+    );
 }
 
 /**

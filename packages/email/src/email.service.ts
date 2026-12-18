@@ -63,13 +63,11 @@ export class EmailService {
     async prepare(
         definition: EmailDefinition<any, any>,
         event: EventWithContext,
-        options: { skipFilter?: boolean } = {},
     ): Promise<PrepareEmailResult> {
         const result = await prepareEmail(definition, event, {
             injector: new Injector(this.moduleRef),
             globals: await this.resolveGlobalTemplateVars(event.ctx),
             defaultFrom: this.options.defaultFrom,
-            skipFilter: options.skipFilter,
         });
         if (result.status === 'ready') {
             return { ...result, job: new Job({ queueName: SEND_EMAIL_QUEUE, data: result.job }).data };

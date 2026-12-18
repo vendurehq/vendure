@@ -54,7 +54,8 @@ export const adminInviteEmail = defineEmail({
             return undefined;
         }
         const nativeAuth = found.user.getNativeAuthenticationMethod();
-        nativeAuth.verificationToken = nativeAuth.verificationToken ?? 'sample-invite-token';
+        // Never the stored token: the preview HTML must not contain a working link.
+        nativeAuth.verificationToken = 'sample-invite-token';
         const invitedAt = new Date();
         found.administrator.invitedAt = found.administrator.invitedAt ?? invitedAt;
         const expiresAt = new Date(found.administrator.invitedAt.getTime() + 7 * 24 * 60 * 60 * 1000);

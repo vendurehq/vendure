@@ -15,9 +15,9 @@ export function getDevModeProductionWarning(
         return undefined;
     }
     return (
-        `devMode is enabled while NODE_ENV is "production". The dev mailbox at route "${options.route}" ` +
-        'has no authentication. It renders and sends emails built from real database data, including ' +
-        `customer names and addresses. Emails are written to "${options.outputPath}" and are not sent. ` +
+        `devMode is enabled while NODE_ENV is "production", so the dev mailbox at route "${options.route}" ` +
+        'is not served: it has no authentication and renders emails built from real database data, ' +
+        `including customer names and addresses. Emails are written to "${options.outputPath}" and are not sent. ` +
         'Remove `devMode` and configure a `transport` for production.'
     );
 }

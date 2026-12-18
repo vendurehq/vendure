@@ -30,7 +30,8 @@ export const adminPasswordResetEmail = defineEmail({
             return undefined;
         }
         const nativeAuth = found.user.getNativeAuthenticationMethod();
-        nativeAuth.passwordResetToken = nativeAuth.passwordResetToken ?? 'sample-password-reset-token';
+        // Never the stored token: the preview HTML must not contain a working link.
+        nativeAuth.passwordResetToken = 'sample-password-reset-token';
         return new AdministratorPasswordResetEvent(input.ctx, found.administrator, found.user);
     },
 });

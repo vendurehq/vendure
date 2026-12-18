@@ -165,7 +165,9 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
         if (isDevModeOptions(this.options) && this.processContext.isServer) {
             const warning = getDevModeProductionWarning(this.options);
             if (warning) {
-                Logger.warn(warning, loggerCtx);
+                // The dev API has no authentication, so it is never served in production.
+                Logger.error(warning, loggerCtx);
+                return;
             }
             const devApi = new DevEmailApi({
                 emailService: this.emailService,

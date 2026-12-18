@@ -2,7 +2,7 @@ import { Order, PaymentStateTransitionEvent, RequestContext } from '@vendure/cor
 
 import { defineEmail, OrderEmailTarget } from '../../define-email';
 import { markPackageDefault } from '../../template/email-template';
-import { findSampleOrderWithTarget, loadOrderForEmail } from '../order-helpers';
+import { findSampleOrderWithTarget, formatOrderAmount, loadOrderForEmail } from '../order-helpers';
 
 import { PaymentFailedTemplate } from './template';
 
@@ -18,7 +18,7 @@ function targets(order: Order): OrderEmailTarget[] {
             const failed = FAILED_STATES.has(payment.state);
             return {
                 id: String(payment.id),
-                label: `Payment #${String(payment.id)} of ${(payment.amount / 100).toFixed(2)} ${order.currencyCode} (${payment.method}): ${payment.state}`,
+                label: `Payment #${String(payment.id)} of ${formatOrderAmount(payment.amount, order.currencyCode)} (${payment.method}): ${payment.state}`,
                 eligible: failed && !paid,
                 reason: ineligibleReason(payment.state, failed, paid),
             };

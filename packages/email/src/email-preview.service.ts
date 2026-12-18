@@ -18,9 +18,10 @@ import { EventWithContext } from './types';
 /**
  * @description
  * The stage at which previewing an email failed, so that the caller (often an agent) knows where to
- * look: `lookup` (unknown type), `context` (no such Store, or no Store chosen), `sample` (no sample data), `filter` (the
- * definition's filter rejected the sample), `data`/`recipient` (a definition function threw),
- * `render` (the template threw) or `queue`.
+ * look: `lookup` (unknown type), `context` (no such Store, or no Store chosen), `sample` (no sample
+ * data), `filter` (the definition's filter rejected the sample, or threw), `data`, `recipient`,
+ * `languageCode`, `attachments` or `metadata` (that definition function threw), `render` (the
+ * template threw) or `queue`.
  *
  * @docsCategory core plugins/Email
  * @docsPage EmailPreviewService
@@ -33,6 +34,9 @@ export type EmailPreviewStage =
     | 'filter'
     | 'data'
     | 'recipient'
+    | 'languageCode'
+    | 'attachments'
+    | 'metadata'
     | 'render'
     | 'queue';
 

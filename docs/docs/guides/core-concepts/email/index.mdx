@@ -461,7 +461,7 @@ EmailPlugin.init({
 }),
 ```
 
-The endpoints at `route` have no authentication. Don't use dev mode in production.
+The endpoints at `route` have no authentication, so they are not served when `NODE_ENV` is `production`. Don't use dev mode in production.
 
 #### The Emails page
 

@@ -404,17 +404,16 @@ export async function defaultEmailTypes(): Promise<string[]> {
 
 function packageRoot() {
     // lib/cli when built, src/cli when run from source
-    for (const candidate of [path.join(__dirname, '../..')]) {
-        if (existsSync(path.join(candidate, 'src/emails'))) {
-            return candidate;
-        }
+    const root = path.join(__dirname, '../..');
+    if (existsSync(path.join(root, 'src/emails'))) {
+        return root;
     }
     throw new Error('Could not find the @vendure/email template sources (src/emails)');
 }
 
 /**
  * Copies a default email's template into the project and writes a definition that spreads the package
- * default. Also used by `@vendure/create` to scaffold every default email.
+ * default.
  */
 export async function ejectTemplate(type: string, dir: string, force: boolean, cwd = process.cwd()) {
     const emailsDir = path.join(packageRoot(), 'src/emails');

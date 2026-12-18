@@ -2,7 +2,7 @@ import { Order, RefundStateTransitionEvent, RequestContext } from '@vendure/core
 
 import { defineEmail, OrderEmailTarget } from '../../define-email';
 import { markPackageDefault } from '../../template/email-template';
-import { findSampleOrderWithTarget, loadOrderForEmail } from '../order-helpers';
+import { findSampleOrderWithTarget, formatOrderAmount, loadOrderForEmail } from '../order-helpers';
 
 import { OrderRefundedTemplate } from './template';
 
@@ -15,7 +15,7 @@ function allRefunds(order: Order) {
 function targets(order: Order): OrderEmailTarget[] {
     return allRefunds(order).map(({ payment, refund }) => ({
         id: String(refund.id),
-        label: `Refund #${String(refund.id)} of ${(refund.total / 100).toFixed(2)} ${order.currencyCode} (${payment.method}): ${refund.state}`,
+        label: `Refund #${String(refund.id)} of ${formatOrderAmount(refund.total, order.currencyCode)} (${payment.method}): ${refund.state}`,
         eligible: refund.state === 'Settled',
         reason: refund.state === 'Settled' ? undefined : `The refund is "${refund.state}", not Settled.`,
     }));

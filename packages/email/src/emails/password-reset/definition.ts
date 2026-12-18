@@ -29,7 +29,8 @@ export const passwordResetEmail = defineEmail({
             return undefined;
         }
         const nativeAuth = user.getNativeAuthenticationMethod();
-        nativeAuth.passwordResetToken = nativeAuth.passwordResetToken ?? 'sample-password-reset-token';
+        // Never the stored token: the preview HTML must not contain a working link.
+        nativeAuth.passwordResetToken = 'sample-password-reset-token';
         return new PasswordResetEvent(input.ctx, user);
     },
 });

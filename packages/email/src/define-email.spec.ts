@@ -35,6 +35,10 @@ const email = defineEmail({
     template: testTemplate,
 });
 
+function boom(): never {
+    throw new Error('boom');
+}
+
 const options = { injector: {} as any, globals: { shop: 'Test' }, defaultFrom: '"Shop" <x@test.com>' };
 
 describe('prepareEmail()', () => {
@@ -69,6 +73,17 @@ describe('prepareEmail()', () => {
         });
         const result = await prepareEmail(failing, new TestEvent(ctx, true), options);
         expect(result).toMatchObject({ status: 'failed', stage: 'data' });
+    });
+
+    it.each([
+        ['filter', { filter: () => boom() }],
+        ['languageCode', { languageCode: () => boom() }],
+        ['attachments', { attachments: () => boom() }],
+        ['metadata', { metadata: () => boom() }],
+    ])('reports the %s stage when that function throws', async (stage, override) => {
+        const failing = defineEmail({ ...email, ...override } as any);
+        const result = await prepareEmail(failing, new TestEvent(ctx, true), options);
+        expect(result).toMatchObject({ status: 'failed', stage });
     });
 
     it('fails when there is no recipient', async () => {

@@ -44,7 +44,7 @@ export * from './order-helpers';
  * emails: defaultEmails.map(e => (e.type === 'order-confirmation' ? myOrderConfirmation : e)),
  * ```
  *
- * or list the emails explicitly, which is what `@vendure/create` scaffolds.
+ * or list the emails explicitly, for example after `vendure email eject <type>`.
  *
  * @docsCategory core plugins/Email
  * @docsPage Default emails

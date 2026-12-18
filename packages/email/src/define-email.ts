@@ -182,7 +182,12 @@ export type EmailData<D> = D extends EmailDefinition<any, infer Data> ? Data & G
 export type PrepareEmailResult =
     | { status: 'ready'; job: EmailJobData }
     | { status: 'filtered' }
-    | { status: 'failed'; stage: 'data' | 'recipient'; error: unknown };
+    | { status: 'failed'; stage: PrepareEmailStage; error: unknown };
+
+/**
+ * The function of an email definition that threw while preparing an email.
+ */
+export type PrepareEmailStage = 'filter' | 'data' | 'recipient' | 'languageCode' | 'attachments' | 'metadata';
 
 /**
  * Runs an email definition for one event and returns the job to queue. Shared by automatic sends,
@@ -191,10 +196,14 @@ export type PrepareEmailResult =
 export async function prepareEmail(
     definition: EmailDefinition<any, any>,
     event: EventWithContext,
-    options: { injector: Injector; globals: GlobalTemplateVars; defaultFrom: string; skipFilter?: boolean },
+    options: { injector: Injector; globals: GlobalTemplateVars; defaultFrom: string },
 ): Promise<PrepareEmailResult> {
-    if (!options.skipFilter && definition.filter && !definition.filter(event)) {
-        return { status: 'filtered' };
+    try {
+        if (definition.filter && !definition.filter(event)) {
+            return { status: 'filtered' };
+        }
+    } catch (error) {
+        return { status: 'failed', stage: 'filter', error };
     }
     const { ctx } = event;
     const { injector } = options;
@@ -215,9 +224,24 @@ export async function prepareEmail(
     } catch (error) {
         return { status: 'failed', stage: 'recipient', error };
     }
-    const languageCode = definition.languageCode?.(input) ?? ctx.languageCode;
-    const attachments = await serializeAttachments((await definition.attachments?.(input)) ?? []);
-    const metadata = (await definition.metadata?.(input)) ?? {};
+    let languageCode: string;
+    let attachments: Awaited<ReturnType<typeof serializeAttachments>>;
+    let metadata: Record<string, any>;
+    try {
+        languageCode = definition.languageCode?.(input) ?? ctx.languageCode;
+    } catch (error) {
+        return { status: 'failed', stage: 'languageCode', error };
+    }
+    try {
+        attachments = await serializeAttachments((await definition.attachments?.(input)) ?? []);
+    } catch (error) {
+        return { status: 'failed', stage: 'attachments', error };
+    }
+    try {
+        metadata = (await definition.metadata?.(input)) ?? {};
+    } catch (error) {
+        return { status: 'failed', stage: 'metadata', error };
+    }
     return {
         status: 'ready',
         job: {
