@@ -18,6 +18,7 @@ import {
     usePermissions,
     useQuery,
     useQueryClient,
+    type VariablesOf,
 } from '@vendure/dashboard';
 import { MailIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -25,6 +26,7 @@ import { useState } from 'react';
 import {
     OrderEmailList,
     OrderEmailPreviewResult,
+    SendOrderEmailResult,
     orderEmailsQuery,
     OrderEmailTarget,
     previewOrderEmailQuery,
@@ -47,7 +49,7 @@ export function OrderEmailsBlock({ context }: Readonly<{ context: { entity?: any
     const [selected, setSelected] = useState<Selected | undefined>();
     const { data, isLoading, error } = useQuery<OrderEmailList>({
         queryKey: ['orderEmails', orderId, order?.state, order?.updatedAt],
-        queryFn: () => api.query(orderEmailsQuery, { orderId }),
+        queryFn: () => api.query(orderEmailsQuery, { orderId: orderId ?? '' }),
         enabled: !!orderId,
     });
     if (!orderId) {
@@ -194,14 +196,26 @@ function SendEmailDialog({
         enabled: canPreview,
     });
     const send = useMutation({
-        mutationFn: () => api.mutate(sendOrderEmailMutation, { input: { ...input, recipient } }),
-        onSuccess: (result: any) => {
-            const to = String(result.sendOrderEmail.recipient);
+        // The dashboard's `api.mutate` does not take the result type of a document typed against the
+        // schema of this plugin, so it is named here.
+        mutationFn: () =>
+            api.mutate<SendOrderEmailResult, VariablesOf<typeof sendOrderEmailMutation>>(
+                sendOrderEmailMutation,
+                {
+                    input: { ...input, recipient },
+                },
+            ),
+        onSuccess: result => {
+            const to = result.sendOrderEmail.recipient;
             const label = selected.label;
             toast.success(t`"${label}" queued for ${to}`);
-            void queryClient.invalidateQueries();
-            // The worker adds the order history note once it has sent the email.
-            setTimeout(() => void queryClient.invalidateQueries(), 3000);
+            // Only the queries of this order that a send changes: its emails and its history. The
+            // worker adds the history note once it has sent the email, so the history is read again
+            // after a while too.
+            const historyKey = ['OrderHistory', orderId];
+            void queryClient.invalidateQueries({ queryKey: ['orderEmails', orderId] });
+            void queryClient.invalidateQueries({ queryKey: historyKey });
+            setTimeout(() => void queryClient.invalidateQueries({ queryKey: historyKey }), 3000);
             onClose();
         },
         onError: (err: any) => toast.error(err?.message ?? t`Could not send the email`),

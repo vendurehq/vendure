@@ -1,32 +1,23 @@
-import { graphql as dashboardGraphql } from '@vendure/dashboard';
+import { graphql as dashboardGraphql, type ResultOf } from '@vendure/dashboard';
+import type { initGraphQLTada } from 'gql.tada';
 
-// The dashboard's `graphql` is typed against the core Admin API only, so the plugin's operations are
-// declared untyped here and their results typed by hand below.
-const graphql = dashboardGraphql as unknown as (source: string) => any;
+import type { introspection } from '../../codegen/generated/graphql-env.d.ts';
 
-export interface OrderEmailTarget {
-    id: string;
-    label: string;
-    eligible: boolean;
-    reason?: string | null;
-}
-
-export interface OrderEmailList {
-    orderEmails: {
-        recipient?: string | null;
-        emails: Array<{ type: string; label: string; targets: OrderEmailTarget[] }>;
-    };
-}
-
-export interface OrderEmailPreviewResult {
-    previewOrderEmail: {
-        recipient: string;
-        from: string;
-        subject: string;
-        html: string;
-        templateOrigin: string;
-    };
-}
+// The dashboard's `graphql` is typed against the core Admin API only. It parses a query the same
+// way whatever schema it is typed with, so it is retyped here against the schema of this plugin
+// (`bun run codegen:dashboard` writes it). A query that does not match the schema of
+// src/api stops the dashboard code compiling.
+const graphql = dashboardGraphql as unknown as ReturnType<
+    typeof initGraphQLTada<{
+        disableMasking: true;
+        introspection: introspection;
+        scalars: {
+            DateTime: string;
+            JSON: any;
+            Money: number;
+        };
+    }>
+>;
 
 export const orderEmailsQuery = graphql(`
     query OrderEmails($orderId: ID!) {
@@ -66,49 +57,6 @@ export const sendOrderEmailMutation = graphql(`
         }
     }
 `);
-
-export interface EmailOverviewResult {
-    emailOverview: {
-        devMode: boolean;
-        emails: Array<{
-            type: string;
-            label: string;
-            event: string;
-            hasSample: boolean;
-            canSendFromOrder: boolean;
-        }>;
-    };
-}
-
-export interface EmailPreviewResult {
-    previewEmail: {
-        type: string;
-        languageCode: string;
-        storeCode?: string | null;
-        recipient: string;
-        from: string;
-        subject: string;
-        html: string;
-        text: string;
-        templateOrigin: string;
-        contentOrigins: Record<string, string>;
-    };
-}
-
-export interface EmailOutboxResult {
-    emailOutbox: Array<{
-        id: string;
-        sentAt: string;
-        status: string;
-        type: string;
-        recipient?: string | null;
-        subject?: string | null;
-        languageCode?: string | null;
-        templateOrigin?: string | null;
-        error?: string | null;
-        html?: string | null;
-    }>;
-}
 
 export const emailOverviewQuery = graphql(`
     query EmailOverview {
@@ -159,45 +107,24 @@ export const emailOutboxQuery = graphql(`
     }
 `);
 
-export type EmailContentScope = 'STORE' | 'ALL_STORES';
-
-export interface EmailContentData {
-    type: string;
-    languageCode: string;
-    scope: EmailContentScope;
-    fields: Array<{
-        name: string;
-        label: string;
-        multiline: boolean;
-        defaultValue: string;
-        value?: string | null;
-        fallbackValue: string;
-    }>;
-    variables: Array<{ name: string; label: string }>;
-}
-
-const emailContentFields = `
-    type
-    languageCode
-    scope
-    fields {
-        name
-        label
-        multiline
-        defaultValue
-        value
-        fallbackValue
-    }
-    variables {
-        name
-        label
-    }
-`;
-
 export const emailContentQuery = graphql(`
     query EmailContent($type: String!, $languageCode: LanguageCode!, $scope: EmailContentScope!) {
         emailContent(type: $type, languageCode: $languageCode, scope: $scope) {
-            ${emailContentFields}
+            type
+            languageCode
+            scope
+            fields {
+                name
+                label
+                multiline
+                defaultValue
+                value
+                fallbackValue
+            }
+            variables {
+                name
+                label
+            }
         }
     }
 `);
@@ -205,7 +132,32 @@ export const emailContentQuery = graphql(`
 export const updateEmailContentMutation = graphql(`
     mutation UpdateEmailContent($input: UpdateEmailContentInput!) {
         updateEmailContent(input: $input) {
-            ${emailContentFields}
+            type
+            languageCode
+            scope
+            fields {
+                name
+                label
+                multiline
+                defaultValue
+                value
+                fallbackValue
+            }
+            variables {
+                name
+                label
+            }
         }
     }
 `);
+
+export type OrderEmailList = ResultOf<typeof orderEmailsQuery>;
+export type OrderEmailTarget = OrderEmailList['orderEmails']['emails'][number]['targets'][number];
+export type OrderEmailPreviewResult = ResultOf<typeof previewOrderEmailQuery>;
+export type SendOrderEmailResult = ResultOf<typeof sendOrderEmailMutation>;
+export type EmailOverviewResult = ResultOf<typeof emailOverviewQuery>;
+export type EmailPreviewResult = ResultOf<typeof previewEmailQuery>;
+export type EmailOutboxResult = ResultOf<typeof emailOutboxQuery>;
+export type UpdateEmailContentResult = ResultOf<typeof updateEmailContentMutation>;
+export type EmailContentData = ResultOf<typeof emailContentQuery>['emailContent'];
+export type EmailContentScope = EmailContentData['scope'];

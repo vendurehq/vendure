@@ -16,6 +16,7 @@ import {
     usePermissions,
     useQuery,
     useQueryClient,
+    type VariablesOf,
 } from '@vendure/dashboard';
 import {
     EyeIcon,
@@ -36,6 +37,7 @@ import {
     EmailPreviewResult,
     previewEmailQuery,
     updateEmailContentMutation,
+    UpdateEmailContentResult,
 } from '../email.graphql';
 
 import { INLINE_EDITOR_SOURCE, withInlineEditor } from './inline-editor-script';
@@ -86,16 +88,23 @@ export function EmailEditorBlock({
     // In a global scope of an installation with several Stores, there is no Store: the preview
     // then asks for one, and text can only be saved for all Stores.
     const { store, market } = useScope();
-    const { hasPermissions } = usePermissions();
+    const { hasPermissions, hasGlobalPermissions } = usePermissions();
     const canEdit = hasPermissions(['UpdateSettings']);
+    // Every Store reads the text for all Stores, so only a global role may change it.
+    const canEditAllStores = hasGlobalPermissions(['UpdateSettings']);
     // A preview renders the email from real customer and order data. Without the permission to see
     // it, all the text is edited in fields.
     const canPreview = hasPermissions(['PreviewEmail']);
     const languages: string[] = market?.availableLanguageCodes ?? [];
     const { mode, width } = view;
-    const scope: EmailContentScope = store ? view.scope : 'ALL_STORES';
-    const languageCode =
-        view.languageCode ?? market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    let scope: EmailContentScope = 'ALL_STORES';
+    if (store) {
+        scope = canEdit && !canEditAllStores ? 'STORE' : view.scope;
+    }
+    const languageCode = (view.languageCode ??
+        market?.defaultLanguageCode ??
+        store?.defaultLanguageCode ??
+        'en') as EmailContentData['languageCode'];
     const updateView = (change: Partial<EmailEditorView>) =>
         onViewChange(current => ({ ...current, ...change }));
     const [orderCode, setOrderCode] = useState(initialOrderCode ?? '');
@@ -143,6 +152,8 @@ export function EmailEditorBlock({
         storeCode: store?.code,
         sampleArgs: email.canSendFromOrder && appliedOrderCode ? { order: appliedOrderCode } : undefined,
         editable: editing,
+        // The text of the chosen scope: with All Stores, the text of the Store is left out.
+        scope,
     };
     const preview = useQuery<EmailPreviewResult>({
         queryKey: ['previewEmail', previewBase, previewVersion, debouncedFieldKey],
@@ -173,10 +184,13 @@ export function EmailEditorBlock({
 
     const save = useMutation({
         mutationFn: () =>
-            api.mutate(updateEmailContentMutation, {
-                input: { type: email.type, languageCode, scope, content: draftRef.current },
-            }),
-        onSuccess: (result: any) => {
+            api.mutate<UpdateEmailContentResult, VariablesOf<typeof updateEmailContentMutation>>(
+                updateEmailContentMutation,
+                {
+                    input: { type: email.type, languageCode, scope, content: draftRef.current },
+                },
+            ),
+        onSuccess: result => {
             queryClient.setQueryData(['emailContent', contentVariables], {
                 emailContent: result.updateEmailContent,
             });
@@ -233,6 +247,7 @@ export function EmailEditorBlock({
                     languageCode={languageCode}
                     scope={scope}
                     storeCode={store?.code}
+                    allStoresOption={!canEdit || canEditAllStores}
                     onChange={updateView}
                 />
                 {canEdit && canPreview ? <ModeToggle mode={mode} onChange={switchMode} /> : null}
@@ -321,6 +336,7 @@ export function EmailEditorBlock({
                         srcDoc={rendered ? srcDoc : undefined}
                         width={width}
                         fetching={preview.isFetching}
+                        editing={editing}
                     />
 
                     {rendered ? (
@@ -350,12 +366,14 @@ function TextSettings({
     languageCode,
     scope,
     storeCode,
+    allStoresOption,
     onChange,
 }: Readonly<{
     languages: string[];
     languageCode: string;
     scope: EmailContentScope;
     storeCode?: string;
+    allStoresOption: boolean;
     onChange: (change: Partial<EmailEditorView>) => void;
 }>) {
     const { t } = useLingui();
@@ -386,7 +404,9 @@ function TextSettings({
                     value={scope}
                     onChange={e => onChange({ scope: e.target.value as EmailContentScope })}
                 >
-                    <NativeSelectOption value="ALL_STORES">{t`All Stores`}</NativeSelectOption>
+                    {allStoresOption ? (
+                        <NativeSelectOption value="ALL_STORES">{t`All Stores`}</NativeSelectOption>
+                    ) : null}
                     {storeCode ? (
                         <NativeSelectOption value="STORE">{t`This Store only (${storeCode})`}</NativeSelectOption>
                     ) : null}
@@ -459,11 +479,13 @@ function PreviewFrame({
     srcDoc,
     width,
     fetching,
+    editing,
 }: Readonly<{
     frameRef: RefObject<HTMLIFrameElement | null>;
     srcDoc?: string;
     width: EmailEditorView['width'];
     fetching: boolean;
+    editing: boolean;
 }>) {
     const { t } = useLingui();
     return (
@@ -474,10 +496,13 @@ function PreviewFrame({
                 </div>
             ) : (
                 <iframe
+                    // A new frame when the sandbox changes, which a loaded frame would not apply.
+                    key={editing ? 'edit' : 'preview'}
                     ref={frameRef}
                     title={t`Email preview`}
                     srcDoc={srcDoc}
-                    sandbox="allow-scripts"
+                    // The editor script runs only while editing. A preview runs no script.
+                    sandbox={editing ? 'allow-scripts' : ''}
                     className="h-[75vh] rounded-md border bg-white shadow-sm transition-[width]"
                     style={{ width: WIDTHS[width] }}
                 />

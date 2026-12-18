@@ -25,7 +25,8 @@
         "access": "public"
     },
     "scripts": {
-        "build": "rimraf lib && tsc -p ./tsconfig.build.json && node build-command-manifest.mjs"
+        "build": "rimraf lib && tsc -p ./tsconfig.build.json && node build-command-manifest.mjs",
+        "codegen:dashboard": "node -r @vendure/cli/register codegen/generate-schema-types.ts"
     },
     "dependencies": {
         "@react-email/body": "^0.3.0",
