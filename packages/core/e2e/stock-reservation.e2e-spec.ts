@@ -512,18 +512,26 @@ describe('Stock reservations', () => {
         });
 
         it('an expired reservation no longer counts, and checkout checks the stock again', async () => {
+            await setVariantStock('T_1', 1);
+            const clientA = await customerClient(CUSTOMER_A);
+            const clientB = await customerClient(CUSTOMER_B);
+            const orderA = await addItem(clientA, 'T_1', 1);
+            expect((await addItem(clientB, 'T_1', 1)).errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
+
+            // A change restarts the hold, now with a short time. The second cart was refused during the
+            // long one, so a slow database can't end the hold before that.
             strategy.inner = new CartHoldStockReservationStrategy({
                 guestHoldTime: 1000,
                 customerHoldTime: 1000,
             });
-            await setVariantStock('T_1', 1);
-            const clientA = await customerClient(CUSTOMER_A);
-            const clientB = await customerClient(CUSTOMER_B);
-            await addItem(clientA, 'T_1', 1);
-            expect((await addItem(clientB, 'T_1', 1)).errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
-
-            await wait(1500);
-            expect((await getVariant('T_1')).stockReserved).toBe(0);
+            await clientA.query(adjustLineDocument, {
+                orderLineId: lineOf(orderA, 'T_1').id,
+                quantity: 1,
+            });
+            await vi.waitFor(async () => expect((await getVariant('T_1')).stockReserved).toBe(0), {
+                timeout: 10_000,
+                interval: 250,
+            });
             const { activeOrder } = await clientA.query(activeOrderDocument);
             expect(lineOf(activeOrder, 'T_1').stockReservationExpiresAt).toBeNull();
 
