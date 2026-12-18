@@ -1,7 +1,7 @@
 import { Inject } from '@nestjs/common';
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { Allow, Ctx, RequestContext, Transaction, UserInputError } from '@vendure/core';
+import { Allow, Ctx, ForbiddenError, RequestContext, Transaction, UserInputError } from '@vendure/core';
 import { Request } from 'express';
 import { gql } from 'graphql-tag';
 
@@ -40,6 +40,8 @@ export const emailAdminApiExtensions = gql`
         content: JSON
         "Marks the editable text in the HTML and shows it with its {{ variables }}, for editing in the preview"
         editable: Boolean
+        "The text to show: ALL_STORES leaves out the text of the Store. Defaults to STORE"
+        scope: EmailContentScope
     }
 
     type EmailPreview {
@@ -150,6 +152,7 @@ export class EmailAdminResolver {
     @Query()
     @Allow(previewEmailPermission.Permission)
     async previewEmail(
+        @Ctx() ctx: RequestContext,
         @Context('req') req: Request,
         @Args()
         args: {
@@ -160,10 +163,11 @@ export class EmailAdminResolver {
                 sampleArgs?: Record<string, any>;
                 content?: Record<string, any>;
                 editable?: boolean;
+                scope?: 'STORE' | 'ALL_STORES';
             };
         },
     ) {
-        const { type, languageCode, storeCode, sampleArgs, content, editable } = args.input;
+        const { type, languageCode, storeCode, sampleArgs, content, editable, scope } = args.input;
         try {
             const result = await this.previewService.render(
                 {
@@ -173,8 +177,10 @@ export class EmailAdminResolver {
                     args: toStringRecord(sampleArgs),
                     contentDraft: toStringRecord(content),
                     editable: !!editable,
+                    contentScope: scope ? toScope(scope) : undefined,
                 },
                 req,
+                ctx,
             );
             return {
                 type: result.type,
@@ -227,6 +233,10 @@ export class EmailAdminResolver {
     ) {
         const { type, languageCode, content } = args.input;
         const scope = toScope(args.input.scope);
+        // Every Store reads the text for all Stores, so only a global role may change it.
+        if (scope === 'all-stores' && !ctx.userHasPermissions([Permission.UpdateSettings], 'global')) {
+            throw new ForbiddenError();
+        }
         const template = await this.getTemplate(ctx, type, languageCode);
         const text: Record<string, string> = {};
         for (const [name, value] of Object.entries(content ?? {})) {

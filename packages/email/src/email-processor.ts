@@ -74,10 +74,6 @@ export class EmailProcessor {
                 replyTo: data.replyTo,
             };
             await this.emailSender.send(email, await this.getTransportSettings(ctx));
-            await this.recordInDevOutbox(data, email, templateOrigin);
-            await this.addOrderHistoryEntry(ctx, data, email);
-            await this.eventBus.publish(new EmailSendEvent(ctx, email, true, undefined, data.metadata));
-            return true;
         } catch (err: unknown) {
             if (err instanceof Error) {
                 Logger.error(err.message, loggerCtx, err.stack);
@@ -87,6 +83,31 @@ export class EmailProcessor {
             await this.recordInDevOutbox(data, email, templateOrigin, err);
             await this.eventBus.publish(new EmailSendEvent(ctx, email, false, err as Error, data.metadata));
             throw err;
+        }
+        // The email is sent. A failure from here on must not fail the job, or the retry would send it
+        // again.
+        await this.afterSend(ctx, data, email, templateOrigin);
+        return true;
+    }
+
+    private async afterSend(
+        ctx: RequestContext,
+        data: EmailJobData,
+        email: EmailDetails,
+        templateOrigin: EmailTemplateOrigin | undefined,
+    ) {
+        try {
+            await this.recordInDevOutbox(data, email, templateOrigin);
+            await this.addOrderHistoryEntry(ctx, data, email);
+            await this.eventBus.publish(new EmailSendEvent(ctx, email, true, undefined, data.metadata));
+        } catch (e: unknown) {
+            Logger.error(
+                `The "${data.type}" email was sent to ${email.recipient}, but a step after sending failed: ${
+                    e instanceof Error ? e.message : String(e)
+                }`,
+                loggerCtx,
+                e instanceof Error ? e.stack : undefined,
+            );
         }
     }
 

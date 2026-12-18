@@ -10,11 +10,13 @@ import { EmailService } from '../email.service';
 import { EmailJobData } from '../types';
 
 import { DevOutbox, DevOutboxEntry } from './dev-outbox';
+import { isLocalRequest } from './local-request';
 
 /**
  * The dev mode HTTP endpoints, mounted at the `route` of the dev mode options. People use the Emails
  * page of the Dashboard (System > Emails). These endpoints serve the `vendure email` CLI (`/api`) and
- * agents taking screenshots of a rendered email (`/preview/:type/html`), so they need no login.
+ * agents taking screenshots of a rendered email (`/preview/:type/html`), so they need no login. They
+ * only answer requests from this machine (see `isLocalRequest()`).
  */
 export class DevEmailApi {
     constructor(
@@ -28,6 +30,19 @@ export class DevEmailApi {
 
     router(): Router {
         const router = Router();
+        // The endpoints have no login, and render emails from real customer and order data.
+        router.use((req, res, next) => {
+            if (isLocalRequest(req)) {
+                next();
+                return;
+            }
+            res.status(403)
+                .type('text')
+                .send(
+                    'The EmailPlugin dev API only answers requests from this machine (a loopback address). ' +
+                        'Use the Dashboard (System > Emails) from elsewhere.\n',
+                );
+        });
         const api = Router();
         api.use(express.json());
         api.get(

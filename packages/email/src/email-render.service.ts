@@ -7,7 +7,7 @@ import { createElement } from 'react';
 
 import { EMAIL_DATA_TABLE_CLASS } from './components/order-blocks';
 import { EMAIL_OPTIONS } from './constants';
-import { EmailContentService } from './email-content.service';
+import { EmailContentScope, EmailContentService } from './email-content.service';
 import { editableSlotToken, markEditableContent } from './template/editable-content';
 import { EmailContentOrigin, EmailContentReactContext, resolveEmailContent } from './template/email-content';
 import { EmailRenderReactContext } from './template/email-context';
@@ -50,6 +50,13 @@ export interface RenderEmailInput {
      * Dashboard can edit the text inside the preview. Not for sending.
      */
     editable?: boolean;
+    /**
+     * The stored text to use: `all-stores` leaves out the text of the Store, as the Dashboard
+     * editor shows it while it edits the text for all Stores.
+     *
+     * @default 'store'
+     */
+    contentScope?: EmailContentScope;
 }
 
 /**
@@ -93,9 +100,10 @@ export class EmailRenderService {
             ? { template: input.template, origin: 'override' as const }
             : await this.resolveTemplate(ctx, { type: input.type, languageCode, storeCode });
         const vars = input.templateVars;
-        const overrides = template.content
+        const stored = template.content
             ? await this.contentService?.getOverrides(ctx, input.type, languageCode)
             : undefined;
+        const overrides = input.contentScope === 'all-stores' ? { allStores: stored?.allStores } : stored;
         const content = resolveEmailContent(
             template,
             vars,

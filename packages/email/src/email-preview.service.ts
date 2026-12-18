@@ -11,8 +11,10 @@ import {
 import { Request } from 'express';
 
 import { EmailDefinition } from './define-email';
+import { EmailContentScope } from './email-content.service';
 import { EmailRenderService } from './email-render.service';
 import { EmailService } from './email.service';
+import { previewEmailPermission } from './permissions';
 import { EventWithContext } from './types';
 
 /**
@@ -71,6 +73,8 @@ export interface EmailPreviewInput {
     contentDraft?: Record<string, string>;
     /** Renders the email for editing in the Dashboard preview. See `RenderEmailInput.editable`. */
     editable?: boolean;
+    /** The stored text to show. See `RenderEmailInput.contentScope`. */
+    contentScope?: EmailContentScope;
 }
 
 /**
@@ -104,8 +108,12 @@ export class EmailPreviewService {
      * @description
      * Builds the sample event, runs the definition and returns the queued job, without rendering.
      * The `req` makes asset URLs in the email absolute.
+     *
+     * `caller` is the context of the administrator who asks for the preview. With it, the preview
+     * uses the caller's Store, and a `storeCode` must name a Store in which the caller may preview
+     * emails. Without it (the dev API and the CLI) any Store can be chosen.
      */
-    async prepare(input: EmailPreviewInput, req?: Request) {
+    async prepare(input: EmailPreviewInput, req?: Request, caller?: RequestContext) {
         const definition = this.emailService.getDefinition(input.type);
         if (!definition) {
             const types = this.emailService.emails.map(e => e.type).join(', ');
@@ -116,9 +124,11 @@ export class EmailPreviewService {
             );
         }
         const args = input.args ?? {};
-        const ctx = await this.runStage('context', () => this.createContext(input, req));
+        const ctx = await this.runStage('context', () => this.createContext(input, req, caller));
         const event = await this.runStage('sample', () => this.buildSampleEvent(definition, ctx, args));
-        const prepared = await this.emailService.prepare(definition, event);
+        const prepared = await this.emailService.prepare(definition, event, {
+            languageCode: (input.languageCode as LanguageCode | undefined) || undefined,
+        });
         if (prepared.status === 'filtered') {
             throw new EmailPreviewError(
                 'filter',
@@ -136,8 +146,8 @@ export class EmailPreviewService {
         return { definition, ctx, job: prepared.job, sampleArgs: args };
     }
 
-    async render(input: EmailPreviewInput, req?: Request) {
-        const { definition, ctx, job, sampleArgs } = await this.prepare(input, req);
+    async render(input: EmailPreviewInput, req?: Request, caller?: RequestContext) {
+        const { definition, ctx, job, sampleArgs } = await this.prepare(input, req, caller);
         const rendered = await this.runStage('render', () =>
             this.renderService.render(ctx, {
                 type: job.type,
@@ -147,6 +157,7 @@ export class EmailPreviewService {
                 storeCode: job.storeCode,
                 contentDraft: input.contentDraft,
                 editable: input.editable,
+                contentScope: input.contentScope,
             }),
         );
         return {
@@ -242,21 +253,36 @@ export class EmailPreviewService {
         return event;
     }
 
-    private async createContext(input: EmailPreviewInput, req?: Request): Promise<RequestContext> {
+    private async createContext(
+        input: EmailPreviewInput,
+        req?: Request,
+        caller?: RequestContext,
+    ): Promise<RequestContext> {
         const injector = new Injector(this.moduleRef);
         // Without a language, the context has the default language of the Store's default Market.
         const languageCode = (input.languageCode as LanguageCode | undefined) || undefined;
+        let storeId = caller?.store?.id;
         if (input.storeCode) {
             const store = await injector
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Store)
                 .findOne({ where: { code: input.storeCode }, select: { id: true } });
-            if (!store) {
+            // The same answer for a Store that does not exist and one the caller may not see.
+            const forbidden =
+                caller &&
+                store &&
+                !caller.userHasPermissions([previewEmailPermission.Permission], {
+                    storeId: store.id,
+                });
+            if (!store || forbidden) {
                 throw new EmailPreviewError('context', `No Store with code "${input.storeCode}"`, 404);
             }
+            storeId = store.id;
+        }
+        if (storeId != null) {
             return injector
                 .get(RequestContextService)
-                .create({ req, apiType: 'admin', store: store.id, languageCode });
+                .create({ req, apiType: 'admin', store: storeId, languageCode });
         }
         // A global context has the Store when there is only one.
         const ctx = await injector.get(RequestContextService).create({ req, apiType: 'admin', languageCode });
