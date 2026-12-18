@@ -1,3 +1,4 @@
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { act, type ReactElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,8 @@ const mocks = vi.hoisted(() => ({
     search: {} as Record<string, unknown>,
     ownerArgs: undefined as unknown,
     providerScope: undefined as unknown,
+    onScopeChange: undefined as ((scope: DashboardScope) => void) | undefined,
+    navigate: vi.fn(),
     // Whether the page works in its own scope, as useLocalScope returns it inside the provider
     isCovered: true,
     canPickOwner: true,
@@ -16,6 +19,7 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
     ...(await importOriginal()),
     useParams: () => mocks.params,
     useSearch: () => mocks.search,
+    useNavigate: () => mocks.navigate,
 }));
 // The Lingui macros compile to this module
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
@@ -37,8 +41,17 @@ vi.mock('@/vdb/hooks/use-local-scope.js', () => ({
     useLocalScope: () => ({ isCovered: mocks.isCovered }),
 }));
 vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
-    LocalScopeProvider: ({ scope, children }: { scope: unknown; children: ReactNode }) => {
+    LocalScopeProvider: ({
+        scope,
+        onScopeChange,
+        children,
+    }: {
+        scope: unknown;
+        onScopeChange?: (scope: DashboardScope) => void;
+        children: ReactNode;
+    }) => {
         mocks.providerScope = scope;
+        mocks.onScopeChange = onScopeChange;
         return children;
     },
 }));
@@ -136,6 +149,25 @@ describe('NewEntityOwnerScope', () => {
         const children = renderScope();
 
         expect(children).toHaveBeenCalledWith(expect.objectContaining({ pageScopeRefused: false }));
+    });
+
+    it('opens an existing record in the Store picked on its page', () => {
+        mocks.params = { id: '4' };
+        mocks.search = { store: 'all' };
+        renderScope();
+        mocks.onScopeChange?.({ kind: 'STORE', storeId: '5' });
+
+        const { to, search } = mocks.navigate.mock.lastCall![0];
+        expect(to).toBe('.');
+        expect(search({ store: 'all' })).toEqual({ store: '5' });
+    });
+
+    it('keeps the scope of a new record, which its owner sets', () => {
+        mocks.params = { id: 'new' };
+        mocks.search = {};
+        renderScope();
+
+        expect(mocks.onScopeChange).toBeUndefined();
     });
 
     it('reads the Store of the search param on the page of a record', () => {
