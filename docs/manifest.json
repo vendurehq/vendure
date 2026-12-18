@@ -327,7 +327,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-12T23:46:50+01:00"
+              "lastModified": "2026-12-18T14:44:01+01:00"
             },
             {
               "title": "Breaking API Changes",
@@ -357,10 +357,10 @@
               "title": "Channels",
               "slug": "channels",
               "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
-              "lastModified": "2026-12-12T23:46:50+01:00"
+              "lastModified": "2026-12-18T14:44:01+01:00"
             }
           ],
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-18T14:44:01+01:00"
         },
         {
           "title": "Worker & Job Queue",
@@ -2898,7 +2898,7 @@
                   "title": "BuildChannelsMigrationReport",
                   "slug": "build-channels-migration-report",
                   "file": "docs/reference/typescript-api/migration/build-channels-migration-report.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-18T14:44:01+01:00"
                 },
                 {
                   "title": "CatalogAssignmentsMigrationOptions",
@@ -3276,7 +3276,7 @@
                   "title": "PreviewChannelsMigration",
                   "slug": "preview-channels-migration",
                   "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
-                  "lastModified": "2026-12-12T19:26:50+01:00"
+                  "lastModified": "2026-12-18T14:44:01+01:00"
                 },
                 {
                   "title": "PreviewOrderPricingBackfill",
@@ -5920,7 +5920,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-18T13:37:12+01:00"
+              "lastModified": "2026-12-18T14:44:01+01:00"
             },
             {
               "title": "vendure seed",
@@ -5941,7 +5941,7 @@
               "lastModified": "2026-12-18T09:15:49Z"
             }
           ],
-          "lastModified": "2026-12-18T08:14:38Z"
+          "lastModified": "2026-12-18T14:44:01+01:00"
         },
         {
           "title": "GraphQL API",
