@@ -50,7 +50,7 @@ export const Route = createFileRoute('/_authenticated/_shipping-methods/shipping
         pendingSkeleton: {
             pageId,
             blocks: [
-                { column: 'main', blockId: 'main-form', rows: 2, editor: true },
+                { column: 'main', blockId: 'main-form', rows: 2, editor: true, translated: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',

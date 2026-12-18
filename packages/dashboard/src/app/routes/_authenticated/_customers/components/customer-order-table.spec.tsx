@@ -36,4 +36,9 @@ describe('CustomerOrderTable', () => {
         expect(render('5').transformQueryKey(['orders'])).toEqual(['orders', '5']);
         expect(render('6').transformQueryKey(['orders'])).toEqual(['orders', '6']);
     });
+
+    it('remembers the number of orders of each customer', () => {
+        expect(render('5').rowCountKey).toBeTruthy();
+        expect(render('6').rowCountKey).not.toBe(render('5').rowCountKey);
+    });
 });

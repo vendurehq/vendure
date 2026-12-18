@@ -58,7 +58,7 @@ export const Route = createFileRoute('/_authenticated/_collections/collections_/
             pageId,
             blocks: [
                 { column: 'side', blockId: 'privacy', content: 'list', rows: 3 },
-                { column: 'main', blockId: 'main-form', editor: true, media: true },
+                { column: 'main', blockId: 'main-form', editor: true, media: true, translated: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',

@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { showOnlyDefaultStore } from '../../utils/scope-fixtures.js';
+
 // #4424 — Built-in form controls do not correctly handle disabled state.
 // Base UI components (Switch, Select, Popover) use portals and custom event
 // handlers that bypass HTML's native <fieldset disabled> mechanism.
@@ -205,6 +207,9 @@ test.describe('Form inputs — disabled state (#4424)', () => {
 
 // The test page builds its starting values from the `$preset` route param, like a parent ID.
 test.describe('Detail page starting values (setValuesForCreate)', () => {
+    // The test page has no Store of its own, and the product it creates has fields with a value per Store
+    test.beforeEach(({ page }) => showOnlyDefaultStore(page));
+
     function textbox(page: Page, label: string) {
         return page
             .locator('[data-slot="field"]')

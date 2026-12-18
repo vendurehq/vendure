@@ -57,9 +57,20 @@ export class BaseListPage {
         await this.newButton.click();
     }
 
+    /**
+     * Fills in the search term and waits for the list it gives. The rows are drawn a moment later:
+     * before a bulk action on all rows, check them with {@link expectOnlyRows}.
+     */
     async search(term: string) {
+        // As the request body has it
+        const sentTerm = JSON.stringify(term).slice(1, -1);
         await Promise.all([
-            this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            this.page.waitForResponse(
+                resp =>
+                    resp.url().includes('/admin-api') &&
+                    resp.status() === 200 &&
+                    !!resp.request().postData()?.includes(sentTerm),
+            ),
             this.searchInput.fill(term),
         ]);
     }
@@ -108,6 +119,12 @@ export class BaseListPage {
         await this.page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
         // Confirm in the AlertDialog
         await this.page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
+    }
+
+    /** Waits until the list has rows, and each contains `text`. */
+    async expectOnlyRows(text: string) {
+        await expect(this.getRows().first()).toContainText(text);
+        await expect(this.getRows().filter({ hasNotText: text })).toHaveCount(0);
     }
 
     async expectRowCount(count: number) {

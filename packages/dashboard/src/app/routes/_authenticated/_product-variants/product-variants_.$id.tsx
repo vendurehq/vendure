@@ -95,7 +95,7 @@ const pendingSkeleton: DetailPageSkeletonLayout = {
     blocks: [
         { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
         // The assets are in the main-form card, under the name and SKU.
-        { column: 'main', blockId: 'main-form', media: true },
+        { column: 'main', blockId: 'main-form', media: true, translated: true },
         {
             column: 'main',
             blockId: 'custom-fields',

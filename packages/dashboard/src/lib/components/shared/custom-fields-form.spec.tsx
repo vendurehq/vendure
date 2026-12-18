@@ -63,7 +63,10 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
         root = createRoot(container);
     });
 
-    afterEach(() => act(() => root.unmount()));
+    afterEach(() => {
+        act(() => root.unmount());
+        localStorage.clear();
+    });
 
     type FormProps = Readonly<{ disabled?: boolean; canPickStore?: boolean }>;
 
@@ -120,6 +123,22 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
             'store-1',
         );
     });
+
+    it.each([
+        [2, true],
+        [1, false],
+    ])(
+        'with %i Stores at the last visit, shows the name of the Store while the Stores load: %s',
+        (totalItems, isShown) => {
+            render({ ...inStore, stores: { ...stores, totalItems } });
+            act(() => root.unmount());
+            root = createRoot(container);
+
+            render({ ...inStore, stores: { items: [], totalItems: 0, isLoading: true } });
+
+            expect(!!container.querySelector('[data-testid="store-scoped-hint"]')).toBe(isShown);
+        },
+    );
 
     it('edits the field in All Stores with a single Store', () => {
         render({ ...allStores, store: inStore.store, stores: { ...stores, totalItems: 1 } });

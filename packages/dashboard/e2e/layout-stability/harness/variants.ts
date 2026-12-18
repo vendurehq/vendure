@@ -110,6 +110,28 @@ export function listVariant(variant: ListVariant): ResponseRewrite | undefined {
 }
 
 /**
+ * Gives the rows ids of their own for each sort order and filter, so an answer to another query
+ * draws new rows. A row which both answers hold would move to its new place, which counts as a
+ * layout shift.
+ */
+export function rowsPerQuery(rewrite?: ResponseRewrite): ResponseRewrite {
+    return (data, variables) => {
+        const { sort, filter } = variables?.options ?? {};
+        return mapList(
+            rewrite ? rewrite(data, variables) : data,
+            list => ({
+                ...list,
+                items: list.items.map(item => ({
+                    ...item,
+                    id: `${item.id}-${JSON.stringify({ sort, filter })}`,
+                })),
+            }),
+            variables,
+        );
+    };
+}
+
+/**
  * Answers each set of variables with the response it got first, then applies
  * `rewrite`. Other specs change the server's data while these run; a snapshot
  * keeps the rows of a scenario the same in every load and every release order.
@@ -123,3 +145,10 @@ export function frozen(rewrite?: ResponseRewrite): ResponseRewrite {
         return rewrite ? rewrite(snapshot, variables) : snapshot;
     };
 }
+
+/** Answers `ScopeStores` with a second Store, so the pages offer their Store picker. */
+export const WITH_TWO_STORES: ResponseRewrite = data => {
+    const [store] = data.stores.items;
+    const items = [store, { ...store, id: 'T_second', code: 'second-store' }];
+    return { ...data, stores: { items, totalItems: items.length } };
+};

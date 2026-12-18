@@ -6,6 +6,7 @@ import {
 } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
 import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
+import { DataTableSkeletonLine } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { ReactNode, useState } from 'react';
 
 import { OrderStoreLabel } from '../../_orders/components/order-list-cells.js';
@@ -15,6 +16,14 @@ interface CustomerOrderTableProps {
     customerId: string;
     title?: ReactNode;
 }
+
+/** As tall as a loaded date, which has its time on a second line, so a row keeps its height. */
+const dateSkeleton = (
+    <div className="flex flex-col">
+        <DataTableSkeletonLine className="text-sm" />
+        <DataTableSkeletonLine className="text-xs" />
+    </div>
+);
 
 export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrderTableProps>) {
     const { t } = useLingui();
@@ -26,7 +35,11 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
             listQuery={customerOrderListDocument}
+            // Draws as many skeleton rows as this customer had orders at the last load
+            rowCountKey={`customer-orders:${customerId}`}
+            skeletonCells={{ orderPlacedAt: dateSkeleton }}
             // The customer is a query variable, which the default key leaves out
             transformQueryKey={key => [...key, customerId]}
             transformVariables={variables => {

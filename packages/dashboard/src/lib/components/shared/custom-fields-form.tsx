@@ -13,10 +13,12 @@ import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreCount } from '@/vdb/hooks/use-store-count.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { isWithoutStore } from '@/vdb/utils/scope.js';
+import { hasTranslatedCustomField } from '@/vdb/utils/translated-custom-fields.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -68,9 +70,7 @@ export function CustomFieldsForm({
     const { t } = useLingui();
     const customFields = useCustomFieldConfig(entityType);
     // A tab that is not open unmounts its fields, so the block keeps its language select for them here
-    useTranslatedFieldInPageBlock(
-        customFields?.some(field => field.type === 'localeString' || field.type === 'localeText') ?? false,
-    );
+    useTranslatedFieldInPageBlock(hasTranslatedCustomField(customFields));
 
     const getCustomFieldBaseName = (fieldDef: CustomFieldConfig) => {
         if (fieldDef.type !== 'relation') {
@@ -479,11 +479,12 @@ function CustomFieldFormItem({
     children,
 }: Readonly<CustomFieldFormItemProps>) {
     const fieldId = `field-${fieldPath}`;
-    const { store, stores, isLoading } = useScope();
+    const { store, isLoading } = useScope();
+    const storeCount = useStoreCount();
     // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
     // the value of the active Store. Only worth saying when there is more than one Store.
     const showStoreScopedHint =
-        'scope' in fieldDef && fieldDef.scope === 'store' && !!store && stores.totalItems > 1;
+        'scope' in fieldDef && fieldDef.scope === 'store' && !!store && storeCount > 1;
     return (
         <Field data-invalid={fieldState?.invalid || undefined}>
             <FieldLabel htmlFor={fieldId}>{getTranslation(fieldDef.label) ?? fieldDef.name}</FieldLabel>

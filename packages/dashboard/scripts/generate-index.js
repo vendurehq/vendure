@@ -42,6 +42,7 @@ const EXCLUDED_PATHS = [
     'hooks/use-page-actions-slot.ts',
     'graphql/copy-for-agent.ts',
     'hooks/use-store-list-headers.ts',
+    'hooks/use-store-count.ts',
     'components/data-table/filters/filter-input-values.ts',
     'components/data-table/filters/use-text-filter-state.ts',
 ];
