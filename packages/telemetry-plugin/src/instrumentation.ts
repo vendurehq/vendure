@@ -141,7 +141,7 @@ export function getSdkConfiguration(options?: SdkConfigurationOptions): Partial<
     // This environment variable is used to enable instrumentation in the Vendure core code.
     // Without setting this env var, no instrumentation will be applied to any Vendure classes.
     process.env[ENABLE_INSTRUMENTATION_ENV_VAR] = 'true';
-    const { spanProcessors, logRecordProcessors, ...rest } = options?.config ?? {};
+    const { spanProcessors, logRecordProcessors,instrumentations, ...rest } = options?.config ?? {};
 
     const devModeAwareConfig: Partial<NodeSDKConfiguration> = options?.logToConsole
         ? {
@@ -161,7 +161,7 @@ export function getSdkConfiguration(options?: SdkConfigurationOptions): Partial<
         }),
         ...devModeAwareConfig,
         contextManager: new AsyncLocalStorageContextManager(),
-        instrumentations: getDefaultInstrumentations(),
+        instrumentations: instrumentations ?? getDefaultInstrumentations(),
         ...rest,
     };
 }
