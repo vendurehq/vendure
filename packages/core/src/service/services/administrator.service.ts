@@ -560,8 +560,9 @@ export class AdministratorService {
      * when no Administrator has it. A Customer with the same identifier is left alone. Then it:
      *
      * - restores the Administrator and its User if they were deleted,
+     * - marks the User as verified and completes a pending invite of the Administrator,
      * - sets the password of the User's native login, adding a native login if the User has none,
-     *   and invalidates any pending password reset,
+     *   and invalidates any pending password reset or verification token,
      * - deletes every session of the User, and
      * - assigns the User the SuperAdmin Role, unless it already holds it.
      *
@@ -623,6 +624,13 @@ export class AdministratorService {
             await this.connection
                 .getRepository(txCtx, User)
                 .update({ id: user.id }, { deletedAt: null, verified: true });
+            // The published events carry these entities, so they must show the written state.
+            user.deletedAt = null;
+            user.verified = true;
+            if (administrator.invitedAt) {
+                // The new password does what accepting the invite would have done.
+                await this.completeInvite(txCtx, administrator, user);
+            }
 
             const passwordHash = await this.passwordCipher.hash(input.password);
             const nativeAuthMethod = user.getNativeAuthenticationMethod(false);
@@ -633,10 +641,14 @@ export class AdministratorService {
                         { id: nativeAuthMethod.id },
                         { passwordHash, passwordResetToken: null, verificationToken: null },
                     );
+                nativeAuthMethod.passwordHash = passwordHash;
+                nativeAuthMethod.passwordResetToken = null;
+                nativeAuthMethod.verificationToken = null;
             } else {
-                await this.connection
+                const createdAuthMethod = await this.connection
                     .getRepository(txCtx, NativeAuthenticationMethod)
                     .save(new NativeAuthenticationMethod({ identifier, passwordHash, user }));
+                user.authenticationMethods = [...(user.authenticationMethods ?? []), createdAuthMethod];
             }
             // Dynamic import to avoid the circular dependency of SessionService
             await this.moduleRef
@@ -1019,7 +1031,8 @@ export class AdministratorService {
      *
      * The lookup starts from the Administrator because a Customer can share the identifier: Customer
      * identifiers are only unique within a pool. Soft deletion can also leave several Administrators
-     * with one identifier. Then the live one wins, or else the one deleted last.
+     * with one identifier. Then a live one wins, or else the one deleted last. Among several live
+     * ones, such as two email addresses that differ only in case, the one created first wins.
      */
     private async findAdministratorByIdentifier(
         ctx: RequestContext,
@@ -1037,12 +1050,18 @@ export class AdministratorService {
         } else {
             qb.where('user.identifier = :identifier', { identifier });
         }
-        const administrators = await qb.getMany();
+        const administrators = await qb.orderBy('administrator.id', 'ASC').getMany();
         const live = administrators.find(administrator => administrator.deletedAt == null);
         if (live) {
             return live;
         }
-        return administrators.sort((a, b) => Number(b.deletedAt) - Number(a.deletedAt))[0];
+        const deletedAtMs = (administrator: Administrator) =>
+            new Date(administrator.deletedAt ?? 0).getTime();
+        return administrators.reduce<Administrator | undefined>(
+            (latest, administrator) =>
+                !latest || deletedAtMs(administrator) > deletedAtMs(latest) ? administrator : latest,
+            undefined,
+        );
     }
 
     /**

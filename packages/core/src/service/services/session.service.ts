@@ -65,7 +65,7 @@ import { OrderService } from './order.service';
 @Injectable()
 @Instrument()
 export class SessionService implements EntitySubscriberInterface, OnModuleInit, BeforeApplicationShutdown {
-    private readonly sessionCacheStrategy: SessionCacheStrategy;
+    private sessionCacheStrategy: SessionCacheStrategy;
     private cleanSessionsJobQueue: JobQueue<{ batchSize: number }>;
     private readonly sessionDurationInMs: number;
     private readonly sessionCacheTimeoutMs = 50;
@@ -79,13 +79,13 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit, 
     private readonly pendingSessionCacheWrites = new WeakMap<QueryRunner, Set<string>>();
 
     constructor(
-        private readonly connection: TransactionalConnection,
-        private readonly configService: ConfigService,
-        private readonly orderService: OrderService,
-        private readonly jobQueueService: JobQueueService,
-        private readonly requestContextService: RequestContextService,
-        private readonly rolePermissionResolver: RolePermissionResolver,
-        private readonly eventBus: EventBus,
+        private connection: TransactionalConnection,
+        private configService: ConfigService,
+        private orderService: OrderService,
+        private jobQueueService: JobQueueService,
+        private requestContextService: RequestContextService,
+        private rolePermissionResolver: RolePermissionResolver,
+        private eventBus: EventBus,
     ) {
         this.sessionCacheStrategy = this.configService.authOptions.sessionCacheStrategy;
 

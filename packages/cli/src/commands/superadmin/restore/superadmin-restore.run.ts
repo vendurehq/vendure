@@ -89,7 +89,7 @@ function warnWithoutNativeAdminLogin(app: ProjectApp, core: ProjectCore, ctx: Co
  * and accepts the cached sessions until `sessionCacheTTL` expires.
  */
 function noteCachedSessions(app: ProjectApp, core: ProjectCore, ctx: CommandContext) {
-    const ttl = app.get(core.ConfigService).authOptions.sessionCacheTTL ?? 300;
+    const ttl = app.get(core.ConfigService).authOptions.sessionCacheTTL;
     const duration = typeof ttl === 'number' ? `${ttl} seconds` : ttl;
     ctx.notice(
         'info',

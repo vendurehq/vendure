@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     Administrator,
@@ -6,6 +8,7 @@ import {
     EventBus,
     idsAreEqual,
     NativeAuthenticationMethod,
+    PasswordCipher,
     RequestContext,
     RequestContextService,
     RoleAssignmentService,
@@ -19,9 +22,6 @@ import path from 'path';
 import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-
 import {
     attemptLoginDocument,
     createAdministratorDocument,
@@ -30,7 +30,7 @@ import {
     getActiveAdministratorDocument,
 } from './graphql/shared-definitions';
 
-// OSS-1879 — AdministratorService.restoreSuperAdminAccess, which `vendure superadmin restore` calls
+// AdministratorService.restoreSuperAdminAccess, which `vendure superadmin restore` calls
 describe('AdministratorService.restoreSuperAdminAccess', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
 
@@ -310,29 +310,71 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
         expect(idsAreEqual(result.administrator.id, storedId(administrator.id))).toBe(true);
     });
 
-    it('publishes a SuperAdminAccessRestoredEvent for each restore', () => {
-        expect(events.map(event => [event.administrator.emailAddress, event.created])).toEqual([
-            ['recovery@example.com', true],
-            ['no-role@example.com', false],
-            ['has-role@example.com', false],
-            ['logged-in@example.com', false],
-            ['deleted@example.com', false],
-            ['no-native-login@example.com', false],
-            ['pending-reset@example.com', false],
-            ['customer@example.com', true],
-            ['reused@example.com', false],
-            ['mixed-case@example.com', false],
-        ]);
+    it('completes a pending invite of the administrator', async () => {
+        const administrator = await createLockedOutAdministrator('invited@example.com', {
+            superAdmin: false,
+        });
+        await server.app
+            .get(TransactionalConnection)
+            .getRepository(ctx, Administrator)
+            .update({ id: storedId(administrator.id) }, { invitedAt: new Date() });
+
+        await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'invited@example.com',
+            password: 'new-password',
+        });
+
+        const stored = await server.app
+            .get(TransactionalConnection)
+            .getRepository(ctx, Administrator)
+            .findOneOrFail({ where: { id: storedId(administrator.id) } });
+        expect(stored.invitedAt).toBeNull();
+        expect(await canLogIn('invited@example.com', 'new-password')).toBe(true);
     });
 
-    it('publishes an AdministratorEvent, created for a new administrator and updated otherwise', () => {
-        const typesFor = (emailAddress: string) =>
-            administratorEvents
-                .filter(event => event.entity.emailAddress === emailAddress)
-                .map(event => event.type);
-        expect(typesFor('recovery@example.com')).toEqual(['created']);
-        // The first event is from creating the administrator through the Admin API
-        expect(typesFor('no-role@example.com')).toEqual(['created', 'updated']);
-        expect(typesFor('customer@example.com')).toEqual(['created']);
+    const restoredEventsFor = (emailAddress: string) =>
+        events.filter(event => event.administrator.emailAddress === emailAddress);
+    const administratorEventTypesFor = (emailAddress: string) =>
+        administratorEvents
+            .filter(event => event.entity.emailAddress === emailAddress)
+            .map(event => event.type);
+
+    it('publishes the events of a new administrator', async () => {
+        await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'events-new@example.com',
+            password: 'new-password',
+        });
+
+        expect(restoredEventsFor('events-new@example.com').map(event => event.created)).toEqual([true]);
+        expect(administratorEventTypesFor('events-new@example.com')).toEqual(['created']);
+    });
+
+    it('publishes the events of a restored administrator with its restored state', async () => {
+        const administrator = await createLockedOutAdministrator('events-deleted@example.com', {
+            superAdmin: true,
+        });
+        await adminClient.asSuperAdmin();
+        await adminClient.query(deleteAdministratorDocument, { id: administrator.id });
+
+        await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'events-deleted@example.com',
+            password: 'new-password',
+        });
+
+        const restoredEvents = restoredEventsFor('events-deleted@example.com');
+        expect(restoredEvents.map(event => event.created)).toEqual([false]);
+        // The first event is from creating the administrator through the Admin API, the second from
+        // deleting it
+        expect(administratorEventTypesFor('events-deleted@example.com')).toEqual([
+            'created',
+            'deleted',
+            'updated',
+        ]);
+        const { administrator: restored } = restoredEvents[0];
+        expect(restored.deletedAt).toBeNull();
+        expect(restored.user.deletedAt).toBeNull();
+        expect(restored.user.verified).toBe(true);
+        const { passwordHash } = restored.user.getNativeAuthenticationMethod();
+        expect(await server.app.get(PasswordCipher).check('new-password', passwordHash)).toBe(true);
     });
 });
