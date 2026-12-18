@@ -161,7 +161,9 @@ export function StartingValuesDetailPage({ route }: { route: AnyRoute }) {
             updateDocument={updateProductDocument}
             setValuesForUpdate={product => ({ id: product?.id ?? '' })}
             setValuesForCreate={({ preset }) => ({
-                translations: [{ languageCode: 'en', name: `Prefilled ${preset}` }],
+                translations: [
+                    { languageCode: 'en', name: `Prefilled ${preset}`, slug: `prefilled-${preset}` },
+                ],
             })}
         />
     );
