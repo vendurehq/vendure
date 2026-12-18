@@ -6895,10 +6895,10 @@
               "lastModified": "2026-12-17T21:25:38+01:00"
             },
             {
-              "title": "Channels",
-              "slug": "channels",
-              "file": "docs/user-guide/settings/channels.mdx",
-              "lastModified": "2026-11-18T10:53:30+01:00"
+              "title": "Stores, Markets and Sales Channels",
+              "slug": "stores",
+              "file": "docs/user-guide/settings/stores.mdx",
+              "lastModified": "2026-12-18T10:30:00+01:00"
             },
             {
               "title": "Countries & Zones",
