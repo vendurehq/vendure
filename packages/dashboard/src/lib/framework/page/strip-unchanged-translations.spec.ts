@@ -74,12 +74,17 @@ describe('stripUnchangedTranslationRows', () => {
             { ...loaded()[0], customFields: { tagline: 'Sit down', care: 'Wipe' } },
             { ...loaded()[1], customFields: { tagline: 'Setz dich', care: null } },
         ];
-        const stripFields = (current: any[], finalRows: any[] = current, dirty: any[] = []) =>
+        const stripFields = (
+            current: any[],
+            finalRows: any[] = current,
+            dirty: any[] = [],
+            baseline: any[] = withFields(),
+        ) =>
             stripUnchangedTranslationRows(
                 { translations: finalRows },
                 {
                     untransformedRows: structuredClone(current),
-                    baselineRows: withFields(),
+                    baselineRows: baseline,
                     currentRows: current,
                     dirtyRows: dirty,
                 },
@@ -117,7 +122,14 @@ describe('stripUnchangedTranslationRows', () => {
             ]);
         });
 
-        it('keeps all of them in a new language', () => {
+        it('keeps the filled ones of a language which the form loaded as an empty row', () => {
+            const empty = { languageCode: 'fr', name: '', customFields: {} };
+            const added = { ...empty, name: 'Chaise', customFields: { tagline: 'Assieds-toi' } };
+            const baseline = [...withFields(), empty];
+            expect(stripFields([...withFields(), added], undefined, [], baseline)).toEqual([added]);
+        });
+
+        it('keeps all of them in a row without a loaded row', () => {
             const added = { languageCode: 'fr', name: 'Chaise', customFields: { tagline: '', care: null } };
             expect(stripFields([...withFields(), added])).toEqual([added]);
         });

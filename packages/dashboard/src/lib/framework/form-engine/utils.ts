@@ -409,8 +409,11 @@ export function getChangedTopLevelFields(
             changed.add(field.name);
         }
     }
-    for (const key of getChangedKeys(submitted, baseline)) {
-        changed.add(key);
+    const keys = new Set<string>([...Object.keys(submitted ?? {}), ...Object.keys(baseline ?? {})]);
+    for (const key of keys) {
+        if (!deepEqual(submitted?.[key], baseline?.[key])) {
+            changed.add(key);
+        }
     }
     return changed;
 }
@@ -420,30 +423,34 @@ export function getChangedTopLevelFields(
  * Returns the input names of the custom fields whose value differs (deep) from the form's baseline,
  * such as `color` or `brandId`. As for {@link getChangedTopLevelFields}, compare the raw form values.
  *
+ * A custom field missing from the submitted values is disabled, so it is not a change. One that the
+ * user emptied is still there, with an empty value. Returns `undefined` for a form without top-level
+ * `customFields`.
+ *
  * @since 4.0.0
  */
 export function getChangedCustomFields(
     submitted: Record<string, any>,
     baseline: Record<string, any>,
-): Set<string> {
-    return new Set(getChangedKeys(submitted?.customFields, baseline?.customFields));
-}
-
-function getChangedKeys(
-    submitted: Record<string, any> | null | undefined,
-    baseline: Record<string, any> | null | undefined,
-): string[] {
-    const keys = new Set<string>([...Object.keys(submitted ?? {}), ...Object.keys(baseline ?? {})]);
-    return [...keys].filter(key => !deepEqual(submitted?.[key], baseline?.[key]));
+): Set<string> | undefined {
+    if (submitted?.customFields === undefined && baseline?.customFields === undefined) {
+        return undefined;
+    }
+    const customFields = submitted.customFields ?? {};
+    return new Set(
+        Object.keys(customFields).filter(
+            name => !deepEqual(customFields[name], baseline.customFields?.[name]),
+        ),
+    );
 }
 
 /**
  * @description
  * Narrows an update payload down to the top-level fields the user actually changed, as computed by
  * {@link getChangedTopLevelFields}, and its `customFields` to the changed ones, as computed by
- * {@link getChangedCustomFields}. When `sendAll` is `true`, or when no change set is available, the
- * payload is returned unchanged. Detail pages narrow the payload unless they set
- * `sendOnlyChangedFields: false`; they pass `sendAll: false` here.
+ * {@link getChangedCustomFields}, or leaves `customFields` out when none is left. When `sendAll` is
+ * `true`, or when no change set is available, the payload is returned unchanged. Detail pages narrow
+ * the payload unless they set `sendOnlyChangedFields: false`; they pass `sendAll: false` here.
  */
 export function pruneToChangedFields<T extends Record<string, any>>(
     values: T,
@@ -455,10 +462,12 @@ export function pruneToChangedFields<T extends Record<string, any>>(
         return values;
     }
     const pruned = pickKeys(values, changedFields);
-    if (changedCustomFields && isObject(pruned.customFields)) {
-        return { ...pruned, customFields: pickKeys(pruned.customFields, changedCustomFields) };
+    if (!changedCustomFields || !isObject(pruned.customFields)) {
+        return pruned;
     }
-    return pruned;
+    const { customFields, ...rest } = pruned;
+    const changed = pickKeys(customFields, changedCustomFields);
+    return (Object.keys(changed).length ? { ...rest, customFields: changed } : rest) as T;
 }
 
 function pickKeys<T extends Record<string, any>>(values: T, keys: ReadonlySet<string>): T {

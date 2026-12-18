@@ -47,7 +47,9 @@ export interface GeneratedFormSubmitMeta {
     /**
      * @description
      * The input names of the custom fields the user actually changed relative to the loaded entity,
-     * such as `color` or `brandId`. `undefined` when creating a new entity.
+     * such as `color` or `brandId`. A disabled field is never one of them. `undefined` when creating a
+     * new entity, and when the values have no top-level `customFields`, such as
+     * `{ input: { customFields } }`.
      *
      * @since 4.0.0
      */

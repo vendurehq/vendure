@@ -201,9 +201,10 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
         scope: object,
         entity: Record<string, any> | undefined,
         change: Record<string, unknown>,
+        { disabled = [], nested = false }: { disabled?: string[]; nested?: boolean } = {},
     ) {
         mocks.scope = scope;
-        mocks.inputFields = fields;
+        mocks.inputFields = nested ? [{ ...inputFields[1], name: 'input', typeInfo: fields }] : fields;
         const onSubmit = vi.fn<(values: any, meta?: GeneratedFormSubmitMeta) => void>();
         let generated: ReturnType<typeof useGeneratedForm> | undefined;
         function Probe() {
@@ -212,9 +213,15 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
                 varName: 'input',
                 entity,
                 customFieldConfig: config,
-                setValues: e => ({ name: e.name, customFields: e.customFields }),
+                setValues: e =>
+                    nested
+                        ? { input: { name: e.name, customFields: e.customFields } }
+                        : { name: e.name, customFields: e.customFields },
                 onSubmit,
             });
+            for (const name of disabled) {
+                generated.form.register(name as any, { disabled: true });
+            }
             return null;
         }
         const root = createRoot(document.createElement('div'));
@@ -233,7 +240,7 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
         return {
             values,
             changedFields: [...(meta?.changedFields ?? [])],
-            changedCustomFields: [...(meta?.changedCustomFields ?? [])],
+            changedCustomFields: meta?.changedCustomFields && [...meta.changedCustomFields],
         };
     }
 
@@ -247,6 +254,11 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
             storeAsset: null,
             storeAssets: [],
         },
+    };
+
+    const entityInStore = {
+        ...entityInAllStores,
+        customFields: { ...entityInAllStores.customFields, storeMinStock: 3, storeNote: 'Here' },
     };
 
     it('leaves the fields out of an update without a Store', async () => {
@@ -284,6 +296,29 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
 
         expect(values.customFields).toMatchObject({ storeAssetId: null, storeAssetsIds: [] });
         expect(changedCustomFields).toEqual(['storeAssetId', 'storeAssetsIds']);
+    });
+
+    it('does not count a disabled custom field as changed, but one emptied to undefined', async () => {
+        const { values, changedCustomFields } = await submit(
+            storeScope,
+            entityInStore,
+            { 'customFields.storeNote': undefined },
+            { disabled: ['customFields.color'] },
+        );
+
+        expect(values.customFields).not.toHaveProperty('color');
+        expect(changedCustomFields).toEqual(['storeNote']);
+    });
+
+    it('does not name the changed custom fields of a nested input', async () => {
+        const { changedCustomFields } = await submit(
+            storeScope,
+            entityInStore,
+            { 'input.customFields.color': 'blue' },
+            { nested: true },
+        );
+
+        expect(changedCustomFields).toBeUndefined();
     });
 
     it('leaves the fields out of a create without a Store, also one with a default value', async () => {
