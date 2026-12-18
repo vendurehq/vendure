@@ -367,8 +367,12 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
     // Every `bottom` entry, built-in or from a plugin, is a page of the Settings level. The main
     // level shows one Settings entry for them.
     const settingsGroups = React.useMemo(
-        () => getSettingsLevelGroups(resolved.filter(s => s.placement === 'bottom')),
-        [resolved],
+        () =>
+            getSettingsLevelGroups(
+                resolved.filter(s => s.placement === 'bottom'),
+                items,
+            ),
+        [resolved, items],
     );
     const settingsLanding = getSettingsLandingItem(settingsGroups);
     const settingsSection = resolved.find(s => s.id === BUILT_IN_NAV_SECTION_IDS.Settings);

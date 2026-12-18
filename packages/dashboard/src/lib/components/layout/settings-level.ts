@@ -65,19 +65,25 @@ const BUILT_IN_SETTINGS_GROUPS: Array<{ id: string; title: string; itemIds: stri
 
 /**
  * Groups the resolved `bottom` entries of the nav menu (permissions and `isVisible` applied) for
- * the Settings level of the sidebar:
+ * the Settings level of the sidebar. `registeredEntries` is the nav config before those rules: a
+ * section counts its registered items, so a page stays in its group whatever the admin may see.
  *
  * - the built-in Settings section, split into Store, Selling and Organization;
- * - every other section with more than one item (System, or a plugin section such as MCP Server),
+ * - every other section registered with more than one item (System, or a plugin section such as MCP Server),
  *   as a group titled after the section, in section order;
- * - "More": items an extension added to the Settings section, sections with one item, and
- *   top-level bottom items.
+ * - "More": items an extension added to the Settings section, sections registered with one item,
+ *   and top-level bottom items.
  *
  * Groups without entries are left out.
  */
 export function getSettingsLevelGroups(
     bottomEntries: ReadonlyArray<NavMenuSection | NavMenuItem>,
+    registeredEntries: ReadonlyArray<NavMenuSection | NavMenuItem>,
 ): SettingsLevelGroup[] {
+    const registeredItemCount = (sectionId: string) => {
+        const section = registeredEntries.find(entry => entry.id === sectionId);
+        return section && 'items' in section ? (section.items?.length ?? 0) : 0;
+    };
     const builtIn = BUILT_IN_SETTINGS_GROUPS.map(group => ({
         id: group.id,
         title: group.title,
@@ -103,14 +109,12 @@ export function getSettingsLevelGroups(
             }
             continue;
         }
-        if (items.length === 1) {
-            more.push({ item: items[0], parentId: entry.id });
-        } else if (items.length > 1) {
-            sectionGroups.push({
-                id: entry.id,
-                title: entry.title,
-                entries: items.map(item => ({ item, parentId: entry.id })),
-            });
+        const entries = items.map(item => ({ item, parentId: entry.id }));
+        if (registeredItemCount(entry.id) > 1) {
+            // Prefixed: a plugin section may be called "store" or "more", like a built-in group.
+            sectionGroups.push({ id: `section-${entry.id}`, title: entry.title, entries });
+        } else {
+            more.push(...entries);
         }
     }
 
