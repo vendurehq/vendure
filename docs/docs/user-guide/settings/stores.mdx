@@ -1,0 +1,60 @@
+---
+title: "Stores, Markets and Sales Channels"
+metaTitle: "Using Stores, Markets and Sales Channels for Multi-Shop Setups in Vendure"
+metaDescription: "Run several shops, regions and storefronts from one Vendure instance with Stores, Markets and sales channels, and work in one Store or in All Stores in the Dashboard."
+---
+
+One Vendure instance can run several shops, regions and storefronts. Four things divide the work:
+
+* A **Store** is a team with its own orders, administrators, payment methods and shipping methods. Use a separate Store for each business, brand or marketplace.
+* A **Market** is a region which a Store sells into. It has one currency, a default language and its tax settings.
+* A **Sales channel** is a storefront of a Store, such as a web shop, an app or a till. It has the token which the storefront sends.
+* A **Customer pool** is a set of customers. Stores in the same pool share customer accounts.
+
+A new installation has one Store, with one Market, one sales channel and one customer pool. You can use it for everything.
+
+## Stores
+
+The Stores page lists your Stores. The settings of a Store are:
+
+* **Code** and **Token**. The token is the token of the default sales channel of the Store.
+* **Default language**.
+* **Customer pool**. Leave it blank for the default pool, or choose a separate pool when the Store needs its own customers.
+* **Global catalog** decides which global products and collections the Store sells. **All global items** adds current and future global items automatically. **Listed items only** sells only the global items you list in the Store.
+
+The page of a new Store also sets its default Market: the currency, the languages and the tax settings. After you save a Store, add more Markets and sales channels to it from its page.
+
+### Stock settings
+
+Each Store sets the stock defaults for the product variants sold in it:
+
+* **Track inventory by default** sets whether stock levels are tracked when products are sold in this Store. Product variants and individual stock levels can override it (see the [tracking inventory](/user-guide/catalog/products#tracking-inventory) guide).
+* **Out of stock threshold** sets the stock level at which a product variant is considered to be out of stock in this Store. Using a negative value enables backorder support. Product variants can use their own threshold instead.
+
+## Markets
+
+A Store which sells in several currencies has one Market for each. A Market sets the currency, the available and default languages, the default tax and shipping zones, and whether prices include tax. It can also be limited to some countries and some stock locations of the Store.
+
+The default Market of a Store has the code of the Store.
+
+## Sales channels
+
+A sales channel is a storefront. Its **token** is what the storefront sends to name the channel. A random token is generated when you leave it empty.
+
+* **Allowed markets** limits the Markets the storefront can sell in. Leave it empty to allow all current and future Markets of the Store.
+* **Default market** is the Market for visits without a Market code.
+* **Assortment** decides which products and variants the storefront sells, either everything except the listed items or only the listed items.
+
+## Working in one Store or in All Stores
+
+The scope switcher in the sidebar sets the Store the Dashboard works in. If you administer all Stores, you can also choose **All Stores**.
+
+In **All Stores**, lists show the items of every Store and global items. A Store sets prices, currencies, stock locations, payment methods and its other settings, so a page which needs a Store does not guess one. These pages ask you for it:
+
+* **Home** shows the figures and the setup checklist of one Store. Pick the Store in the **Store** select of the page.
+* A new **draft order** asks which Store it belongs to.
+* A new **promotion**, **payment method** or **shipping method** has an **Owner** panel. Pick the Store there.
+* The prices and stock of a variant are those of one Store. Pick the Store on the page of the variant. A new variant needs a Store to pick its currency and stock location.
+* A custom field which is set per Store has no value in All Stores. Pick a Store to edit it.
+
+The Store you pick on a page applies to that page. The rest of the Dashboard stays in All Stores.
