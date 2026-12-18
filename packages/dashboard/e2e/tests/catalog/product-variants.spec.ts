@@ -1837,7 +1837,7 @@ test.describe('Stores block on the product variant detail page', () => {
                 await close();
             }
         } finally {
-            await fixtures.close();
+            await fixtures.cleanUp();
         }
     });
 });

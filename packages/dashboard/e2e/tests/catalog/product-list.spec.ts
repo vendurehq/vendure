@@ -657,7 +657,7 @@ test.describe('bulk Store actions in the product list', () => {
                 await close();
             }
         } finally {
-            await fixtures.close();
+            await fixtures.cleanUp();
         }
     });
 });
