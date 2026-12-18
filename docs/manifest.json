@@ -4520,7 +4520,7 @@
                   "title": "CountryService",
                   "slug": "country-service",
                   "file": "docs/reference/typescript-api/services/country-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-18T11:27:44Z"
                 },
                 {
                   "title": "CustomerGroupService",
@@ -4712,7 +4712,7 @@
                   "title": "ProvinceService",
                   "slug": "province-service",
                   "file": "docs/reference/typescript-api/services/province-service.mdx",
-                  "lastModified": "2026-08-13T14:40:56+02:00"
+                  "lastModified": "2026-12-18T11:27:44Z"
                 },
                 {
                   "title": "ReservedQuantityOptions",
@@ -4850,7 +4850,7 @@
                   "title": "TaxCategoryService",
                   "slug": "tax-category-service",
                   "file": "docs/reference/typescript-api/services/tax-category-service.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-18T11:27:44Z"
                 },
                 {
                   "title": "TaxRateService",
