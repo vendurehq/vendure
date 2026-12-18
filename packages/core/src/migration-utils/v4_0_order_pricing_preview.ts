@@ -4,6 +4,7 @@ import type { QueryRunner } from 'typeorm';
 import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
 
 import { MigrationSql } from './migration-sql';
+import { readAsInstants } from './v4_0_timestamptz_preview';
 
 // What a v3 database holds that the v4 order pricing migration depends on, read with SQL rather
 // than the entity metadata, so the upgrade previews of the CLI can run it against a v3 database.
@@ -173,11 +174,19 @@ export async function previewOrderPricingUpgrade(
 /**
  * The lines which the 3.8 rescale changed, as `findV38RescaledLines()` counts them with the entity
  * metadata: reduced, with an item promotion, and cancelled before 3.8, which is before the first
- * `pricingUpdatedAt` of an Order, or at any time when no Order has one.
+ * `pricingUpdatedAt` of an Order, or at any time when no Order has one. Both dates are read as the
+ * instants that the v4 backfill compares, after the timestamptz migration on Postgres: pre-v4
+ * Vendure wrote `history_entry.createdAt` in the session timezone of the database and
+ * `pricingUpdatedAt` in the timezone of the server process.
  */
 async function countRescaledLines(sql: MigrationSql): Promise<number> {
-    const { esc, tbl } = sql;
-    const since = toWholeSecondSql(sql, `(SELECT MIN(${esc('pricingUpdatedAt')}) FROM ${tbl('order')})`);
+    const { esc, tbl, queryRunner } = sql;
+    const pricedAt = await readAsInstants(queryRunner, sql.qualified('order'), 'pricingUpdatedAt', false);
+    const cancelledAt = await readAsInstants(queryRunner, sql.qualified('history_entry'), 'createdAt', true);
+    const since = toWholeSecondSql(
+        sql,
+        `(SELECT MIN(${pricedAt(esc('pricingUpdatedAt'))}) FROM ${tbl('order')})`,
+    );
     const [row] = await sql.rows<{ n: unknown }>(
         `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl('order_line')} ol
          WHERE ol.${esc('quantity')} > 0 AND ol.${esc('quantity')} < ol.${esc('orderPlacedQuantity')}
@@ -185,7 +194,7 @@ async function countRescaledLines(sql: MigrationSql): Promise<number> {
            AND (
                EXISTS (SELECT 1 FROM ${tbl('history_entry')} h
                    WHERE h.${esc('orderId')} = ol.${esc('orderId')} AND h.${esc('type')} = :cancellation
-                   AND (${since} IS NULL OR h.${esc('createdAt')} < ${since}))
+                   AND (${since} IS NULL OR ${cancelledAt(`h.${esc('createdAt')}`)} < ${since}))
                OR (
                    NOT EXISTS (SELECT 1 FROM ${tbl('history_entry')} h
                        WHERE h.${esc('orderId')} = ol.${esc('orderId')} AND h.${esc('type')} = :cancellation)

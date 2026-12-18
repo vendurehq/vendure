@@ -22,6 +22,7 @@ import {
 } from './v4_0_order_pricing_backfill_order';
 import { BackfillTables, json, num } from './v4_0_order_pricing_backfill_tables';
 import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from './v4_0_order_pricing_snapshot_columns';
+import { readAsInstants } from './v4_0_timestamptz_preview';
 
 // The database runner of the v4 order pricing backfill (OSS-1833). The per-order conversion is
 // in v4_0_order_pricing_backfill_order.ts.
@@ -1052,6 +1053,14 @@ async function countRescaledLines(qr: QueryRunner, t: BackfillTables, since: Dat
     const params: unknown[] = [];
     const bind = (value: unknown) => t.param(params.push(value) - 1);
     const cancellation = HistoryEntryType.ORDER_CANCELLATION;
+    // Before the timestamptz migration, as when the v4 migration is generated, the instant of each
+    // `createdAt`, which the session timezone wrote (see v38Cutoff())
+    const cancelledAt = await readAsInstants(
+        qr,
+        t.history.tablePath,
+        t.columnName(t.history, 'createdAt'),
+        true,
+    );
     // The lines the migration changed: reduced, with an item promotion, and cancelled before 3.8.
     // The reader also takes the units of a reduced line on an order with no cancellation entry
     // and no modification as cancelled before 3.8, so those lines count too.
@@ -1063,7 +1072,9 @@ async function countRescaledLines(qr: QueryRunner, t: BackfillTables, since: Dat
                EXISTS (SELECT 1 FROM ${t.table(t.history)} h
                    WHERE ${h('order')} = ${l('order')} AND ${h('type')} = ${bind(cancellation)}${
                        // With no order priced on 3.8, every cancellation is from before it.
-                       since ? ` AND ${h('createdAt')} < ${bind(historyCutoffValue(t, since))}` : ''
+                       since
+                           ? ` AND ${cancelledAt(h('createdAt'))} < ${bind(historyCutoffValue(t, since))}`
+                           : ''
                    })
                OR (
                    NOT EXISTS (SELECT 1 FROM ${t.table(t.history)} h
@@ -1090,6 +1101,12 @@ async function countRescaledLines(qr: QueryRunner, t: BackfillTables, since: Dat
  * that is, the shop was upgraded, restarted and priced an order within the same second as it.
  * The other way, every such shop would have to decide `v38RescaleRan`, and lines cancelled on 3.8
  * would be read as not rescaled.
+ *
+ * On Postgres before the timestamptz migration, as when the v4 migration is generated, the dates are
+ * read as the instants that the migration converts them to: pre-v4 Vendure wrote `pricingUpdatedAt`
+ * in the timezone of the server process, and `history_entry.createdAt` in the session timezone of
+ * the database, so their raw values differ by the two zones' offsets. The upgrade preview of the
+ * CLI reads them the same way.
  */
 async function v38Cutoff(qr: QueryRunner, t: BackfillTables, options: RunOptions): Promise<V38Cutoff> {
     if (options.v38UpgradedAt) {
@@ -1098,8 +1115,14 @@ async function v38Cutoff(qr: QueryRunner, t: BackfillTables, options: RunOptions
     if (!(await t.hasColumn(t.order, 'pricingUpdatedAt'))) {
         return { ran: false };
     }
+    const pricedAt = await readAsInstants(
+        qr,
+        t.order.tablePath,
+        t.columnName(t.order, 'pricingUpdatedAt'),
+        false,
+    );
     const [row] = await qr.query(
-        `SELECT MIN(${t.col(t.order, 'pricingUpdatedAt')}) AS ${t.esc('since')} FROM ${t.table(t.order)}`,
+        `SELECT MIN(${pricedAt(t.col(t.order, 'pricingUpdatedAt'))}) AS ${t.esc('since')} FROM ${t.table(t.order)}`,
     );
     const since = t.date(t.order, 'pricingUpdatedAt', row?.since);
     return { ran: true, since: since && toWholeSecond(since) };
