@@ -14,6 +14,7 @@ export type V4ProjectCore = Pick<
     | 'runMigrations'
     | 'generateMigration'
     | 'generateV4UpgradeSchemaMigration'
+    | 'previewOrderPricingBackfillOfDatabase'
 >;
 
 const V4_CORE_FUNCTIONS: Array<keyof V4ProjectCore> = [
@@ -22,6 +23,7 @@ const V4_CORE_FUNCTIONS: Array<keyof V4ProjectCore> = [
     'runMigrations',
     'generateMigration',
     'generateV4UpgradeSchemaMigration',
+    'previewOrderPricingBackfillOfDatabase',
 ];
 
 /**

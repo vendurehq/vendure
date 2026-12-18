@@ -67,6 +67,20 @@ interface TargetState {
     findings: Finding[];
 }
 
+/** What a caller that drives the run itself, such as `rehearse`, can watch and control. */
+export interface RunUpgradeHooks {
+    /** Called when a migration starts and when it is done. */
+    onMigration?: (event: { migration: string; state: 'started' | 'done' }) => void;
+    /**
+     * Stops the run before the first migration this returns true for starts. The migrations that
+     * ran before it stay recorded, and running again continues with that one.
+     */
+    pauseBefore?: (migration: string) => boolean;
+}
+
+/** The result of a run that a hook paused: the output, and the migration it stopped before. */
+export type RunUpgradeOutput = UpgradeRunOutput & { pausedBefore?: string };
+
 /**
  * Takes a v3 database to v4: it writes the upgrade migrations when the folder has none that have
  * not run, as `generate` does, and then runs the migrations that have not run, reporting each one.
@@ -78,14 +92,19 @@ interface TargetState {
  * migration which stopped part way is generated again from the database, after consent, and the
  * file of the earlier run is kept as `<file>.orig`.
  */
-export async function run(input: UpgradeRunInput, ctx: CommandContext) {
+export function run(input: UpgradeRunInput, ctx: CommandContext) {
+    return runUpgrade(input, ctx);
+}
+
+/** {@link run}, which a caller that drives the run itself can pause and watch with `hooks`. */
+export async function runUpgrade(input: UpgradeRunInput, ctx: CommandContext, hooks: RunUpgradeHooks = {}) {
     const read = await readTarget(input, ctx);
     if (isErrorResult(read)) {
         return read;
     }
     const { target, state, executed, outputDir, findings } = read;
     let { pending } = read;
-    const output = (overrides: Partial<UpgradeRunOutput> = {}): UpgradeRunOutput => ({
+    const output = (overrides: Partial<RunUpgradeOutput> = {}): RunUpgradeOutput => ({
         database: target.database,
         nothingToDo: false,
         generated: [],
@@ -131,12 +150,12 @@ export async function run(input: UpgradeRunInput, ctx: CommandContext) {
     if (isErrorResult(regenerated) || (regenerated && 'vendureResult' in regenerated)) {
         return regenerated;
     }
-    const ran = await runUpgradeMigrations(core, target, pending, ctx);
+    const ran = await runUpgradeMigrations(core, target, pending, ctx, hooks);
     if (isErrorResult(ran)) {
         return ran;
     }
     const notLoaded = pending.filter(file => !ran.migrationsRan.some(name => isClassOfFile(name, file)));
-    if (notLoaded.length) {
+    if (!ran.pausedBefore && notLoaded.length) {
         return fail(runMigrationsNotLoaded, { files: notLoaded.map(file => file.file) });
     }
     const after = await readState(input, ctx);
@@ -151,6 +170,7 @@ export async function run(input: UpgradeRunInput, ctx: CommandContext) {
         phase: after.phase,
         steps: after.steps,
         next: nextSteps(after),
+        ...(ran.pausedBefore ? { pausedBefore: ran.pausedBefore } : {}),
     });
 }
 
@@ -312,18 +332,31 @@ async function runUpgradeMigrations(
     target: ProjectTarget,
     pending: UpgradeFile[],
     ctx: CommandContext,
-): Promise<{ migrationsRan: string[]; log: UpgradeRunOutput['log'] } | ErrorResult> {
+    hooks: RunUpgradeHooks,
+): Promise<{ migrationsRan: string[]; log: UpgradeRunOutput['log']; pausedBefore?: string } | ErrorResult> {
     const logger = new LogCollector();
     // Set by the callback, which TypeScript does not follow
     let current = null as string | null;
+    let pausedBefore = null as string | null;
     let done = 0;
+    const completed: string[] = [];
     const config = configOfTarget(target.project);
     try {
         const migrationsRan = await withCoreRunningInCli(() =>
             core.runMigrations(
                 { ...config, logger },
                 {
-                    onMigration: ({ migration, state }) => {
+                    onMigration: event => {
+                        const { migration, state } = event;
+                        if (state === 'started' && hooks.pauseBefore?.(migration)) {
+                            // The migration has not changed anything yet. Throwing stops the run here.
+                            pausedBefore = migration;
+                            throw new Error(`The run paused before ${migration}`);
+                        }
+                        hooks.onMigration?.(event);
+                        if (state === 'done') {
+                            completed.push(migration);
+                        }
                         // The other migrations of the project that have not run also run, uncounted
                         if (!isUpgradeMigrationClass(migration)) {
                             ctx.progress(`${state === 'started' ? 'Running' : 'Ran'} ${migration}`);
@@ -344,6 +377,9 @@ async function runUpgradeMigrations(
         );
         return { migrationsRan, log: logger.lines };
     } catch (e) {
+        if (pausedBefore) {
+            return { migrationsRan: completed, log: logger.lines, pausedBefore };
+        }
         const failedMigration = current;
         const file = failedMigration ? pending.find(f => isClassOfFile(failedMigration, f)) : undefined;
         return fail(runFailed, {

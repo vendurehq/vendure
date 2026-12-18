@@ -19,7 +19,6 @@ import {
     SchemaReader,
 } from './upgrade-database.js';
 import { targetConnectionOptions } from './upgrade-target.js';
-import { migrateUpgradeDefinitions } from './upgrade.commands.js';
 
 const projectCore = vi.hoisted(() => ({ version: '3.9.1' as string | undefined }));
 
@@ -515,21 +514,6 @@ describe('vendure migrate upgrade (SQLite)', () => {
         } finally {
             await connection.close();
         }
-    });
-});
-
-describe('the phases that are not implemented yet', () => {
-    it.each(
-        migrateUpgradeDefinitions
-            .filter(
-                def => !['status', 'preview', 'generate', 'run', 'verify', 'finish'].includes(def.path[2]),
-            )
-            .map(def => [def.path[2], def] as const),
-    )('%s returns a coded error', async (phase, def) => {
-        const { envelope, exitCode } = await runCommandInHarness(def, {});
-        expect(exitCode).toBe(1);
-        expect(envelope.error?.code).toBe('migrate.upgrade-phase-not-implemented');
-        expect(envelope.error?.message).toContain(`vendure migrate upgrade ${phase}`);
     });
 });
 

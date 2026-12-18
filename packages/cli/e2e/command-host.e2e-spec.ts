@@ -430,6 +430,7 @@ describe('Command host E2E', () => {
                 'migrate_upgrade_run',
                 'migrate_upgrade_verify',
                 'migrate_upgrade_finish',
+                'migrate_upgrade_rehearse',
                 'seed',
                 'store_merge',
             ]);

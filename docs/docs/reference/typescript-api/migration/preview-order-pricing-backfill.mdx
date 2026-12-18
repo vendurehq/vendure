@@ -2,6 +2,32 @@
 title: "PreviewOrderPricingBackfill"
 generated: true
 ---
+## previewOrderPricingBackfillOfDatabase
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="481" packageName="@vendure/core" since="4.0.0" />
+
+Opens the database of the config and runs [previewOrderPricingBackfill](/reference/typescript-api/migration/preview-order-pricing-backfill#previeworderpricingbackfill) on it: how many
+orders the order pricing backfill converts, whether their stored values break an invariant of
+the snapshot, and how long the backfill takes, measured on a sample of orders that is written
+and rolled back. It needs the v4 schema, so call it after the schema migration of the upgrade
+and before the backfill migration. Because it writes the sample, run it on a copy of the
+production database. `vendure migrate upgrade rehearse` does.
+
+```ts title="Signature"
+function previewOrderPricingBackfillOfDatabase(userConfig: Partial<VendureConfig>, options: OrderPricingBackfillOptions & { sampleOrders?: number } = {}): Promise<OrderPricingBackfillPreview>
+```
+Parameters
+
+### userConfig
+
+<MemberInfo kind="parameter" type={`Partial<<a href='/reference/typescript-api/configuration/vendure-config#vendureconfig'>VendureConfig</a>>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/order-pricing-backfill-options#orderpricingbackfilloptions'>OrderPricingBackfillOptions</a> &#38; { sampleOrders?: number }`} />
+
+## previewOrderPricingBackfill
+
 <GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="1596" packageName="@vendure/core" since="4.0.0" />
 
 Reports what [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot) would do, and writes nothing: the orders, the

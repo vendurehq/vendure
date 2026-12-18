@@ -32,6 +32,22 @@ export interface UpgradeTarget {
     coreVersion: string | undefined;
 }
 
+/** The options of {@link openUpgradeTarget}. */
+export interface OpenUpgradeTargetOptions {
+    /** Load the config with `--db-url` too, and keep its `entityPrefix`, migrations and schema. */
+    configWithDbUrl?: boolean;
+    /**
+     * Checks the connection that is about to open, and returns an error to stop before any
+     * connection opens. It gets the connection of the config, the one of the target, and the
+     * loaded config.
+     */
+    beforeConnect?: (resolved: {
+        configured: DataSourceOptions | undefined;
+        options: DataSourceOptions;
+        project: ProjectConfig | undefined;
+    }) => ErrorResult | undefined;
+}
+
 /**
  * Opens the database of an upgrade command read-only: the one of `--db-url`, or the one of the
  * project's Vendure config. It uses the project's TypeORM and database driver, which the project's
@@ -45,7 +61,7 @@ export interface UpgradeTarget {
 export async function openUpgradeTarget(
     input: UpgradeInput,
     ctx: Pick<CommandContext, 'cwd' | 'signal'>,
-    { configWithDbUrl = false }: { configWithDbUrl?: boolean } = {},
+    { configWithDbUrl = false, beforeConnect }: OpenUpgradeTargetOptions = {},
 ): Promise<UpgradeTarget | ErrorResult> {
     let decisions: LoadedUpgradeDecisions;
     try {
@@ -62,6 +78,10 @@ export async function openUpgradeTarget(
     }
     const { configured, fromUrl, project } = resolved;
     const options = targetConnectionOptions(configured, fromUrl);
+    const refused = beforeConnect?.({ configured, options, project });
+    if (refused) {
+        return refused;
+    }
     let connection: UpgradeConnection;
     try {
         connection = await openUpgradeConnection(options, ctx.cwd, configured !== undefined);

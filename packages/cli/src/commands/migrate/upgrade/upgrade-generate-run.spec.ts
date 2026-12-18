@@ -165,6 +165,7 @@ beforeEach(() => {
     project.core.verifyV4UpgradeOfDatabase = vi.fn();
     project.core.generateV4UpgradeFinishMigration = vi.fn();
     project.core.generateV4UpgradeSchemaMigration = vi.fn();
+    project.core.previewOrderPricingBackfillOfDatabase = vi.fn();
     project.core.generateMigration = vi.fn(generateMigration);
     project.core.runMigrations = runMigrations();
 });

@@ -24,6 +24,7 @@ export {
     generateV4UpgradeSchemaMigration,
     mergeStoresOfDatabase,
     previewChannelsMigrationOfDatabase,
+    previewOrderPricingBackfillOfDatabase,
     previewStoreMergeOfDatabase,
     revertLastMigration,
     runMigrations,

@@ -325,31 +325,79 @@ vendure migrate upgrade preview --db-url postgres://readonly@db.example.com/shop
 
 ## vendure migrate upgrade rehearse
 
-Rehearse the upgrade on a copy of the database: generate, run and verify there, and time the order pricing backfill. Not implemented yet.
+Rehearse the upgrade on a copy of the database, which --db-url names and which must not be the database of the Vendure config: write and run the upgrade migrations there as run does, run finish when the upgrade keeps the v3 tables, then check the copy as verify does, with its counts compared with the preview of the copy before the upgrade. It reports how long the order pricing backfill takes, estimated after the schema migration and measured, in total and for 1,000 orders. It needs the v4 packages in the project. The database of the config is never opened. The upgrade migrations stay in the folder, so the upgrade of the real database runs the same files.
 
 ```bash
 vendure migrate upgrade rehearse [options]
 ```
 
-- **Behavior:** `mutating`. Changes files, the database or the dev server.
-- **Developer MCP tool:** none. This command runs only on the command line.
+- **Behavior:** `destructive`. Can destroy data. It asks for a named consent first.
+- **Developer MCP tool:** `migrate_upgrade_rehearse`
+- Shows a preview of what it will do before it asks for consent.
 
 ### Options
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | Required. The copy of the database to rehearse the upgrade on, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. The rehearsal upgrades it, so it must not be the database of the Vendure config: the command refuses that. The config is loaded, and its entityPrefix, migrations and Postgres schema are kept. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
+| `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
+| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables, so that v3 servers keep running during a rolling deployment. "vendure migrate upgrade finish" removes them once every v3 server has stopped. Overrides "rolling" of the decisions file. |
+| `--sample-orders <sample-orders>` | number | The orders that the estimate of the order pricing backfill writes and rolls back to measure its speed. Default: 20000, or all the orders when there are fewer. |
+
+### Consents
+
+Without the consent, the command returns `incomplete` with a preview and a digest. Pass the digest as the value of the consent to run it. `--yes` never grants a consent.
+
+- `--rehearse-copy <digest>`: The database of --db-url is a copy, not the database of the Vendure config. The rehearsal upgrades it to v4, and it cannot be reverted: restoring the copy from the backup is the way back.
+- `--regenerate-schema <digest>`: Replace the schema migration of the upgrade, which stopped part way in an earlier run on the copy, with the statements that have not run, generated from the copy. The old file is kept as \<file\>.orig.
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `database` | object | The copy that was rehearsed on, without credentials. |
+| `nothingToDo` | boolean | True when the copy had been upgraded already, so only the checks of verify ran on it. |
+| `rolling` | boolean | Whether the rehearsal kept the v3 tables, and ran finish to remove them as a last step. |
+| `generated` | array of string | The upgrade migrations this run wrote, before it ran them. |
+| `migrationsRan` | array of string | The migrations that ran on the copy, in order. |
+| `migrationSeconds` | array of object | How long each migration took, in the order they ran. |
+| `finish` | object or null | The removal of the v3 tables, which a rolling upgrade runs last. Null when it did not run. |
+| `orderPricing` | object or null | The order pricing backfill. Null when the copy has no orders to convert. |
+| `log` | array of object | What the data migrations of the upgrade logged. |
+| `verify` | object or null | The checks of "vendure migrate upgrade verify" on the copy after the upgrade, with the counts compared with the preview of the copy before it. Null when the upgrade did not finish. |
+| `findings` | array of object | The findings of the checks before the upgrade, of the rehearsal, and of verify afterwards. A blocker fails the run. |
 
 ### Errors
 
-- `migrate.upgrade-phase-not-implemented` (exit code 1)
+- `migrate.config-unreadable` (exit code 1)
+- `config.resolver-failed` (exit code 1)
+- `migrate.upgrade-db-url-invalid` (exit code 1)
+- `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-database-unreadable` (exit code 1)
+- `migrate.upgrade-needs-v4-packages` (exit code 1)
+- `migrate.upgrade-rehearse-same-database` (exit code 1)
+- `migrate.upgrade-preview-not-v3` (exit code 1)
+- `migrate.upgrade-preview-failed` (exit code 1)
+- `migrate.upgrade-database-empty` (exit code 1)
+- `migrate.upgrade-files-missing` (exit code 1)
+- `migrate.upgrade-rolling-mismatch` (exit code 1)
+- `migrate.upgrade-generate-failed` (exit code 1)
+- `migrate.upgrade-run-failed` (exit code 1)
+- `migrate.upgrade-run-not-loaded` (exit code 1)
+- `migrate.upgrade-finish-not-ready` (exit code 1)
+- `migrate.upgrade-finish-not-loaded` (exit code 1)
+- `migrate.upgrade-finish-failed` (exit code 1)
+- `migrate.upgrade-verify-not-upgraded` (exit code 1)
+- `migrate.upgrade-verify-failed` (exit code 1)
 
 ### Examples
 
 ```bash
-vendure migrate upgrade rehearse
+vendure migrate upgrade rehearse --db-url postgres://user:password@localhost:5432/shop_copy
+vendure migrate upgrade rehearse --db-url sqlite:shop-copy.sqlite --rolling
+vendure migrate upgrade rehearse --db-url postgres://user:password@localhost:5432/shop_copy --json
 ```
 
 <a name="migrate-upgrade-run"></a>
