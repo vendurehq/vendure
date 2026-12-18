@@ -1,7 +1,7 @@
 import { CommandContext, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import type { DataSourceOptions } from 'typeorm';
 
-import { requireFromProject, requireFromProjectCore } from '../../../shared/project-core.js';
+import { requireFromProject } from '../../../shared/project-core.js';
 import { openMigrationProject } from '../migration-project.js';
 
 import { InvalidDecisionsFileError, LoadedUpgradeDecisions, readUpgradeDecisions } from './decisions-file.js';
@@ -31,10 +31,15 @@ export interface UpgradeTarget {
  * project's Vendure config. It uses the project's TypeORM and database driver, which the project's
  * `@vendure/core` brings, so it works on a v3 project whose packages are still 3.x. It also reads
  * the decisions file. The caller closes the connection.
+ *
+ * With `--db-url`, the config is not loaded, unless `configWithDbUrl` is set: the database of the
+ * URL is then read with the `entityPrefix` of the config, and its Postgres `schema` when the URL
+ * names none, and the checks of the config run too.
  */
 export async function openUpgradeTarget(
     input: UpgradeInput,
     ctx: Pick<CommandContext, 'cwd' | 'signal'>,
+    { configWithDbUrl = false }: { configWithDbUrl?: boolean } = {},
 ): Promise<UpgradeTarget | ErrorResult> {
     let decisions: LoadedUpgradeDecisions;
     try {
@@ -45,26 +50,15 @@ export async function openUpgradeTarget(
         }
         throw e;
     }
-    let options: DataSourceOptions;
-    let synchronize: boolean | undefined;
-    if (input.dbUrl) {
-        try {
-            options = connectionOptionsFromUrl(input.dbUrl);
-        } catch (e) {
-            return fail(dbUrlInvalid, { message: e instanceof Error ? e.message : String(e) });
-        }
-    } else {
-        const project = await openMigrationProject(input.config, ctx);
-        if (isErrorResult(project)) {
-            return project;
-        }
-        options = project.config.dbConnectionOptions;
-        synchronize = options.synchronize === true;
+    const resolved = await resolveConnectionOptions(input, ctx, configWithDbUrl);
+    if (isErrorResult(resolved)) {
+        return resolved;
     }
+    const { configured, fromUrl } = resolved;
+    const options = targetConnectionOptions(configured, fromUrl);
     let connection: UpgradeConnection;
     try {
-        const typeorm = requireFromProjectCore<typeof import('typeorm')>('typeorm', ctx.cwd);
-        connection = await openUpgradeConnection(typeorm, options, !input.dbUrl);
+        connection = await openUpgradeConnection(options, ctx.cwd, configured !== undefined);
     } catch (e) {
         return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
     }
@@ -72,16 +66,70 @@ export async function openUpgradeTarget(
         connection,
         database: databaseIdentity(options),
         decisions,
-        ...(synchronize === undefined
+        ...(configured === undefined
             ? {}
             : {
                   config: {
-                      synchronize,
-                      hasMigrationPatterns: hasMigrationPatterns(options.migrations),
+                      synchronize: configured.synchronize === true,
+                      hasMigrationPatterns: hasMigrationPatterns(configured.migrations),
                       migrations: connection.migrations,
                   },
               }),
         coreVersion: projectCoreVersion(ctx.cwd),
+    };
+}
+
+/** The connection options of `--db-url`, and those of the config when it is loaded. */
+async function resolveConnectionOptions(
+    input: UpgradeInput,
+    ctx: Pick<CommandContext, 'cwd' | 'signal'>,
+    configWithDbUrl: boolean,
+): Promise<{ configured?: DataSourceOptions; fromUrl?: DataSourceOptions } | ErrorResult> {
+    let fromUrl: DataSourceOptions | undefined;
+    if (input.dbUrl) {
+        try {
+            fromUrl = connectionOptionsFromUrl(input.dbUrl);
+        } catch (e) {
+            return fail(dbUrlInvalid, { message: e instanceof Error ? e.message : String(e) });
+        }
+    }
+    if (fromUrl && !configWithDbUrl) {
+        return { fromUrl };
+    }
+    const project = await openMigrationProject(input.config, ctx);
+    if (isErrorResult(project)) {
+        return project;
+    }
+    return { configured: project.config.dbConnectionOptions, fromUrl };
+}
+
+/**
+ * The connection of an upgrade command: the one of `--db-url` with the `entityPrefix`, the
+ * `migrations` and the `migrationsTableName` of the config, and its Postgres `schema` when the URL
+ * names none, or else the one of the config.
+ */
+export function targetConnectionOptions(
+    configured: DataSourceOptions | undefined,
+    fromUrl: DataSourceOptions | undefined,
+): DataSourceOptions {
+    if (!fromUrl) {
+        if (!configured) {
+            throw new Error('Either the connection of the config or of --db-url is needed');
+        }
+        return configured;
+    }
+    if (!configured) {
+        return fromUrl;
+    }
+    const schema = (configured as { schema?: string }).schema;
+    return {
+        ...fromUrl,
+        ...(configured.entityPrefix ? { entityPrefix: configured.entityPrefix } : {}),
+        ...(configured.migrations ? { migrations: configured.migrations } : {}),
+        ...(configured.migrationsTableName ? { migrationsTableName: configured.migrationsTableName } : {}),
+        ...(fromUrl.type === 'postgres' && !(fromUrl as { schema?: string }).schema && schema
+            ? { schema }
+            : {}),
     };
 }
 

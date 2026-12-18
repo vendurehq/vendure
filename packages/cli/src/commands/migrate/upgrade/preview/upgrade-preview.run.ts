@@ -1,97 +1,201 @@
-import { CommandContext, fail, isErrorResult } from '@vendure/common/lib/command';
-import type { SellerChannelKind } from '@vendure/core';
-import type { DataSourceOptions } from 'typeorm';
-
-import { requireProjectCore, withCoreRunningInCli } from '../../../../shared/project-core.js';
-import { openMigrationProject } from '../../migration-project.js';
 import {
-    InvalidDecisionsFileError,
-    LoadedUpgradeDecisions,
-    readUpgradeDecisions,
-} from '../decisions-file.js';
-import { connectionOptionsFromUrl, readOnlyFileOptions } from '../upgrade-database.js';
-import type { UpgradeInput } from '../upgrade-input.js';
-import { dbUrlInvalid, decisionsInvalid } from '../upgrade.errors.js';
+    CommandContext,
+    ErrorResult,
+    fail,
+    failed,
+    incomplete,
+    isErrorResult,
+} from '@vendure/common/lib/command';
+import type { SellerChannelKind, UpgradePreviewOptions } from '@vendure/core';
+import fs from 'node:fs';
+import path from 'node:path';
 
-import { previewFailed } from './upgrade-preview.errors.js';
+import {
+    loadUpgradePreviews,
+    UpgradePreviewModule,
+} from '../../../../shared/upgrade-previews/upgrade-previews.js';
+import { detectUpgradeState } from '../phase.js';
+import { runPreflight } from '../preflight.js';
+import { openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
+
+import { compareInvalid, outputUnwritable, previewFailed, previewNotV3 } from './upgrade-preview.errors.js';
+import {
+    compareCounts,
+    decisionNeed,
+    PreviewDecisions,
+    previewCounts,
+    previewFindings,
+} from './upgrade-preview.findings.js';
+import {
+    PREVIEW_SECTIONS,
+    PreviewSection,
+    UpgradePreviewInput,
+    UpgradePreviewOutput,
+} from './upgrade-preview.schema.js';
 
 /**
- * Previews the data migration of the v3 Channels with the project's own core, with its report of
- * the detected patterns and the items to review. It only reads: the migration itself runs from
- * the generated migration, with `vendure migrate run`. The decisions file gives the options the
- * migration will get, and the flags override them. The plugin entity mapping of the decisions
- * file, or of `vendure-v4-entities.json`, tells the report which entities are `PoolScoped`.
+ * Previews the upgrade of a v3 database to v4, without changing anything: the preflight checks,
+ * then every read-only preview of `@vendure/core` v4, which the CLI bundles, so that it runs with
+ * the v3 project's own packages. The decisions file gives the options the migration will get, and
+ * the flags override them. A decision that the preview needs and the decisions file does not
+ * answer is a person need, so the run is `incomplete` until it is answered.
  */
-export async function run(
-    input: UpgradeInput & {
-        defaultChannelAssignments?: 'global' | 'store';
-        seller?: string[];
-        sellerAndStore?: string[];
-        store?: string[];
-    },
-    ctx: CommandContext,
-) {
-    let loaded: LoadedUpgradeDecisions;
+export async function run(input: UpgradePreviewInput, ctx: CommandContext) {
+    let sellerChannels: PreviewDecisions['sellerChannels'];
     try {
-        loaded = readUpgradeDecisions(ctx.cwd, input.decisions);
+        sellerChannels = sellerChannelOverrides(input);
     } catch (e) {
-        if (e instanceof InvalidDecisionsFileError) {
-            return fail(decisionsInvalid, { file: e.file, problems: e.problems });
-        }
-        throw e;
+        return fail(previewFailed, { message: errorMessage(e) });
     }
-    let dbConnectionOptions: ReturnType<typeof connectionOptionsFromUrl> | undefined;
-    if (input.dbUrl) {
+    const compareFile = input.compare ? path.resolve(ctx.cwd, input.compare) : undefined;
+    const saved = compareFile ? readSavedCounts(compareFile) : undefined;
+    if (isErrorResult(saved)) {
+        return saved;
+    }
+    const target = await openUpgradeTarget(input, ctx, { configWithDbUrl: true });
+    if (isErrorResult(target)) {
+        return target;
+    }
+    const { decisions } = target.decisions;
+    const answered: PreviewDecisions = {
+        decisions,
+        defaultChannelAssignments: input.defaultChannelAssignments ?? decisions.defaultChannelAssignments,
+        sellerChannels: sellerChannels ?? decisions.sellerChannels,
+    };
+    let output: UpgradePreviewOutput;
+    try {
+        const result = await readPreviews(target, answered, input.only, ctx);
+        if (isErrorResult(result)) {
+            return result;
+        }
+        output = result;
+    } catch (e) {
+        return fail(previewFailed, { message: errorMessage(e) });
+    } finally {
+        await target.connection.close();
+    }
+    if (compareFile && saved) {
+        output.comparison = { file: compareFile, ...compareCounts(saved, output.counts) };
+    }
+    if (input.output) {
+        const file = path.resolve(ctx.cwd, input.output);
         try {
-            dbConnectionOptions = connectionOptionsFromUrl(input.dbUrl);
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, `${JSON.stringify(output, null, 2)}\n`);
         } catch (e) {
-            return fail(dbUrlInvalid, { message: e instanceof Error ? e.message : String(e) });
+            return fail(outputUnwritable, { file, message: errorMessage(e) });
         }
+        output.outputFile = file;
     }
-    const project = await openMigrationProject(input.config, ctx);
-    if (isErrorResult(project)) {
-        return project;
-    }
-    const { decisions } = loaded;
-    ctx.progress('Reading the v3 Channels');
-    try {
-        const configured = project.config.dbConnectionOptions as DataSourceOptions & { schema?: string };
-        const config = {
-            ...project.config,
-            dbConnectionOptions: previewConnectionOptions(configured, dbConnectionOptions),
-        };
-        return await withCoreRunningInCli(() =>
-            requireProjectCore().previewChannelsMigrationOfDatabase(config, {
-                defaultChannelAssignments:
-                    input.defaultChannelAssignments ?? decisions.defaultChannelAssignments,
-                sellerChannels: sellerChannelOverrides(input) ?? decisions.sellerChannels,
-                ...(decisions.entities ? { entities: decisions.entities } : {}),
-            }),
-        );
-    } catch (e) {
-        return fail(previewFailed, { message: e instanceof Error ? e.message : String(e) });
-    }
+    return previewResult(output);
 }
 
 /**
- * The connection of the preview: the one of `--db-url` with the `entityPrefix` of the config, and its
- * Postgres `schema` when the URL names none, or else the one of the config. An SQLite file is opened
- * read-only, and a missing file is an error instead of a new, empty database.
+ * Runs the preflight and the previews of the sections on the open, read-only connection. It
+ * refuses a database which is not a v3 database.
  */
-export function previewConnectionOptions(
-    configured: DataSourceOptions & { schema?: string },
-    fromUrl: (DataSourceOptions & { schema?: string }) | undefined,
-): DataSourceOptions {
-    const options = fromUrl
-        ? ({
-              ...fromUrl,
-              ...(configured.entityPrefix ? { entityPrefix: configured.entityPrefix } : {}),
-              ...(fromUrl.type === 'postgres' && !fromUrl.schema && configured.schema
-                  ? { schema: configured.schema }
-                  : {}),
-          } as DataSourceOptions)
-        : configured;
-    return { ...options, ...readOnlyFileOptions(options) };
+async function readPreviews(
+    target: UpgradeTarget,
+    answered: PreviewDecisions,
+    only: PreviewSection[] | undefined,
+    ctx: CommandContext,
+): Promise<UpgradePreviewOutput | ErrorResult> {
+    ctx.progress('Reading the database');
+    const { reader, queryRunner } = target.connection;
+    const state = await detectUpgradeState(reader);
+    if (state.phase !== 'v3') {
+        return fail(previewNotV3, { phase: state.phase });
+    }
+    const preflight = await runPreflight({
+        db: reader,
+        phase: state.phase,
+        database: target.database,
+        decisions: target.decisions,
+        config: target.config,
+        coreVersion: target.coreVersion,
+    });
+    const sections = only?.length ? [...new Set(only)] : (Object.keys(PREVIEW_SECTIONS) as PreviewSection[]);
+    const module = await loadUpgradePreviews();
+    ctx.progress('Running the previews');
+    const previews = (await module.runUpgradePreviews(
+        queryRunner,
+        previewOptions(sections, answered, module),
+    )) as UpgradePreviewOutput['previews'];
+    return {
+        database: target.database,
+        sections,
+        previews,
+        findings: [...preflight.findings, ...previewFindings(previews, answered)],
+        counts: previewCounts(previews),
+        decisions: {
+            file: target.decisions.file,
+            exists: target.decisions.exists,
+            entitiesSource: target.decisions.entitiesSource,
+        },
+    };
+}
+
+/** The options of `runUpgradePreviews()`: the sections, and the decisions the migration gets. */
+function previewOptions(
+    sections: PreviewSection[],
+    answered: PreviewDecisions,
+    module: UpgradePreviewModule,
+): UpgradePreviewOptions {
+    const { decisions } = answered;
+    const poolForChannel = decisions.customerPools
+        ? module.customerPoolPreset(decisions.customerPools)
+        : undefined;
+    return {
+        only: sections.map(section => PREVIEW_SECTIONS[section]),
+        ...(answered.defaultChannelAssignments
+            ? { defaultChannelAssignments: answered.defaultChannelAssignments }
+            : {}),
+        ...(answered.sellerChannels ? { sellerChannels: answered.sellerChannels } : {}),
+        ...(decisions.entities ? { entities: decisions.entities } : {}),
+        ...(poolForChannel ? { poolForChannel } : {}),
+    };
+}
+
+/**
+ * A blocker or counts that differ from the saved preview fail the run. Otherwise an open decision
+ * makes it `incomplete`, with a person need for each.
+ */
+function previewResult(output: UpgradePreviewOutput) {
+    if (output.findings.some(f => f.severity === 'blocker') || output.comparison?.matches === false) {
+        return failed(output);
+    }
+    const open = output.findings.filter(f => f.severity === 'decision');
+    return open.length ? incomplete(open.map(decisionNeed), output) : output;
+}
+
+function errorMessage(e: unknown): string {
+    return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * The counts of a preview saved with `--output`, or of the `--json` envelope of the command.
+ */
+export function readSavedCounts(file: string) {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    } catch (e) {
+        return fail(compareInvalid, { file, message: errorMessage(e) });
+    }
+    const record = parsed as { counts?: unknown; output?: { counts?: unknown } } | null;
+    const counts = record?.counts ?? record?.output?.counts;
+    if (
+        !counts ||
+        typeof counts !== 'object' ||
+        Array.isArray(counts) ||
+        Object.values(counts).some(value => typeof value !== 'number')
+    ) {
+        return fail(compareInvalid, {
+            file,
+            message: 'it has no "counts". Save a preview with --output, then compare with it',
+        });
+    }
+    return counts as Record<string, number>;
 }
 
 /**

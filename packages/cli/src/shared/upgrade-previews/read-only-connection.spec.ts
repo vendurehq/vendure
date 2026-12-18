@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { requireFromProjectCore } from '../project-core.js';
 
-import { readOnlyDataSourceOptions, withReadOnlyConnection } from './read-only-connection.js';
+import {
+    openReadOnlyConnection,
+    readOnlyDataSourceOptions,
+    withReadOnlyConnection,
+} from './read-only-connection.js';
 
 describe('readOnlyDataSourceOptions()', () => {
     let dir: string;
@@ -86,7 +90,7 @@ describe('readOnlyDataSourceOptions()', () => {
 
     it('refuses a database which Vendure does not support', () => {
         expect(() => readOnlyDataSourceOptions({ type: 'mongodb' }, dir)).toThrow(
-            'The upgrade preview does not support the "mongodb" database.',
+            'The upgrade does not support the "mongodb" database.',
         );
     });
 });
@@ -138,5 +142,65 @@ describe('withReadOnlyConnection()', () => {
             ),
         ).rejects.toThrow('does not exist');
         expect(fs.existsSync(missing)).toBe(false);
+    });
+});
+
+describe('openReadOnlyConnection()', () => {
+    let dir: string;
+
+    beforeEach(async () => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-read-only-'));
+        const { DataSource } = requireFromProjectCore<typeof import('typeorm')>('typeorm', process.cwd());
+        const dataSource = new DataSource({
+            type: 'better-sqlite3',
+            database: path.join(dir, 'shop.sqlite'),
+        });
+        await dataSource.initialize();
+        await dataSource.query(`CREATE TABLE "channel" ("id" integer PRIMARY KEY)`);
+        await dataSource.destroy();
+        fs.writeFileSync(
+            path.join(dir, 'Init1.js'),
+            'exports.Init1 = class Init1 { async up() {} async down() {} };\n',
+        );
+    });
+
+    afterEach(() => {
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('loads the migration classes with withMigrations, and never runs them', async () => {
+        const connection = await openReadOnlyConnection(
+            {
+                type: 'better-sqlite3',
+                database: path.join(dir, 'shop.sqlite'),
+                migrations: [path.join(dir, '*.js')],
+            },
+            process.cwd(),
+            { withMigrations: true },
+        );
+        try {
+            expect(connection.migrations).toEqual({ names: ['Init1'] });
+            await expect(connection.queryRunner.query('DELETE FROM "channel"')).rejects.toThrow(/readonly/i);
+        } finally {
+            await connection.close();
+        }
+    });
+
+    it('opens without the migrations, and reports why, when they cannot load', async () => {
+        fs.writeFileSync(path.join(dir, 'Broken2.js'), 'throw new Error("broken migration");\n');
+        const connection = await openReadOnlyConnection(
+            {
+                type: 'better-sqlite3',
+                database: path.join(dir, 'shop.sqlite'),
+                migrations: [path.join(dir, '*.js')],
+            },
+            process.cwd(),
+            { withMigrations: true },
+        );
+        try {
+            expect(connection.migrations).toEqual({ error: expect.stringContaining('broken migration') });
+        } finally {
+            await connection.close();
+        }
     });
 });

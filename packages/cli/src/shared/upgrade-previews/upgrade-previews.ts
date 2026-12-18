@@ -21,6 +21,7 @@ export type UpgradePreviewModule = Pick<
     | 'previewRoleAssignmentMigration'
     | 'previewTimestamptzMigrationFromSchema'
     | 'runUpgradePreviews'
+    | 'customerPoolPreset'
 >;
 
 /** The file of the bundle, next to the compiled `cli.js`. */

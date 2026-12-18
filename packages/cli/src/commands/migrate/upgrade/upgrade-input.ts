@@ -14,7 +14,7 @@ export const upgradeInputFields = {
         .describe(
             'The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, ' +
                 'mariadb:// or sqlite:<file>. status then does not load the config, and skips the checks that ' +
-                'read it. preview still loads the config, and keeps its entityPrefix',
+                'read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema',
         ),
     decisions: z
         .string()
