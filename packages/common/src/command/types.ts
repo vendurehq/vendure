@@ -696,7 +696,13 @@ export interface CommandDefinition {
     secretOutputs?: string[];
     run: () => Promise<{ run: CommandRunFn }>;
     plan?: () => Promise<{ plan: CommandPlanFn }>;
-    render?: () => Promise<{ render: CommandRenderFn }>;
+    /**
+     * `render` prints the output of a run that ended `ok` or `failed`. The module may also export
+     * `renderIncomplete`, which prints the output that an `incomplete` run reported, before its
+     * needs: for a command whose output is complete although it needs something, such as a
+     * preview that needs a person's decision.
+     */
+    render?: () => Promise<{ render: CommandRenderFn; renderIncomplete?: CommandRenderFn }>;
 }
 
 /**

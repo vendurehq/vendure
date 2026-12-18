@@ -68,6 +68,13 @@ export async function presentForPeople(
             process.stdout.write(`${JSON.stringify(envelope.output, null, 2)}\n`);
         }
     } else if (envelope.status === 'incomplete') {
+        if (def.render && envelope.output !== undefined) {
+            const { renderIncomplete } = await def.render();
+            const text = renderIncomplete?.(envelope.output, result.input ?? {});
+            if (typeof text === 'string') {
+                process.stdout.write(`${text}\n`);
+            }
+        }
         process.stderr.write(
             runAgainAs
                 ? `This command needs more before it can run. Run it as\n  ${formatFix(runAgainAs)}\nwith:\n`

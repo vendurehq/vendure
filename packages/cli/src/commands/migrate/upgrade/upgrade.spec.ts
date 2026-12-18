@@ -16,7 +16,6 @@ import {
     connectionOptionsFromUrl,
     databaseIdentity,
     openUpgradeConnection,
-    readOnlyFileOptions,
     SchemaReader,
 } from './upgrade-database.js';
 import { migrateUpgradeDefinitions } from './upgrade.commands.js';
@@ -367,15 +366,6 @@ describe('connectionOptionsFromUrl()', () => {
         expect(() => connectionOptionsFromUrl('shop')).toThrow('not a URL');
     });
 
-    it('opens an SQLite file read-only with both drivers, and leaves other databases alone', () => {
-        expect(readOnlyFileOptions({ type: 'better-sqlite3', database: 'a' })).toEqual({
-            readonly: true,
-            fileMustExist: true,
-        });
-        expect(readOnlyFileOptions({ type: 'sqlite', database: 'a' } as never)).toEqual({ flags: 1 });
-        expect(readOnlyFileOptions({ type: 'postgres' })).toEqual({});
-    });
-
     it('names a database whose URL does not parse, without throwing', () => {
         expect(databaseIdentity({ type: 'postgres', url: 'postgres://u:p#w@/' } as never)).toMatchObject({
             type: 'postgres',
@@ -513,14 +503,12 @@ describe('vendure migrate upgrade (SQLite)', () => {
     it('opens the database read-only', async () => {
         createDatabase(v3Statements);
         const connection = await openUpgradeConnection(
-            typeorm,
             connectionOptionsFromUrl(`sqlite:${file}`),
+            dir,
             false,
         );
         try {
-            const dataSource = (connection.reader as unknown as { queryRunner: typeorm.QueryRunner })
-                .queryRunner;
-            await expect(dataSource.query('DELETE FROM "channel"')).rejects.toThrow(/readonly/i);
+            await expect(connection.queryRunner.query('DELETE FROM "channel"')).rejects.toThrow(/readonly/i);
             expect(await connection.reader.executedMigrations()).toEqual(['V3Init1']);
             expect(await connection.reader.tables()).toContain('product_channels_channel');
         } finally {

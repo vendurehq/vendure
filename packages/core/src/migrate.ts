@@ -359,7 +359,8 @@ export async function generateMigration(
  * Opens the database of the config and runs {@link previewChannelsMigration} on it: what the
  * v4.0 data migration of Channels will write, predicted from the v3 tables, with the
  * {@link buildChannelsMigrationReport} of the same data in `report`. It only reads, so it is safe
- * to run against production. `vendure migrate upgrade preview` calls it.
+ * to run against production. `vendure migrate upgrade preview` runs the same preview, with every
+ * other upgrade preview, without the v4 core: see {@link runUpgradePreviews}.
  *
  * @docsCategory migration
  * @docsPage previewChannelsMigration

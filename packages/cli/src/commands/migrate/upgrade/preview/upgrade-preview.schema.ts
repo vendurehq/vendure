@@ -1,9 +1,47 @@
 import { z } from 'zod';
 
+import { findingSchema } from '../preflight.js';
 import { upgradeInputFields } from '../upgrade-input.js';
+
+/**
+ * The sections of the preview, by the names of the `--only` flag, and the name of each in the
+ * result of `runUpgradePreviews()` of `@vendure/core`.
+ */
+export const PREVIEW_SECTIONS = {
+    channels: 'channels',
+    'role-assignments': 'roleAssignments',
+    'slug-conflicts': 'slugConflicts',
+    timestamptz: 'timestamptz',
+    'order-pricing': 'orderPricing',
+    'stock-settings': 'stockSettings',
+} as const;
+
+export type PreviewSection = keyof typeof PREVIEW_SECTIONS;
+
+const sectionNames = Object.keys(PREVIEW_SECTIONS) as [PreviewSection, ...PreviewSection[]];
 
 export const input = z.object({
     ...upgradeInputFields,
+    only: z
+        .array(z.enum(sectionNames))
+        .optional()
+        .describe(
+            'Run only this section of the preview. Repeat the flag for more sections. Default: every section',
+        ),
+    output: z
+        .string()
+        .optional()
+        .describe(
+            'Also write the preview as JSON to this file, to compare a later preview with it (--compare). ' +
+                'It is the only file the command writes',
+        ),
+    compare: z
+        .string()
+        .optional()
+        .describe(
+            'A preview saved with --output (or the --json output of the command). The command fails when a ' +
+                'count of a section that both previews ran differs',
+        ),
     defaultChannelAssignments: z
         .enum(['global', 'store'])
         .optional()
@@ -33,11 +71,15 @@ export const input = z.object({
         ),
 });
 
+export type UpgradePreviewInput = z.infer<typeof input>;
+
 const sellerChannelKind = z.enum(['store', 'seller', 'seller-and-store']);
 
 const nullableCount = z.number().nullable();
 
-export const output = z.object({
+const roleRef = z.object({ roleId: z.string(), roleCode: z.string(), holderCount: z.number() });
+
+export const channelsSection = z.object({
     before: z
         .object({
             channels: z.number(),
@@ -176,3 +218,151 @@ export const output = z.object({
         })
         .describe('The report of the detected Channel patterns and the items to review'),
 });
+
+export const roleAssignmentsSection = z.object({
+    migration: z
+        .object({ userCount: z.number(), assignmentCount: z.number() })
+        .describe('What migrateRoleAssignmentData() writes in total'),
+    administrators: z.object({
+        userCount: z.number(),
+        superAdminCount: z.number(),
+        assignmentCount: z.number(),
+    }),
+    customersWithRoles: z.object({
+        userCount: z.number(),
+        assignmentCount: z.number(),
+        roles: z.array(roleRef),
+    }),
+    customersLosingAccess: z.number(),
+    customerChannelChanges: z.array(
+        z.object({
+            channelId: z.string(),
+            channelCode: z.string(),
+            customersLosingAccess: z.number(),
+            customersGainingAccess: z.number(),
+        }),
+    ),
+    customerRoleDroppedPermissions: z.array(z.string()),
+    rolesWithoutChannels: z.array(roleRef),
+    rolesBecomingGlobal: z.array(
+        z.object({ roleId: z.string(), roleCode: z.string(), channelCodes: z.array(z.string()) }),
+    ),
+    defaultChannelGrants: z.object({
+        defaultChannelAssignments: z.enum(['global', 'store']),
+        assignmentCount: z.number(),
+        users: z.array(
+            z.object({ userId: z.string(), identifier: z.string(), roleCodes: z.array(z.string()) }),
+        ),
+    }),
+    storeRolesWithGlobalOnlyPermissions: z.array(
+        z.object({
+            roleId: z.string(),
+            roleCode: z.string(),
+            channelCode: z.string(),
+            permissions: z.array(z.string()),
+        }),
+    ),
+});
+
+const slugConflict = z.object({
+    entity: z.enum(['Product', 'Collection']),
+    isGlobal: z.boolean(),
+    channelCodes: z.array(z.string()),
+    languageCode: z.string(),
+    slug: z.string(),
+    entityIds: z.array(z.string()),
+});
+
+export const timestamptzSection = z.object({
+    sessionTimezone: z.string(),
+    columns: z.array(
+        z.object({
+            schema: z.string(),
+            table: z.string(),
+            column: z.string(),
+            filledByDatabase: z.boolean(),
+            precision: z.number().optional(),
+        }),
+    ),
+    offsetByMonth: z.array(
+        z.object({ month: z.string(), hours: z.number(), orders: z.number(), conclusive: z.boolean() }),
+    ),
+});
+
+export const orderPricingSection = z.object({
+    orders: z.number().describe('The Orders, which the order pricing backfill converts'),
+    v38: z.object({ ran: z.boolean(), rescaledLines: z.number() }),
+    v39QuoteColumns: z.boolean(),
+    upgradePlugin: z.object({
+        layout: z.literal(1).optional(),
+        missing: z.array(z.string()),
+        stagedOrders: z.number(),
+    }),
+});
+
+const stockSetting = <T extends z.ZodTypeAny>(value: T) =>
+    z.object({
+        globalValue: value.optional(),
+        channelsToOverwrite: z.array(z.object({ code: z.string(), value })),
+    });
+
+export const output = z.object({
+    database: z
+        .object({
+            type: z.string(),
+            host: z.string().optional(),
+            port: z.number().optional(),
+            database: z.string().optional(),
+            schema: z.string().optional(),
+        })
+        .describe('The database that was read, without credentials'),
+    sections: z.array(z.enum(sectionNames)).describe('The sections that ran'),
+    previews: z
+        .object({
+            channels: channelsSection.optional(),
+            roleAssignments: roleAssignmentsSection.optional(),
+            slugConflicts: z.array(slugConflict).optional(),
+            timestamptz: timestamptzSection.optional(),
+            orderPricing: orderPricingSection.optional(),
+            stockSettings: z
+                .object({
+                    trackInventory: stockSetting(z.boolean()),
+                    outOfStockThreshold: stockSetting(z.number()),
+                })
+                .optional(),
+        })
+        .describe('The result of each section that ran, as runUpgradePreviews() of @vendure/core returns it'),
+    findings: z
+        .array(findingSchema)
+        .describe(
+            'The preflight findings and those of the preview. A decision that the decisions file does not ' +
+                'answer is also a person need',
+        ),
+    counts: z
+        .record(z.string(), z.number())
+        .describe('The counts of the sections that ran, by name, which --compare compares'),
+    comparison: z
+        .object({
+            file: z.string(),
+            matches: z.boolean(),
+            differences: z.array(z.object({ count: z.string(), saved: z.number(), current: z.number() })),
+            notCompared: z
+                .array(z.string())
+                .describe('The counts that only one of the two previews has, because their sections differ'),
+        })
+        .optional()
+        .describe('The comparison with the preview of --compare'),
+    outputFile: z.string().optional().describe('The file that --output wrote'),
+    decisions: z
+        .object({
+            file: z.string(),
+            exists: z.boolean(),
+            entitiesSource: z.enum(['decisions', 'entities-file']).nullable(),
+        })
+        .describe(
+            'The decisions file the preview read, and where the plugin entity mapping came from: the ' +
+                'decisions file, vendure-v4-entities.json or nowhere',
+        ),
+});
+
+export type UpgradePreviewOutput = z.infer<typeof output>;

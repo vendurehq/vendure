@@ -45,6 +45,40 @@ function createV3Project(): string {
     return dir;
 }
 
+/**
+ * A Vendure config which imports only types from `@vendure/core`, as the stub core of the project
+ * has no entry point.
+ */
+function writeConfig(projectDir: string, synchronize: boolean) {
+    fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true });
+    fs.writeFileSync(
+        path.join(projectDir, 'tsconfig.json'),
+        JSON.stringify({ compilerOptions: { module: 'commonjs', target: 'es2022', strict: true } }),
+    );
+    fs.writeFileSync(
+        path.join(projectDir, 'src/vendure-config.ts'),
+        `import type { VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+    apiOptions: { port: 3000 },
+    authOptions: {},
+    dbConnectionOptions: { type: 'better-sqlite3', database: 'vendure.sqlite', synchronize: ${String(synchronize)} },
+    paymentOptions: { paymentMethodHandlers: [] },
+    plugins: [],
+} as unknown as VendureConfig;
+`,
+    );
+}
+
+/** Runs the built CLI in the project folder, and returns the envelope of its JSON output. */
+function runCli(projectDir: string, args: string[]) {
+    const child = spawnSync(process.execPath, [path.join(CLI_DIR, 'dist/cli.js'), ...args, '--json'], {
+        cwd: projectDir,
+        encoding: 'utf-8',
+    });
+    return { exitCode: child.status, envelope: JSON.parse(child.stdout.trim().split('\n').at(-1) ?? '') };
+}
+
 /** A SQLite database with the v3.7 schema and a default Channel. */
 async function createV3Database(file: string, extraStatements: string[] = []) {
     const { DataSource } = requireHere('typeorm') as typeof import('typeorm');
@@ -154,4 +188,49 @@ describe('the upgrade previews bundled into the CLI', () => {
         expect(error).toBe(`The database file ${database} does not exist.`);
         expect(fs.existsSync(database)).toBe(false);
     });
+
+    // The role assignment preview before the upgrade: the command runs against the unchanged v3
+    // database of a project which still has its v3 packages, and cannot write, whatever the
+    // synchronize setting of the config
+    it.each([false, true])(
+        'run "vendure migrate upgrade preview --only role-assignments" in a v3 project (synchronize: %s)',
+        async synchronize => {
+            const database = path.join(projectDir, 'vendure.sqlite');
+            await createV3Database(database, [
+                `INSERT INTO "role" ("code", "description", "permissions") VALUES ('catalog', 'Catalog', 'Authenticated,ReadCatalog')`,
+                `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (1, 1)`,
+                `INSERT INTO "user" ("identifier") VALUES ('head-office@example.com')`,
+                `INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (1, 1)`,
+            ]);
+            writeConfig(projectDir, synchronize);
+            const before = sha256(database);
+
+            const { envelope, exitCode } = runCli(projectDir, [
+                'migrate',
+                'upgrade',
+                'preview',
+                '--only',
+                'role-assignments',
+            ]);
+
+            expect(envelope.output.previews.roleAssignments.defaultChannelGrants).toEqual({
+                defaultChannelAssignments: 'global',
+                assignmentCount: 1,
+                users: [{ userId: '1', identifier: 'head-office@example.com', roleCodes: ['catalog'] }],
+            });
+            if (synchronize) {
+                expect(envelope.status).toBe('failed');
+                expect(envelope.output.findings[0].code).toBe('synchronize-on');
+            } else {
+                // The decision is open, so a person answers it in the decisions file
+                expect(envelope.status).toBe('incomplete');
+                expect(exitCode).toBe(3);
+                expect(envelope.needs[0]).toMatchObject({
+                    kind: 'person',
+                    code: 'decision-default-channel-assignments',
+                });
+            }
+            expect(sha256(database)).toBe(before);
+        },
+    );
 });

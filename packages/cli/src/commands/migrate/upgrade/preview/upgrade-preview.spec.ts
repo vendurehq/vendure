@@ -1,124 +1,99 @@
-import type { ChannelsMigrationPreview, ChannelsMigrationReport } from '@vendure/core';
+import { runUpgradePreviews } from '@vendure/core';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import * as typeorm from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../../../../command-host/__tests__/command-harness.js';
 
 import { upgradePreviewDefinition } from './upgrade-preview.command.js';
-import { previewFailed } from './upgrade-preview.errors.js';
-import {
-    formatChannelsMigrationPreview,
-    formatChannelsMigrationReport,
-    POOL_NOTE,
-} from './upgrade-preview.render.js';
-import { previewConnectionOptions } from './upgrade-preview.run.js';
-import { output } from './upgrade-preview.schema.js';
+import { compareCounts, PREVIEW_CODES, previewCounts } from './upgrade-preview.findings.js';
+import { formatRoleAssignments } from './upgrade-preview.render.js';
+import { output, UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
-const previewChannelsMigrationOfDatabase = vi.hoisted(() => vi.fn());
-const projectConfig = vi.hoisted(() => ({ dbConnectionOptions: { type: 'sqljs' } }));
-const project = vi.hoisted(() => ({ dir: '' }));
+const V3_SCHEMA = path.join(
+    __dirname,
+    '../../../../../../core/src/migration-utils/__fixtures__/v3.7-sqlite-schema.sql',
+);
+
+const project = vi.hoisted(() => {
+    const config: { dbConnectionOptions: Record<string, unknown> } = { dbConnectionOptions: {} };
+    return { dir: '', config };
+});
+const bundle = vi.hoisted(() => ({
+    runUpgradePreviews: vi.fn(),
+    customerPoolPreset: undefined as undefined | ((preset: string) => unknown),
+}));
 
 vi.mock('../../migration-project.js', () => ({
-    openMigrationProject: () => Promise.resolve({ config: projectConfig }),
+    openMigrationProject: () => Promise.resolve({ config: project.config }),
 }));
 
 vi.mock('../../../../shared/project-core.js', () => ({
-    requireProjectCore: () => ({ previewChannelsMigrationOfDatabase }),
-    withCoreRunningInCli: (fn: () => Promise<unknown>) => fn(),
+    requireFromProjectCore: () => typeorm,
+    requireFromProject: (name: string) => {
+        if (name === '@vendure/core/package.json') {
+            return { version: '3.7.4' };
+        }
+        throw new Error(`Cannot find module '${name}'`);
+    },
 }));
 
-const preview: ChannelsMigrationPreview = {
-    before: {
-        channels: 2,
-        orders: 3,
-        customers: 1,
-        productAssignments: 4,
-        variantAssignments: 6,
-        collectionAssignments: null,
-        prices: 6,
-    },
-    after: {
-        stores: 2,
-        markets: 3,
-        salesChannels: 2,
-        ordersByStore: { __default_channel__: 1, uk: 2 },
-        sellerListings: 0,
-    },
-    channels: [
-        { code: '__default_channel__', currencies: ['USD'], pool: 'default' },
-        { code: 'uk', currencies: ['GBP', 'EUR'], pool: 'default' },
-    ],
-    sellerChannels: [
-        {
-            code: 'uk',
-            channelId: 2,
-            sellerId: 2,
-            kind: 'store',
-            detectedKind: 'seller',
-            signals: {
-                ownSeller: true,
-                variants: 3,
-                twoChannelShape: true,
-                sellerOrders: 1,
-                storefrontOrders: 0,
-                ownCustomers: 0,
-            },
-        },
-    ],
-    pools: ['default'],
-    roleAssignments: 5,
-};
+// The bundle is built into dist. The tests run the same previews from the source of core.
+vi.mock('../../../../shared/upgrade-previews/upgrade-previews.js', () => ({
+    loadUpgradePreviews: () => Promise.resolve(bundle),
+}));
 
-const report: ChannelsMigrationReport = {
-    patterns: [
-        {
-            kind: 'regions',
-            channelCodes: ['at', 'de'],
-            signals: ['at and de: 100% of the products in common; they differ in the default tax zone'],
-            mergeInto: 'markets',
-            suggestion: 'Merge into Markets of one Store.',
-        },
-    ],
-    review: {
-        defaultChannelAdmins: {
-            defaultChannelAssignments: 'global',
-            assignmentCount: 1,
-            users: [{ userId: '2', identifier: 'head-office@example.com', roleCodes: ['catalog'] }],
-        },
-        storeRolesWithGlobalOnlyPermissions: [],
-        sharedStockLocations: [
-            {
-                id: '2',
-                name: 'EU Warehouse',
-                ownerChannelCode: '__default_channel__',
-                channelCodes: ['at', 'de'],
-            },
-        ],
-        methodCopies: [
-            {
-                entity: 'Promotion',
-                id: '1',
-                name: 'welcome',
-                ownerChannelCode: 'de',
-                copyChannelCodes: ['at'],
-            },
-        ],
-        slugConflicts: [],
-        skuConflicts: [{ owner: 'global', sku: 'MUG', variantIds: ['1', '7'] }],
-        poolConflicts: [],
-    },
-};
+/** A v3.7 SQLite database with two Channels, and an Administrator with a Role on the default Channel. */
+async function createV3Database(file: string, extraStatements: string[] = []) {
+    const dataSource = new typeorm.DataSource({ type: 'better-sqlite3', database: file });
+    await dataSource.initialize();
+    const statements = fs
+        .readFileSync(V3_SCHEMA, 'utf-8')
+        .split('\n')
+        .filter(line => !line.startsWith('--'))
+        .join('\n')
+        .split(/;\n/)
+        .filter(statement => statement.trim());
+    const channel = (code: string) =>
+        `INSERT INTO "channel" ("code", "token", "defaultLanguageCode", "availableLanguageCodes",
+            "defaultCurrencyCode", "availableCurrencyCodes", "pricesIncludeTax", "sellerId")
+         VALUES ('${code}', '${code}', 'en', 'en', 'USD', 'USD', 0, 1)`;
+    for (const statement of [
+        ...statements,
+        `INSERT INTO "seller" ("name") VALUES ('Default seller')`,
+        channel('__default_channel__'),
+        channel('uk'),
+        `INSERT INTO "global_settings" ("availableLanguages") VALUES ('en')`,
+        `INSERT INTO "role" ("code", "description", "permissions") VALUES ('catalog', 'Catalog', 'Authenticated,ReadCatalog')`,
+        `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (1, 1)`,
+        `INSERT INTO "user" ("identifier") VALUES ('head-office@example.com')`,
+        `INSERT INTO "administrator" ("firstName", "lastName", "emailAddress", "userId") VALUES ('H', 'O', 'head-office@example.com', 1)`,
+        `INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (1, 1)`,
+        ...extraStatements,
+    ]) {
+        await dataSource.query(statement);
+    }
+    await dataSource.destroy();
+}
 
-const previewWithReport = { ...preview, report };
+function writeJson(name: string, value: unknown) {
+    fs.writeFileSync(path.join(project.dir, name), JSON.stringify(value));
+}
+
+const preview = (input: Record<string, unknown> = {}) => runCommandInHarness(upgradePreviewDefinition, input);
 
 describe('vendure migrate upgrade preview', () => {
+    let file: string;
+
     beforeEach(() => {
-        previewChannelsMigrationOfDatabase.mockReset();
-        // The command reads vendure-v4-entities.json from the directory it runs in
         project.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrate-upgrade-preview-'));
         vi.spyOn(process, 'cwd').mockReturnValue(project.dir);
+        file = path.join(project.dir, 'shop.sqlite');
+        project.config = { dbConnectionOptions: { type: 'better-sqlite3', database: file } };
+        bundle.runUpgradePreviews.mockReset().mockImplementation(runUpgradePreviews);
+        bundle.customerPoolPreset = undefined;
     });
 
     afterEach(() => {
@@ -126,213 +101,302 @@ describe('vendure migrate upgrade preview', () => {
         fs.rmSync(project.dir, { recursive: true, force: true });
     });
 
-    it("returns the preview and report of the project's core, which match the output schema", async () => {
-        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        const { envelope, exitCode } = await runCommandInHarness(upgradePreviewDefinition, {
-            defaultChannelAssignments: 'store',
+    it('runs every section on a v3 database, and needs the open decisions from a person', async () => {
+        await createV3Database(file);
+        const before = fs.readFileSync(file);
+
+        const { envelope, exitCode } = await preview();
+
+        expect(envelope.status).toBe('incomplete');
+        expect(exitCode).toBe(3);
+        const result = output.parse(envelope.output);
+        expect(result.sections).toEqual([
+            'channels',
+            'role-assignments',
+            'slug-conflicts',
+            'timestamptz',
+            'order-pricing',
+            'stock-settings',
+        ]);
+        expect(result.previews.channels?.after.stores).toBe(2);
+        expect(result.previews.roleAssignments?.defaultChannelGrants.assignmentCount).toBe(1);
+        expect(result.previews.orderPricing?.orders).toBe(0);
+        expect(result.previews.stockSettings?.trackInventory.globalValue).toBe(true);
+        expect(result.counts).toMatchObject({
+            'channels.before.channels': 2,
+            'channels.after.stores': 2,
+            'roleAssignments.defaultChannelGrants': 1,
         });
-        expect(exitCode).toBe(0);
+        const decisions = result.findings.filter(f => f.severity === 'decision').map(f => f.code);
+        expect(decisions).toEqual([PREVIEW_CODES.defaultChannelAssignments, PREVIEW_CODES.customerPools]);
+        expect(envelope.needs).toEqual([
+            expect.objectContaining({
+                kind: 'person',
+                action: 'decide',
+                code: PREVIEW_CODES.defaultChannelAssignments,
+            }),
+            expect.objectContaining({ kind: 'person', code: PREVIEW_CODES.customerPools }),
+        ]);
+        expect(fs.readFileSync(file).equals(before)).toBe(true);
+    });
+
+    it('is ok once the decisions file answers the decisions, and passes them to the previews', async () => {
+        await createV3Database(file);
+        writeJson('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'store',
+            customerPools: 'shared',
+            sellerChannels: { uk: 'store' },
+            entities: { BuyerAccount: 'PoolScoped' },
+        });
+
+        const { envelope, exitCode } = await preview();
+
         expect(envelope.status).toBe('ok');
-        expect(output.parse(envelope.output)).toEqual(previewWithReport);
-        expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
+        expect(exitCode).toBe(0);
+        expect(bundle.runUpgradePreviews.mock.calls[0][1]).toEqual({
+            only: [
+                'channels',
+                'roleAssignments',
+                'slugConflicts',
+                'timestamptz',
+                'orderPricing',
+                'stockSettings',
+            ],
             defaultChannelAssignments: 'store',
-            sellerChannels: undefined,
+            sellerChannels: { uk: 'store' },
+            entities: { BuyerAccount: 'PoolScoped' },
+        });
+        const result = envelope.output as UpgradePreviewOutput;
+        expect(result.previews.roleAssignments?.defaultChannelGrants.defaultChannelAssignments).toBe('store');
+    });
+
+    it('lets the flags override the decisions file', async () => {
+        await createV3Database(file);
+        writeJson('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'store',
+            sellerChannels: { uk: 'seller' },
+        });
+
+        await preview({ defaultChannelAssignments: 'global', store: ['uk'], only: ['channels'] });
+
+        expect(bundle.runUpgradePreviews.mock.calls[0][1]).toMatchObject({
+            only: ['channels'],
+            defaultChannelAssignments: 'global',
+            sellerChannels: { uk: 'store' },
         });
     });
 
-    it("passes the project's plugin entity mapping to the report", async () => {
-        const entities = {
-            BuyerAccount: 'PoolScoped',
-            Brand: { shape: 'StoreAware', channelJoinTable: 'brands' },
+    it('applies the customerPools preset of the decisions file when the previews have it', async () => {
+        await createV3Database(file);
+        const poolForChannel = (channel: { code: string }) => channel.code;
+        bundle.customerPoolPreset = vi.fn(() => poolForChannel);
+        writeJson('vendure-v4-upgrade.json', {
+            customerPools: 'per-channel',
+            defaultChannelAssignments: 'global',
+        });
+
+        const { envelope } = await preview({ only: ['channels'] });
+
+        expect(bundle.customerPoolPreset).toHaveBeenCalledWith('per-channel');
+        expect(bundle.runUpgradePreviews.mock.calls[0][1].poolForChannel).toBe(poolForChannel);
+        expect((envelope.output as UpgradePreviewOutput).previews.channels?.pools).toEqual(
+            expect.arrayContaining(['__default_channel__', 'uk']),
+        );
+    });
+
+    it('warns that the pools are not previewed when the previews have no customerPools preset', async () => {
+        await createV3Database(file);
+        writeJson('vendure-v4-upgrade.json', {
+            customerPools: 'per-channel',
+            defaultChannelAssignments: 'global',
+        });
+
+        const { envelope } = await preview({ only: ['channels'] });
+
+        expect((envelope.output as UpgradePreviewOutput).findings.map(f => f.code)).toContain(
+            PREVIEW_CODES.customerPoolsNotPreviewed,
+        );
+    });
+
+    // The pre-upgrade role assignment preview: it reads an unchanged v3 database, without the
+    // project's core, and cannot write
+    it('runs only the role assignment preview with --only role-assignments', async () => {
+        await createV3Database(file);
+        const before = fs.readFileSync(file);
+
+        const { envelope } = await preview({
+            only: ['role-assignments'],
+            defaultChannelAssignments: 'global',
+        });
+
+        expect(envelope.status).toBe('ok');
+        const result = envelope.output as UpgradePreviewOutput;
+        expect(result.sections).toEqual(['role-assignments']);
+        expect(Object.keys(result.previews)).toEqual(['roleAssignments']);
+        expect(result.previews.roleAssignments?.migration).toEqual({ userCount: 1, assignmentCount: 1 });
+        expect(result.previews.roleAssignments?.defaultChannelGrants.users).toEqual([
+            { userId: '1', identifier: 'head-office@example.com', roleCodes: ['catalog'] },
+        ]);
+        expect(fs.readFileSync(file).equals(before)).toBe(true);
+    });
+
+    it('writes the preview with --output, and compares the counts with --compare', async () => {
+        await createV3Database(file);
+        writeJson('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'global',
+            customerPools: 'shared',
+        });
+
+        const saved = await preview({ output: 'previews/before.json' });
+        expect((saved.envelope.output as UpgradePreviewOutput).outputFile).toBe(
+            path.join(project.dir, 'previews/before.json'),
+        );
+        const same = await preview({ compare: 'previews/before.json' });
+        expect(same.envelope.status).toBe('ok');
+        expect((same.envelope.output as UpgradePreviewOutput).comparison).toMatchObject({
+            matches: true,
+            differences: [],
+        });
+
+        // A third Channel changes the counts
+        const dataSource = new typeorm.DataSource({ type: 'better-sqlite3', database: file });
+        await dataSource.initialize();
+        await dataSource.query(
+            `INSERT INTO "channel" ("code", "token", "defaultLanguageCode", "availableLanguageCodes",
+                "defaultCurrencyCode", "availableCurrencyCodes", "pricesIncludeTax", "sellerId")
+             VALUES ('de', 'de', 'en', 'en', 'EUR', 'EUR', 0, 1)`,
+        );
+        await dataSource.destroy();
+        const changed = await preview({ compare: 'previews/before.json' });
+
+        expect(changed.envelope.status).toBe('failed');
+        expect(changed.exitCode).toBe(1);
+        expect((changed.envelope.output as UpgradePreviewOutput).comparison?.differences).toContainEqual({
+            count: 'channels.after.stores',
+            saved: 2,
+            current: 3,
+        });
+    });
+
+    it('refuses a --compare file without counts', async () => {
+        writeJson('other.json', { hello: 1 });
+        const { envelope } = await preview({ compare: 'other.json' });
+        expect(envelope.error?.code).toBe('migrate.upgrade-preview-compare-invalid');
+    });
+
+    it('refuses a database which the v4 migration has changed', async () => {
+        await createV3Database(file, [`CREATE TABLE "store" ("id" integer PRIMARY KEY)`]);
+        const { envelope } = await preview();
+        expect(envelope.error?.code).toBe('migrate.upgrade-preview-not-v3');
+        expect(bundle.runUpgradePreviews).not.toHaveBeenCalled();
+    });
+
+    it('fails on a preflight blocker, such as synchronize', async () => {
+        await createV3Database(file);
+        project.config.dbConnectionOptions.synchronize = true;
+        writeJson('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'global',
+            customerPools: 'shared',
+        });
+        const { envelope, exitCode } = await preview({ only: ['stock-settings'] });
+        expect(envelope.status).toBe('failed');
+        expect(exitCode).toBe(1);
+        expect((envelope.output as UpgradePreviewOutput).findings[0].code).toBe('synchronize-on');
+    });
+
+    it('reads the database of --db-url with the entityPrefix of the config', async () => {
+        await createV3Database(file);
+        project.config = {
+            dbConnectionOptions: { type: 'postgres', host: 'elsewhere', entityPrefix: '' },
         };
-        fs.writeFileSync(path.join(project.dir, 'vendure-v4-entities.json'), JSON.stringify(entities));
-        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        await runCommandInHarness(upgradePreviewDefinition, {});
-        expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
-            defaultChannelAssignments: undefined,
-            sellerChannels: undefined,
-            entities,
-        });
-    });
-
-    it('passes the overrides of Seller detection as sellerChannels', async () => {
-        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        await runCommandInHarness(upgradePreviewDefinition, {
-            seller: ['bobs-parts', 'carols-crafts'],
-            sellerAndStore: ['alices-wares'],
-            store: ['uk'],
-        });
-        expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
-            defaultChannelAssignments: undefined,
-            sellerChannels: {
-                'bobs-parts': 'seller',
-                'carols-crafts': 'seller',
-                'alices-wares': 'seller-and-store',
-                uk: 'store',
-            },
+        const { envelope } = await preview({ dbUrl: `sqlite:${file}`, only: ['stock-settings'] });
+        expect(envelope.status).toBe('ok');
+        expect((envelope.output as UpgradePreviewOutput).database).toEqual({
+            type: 'better-sqlite3',
+            database: file,
         });
     });
 
     it('refuses a Channel given two kinds', async () => {
-        const { envelope } = await runCommandInHarness(upgradePreviewDefinition, {
-            seller: ['uk'],
-            store: ['uk'],
-        });
+        const { envelope } = await preview({ seller: ['uk'], store: ['uk'] });
         expect(envelope.status).toBe('error');
         expect(envelope.error?.message).toContain('"uk" is given two kinds');
-        expect(previewChannelsMigrationOfDatabase).not.toHaveBeenCalled();
-    });
-
-    it('reports a failed preview', async () => {
-        previewChannelsMigrationOfDatabase.mockRejectedValue(new Error('no channel table'));
-        const { envelope, exitCode } = await runCommandInHarness(upgradePreviewDefinition, {});
-        expect(envelope.status).toBe('error');
-        expect(envelope.error?.code).toBe(previewFailed.code);
-        expect(envelope.error?.message).toContain('no channel table');
-        expect(exitCode).toBe(previewFailed.exit);
-    });
-
-    it('takes its options from the decisions file, and the flags override them', async () => {
-        fs.writeFileSync(
-            path.join(project.dir, 'vendure-v4-upgrade.json'),
-            JSON.stringify({
-                defaultChannelAssignments: 'store',
-                sellerChannels: { uk: 'seller' },
-                entities: { BuyerAccount: 'PoolScoped' },
-            }),
-        );
-        // The entities of the decisions file win over vendure-v4-entities.json
-        fs.writeFileSync(
-            path.join(project.dir, 'vendure-v4-entities.json'),
-            JSON.stringify({ Brand: 'StoreAware' }),
-        );
-        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        await runCommandInHarness(upgradePreviewDefinition, {});
-        expect(previewChannelsMigrationOfDatabase).toHaveBeenLastCalledWith(projectConfig, {
-            defaultChannelAssignments: 'store',
-            sellerChannels: { uk: 'seller' },
-            entities: { BuyerAccount: 'PoolScoped' },
-        });
-        await runCommandInHarness(upgradePreviewDefinition, {
-            defaultChannelAssignments: 'global',
-            store: ['uk'],
-        });
-        expect(previewChannelsMigrationOfDatabase).toHaveBeenLastCalledWith(projectConfig, {
-            defaultChannelAssignments: 'global',
-            sellerChannels: { uk: 'store' },
-            entities: { BuyerAccount: 'PoolScoped' },
-        });
     });
 
     it('refuses an invalid decisions file', async () => {
-        fs.writeFileSync(
-            path.join(project.dir, 'vendure-v4-upgrade.json'),
-            JSON.stringify({ customerPools: 'everywhere' }),
-        );
-        const { envelope } = await runCommandInHarness(upgradePreviewDefinition, {});
+        writeJson('vendure-v4-upgrade.json', { customerPools: 'everywhere' });
+        const { envelope } = await preview();
         expect(envelope.error?.code).toBe('migrate.upgrade-decisions-invalid');
         expect(envelope.error?.message).toContain('customerPools');
-        expect(previewChannelsMigrationOfDatabase).not.toHaveBeenCalled();
     });
 
-    it('reads the database of --db-url instead of the one in the config', async () => {
-        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        await runCommandInHarness(upgradePreviewDefinition, {
-            dbUrl: 'postgres://reader@db.example.com/shop',
-        });
-        expect(previewChannelsMigrationOfDatabase.mock.calls[0][0]).toEqual({
-            dbConnectionOptions: { type: 'postgres', url: 'postgres://reader@db.example.com/shop' },
-        });
-    });
-
-    it('keeps the entityPrefix and schema of the config with --db-url, and opens SQLite read-only', () => {
-        expect(
-            previewConnectionOptions({ type: 'postgres', entityPrefix: 'shop_', schema: 'v3' } as never, {
-                type: 'postgres',
-                url: 'postgres://h/db',
-            }),
-        ).toEqual({ type: 'postgres', url: 'postgres://h/db', entityPrefix: 'shop_', schema: 'v3' });
-        expect(
-            previewConnectionOptions({ type: 'better-sqlite3', database: 'shop.sqlite' } as never, undefined),
-        ).toEqual({ type: 'better-sqlite3', database: 'shop.sqlite', readonly: true, fileMustExist: true });
-    });
-
-    it('never writes', () => {
+    it('never writes the database', () => {
         expect(upgradePreviewDefinition.behavior).toBe('readonly');
     });
+});
 
-    it('renders the counts as a list', () => {
-        expect(formatChannelsMigrationPreview(preview)).toEqual([
-            'Before (the v3 data):',
-            '  Channels: 2',
-            '  Orders: 3',
-            '  Customers: 1',
-            '  Product assignments: 4',
-            '  Variant assignments: 6',
-            '  Collection assignments: no v3 table',
-            '  Prices: 6',
-            'After the migration:',
-            '  Stores: 2',
-            '  Markets: 3',
-            '  SalesChannels: 2',
-            '  Seller Listings: 0',
-            '  CustomerPools: default',
-            '  Role assignments: 5',
-            '  Orders by Store:',
-            '    __default_channel__: 1',
-            '    uk: 2',
-            'Seller detection:',
-            '  uk: Store (set by an override; detected: Seller)',
-            '    own Seller: yes',
-            '    variants: 3, each in this Channel and the default Channel only: yes',
-            '    seller Orders: 1, storefront Orders: 0',
-            '    Customers of its own: 0',
-            'Channels:',
-            '  __default_channel__: USD (pool default)',
-            '  uk: GBP, EUR (pool default)',
-            POOL_NOTE,
-        ]);
-    });
-
-    it('renders the report as lists', () => {
-        expect(formatChannelsMigrationReport(report)).toEqual([
-            'Detected patterns (suggestions only: the migration makes every Channel a Store or a Seller):',
-            '  Regions of one brand: at, de',
-            '    at and de: 100% of the products in common; they differ in the default tax zone',
-            '    Suggestion: Merge into Markets of one Store.',
-            'To review:',
-            "  Administrators with grants on the default Channel ('global': they get the same grants in every Store):",
-            '    head-office@example.com: catalog',
-            '  Store Roles with permissions which apply only globally:',
-            '    none',
-            '  StockLocations which several Stores use (the owner can be changed):',
-            '    EU Warehouse: owned by __default_channel__, used by at, de',
-            '  Promotions, ShippingMethods and PaymentMethods which are copied to other Stores:',
-            '    Promotion welcome: kept in de, copied to at',
-            '  Slug conflicts:',
-            '    none',
-            '  SKU conflicts:',
-            '    "MUG" in global: variant ids 1, 7',
-            '  Plugin entity rows whose Channels are on two CustomerPools (left as they are):',
-            '    none',
-        ]);
-    });
-
-    it('says when the v3 role tables are gone and nothing was detected', () => {
-        const lines = formatChannelsMigrationReport({
-            patterns: [],
-            review: {
-                ...report.review,
-                defaultChannelAdmins: null,
-                storeRolesWithGlobalOnlyPermissions: null,
-            },
+describe('the counts of a preview', () => {
+    it('compares only the counts that both previews have', () => {
+        expect(compareCounts({ a: 1, b: 2, c: 3 }, { a: 1, b: 5, d: 4 })).toEqual({
+            matches: false,
+            differences: [{ count: 'b', saved: 2, current: 5 }],
+            notCompared: ['c', 'd'],
         });
-        expect(lines.slice(0, 5)).toEqual([
-            'Detected patterns (suggestions only: the migration makes every Channel a Store or a Seller):',
-            '  none',
-            'To review:',
-            '  Administrators with grants on the default Channel:',
-            '    the v3 role tables are gone',
+    });
+
+    it('leaves out the counts of tables that do not exist', () => {
+        const counts = previewCounts({
+            orderPricing: {
+                orders: 3,
+                v38: { ran: true, rescaledLines: 1 },
+                v39QuoteColumns: false,
+                upgradePlugin: { missing: [], stagedOrders: 0 },
+            },
+            slugConflicts: [],
+        });
+        expect(counts).toEqual({
+            'orderPricing.orders': 3,
+            'orderPricing.v38RescaledLines': 1,
+            slugConflicts: 0,
+        });
+    });
+});
+
+describe('the role assignment section', () => {
+    it('renders as lines', () => {
+        const lines = formatRoleAssignments({
+            migration: { userCount: 2, assignmentCount: 3 },
+            administrators: { userCount: 1, superAdminCount: 1, assignmentCount: 2 },
+            customersWithRoles: {
+                userCount: 1,
+                assignmentCount: 1,
+                roles: [{ roleId: '3', roleCode: 'b2b', holderCount: 1 }],
+            },
+            customersLosingAccess: 1,
+            customerChannelChanges: [
+                { channelId: '2', channelCode: 'uk', customersLosingAccess: 1, customersGainingAccess: 0 },
+            ],
+            customerRoleDroppedPermissions: [],
+            rolesWithoutChannels: [],
+            rolesBecomingGlobal: [{ roleId: '4', roleCode: 'ops', channelCodes: ['uk', 'de'] }],
+            defaultChannelGrants: {
+                defaultChannelAssignments: 'global',
+                assignmentCount: 1,
+                users: [{ userId: '2', identifier: 'head-office@example.com', roleCodes: ['catalog'] }],
+            },
+            storeRolesWithGlobalOnlyPermissions: [],
+        });
+        expect(lines).toEqual([
+            'Role assignments written: 3, for 2 Users',
+            '  Administrators and API keys: 1 User (1 SuperAdmin), 2 assignments',
+            '  Customers with other Roles: 1 User, 1 assignment',
+            '    b2b: 1 holder',
+            "Grants on the default Channel ('global': in every Store): 1",
+            '  head-office@example.com: catalog',
+            'Customers losing access to a Channel: 1',
+            '  uk: 1 lose, 0 gain',
+            'Roles of several Channels, which become global Roles:',
+            '  ops: uk, de',
         ]);
     });
 });

@@ -21,7 +21,16 @@ export type UpgradePreviewModule = Pick<
     | 'previewRoleAssignmentMigration'
     | 'previewTimestamptzMigrationFromSchema'
     | 'runUpgradePreviews'
->;
+> & {
+    /**
+     * The `poolForChannel` function of a `customerPools` preset of the decisions file, which the
+     * generated migration passes too. Optional: a core whose previews do not export it yet previews
+     * the shared pool only.
+     */
+    customerPoolPreset?: (
+        preset: 'shared' | 'per-channel' | 'per-seller',
+    ) => UpgradePreviewOptions['poolForChannel'];
+};
 
 /** The file of the bundle, next to the compiled `cli.js`. */
 export const UPGRADE_PREVIEW_BUNDLE = new URL('../../upgrade-previews.js', import.meta.url);
