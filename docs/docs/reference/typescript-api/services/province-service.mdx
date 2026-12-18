@@ -2,13 +2,13 @@
 title: "ProvinceService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/province.service.ts" sourceLine="33" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/province.service.ts" sourceLine="34" packageName="@vendure/core" />
 
 Contains methods relating to [Province](/reference/typescript-api/entities/province#province) entities.
 
 ```ts title="Signature"
 class ProvinceService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, translator: TranslatorService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, translator: TranslatorService, customFieldRelationService: CustomFieldRelationService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Province>, relations: RelationPaths<Province> = []) => Promise<PaginatedList<Translated<Province>>>;
     findOne(ctx: RequestContext, provinceId: ID, relations: RelationPaths<Province> = []) => Promise<Translated<Province> | undefined>;
     create(ctx: RequestContext, input: CreateProvinceInput) => Promise<Translated<Province>>;

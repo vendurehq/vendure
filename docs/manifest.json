@@ -1,7 +1,7 @@
 {
   "id": "core",
   "name": "Vendure Framework Documentation",
-  "version": "3.8.3",
+  "version": "3.9.0",
   "vendureVersion": "v3",
   "navigation": [
     {
@@ -1415,6 +1415,12 @@
                   "slug": "config-arg-type",
                   "file": "docs/reference/typescript-api/configurable-operation-def/config-arg-type.mdx",
                   "lastModified": "2026-11-05T13:13:02+01:00"
+                },
+                {
+                  "title": "ConfigDefSource",
+                  "slug": "config-def-source",
+                  "file": "docs/reference/typescript-api/configurable-operation-def/config-def-source.mdx",
+                  "lastModified": "2026-12-18T11:21:07Z"
                 },
                 {
                   "title": "ConfigurableOperationDefOptions",
@@ -4514,7 +4520,7 @@
                   "title": "CountryService",
                   "slug": "country-service",
                   "file": "docs/reference/typescript-api/services/country-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-18T11:27:44Z"
                 },
                 {
                   "title": "CustomerGroupService",
@@ -4706,7 +4712,7 @@
                   "title": "ProvinceService",
                   "slug": "province-service",
                   "file": "docs/reference/typescript-api/services/province-service.mdx",
-                  "lastModified": "2026-08-13T14:40:56+02:00"
+                  "lastModified": "2026-12-18T11:27:44Z"
                 },
                 {
                   "title": "ReservedQuantityOptions",
@@ -4844,7 +4850,7 @@
                   "title": "TaxCategoryService",
                   "slug": "tax-category-service",
                   "file": "docs/reference/typescript-api/services/tax-category-service.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-18T11:27:44Z"
                 },
                 {
                   "title": "TaxRateService",
