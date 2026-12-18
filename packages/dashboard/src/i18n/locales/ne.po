@@ -6116,7 +6116,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "प्रत्येक स्टोरको आफ्नै मान हुन्छ। सम्पादन गर्न स्टोर छान्नुहोस्।"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8775,7 +8775,7 @@ msgstr "यो लिङ्क अमान्य छ वा म्याद स
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "प्रत्येक स्टोरको आफ्नै मान हुन्छ। सुरक्षित गरेपछि तपाईं यसलाई सेट गर्न सक्नुहुन्छ।"
 
 #~ msgid "Insert link"
 #~ msgstr "लिङ्क घुसाउनुहोस्"

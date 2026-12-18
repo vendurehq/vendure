@@ -6116,7 +6116,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Svaka trgovina ima vlastitu vrijednost. Odaberite trgovinu da biste je uredili."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8775,7 +8775,7 @@ msgstr "Ova poveznica nije valjana ili je istekla"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Svaka trgovina ima vlastitu vrijednost. Možete je postaviti nakon spremanja."
 
 #~ msgid "Insert link"
 #~ msgstr "Umetni poveznicu"

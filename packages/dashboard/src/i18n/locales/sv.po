@@ -6116,7 +6116,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Varje butik har ett eget värde. Välj en butik för att redigera det."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8775,7 +8775,7 @@ msgstr "Denna länk är ogiltig eller har gått ut"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Varje butik har ett eget värde. Du kan ange det när du har sparat."
 
 #~ msgid "Insert link"
 #~ msgstr "Infoga länk"

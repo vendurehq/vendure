@@ -1300,10 +1300,10 @@ describe('pruneToChangedFields', () => {
 
 describe('removeStoreScopedCustomFields', () => {
     const config = [
-        { name: 'infoUrl', scope: 'global' },
-        { name: 'storeNote', scope: 'store' },
-        { name: 'storeAsset', scope: 'store' },
-        { name: 'storeAssets', scope: 'store' },
+        { name: 'infoUrl', type: 'string', scope: 'global' },
+        { name: 'storeNote', type: 'string', scope: 'store' },
+        { name: 'storeAsset', type: 'relation', scope: 'store' },
+        { name: 'storeAssets', type: 'relation', scope: 'store' },
     ];
 
     it('removes the Store-scoped fields, also under the input names of a relation', () => {
@@ -1322,6 +1322,19 @@ describe('removeStoreScopedCustomFields', () => {
             customFields: { infoUrl: 'https://example.com' },
         });
         expect(values.customFields).toHaveProperty('storeNote');
+    });
+
+    it('keeps a field named like the input of a relation when the Store-scoped field is none', () => {
+        const brandConfig = [
+            { name: 'brand', type: 'string', scope: 'store' },
+            { name: 'brandId', type: 'string', scope: 'global' },
+            { name: 'brandIds', type: 'string', scope: 'global' },
+        ];
+        const values = { customFields: { brand: 'Acme', brandId: 'acme-1', brandIds: 'acme-1,acme-2' } };
+
+        expect(removeStoreScopedCustomFields(values, brandConfig)).toEqual({
+            customFields: { brandId: 'acme-1', brandIds: 'acme-1,acme-2' },
+        });
     });
 
     it('returns values without custom fields as they are', () => {

@@ -6106,7 +6106,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Minden áruháznak saját értéke van. A szerkesztéséhez válasszon áruházat."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8765,7 +8765,7 @@ msgstr "A link érvénytelen vagy lejárt"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Minden áruháznak saját értéke van. Mentés után állíthatja be."
 
 #~ msgid "Insert link"
 #~ msgstr "Link beszúrása"

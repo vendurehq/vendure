@@ -6109,7 +6109,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Elke winkel heeft een eigen waarde. Kies een winkel om deze te bewerken."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8768,7 +8768,7 @@ msgstr "Deze link is ongeldig of verlopen"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Elke winkel heeft een eigen waarde. Je kunt deze instellen nadat je hebt opgeslagen."
 
 #~ msgid "Insert link"
 #~ msgstr "Link invoegen"

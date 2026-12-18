@@ -6116,7 +6116,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Každý obchod má vlastní hodnotu. Chcete-li ji upravit, vyberte obchod."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8775,7 +8775,7 @@ msgstr "Tento odkaz je neplatný nebo jeho platnost vypršela"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Každý obchod má vlastní hodnotu. Nastavit ji můžete po uložení."
 
 #~ msgid "Insert link"
 #~ msgstr "Vložit odkaz"

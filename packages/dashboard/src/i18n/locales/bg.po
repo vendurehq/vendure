@@ -6131,7 +6131,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Всеки магазин има своя стойност. Изберете магазин, за да я редактирате."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8793,7 +8793,7 @@ msgstr "Тази връзка е невалидна или е изтекла"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Всеки магазин има своя стойност. Можете да я зададете след запазване."
 
 #~ msgid "Insert link"
 #~ msgstr "Вмъкване на връзка"

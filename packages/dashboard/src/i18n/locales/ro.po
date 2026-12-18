@@ -6051,7 +6051,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Fiecare magazin are propria valoare. Alegeți un magazin pentru a o edita."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8680,7 +8680,7 @@ msgstr "Acest link este invalid sau a expirat"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Fiecare magazin are propria valoare. O puteți seta după salvare."
 
 #~ msgid "Insert link"
 #~ msgstr "Inserează link"

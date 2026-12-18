@@ -6051,7 +6051,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "Har bir do'konning o'z qiymati bor. Uni tahrirlash uchun do'konni tanlang."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8680,7 +8680,7 @@ msgstr "Bu havola yaroqsiz yoki muddati o'tgan"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "Har bir do'konning o'z qiymati bor. Uni saqlagandan keyin belgilashingiz mumkin."
 
 #~ msgid "Insert link"
 #~ msgstr "Havola qo'shish"

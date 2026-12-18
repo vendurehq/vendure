@@ -12,13 +12,8 @@ import { CustomFieldsForm } from './custom-fields-form.js';
 const mocks = vi.hoisted(() => ({
     scope: {} as Record<string, unknown>,
     customFields: [] as object[],
-    params: {} as { id?: string },
 }));
 
-vi.mock('@tanstack/react-router', async importOriginal => ({
-    ...(await importOriginal<object>()),
-    useParams: () => mocks.params,
-}));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => mocks.scope }));
 vi.mock('@/vdb/hooks/use-custom-field-config.js', () => ({
     useCustomFieldConfig: () => mocks.customFields,
@@ -60,7 +55,6 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
     let root: Root;
 
     beforeEach(() => {
-        mocks.params = { id: '1' };
         mocks.customFields = [
             { name: 'infoUrl', type: 'string', scope: 'global' },
             { name: 'storeNote', type: 'string', scope: 'store' },
@@ -71,44 +65,48 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
 
     afterEach(() => act(() => root.unmount()));
 
-    function Form({ disabled }: Readonly<{ disabled?: boolean }>) {
+    type FormProps = Readonly<{ disabled?: boolean; canPickStore?: boolean }>;
+
+    function Form(props: FormProps) {
         const form = useForm<any>({ defaultValues: { customFields: { infoUrl: '', storeNote: null } } });
         return (
             <FormProvider {...form}>
-                <CustomFieldsForm entityType="Product" control={form.control} disabled={disabled} />
+                <CustomFieldsForm entityType="Product" control={form.control} {...props} />
             </FormProvider>
         );
     }
 
-    function render(scope: Record<string, unknown>, disabled?: boolean) {
+    function render(scope: Record<string, unknown>, props: FormProps = { canPickStore: true }) {
         mocks.scope = scope;
         act(() =>
             root.render(
                 <I18nProvider i18n={i18n}>
-                    <Form disabled={disabled} />
+                    <Form {...props} />
                 </I18nProvider>,
             ),
         );
     }
 
-    const input = (name: string) =>
-        container.querySelector<HTMLInputElement>(`input[name="customFields.${name}"]`);
+    const input = (name: string) => {
+        const element = container.querySelector<HTMLInputElement>(`input[name="customFields.${name}"]`);
+        expect(element, `the input of ${name}`).not.toBeNull();
+        return element!;
+    };
     const hint = () => container.querySelector('[data-testid="store-needed-hint"]');
 
     it('disables only that field without a Store, and offers the Stores', () => {
         render(allStores);
 
-        expect(input('storeNote')?.disabled).toBe(true);
-        expect(input('infoUrl')?.disabled).toBeFalsy();
+        expect(input('storeNote').disabled).toBe(true);
+        expect(input('infoUrl').disabled).toBe(false);
         expect(container.querySelectorAll('[data-testid="store-needed-hint"]')).toHaveLength(1);
         expect(hint()?.querySelector('[data-testid="pick-a-store-prompt"]')?.textContent).toBe(PROMPT);
     });
 
-    it('offers no Stores on the page of a new record', () => {
-        mocks.params = { id: 'new' };
-        render(allStores);
+    it('offers no Stores unless the form can pick one, as in the form of a new record', () => {
+        render(allStores, {});
 
-        expect(input('storeNote')?.disabled).toBe(true);
+        expect(input('storeNote').disabled).toBe(true);
         expect(hint()?.textContent).toBe(NEW_RECORD_HINT);
         expect(container.querySelector('[data-testid="pick-a-store-prompt"]')).toBeNull();
     });
@@ -116,7 +114,7 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
     it('edits the field in a Store, and names the Store', () => {
         render(inStore);
 
-        expect(input('storeNote')?.disabled).toBeFalsy();
+        expect(input('storeNote').disabled).toBe(false);
         expect(hint()).toBeNull();
         expect(container.querySelector('[data-testid="store-scoped-hint"]')?.textContent).toContain(
             'store-1',
@@ -126,12 +124,12 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
     it('edits the field in All Stores with a single Store', () => {
         render({ ...allStores, store: inStore.store, stores: { ...stores, totalItems: 1 } });
 
-        expect(input('storeNote')?.disabled).toBeFalsy();
+        expect(input('storeNote').disabled).toBe(false);
         expect(hint()).toBeNull();
     });
 
     it('offers no Stores for a field which is not editable in a Store either', () => {
-        render(allStores, true);
+        render(allStores, { canPickStore: true, disabled: true });
         expect(hint()).toBeNull();
 
         mocks.customFields = [{ name: 'storeNote', type: 'string', scope: 'store', readonly: true }];
@@ -142,7 +140,7 @@ describe('CustomFieldsForm with a Store-scoped field', () => {
     it('waits for the scope before it offers the Stores', () => {
         render({ ...allStores, isLoading: true });
 
-        expect(input('storeNote')?.disabled).toBe(true);
+        expect(input('storeNote').disabled).toBe(true);
         expect(hint()).toBeNull();
     });
 });

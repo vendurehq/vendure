@@ -6116,7 +6116,7 @@ msgstr ""
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. Pick a Store to edit it."
-msgstr ""
+msgstr "هر فروشگاه مقدار خودش را دارد. برای ویرایش آن، یک فروشگاه انتخاب کنید."
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -8775,7 +8775,7 @@ msgstr "این لینک نامعتبر است یا منقضی شده است"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Each Store has its own value. You can set it after you save."
-msgstr ""
+msgstr "هر فروشگاه مقدار خودش را دارد. پس از ذخیره می‌توانید آن را تنظیم کنید."
 
 #~ msgid "Insert link"
 #~ msgstr "درج پیوند"
