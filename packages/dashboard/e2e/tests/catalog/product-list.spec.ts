@@ -1200,7 +1200,7 @@ test.describe('the Store which sells the products of the list', () => {
         }
     });
 
-    // OSS-2005 — a narrow action bar kept only its last button, so it hid the Store of the page
+    // OSS-2005 — on a phone the Store of the page stays visible, in a row above the last button
     test('shows the Store of the list, the product and the variant on a narrow screen', async ({
         browser,
     }) => {
@@ -1247,9 +1247,10 @@ test.describe('the Store which sells the products of the list', () => {
                 await expectRowAbove(picker, updateButton);
                 await saveScreenshot(page, 'oss-2005-10b-variant-narrow', { fullPage: false });
 
-                // A little wider, the actions still fit beside a page name cut to one letter
+                // On a small tablet the actions leave the whole row to the name of the page
                 await page.setViewportSize({ width: 640, height: 844 });
-                await expectRowAbove(page.getByRole('heading', { name: productName }), picker);
+                const pageName = page.locator('[data-slot="breadcrumb-page"]', { hasText: productName });
+                await expectRowAbove(pageName, picker);
                 await expect(updateButton).toBeInViewport({ ratio: 1 });
                 await page.setViewportSize({ width: 390, height: 844 });
 
