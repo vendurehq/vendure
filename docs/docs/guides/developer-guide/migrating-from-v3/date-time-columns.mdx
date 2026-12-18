@@ -32,7 +32,13 @@ PostgreSQL only. A `timestamp` value has no timezone, so converting it needs the
 - **The process timezone**: the timezone of your Vendure server and worker processes, set by their `TZ` environment variable. Most containers use UTC. All dates which Vendure writes itself, such as `orderPlacedAt`, are in this timezone.
 - **The database timezone**: the PostgreSQL session timezone, shown by `SHOW timezone`. `createdAt` and `updatedAt` are in this timezone. Most managed databases and the official Docker image use UTC.
 
-Run [`previewTimestamptzMigration`](/reference/typescript-api/migration/preview-timestamptz-migration) to check them against your data. It only reads, so it is safe to run against production:
+Run the preview on PostgreSQL. It only reads, so it is safe to run against production, and it works while the project is on v3 packages:
+
+```bash
+npx vendure migrate upgrade preview --only timestamptz
+```
+
+It prints the number of date columns to convert, the session timezone of the database, and for each month the offset between the process timezone and the database timezone. A month with a non-zero offset is reported as the finding `timestamptz-offset`. `--json` returns the same in `previews.timestamptz`. In code, call [`previewTimestamptzMigration`](/reference/typescript-api/migration/preview-timestamptz-migration):
 
 ```ts
 import { previewTimestamptzMigration } from '@vendure/core';
@@ -55,7 +61,7 @@ await queryRunner.release();
 
 ### With migrations
 
-1. Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration). On PostgreSQL, when date columns are still `timestamp`, `npx vendure migrate generate v4-upgrade` writes a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`. It calls [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) in `up()` and [`revertTimestamptzMigration`](/reference/typescript-api/migration/revert-timestamptz-migration) in `down()`:
+1. Run the upgrade as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration). On PostgreSQL, when date columns are still `timestamp`, `npx vendure migrate upgrade generate` and `run` write a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`. It calls [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) in `up()` and [`revertTimestamptzMigration`](/reference/typescript-api/migration/revert-timestamptz-migration) in `down()`:
    ```ts
    import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '@vendure/core';
    import { MigrationInterface, QueryRunner } from 'typeorm';
@@ -71,9 +77,8 @@ await queryRunner.release();
    }
    ```
    The schema migration after it leaves the date columns alone. TypeORM would change their type by dropping each column and adding it again, which deletes every stored date.
-2. If your server or database wrote the data in other timezones than the ones the migration runs in, pass them to the helper in that file (see below).
-3. If you upgrade with a migration you wrote yourself instead, call the two helpers in it, and never keep generated statements that drop and re-add a date column as `TIMESTAMP WITH TIME ZONE`.
-4. Run the migration with `npx vendure migrate run`.
+2. If your server or database wrote the data in other timezones than the ones the migration runs in, pass them to the helper in that file (see below). Run `npx vendure migrate upgrade generate` first, edit the file, then run `npx vendure migrate upgrade run`.
+3. If you upgrade with a migration you wrote yourself instead, call the two helpers in it, and never keep generated statements that drop and re-add a date column as `TIMESTAMP WITH TIME ZONE`. Run it with `npx vendure migrate run`.
 
 Both timezones default to those of the process and the database session that run the migration. That is right when you run it from the same deployment as your server. Otherwise pass them:
 
@@ -93,7 +98,7 @@ It must run inside a transaction, which is the default for migrations. It change
 
 ### With `synchronize: true`
 
-Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and convert the columns with a migration as described above. You can switch `synchronize` back on afterwards.
+Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and convert the columns with the migration that `npx vendure migrate upgrade run` writes, as described above. You can switch `synchronize` back on afterwards.
 
 TypeORM would synchronize the new column type by dropping and re-adding every date column, which deletes the data. So while any date column has a different type from the one the config asks for, Vendure v4 refuses to start with `synchronize: true`. This also applies if you set `timestampColumnType: 'timestamp'` after converting. See [Rolling back](#rolling-back).
 
