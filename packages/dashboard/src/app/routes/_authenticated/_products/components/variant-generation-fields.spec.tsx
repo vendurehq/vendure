@@ -1,4 +1,5 @@
 import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
+import { type ServerConfig, ServerConfigContext } from '@/vdb/providers/server-config.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -86,8 +87,10 @@ describe('variant generation field names', () => {
     let container: HTMLDivElement;
     let root: Root;
     let client: QueryClient;
+    let serverConfig: ServerConfig | null;
 
     beforeEach(() => {
+        serverConfig = null;
         container = document.createElement('div');
         document.body.append(container);
         root = createRoot(container);
@@ -139,9 +142,11 @@ describe('variant generation field names', () => {
             root.render(
                 <QueryClientProvider client={client}>
                     <I18nProvider i18n={i18n}>
-                        <PageContext.Provider value={{ pageId: 'product-detail' }}>
-                            {form}
-                        </PageContext.Provider>
+                        <ServerConfigContext.Provider value={serverConfig}>
+                            <PageContext.Provider value={{ pageId: 'product-detail' }}>
+                                {form}
+                            </PageContext.Provider>
+                        </ServerConfigContext.Provider>
                     </I18nProvider>
                 </QueryClientProvider>,
             );
@@ -451,6 +456,20 @@ describe('variant generation field names', () => {
             mutate.mockRejectedValueOnce(apiError('Internal error: storeId', 'INTERNAL_SERVER_ERROR'));
             await submit();
             expect(toast.error).toHaveBeenLastCalledWith(title, { description: hint });
+        },
+    );
+
+    it.each(routes)(
+        'saves the variants of the %s form in the first available language in All Stores',
+        async route => {
+            useScope.mockReturnValue(allStores);
+            // The page's content language is English
+            serverConfig = { availableLanguages: ['de', 'en'], moneyStrategyPrecision: 2 } as ServerConfig;
+            await openRoute(route);
+            const { input } = await fillAndCreate(route);
+            for (const variant of input) {
+                expect(variant.translations).toMatchObject([{ languageCode: 'de' }]);
+            }
         },
     );
 

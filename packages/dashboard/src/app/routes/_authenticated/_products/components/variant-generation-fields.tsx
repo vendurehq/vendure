@@ -5,11 +5,10 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { TableCell } from '@/vdb/components/ui/table.js';
-import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
-import { DashboardScope, useScope } from '@/vdb/hooks/use-scope.js';
-import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import type { DashboardScope } from '@/vdb/hooks/use-scope.js';
 import { z } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
@@ -25,33 +24,12 @@ import {
     type VariantPricing,
 } from './use-variant-pricing.js';
 
-export type VariantTranslationLanguageCode = NonNullable<
+type VariantTranslationLanguageCode = NonNullable<
     CreateProductVariantInput['translations']
 >[number]['languageCode'];
 
-export function resolveVariantLanguageCode(input: {
-    marketLanguageCode?: VariantTranslationLanguageCode;
-    storeLanguageCode?: VariantTranslationLanguageCode;
-    contentLanguage?: string;
-    availableLanguages?: readonly string[];
-}): VariantTranslationLanguageCode {
-    const fallback = (input.contentLanguage ||
-        input.availableLanguages?.[0] ||
-        'en') as VariantTranslationLanguageCode;
-    return input.marketLanguageCode ?? input.storeLanguageCode ?? fallback;
-}
-
 export function useVariantGenerationDefaults(productId: string) {
-    const { market, store } = useScope();
-    // The product page's content language, used when there is no Market or Store language
-    const { contentLanguage } = useContentLanguages();
-    const serverConfig = useServerConfig();
-    const defaultLanguageCode = resolveVariantLanguageCode({
-        marketLanguageCode: market?.defaultLanguageCode,
-        storeLanguageCode: store?.defaultLanguageCode,
-        contentLanguage,
-        availableLanguages: serverConfig?.availableLanguages,
-    });
+    const defaultLanguageCode = useDefaultLanguageCode();
     const pricing = useVariantPricing(productId);
     return { defaultLanguageCode, currencyCode: pricing.currencyCode, pricing };
 }

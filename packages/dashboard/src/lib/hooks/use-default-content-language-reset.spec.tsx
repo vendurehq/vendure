@@ -34,8 +34,11 @@ const englishMarket = { code: 'uk', availableLanguageCodes: ['en'], defaultLangu
 const swissMarket = { code: 'ch', availableLanguageCodes: ['de', 'fr'], defaultLanguageCode: 'de' };
 
 /** A scope context as the ScopeProvider, or a LocalScopeProvider inside it, gives it. */
-function scopeContext(market: typeof englishMarket): ScopeContextValue {
-    return { scope: { kind: 'STORE', storeId: '1' }, market } as unknown as ScopeContextValue;
+function scopeContext(
+    market: typeof englishMarket,
+    scope: ScopeContextValue['scope'] = { kind: 'STORE', storeId: '1' },
+): ScopeContextValue {
+    return { scope, market } as unknown as ScopeContextValue;
 }
 
 function Reset() {
@@ -77,6 +80,27 @@ describe('useDefaultContentLanguageReset()', () => {
             </ScopeContext.Provider>,
         );
         expect(mocks.setDefaultContentLanguage).toHaveBeenCalledWith('de');
+    });
+
+    // With a single Store, the server gives All Stores the default Market of that Store
+    it("resets the default to the Market's default language in a global scope with a Market", async () => {
+        mocks.defaultContentLanguage = 'es';
+        await render(
+            <ScopeContext.Provider value={scopeContext(swissMarket, { kind: 'GLOBAL' })}>
+                <Reset />
+            </ScopeContext.Provider>,
+        );
+        // The first language of the GlobalSettings is English
+        expect(mocks.setDefaultContentLanguage).toHaveBeenCalledWith('de');
+    });
+
+    it("keeps a language of the GlobalSettings in a global scope, also when its Market doesn't offer it", async () => {
+        await render(
+            <ScopeContext.Provider value={scopeContext(swissMarket, { kind: 'GLOBAL' })}>
+                <Reset />
+            </ScopeContext.Provider>,
+        );
+        expect(mocks.setDefaultContentLanguage).not.toHaveBeenCalled();
     });
 
     it("keeps a default which the Dashboard's Market offers", async () => {
