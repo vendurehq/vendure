@@ -177,7 +177,7 @@ export function findFinishFile(outputDir: string, executed: string[]): string | 
             const match = FINISH_FILE.exec(file);
             return match && !applied.has(`V4UpgradeFinish${match[1]}`);
         })
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
         .map(file => path.join(outputDir, file))
         .at(-1);
 }
