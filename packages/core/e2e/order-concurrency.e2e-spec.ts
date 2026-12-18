@@ -715,8 +715,9 @@ describeOnRealDb('Order concurrency', () => {
         const paymentRequest = guest.query(addPaymentDocument, {
             input: { method: slowPaymentMethod.code, metadata: {} },
         });
-        // Logs in only once the payment provider has been reached, so the login is guaranteed to
-        // overlap with the provider call, which is still busy for 1.5 s. A payment which ends
+        // Logs in only once the payment provider has been reached, so the login starts while the
+        // provider call is in progress. The provider is busy for 1.5 s, which is the margin for the
+        // login to reach the server. A payment which ends
         // without reaching the provider releases the login too, and fails the test below.
         const loginRequest = Promise.race([providerCalled, paymentRequest]).then(() =>
             guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
