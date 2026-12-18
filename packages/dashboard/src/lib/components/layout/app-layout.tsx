@@ -160,8 +160,8 @@ export function AppLayout() {
                 <AppSidebar />
                 <SidebarInset render={<div />} className="overflow-hidden">
                     <PageActionsSlotContext.Provider value={pageActionsSlot}>
-                        <AppShellHeader className="max-sm:h-auto max-sm:min-h-13 max-sm:flex-wrap max-sm:gap-y-0">
-                            <div className="flex flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 max-sm:h-13">
+                        <AppShellHeader className="max-md:h-auto max-md:min-h-13 max-md:flex-wrap max-md:gap-y-0">
+                            <div className="flex flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 max-md:h-13 sm:max-md:min-w-56">
                                 <Tooltip>
                                     <TooltipTrigger
                                         render={
@@ -187,6 +187,7 @@ export function AppLayout() {
                             </div>
                             {/*
                              * On phones the actions get their own row so they cannot squeeze the page name.
+                             * On small tablets they get it when they leave too little room for the page name.
                              */}
                             <div
                                 ref={setPageActionsSlot}

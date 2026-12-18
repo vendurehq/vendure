@@ -229,7 +229,7 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
     return createPortal(
         <div
             ref={containerRef}
-            className="flex shrink-0 items-center ps-0.5 max-sm:w-full max-sm:justify-end"
+            className="flex shrink-0 items-center ps-0.5 max-sm:w-full max-sm:justify-end sm:max-md:ms-auto sm:max-md:h-11"
             data-slot="page-actions"
         >
             {children}
