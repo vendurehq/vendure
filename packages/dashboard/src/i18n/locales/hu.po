@@ -3889,6 +3889,10 @@ msgstr "Az ütemezett feladat nem hajtható végre"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "A vásárlói csoport ennek az áruháznak a vásárlói pooljába kerül."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

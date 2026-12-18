@@ -3847,6 +3847,10 @@ msgstr "Rejalashtirilgan vazifani bajarib bo'lmadi"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "Mijozlar guruhi ushbu do'konning mijozlar hovuziga qo'shiladi."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

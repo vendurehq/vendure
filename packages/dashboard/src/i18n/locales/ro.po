@@ -3847,6 +3847,10 @@ msgstr "Sarcina planificată nu a putut fi executată"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "Grupul de clienți este adăugat la grupul de conturi de clienți al acestui magazin."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

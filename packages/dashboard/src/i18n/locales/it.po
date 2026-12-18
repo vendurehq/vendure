@@ -3889,6 +3889,10 @@ msgstr "L'attività pianificata non può essere eseguita"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "Il gruppo di clienti viene aggiunto al gruppo di account clienti di questo negozio."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""
