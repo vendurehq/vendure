@@ -150,7 +150,7 @@ async function countRows(connection) {
             ...connection.entityMetadatas.map(m => m.tableName),
             connection.options.migrationsTableName ?? 'migrations',
         ]),
-    ].sort();
+    ].sort((a, b) => a.localeCompare(b, 'en'));
     const counts = {};
     const esc = name => connection.driver.escape(name);
     for (const table of tables) {
@@ -175,11 +175,11 @@ const phase = phases[process.argv[2]];
 if (!phase) {
     throw new Error(`Unknown phase "${process.argv[2]}"`);
 }
-phase().then(
-    () => process.exit(0),
-    error => {
-        // eslint-disable-next-line no-console
-        console.error(error);
-        process.exit(1);
-    },
-);
+try {
+    await phase();
+    process.exit(0);
+} catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(error);
+    process.exit(1);
+}

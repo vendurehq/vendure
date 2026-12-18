@@ -38,11 +38,7 @@ export function createV3Config(v3, dbConnectionOptions) {
     // A plugin entity with a Channels join table, as many v3 plugins have. The v4 migration moves
     // such entities to Stores (`vendure-v4-entities.json`). The decorators are called as functions,
     // since this file is not compiled.
-    class Supplier extends VendureEntity {
-        constructor(input) {
-            super(input);
-        }
-    }
+    class Supplier extends VendureEntity {}
     typeorm.Column({ type: 'varchar' })(Supplier.prototype, 'name');
     typeorm.Column({ type: 'varchar' })(Supplier.prototype, 'code');
     typeorm.ManyToMany(() => Channel)(Supplier.prototype, 'channels');

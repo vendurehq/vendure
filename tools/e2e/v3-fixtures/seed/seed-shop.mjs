@@ -122,7 +122,7 @@ const CUSTOMERS = [
 ];
 
 /**
- * The orders, in the order they are placed. `then` is what happens to a settled order.
+ * The orders, in the order they are placed. `after` is what happens to a settled order.
  * `sellers` are the Sellers whose ShippingMethods ship the order (a multivendor order).
  */
 const ORDERS = [
@@ -130,23 +130,28 @@ const ORDERS = [
         channel: 'de',
         email: 'ann@example.com',
         lines: { 'TSHIRT-S': 1, MUG: 2 },
-        then: ['fulfil', 'deliver'],
+        after: ['fulfil', 'deliver'],
     },
     {
         channel: DEFAULT_CODE,
         email: 'retail@example.com',
         lines: { MUG: 3, POSTER: 1 },
-        then: ['cancel-one-mug'],
+        after: ['cancel-one-mug'],
     },
     { channel: 'ch', email: 'ben@example.com', lines: { LAMP: 1 } },
-    { channel: 'ch', email: 'ben@example.com', currency: 'EUR', lines: { MUG: 2 }, then: ['fulfil'] },
-    { channel: 'web', email: 'carl@example.com', lines: { 'TSHIRT-L': 2, TOTE: 1 }, then: ['modify'] },
+    { channel: 'ch', email: 'ben@example.com', currency: 'EUR', lines: { MUG: 2 }, after: ['fulfil'] },
+    { channel: 'web', email: 'carl@example.com', lines: { 'TSHIRT-L': 2, TOTE: 1 }, after: ['modify'] },
     { channel: 'app', email: 'carl@example.com', lines: { MUG: 1 }, stop: 'AddingItems' },
-    { channel: 'wholesale', email: 'wholesale@example.com', lines: { LAMP: 2, POSTER: 4 }, then: ['fulfil'] },
+    {
+        channel: 'wholesale',
+        email: 'wholesale@example.com',
+        lines: { LAMP: 2, POSTER: 4 },
+        after: ['fulfil'],
+    },
     { channel: 'trade', email: 'builder@example.com', lines: { POSTER: 1 }, stop: 'ArrangingPayment' },
     { channel: 'acme', email: 'ann@acme.example.com', lines: { MUG: 1 } },
     { channel: 'acme', email: 'eve@example.com', lines: { 'TSHIRT-S': 1 } },
-    { channel: 'globex', email: 'guest@example.com', guest: true, lines: { LAMP: 1 }, then: ['cancel'] },
+    { channel: 'globex', email: 'guest@example.com', guest: true, lines: { LAMP: 1 }, after: ['cancel'] },
     {
         channel: DEFAULT_CODE,
         email: 'retail@example.com',
@@ -159,9 +164,9 @@ const ORDERS = [
         channel: DEFAULT_CODE,
         email: 'retail@example.com',
         lines: { 'TSHIRT-L': 1, LAMP: 1 },
-        then: ['fulfil', 'deliver'],
+        after: ['fulfil', 'deliver'],
     },
-    { channel: 'web', email: 'retail@example.com', lines: { POSTER: 2, MUG: 1 }, then: ['cancel-one-line'] },
+    { channel: 'web', email: 'retail@example.com', lines: { POSTER: 2, MUG: 1 }, after: ['cancel-one-line'] },
 ];
 
 export async function seedShop({ admin, shop, connection }) {
@@ -482,7 +487,7 @@ export async function seedShop({ admin, shop, connection }) {
                         {
                             languageCode: 'en',
                             name,
-                            slug: name.toLowerCase().replace(/ /g, '-'),
+                            slug: name.toLowerCase().replaceAll(' ', '-'),
                             description: '',
                         },
                     ],
@@ -706,7 +711,7 @@ async function placeOrder(shopApi, admin, channels, variantIdBySku, o, index) {
         {},
         options,
     );
-    for (const step of o.then ?? []) {
+    for (const step of o.after ?? []) {
         await afterSettled(admin, result.id, step);
     }
     return result;

@@ -191,8 +191,9 @@ function run(command, args, options = {}) {
         ...options,
     });
     if (result.status !== 0) {
+        const reason = result.error?.message ?? `exit ${result.status}`;
         throw new Error(
-            `${command} ${args.join(' ')} failed (${result.error?.message ?? `exit ${result.status}`})\n` +
+            `${command} ${args.join(' ')} failed (${reason})\n` +
                 `${result.stdout ?? ''}\n${result.stderr ?? ''}`,
         );
     }
