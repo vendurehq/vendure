@@ -1248,6 +1248,11 @@ test.describe('the Store which sells the products of the list', () => {
                 const label = page.getByTestId('page-store-label');
                 await expect(label).toContainText(storeCode, { timeout: 15_000 });
                 await expectRowAbove(label, updateButton);
+                // The whole name is visible: a touch screen doesn't open the tooltip with the rest of it
+                const isCut = await label
+                    .getByText(storeCode)
+                    .evaluate(name => name.scrollWidth > name.clientWidth);
+                expect(isCut).toBe(false);
                 await saveScreenshot(page, 'oss-2005-10b-product-narrow', { fullPage: false });
             });
         } finally {
