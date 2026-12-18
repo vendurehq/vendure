@@ -1247,6 +1247,12 @@ test.describe('the Store which sells the products of the list', () => {
                 await expectRowAbove(picker, updateButton);
                 await saveScreenshot(page, 'oss-2005-10b-variant-narrow', { fullPage: false });
 
+                // A little wider, the actions still fit beside a page name cut to one letter
+                await page.setViewportSize({ width: 640, height: 844 });
+                await expectRowAbove(page.getByRole('heading', { name: productName }), picker);
+                await expect(updateButton).toBeInViewport({ ratio: 1 });
+                await page.setViewportSize({ width: 390, height: 844 });
+
                 await page.goto(`/products/${productId}?store=${storeId}`);
                 const label = page.getByTestId('page-store-label');
                 await expect(label).toContainText(storeCode, { timeout: 15_000 });
