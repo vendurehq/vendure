@@ -806,6 +806,7 @@ test('saves the value of the Store of a staff member on a shared product', async
                 page.waitForResponse(r => !!r.request().postData()?.includes('mutation UpdateProduct')),
                 page.getByRole('button', { name: 'Update', exact: true }).click(),
             ]);
+            expect((await response.json()).errors).toBeUndefined();
             expect(response.request().postDataJSON().variables.input).toEqual({
                 id: productId,
                 customFields: { storeNote: 'Note of the staff member' },

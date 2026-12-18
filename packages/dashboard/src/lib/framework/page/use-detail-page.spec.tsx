@@ -58,6 +58,7 @@ interface DetailPageProps {
     id: string;
     createRequestHeaders?: () => Record<string, string>;
     sendOnlyChangedFields?: boolean;
+    transformUpdateInput?: (input: any) => any;
 }
 
 function DetailPage(props: Readonly<DetailPageProps>) {
@@ -69,6 +70,7 @@ function DetailPage(props: Readonly<DetailPageProps>) {
         sendOnlyChangedFields: props.sendOnlyChangedFields ?? false,
         params: { id: props.id },
         createRequestHeaders: props.createRequestHeaders,
+        transformUpdateInput: props.transformUpdateInput,
         setValuesForUpdate: (thing: any) => ({ id: thing.id, name: thing.name }),
     });
     return null;
@@ -151,27 +153,64 @@ describe('useDetailPage() in a page scope', () => {
         );
     });
 
-    it('sends only the changed custom fields, unless the page sends all fields', async () => {
-        customFieldConfig.value = [
+    describe('custom fields', () => {
+        const config = [
             { name: 'storeNote', type: 'string' },
-            { name: 'sizes', type: 'struct' },
+            { name: 'sizes', type: 'struct', list: true },
+            { name: 'brand', type: 'relation' },
         ];
-        const values = { id: '5', name: 'Fern', customFields: { storeNote: 'Here', sizes: [] } };
+        const values = {
+            id: '5',
+            name: 'Fern',
+            customFields: { storeNote: 'Here', sizes: [], brandId: null },
+        };
         const meta = {
             changedFields: new Set(['id', 'customFields']),
-            changedCustomFields: new Set(['storeNote']),
+            changedCustomFields: new Set(['storeNote', 'brandId']),
         };
-        await render({ id: '5', sendOnlyChangedFields: true });
-        await submit(values, meta);
-        expect(apiMutate).toHaveBeenLastCalledWith(
-            updateDocument,
-            { input: { id: '5', customFields: { storeNote: 'Here' } } },
-            undefined,
-        );
+        const changedOnly = { id: '5', customFields: { storeNote: 'Here', brandId: null } };
 
-        await render({ id: '5', sendOnlyChangedFields: false });
-        await submit(values, meta);
-        expect(apiMutate).toHaveBeenLastCalledWith(updateDocument, { input: values }, undefined);
+        beforeEach(() => {
+            customFieldConfig.value = config;
+        });
+
+        it('sends only the changed ones, also a relation set to empty', async () => {
+            await render({ id: '5', sendOnlyChangedFields: true });
+            await submit(values, meta);
+
+            expect(apiMutate).toHaveBeenCalledWith(updateDocument, { input: changedOnly }, undefined);
+        });
+
+        it('sends all of them when the page sends all fields', async () => {
+            await render({ id: '5', sendOnlyChangedFields: false });
+            await submit(values, meta);
+
+            expect(apiMutate).toHaveBeenCalledWith(updateDocument, { input: values }, undefined);
+        });
+
+        it('sends all of them for a new entity', async () => {
+            const { id: _id, ...newValues } = values;
+            await render({ id: NEW_ENTITY_PATH, sendOnlyChangedFields: true });
+            await submit(newValues, {});
+
+            expect(apiMutate).toHaveBeenCalledWith(createDocument, { input: newValues }, undefined);
+        });
+
+        it('passes the changed ones to transformUpdateInput, and sends what it adds', async () => {
+            const transformUpdateInput = vi.fn((input: any) => ({
+                ...input,
+                customFields: { ...input.customFields, reviewed: true },
+            }));
+            await render({ id: '5', sendOnlyChangedFields: true, transformUpdateInput });
+            await submit(values, meta);
+
+            expect(transformUpdateInput).toHaveBeenCalledWith(changedOnly);
+            expect(apiMutate).toHaveBeenCalledWith(
+                updateDocument,
+                { input: { id: '5', customFields: { ...changedOnly.customFields, reviewed: true } } },
+                undefined,
+            );
+        });
     });
 
     it("creates the entity in the page's scope", async () => {

@@ -1333,6 +1333,14 @@ describe('getChangedCustomFields', () => {
         expect([...changed]).toEqual(['box', 'brandId']);
     });
 
+    it('includes a list, struct or relation which the user emptied', () => {
+        const changed = getChangedCustomFields(
+            { customFields: { sizes: [], box: { width: null }, brandId: null, assetsIds: [], note: 'a' } },
+            { customFields: { sizes: [1], box: { width: 1 }, brandId: '7', assetsIds: ['8'], note: 'a' } },
+        );
+        expect([...changed]).toEqual(['sizes', 'box', 'brandId', 'assetsIds']);
+    });
+
     it('is empty without custom fields', () => {
         expect(getChangedCustomFields({ id: '1' }, { id: '1', customFields: null }).size).toBe(0);
     });

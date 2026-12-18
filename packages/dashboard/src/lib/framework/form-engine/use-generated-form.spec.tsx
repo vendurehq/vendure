@@ -267,6 +267,25 @@ describe('useGeneratedForm with a Store-scoped custom field', () => {
         expect(changedCustomFields).toEqual([]);
     });
 
+    it('submits emptied relations as changed custom fields', async () => {
+        const entity = {
+            ...entityInAllStores,
+            customFields: {
+                ...entityInAllStores.customFields,
+                storeMinStock: 3,
+                storeAsset: { id: '7' },
+                storeAssets: [{ id: '8' }],
+            },
+        };
+        const { values, changedCustomFields } = await submit(storeScope, entity, {
+            'customFields.storeAssetId': null,
+            'customFields.storeAssetsIds': [],
+        });
+
+        expect(values.customFields).toMatchObject({ storeAssetId: null, storeAssetsIds: [] });
+        expect(changedCustomFields).toEqual(['storeAssetId', 'storeAssetsIds']);
+    });
+
     it('leaves the fields out of a create without a Store, also one with a default value', async () => {
         const { values } = await submit(allStoresScope, undefined, {
             name: 'Laptop',

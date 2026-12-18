@@ -69,6 +69,60 @@ describe('stripUnchangedTranslationRows', () => {
         expect(strip(loaded(), { untransformed: [loaded()[0]] })).toEqual([loaded()[1]]);
     });
 
+    describe('custom fields of a row', () => {
+        const withFields = (): any[] => [
+            { ...loaded()[0], customFields: { tagline: 'Sit down', care: 'Wipe' } },
+            { ...loaded()[1], customFields: { tagline: 'Setz dich', care: null } },
+        ];
+        const stripFields = (current: any[], finalRows: any[] = current, dirty: any[] = []) =>
+            stripUnchangedTranslationRows(
+                { translations: finalRows },
+                {
+                    untransformedRows: structuredClone(current),
+                    baselineRows: withFields(),
+                    currentRows: current,
+                    dirtyRows: dirty,
+                },
+            ).translations;
+
+        it('keeps only the changed ones of each language', () => {
+            const current = withFields();
+            current[0].customFields.tagline = 'Take a seat';
+            current[1].customFields.care = 'Abwischen';
+            expect(stripFields(current)).toEqual([
+                { ...loaded()[0], customFields: { tagline: 'Take a seat' } },
+                { ...loaded()[1], customFields: { care: 'Abwischen' } },
+            ]);
+        });
+
+        it('leaves them out of a row with another change', () => {
+            const current = withFields();
+            current[0].name = 'Armchair';
+            expect(stripFields(current)).toEqual([{ ...loaded()[0], name: 'Armchair' }]);
+        });
+
+        it('keeps one that the user emptied', () => {
+            const current = withFields();
+            current[0].customFields.care = null;
+            expect(stripFields(current)).toEqual([{ ...loaded()[0], customFields: { care: null } }]);
+        });
+
+        it('keeps a dirty one, and one that transformUpdateInput changed', () => {
+            const current = withFields();
+            const finalRows = withFields();
+            finalRows[1].customFields.care = 'Abwischen';
+            expect(stripFields(current, finalRows, [{ customFields: { tagline: true } }])).toEqual([
+                { ...loaded()[0], customFields: { tagline: 'Sit down' } },
+                { ...loaded()[1], customFields: { care: 'Abwischen' } },
+            ]);
+        });
+
+        it('keeps all of them in a new language', () => {
+            const added = { languageCode: 'fr', name: 'Chaise', customFields: { tagline: '', care: null } };
+            expect(stripFields([...withFields(), added])).toEqual([added]);
+        });
+    });
+
     // Rows are matched by language, so rows without ids are handled like persisted ones.
     it('drops an untouched row that has no id', () => {
         const rows = loaded().map(({ id: _id, ...row }) => row);
