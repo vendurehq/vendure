@@ -1057,11 +1057,11 @@ test.describe('Store-scoped custom fields in All Stores', () => {
 
     for (const record of records) {
         // Its own session: it works in the Store, which is deleted afterwards
-        test(`updates a ${record.name} without the field, then the field in a picked Store`, async ({
+        test(`updates the ${record.name} without the field, then the field in a picked Store`, async ({
             browser,
         }) => {
             const id = ids[record.name];
-            const changed = `e2e-changed-${stamp}`;
+            const changed = `e2e-changed-${record.name.replace(' ', '-')}-${stamp}`;
             await withOwnSession(browser, async page => {
                 await startInAllStores(page);
                 await page.goto(record.url(id));
@@ -1086,37 +1086,39 @@ test.describe('Store-scoped custom fields in All Stores', () => {
         });
     }
 
-    test('asks before a picked Store drops unsaved changes of a collection, and goes back to All Stores', async ({
-        browser,
-    }) => {
-        await withOwnSession(browser, async page => {
-            await startInAllStores(page);
-            await page.goto(`/collections/${ids.collection}`);
-            const nameInput = formItem(page, 'Name').getByRole('textbox');
-            await expect(nameInput).toHaveValue(/.+/);
-            const savedName = await nameInput.inputValue();
-            await nameInput.fill('Unsaved name');
+    for (const record of records.filter(r => ['collection', 'facet', 'option group'].includes(r.name))) {
+        test(`asks before a picked Store drops unsaved changes of the ${record.name}, and goes back to All Stores`, async ({
+            browser,
+        }) => {
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.goto(record.url(ids[record.name]));
+                const nameInput = formItem(page, 'Name').getByRole('textbox');
+                await expect(nameInput).toHaveValue(/.+/);
+                const savedName = await nameInput.inputValue();
+                await nameInput.fill('Unsaved name');
 
-            await pickStoreInPrompt(page);
-            const dialog = page.getByRole('dialog', { name: 'Confirm navigation' });
-            await expect(dialog).toBeVisible();
-            await dialog.getByRole('button', { name: 'Cancel' }).click();
-            await expect(page).not.toHaveURL(storeUrl());
-            await expect(nameInput).toHaveValue('Unsaved name');
+                await pickStoreInPrompt(page);
+                const dialog = page.getByRole('dialog', { name: 'Confirm navigation' });
+                await expect(dialog).toBeVisible();
+                await dialog.getByRole('button', { name: 'Cancel' }).click();
+                await expect(page).not.toHaveURL(storeUrl());
+                await expect(nameInput).toHaveValue('Unsaved name');
 
-            await pickStoreInPrompt(page);
-            await dialog.getByRole('button', { name: 'Confirm' }).click();
-            await expect(page).toHaveURL(storeUrl());
-            await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
-            await expect(noteInput(page)).toBeEnabled();
-            await expect(nameInput).toHaveValue(savedName);
+                await pickStoreInPrompt(page);
+                await dialog.getByRole('button', { name: 'Confirm' }).click();
+                await expect(page).toHaveURL(storeUrl());
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+                await expect(noteInput(page)).toBeEnabled();
+                await expect(nameInput).toHaveValue(savedName);
 
-            await page.goBack();
-            await expect(page).not.toHaveURL(storeUrl());
-            await expect(page.getByTestId('page-store-label')).toHaveCount(0);
-            await expect(noteInput(page)).toBeDisabled();
+                await page.goBack();
+                await expect(page).not.toHaveURL(storeUrl());
+                await expect(page.getByTestId('page-store-label')).toHaveCount(0);
+                await expect(noteInput(page)).toBeDisabled();
+            });
         });
-    });
+    }
 
     test('keeps the picked Store on the way to a facet value and to an option', async ({ browser }) => {
         await withOwnSession(browser, async page => {
