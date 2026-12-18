@@ -699,6 +699,10 @@ export class AdministratorService {
         if (!user) {
             return undefined;
         }
+        // The invite of a disabled Administrator does not work, since accepting it signs them in
+        if (!user.enabled) {
+            return undefined;
+        }
         const administrator = await this.findOneByUserId(ctx, user.id);
         return administrator?.invitedAt ? administrator : undefined;
     }
