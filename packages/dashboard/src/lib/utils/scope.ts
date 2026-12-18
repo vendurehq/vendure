@@ -1,4 +1,4 @@
-import { LS_KEY_ACTIVE_SCOPE } from '../storage-keys.js';
+import { LS_KEY_ACTIVE_SCOPE, LS_KEY_PAGE_STORE } from '../storage-keys.js';
 
 import type { UserScopes } from './permissions-in-store.js';
 
@@ -211,7 +211,7 @@ export function readStoredScope(): DashboardScope | undefined {
 }
 
 /**
- * Writes the active scope to localStorage, or removes it.
+ * Writes the active scope to localStorage, or removes it with the Store of the last page, as at logout.
  */
 export function writeStoredScope(scope: DashboardScope | undefined): void {
     try {
@@ -219,9 +219,34 @@ export function writeStoredScope(scope: DashboardScope | undefined): void {
             localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify(scope));
         } else {
             localStorage.removeItem(LS_KEY_ACTIVE_SCOPE);
+            localStorage.removeItem(LS_KEY_PAGE_STORE);
         }
     } catch (e) {
         console.error('Failed to store the active scope in localStorage', e);
+    }
+}
+
+/**
+ * Reads the Store a page last worked in, which names the Store while it loads again. Its code may
+ * have changed since.
+ */
+export function readPageStore(): { id: string; code: string } | undefined {
+    try {
+        const { id, code } = JSON.parse(localStorage.getItem(LS_KEY_PAGE_STORE) ?? '{}');
+        return typeof id === 'string' && typeof code === 'string' ? { id, code } : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Remembers the Store a page works in, for {@link readPageStore}.
+ */
+export function writePageStore({ id, code }: { id: string; code: string }): void {
+    try {
+        localStorage.setItem(LS_KEY_PAGE_STORE, JSON.stringify({ id, code }));
+    } catch {
+        // Without it, the page names the Store by its id until the Store is loaded
     }
 }
 

@@ -1,5 +1,6 @@
 import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import type { RoleScope } from '@/vdb/utils/role-grants.js';
+import { writePageStore } from '@/vdb/utils/scope.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -36,7 +37,10 @@ describe('useScopeLabels', () => {
         mocks.scope = { store: undefined, stores: { items: [] } };
     });
 
-    afterEach(() => act(() => root.unmount()));
+    afterEach(() => {
+        act(() => root.unmount());
+        localStorage.clear();
+    });
 
     async function renderLabels(scopes: RoleScope[]) {
         function Probe() {
@@ -79,5 +83,14 @@ describe('useScopeLabels', () => {
         expect(renders.at(-1)).toEqual(['berlin', 'vienna']);
         expect(mocks.query).toHaveBeenCalledTimes(1);
         expect(mocks.query.mock.calls[0][1]).toEqual({ options: { take: 1, filter: { id: { in: ['9'] } } } });
+    });
+
+    it('names the Store a page last worked in from the first render, and then by its current code', async () => {
+        writePageStore({ id: '9', code: 'wien' });
+
+        await renderLabels([storeScope('9'), storeScope('8')]);
+
+        expect(renders[0]).toEqual(['wien', 'Store 8']);
+        expect(renders.at(-1)).toEqual(['vienna', 'Store 8']);
     });
 });

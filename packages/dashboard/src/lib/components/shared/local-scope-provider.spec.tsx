@@ -23,7 +23,7 @@ import { useLocalScope } from '../../hooks/use-local-scope.js';
 import { usePermissions } from '../../hooks/use-permissions.js';
 import { useScope } from '../../hooks/use-scope.js';
 import { ScopeContext, ScopeContextValue } from '../../providers/scope-provider.js';
-import { getScopeCoverage } from '../../utils/scope.js';
+import { getScopeCoverage, readPageStore } from '../../utils/scope.js';
 
 import {
     getLocalScopeRequest,
@@ -124,6 +124,7 @@ describe('LocalScopeProvider', () => {
     afterEach(() => {
         act(() => root.unmount());
         queryClient.clear();
+        localStorage.clear();
     });
 
     async function render(props: {
@@ -208,6 +209,14 @@ describe('LocalScopeProvider', () => {
         expect(seen?.scope.market?.currencyCode).toBe('CHF');
         expect(seen?.scope.isGlobal).toBe(false);
         expect(seen?.scope.isLoading).toBe(false);
+    });
+
+    it("remembers the page's Store for the next load, and not the Dashboard's", async () => {
+        await render({ scope: undefined });
+        expect(readPageStore()).toBeUndefined();
+
+        await render({ scope: { kind: 'STORE', storeId: '1' } });
+        expect(readPageStore()).toEqual({ id: '1', code: 'store-1' });
     });
 
     it("uses the Store's default Market when the page names none", async () => {
