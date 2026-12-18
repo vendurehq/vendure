@@ -46,14 +46,42 @@ export class ConfigArgService {
      */
     private readonly secretArgKeys = new Set<string>();
 
+    /** The definitions of plugins that were passed to {@link registerDefinitions}. */
+    private readonly registeredCustomDefs = new WeakSet<ConfigurableOperationDef<any>>();
+
     constructor(private configService: ConfigService) {
         this.definitionsByType = getConfigurableOperationDefinitions(this.configService);
         for (const defs of Object.values(this.definitionsByType)) {
-            for (const def of defs) {
-                for (const [argName, argDef] of Object.entries(def.args)) {
-                    if ((argDef as { secret?: boolean }).secret === true) {
-                        this.secretArgKeys.add(secretArgKey(def.code, argName));
-                    }
+            this.addSecretArgKeys(defs);
+        }
+    }
+
+    /**
+     * @description
+     * Makes the `secret` args of a plugin's own operation definitions work like those of core's
+     * operation types. After this call, {@link hasSecretArg} reports their secret args, so that the
+     * `args` of a plugin's own GraphQL type can be redacted with it, and the definitions decrypt
+     * their secret args when they run.
+     *
+     * The `parseInput*` methods call it for the definitions they are given. A plugin that returns the
+     * stored arguments of an operation, or runs an operation, before it has parsed an input in the
+     * current process, such as after a restart, must call it once at startup, for example in
+     * `onApplicationBootstrap`. Calling it again for the same definitions has no effect.
+     */
+    registerDefinitions(defs: ReadonlyArray<ConfigurableOperationDef<any>>): void {
+        const newDefs = defs.filter(def => !this.registeredCustomDefs.has(def));
+        for (const def of newDefs) {
+            this.registeredCustomDefs.add(def);
+            def.setEncryptionStrategy(this.configService.systemOptions.encryptionStrategy);
+        }
+        this.addSecretArgKeys(newDefs);
+    }
+
+    private addSecretArgKeys(defs: ReadonlyArray<ConfigurableOperationDef<any>>) {
+        for (const def of defs) {
+            for (const [argName, argDef] of Object.entries(def.args)) {
+                if ((argDef as { secret?: boolean }).secret === true) {
+                    this.secretArgKeys.add(secretArgKey(def.code, argName));
                 }
             }
         }
@@ -104,11 +132,8 @@ export class ConfigArgService {
         input: ConfigurableOperationInput,
         previous?: ConfigurableOperation,
     ): ConfigurableOperation {
-        const match = this.getDef(defType, input.code);
-        const normalized = this.isCustomDefs(defType)
-            ? this.normalizeCustomArgs(match, input)
-            : this.validateCoreArgs(match, input);
-        const orderedArgs = this.orderArgsToMatchDef(match, normalized);
+        const { match, args: inputArgs } = this.prepareArgs(defType, input);
+        const orderedArgs = this.orderArgsToMatchDef(match, inputArgs);
         const args = this.processSecretArgs(match, orderedArgs, previous);
         return {
             code: input.code,
@@ -128,13 +153,10 @@ export class ConfigArgService {
         defType: ConfigDefSource,
         input: ConfigurableOperationInput,
     ): ConfigurableOperation {
-        const match = this.getDef(defType, input.code);
-        const normalized = this.isCustomDefs(defType)
-            ? this.normalizeCustomArgs(match, input)
-            : this.validateCoreArgs(match, input);
+        const { match, args } = this.prepareArgs(defType, input);
         return {
             code: input.code,
-            args: this.orderArgsToMatchDef(match, normalized),
+            args: this.orderArgsToMatchDef(match, args),
         };
     }
 
@@ -165,18 +187,27 @@ export class ConfigArgService {
         return Array.isArray(defType);
     }
 
-    private getDef(defType: ConfigDefSource, code: string): ConfigurableOperationDef {
+    /**
+     * Finds the definition of the input and checks its args: by the checks of core's own operation
+     * types, or, for a list of definitions, by the stricter checks of {@link normalizeCustomArgs}.
+     */
+    private prepareArgs(
+        defType: ConfigDefSource,
+        input: ConfigurableOperationInput,
+    ): { match: ConfigurableOperationDef; args: ConfigurableOperationInput['arguments'] } {
         if (!this.isCustomDefs(defType)) {
-            return this.getByCode(defType, code);
+            const coreDef = this.getByCode(defType, input.code);
+            return { match: coreDef, args: this.validateCoreArgs(coreDef, input) };
         }
-        const match = defType.find(def => def.code === code);
+        this.registerDefinitions(defType);
+        const match = defType.find(def => def.code === input.code);
         if (!match) {
             throw new UserInputError('error.no-configurable-operation-def-with-code-found', {
-                code,
+                code: input.code,
                 type: 'operation',
             });
         }
-        return match;
+        return { match, args: this.normalizeCustomArgs(match, input) };
     }
 
     /**
@@ -249,24 +280,19 @@ export class ConfigArgService {
         const argNames = Object.keys(def.args);
         const unknownArg = inputArgs.find(arg => !argNames.includes(arg.name));
         if (unknownArg) {
-            throw new UserInputError(
-                `Unknown argument "${unknownArg.name}" of operation "${input.code}". Available: ${argNames.join(', ')}`,
-            );
+            throw new UserInputError('error.unknown-configurable-argument', {
+                code: input.code,
+                name: unknownArg.name,
+                available: argNames.join(', '),
+            });
         }
         const args: ConfigurableOperationInput['arguments'] = [];
         for (const name of argNames) {
             const argDef = def.args[name];
-            const description = `"${name}" of operation "${input.code}"`;
             const value = inputArgs.find(arg => arg.name === name)?.value;
             if (value == null || value === '' || (argDef.list && value === '[]')) {
                 if (argDef.defaultValue !== undefined) {
-                    args.push({
-                        name,
-                        value:
-                            typeof argDef.defaultValue === 'string'
-                                ? argDef.defaultValue
-                                : JSON.stringify(argDef.defaultValue),
-                    });
+                    args.push({ name, value: serializeDefaultValue(argDef.defaultValue) });
                 } else if (argDef.required ?? true) {
                     throw new UserInputError('error.configurable-argument-is-required', { name });
                 }
@@ -276,9 +302,11 @@ export class ConfigArgService {
             if (!argDef.secret || !isSecretPlaceholder(value)) {
                 const invalid = findInvalidArgValue(argDef, value);
                 if (invalid != null) {
-                    throw new UserInputError(
-                        `The argument ${description} cannot be ${JSON.stringify(invalid)}`,
-                    );
+                    throw new UserInputError('error.invalid-configurable-argument-value', {
+                        code: input.code,
+                        name,
+                        value: JSON.stringify(invalid),
+                    });
                 }
             }
             args.push({ name, value });
@@ -312,6 +340,13 @@ export class ConfigArgService {
     }
 }
 
+function serializeDefaultValue(value: unknown): string {
+    if (typeof value === 'string') {
+        return value;
+    }
+    return value instanceof Date ? value.toISOString() : JSON.stringify(value);
+}
+
 function isSecretPlaceholder(value: string): boolean {
     return value === REDACTED_SECRET_PLACEHOLDER || isForeignSecretPlaceholder(value);
 }
@@ -333,7 +368,9 @@ function findInvalidArgValue(
     if (!Array.isArray(values)) {
         return value;
     }
-    const options = (argDef.ui as { options?: Array<{ value: string }> } | undefined)?.options;
+    // The `ui` config of a custom component is untyped, so the options are read defensively.
+    const uiOptions = (argDef.ui as { options?: unknown } | undefined)?.options;
+    const options = Array.isArray(uiOptions) ? (uiOptions as Array<{ value: string }>) : undefined;
     return values
         .map(String)
         .find(

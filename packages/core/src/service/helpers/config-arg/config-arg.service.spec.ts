@@ -1,5 +1,5 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
+import { REDACTED_SECRET_PLACEHOLDER, SECRET_PLACEHOLDER_PREFIX } from '@vendure/common/lib/shared-constants';
 import { describe, expect, it } from 'vitest';
 
 import { ConfigurableOperationDef } from '../../../common/configurable-operation';
@@ -22,7 +22,10 @@ function createEncryptionStrategy() {
     return strategy;
 }
 
-function createService(encryptionStrategy = createEncryptionStrategy()) {
+function createService(
+    encryptionStrategy = createEncryptionStrategy(),
+    promotionConditions: ConfigurableOperationDef[] = [],
+) {
     const configService = {
         catalogOptions: { collectionFilters: [] },
         entityOptions: { entityDuplicators: [] },
@@ -32,7 +35,7 @@ function createService(encryptionStrategy = createEncryptionStrategy()) {
             shippingEligibilityCheckers: [],
         },
         paymentOptions: { paymentMethodHandlers: [] },
-        promotionOptions: { promotionActions: [], promotionConditions: [] },
+        promotionOptions: { promotionActions: [], promotionConditions },
         systemOptions: { encryptionStrategy },
     } as unknown as ConfigService;
     return new ConfigArgService(configService);
@@ -86,14 +89,16 @@ describe('ConfigArgService with a list of definitions', () => {
                     { name: 'extra', value: 'x' },
                 ],
             }),
-        ).toThrow('Unknown argument "extra"');
+        ).toThrow('error.unknown-configurable-argument');
     });
 
     it('refuses a missing or empty required argument', () => {
-        expect(() => service.parseInput([def], { code: 'plugin-rule', arguments: [] })).toThrow();
+        expect(() => service.parseInput([def], { code: 'plugin-rule', arguments: [] })).toThrow(
+            'error.configurable-argument-is-required',
+        );
         expect(() =>
             service.parseInput([def], { code: 'plugin-rule', arguments: [{ name: 'amount', value: '' }] }),
-        ).toThrow();
+        ).toThrow('error.configurable-argument-is-required');
     });
 
     it('drops an empty optional argument', () => {
@@ -116,11 +121,11 @@ describe('ConfigArgService with a list of definitions', () => {
                 arguments: [...(name === 'amount' ? [] : [{ name: 'amount', value: '1' }]), { name, value }],
             });
 
-        expect(() => parse('amount', '1.5')).toThrow('cannot be "1.5"');
-        expect(() => parse('ratio', 'abc')).toThrow('cannot be "abc"');
-        expect(() => parse('enabled', 'yes')).toThrow('cannot be "yes"');
-        expect(() => parse('mode', 'c')).toThrow('cannot be "c"');
-        expect(() => parse('tags', 'not json')).toThrow('cannot be "not json"');
+        expect(() => parse('amount', '1.5')).toThrow('error.invalid-configurable-argument-value');
+        expect(() => parse('ratio', 'abc')).toThrow('error.invalid-configurable-argument-value');
+        expect(() => parse('enabled', 'yes')).toThrow('error.invalid-configurable-argument-value');
+        expect(() => parse('mode', 'c')).toThrow('error.invalid-configurable-argument-value');
+        expect(() => parse('tags', 'not json')).toThrow('error.invalid-configurable-argument-value');
         expect(parse('ratio', '1.5').args).toContainEqual({ name: 'ratio', value: '1.5' });
     });
 
@@ -172,8 +177,107 @@ describe('ConfigArgService with a list of definitions', () => {
                     code: 'plugin-rule',
                     arguments: [{ name: 'apiKey', value: REDACTED_SECRET_PLACEHOLDER }],
                 }),
-            ).toThrow();
+            ).toThrow('error.secret-value-required');
         });
+
+        it('refuses a placeholder from another version', () => {
+            expect(() =>
+                service.parseInput([secretDef], {
+                    code: 'plugin-rule',
+                    arguments: [{ name: 'apiKey', value: `${SECRET_PLACEHOLDER_PREFIX}other-version` }],
+                }),
+            ).toThrow('error.secret-value-required');
+        });
+
+        it('refuses an empty required secret', () => {
+            expect(() =>
+                service.parseInput([secretDef], {
+                    code: 'plugin-rule',
+                    arguments: [{ name: 'apiKey', value: '' }],
+                }),
+            ).toThrow('error.configurable-argument-is-required');
+        });
+
+        it('reports the secret args of the definitions it is given', () => {
+            const fresh = createService();
+            expect(fresh.hasSecretArg('plugin-rule', 'apiKey')).toBe(false);
+            fresh.registerDefinitions([secretDef]);
+            expect(fresh.hasSecretArg('plugin-rule', 'apiKey')).toBe(true);
+            expect(fresh.hasSecretArg('plugin-rule', 'label')).toBe(false);
+        });
+
+        it('registers the definitions when it parses an input', () => {
+            const fresh = createService();
+            fresh.parseInput([secretDef], {
+                code: 'plugin-rule',
+                arguments: [{ name: 'apiKey', value: 'sk_live_1' }],
+            });
+            expect(fresh.hasSecretArg('plugin-rule', 'apiKey')).toBe(true);
+        });
+
+        it('lets the definition decrypt its secret args when it runs', () => {
+            class ExposedDef extends ConfigurableOperationDef {
+                hash(args: Array<{ name: string; value: string }>) {
+                    return this.argsArrayToHash(args);
+                }
+            }
+            const exposed = new ExposedDef({
+                code: 'plugin-rule',
+                description: [{ languageCode: LanguageCode.en, value: 'A plugin rule' }],
+                args: { apiKey: { type: 'string', secret: true } },
+            });
+            const encryption = createEncryptionStrategy();
+            const stored = createService(encryption).parseInput([exposed], {
+                code: 'plugin-rule',
+                arguments: [{ name: 'apiKey', value: 'sk_live_1' }],
+            });
+
+            expect(exposed.hash(stored.args)).toEqual({ apiKey: 'sk_live_1' });
+        });
+    });
+
+    it('serializes the default values of every type', () => {
+        const defaults = createDef({
+            when: { type: 'datetime', defaultValue: new Date('2026-01-02T03:04:05.000Z') },
+            count: { type: 'int', defaultValue: 3 },
+            names: { type: 'string', list: true, defaultValue: ['a', 'b'] },
+            text: { type: 'string', defaultValue: 'plain' },
+        });
+        const result = service.parseInput([defaults], { code: 'plugin-rule', arguments: [] });
+
+        expect(result.args).toEqual([
+            { name: 'when', value: '2026-01-02T03:04:05.000Z' },
+            { name: 'count', value: '3' },
+            { name: 'names', value: '["a","b"]' },
+            { name: 'text', value: 'plain' },
+        ]);
+    });
+
+    it('checks every item of a list against the ui options', () => {
+        const listDef = createDef({
+            modes: {
+                type: 'string',
+                list: true,
+                ui: { component: 'select-form-input', options: [{ value: 'a' }, { value: 'b' }] },
+            },
+        });
+        const parse = (value: string) =>
+            service.parseInput([listDef], { code: 'plugin-rule', arguments: [{ name: 'modes', value }] });
+
+        expect(parse('["a","b"]').args).toEqual([{ name: 'modes', value: '["a","b"]' }]);
+        expect(() => parse('["a","c"]')).toThrow('error.invalid-configurable-argument-value');
+    });
+
+    it('ignores ui options that are not a list', () => {
+        const oddDef = createDef({
+            mode: { type: 'string', ui: { component: 'custom-form-input', options: 'not-a-list' } },
+        });
+        const result = service.parseInput([oddDef], {
+            code: 'plugin-rule',
+            arguments: [{ name: 'mode', value: 'x' }],
+        });
+
+        expect(result.args).toEqual([{ name: 'mode', value: 'x' }]);
     });
 
     it('parseInputForExecution validates without encrypting', () => {
@@ -188,9 +292,40 @@ describe('ConfigArgService with a list of definitions', () => {
 });
 
 describe('ConfigArgService with a core operation type', () => {
+    const condition = createDef({
+        amount: { type: 'int', required: true },
+        note: { type: 'string', required: false },
+    });
+
     it('refuses an unknown code', () => {
         expect(() =>
             createService().parseInput('PromotionCondition', { code: 'nope', arguments: [] }),
         ).toThrow('error.no-configurable-operation-def-with-code-found');
+    });
+
+    it('keeps its lenient checks', () => {
+        const service = createService(undefined, [condition]);
+        const result = service.parseInput('PromotionCondition', {
+            code: 'plugin-rule',
+            arguments: [
+                { name: 'note', value: 'x' },
+                { name: 'amount', value: '1.5' },
+                { name: 'unknown', value: 'y' },
+            ],
+        });
+
+        // An unknown arg is dropped, a value is not type-checked and no default value is added.
+        expect(result.args).toEqual([
+            { name: 'amount', value: '1.5' },
+            { name: 'note', value: 'x' },
+        ]);
+    });
+
+    it('still checks the required args', () => {
+        const service = createService(undefined, [condition]);
+
+        expect(() =>
+            service.parseInput('PromotionCondition', { code: 'plugin-rule', arguments: [] }),
+        ).toThrow('error.configurable-argument-is-required');
     });
 });

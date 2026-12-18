@@ -76,6 +76,8 @@
     "no-active-sales-channel": "No active SalesChannel is set on the RequestContext.",
     "no-active-store": "No active Store is set on the RequestContext.",
     "no-active-tax-zone": "The active tax zone could not be determined. Ensure a default tax zone is set for the current Market.",
+    "unknown-configurable-argument": "The operation \"{ code }\" has no argument \"{ name }\". Its arguments are: { available }",
+    "invalid-configurable-argument-value": "The value { value } is not allowed for the argument \"{ name }\" of the operation \"{ code }\"",
     "no-configurable-operation-def-with-code-found": "No { type } with the code \"{ code }\" could be found",
     "global-price-needs-currency-code": "A global context has no Market, so a price without a currency cannot be stored for a global Product. Pass the price with its currencyCode in \"prices\"",
     "global-stock-needs-stock-location": "A global context has no Store, so stock on hand without a StockLocation cannot be recorded for a global Product. Pass it as \"stockLevels\" with a stockLocationId",
