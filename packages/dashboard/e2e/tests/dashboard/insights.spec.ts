@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, showOnlyDefaultStore, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -106,6 +106,9 @@ test.describe('Dashboard Insights', () => {
 });
 
 test.describe('Setup checklist', () => {
+    // The checklist is of one Store, which the Stores of "Store of Home" below must not change
+    test.beforeEach(({ page }) => showOnlyDefaultStore(page));
+
     const finding = (code: string, severity: 'ERROR' | 'WARNING', message: string) => ({
         code,
         severity,
@@ -179,6 +182,7 @@ test.describe('Setup checklist', () => {
 
         // A new finding opens the list again.
         await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await showOnlyDefaultStore(page);
         await mockStoreReadiness(page, {
             data: {
                 storeReadiness: {
