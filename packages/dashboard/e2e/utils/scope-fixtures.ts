@@ -51,7 +51,7 @@ export class ScopeFixtures {
      */
     async createStore(
         code: string,
-        settings: { globalCatalog?: 'ALL' | 'SELECTED'; poolId?: string } = {},
+        settings: { currencyCode?: string; globalCatalog?: 'ALL' | 'SELECTED'; poolId?: string } = {},
     ): Promise<string> {
         const { zones } = await this.gql(
             `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
