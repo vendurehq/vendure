@@ -1,3 +1,38 @@
+## 3.9.0 (2026-12-18)
+
+
+#### Fixes
+
+* show modify-order errors and share struct custom field handling with MCP (#6464) ([0769b79](https://github.com/vendurehq/vendure/commit/0769b79)), closes [#6464](https://github.com/vendurehq/vendure/issues/6464)
+* **core** drop the createdAt-only index of job_record (#5615) ([55705df](https://github.com/vendurehq/vendure/commit/55705df)), closes [#5615](https://github.com/vendurehq/vendure/issues/5615)
+* **core** pick the next job in the sql job queue with an index seek (#5496) ([82323c9](https://github.com/vendurehq/vendure/commit/82323c9)), closes [#5496](https://github.com/vendurehq/vendure/issues/5496) [#5495](https://github.com/vendurehq/vendure/issues/5495)
+* **core** refund exactly priced order lines at the amount recorded when they were cancelled (#6465) ([c9f23ed](https://github.com/vendurehq/vendure/commit/c9f23ed)), closes [#6465](https://github.com/vendurehq/vendure/issues/6465)
+* **core** refuse an admin password reset when the Shop API has no native authentication (#6463) ([68c9cea](https://github.com/vendurehq/vendure/commit/68c9cea)), closes [#6463](https://github.com/vendurehq/vendure/issues/6463)
+* **core** stop the SQL job queue failing with error 1020 on MariaDB 11.6.2 and later (#6462) ([ff51e94](https://github.com/vendurehq/vendure/commit/ff51e94)), closes [#6462](https://github.com/vendurehq/vendure/issues/6462)
+* **dashboard** improve RTL layout and locale handling (#6242) ([d176510](https://github.com/vendurehq/vendure/commit/d176510)), closes [#6242](https://github.com/vendurehq/vendure/issues/6242)
+* **v4-upgrade-plugin** record the mark of a first pre-backfill run at its start (#6471) ([2d21427](https://github.com/vendurehq/vendure/commit/2d21427)), closes [#6471](https://github.com/vendurehq/vendure/issues/6471)
+
+#### Features
+
+* **core,dashboard** add requestCustomerPasswordReset admin mutation (#4763) ([aaa7ca5](https://github.com/vendurehq/vendure/commit/aaa7ca5)), closes [#4763](https://github.com/vendurehq/vendure/issues/4763)
+* **core** allow several variants on a product without option groups (#5385) ([30592a0](https://github.com/vendurehq/vendure/commit/30592a0)), closes [#5385](https://github.com/vendurehq/vendure/issues/5385)
+* **core** invite administrators by email instead of setting their password (#6289) ([64abf00](https://github.com/vendurehq/vendure/commit/64abf00)), closes [#6289](https://github.com/vendurehq/vendure/issues/6289)
+* **core** let an ERP set exact order line prices and tax amounts (#5974) ([7357241](https://github.com/vendurehq/vendure/commit/7357241)), closes [#5974](https://github.com/vendurehq/vendure/issues/5974)
+* **core** wake the job queue with LISTEN/NOTIFY instead of polling (#5334) ([8c8bf5a](https://github.com/vendurehq/vendure/commit/8c8bf5a)), closes [#5334](https://github.com/vendurehq/vendure/issues/5334)
+* **dashboard** pass the related entity of a readonly relation custom field to its component (#5802) ([340e29b](https://github.com/vendurehq/vendure/commit/340e29b)), closes [#5802](https://github.com/vendurehq/vendure/issues/5802)
+* **mcp-plugin** return the readable custom fields in the tool outputs (#5657) ([d16c989](https://github.com/vendurehq/vendure/commit/d16c989)), closes [#5657](https://github.com/vendurehq/vendure/issues/5657)
+* **v4-upgrade-plugin** pre-backfill the order pricing snapshot on a running 3.9 database (#6234) ([58ba795](https://github.com/vendurehq/vendure/commit/58ba795)), closes [#6234](https://github.com/vendurehq/vendure/issues/6234)
+
+#### Perf
+
+* **core** drop the redundant productVariantId index of stock_level (#5668) ([fced0d8](https://github.com/vendurehq/vendure/commit/fced0d8)), closes [#5668](https://github.com/vendurehq/vendure/issues/5668)
+
+
+### BREAKING CHANGE
+
+* v3.9 requires a database migration. It adds nullable columns to `administrator` (`invitedAt`, `invitedById`), `order_line` (`quotedLinePrice`, `quotedQuantity`) and `order_line_reference` (`price`, `priceWithTax`, `pricedExactly`). For those using the DefaultJobQueuePlugin it also adds an index on the `queueName`, `state` and `createdAt` columns of `job_record` and drops the index on `job_record.createdAt`. It drops the index on `stock_level.productVariantId`. Generate the migration for your database and review it before you deploy.
+* Inviting an administrator by email needs three changes in a project created before v3.9: copy the `admin-invite` folder from `node_modules/@vendure/email-plugin/templates/` into your email templates folder, set the `adminInviteUrl` global template variable of the EmailPlugin, and add `adminInviteHandler` if you pass your own `handlers` list instead of `defaultEmailHandlers`. Until then, choose "Set a password now" when you create an administrator. See [Inviting administrators](https://docs.vendure.io/guides/core-concepts/user-management/#inviting-administrators).
+
 ## <small>3.8.3 (2026-12-11)</small>
 
 
