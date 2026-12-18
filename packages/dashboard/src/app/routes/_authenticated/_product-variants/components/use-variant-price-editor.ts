@@ -4,7 +4,11 @@ import {
     createFormSchemaFromFields,
     getDefaultValuesFromFields,
 } from '@/vdb/framework/form-engine/form-schema-tools.js';
-import { deepEqual, transformRelationFields } from '@/vdb/framework/form-engine/utils.js';
+import {
+    deepEqual,
+    pickChangedCustomFields,
+    transformRelationFields,
+} from '@/vdb/framework/form-engine/utils.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import type { VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
@@ -214,14 +218,17 @@ export function useVariantPriceEditor(
         }
         const entryInput = (row: PriceRow) => {
             const value = amount(row);
-            const changed = !deepEqual(before.get(priceKey(row))?.customFields ?? {}, row.customFields);
+            const changed = pickChangedCustomFields(
+                row.customFields,
+                before.get(priceKey(row))?.customFields,
+            );
             return {
                 productVariantId: id,
                 minQuantity: row.minQuantity,
                 type: row.type,
                 ...(row.type === 'FIXED_PRICE' ? { price: value } : { percentage: value }),
                 ...(changed
-                    ? removeReadonlyAndLocalizedCustomFields({ customFields: row.customFields }, customFields)
+                    ? removeReadonlyAndLocalizedCustomFields({ customFields: changed }, customFields)
                     : {}),
             };
         };

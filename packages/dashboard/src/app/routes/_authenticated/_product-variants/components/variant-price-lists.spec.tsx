@@ -80,6 +80,7 @@ vi.mock('@/vdb/hooks/use-server-config.js', () => ({
                       entityName: 'PriceListEntry',
                       customFields: [
                           { name: 'note', type: 'string', nullable: !role.required },
+                          { name: 'terms', type: 'string', nullable: true },
                           { name: 'audit', type: 'string', readonly: true, nullable: true },
                       ],
                   },
@@ -574,7 +575,8 @@ describe('variant price editor', () => {
     it('batches wholesale tiers by list, sending only writable custom fields changed on each tier', async () => {
         role.customFields = true;
         const wholesale = { ...local, targets: [{ type: 'customerGroup', targetId: 'retailers' }] };
-        await render([entry(wholesale, 10900)], [], [markets[1]]);
+        const customFields = { note: 'retained', terms: '30 days' };
+        await render([{ ...entry(wholesale, 10900), customFields }], [], [markets[1]]);
         expect(screen.getByRole('textbox', { name: 'Note' })).toHaveProperty('value', 'retained');
         await enter(/Note/, 'new terms');
         await act(async () => {

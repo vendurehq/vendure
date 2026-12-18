@@ -1,5 +1,5 @@
 import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
-import { deepEqual } from '@/vdb/framework/form-engine/utils.js';
+import { pickChangedCustomFields } from '@/vdb/framework/form-engine/utils.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 
 import type {
@@ -50,8 +50,8 @@ export function rebaseDraft(draft: PriceRow, read: PriceRow | undefined, stored:
         return stored ? { ...stored, remove: true } : undefined;
     }
     const customFields =
-        stored && read && deepEqual(draft.customFields, read.customFields)
-            ? stored.customFields
+        stored && read
+            ? { ...stored.customFields, ...pickChangedCustomFields(draft.customFields, read.customFields) }
             : draft.customFields;
     return { ...draft, id: stored?.id, read: stored?.read, customFields };
 }
