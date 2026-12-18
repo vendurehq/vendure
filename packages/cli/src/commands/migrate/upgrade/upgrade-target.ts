@@ -1,6 +1,7 @@
 import { CommandContext, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import type { DataSourceOptions } from 'typeorm';
 
+import type { ProjectConfig } from '../../../shared/load-project-config.js';
 import { requireFromProject } from '../../../shared/project-core.js';
 import { openMigrationProject } from '../migration-project.js';
 
@@ -23,6 +24,11 @@ export interface UpgradeTarget {
     decisions: LoadedUpgradeDecisions;
     /** The config checks of the preflight. Absent with `--db-url`, which skips the config. */
     config?: PreflightInput['config'];
+    /**
+     * The project's Vendure config, with the connection of the target, for the phases that call
+     * the project's v4 core. Absent when the config was not loaded.
+     */
+    project?: { config: ProjectConfig; connectionOptions: DataSourceOptions };
     coreVersion: string | undefined;
 }
 
@@ -54,7 +60,7 @@ export async function openUpgradeTarget(
     if (isErrorResult(resolved)) {
         return resolved;
     }
-    const { configured, fromUrl } = resolved;
+    const { configured, fromUrl, project } = resolved;
     const options = targetConnectionOptions(configured, fromUrl);
     let connection: UpgradeConnection;
     try {
@@ -75,6 +81,7 @@ export async function openUpgradeTarget(
                       migrations: connection.migrations,
                   },
               }),
+        ...(project ? { project: { config: project, connectionOptions: options } } : {}),
         coreVersion: projectCoreVersion(ctx.cwd),
     };
 }
@@ -84,7 +91,9 @@ async function resolveConnectionOptions(
     input: UpgradeInput,
     ctx: Pick<CommandContext, 'cwd' | 'signal'>,
     configWithDbUrl: boolean,
-): Promise<{ configured?: DataSourceOptions; fromUrl?: DataSourceOptions } | ErrorResult> {
+): Promise<
+    { configured?: DataSourceOptions; fromUrl?: DataSourceOptions; project?: ProjectConfig } | ErrorResult
+> {
     let fromUrl: DataSourceOptions | undefined;
     if (input.dbUrl) {
         try {
@@ -100,7 +109,7 @@ async function resolveConnectionOptions(
     if (isErrorResult(project)) {
         return project;
     }
-    return { configured: project.config.dbConnectionOptions, fromUrl };
+    return { configured: project.config.dbConnectionOptions, fromUrl, project };
 }
 
 /**

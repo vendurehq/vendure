@@ -137,31 +137,63 @@ vendure migrate run --config ./src/vendure-config.ts
 
 ## vendure migrate upgrade finish
 
-After a rolling deployment, once every v3 server has stopped: generate and run the removal of the v3 tables. Not implemented yet.
+After a rolling deployment, once every v3 server has stopped: check the database as verify does, then write and run the migration that removes the v3 tables, and report what v3 servers changed that it did not apply. It refuses while verify finds a blocker. On a database without the v3 tables it does nothing. It needs the v4 packages in the project.
 
 ```bash
 vendure migrate upgrade finish [options]
 ```
 
 - **Behavior:** `destructive`. Can destroy data. It asks for a named consent first.
-- **Developer MCP tool:** none. This command runs only on the command line.
+- **Developer MCP tool:** `migrate_upgrade_finish`
+- Shows a preview of what it will do before it asks for consent.
 
 ### Options
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
+| `--output-dir <output-dir>` | string | The folder of the finish migration. Default: the folder of the migrations of the config. |
+
+### Consents
+
+Without the consent, the command returns `incomplete` with a preview and a digest. Pass the digest as the value of the consent to run it. `--yes` never grants a consent.
+
+- `--backup <digest>`: The database has a backup. The removal drops the v3 tables, and it cannot be reverted.
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `database` | object | The database that was read, without credentials. |
+| `nothingToDo` | boolean | True when the v3 tables were removed already, so nothing was written or run. |
+| `migrationFile` | string or null | The finish migration: written by this run, or one an earlier run wrote. Null when nothing was to do. |
+| `migrationsRan` | array of string | The migrations that ran. |
+| `notApplied` | array of string | The warnings of the removal: what v3 servers changed since the upgrade that it did not apply, and the v3 tables it kept. |
+| `phase` | `"in-progress"` or `"finish-pending"` or `"migrated"` | The phase after the run. |
+| `findings` | array of object | The findings of verify: before the run when it refused, or else after it. |
+| `legacyTables` | array of string | The v3 tables of the Channels that are left. |
 
 ### Errors
 
-- `migrate.upgrade-phase-not-implemented` (exit code 1)
+- `migrate.config-unreadable` (exit code 1)
+- `config.resolver-failed` (exit code 1)
+- `migrate.upgrade-db-url-invalid` (exit code 1)
+- `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-database-unreadable` (exit code 1)
+- `migrate.upgrade-needs-v4-packages` (exit code 1)
+- `migrate.upgrade-verify-not-upgraded` (exit code 1)
+- `migrate.upgrade-verify-failed` (exit code 1)
+- `migrate.upgrade-finish-not-ready` (exit code 1)
+- `migrate.upgrade-finish-not-loaded` (exit code 1)
+- `migrate.upgrade-finish-failed` (exit code 1)
 
 ### Examples
 
 ```bash
 vendure migrate upgrade finish
+vendure migrate upgrade finish --output-dir src/migrations
 ```
 
 <a name="migrate-upgrade-generate"></a>
@@ -182,7 +214,7 @@ vendure migrate upgrade generate [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 
 ### Errors
@@ -213,7 +245,7 @@ vendure migrate upgrade preview [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 | `--only <only...>` | array of `"channels"` or `"role-assignments"` or `"slug-conflicts"` or `"timestamptz"` or `"order-pricing"` or `"stock-settings"` | Run only this section of the preview. Repeat the flag for more sections. Default: every section. |
 | `--output <output>` | string | Also write the preview as JSON to this file, to compare a later preview with it (--compare). It is the only file the command writes. |
@@ -278,7 +310,7 @@ vendure migrate upgrade rehearse [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 
 ### Errors
@@ -309,7 +341,7 @@ vendure migrate upgrade run [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 
 ### Errors
@@ -340,7 +372,7 @@ vendure migrate upgrade status [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 
 ### Output
@@ -375,29 +407,56 @@ vendure migrate upgrade status --db-url postgres://readonly@db.example.com/shop
 
 ## vendure migrate upgrade verify
 
-Check a database after the upgrade migrations ran: the schema, the data checks that v4 runs at startup, and the counts the preview predicted. Not implemented yet.
+Check a database after the upgrade migrations ran: the migrations that have not run, whether the schema matches the entities, the data checks with which v4 refuses to start, the counts that a saved preview predicted, the SKU conflicts and what is left to do. It only reads. It needs the v4 packages in the project. A blocker fails the run.
 
 ```bash
 vendure migrate upgrade verify [options]
 ```
 
 - **Behavior:** `readonly`. Read-only. It changes nothing.
-- **Developer MCP tool:** none. This command runs only on the command line.
+- **Developer MCP tool:** `migrate_upgrade_verify`
 
 ### Options
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `--config <config>` | string | The path to a custom Vendure config file. |
-| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview still loads the config, and keeps its entityPrefix, migrations and Postgres schema. |
+| `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
+| `--compare <compare>` | string | A preview saved with "vendure migrate upgrade preview --output", whose predicted Stores, Markets, SalesChannels, Seller Listings and Orders of each Store are compared with the database. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `database` | object | The database that was read, without credentials. |
+| `phase` | `"in-progress"` or `"finish-pending"` or `"migrated"` | in-progress: part of the upgrade has not run. finish-pending: only the removal of the v3 tables is left. migrated: the upgrade has run. |
+| `steps` | array of object | The parts of the upgrade, in the order they run, as the database shows them. |
+| `findings` | array of object | What is wrong or left to do. A blocker fails the run, and makes finish refuse. |
+| `pendingMigrations` | array of string or null | The project's migrations that the database has not applied. Null when they were not read. |
+| `schemaChanges` | array of string or null | The statements a migration generated now would hold. Null when the checks did not run, because migrations are pending. |
+| `dataMigrations` | array of object or null | The checks with which Vendure v4 refuses to start or warns. Null when they did not run. |
+| `counts` | object or null | The Stores, Markets, SalesChannels, Seller Listings and Orders of each Store, as --compare names them. |
+| `comparison` (optional) | object | The comparison with the preview of --compare. |
+| `skuConflicts` | array of object or null | The SKUs that more than one ProductVariant of the same owner uses. |
+| `legacyTables` | array of string | The v3 tables of the Channels that are left. |
 
 ### Errors
 
-- `migrate.upgrade-phase-not-implemented` (exit code 1)
+- `migrate.config-unreadable` (exit code 1)
+- `config.resolver-failed` (exit code 1)
+- `migrate.upgrade-db-url-invalid` (exit code 1)
+- `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-database-unreadable` (exit code 1)
+- `migrate.upgrade-preview-compare-invalid` (exit code 1)
+- `migrate.upgrade-needs-v4-packages` (exit code 1)
+- `migrate.upgrade-verify-not-upgraded` (exit code 1)
+- `migrate.upgrade-verify-failed` (exit code 1)
 
 ### Examples
 
 ```bash
 vendure migrate upgrade verify
+vendure migrate upgrade verify --compare preview.json
+vendure migrate upgrade verify --json
 ```
