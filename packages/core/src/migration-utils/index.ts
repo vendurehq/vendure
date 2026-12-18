@@ -61,6 +61,11 @@ export {
     migrateCustomerStoreLinks,
     removeLegacyCustomerChannelTable,
 } from './v4_0_customer_store_links';
+export {
+    V4DataMigrationCheck,
+    V4DataMigrationFinding,
+    checkV4DataMigrations,
+} from './v4_0_data_migration_checks';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
 export { KeptLegacyChannelTable, LegacyChannelTableDropResult } from './v4_0_legacy_channel_tables';
 export {

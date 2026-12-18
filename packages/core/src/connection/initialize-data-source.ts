@@ -2,7 +2,9 @@ import { DataSource, DataSourceOptions, EntityMetadata } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
 import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import { isV3ChannelSchema } from '../migration-utils/v4_0_channels';
 import { assertNoCustomersWithoutPoolToSynchronize } from '../migration-utils/v4_0_customer_pools';
+import { V4_UPGRADE_HINT } from '../migration-utils/v4_0_data_migration_checks';
 import { assertEntityIdColumnsMigrated } from '../migration-utils/v4_0_entity_id_foreign_keys';
 import { assertNoV3OrdersToSynchronize } from '../migration-utils/v4_0_order_pricing_upgrade';
 import {
@@ -38,6 +40,7 @@ export async function initializeDataSource(options: DataSourceOptions): Promise<
             await dataSource.runMigrations({ transaction: options.migrationsTransactionMode });
         }
         if (options.synchronize) {
+            await refuseToSynchronizeV3Database(dataSource);
             await assertDateColumnTypesMatch(dataSource);
             await assertEntityIdColumnsReady(dataSource);
             await refuseToSynchronizeV3Orders(dataSource);
@@ -111,6 +114,27 @@ export function pinMysqlSessionTimezone(dataSource: DataSource) {
             return cluster;
         },
     });
+}
+
+/**
+ * Refuse to synchronize a database which Vendure v3 created: the upgrade to v4 migrates data,
+ * which synchronizing the schema cannot do. Synchronizing first would also drop v3 columns and
+ * tables which the data migrations read. The v4 migration upgrades it, and creates the `store`
+ * table, after which the database is synchronized as usual.
+ */
+async function refuseToSynchronizeV3Database(dataSource: DataSource) {
+    const queryRunner = dataSource.createQueryRunner();
+    try {
+        if (await isV3ChannelSchema(queryRunner)) {
+            throw new Error(
+                'This database was created by Vendure v3, and dbConnectionOptions.synchronize cannot ' +
+                    'upgrade it: the upgrade migrates data, which synchronizing the schema would drop. ' +
+                    `Set synchronize to false for the upgrade. ${V4_UPGRADE_HINT}`,
+            );
+        }
+    } finally {
+        await queryRunner.release();
+    }
 }
 
 /**

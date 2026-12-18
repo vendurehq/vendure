@@ -1,8 +1,9 @@
 import { EventEmitter } from 'events';
 import { DataSource } from 'typeorm';
+import { SqljsDriver } from 'typeorm/driver/sqljs/SqljsDriver';
 import { describe, expect, it, vi } from 'vitest';
 
-import { pinMysqlSessionTimezone } from './initialize-data-source';
+import { initializeDataSource, pinMysqlSessionTimezone } from './initialize-data-source';
 
 function fakeMysqlDataSource(timezone?: string) {
     const pools: EventEmitter[] = [];
@@ -62,5 +63,35 @@ describe('pinMysqlSessionTimezone()', () => {
         pinMysqlSessionTimezone(dataSource);
         (dataSource.driver as any).mysql.createPool({});
         expect(connect(pools[0]).query).not.toHaveBeenCalled();
+    });
+});
+
+describe('initializeDataSource() with synchronize', () => {
+    /** An sql.js database with the given tables, each with an id column only. */
+    async function databaseWithTables(tables: string[]): Promise<Uint8Array> {
+        const dataSource = await new DataSource({ type: 'sqljs' }).initialize();
+        try {
+            for (const table of tables) {
+                await dataSource.query(`CREATE TABLE "${table}" ("id" integer PRIMARY KEY NOT NULL)`);
+            }
+            return (dataSource.driver as SqljsDriver).export();
+        } finally {
+            await dataSource.destroy();
+        }
+    }
+
+    it('refuses a database which Vendure v3 created, and names the upgrade command', async () => {
+        const database = await databaseWithTables(['channel', 'product']);
+
+        await expect(initializeDataSource({ type: 'sqljs', database, synchronize: true })).rejects.toThrow(
+            /created by Vendure v3[\s\S]*Set synchronize to false[\s\S]*npx vendure migrate upgrade/,
+        );
+    });
+
+    it('synchronizes a database whose Channels have been migrated to Stores', async () => {
+        const database = await databaseWithTables(['channel', 'store']);
+
+        const dataSource = await initializeDataSource({ type: 'sqljs', database, synchronize: true });
+        await dataSource.destroy();
     });
 });

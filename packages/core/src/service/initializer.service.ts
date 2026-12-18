@@ -1,29 +1,15 @@
 import { Injectable } from '@nestjs/common';
 
-import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/logger/vendure-logger';
 import { TransactionalConnection } from '../connection/transactional-connection';
 import { Administrator } from '../entity/administrator/administrator.entity';
 import { EventBus } from '../event-bus';
 import { InitializerEvent } from '../event-bus/events/initializer-event';
-import { withChannelsMigrationHint } from '../migration-utils/channels-migration-hint';
-import { assertCustomerPoolsMigrated } from '../migration-utils/v4_0_customer_pools';
-import { assertGlobalStockSettingsMigrated } from '../migration-utils/v4_0_global_stock_settings';
-import { assertOrderPricingSnapshotComplete } from '../migration-utils/v4_0_order_pricing_upgrade';
-import { assertOrderStoresMigrated } from '../migration-utils/v4_0_order_stores';
-import {
-    ensureRoleAssignmentDataMigrated,
-    hasLegacyRoleTables,
-} from '../migration-utils/v4_0_role_assignments';
-import {
-    ensureCatalogAssignmentsMigrated,
-    findLegacyCatalogAssignmentTables,
-} from '../migration-utils/v4_0_stores_catalog';
-import { ensureStoreMirrorInSync } from '../migration-utils/v4_0_stores_mirror';
-import {
-    ensureProductVariantPricesMigrated,
-    hasLegacyProductVariantPriceTable,
-} from '../migration-utils/v4_0_stores_prices';
+import { assertV4DataMigrationsComplete } from '../migration-utils/v4_0_data_migration_checks';
+import { hasLegacyRoleTables } from '../migration-utils/v4_0_role_assignments';
+import { findLegacyCatalogAssignmentTables } from '../migration-utils/v4_0_stores_catalog';
+import { writeStoresOfNewChannels } from '../migration-utils/v4_0_stores_mirror';
+import { hasLegacyProductVariantPriceTable } from '../migration-utils/v4_0_stores_prices';
 
 import { AdministratorService } from './services/administrator.service';
 import { GlobalSettingsService } from './services/global-settings.service';
@@ -58,15 +44,13 @@ export class InitializerService {
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
         private paymentMethodService: PaymentMethodService,
-        private configService: ConfigService,
     ) {}
 
     async onModuleInit() {
         await this.awaitDbSchemaGeneration();
-        await withChannelsMigrationHint(() => this.assertStockSettingsMigrated());
-        await this.assertOrderPricingSnapshotComplete();
-        await withChannelsMigrationHint(() => this.assertCustomerPoolsMigrated());
-        await withChannelsMigrationHint(() => this.assertOrderStoresMigrated());
+        // Before the checks: the prices check counts a Channel without a Store as not migrated
+        await this.writeStoresOfNewChannels();
+        await this.assertDataMigrationsComplete();
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -76,14 +60,6 @@ export class InitializerService {
         await this.zoneService.initZones();
         await this.globalSettingsService.initGlobalSettings();
         await this.sellerService.initSellers();
-        // Before initStores(), which creates a Store on a database without one: that would hide a
-        // v3 database on which the helper has never run.
-        await withChannelsMigrationHint(() => this.ensureStoreMirrorInSync());
-        // After the Store mirror, since the copied rows refer to the Stores
-        await withChannelsMigrationHint(() => this.ensureRoleAssignmentDataMigrated());
-        await withChannelsMigrationHint(() => this.ensureCatalogAssignmentsMigrated());
-        // After the Store mirror, which writes the base lists that the prices go to
-        await withChannelsMigrationHint(() => this.ensureProductVariantPricesMigrated());
         await this.warnAboutLegacyTables();
         await this.storeService.initStores();
         await this.roleService.initRoles();
@@ -96,133 +72,34 @@ export class InitializerService {
     }
 
     /**
-     * Refuses to start on a database whose pre-v4 role grants have not been migrated: the
-     * role_assignment table would be empty and every Administrator except the configured
-     * superadmin would be locked out. With synchronize enabled there is no migration to run
-     * the data migration from, so it runs here instead. It runs after ensureStoreMirrorInSync(),
-     * because the migrated assignments refer to the Stores of the Channels.
-     *
-     * The pre-v4 tables which are left in place are reported by warnAboutLegacyTables().
+     * Refuses to start on a database upgraded from v3 whose data migrations have not run, with one
+     * error which lists each of them and names the command which upgrades the database (see
+     * checkV4DataMigrations). Vendure migrates no data on startup, also not with synchronize
+     * enabled: the data migrations run from the v4 migration.
      */
-    private async ensureRoleAssignmentDataMigrated() {
+    private async assertDataMigrationsComplete() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
-            const migrated = await ensureRoleAssignmentDataMigrated(queryRunner, {
-                synchronize: !!this.connection.rawConnection.options.synchronize,
-            });
-            if (migrated) {
-                Logger.info('Migrated the pre-v4 role grants to role assignments (synchronize is enabled)');
-            }
+            await assertV4DataMigrationsComplete(queryRunner, { warn: message => Logger.warn(message) });
         } finally {
             await queryRunner.release();
         }
     }
 
     /**
-     * Refuses to start on a v3 database whose inventory tracking or out-of-stock threshold
-     * setting has not been moved from the GlobalSettings to the Channels (see
-     * assertGlobalStockSettingsMigrated). The error names every helper still to be called. The
-     * migrations themselves run from the user's v4 migration, not here.
+     * Writes the Store, Market and SalesChannel of each Channel which a v3 server created during a
+     * rolling deployment, and logs a warning (see writeStoresOfNewChannels). Writes nothing before
+     * the v4 migration has written the Stores of the Channels.
      */
-    private async assertStockSettingsMigrated() {
+    private async writeStoresOfNewChannels() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
-            await assertGlobalStockSettingsMigrated(queryRunner);
+            await writeStoresOfNewChannels(queryRunner, { warn: message => Logger.warn(message) });
         } finally {
             await queryRunner.release();
         }
-    }
-
-    /**
-     * Refuses to start while a Customer or CustomerGroup has no CustomerPool, i.e. the v4
-     * migration's migrateCustomersToPools() hasn't run (see assertCustomerPoolsMigrated).
-     */
-    private async assertCustomerPoolsMigrated() {
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        try {
-            await assertCustomerPoolsMigrated(queryRunner);
-        } finally {
-            await queryRunner.release();
-        }
-    }
-
-    /**
-     * Refuses to start while `order.storeId` is missing, or nullable after the v3 tables are gone
-     * (see assertOrderStoresMigrated).
-     */
-    private async assertOrderStoresMigrated() {
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        try {
-            await assertOrderStoresMigrated(queryRunner, { warn: message => Logger.warn(message) });
-        } finally {
-            await queryRunner.release();
-        }
-    }
-
-    /**
-     * Refuses to start while an order has no order pricing snapshot, i.e. the v4 migration's
-     * backfill hasn't run or finished (see assertOrderPricingSnapshotComplete).
-     */
-    private async assertOrderPricingSnapshotComplete() {
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        try {
-            await assertOrderPricingSnapshotComplete(queryRunner, { warn: message => Logger.warn(message) });
-        } finally {
-            await queryRunner.release();
-        }
-    }
-
-    /**
-     * Refuses to start on a v3 database whose Channels have never been mirrored into Stores,
-     * Markets and SalesChannels, unless synchronize is enabled. Writes the rows of the Channels
-     * which a v3 server created since, and logs a warning (see ensureStoreMirrorInSync).
-     */
-    private async ensureStoreMirrorInSync() {
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        try {
-            await ensureStoreMirrorInSync(queryRunner, {
-                synchronize: !!this.connection.rawConnection.options.synchronize,
-                warn: message => Logger.warn(message),
-            });
-        } finally {
-            await queryRunner.release();
-        }
-        // The check may have written Stores, and a migration before it may have too
+        // A migration before startup may have written Stores
         this.storeService.clearStoreCaches();
-    }
-
-    /**
-     * Refuses to start on a v3 database whose catalog has not been migrated to the Stores, unless
-     * synchronize is enabled, in which case it migrates it (see ensureCatalogAssignmentsMigrated).
-     * The counts it returns are ignored: the helpers log what they do.
-     */
-    private async ensureCatalogAssignmentsMigrated() {
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        try {
-            // The helper logs what it copies and skips to the Vendure Logger
-            await ensureCatalogAssignmentsMigrated(queryRunner, {
-                synchronize: !!this.connection.rawConnection.options.synchronize,
-                allStores: this.configService.catalogOptions.storeCatalogMigration.allStores,
-            });
-        } finally {
-            await queryRunner.release();
-        }
-    }
-
-    /**
-     * Refuses to start on a v3 database whose ProductVariant prices have not been copied to
-     * PriceLists, unless synchronize is enabled, in which case it copies them (see
-     * ensureProductVariantPricesMigrated).
-     */
-    private async ensureProductVariantPricesMigrated() {
-        const queryRunner = this.connection.rawConnection.createQueryRunner();
-        try {
-            await ensureProductVariantPricesMigrated(queryRunner, {
-                synchronize: !!this.connection.rawConnection.options.synchronize,
-            });
-        } finally {
-            await queryRunner.release();
-        }
     }
 
     /**
