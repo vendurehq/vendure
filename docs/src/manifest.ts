@@ -1119,9 +1119,9 @@ const manifestInput: DocsPackageManifestInput = {
                             file: file('docs/user-guide/settings/administrators-roles.mdx'),
                         },
                         {
-                            title: 'Channels',
-                            slug: 'channels',
-                            file: file('docs/user-guide/settings/channels.mdx'),
+                            title: 'Stores, Markets and Sales Channels',
+                            slug: 'stores',
+                            file: file('docs/user-guide/settings/stores.mdx'),
                         },
                         {
                             title: 'Countries & Zones',

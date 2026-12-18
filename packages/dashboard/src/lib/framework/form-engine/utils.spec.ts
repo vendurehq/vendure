@@ -8,6 +8,7 @@ import { ConfigurableFieldDef } from './form-engine-types.js';
 import {
     convertEmptyStringsToNull,
     deepEqual,
+    getChangedCustomFields,
     getChangedTopLevelFields,
     isFieldNullable,
     isRedactedSecretValue,
@@ -1295,6 +1296,74 @@ describe('pruneToChangedFields', () => {
     it('returns the full payload when there is no change set', () => {
         const values = { id: '1', name: 'new' };
         expect(pruneToChangedFields(values, undefined)).toEqual(values);
+    });
+
+    it('keeps only the changed custom fields', () => {
+        const values = { id: '1', name: 'old', customFields: { color: 'blue', sizes: [], brandId: '7' } };
+        const pruned = pruneToChangedFields(
+            values,
+            new Set(['id', 'customFields']),
+            false,
+            new Set(['color']),
+        );
+        expect(pruned).toEqual({ id: '1', customFields: { color: 'blue' } });
+        expect(pruneToChangedFields(values, new Set(['id']), true, new Set(['color']))).toEqual(values);
+    });
+
+    it('leaves the custom fields out instead of sending an empty object', () => {
+        const values = { id: '1', customFields: { color: 'red' } };
+        const changedFields = new Set(['id', 'customFields']);
+        expect(pruneToChangedFields(values, changedFields, false, new Set())).toEqual({ id: '1' });
+        // An extension set the readonly `views`, which the page has removed from the values
+        expect(pruneToChangedFields(values, changedFields, false, new Set(['views']))).toEqual({ id: '1' });
+    });
+
+    it('leaves the custom fields out when none changed', () => {
+        const pruned = pruneToChangedFields(
+            { id: '1', name: 'new', customFields: { color: 'red' } },
+            new Set(['id', 'name']),
+            false,
+            new Set(),
+        );
+        expect(pruned).toEqual({ id: '1', name: 'new' });
+    });
+});
+
+describe('getChangedCustomFields', () => {
+    it('compares lists, structs and relation ids by their content', () => {
+        const baseline = {
+            customFields: { sizes: [1, 2], box: { width: 1, tags: [] }, brandId: '7', note: null },
+        };
+        const changed = getChangedCustomFields(
+            { customFields: { sizes: [1, 2], box: { width: 2, tags: [] }, brandId: '8', note: null } },
+            baseline,
+        );
+        expect([...(changed ?? [])]).toEqual(['box', 'brandId']);
+    });
+
+    it('includes a list, struct or relation which the user emptied', () => {
+        const changed = getChangedCustomFields(
+            { customFields: { sizes: [], box: { width: null }, brandId: null, assetsIds: [], note: 'a' } },
+            { customFields: { sizes: [1], box: { width: 1 }, brandId: '7', assetsIds: ['8'], note: 'a' } },
+        );
+        expect([...(changed ?? [])]).toEqual(['sizes', 'box', 'brandId', 'assetsIds']);
+    });
+
+    it('does not include a disabled one, which is missing from the submitted values', () => {
+        const baseline = { customFields: { color: 'red', note: 'a' } };
+        expect(getChangedCustomFields({ customFields: { note: 'b' } }, baseline)).toEqual(new Set(['note']));
+        expect(getChangedCustomFields({}, baseline)).toEqual(new Set());
+    });
+
+    it('is undefined for a form without top-level custom fields', () => {
+        expect(getChangedCustomFields({ id: '1' }, { id: '1' })).toBeUndefined();
+        expect(
+            getChangedCustomFields(
+                { input: { customFields: { color: 'blue' } } },
+                { input: { customFields: { color: 'red' } } },
+            ),
+        ).toBeUndefined();
+        expect(getChangedCustomFields({ customFields: null }, { customFields: null })).toEqual(new Set());
     });
 });
 

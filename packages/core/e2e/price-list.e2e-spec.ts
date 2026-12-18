@@ -754,10 +754,9 @@ describe('PriceList', () => {
                     { targets: [{ type: 'customerGroup', targetId: 'T_999' }] },
                     'The "customerGroup" target 999 does not exist',
                 ],
-                // The populated Customer belongs to the default Store, not Store A.
                 [
-                    { targets: [{ type: 'customer', targetId: 'T_1' }] },
-                    'The "customer" target 1 does not exist',
+                    { targets: [{ type: 'customer', targetId: 'T_999' }] },
+                    'The "customer" target 999 does not exist',
                 ],
                 [{ targets: [{ type: 'salesChannel', targetId: storeBId }] }, 'The "salesChannel" target'],
                 [
@@ -1722,6 +1721,34 @@ describe('PriceList', () => {
                     }),
                 `The "customerGroup" target ${customerGroupId.replace('T_', '')} does not exist`,
             )();
+
+            // The populated Customer is on the default CustomerPool, so not in reach of isolated-pool
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(createPriceListDocument, {
+                        input: {
+                            name: 'Default pool customer leak',
+                            code: 'default-pool-customer-leak',
+                            currencyCode: CurrencyCode.USD,
+                            targets: [{ type: 'customer', targetId: 'T_1' }],
+                        },
+                    }),
+                'The "customer" target 1 does not exist',
+            )();
+        });
+
+        it('accepts a Customer of a Store which shares its CustomerPool, also without a link', async () => {
+            // The populated Customer is linked to the default Store only. Store A shares its pool.
+            await asStoreAAdmin();
+            const { createPriceList } = await adminClient.query(createPriceListDocument, {
+                input: {
+                    name: 'Pool customer',
+                    code: 'pool-customer',
+                    currencyCode: CurrencyCode.USD,
+                    targets: [{ type: 'customer', targetId: 'T_1' }],
+                },
+            });
+            expect(createPriceList.targets).toEqual([{ type: 'customer', targetId: 'T_1' }]);
         });
 
         it('gives the keys which a buyer matches', async () => {
