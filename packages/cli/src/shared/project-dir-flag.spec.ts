@@ -167,10 +167,11 @@ describe('schema project selection', () => {
             ).toEqual({ projectFlag: '--project', project: path.join(root, 'apps/other') });
         });
 
-        it('leaves the project unset for schema when several projects are not selected', () => {
+        it('flags several projects with none selected for schema', () => {
             addSecondProject();
             expect(readProjectSelection(['schema', '--api', 'admin'], root)).toEqual({
                 projectFlag: '--project',
+                ambiguous: true,
             });
         });
 

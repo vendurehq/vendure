@@ -94,6 +94,22 @@ describe('vendure schema in a monorepo', { timeout: 120_000 }, () => {
             expect(fs.existsSync(path.join(root, 'schema.graphql'))).toBe(false);
         });
 
+        it('says to use --project when the monorepo declares no workspaces', () => {
+            const rootPackageJson = path.join(root, 'package.json');
+            const original = fs.readFileSync(rootPackageJson, 'utf-8');
+            fs.writeJsonSync(rootPackageJson, { name: 'schema-monorepo', private: true });
+            try {
+                const result = schema(['--api', 'admin']);
+
+                expect(result.exitCode).toBe(1);
+                expect(result.output).toContain('Multiple Vendure projects found in');
+                expect(result.output).toContain('Use --project <dir> to select one.');
+                expect(result.output).not.toContain('must be run from a Vendure project directory');
+            } finally {
+                fs.writeFileSync(rootPackageJson, original);
+            }
+        });
+
         it('rejects a --project that is not a Vendure project', () => {
             const result = schema(['--api', 'admin', '--project', 'apps']);
 

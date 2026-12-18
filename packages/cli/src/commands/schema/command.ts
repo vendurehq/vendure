@@ -33,7 +33,7 @@ export const schemaCommandDef: CliCommandDefinition = {
         {
             long: '--config <path>',
             description:
-                'Specify the path to a custom Vendure config file. Its project is used unless --project is given',
+                'Specify the path to a custom Vendure config file, relative to the current directory or else to the project. Its project is used unless --project is given',
             required: false,
         },
         {

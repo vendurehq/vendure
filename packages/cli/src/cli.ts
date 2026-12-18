@@ -133,10 +133,14 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
 
     registerCommands(program, registry.getCommandTree(), {
         // A command that names its project can run from a directory that is not inside one, such
-        // as the root of a monorepo. The command reports a selection that is not a project.
+        // as the root of a monorepo. The command reports a selection that is not a project, and
+        // several projects with none selected, which the gate would hide with a message that
+        // suggests there is no project.
         findProjectRoot: projectSelection?.project
             ? () => resolvePath(projectSelection.project as string)
-            : undefined,
+            : projectSelection?.ambiguous
+              ? () => process.cwd()
+              : undefined,
         rootOptions: registry.getRootOptions(),
         getPluginExtensions: extensionPoint => registry.getPluginExtensions(extensionPoint),
     });

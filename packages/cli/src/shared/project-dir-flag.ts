@@ -97,12 +97,12 @@ export function resolveSchemaProjectDirectory(
  * `--project` or the project of `--config` for `vendure schema`. `undefined` for any other command.
  *
  * `project` is not checked here: an invalid selection is reported when the plugins load, and by
- * the command.
+ * the command. `ambiguous` is set when `vendure schema` finds several projects and none is selected.
  */
 export function readProjectSelection(
     args: string[],
     cwd: string = process.cwd(),
-): { projectFlag: string; project?: string } | undefined {
+): { projectFlag: string; project?: string; ambiguous?: boolean } | undefined {
     const projectFlag = projectSelectionFlag(args);
     if (!projectFlag) {
         return undefined;
@@ -122,7 +122,8 @@ export function readProjectSelection(
     }
     try {
         return { projectFlag, project: resolveSchemaProjectDirectory(cwd, { config: options.config }) };
-    } catch {
-        return { projectFlag };
+    } catch (e) {
+        // Several projects, none selected. The command reports it.
+        return e instanceof AmbiguousVendureProjectError ? { projectFlag, ambiguous: true } : { projectFlag };
     }
 }
