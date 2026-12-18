@@ -24,10 +24,10 @@ import { NewEntityOwner, useNewEntityOwner } from './use-new-entity-owner.js';
 
 const STORE_OR_SELLER = ['STORE', 'SELLER'] as const;
 
-function renderOwner(isNew = true, store?: string) {
+function renderOwner(isNew = true, store?: string, needsOwner?: boolean) {
     let result: NewEntityOwner | undefined;
     function Probe() {
-        result = useNewEntityOwner({ kinds: STORE_OR_SELLER, isNew, store });
+        result = useNewEntityOwner({ kinds: STORE_OR_SELLER, isNew, needsOwner, store });
         return null;
     }
     const root = createRoot(document.createElement('div'));
@@ -103,6 +103,17 @@ describe('useNewEntityOwner()', () => {
             isComplete: true,
             pageScope: undefined,
             ownerInput: undefined,
+            createdSearch: undefined,
+        });
+        owner.unmount();
+    });
+
+    it('asks nobody for the owner of a record whose owner the server finds', () => {
+        const owner = renderOwner(true, undefined, false);
+        expect(owner.current()).toMatchObject({
+            canPickOwner: false,
+            isComplete: true,
+            pageScope: undefined,
             createdSearch: undefined,
         });
         owner.unmount();

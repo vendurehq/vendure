@@ -5,8 +5,8 @@ import {
 } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
-import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -14,6 +14,7 @@ import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
 import { addCustomerToGroupDocument } from '../../_customers/customers.graphql.js';
 
 import { createRemoveFromGroupBulkAction } from './customer-group-members-bulk-actions.js';
@@ -53,6 +54,9 @@ export function CustomerGroupMembersTable({
     const [filters, setFilters] = useState<ColumnFiltersState>([]);
     const { t } = useLingui();
     const queryClient = useQueryClient();
+    const scopedApi = useScopedApi();
+    // A customer of a group opened in a Store opens in that Store, whose pool it is in
+    const storeSearch = useLocalStoreSearch();
 
     const bulkActions = useMemo(
         () => [{ component: createRemoveFromGroupBulkAction(customerGroupId) }],
@@ -60,7 +64,7 @@ export function CustomerGroupMembersTable({
     );
 
     const { mutate: addCustomerToGroup } = useMutation({
-        mutationFn: api.mutate(addCustomerToGroupDocument),
+        mutationFn: scopedApi.mutate(addCustomerToGroupDocument),
         onSuccess: () => {
             toast.success(t`Customer added to group`);
             queryClient.invalidateQueries({
@@ -125,7 +129,13 @@ export function CustomerGroupMembersTable({
                             const value = `${row.original.firstName} ${row.original.lastName}`;
                             return (
                                 <Button
-                                    render={<Link to="/customers/$id" params={{ id: row.original.id }} />}
+                                    render={
+                                        <Link
+                                            to="/customers/$id"
+                                            params={{ id: row.original.id }}
+                                            search={storeSearch ?? {}}
+                                        />
+                                    }
                                     variant="ghost"
                                 >
                                     {value}
