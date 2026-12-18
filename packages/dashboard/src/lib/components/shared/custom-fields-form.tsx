@@ -17,6 +17,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { isWithoutStore } from '@/vdb/utils/scope.js';
+import { hasTranslatedCustomField } from '@/vdb/utils/translated-custom-fields.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useRememberedListTotal } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { ResultOf } from 'gql.tada';
@@ -69,9 +70,7 @@ export function CustomFieldsForm({
     const { t } = useLingui();
     const customFields = useCustomFieldConfig(entityType);
     // A tab that is not open unmounts its fields, so the block keeps its language select for them here
-    useTranslatedFieldInPageBlock(
-        customFields?.some(field => field.type === 'localeString' || field.type === 'localeText') ?? false,
-    );
+    useTranslatedFieldInPageBlock(hasTranslatedCustomField(customFields));
 
     const getCustomFieldBaseName = (fieldDef: CustomFieldConfig) => {
         if (fieldDef.type !== 'relation') {

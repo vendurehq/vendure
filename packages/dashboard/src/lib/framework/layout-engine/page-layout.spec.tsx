@@ -1888,6 +1888,40 @@ describe('The language select of a block with translated fields', () => {
         expect(await skeletonHeaders(true)).toBe(0);
     });
 
+    it('keeps the place of the select in the skeleton of custom fields, for a translated field on any tab', async () => {
+        const skeletonHeaders = async (type: string, tab?: string) => {
+            const field = { list: false, nullable: true };
+            const customFields = [
+                { ...field, name: 'note', type: 'string' },
+                { ...field, name: 'title', type, ui: { tab } },
+            ];
+            const serverConfig = {
+                entityCustomFields: [{ entityName: 'Role', customFields }],
+            } as unknown as ServerConfig;
+            await render(
+                <ServerConfigContext.Provider value={serverConfig}>
+                    <DetailPageSkeletonBlocks
+                        layout={{
+                            blocks: [
+                                {
+                                    column: 'main',
+                                    blockId: 'custom-fields',
+                                    content: 'custom-fields',
+                                    entityType: 'Role',
+                                },
+                            ],
+                        }}
+                    />
+                </ServerConfigContext.Provider>,
+            );
+            expect(host.querySelectorAll('[data-slot="card"]')).toHaveLength(1);
+            return host.querySelectorAll('[data-slot="card-header"] [data-slot="skeleton"]').length;
+        };
+        expect(await skeletonHeaders('localeString')).toBe(1);
+        expect(await skeletonHeaders('localeText', 'SEO')).toBe(1);
+        expect(await skeletonHeaders('string')).toBe(0);
+    });
+
     it('shows no select, and no empty header, when the page has one language', async () => {
         contentLanguagesMock.languages = [{ code: 'de', label: 'German' }];
         await render(

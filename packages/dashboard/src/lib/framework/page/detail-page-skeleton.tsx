@@ -12,6 +12,7 @@ import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
 import { PageSkeletonContext } from '@/vdb/framework/layout-engine/page-skeleton-context.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
+import { hasTranslatedCustomField } from '@/vdb/utils/translated-custom-fields.js';
 import { useLingui } from '@lingui/react/macro';
 import { useParams } from '@tanstack/react-router';
 import { ColumnDef } from '@tanstack/react-table';
@@ -274,8 +275,24 @@ function PageTableSkeleton({ table }: Readonly<{ table: DetailPageSkeletonTable 
 }
 
 /**
+ * The content of the custom fields card. It is a component of its own, because the hook looks for
+ * the `PageBlock` around the component which calls it.
+ */
+function CustomFieldsGridSkeleton({ fields, translated }: Readonly<{ fields: number; translated: boolean }>) {
+    useTranslatedFieldInPageBlock(translated);
+    return (
+        <div className="grid gap-6 @md:grid-cols-2">
+            {Array.from({ length: fields }, (_, index) => (
+                <FieldSkeleton key={index} />
+            ))}
+        </div>
+    );
+}
+
+/**
  * The custom fields card of `CustomFieldsPageBlock`: one field per custom
- * field of the entity, in the same two-column grid.
+ * field of the entity, in the same two-column grid, and the row of the
+ * language select when a custom field is translated, on any tab.
  */
 function CustomFieldsSkeleton({ column, blockId, entityType }: Readonly<DetailPageSkeletonBlock>) {
     const customFields = useCustomFieldConfig(entityType ?? '');
@@ -289,11 +306,7 @@ function CustomFieldsSkeleton({ column, blockId, entityType }: Readonly<DetailPa
     }
     return (
         <PageBlock column={column} blockId={blockId}>
-            <div className="grid gap-6 @md:grid-cols-2">
-                {Array.from({ length: fields }, (_, index) => (
-                    <FieldSkeleton key={index} />
-                ))}
-            </div>
+            <CustomFieldsGridSkeleton fields={fields} translated={hasTranslatedCustomField(customFields)} />
         </PageBlock>
     );
 }
