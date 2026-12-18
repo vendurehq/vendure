@@ -273,7 +273,7 @@ function ProductVariantList() {
             }
             route={Route}
         >
-            <ActionBarItem itemId="store-picker">
+            <ActionBarItem itemId="store-picker" showOnMobile>
                 <ScopeStorePicker label={<Trans>Sold in</Trans>} />
             </ActionBarItem>
         </ListPage>

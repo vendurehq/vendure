@@ -255,7 +255,7 @@ function ProductDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New product</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="store-label">
+                <ActionBarItem itemId="store-label" showOnMobile>
                     <PageStoreLabel />
                 </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>

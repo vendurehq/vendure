@@ -736,7 +736,7 @@ function ProductVariantForm() {
                 {creatingNewEntity ? <Trans>New product variant</Trans> : (entity?.name ?? '')}
             </PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="store-picker">
+                <ActionBarItem itemId="store-picker" showOnMobile>
                     <ScopeStorePicker />
                 </ActionBarItem>
                 <ActionBarItem
