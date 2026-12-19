@@ -131,7 +131,7 @@ export function GeneratedBreadcrumbs() {
                         <BreadcrumbItem className="hidden md:block">
                             <BreadcrumbLink render={<Link to={path} />}>{label}</BreadcrumbLink>
                         </BreadcrumbItem>
-                        {index < arr.length - 1 && <BreadcrumbSeparator className="hidden md:block" />}
+                        {index < arr.length - 1 && <BreadcrumbSeparator className="hidden rtl:[&>svg]:rotate-180 md:block" />}
                     </Fragment>
                 ))}
             </BreadcrumbList>

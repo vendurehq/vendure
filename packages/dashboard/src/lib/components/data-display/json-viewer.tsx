@@ -22,5 +22,9 @@ export function JsonViewer(props: Readonly<JsonEditorProps>) {
             },
         };
     }, [resolvedTheme]);
-    return <JsonEditor {...props} theme={theme} />;
+    return (
+        <div dir="ltr">
+            <JsonEditor {...props} theme={theme} />
+        </div>
+    );
 }

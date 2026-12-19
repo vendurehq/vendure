@@ -122,7 +122,9 @@ export const config: VendureConfig = {
                 passwordResetUrl: 'http://localhost:{{ storefrontPort }}/reset-password',
                 changeEmailAddressUrl: 'http://localhost:{{ storefrontPort }}/account/verify-email',
                 // The URL of the password reset page of the Vendure Dashboard.
-                adminPasswordResetUrl: `http://localhost:${serverPort}/dashboard/reset-password`
+                adminPasswordResetUrl: `http://localhost:${serverPort}/dashboard/reset-password`,
+                // The URL of the accept-invite page of the Vendure Dashboard.
+                adminInviteUrl: `http://localhost:${serverPort}/dashboard/accept-invite`
             },
         }),
         DashboardPlugin.init({

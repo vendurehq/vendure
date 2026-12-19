@@ -74,6 +74,11 @@ client IP.
 Reading a log's `input`, `output`, and `clientIp` fields through the Admin API requires the `ReadCustomer`
 permission on top of `ReadMcpServer`. See [Administration](/mcp-server/administration/).
 
+With `capture: 'full'`, a stored `input` or `output` can hold the value of a custom field that has its own
+`requiresPermission`. Since v3.9.0, tool outputs include the custom fields the caller may read, and write tools
+accept custom fields as input. The call log does not check the field's `requiresPermission`, so anyone with
+`ReadMcpServer` and `ReadCustomer` can read the value. Remove such fields in your `redact` function.
+
 Logged calls are available in the **MCP Server** dashboard and through the Admin GraphQL API:
 
 - `mcpToolCallLogs` returns paginated call logs.

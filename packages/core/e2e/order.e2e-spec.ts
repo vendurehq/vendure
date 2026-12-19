@@ -35,6 +35,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { orderFixedDiscount } from '../src/config/promotion/actions/order-fixed-discount-action';
 
 import {
     failsToCancelPaymentMethod,
@@ -60,6 +61,7 @@ import {
     cancelOrderDocument,
     cancelPaymentDocument,
     createFulfillmentDocument,
+    createPromotionDocument,
     createShippingMethodDocument,
     deleteOrderNoteDocument,
     deleteProductDocument,
@@ -96,6 +98,7 @@ import {
     getActiveCustomerWithOrdersProductSlugDocument,
     getActiveOrderDocument,
     getOrderByCodeWithPaymentsDocument,
+    removeAllOrderLinesDocument,
     setCurrencyCodeForOrderDocument,
     setCustomerDocument,
     setShippingAddressDocument,
@@ -1659,6 +1662,91 @@ describe('Orders resolver', () => {
             expect(refundOrder.state).toBe('Settled');
             expect(refundOrder.total).toBe(totalWithTax3);
             expect(refundOrder.metadata.amount).toBe(totalWithTax3);
+        });
+
+        describe('a partly cancelled line with an order discount', () => {
+            const couponCode = 'REFUND-2003-OFF';
+
+            beforeAll(async () => {
+                await adminClient.query(createPromotionDocument, {
+                    input: {
+                        enabled: true,
+                        couponCode,
+                        conditions: [],
+                        actions: [
+                            {
+                                code: orderFixedDiscount.code,
+                                arguments: [{ name: 'discount', value: '2003' }],
+                            },
+                        ],
+                        translations: [{ languageCode: LanguageCode.en, name: '20.03 off' }],
+                    },
+                });
+            });
+
+            async function placeDiscountedOrder() {
+                await shopClient.asUserWithCredentials(customers[0].emailAddress, password);
+                await shopClient.query(removeAllOrderLinesDocument);
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: 'T_1',
+                    quantity: 3,
+                });
+                shopOrderGuard.assertSuccess(addItemToOrder);
+                await shopClient.query(applyCouponCodeDocument, { couponCode });
+                await proceedToArrangingPayment(shopClient);
+                const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+                if (activeOrder?.lines.length !== 1) throw new Error('Expected an order with one line');
+                const [line] = activeOrder.lines;
+                const order = await addPaymentToOrder(shopClient, singleStageRefundablePaymentMethod);
+                shopOrderGuard.assertSuccess(order);
+                const payment = order.payments?.[0];
+                if (!payment) throw new Error('Expected a payment');
+                return {
+                    orderId: order.id,
+                    lineId: line.id,
+                    paymentId: payment.id,
+                    paidLineTotal: activeOrder.subTotalWithTax,
+                    unitPrice: line.proratedUnitPriceWithTax,
+                };
+            }
+
+            async function refundUnits(order: { lineId: string; paymentId: string }, quantity: number) {
+                const { refundOrder } = await adminClient.query(refundOrderDocument, {
+                    input: {
+                        lines: [{ orderLineId: order.lineId, quantity }],
+                        shipping: 0,
+                        adjustment: 0,
+                        paymentId: order.paymentId,
+                    },
+                });
+                refundGuard.assertSuccess(refundOrder);
+                return refundOrder.total;
+            }
+
+            async function cancelUnits(order: { orderId: string; lineId: string }, quantity: number) {
+                const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                    input: { orderId: order.orderId, lines: [{ orderLineId: order.lineId, quantity }] },
+                });
+                canceledOrderGuard.assertSuccess(cancelOrder);
+            }
+
+            it('refunds cancelled units at the prorated unit price', async () => {
+                const order = await placeDiscountedOrder();
+                expect(order).toMatchObject({ paidLineTotal: 465236, unitPrice: 155079 });
+
+                await cancelUnits(order, 1);
+
+                expect(await refundUnits(order, 1)).toBe(155079);
+                expect(await refundUnits(order, 2)).toBe(310158);
+            });
+
+            it('refunds units at the prorated unit price before and after their cancellation', async () => {
+                const order = await placeDiscountedOrder();
+
+                expect(await refundUnits(order, 1)).toBe(155079);
+                await cancelUnits(order, 1);
+                expect(await refundUnits(order, 2)).toBe(310158);
+            });
         });
     });
 
