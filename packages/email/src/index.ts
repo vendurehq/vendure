@@ -6,6 +6,18 @@ export * from './components/labels';
 export * from './components/order-blocks';
 export * from './components/order-variables';
 export * from './define-email';
+export {
+    defineEmailExtension,
+    emailExtensionData,
+    EmailExtension,
+    EmailExtensionDetail,
+    EmailExtensionError,
+    EmailExtensionInput,
+    EmailExtensionLineDetail,
+    EmailExtensionRow,
+    EmailExtensionRows,
+    useEmailExtensionRows,
+} from './email-extension';
 export * from './email-content.service';
 export * from './email-preview.service';
 export * from './email-render.service';

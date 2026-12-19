@@ -27,8 +27,9 @@ Exit codes: `0` success, `1` the email failed or nothing arrived in time, `2` th
 |---|---|---|
 | `lookup` | Unknown email type | `src/email/index.ts` |
 | `sample` | No database data for a preview | Create the data (place, ship or refund an order), or pass `--arg order=CODE` |
-| `filter` | The definition's `filter` rejected the sample | `definition.ts`, or pick other data with `--arg` |
+| `filter` | The definition's `filter`, or the `filter` of an email extension, rejected the sample | `definition.ts`, the extension, or pick other data with `--arg` |
 | `data` / `recipient` | That function in the definition threw | `definition.ts` |
+| `extensions` | An email extension threw (the message names it) | The extension in `EmailPlugin.init({ extensions })` |
 | `render` | The template threw | `template.tsx` |
 | `queue` | Not queued, or no worker processed it | Start the worker |
 
@@ -71,9 +72,11 @@ data: async input => ({
 
 Then add `loyaltyPoints` to the template's props interface.
 
+To add a labelled value (such as a PO number) to emails without ejecting them, or to stop an email of another package, use an email extension: `defineEmailExtension({ name, emails, data, details, lineDetails, filter })` in `EmailPlugin.init({ extensions })`. The default order emails show its `details`; a custom template places them with `<EmailExtensionDetails />`.
+
 ## Adding an email
 
-Create `src/email/<type>/definition.ts` with `defineEmail({ type, label, event, filter, data, recipient, template, sample })` and a `template.tsx` with `defineEmailTemplate()`. Add it to `src/email/index.ts`. Write a `sample` function so that `render`, `check` and the preview work. To let admins send it from the order detail page, add `orderSend: { targets, createEvent }`: `targets` lists what the email can be about and whether the current state allows sending it.
+Create `src/email/<type>/definition.ts` with `defineEmail({ type, label, event, filter, data, recipient, template, sample })` (`filter` may be async and gets `{ injector }`; `createEmailContext`, `toApiId`, `fromApiId` and `requireStore` help with `context`, links and `sample`) and a `template.tsx` with `defineEmailTemplate()`. Add it to `src/email/index.ts`. Write a `sample` function so that `render`, `check` and the preview work. To let admins send it from the order detail page, add `orderSend: { targets, createEvent }`: `targets` lists what the email can be about and whether the current state allows sending it.
 
 ## Things not to do
 

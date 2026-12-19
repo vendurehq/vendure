@@ -58,19 +58,24 @@ export class EmailService {
 
     /**
      * @description
-     * Runs the definition for the event. The job in the result has been through JSON serialisation,
+     * Runs the definition and the extensions that apply to it for the event. With `preview`, the
+     * extensions' `sample` functions fill in missing data.
+     *
+     * The job in the result has been through JSON serialisation,
      * so it holds exactly what the template will receive in the worker.
      */
     async prepare(
         definition: EmailDefinition<any, any>,
         event: EventWithContext,
-        options: { languageCode?: LanguageCode } = {},
+        options: { languageCode?: LanguageCode; preview?: boolean } = {},
     ): Promise<PrepareEmailResult> {
         const result = await prepareEmail(definition, event, {
             injector: new Injector(this.moduleRef),
             globals: ctx => this.resolveGlobalTemplateVars(ctx),
             defaultFrom: this.options.defaultFrom,
             languageCode: options.languageCode,
+            extensions: this.options.extensions,
+            preview: options.preview,
         });
         if (result.status === 'ready') {
             return { ...result, job: new Job({ queueName: SEND_EMAIL_QUEUE, data: result.job }).data };

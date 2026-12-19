@@ -16,13 +16,15 @@ import { EmailContentScope } from './email-content.service';
 import { EmailRenderService } from './email-render.service';
 import { EmailService } from './email.service';
 import { previewEmailPermission } from './permissions';
+import { getTemplateOrigin } from './template/email-template';
 import { EmailJobData, EventWithContext } from './types';
 
 /**
  * @description
  * The stage at which previewing an email failed, so that the caller (often an agent) knows where to
  * look: `lookup` (unknown type), `context` (no such Store, or no Store chosen), `sample` (no sample
- * data), `filter` (the definition's filter rejected the sample, or threw), `data`, `recipient`,
+ * data), `filter` (the definition's or an extension's filter rejected the sample, or threw), `data`,
+ * `extensions` (an {@link EmailExtension} threw), `recipient`,
  * `languageCode`, `attachments` or `metadata` (that definition function threw), `render` (the
  * template threw) or `queue`.
  *
@@ -36,6 +38,7 @@ export type EmailPreviewStage =
     | 'sample'
     | 'filter'
     | 'data'
+    | 'extensions'
     | 'recipient'
     | 'languageCode'
     | 'attachments'
@@ -102,6 +105,7 @@ export class EmailPreviewService {
             event: e.event?.name,
             hasSample: !!e.sample,
             canSendFromOrder: !!e.orderSend,
+            templateOrigin: getTemplateOrigin(e.template),
         }));
     }
 
@@ -129,6 +133,7 @@ export class EmailPreviewService {
         const event = await this.runStage('sample', () => this.buildSampleEvent(definition, ctx, args));
         const prepared = await this.emailService.prepare(definition, event, {
             languageCode: (input.languageCode as LanguageCode | undefined) || undefined,
+            preview: true,
         });
         if (prepared.status === 'filtered') {
             throw new EmailPreviewError(
@@ -137,12 +142,11 @@ export class EmailPreviewService {
             );
         }
         if (prepared.status === 'failed') {
-            throw new EmailPreviewError(
-                prepared.stage,
-                `The ${prepared.stage}() function of the "${definition.type}" email threw: ${errorMessage(prepared.error)}`,
-                422,
-                prepared.error,
-            );
+            const message =
+                prepared.stage === 'extensions'
+                    ? `${errorMessage(prepared.error)} (in the "${definition.type}" email)`
+                    : `The ${prepared.stage}() function of the "${definition.type}" email threw: ${errorMessage(prepared.error)}`;
+            throw new EmailPreviewError(prepared.stage, message, 422, prepared.error);
         }
         return { definition, ctx, job: prepared.job, sampleArgs: args };
     }

@@ -8,10 +8,11 @@ import { createElement } from 'react';
 import { EMAIL_DATA_TABLE_CLASS } from './components/order-blocks';
 import { EMAIL_OPTIONS } from './constants';
 import { EmailContentScope, EmailContentService } from './email-content.service';
+import { buildEmailExtensionRows, EmailExtensionReactContext, withExtensionContent } from './email-extension';
 import { editableSlotToken, markEditableContent } from './template/editable-content';
 import { EmailContentOrigin, EmailContentReactContext, resolveEmailContent } from './template/email-content';
 import { EmailRenderReactContext } from './template/email-context';
-import { EmailTemplate, isPackageDefault } from './template/email-template';
+import { EmailTemplate, getTemplateOrigin } from './template/email-template';
 import { interpolateTemplateString } from './template/interpolate';
 import { InitializedEmailPluginOptions } from './types';
 
@@ -22,13 +23,19 @@ import { InitializedEmailPluginOptions } from './types';
  * - `override`: passed to `render()` directly, e.g. an unsaved editor draft
  * - `loader:<name>`: a configured {@link EmailTemplateLoader}, e.g. a stored override
  * - `project`: the template set on the project's email definition
+ * - `plugin:<package>`: a template shipped by a plugin package, see {@link definePluginEmails}
  * - `package-default`: the default template shipped with `@vendure/email`
  *
  * @docsCategory core plugins/Email
  * @docsPage EmailRenderService
  * @since 4.0.0
  */
-export type EmailTemplateOrigin = 'override' | `loader:${string}` | 'project' | 'package-default';
+export type EmailTemplateOrigin =
+    | 'override'
+    | `loader:${string}`
+    | 'project'
+    | `plugin:${string}`
+    | 'package-default';
 
 /**
  * @docsCategory core plugins/Email
@@ -97,27 +104,30 @@ export class EmailRenderService {
             this.moduleRef.get(ConfigService, { strict: false }).entityOptions.moneyStrategy,
         );
         const { template, origin } = input.template
-            ? { template: input.template, origin: 'override' as const }
+            ? {
+                  template: withExtensionContent(input.template, this.extensions, input.type),
+                  origin: 'override' as const,
+              }
             : await this.resolveTemplate(ctx, { type: input.type, languageCode, storeCode });
         const vars = input.templateVars;
+        const variableContext = { languageCode, storeCode, moneyPrecision };
         const stored = template.content
             ? await this.contentService?.getOverrides(ctx, input.type, languageCode)
             : undefined;
         const overrides = input.contentScope === 'all-stores' ? { allStores: stored?.allStores } : stored;
-        const content = resolveEmailContent(
-            template,
-            vars,
-            { languageCode, storeCode, moneyPrecision },
-            overrides,
-            input.contentDraft,
-        );
+        const content = resolveEmailContent(template, vars, variableContext, overrides, input.contentDraft);
+        const extensionRows = buildEmailExtensionRows(this.extensions, input.type, vars, variableContext);
         const element = createElement(
             EmailRenderReactContext.Provider,
-            { value: { type: input.type, languageCode, storeCode, moneyPrecision } },
+            { value: { type: input.type, ...variableContext } },
             createElement(
                 EmailContentReactContext.Provider,
                 { value: input.editable ? editableTokens(content.raw) : content.values },
-                createElement(template.body, vars),
+                createElement(
+                    EmailExtensionReactContext.Provider,
+                    { value: extensionRows },
+                    createElement(template.body, vars),
+                ),
             ),
         );
         const rendered = await render(element);
@@ -172,7 +182,7 @@ export class EmailRenderService {
             const loaded = await loader.load(injector, ctx, input);
             if (loaded) {
                 return {
-                    template: loaded,
+                    template: withExtensionContent(loaded, this.extensions, input.type),
                     origin: `loader:${loader.name ?? loader.constructor.name}`,
                 };
             }
@@ -182,9 +192,13 @@ export class EmailRenderService {
             throw new Error(`No email of type "${input.type}" is configured`);
         }
         return {
-            template: definition.template,
-            origin: isPackageDefault(definition.template) ? 'package-default' : 'project',
+            template: withExtensionContent(definition.template, this.extensions, input.type),
+            origin: getTemplateOrigin(definition.template),
         };
+    }
+
+    private get extensions() {
+        return this.options.extensions ?? [];
     }
 }
 

@@ -3,6 +3,7 @@ import { EmailBranding } from '../../components/branding';
 import { orderHighlightsContent, orderSummaryContent } from '../../components/labels';
 import {
     AddressBlock,
+    EmailExtensionDetails,
     EmailOrder,
     EmailShippingLine,
     OrderHighlights,
@@ -48,6 +49,7 @@ export const OrderConfirmationTemplate = defineEmailTemplate<OrderConfirmationPr
                     <EmailHeading>{content.summaryHeading}</EmailHeading>
                     <OrderSummary order={order} shippingLines={shippingLines} />
                 </EmailSection>
+                <EmailExtensionDetails />
                 {order.shippingAddress ? (
                     <EmailSection>
                         <EmailHeading>{content.addressHeading}</EmailHeading>

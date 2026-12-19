@@ -1,17 +1,25 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { mergeConfig, PaymentMethodHandler, TransactionalConnection } from '@vendure/core';
+import {
+    mergeConfig,
+    Order,
+    OrderService,
+    PaymentMethodHandler,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { defineEmail } from '../src/define-email';
+import { defineEmail, definePluginEmails } from '../src/define-email';
+import { defineEmailExtension } from '../src/email-extension';
 import { EmailPreviewService } from '../src/email-preview.service';
-import { adminInviteEmail, defaultEmails } from '../src/emails';
+import { adminInviteEmail, defaultEmails, passwordResetEmail } from '../src/emails';
 import { EmailContentOverride } from '../src/entities/email-content-override.entity';
 import { EmailPlugin } from '../src/plugin';
+import { defineEmailTemplate } from '../src/template/email-template';
 import { EmailDetails } from '../src/types';
 
 const PASSWORD = 'test-password';
@@ -26,6 +34,43 @@ const inviteWithCopies = defineEmail({
         bcc: 'bcc@example.com',
     }),
 });
+
+/**
+ * Adds a reference and the SKU of each line, both read from the database, to the order
+ * confirmation, and stops it for customers whose address starts with "skip-".
+ */
+const referenceExtension = defineEmailExtension<{ reference: string; skus: Record<string, string> }>({
+    name: 'e2e-reference',
+    emails: ['order-confirmation'],
+    filter: async ({ event, injector }) => {
+        const order = await injector
+            .get(TransactionalConnection)
+            .getRepository(event.ctx, Order)
+            .findOne({ where: { id: (event as any).order.id }, relations: { customer: true } });
+        return !order?.customer?.emailAddress.startsWith('skip-');
+    },
+    data: async ({ data, ctx, injector }) => {
+        const order = await injector.get(OrderService).findOne(ctx, data.order.id, ['lines.productVariant']);
+        if (!order) {
+            return undefined;
+        }
+        return {
+            reference: `REF-${order.code}`,
+            skus: Object.fromEntries(order.lines.map(line => [String(line.id), line.productVariant.sku])),
+        };
+    },
+    details: { orderReference: { label: 'Reference', value: data => data.reference } },
+    lineDetails: { lineSku: { label: 'SKU', value: (data, line) => data.skus[String(line.id)] } },
+});
+
+/** An email that a plugin package ships. */
+const pluginEmails = definePluginEmails('@acme/e2e-plugin', [
+    defineEmail({
+        ...passwordResetEmail,
+        type: 'plugin-password-reset',
+        template: defineEmailTemplate({ ...passwordResetEmail.template }),
+    }),
+]);
 
 /** Settles the payment, and can refund it. */
 const refundablePaymentHandler = new PaymentMethodHandler({
@@ -103,7 +148,8 @@ describe('@vendure/email', () => {
             paymentOptions: { paymentMethodHandlers: [refundablePaymentHandler, decliningPaymentHandler] },
             plugins: [
                 EmailPlugin.init({
-                    emails: [...defaultEmails, inviteWithCopies],
+                    emails: [...defaultEmails, inviteWithCopies, ...pluginEmails],
+                    extensions: [referenceExtension],
                     defaultFrom: 'shop@example.com',
                     transport: { type: 'testing', onSend: email => sent.push(email) },
                 }),
@@ -858,6 +904,139 @@ describe('@vendure/email', () => {
             const problems = results.filter(r => !r.ok || r.skipped);
             expect(problems.map(r => `${r.type}: ${r.message ?? r.error?.message}`)).toEqual([]);
             expect(ok).toBe(true);
+        });
+
+        describe('email extensions and plugin emails', () => {
+            /** Waits for an email to the address. The job queue runs in the background. */
+            async function emailTo(recipient: string): Promise<EmailDetails> {
+                await expect
+                    .poll(() => sent.some(e => e.recipient === recipient), { timeout: 10_000 })
+                    .toBe(true);
+                return sent.find(e => e.recipient === recipient) as EmailDetails;
+            }
+
+            it('adds the rows of an extension, read from the database, to the order confirmation', async () => {
+                const code = await placeOrder('ext-rows', refundablePaymentHandler.code);
+                const email = await emailTo('ext-rows@example.com');
+                expect(email.body).toContain('Reference');
+                expect(email.body).toContain(`REF-${code}`);
+                expect(email.body).toContain('SKU: TEST-01');
+            });
+
+            it('does not send an email that the async filter of an extension stops', async () => {
+                await placeOrder('skip-ext', refundablePaymentHandler.code);
+                // An email that is sent after it is the barrier.
+                await placeOrder('ext-barrier', refundablePaymentHandler.code);
+                await emailTo('ext-barrier@example.com');
+                expect(sent.filter(e => e.recipient === 'skip-ext@example.com')).toEqual([]);
+            });
+
+            it('shows the rows in the preview and in a test email', async () => {
+                const { previewEmail } = await adminClient.query(
+                    gql`
+                        query PreviewEmailHtml($input: EmailPreviewInput!) {
+                            previewEmail(input: $input) {
+                                html
+                            }
+                        }
+                    `,
+                    { input: { type: 'order-confirmation', sampleArgs: { order: shippedCode } } },
+                );
+                expect(previewEmail.html).toContain(`REF-${shippedCode}`);
+                await adminClient.query(
+                    gql`
+                        mutation SendTestEmail($input: SendTestEmailInput!) {
+                            sendTestEmail(input: $input) {
+                                recipient
+                            }
+                        }
+                    `,
+                    {
+                        input: {
+                            type: 'order-confirmation',
+                            sampleArgs: { order: shippedCode },
+                            to: 'ext-test@example.com',
+                        },
+                    },
+                );
+                expect((await emailTo('ext-test@example.com')).body).toContain(`REF-${shippedCode}`);
+            });
+
+            it('lets admins change the label of a row, and use its value in the text', async () => {
+                const { emailContent } = await adminClient.query(EMAIL_CONTENT, {
+                    type: 'order-confirmation',
+                    languageCode: 'en',
+                    scope: 'ALL_STORES',
+                });
+                expect(emailContent.fields.map((f: { name: string }) => f.name)).toEqual(
+                    expect.arrayContaining(['orderReferenceLabel', 'lineSkuLabel']),
+                );
+                const update = (content: Record<string, string>) =>
+                    adminClient.query(UPDATE_EMAIL_CONTENT, {
+                        input: {
+                            type: 'order-confirmation',
+                            languageCode: 'en',
+                            scope: 'ALL_STORES',
+                            content,
+                        },
+                    });
+                await update({ orderReferenceLabel: 'Your reference', title: 'Order {{ orderReference }}' });
+                try {
+                    const { previewEmail } = await adminClient.query(
+                        gql`
+                            query PreviewEmailHtml($input: EmailPreviewInput!) {
+                                previewEmail(input: $input) {
+                                    html
+                                }
+                            }
+                        `,
+                        { input: { type: 'order-confirmation', sampleArgs: { order: shippedCode } } },
+                    );
+                    expect(previewEmail.html).toContain('Your reference');
+                    expect(previewEmail.html).toContain(`Order REF-${shippedCode}`);
+                } finally {
+                    await update({ orderReferenceLabel: '', title: '' });
+                }
+            });
+
+            it('reports where each template comes from', async () => {
+                const { emailOverview } = await adminClient.query(gql`
+                    query {
+                        emailOverview {
+                            emails {
+                                type
+                                templateOrigin
+                            }
+                        }
+                    }
+                `);
+                const origins = Object.fromEntries(
+                    emailOverview.emails.map((e: { type: string; templateOrigin: string }) => [
+                        e.type,
+                        e.templateOrigin,
+                    ]),
+                );
+                expect(origins['order-confirmation']).toBe('package-default');
+                expect(origins['plugin-password-reset']).toBe('plugin:@acme/e2e-plugin');
+                const { stores } = await adminClient.query(gql`
+                    query {
+                        stores {
+                            items {
+                                code
+                            }
+                        }
+                    }
+                `);
+                const storeCode = stores.items.find(
+                    (s: { code: string }) => !s.code.startsWith('email-store'),
+                ).code;
+                const { results } = await server.app
+                    .get(EmailPreviewService)
+                    .check({ storeCode, types: ['plugin-password-reset'] });
+                expect(results.map(r => [r.ok, r.templateOrigin])).toEqual([
+                    [true, 'plugin:@acme/e2e-plugin'],
+                ]);
+            });
         });
     });
 });

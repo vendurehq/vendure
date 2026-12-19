@@ -34,6 +34,7 @@ export * from './password-reset/definition';
 export * from './password-reset/template';
 export * from './payment-failed/definition';
 export * from './payment-failed/template';
+export * from './email-helpers';
 export * from './order-helpers';
 
 /**

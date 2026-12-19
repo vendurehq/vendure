@@ -8,7 +8,7 @@ import {
     User,
 } from '@vendure/core';
 
-import { requireStore } from './order-helpers';
+import { requireStore } from './email-helpers';
 
 /*
  * Helpers for the sample events of the account emails. Changes made to the loaded entities (such as

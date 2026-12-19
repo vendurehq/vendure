@@ -161,6 +161,7 @@ export const eject = {
     }),
     output: z.object({
         type: z.string(),
+        source: z.string().describe('The package the email was copied from'),
         files: z.array(z.string()).describe('The files written, relative to the working directory'),
         definitionExport: z.string(),
         importPath: z.string().describe('The import path of the new definition, relative to src'),

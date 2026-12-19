@@ -68,6 +68,7 @@ export const emailOverviewQuery = graphql(`
                 event
                 hasSample
                 canSendFromOrder
+                templateOrigin
             }
         }
     }

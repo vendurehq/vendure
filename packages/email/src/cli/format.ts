@@ -66,7 +66,7 @@ export function renderCheck(output: CheckOutput): string {
 
 export function renderEject(output: EjectOutput): string {
     return [
-        `Wrote ${output.files.join(' and ')}`,
+        `Wrote ${output.files.join(' and ')} (from ${output.source})`,
         '',
         `Next: in vendure-config.ts, replace ${output.definitionExport} in the EmailPlugin \`emails\` list with:`,
         `    import { ${output.definitionExport} } from '${output.importPath}';`,
