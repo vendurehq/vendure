@@ -287,7 +287,7 @@ EmailPlugin.init({
 
 In development, use [dev mode](/core-concepts/email/#developing-and-testing-emails) instead of a `transport`. It keeps
 the emails instead of sending them. Open **System > Emails** in the Dashboard to preview each email and to see the ones
-the server has sent. A project made with `npx @vendure/create` keeps the emails in a local mailbox when it runs with `vendure dev`.
+the server has sent. A project made with `npx @vendure/create` declares the plugin as `CloudEmailPlugin`, which has no `transport` and keeps the emails in a local mailbox when it runs with `vendure dev`. It sets the same `globalTemplateVars`. See [Email setup](/core-concepts/email/#setup).
 
 The verification page needs to get the token from the query string, and pass it to the [`verifyCustomerAccount` mutation](/reference/graphql-api/shop/mutations/#verifycustomeraccount):
 
