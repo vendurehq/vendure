@@ -528,7 +528,8 @@ In the Dashboard, each email only gets the label fields of the points it declare
 
 A template must render every point its definition declares. If a project replaces the template and leaves a point
 out, `vendure email check`, `vendure email render` and the preview on the Emails page report the point and the
-extensions whose rows are missing.
+extensions whose rows are missing. A per-item point is read once for each item, so when its list can be empty (a quote
+with no lines), also call `useEmailExtensionPointRendered(quoteLineDetails)` once where the list is rendered.
 
 ### Emails shipped by a plugin
 

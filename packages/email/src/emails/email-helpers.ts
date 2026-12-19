@@ -27,8 +27,9 @@ export function toApiId(injector: Injector, id: ID): string {
 /**
  * @description
  * The database id of an id given as the APIs show it, e.g. in a `--arg` of the `vendure email` CLI.
- * A value that is not an id of the configured `EntityIdStrategy` decodes to an id that matches
- * nothing (such as -1), so a lookup finds nothing instead of failing with a database error.
+ * What a value that is not an id gives depends on the configured `EntityIdStrategy`: the
+ * auto-increment strategy returns -1 for it, the UUID strategy returns the string as it is, and a
+ * custom strategy may throw.
  *
  * @docsCategory core plugins/Email
  * @docsPage Email helpers

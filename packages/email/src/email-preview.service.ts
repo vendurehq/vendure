@@ -105,6 +105,7 @@ export class EmailPreviewService {
             event: e.event?.name,
             hasSample: !!e.sample,
             canSendFromOrder: !!e.orderSend,
+            // The origin of the definition's template: a template loader is only known when rendering
             templateOrigin: getTemplateOrigin(e.template),
         }));
     }

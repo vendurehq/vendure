@@ -15,6 +15,7 @@ import {
     emailDetails,
     emailExtensionData,
     orderEmailExtensionPoints,
+    useEmailExtensionPointRendered,
     useEmailExtensionRows,
     validateEmailExtensions,
 } from './email-extension';
@@ -520,6 +521,76 @@ describe('an email that is not about an order', () => {
             label: 'Quote line: Discount',
             default: 'Discount',
         });
+    });
+});
+
+describe('a per-item point with no items', () => {
+    interface QuoteLine {
+        id: string;
+    }
+    const quoteLineDetails = defineEmailExtensionPoint<QuoteLine>({ label: 'Quote line', perItem: true });
+
+    function QuoteLines({
+        lines,
+        declareRendered,
+    }: Readonly<{ lines: QuoteLine[]; declareRendered: boolean }>) {
+        // A hook can not be called conditionally, so a component per case.
+        return declareRendered ? <DeclaredLines lines={lines} /> : <Lines lines={lines} />;
+    }
+    function Lines({ lines }: Readonly<{ lines: QuoteLine[] }>) {
+        return lines.map(line => <LineRows key={line.id} line={line} />);
+    }
+    function DeclaredLines({ lines }: Readonly<{ lines: QuoteLine[] }>) {
+        useEmailExtensionPointRendered(quoteLineDetails);
+        return <Lines lines={lines} />;
+    }
+    function LineRows({ line }: Readonly<{ line: QuoteLine }>) {
+        const rows = useEmailExtensionRows(quoteLineDetails, line);
+        return <EmailText>{rows.map(row => row.value).join(',')}</EmailText>;
+    }
+
+    const emailOf = (type: string, declareRendered: boolean) =>
+        defineEmail({
+            type,
+            event: TestEvent,
+            extensionPoints: { quoteLineDetails },
+            data: () => ({ lines: [] as QuoteLine[] }),
+            recipient: () => 'a@test.com',
+            template: defineEmailTemplate<any>({
+                subject: 'Your quote',
+                body: props => <QuoteLines lines={props.lines} declareRendered={declareRendered} />,
+            }),
+        });
+    const declaring = emailOf('quote-declared', true);
+    const silent = emailOf('quote-silent', false);
+    const extension = defineEmailExtension({
+        name: 'quote-lines',
+        emails: [declaring, silent],
+        data: () => ({ discounted: {} as Record<string, string> }),
+        rows: {
+            quoteLineDetails: { discount: { label: 'Discount', value: (d, line) => d.discounted[line.id] } },
+        },
+    });
+
+    async function renderQuote(email: typeof declaring) {
+        const extensions = [extension];
+        const job = await prepared(email as any, new TestEvent(ctx, 1), { extensions });
+        return renderService([declaring, silent], extensions).render(RequestContext.empty(), {
+            type: email.type,
+            from: 'x',
+            templateVars: job.templateVars,
+            languageCode: LanguageCode.en,
+        });
+    }
+
+    it('is not reported when the template declares that it renders the point', async () => {
+        expect((await renderQuote(declaring)).warnings).toEqual([]);
+    });
+
+    it('is reported when the template does not declare it', async () => {
+        const { warnings } = await renderQuote(silent);
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toContain('Quote line');
     });
 });
 

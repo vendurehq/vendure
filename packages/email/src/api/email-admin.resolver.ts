@@ -30,7 +30,7 @@ export const emailAdminApiExtensions = gql`
         event: String!
         hasSample: Boolean!
         canSendFromOrder: Boolean!
-        "Where the email's template comes from: package-default (built in), plugin:<package> or project"
+        "Where the email definition's template comes from: package-default (built in), plugin:<package> or project. A template loader is not taken into account, unlike the templateOrigin of a preview"
         templateOrigin: String!
     }
 

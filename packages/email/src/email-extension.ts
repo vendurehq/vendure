@@ -200,8 +200,6 @@ type ItemOf<P> = P extends EmailExtensionPoint<infer Item> ? Item : never;
  * @docsPage defineEmailExtension
  * @since 4.0.0
  */
-// Typing note: the conditional types of `rows` must not mention the data type (`Extra`). One that
-// does makes TypeScript fix `Extra` before it reads `data()`, and the rows then get `object`.
 export type EmailExtensionRowArgs<Item> = [Item] extends [void]
     ? [context: EmailVariableContext]
     : [item: Item, context: EmailVariableContext];
@@ -251,6 +249,8 @@ type RequirePoints<Points> = [keyof Points] extends [never] ? never : unknown;
  * @since 4.0.0
  */
 export type EmailExtensionRowsConfig<Extra, Points> = {
+    // Typing note: the conditional types of `rows` must not mention the data type (`Extra`). One
+    // that does makes TypeScript fix `Extra` before it reads `data()`, and the rows then get `object`.
     // `& string` keeps this mapped type from distributing over a union of point maps
     [K in keyof Points & string]?: Record<string, EmailExtensionRow<Extra, ItemOf<Points[K]>>>;
 } & RequirePoints<Points>;
@@ -725,6 +725,8 @@ export interface RenderedEmailExtensionRow {
  */
 export interface EmailExtensionRowSource {
     rows(point: EmailExtensionPoint<any>, item?: unknown): RenderedEmailExtensionRow[];
+    /** Marks a point as rendered without reading rows, for a per-item point with no items. */
+    markRendered(point: EmailExtensionPoint<any>): void;
     /**
      * The extension points that extensions fill with rows, but that the template did not read
      * while it rendered, so that the rows are missing from the email. Call after rendering.
@@ -745,7 +747,8 @@ export const EmailExtensionReactContext = createContext<EmailExtensionRowSource 
  * a point that the email's definition does not declare.
  *
  * A template must render every extension point that its definition declares: `vendure email
- * check` and the preview report a point that has rows but was not read.
+ * check` and the preview report a point that has rows but was not read. A per-item point is read
+ * once per item, so when the list can be empty, also call {@link useEmailExtensionPointRendered}.
  *
  * @docsCategory core plugins/Email
  * @docsPage defineEmailExtension
@@ -761,6 +764,22 @@ export function useEmailExtensionRows(
     item?: unknown,
 ): RenderedEmailExtensionRow[] {
     return useContext(EmailExtensionReactContext)?.rows(point, item) ?? [];
+}
+
+/**
+ * @description
+ * Tells the plugin that the template renders an extension point, without reading its rows. Use it
+ * for a per-item point whose list can be empty (such as the lines of a quote with no lines):
+ * the rows are read once per item, so with no items the point would be reported as not rendered.
+ * Call it once in the component that renders the list, e.g.
+ * `useEmailExtensionPointRendered(quoteLineDetails)`.
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage defineEmailExtension
+ * @since 4.0.0
+ */
+export function useEmailExtensionPointRendered(point: EmailExtensionPoint<any>): void {
+    useContext(EmailExtensionReactContext)?.markRendered(point);
 }
 
 function toText(value: RowValue): string {
@@ -795,9 +814,14 @@ export function buildEmailExtensionRows(
             throw new EmailExtensionError(extension.name, error);
         }
     };
+    const keysOf = (point: EmailExtensionPoint<any>) =>
+        Object.keys(declared).filter(key => declared[key] === point);
     return {
+        markRendered(point) {
+            keysOf(point).forEach(key => read.add(key));
+        },
         rows(point, item) {
-            const keys = Object.keys(declared).filter(key => declared[key] === point);
+            const keys = keysOf(point);
             keys.forEach(key => read.add(key));
             return keys.flatMap(pointKey =>
                 applicable.flatMap(extension => {
