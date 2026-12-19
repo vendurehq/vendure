@@ -144,7 +144,7 @@ export class SqlCacheStrategy implements CacheStrategy {
                 const batchSize = 1000;
 
                 for (let i = 0; i < itemIds.length; i += batchSize) {
-                    const batch = ids.slice(i, batchSize);
+                    const batch = ids.slice(i, i + batchSize);
                     try {
                         await this.connection.getRepository(ctx, CacheItem).delete(batch);
                     } catch (e: any) {
