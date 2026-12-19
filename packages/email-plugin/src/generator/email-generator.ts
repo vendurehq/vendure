@@ -8,6 +8,10 @@ type EmailGeneratorResult = Pick<EmailDetails, 'from' | 'subject' | 'body'>;
  * @description
  * An EmailGenerator generates the subject and body details of an email.
  *
+ * @deprecated `@vendure/email` renders React templates made with `defineEmailTemplate()`, and has no
+ * email generators. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage EmailGenerator
  * @docsWeight 0

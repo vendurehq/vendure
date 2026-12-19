@@ -8,6 +8,9 @@ import { EmailDetails, EmailMetadata } from './types';
  * the `success` property will be `true`, and if not, the `error` property will contain the error
  * which occurred.
  *
+ * @deprecated Use `EmailSendEvent` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @docsCategory core plugins/EmailPlugin
  * @since 2.2.0
  */

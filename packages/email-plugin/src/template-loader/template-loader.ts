@@ -7,6 +7,16 @@ import { LoadTemplateInput, Partial } from '../types';
  * Loads email templates based on the given request context, type and template name
  * and return the template as a string.
  *
+ * :::warning
+ * `@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+ * Templates of `@vendure/email` are part of the email definitions, and its `EmailTemplateLoader`
+ * supplies overrides. See [Email templates](/developer-guide/migrating-from-v3/email-templates) in the
+ * v4 migration guide.
+ * :::
+ *
+ * @deprecated Use `EmailTemplateLoader` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @example
  * ```ts
  * import { EmailPlugin, TemplateLoader } from '\@vendure/email-plugin';

@@ -22,6 +22,12 @@ import {
 
 /**
  * @description
+ * :::warning
+ * `@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+ * Define emails with `defineEmail()` of `@vendure/email` instead. See [Email
+ * templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
+ * :::
+ *
  * The EmailEventHandler defines how the EmailPlugin will respond to a given event.
  *
  * A handler is created by creating a new {@link EmailEventListener} and calling the `.on()` method
@@ -145,6 +151,9 @@ import {
  *   ],
  * };
  * ```
+ *
+ * @deprecated Use `defineEmail()` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
  *
  * @docsCategory core plugins/EmailPlugin
  */
@@ -535,6 +544,10 @@ export class EmailEventHandler<T extends string = string, Event extends EventWit
  * @description
  * Identical to the {@link EmailEventHandler} but with a `data` property added to the `event` based on the result
  * of the `.loadData()` function.
+ *
+ * @deprecated Use `defineEmail()` from `@vendure/email` instead. Its `data()` function replaces
+ * `loadData()`. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
  *
  * @docsCategory core plugins/EmailPlugin
  */

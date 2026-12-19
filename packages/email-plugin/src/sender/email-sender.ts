@@ -38,6 +38,10 @@ import { EmailDetails, EmailTransportOptions } from '../types';
  * };
  * ```
  *
+ * @deprecated Use `EmailSender` from `@vendure/email` instead. It has the same shape, so a sender
+ * written for this package works with both. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage EmailSender
  * @docsWeight 0
