@@ -90,8 +90,9 @@ export type NoEmailExtensionPoints = Record<never, never>;
  * });
  * ```
  *
- * The template then renders the rows of the point with {@link useEmailExtensionRows}, for example
- * `useEmailExtensionRows(quoteLineDetails, line)` in the cell of each quote line.
+ * The template then renders the rows of the point for each item with {@link EmailExtensionItemRows},
+ * for example `<EmailExtensionItemRows point={quoteLineDetails} item={line} />` in the cell of each
+ * quote line, or reads them with {@link useEmailExtensionRows} for a layout of its own.
  *
  * @docsCategory core plugins/Email
  * @docsPage defineEmailExtension
@@ -576,7 +577,8 @@ export function withExtensionContent(
 
 /**
  * Checks, at start-up, what the types cannot (a type string, `any` or a project's replacement
- * definition bypasses them). Throws on the first problem:
+ * definition bypasses them). Returns the emails that extensions with `skipUnconfiguredEmails` skip.
+ * Throws on the first problem:
  *
  * - the extensions have unique names;
  * - the emails they name are configured, unless they set `skipUnconfiguredEmails`;
@@ -588,7 +590,8 @@ export function withExtensionContent(
 export function validateEmailExtensions(
     extensions: RegisteredExtension[],
     emails: AnyEmailDefinition[],
-): void {
+): Array<{ extension: string; skipped: string[] }> {
+    const skipped: Array<{ extension: string; skipped: string[] }> = [];
     const names = new Set<string>();
     for (const extension of extensions) {
         if (names.has(extension.name)) {
@@ -599,7 +602,9 @@ export function validateEmailExtensions(
     for (const extension of extensions) {
         const targets = (extension.emails ?? []).map(targetType);
         const unknown = targets.filter(type => !emails.some(e => e.type === type));
-        if (unknown.length && !extension.skipUnconfiguredEmails) {
+        if (unknown.length && extension.skipUnconfiguredEmails) {
+            skipped.push({ extension: extension.name, skipped: unknown });
+        } else if (unknown.length) {
             throw new Error(
                 `The email extension "${extension.name}" names emails that are not configured: ` +
                     `${unknown.join(', ')}. Configured: ${emails.map(e => e.type).join(', ')}. ` +
@@ -652,6 +657,7 @@ export function validateEmailExtensions(
             }
         }
     }
+    return skipped;
 }
 
 /**

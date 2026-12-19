@@ -139,14 +139,19 @@ function resolveImportPath(importPath: string, cwd: string): string {
     }
     const packageDir = path.dirname(packageJsonFile);
     const packageJson = readJson(packageJsonFile) ?? {};
-    const pick = (target: unknown): string | undefined => {
+    // The conditions that apply to an import() in Node.js, in the order of the object, as Node.js
+    // reads them. `require` is a last resort: the module is loaded with import(), which also loads
+    // CommonJS.
+    const pick = (target: unknown, conditions: string[]): string | undefined => {
         if (typeof target === 'string') {
             return target;
         }
-        if (target && typeof target === 'object' && !Array.isArray(target)) {
-            const conditions = target as Record<string, unknown>;
-            for (const condition of ['node', 'import', 'require', 'default']) {
-                const found = condition in conditions ? pick(conditions[condition]) : undefined;
+        if (Array.isArray(target)) {
+            return target.map(t => pick(t, conditions)).find(Boolean);
+        }
+        if (target && typeof target === 'object') {
+            for (const [condition, value] of Object.entries(target)) {
+                const found = conditions.includes(condition) ? pick(value, conditions) : undefined;
                 if (found) {
                     return found;
                 }
@@ -156,15 +161,40 @@ function resolveImportPath(importPath: string, cwd: string): string {
     };
     const exportsField = packageJson.exports;
     if (exportsField !== undefined) {
-        const entries =
-            typeof exportsField === 'string' || Object.keys(exportsField).some(key => !key.startsWith('.'))
+        const entries: Record<string, unknown> =
+            typeof exportsField === 'string' ||
+            Array.isArray(exportsField) ||
+            Object.keys(exportsField).some(key => !key.startsWith('.'))
                 ? { '.': exportsField }
                 : exportsField;
-        const target = pick(entries[subpath]);
+        // An exact entry, or a pattern such as "./*", whose "*" is replaced by the rest of the path.
+        let entry = entries[subpath];
+        let match = '';
+        if (entry === undefined) {
+            const pattern = Object.keys(entries)
+                .filter(key => {
+                    const [prefix, suffix = ''] = key.split('*');
+                    return (
+                        key.includes('*') &&
+                        subpath.startsWith(prefix) &&
+                        subpath.endsWith(suffix) &&
+                        subpath.length >= prefix.length + suffix.length
+                    );
+                })
+                .sort((a, b) => b.indexOf('*') - a.indexOf('*'))[0];
+            if (pattern) {
+                const [prefix, suffix = ''] = pattern.split('*');
+                entry = entries[pattern];
+                match = subpath.slice(prefix.length, subpath.length - suffix.length);
+            }
+        }
+        const target =
+            pick(entry, ['node', 'import', 'default']) ??
+            pick(entry, ['node', 'import', 'require', 'default']);
         if (!target) {
             throw new Error(`the "exports" of ${packageJsonFile} have no entry for "${subpath}"`);
         }
-        return path.join(packageDir, target);
+        return path.join(packageDir, target.split('*').join(match));
     }
     const base = subpath === '.' ? (packageJson.main ?? 'index.js') : subpath;
     for (const candidate of [base, `${base}.js`, path.join(base, 'index.js')]) {
@@ -213,10 +243,15 @@ async function exportsFromModule(
     };
 }
 
-/** The names of the `export const`, `export function` and `export { }` declarations of a source file. */
+/**
+ * The names of the exported declarations of a source file (`export const`, `function`, `class`,
+ * `enum` and `export { }`). `export default` has no name, so it is not one of them.
+ */
 function exportedNames(source: string): string[] {
     const names = new Set<string>();
-    for (const match of source.matchAll(/^export\s+(?:const|let|var|function)\s+(\w+)/gm)) {
+    const declaration =
+        /^export\s+(?:declare\s+)?(?:(?:async\s+)?function\*?|(?:abstract\s+)?class|(?:const\s+)?enum|const|let|var)\s+(\w+)/gm;
+    for (const match of source.matchAll(declaration)) {
         names.add(match[1]);
     }
     for (const match of source.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)) {

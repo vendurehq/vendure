@@ -837,7 +837,12 @@ describe('ejecting a plugin email that is built with a helper function', () => {
                     '',
                 ].join('\n'),
             },
-            { exports: { './emails': { types: './dist/emails.d.ts', import: './dist/emails.mjs' } } },
+            // Node.js reads the conditions in their order, so `default` applies before `import`.
+            {
+                exports: {
+                    './*': { types: './dist/*.d.ts', default: './dist/*.mjs', import: './dist/missing.mjs' },
+                },
+            },
         );
         const result = await ejectTemplate('recurring-order-placed', 'src/email', false, dir);
         expect(result.definitionExport).toBe('recurringOrderPlacedEmail');
@@ -850,8 +855,9 @@ describe('ejecting a plugin email that is built with a helper function', () => {
         const dir = projectWithPlugin({
             'src/emails/budget-threshold/template.tsx':
                 'export const a = make();\nexport const b = make();\n',
+            // A class counts as an export too, so the definition is not "the only export".
             'src/emails/budget-threshold/definition.ts':
-                'export const one = build(TYPE);\nexport const two = build(OTHER);\n',
+                'export const budgetThresholdEmail = build(TYPE);\nexport class BudgetEmailBuilder {}\n',
         });
         const error = await ejectTemplate('budget-threshold', 'src/email', false, dir).catch(e => e);
         expect(error.message).toContain(
