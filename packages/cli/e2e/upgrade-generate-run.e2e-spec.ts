@@ -146,10 +146,6 @@ export const config: VendureConfig = {
             defaultChannelAssignments: 'global',
             sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store' },
             customerPools: 'shared',
-            // Vendure 3.8 wrote every order line of the fixture, so none is from before its rescale.
-            // On Postgres the preview finds one, as the session timezone of the fixture shifts the
-            // timestamps, and asks.
-            v38RescaleRan: true,
         });
     }
 

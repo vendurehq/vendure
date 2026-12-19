@@ -13,8 +13,11 @@ import {
     measureOffsetByMonth,
     type OffsetTables,
     quoteIdent,
+    quoteLiteral,
+    resolveZone,
     type TimestampColumnToMigrate,
     type TimestamptzMigrationPreview,
+    wallTimeToInstant,
 } from './v4_0_timestamptz_preview';
 
 /**
@@ -368,7 +371,7 @@ async function convertColumns(
                     ? ''
                     : to === 'with time zone'
                       ? ` USING ${wallTimeToInstant(col, zone)}`
-                      : ` USING ${col} AT TIME ZONE ${quote(zone)}`;
+                      : ` USING ${col} AT TIME ZONE ${quoteLiteral(zone)}`;
                 return `ALTER COLUMN ${col} TYPE ${type}${using}`;
             });
             const table = `${quoteIdent(tableColumns[0].schema)}.${quoteIdent(tableColumns[0].table)}`;
@@ -473,51 +476,6 @@ function utcOffsetMinutes(zone: string, at: Date): number {
     return match[1] === '-' ? -minutes : minutes;
 }
 
-/**
- * Node.js (ICU) reports some zones by their old names, e.g. `Asia/Calcutta`. Recent tzdata builds
- * of Postgres no longer know these.
- */
-const ICU_LEGACY_ZONES: Record<string, string> = {
-    'Asia/Calcutta': 'Asia/Kolkata',
-    'Asia/Saigon': 'Asia/Ho_Chi_Minh',
-    'Asia/Katmandu': 'Asia/Kathmandu',
-    'Asia/Rangoon': 'Asia/Yangon',
-    'Europe/Kiev': 'Europe/Kyiv',
-    'Atlantic/Faeroe': 'Atlantic/Faroe',
-    'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
-    'Pacific/Truk': 'Pacific/Chuuk',
-    'Pacific/Ponape': 'Pacific/Pohnpei',
-};
-
-/**
- * Checks the name against `pg_timezone_names` rather than trying it, because a failed query would
- * abort the migration's transaction.
- */
-async function resolveZone(queryRunner: QueryRunner, zone: string): Promise<string> {
-    if (isUtcTimezone(zone)) {
-        return 'UTC';
-    }
-    for (const candidate of [zone, ICU_LEGACY_ZONES[zone]].filter(Boolean)) {
-        const rows = await queryRunner.query(`SELECT 1 FROM pg_timezone_names WHERE name = $1`, [candidate]);
-        if (rows.length) {
-            return candidate;
-        }
-    }
-    throw new Error(`"${zone}" is not a timezone known to Postgres (see pg_timezone_names).`);
-}
-
-/**
- * `col AT TIME ZONE zone`, except for wall-clock times which occur twice (the repeated hour when
- * daylight saving time ends). For those, Postgres picks the later instant, but node-postgres (and
- * so pre-v4 Vendure) read them as the earlier one. This picks the earlier one, so that no value
- * changes from what Vendure showed before the migration. Assumes a DST shift of one hour.
- */
-function wallTimeToInstant(col: string, zone: string) {
-    const z = quote(zone);
-    const later = `(${col} AT TIME ZONE ${z})`;
-    return `CASE WHEN ((${later} - interval '1 hour') AT TIME ZONE ${z}) = ${col} THEN ${later} - interval '1 hour' ELSE ${later} END`;
-}
-
 function groupByTable(columns: ColumnWithMetadata[]) {
     const map = new Map<string, ColumnWithMetadata[]>();
     for (const c of columns) {
@@ -525,10 +483,6 @@ function groupByTable(columns: ColumnWithMetadata[]) {
         map.set(key, [...(map.get(key) ?? []), c]);
     }
     return map;
-}
-
-function quote(value: string) {
-    return `'${value.replace(/'/g, "''")}'`;
 }
 
 async function run(queryRunner: QueryRunner, sql: string, log = true) {

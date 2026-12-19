@@ -10,10 +10,12 @@ import {
     Market,
     mergeConfig,
     Order,
+    previewOrderPricingUpgrade,
     revertOrderPricingSnapshotColumns,
 } from '@vendure/core';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
+import { findV38RescaledLines } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill';
 import { assertNoV3OrdersToSynchronize } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_upgrade';
 import fs from 'fs-extra';
 import path from 'path';
@@ -407,6 +409,79 @@ describe('Order pricing upgrade from v3', () => {
                 await queryRunner.release();
             }
         });
+
+        // Every partly cancelled line of the fixture was cancelled on the release that wrote it, so
+        // none is from before the 3.8 rescale. On Postgres the two dates that the 3.8 cutoff compares
+        // are in two timezones: v3 wrote `order.pricingUpdatedAt` in the timezone of its process (UTC)
+        // and `history_entry.createdAt` in the session timezone of the fixture (America/New_York).
+        it('finds no line cancelled before 3.8, in the preview and in the generated migration', async () => {
+            const backfill = files.find(f => f.endsWith('-order-pricing-backfill.ts'))!;
+            expect(await fs.readFile(backfill, 'utf-8')).not.toContain('partly cancelled before Vendure 3.8');
+            const queryRunner = fixture.source.createQueryRunner();
+            try {
+                expect((await previewOrderPricingUpgrade(queryRunner)).v38).toEqual({
+                    ran: minor !== '3.7',
+                    rescaledLines: 0,
+                });
+                expect(await findV38RescaledLines(queryRunner)).toEqual({ ran: minor !== '3.7', lines: 0 });
+            } finally {
+                await queryRunner.release();
+            }
+        });
+
+        // A v3 server and database in other timezones: the dates are moved to the wall-clock times
+        // that they would have written, and the migration runs in the same zones, as its timestamptz
+        // conversion assumes. A cancellation before the first pricing run is still found.
+        if (isPostgres && minor !== '3.7') {
+            it.each([
+                { processTimezone: 'Europe/Berlin', databaseTimezone: 'Asia/Tokyo' },
+                { processTimezone: 'America/Los_Angeles', databaseTimezone: 'UTC' },
+                { processTimezone: 'Asia/Kolkata', databaseTimezone: 'Europe/Berlin' },
+            ])(
+                'reads the 3.8 cutoff in the timezones that wrote it ($processTimezone, $databaseTimezone)',
+                async ({ processTimezone, databaseTimezone }) => {
+                    const previousTimezone = process.env.TZ;
+                    const queryRunner = fixture.source.createQueryRunner();
+                    await queryRunner.startTransaction();
+                    const count = async () => ({
+                        preview: (await previewOrderPricingUpgrade(queryRunner)).v38.rescaledLines,
+                        migration: (await findV38RescaledLines(queryRunner)).lines,
+                    });
+                    try {
+                        const sessionTimezone = fixture.manifest.timezone!;
+                        await queryRunner.query(
+                            `UPDATE "order" SET "pricingUpdatedAt" = ("pricingUpdatedAt" AT TIME ZONE 'UTC') AT TIME ZONE $1`,
+                            [processTimezone],
+                        );
+                        await queryRunner.query(
+                            `UPDATE "history_entry" SET "createdAt" = ("createdAt" AT TIME ZONE $1) AT TIME ZONE $2`,
+                            [sessionTimezone, databaseTimezone],
+                        );
+                        await queryRunner.query(`SELECT set_config('timezone', $1, true)`, [
+                            databaseTimezone,
+                        ]);
+                        process.env.TZ = processTimezone;
+
+                        expect(await count()).toEqual({ preview: 0, migration: 0 });
+
+                        // Priced first a day later: the cancellations are now from before 3.8
+                        await queryRunner.query(
+                            `UPDATE "order" SET "pricingUpdatedAt" = "pricingUpdatedAt" + interval '1 day'`,
+                        );
+                        // The one partly cancelled line with an item promotion
+                        expect(await count()).toEqual({ preview: 1, migration: 1 });
+                    } finally {
+                        if (previousTimezone === undefined) {
+                            delete process.env.TZ;
+                        } else {
+                            process.env.TZ = previousTimezone;
+                        }
+                        await queryRunner.rollbackTransaction();
+                        await queryRunner.release();
+                    }
+                },
+            );
+        }
 
         it('runs them', async () => {
             expect((await runMigrations(files, fixture.source)).length).toBe(files.length);

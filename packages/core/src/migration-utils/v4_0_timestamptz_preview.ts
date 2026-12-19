@@ -1,6 +1,6 @@
 import type { QueryRunner } from 'typeorm';
 
-import { isPostgresDatabase } from '../connection/timezone-utils';
+import { isPostgresDatabase, isUtcTimezone } from '../connection/timezone-utils';
 
 // The read-only part of the v4.0 timestamptz migration: the columns it converts and the timezone
 // offset the orders show. `previewTimestamptzMigrationFromSchema()` finds the columns from the
@@ -173,4 +173,107 @@ export const MAX_SECONDS_FROM_QUARTER_HOUR = 120;
 /** @internal */
 export function quoteIdent(value: string) {
     return `"${value.replace(/"/g, '""')}"`;
+}
+
+/** @internal */
+export function quoteLiteral(value: string) {
+    return `'${value.replace(/'/g, "''")}'`;
+}
+
+/**
+ * Node.js (ICU) reports some zones by their old names, e.g. `Asia/Calcutta`. Recent tzdata builds
+ * of Postgres no longer know these.
+ */
+const ICU_LEGACY_ZONES: Record<string, string> = {
+    'Asia/Calcutta': 'Asia/Kolkata',
+    'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+    'Asia/Katmandu': 'Asia/Kathmandu',
+    'Asia/Rangoon': 'Asia/Yangon',
+    'Europe/Kiev': 'Europe/Kyiv',
+    'Atlantic/Faeroe': 'Atlantic/Faroe',
+    'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+    'Pacific/Truk': 'Pacific/Chuuk',
+    'Pacific/Ponape': 'Pacific/Pohnpei',
+};
+
+/**
+ * Checks the name against `pg_timezone_names` rather than trying it, because a failed query would
+ * abort the migration's transaction.
+ *
+ * @internal
+ */
+export async function resolveZone(queryRunner: QueryRunner, zone: string): Promise<string> {
+    if (isUtcTimezone(zone)) {
+        return 'UTC';
+    }
+    for (const candidate of [zone, ICU_LEGACY_ZONES[zone]].filter(Boolean)) {
+        const rows = await queryRunner.query(`SELECT 1 FROM pg_timezone_names WHERE name = $1`, [candidate]);
+        if (rows.length) {
+            return candidate;
+        }
+    }
+    throw new Error(`"${zone}" is not a timezone known to Postgres (see pg_timezone_names).`);
+}
+
+/**
+ * `col AT TIME ZONE zone`, except for wall-clock times which occur twice (the repeated hour when
+ * daylight saving time ends). For those, Postgres picks the later instant, but node-postgres (and
+ * so pre-v4 Vendure) read them as the earlier one. This picks the earlier one, so that no value
+ * changes from what Vendure showed before the migration. Assumes a DST shift of one hour.
+ *
+ * @internal
+ */
+export function wallTimeToInstant(col: string, zone: string) {
+    const z = quoteLiteral(zone);
+    const later = `(${col} AT TIME ZONE ${z})`;
+    return `CASE WHEN ((${later} - interval '1 hour') AT TIME ZONE ${z}) = ${col} THEN ${later} - interval '1 hour' ELSE ${later} END`;
+}
+
+/**
+ * Reads the dates of a column as instants, as {@link migrateTimestampColumnsToTimestamptz} converts
+ * them with its default zones, so that a query on a database which has not been converted yet
+ * compares the same instants as it does after the conversion. Returns a function which wraps an
+ * SQL expression of the column's values: on Postgres, while the column is `timestamp without time
+ * zone`, it gives the `timestamptz` of the wall-clock time in the zone that wrote the value. That
+ * is the session timezone for a column which the database fills (`filledByDatabase`, such as
+ * `createdAt`), and the timezone of this process for the others. Other columns and databases keep
+ * the expression, as does a zone that Postgres does not know.
+ *
+ * Pre-v4 Vendure wrote the two kinds of column in different zones, so a comparison of their raw
+ * values is off by the difference of the two zones when they differ.
+ *
+ * @internal
+ */
+export async function readAsInstants(
+    queryRunner: QueryRunner,
+    tablePath: string,
+    column: string,
+    filledByDatabase: boolean,
+): Promise<(expression: string) => string> {
+    const keep = (expression: string) => expression;
+    if (!isPostgresDatabase(queryRunner.connection.options.type)) {
+        return keep;
+    }
+    const [schema, table] = tablePath.includes('.') ? tablePath.split('.') : [undefined, tablePath];
+    const rows: Array<{ data_type: string }> = await queryRunner.query(
+        `SELECT data_type FROM information_schema.columns
+         WHERE table_schema = COALESCE($1::text, current_schema()) AND table_name = $2 AND column_name = $3`,
+        [schema ?? null, table, column],
+    );
+    if (rows[0]?.data_type !== 'timestamp without time zone') {
+        return keep;
+    }
+    const [{ tz: sessionTimezone }] = await queryRunner.query(`SELECT current_setting('TimeZone') AS tz`);
+    let zone: string;
+    try {
+        zone = await resolveZone(
+            queryRunner,
+            filledByDatabase ? sessionTimezone : Intl.DateTimeFormat().resolvedOptions().timeZone,
+        );
+    } catch {
+        // A zone that Postgres does not list, such as a POSIX zone: the timestamptz conversion
+        // refuses it and needs the zones as options, so the raw values are as good a guess here
+        return keep;
+    }
+    return expression => wallTimeToInstant(`(${expression})`, zone);
 }
