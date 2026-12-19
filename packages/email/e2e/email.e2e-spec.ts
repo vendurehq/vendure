@@ -1,12 +1,14 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { mergeConfig, TransactionalConnection } from '@vendure/core';
+import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { mergeConfig, PaymentMethodHandler, TransactionalConnection } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { defineEmail } from '../src/define-email';
+import { EmailPreviewService } from '../src/email-preview.service';
 import { adminInviteEmail, defaultEmails } from '../src/emails';
 import { EmailContentOverride } from '../src/entities/email-content-override.entity';
 import { EmailPlugin } from '../src/plugin';
@@ -23,6 +25,35 @@ const inviteWithCopies = defineEmail({
         cc: 'cc@example.com',
         bcc: 'bcc@example.com',
     }),
+});
+
+/** Settles the payment, and can refund it. */
+const refundablePaymentHandler = new PaymentMethodHandler({
+    code: 'email-e2e-refundable',
+    description: [{ languageCode: LanguageCode.en, value: 'Refundable' }],
+    args: {},
+    createPayment: (ctx, order, amount, args, metadata) => ({
+        amount,
+        state: 'Settled',
+        transactionId: 'refundable-1',
+        metadata,
+    }),
+    settlePayment: () => ({ success: true }),
+    createRefund: () => ({ state: 'Settled', transactionId: 'refund-1' }),
+});
+
+/** Declines the payment. */
+const decliningPaymentHandler = new PaymentMethodHandler({
+    code: 'email-e2e-declining',
+    description: [{ languageCode: LanguageCode.en, value: 'Declining' }],
+    args: {},
+    createPayment: (ctx, order, amount, args, metadata) => ({
+        amount,
+        state: 'Declined',
+        errorMessage: 'Insufficient funds',
+        metadata,
+    }),
+    settlePayment: () => ({ success: true }),
 });
 
 const PREVIEW_EMAIL = gql`
@@ -69,6 +100,7 @@ describe('@vendure/email', () => {
     const sent: EmailDetails[] = [];
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
+            paymentOptions: { paymentMethodHandlers: [refundablePaymentHandler, decliningPaymentHandler] },
             plugins: [
                 EmailPlugin.init({
                     emails: [...defaultEmails, inviteWithCopies],
@@ -634,6 +666,197 @@ describe('@vendure/email', () => {
             expect(error).toBe('The payment is "Settled", not Declined or Error.');
             await new Promise(resolve => setTimeout(resolve, 300));
             expect(sent.length).toBe(before);
+        });
+    });
+
+    describe('the sample data of the order emails', () => {
+        const fragment = `... on Order { id code state } ... on ErrorResult { errorCode message }`;
+
+        async function shop(document: string, variables?: Record<string, unknown>) {
+            const result = await shopClient.query(gql(document), variables);
+            const value: any = Object.values(result)[0];
+            if (value?.errorCode) {
+                throw new Error(`${document}: ${String(value.message)}`);
+            }
+            return value;
+        }
+
+        async function admin(document: string, variables?: Record<string, unknown>) {
+            const result = await adminClient.query(gql(document), variables);
+            const value: any = Object.values(result)[0];
+            if (value?.errorCode) {
+                throw new Error(`${document}: ${String(value.message)}`);
+            }
+            return value;
+        }
+
+        /** Places an order for a new customer, and pays it with the payment method. */
+        async function placeOrder(name: string, method: string) {
+            await shopClient.asAnonymousUser();
+            const { productVariants } = await adminClient.query(gql`
+                query {
+                    productVariants(options: { filter: { sku: { eq: "TEST-01" } } }) {
+                        items {
+                            id
+                        }
+                    }
+                }
+            `);
+            await shop(
+                `mutation ($id: ID!) { addItemToOrder(productVariantId: $id, quantity: 2) { ${fragment} } }`,
+                { id: productVariants.items[0].id },
+            );
+            await shop(
+                `mutation ($input: CreateCustomerInput!) { setCustomerForOrder(input: $input) { ${fragment} } }`,
+                { input: { firstName: name, lastName: 'Sample', emailAddress: `${name}@example.com` } },
+            );
+            await shop(
+                `mutation ($input: CreateAddressInput!) { setOrderShippingAddress(input: $input) { ${fragment} } }`,
+                { input: { fullName: name, streetLine1: '1 Test Street', countryCode: 'GB' } },
+            );
+            const methods = await shop(`query { eligibleShippingMethods { id } }`);
+            await shop(
+                `mutation ($id: [ID!]!) { setOrderShippingMethod(shippingMethodId: $id) { ${fragment} } }`,
+                { id: [methods[0].id] },
+            );
+            await shop(`mutation { transitionOrderToState(state: "ArrangingPayment") { ${fragment} } }`);
+            // A declined payment is an error result, but the Payment is stored
+            await shopClient
+                .query(
+                    gql(`mutation ($input: PaymentInput!) {
+                        addPaymentToOrder(input: $input) { ${fragment} }
+                    }`),
+                    { input: { method, metadata: {} } },
+                )
+                .catch(() => undefined);
+        }
+
+        beforeAll(async () => {
+            adminClient.setSalesChannelToken(null);
+            await adminClient.asSuperAdmin();
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            for (const handler of [refundablePaymentHandler, decliningPaymentHandler]) {
+                await admin(
+                    `mutation ($input: CreatePaymentMethodInput!) {
+                        createPaymentMethod(input: $input) { id }
+                    }`,
+                    {
+                        input: {
+                            code: handler.code,
+                            enabled: true,
+                            handler: { code: handler.code, arguments: [] },
+                            translations: [{ languageCode: 'en', name: handler.code }],
+                        },
+                    },
+                );
+            }
+            // A paid order with a delivered fulfillment and a settled refund
+            await placeOrder('shipped', refundablePaymentHandler.code);
+            const { orders } = await adminClient.query(gql`
+                query {
+                    orders(options: { sort: { id: DESC }, take: 1 }) {
+                        items {
+                            id
+                            lines {
+                                id
+                            }
+                            payments {
+                                id
+                            }
+                        }
+                    }
+                }
+            `);
+            const paid = orders.items[0];
+            const fulfillment = await admin(
+                `mutation ($input: FulfillOrderInput!) {
+                    addFulfillmentToOrder(input: $input) { ... on Fulfillment { id state } ... on ErrorResult { errorCode message } }
+                }`,
+                {
+                    input: {
+                        lines: paid.lines.map((l: { id: string }) => ({ orderLineId: l.id, quantity: 2 })),
+                        handler: {
+                            code: 'manual-fulfillment',
+                            arguments: [{ name: 'method', value: 'Post' }],
+                        },
+                    },
+                },
+            );
+            for (const state of ['Shipped', 'Delivered']) {
+                await admin(
+                    `mutation ($id: ID!, $state: String!) {
+                        transitionFulfillmentToState(id: $id, state: $state) { ... on Fulfillment { id state } ... on ErrorResult { errorCode message } }
+                    }`,
+                    { id: fulfillment.id, state },
+                );
+            }
+            await admin(
+                `mutation ($input: RefundOrderInput!) {
+                    refundOrder(input: $input) { ... on Refund { id state } ... on ErrorResult { errorCode message } }
+                }`,
+                {
+                    input: {
+                        paymentId: paid.payments[0].id,
+                        amount: 100,
+                        reason: 'Damaged',
+                        lines: paid.lines.map((l: { id: string }) => ({ orderLineId: l.id, quantity: 1 })),
+                    },
+                },
+            );
+            // A cancelled order
+            await placeOrder('cancelled', refundablePaymentHandler.code);
+            const { orders: latest } = await adminClient.query(gql`
+                query {
+                    orders(options: { sort: { id: DESC }, take: 1 }) {
+                        items {
+                            id
+                        }
+                    }
+                }
+            `);
+            await admin(
+                `mutation ($input: CancelOrderInput!) {
+                    cancelOrder(input: $input) { ... on Order { id state } ... on ErrorResult { errorCode message } }
+                }`,
+                { input: { orderId: latest.items[0].id, cancelShipping: true } },
+            );
+            // An order with a declined payment
+            await placeOrder('declined', decliningPaymentHandler.code);
+        }, TEST_SETUP_TIMEOUT_MS);
+
+        afterAll(async () => {
+            adminClient.setSalesChannelToken(null);
+            await adminClient.asSuperAdmin();
+        });
+
+        // The sample queries page through the orders with the ordered column selected, which
+        // Postgres needs when TypeORM wraps a joined, paged query in a DISTINCT subquery.
+        it.each(['order-shipped', 'order-delivered', 'order-refunded', 'payment-failed'])(
+            'previews the %s email from the latest order with data for it',
+            async type => {
+                const { previewEmail } = await adminClient.query(PREVIEW_EMAIL, { input: { type } });
+                expect(previewEmail.type).toBe(type);
+                expect(previewEmail.subject).toBeTruthy();
+            },
+        );
+
+        it('check() renders every email without a failure or a skipped email', async () => {
+            const { stores } = await adminClient.query(gql`
+                query {
+                    stores {
+                        items {
+                            code
+                        }
+                    }
+                }
+            `);
+            const storeCode = stores.items.find(
+                (s: { code: string }) => !s.code.startsWith('email-store'),
+            ).code;
+            const { ok, results } = await server.app.get(EmailPreviewService).check({ storeCode });
+            const problems = results.filter(r => !r.ok || r.skipped);
+            expect(problems.map(r => `${r.type}: ${r.message ?? r.error?.message}`)).toEqual([]);
+            expect(ok).toBe(true);
         });
     });
 });

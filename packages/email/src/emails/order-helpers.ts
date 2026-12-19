@@ -243,7 +243,10 @@ export async function findSampleOrderWithTarget(
     )
         .orderBy('order.updatedAt', 'DESC')
         .addOrderBy('order.id', 'DESC')
-        .select(['order.id']);
+        // skip() and take() with a join make TypeORM select the ids in a DISTINCT subquery. It
+        // contains only the selected columns, so Postgres rejects an ORDER BY on a column that
+        // is not selected.
+        .select(['order.id', 'order.updatedAt']);
     const pageSize = 10;
     for (let skip = 0; ; skip += pageSize) {
         const page = await qb.skip(skip).take(pageSize).getMany();
