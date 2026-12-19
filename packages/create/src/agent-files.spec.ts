@@ -66,6 +66,8 @@ describe('renderAgentsMd()', () => {
         // The preview known issue: remove with the note once the CLI resolves a Cloud config.
         expect(text).toContain('`pnpm exec vendure doctor --check project dependencies`');
         expect(text).toContain('`pnpm exec vendure devserver status --json`');
+        expect(text).toContain('Keep the emails in `src/email/`');
+        expect(text).toContain('`pnpm exec vendure email check`');
         expect(text).not.toMatch(/\bnpm run\b|\bnpx\b|\{\{/);
     });
 
@@ -81,6 +83,7 @@ describe('renderAgentsMd()', () => {
         expect(text).toContain('with a TanStack Start storefront in `apps/storefront`');
         expect(text).toContain('Run the `vendure` commands in `apps/server`.');
         expect(text).toContain('`apps/server/src/vendure-config.ts`');
+        expect(text).toContain('Keep the emails in `apps/server/src/email/`');
         expect(text).toContain('read `apps/storefront/AGENTS.md`, the rules of the TanStack Start starter.');
     });
 

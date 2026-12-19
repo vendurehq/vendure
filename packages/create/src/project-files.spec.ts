@@ -8,7 +8,10 @@ import {
     CLOUD_PACKAGE_RANGE,
     NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE,
     NESTJS_GRAPHQL_VERSION,
+    REACT_DOM_VERSION,
+    REACT_VERSION,
     TYPEORM_VERSION,
+    TYPES_REACT_VERSION,
     TYPESCRIPT_VERSION,
 } from './constants.js';
 import { getPackageManagerInfo } from './package-manager.js';
@@ -19,6 +22,7 @@ import {
     getServerPackageJson,
     getWorkspaceRootPackageJson,
     renderReadme,
+    renderServerConfig,
     toPackageName,
 } from './project-files.js';
 import { STOREFRONT_STARTERS } from './storefront-starters.js';
@@ -50,9 +54,11 @@ describe('getServerPackageJson()', () => {
     it('writes a Cloud Config app: dev, build and typecheck, and @vendure/cloud as a CLI plugin', () => {
         const pkg = getServerPackageJson(serverInput) as any;
         expect(pkg.scripts).toEqual({ dev: 'vendure dev', build: 'tsc', typecheck: 'tsc --noEmit' });
-        expect(pkg.vendure).toEqual({ cli: { plugins: ['@vendure/cloud'] } });
+        // `@vendure/email` adds the `vendure email` commands.
+        expect(pkg.vendure).toEqual({ cli: { plugins: ['@vendure/cloud', '@vendure/email'] } });
         expect(pkg.dependencies).toMatchObject({
             '@vendure/cloud': CLOUD_PACKAGE_RANGE,
+            '@vendure/email': '4.0.0',
             '@vendure/mcp-plugin': '4.0.0',
         });
         expect(pkg.devDependencies).toMatchObject({ '@vendure/cli': '4.0.0', '@vendure/dashboard': '4.0.0' });
@@ -79,23 +85,26 @@ describe('getServerPackageJson()', () => {
     });
 
     it('pins the @vendure/cloud range', () => {
-        expect(CLOUD_PACKAGE_RANGE).toBe('>=0.9.0-0 <0.10.0');
+        expect(CLOUD_PACKAGE_RANGE).toBe('>=0.9.0-dev.20261219050407 <0.10.0');
     });
 
     it('accepts the 0.9.0 prereleases and the 0.9.x releases of @vendure/cloud, and nothing else', () => {
         const accepts = (version: string) => semver.satisfies(version, CLOUD_PACKAGE_RANGE);
-        expect(accepts('0.9.0-dev.20261123092810.g887b3f3')).toBe(true);
+        expect(accepts('0.9.0-dev.20261219050407.g2efc42a')).toBe(true);
+        expect(accepts('0.9.0-dev.20261230101010.gabcdef0')).toBe(true);
         expect(accepts('0.9.0')).toBe(true);
         expect(accepts('0.9.3')).toBe(true);
         // A prerelease of a later patch does not match: semver takes prereleases only on 0.9.0.
         expect(accepts('0.9.1-dev.1')).toBe(false);
         expect(accepts('0.8.0')).toBe(false);
+        // Before CloudEmailPlugin took the options of @vendure/email.
+        expect(accepts('0.9.0-dev.20261216173038.gc9acb0d')).toBe(false);
         expect(accepts('0.10.0')).toBe(false);
         expect(accepts('0.10.0-dev.1')).toBe(false);
         // npm picks the highest match, so a release wins over a prerelease.
         expect(
             semver.maxSatisfying(
-                ['0.8.0', '0.9.0-dev.20261123092810.g887b3f3', '0.9.0'],
+                ['0.8.0', '0.9.0-dev.20261219050407.g2efc42a', '0.9.0'],
                 CLOUD_PACKAGE_RANGE,
             ),
         ).toBe('0.9.0');
@@ -110,6 +119,23 @@ describe('getServerPackageJson()', () => {
             (getServerPackageJson({ ...serverInput, packageManager: 'pnpm' }) as any).dependencies.typeorm,
         ).toBe(TYPEORM_VERSION);
         expect((getServerPackageJson(serverInput) as any).dependencies.typeorm).toBeUndefined();
+    });
+
+    // The project's email templates are .tsx files, so they import the React JSX runtime. The ranges
+    // must match @vendure/email's, so that the package manager keeps a single copy of React.
+    it('declares react and @types/react with the ranges @vendure/email uses', () => {
+        const emailPackageJson = JSON.parse(
+            fs.readFileSync(path.join(import.meta.dirname, '../../email/package.json'), 'utf-8'),
+        );
+        expect(REACT_VERSION).toBe(emailPackageJson.peerDependencies.react);
+        expect(REACT_DOM_VERSION).toBe(emailPackageJson.peerDependencies['react-dom']);
+        expect(TYPES_REACT_VERSION).toBe(emailPackageJson.dependencies['@types/react']);
+        for (const packageManager of ['npm', 'pnpm', 'yarn', 'bun'] as const) {
+            const pkg = getServerPackageJson({ ...serverInput, packageManager }) as any;
+            expect(pkg.dependencies.react).toBe(REACT_VERSION);
+            expect(pkg.dependencies['react-dom']).toBe(REACT_DOM_VERSION);
+            expect(pkg.dependencies['@types/react']).toBe(TYPES_REACT_VERSION);
+        }
     });
 
     it('adds the scenario package and the feature set dependencies', () => {
@@ -181,10 +207,11 @@ describe('getWorkspaceRootPackageJson()', () => {
 });
 
 describe('the Cloud Config template', () => {
-    const source = fs.readFileSync(
+    const template = fs.readFileSync(
         path.join(import.meta.dirname, '../templates/vendure-config.ts.template'),
         'utf-8',
     );
+    const source = renderServerConfig(template, { name: 'my-shop', storefront: undefined });
 
     it('defines a Cloud Config with a store extension that declares migrations', () => {
         expect(source).toContain('export const config = defineCloudConfig(');
@@ -202,8 +229,36 @@ describe('the Cloud Config template', () => {
         expect(source).toMatch(/issuer: process\.env\.MCP_ISSUER/);
     });
 
+    it('sends the project emails with CloudEmailPlugin, which supplies the sender and the local mailbox', () => {
+        expect(source).toContain("import { emails } from './email';");
+        expect(source).toMatch(/import \{[^}]*\bCloudEmailPlugin\b[^}]*\} from '@vendure\/cloud';/);
+        expect(source).toMatch(/CloudEmailPlugin\.init\(\{\s*emails,\s*defaultFrom:/);
+        // Vendure Cloud supplies the sender and the local mailbox, and refuses these.
+        expect(source).not.toMatch(/\b(transport|emailSender|devMode|outputPath|route):/);
+        expect(source).not.toContain("from '@vendure/email'");
+    });
+
+    it('fills in the project name and the local ports', () => {
+        expect(source).not.toContain('{{');
+        expect(source).toContain("const shopName = 'my-shop';");
+        expect(source).toContain("process.env.SERVER_URL ?? 'http://localhost:3000'");
+        expect(source).toContain("process.env.STOREFRONT_URL ?? 'http://localhost:3001'");
+        expect(source).toContain('Create made no storefront');
+        const withStorefront = renderServerConfig(template, {
+            name: 'my-shop',
+            storefront: STOREFRONT_STARTERS.find(s => s.id === 'nextjs'),
+        });
+        expect(withStorefront).not.toContain('Create made no storefront');
+        expect(withStorefront).toContain("process.env.STOREFRONT_URL ?? 'http://localhost:3001'");
+    });
+
+    it('writes a project name with a quote or a backslash as a string literal', () => {
+        const odd = renderServerConfig(template, { name: String.raw`it's a\shop`, storefront: undefined });
+        expect(odd).toContain(String.raw`const shopName = 'it\'s a\\shop';`);
+    });
+
     it('sets nothing the Cloud runtime owns', () => {
-        expect(source).not.toMatch(/dbConnectionOptions|superadminCredentials|port:|logger:/);
+        expect(source).not.toMatch(/dbConnectionOptions|superadminCredentials|\bport:|logger:/);
     });
 });
 
@@ -221,6 +276,10 @@ describe('renderReadme()', () => {
         expect(lines).toContain('```bash');
         expect(lines).toContain('pnpm run dev');
         expect(lines).toContain('- `src/vendure-config.ts`: the Vendure configuration, a Cloud Config.');
+        expect(lines).toContain(
+            '- `src/email/`: the emails the server sends, with the order confirmation as an example.',
+        );
+        expect(readme).toContain('`STOREFRONT_URL` and `SERVER_URL`');
         expect(readme).not.toContain('{{');
     });
 

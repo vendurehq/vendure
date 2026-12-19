@@ -19,14 +19,18 @@ The first run writes the initial database migration into `{{#if serverDir}}{{ se
 - Storefront: http://localhost:{{ storefrontPort }}
 {{/if}}
 
+In development, `vendure dev` does not send email. It keeps every email in a local mailbox: open **System > Emails** in the Dashboard to preview the emails and see what the server has sent, or use the `vendure email` commands{{#if serverDir}} in `{{ serverDir }}`{{/if}}.
+
 ## Project structure
 
 {{#if serverDir}}
 - `{{ serverDir }}/src/vendure-config.ts`: the Vendure configuration, a Cloud Config.
+- `{{ serverDir }}/src/email/`: the emails the server sends, with the order confirmation as an example.
 - `{{ serverDir }}/src/migrations/`: the database migrations.
 - `apps/storefront/`: the {{ storefront.frameworkName }} storefront.
 {{else}}
 - `src/vendure-config.ts`: the Vendure configuration, a Cloud Config.
+- `src/email/`: the emails the server sends, with the order confirmation as an example.
 - `src/migrations/`: the database migrations.
 {{/if}}
 
@@ -38,4 +42,4 @@ The first run writes the initial database migration into `{{#if serverDir}}{{ se
 
 ## Deploy
 
-Deploy to Vendure Cloud with `vendure cloud deploy`. Production needs two variables for the MCP plugin: `MCP_TOKEN_SECRET`, a long random secret, and `MCP_ISSUER`, the server's public https origin. To run Vendure on your own infrastructure instead, see [Self-hosting]({{ selfHostingGuideUrl }}).
+Deploy to Vendure Cloud with `vendure cloud deploy`. Production needs `STOREFRONT_URL` and `SERVER_URL`, the public origins of the storefront and the server, for the links in the emails. Vendure Cloud sends the email. Production also needs two variables for the MCP plugin: `MCP_TOKEN_SECRET`, a long random secret, and `MCP_ISSUER`, the server's public https origin. To run Vendure on your own infrastructure instead, see [Self-hosting]({{ selfHostingGuideUrl }}).

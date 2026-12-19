@@ -18,12 +18,13 @@ Known issue in the 4.0 previews, up to `@vendure/cli` 4.0.0-preview.3: in this p
 
 - Change the database schema only through migrations. After you change an entity or a custom field, run `{{ exec }} vendure migrate generate <name>`, and commit the file it writes in `{{ serverPath }}src/migrations/`.
 - Keep plugins in `{{ serverPath }}src/plugins/`, and add them to the `store` extension in `{{ serverPath }}src/vendure-config.ts`.
+- Keep the emails in `{{ serverPath }}src/email/`: a `definition.ts` and a `template.tsx` for each, listed in `{{ serverPath }}src/email/index.ts`. The `store` extension passes that list to `CloudEmailPlugin.init`. Use `{{ exec }} vendure email render <type> --preview` to preview an email and `{{ exec }} vendure email check` before you finish. `vendure dev` keeps every email in a local mailbox and sends nothing. Read `node_modules/@vendure/email/AGENTS.md` before you change an email.
 - Before you build Dashboard UI in a plugin, read the `vendure-ui` skill. It names the design-system part to use, so you do not build your own.
 - `{{ serverPath }}.vendure/create.json` records what the project was created with. Do not edit it.
 {{#if storefrontAgentsMd}}
 - Before you change the storefront, read `apps/storefront/AGENTS.md`, the rules of the {{ storefront.name }} starter.
 {{/if}}
-- Do not set the options the Cloud runtime owns, such as `dbConnectionOptions`, the API port or the superadmin credentials. `defineCloudConfig` refuses them.
+- Do not set the options the Cloud runtime owns, such as `dbConnectionOptions`, the API port or the superadmin credentials. `defineCloudConfig` refuses them. The same goes for `EmailPlugin`, and for `transport`, `devMode`, `route` and `outputPath`: use `CloudEmailPlugin`, which supplies the sender and the local mailbox.
 
 ## Agent tools
 
@@ -32,4 +33,4 @@ Known issue in the 4.0 previews, up to `@vendure/cli` 4.0.0-preview.3: in this p
 
 ## Deploying
 
-`{{ exec }} vendure cloud deploy` deploys to Vendure Cloud. Production needs `MCP_TOKEN_SECRET` and `MCP_ISSUER`. To run Vendure on your own infrastructure, see {{ selfHostingGuideUrl }}.
+`{{ exec }} vendure cloud deploy` deploys to Vendure Cloud. Production needs `MCP_TOKEN_SECRET` and `MCP_ISSUER`, and `STOREFRONT_URL` and `SERVER_URL` for the links in the emails. To run Vendure on your own infrastructure, see {{ selfHostingGuideUrl }}.

@@ -13,11 +13,14 @@ import {
     NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE,
     NESTJS_GRAPHQL_VERSION,
     PG_VERSION,
+    REACT_DOM_VERSION,
+    REACT_VERSION,
     SELF_HOSTING_GUIDE_URL,
     SERVER_PORT,
     STOREFRONT_PORT,
     TYPEORM_VERSION,
     TYPES_NODE_VERSION,
+    TYPES_REACT_VERSION,
     TYPESCRIPT_VERSION,
     VITE_VERSION,
 } from './constants.js';
@@ -83,7 +86,12 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         // `@vendure/cloud` imports it when it loads, although it declares it an optional peer.
         '@vendure/asset-server-plugin': vendure,
         '@vendure/cloud': CLOUD_PACKAGE_RANGE,
+        '@vendure/email': vendure,
         '@vendure/mcp-plugin': vendure,
+        // The project's email templates are React components. See REACT_VERSION.
+        '@types/react': TYPES_REACT_VERSION,
+        react: REACT_VERSION,
+        'react-dom': REACT_DOM_VERSION,
         // Generated migrations import from `typeorm`. Only pnpm's strict node_modules fails to
         // resolve it as a transitive dependency, so it is declared for pnpm only.
         ...(input.packageManager === 'pnpm' ? { typeorm: TYPEORM_VERSION } : {}),
@@ -115,7 +123,8 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
             build: 'tsc',
             typecheck: 'tsc --noEmit',
         },
-        vendure: { cli: { plugins: ['@vendure/cloud'] } },
+        // `@vendure/email` adds the `vendure email` commands.
+        vendure: { cli: { plugins: ['@vendure/cloud', '@vendure/email'] } },
         dependencies: sortKeys(dependencies),
         devDependencies: sortKeys(devDependencies),
     };
@@ -241,6 +250,24 @@ export function getPnpmWorkspaceYaml(packagesGlobs?: string[]): string {
  */
 export function getYarnRcYml(): string {
     return 'nodeLinker: node-modules\n';
+}
+
+export interface ServerConfigInput {
+    name: string;
+    storefront: StorefrontStarter | undefined;
+}
+
+/** `src/vendure-config.ts`, with the project name and the local ports filled in. */
+export function renderServerConfig(template: string, input: ServerConfigInput): string {
+    // A string literal, so a name with a quote or a backslash cannot break the file. The template
+    // writes it with `{{{ }}}`, which does not HTML-escape it.
+    const escapedName = input.name.replace(/[\\']/g, String.raw`\$&`);
+    return Handlebars.compile(template)({
+        shopName: "'" + escapedName + "'",
+        storefront: input.storefront,
+        serverPort: SERVER_PORT,
+        storefrontPort: STOREFRONT_PORT,
+    });
 }
 
 export interface ReadmeInput {

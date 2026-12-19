@@ -15,6 +15,7 @@ import {
     getWorkspaceRootPackageJson,
     getYarnRcYml,
     renderReadme,
+    renderServerConfig,
     SERVER_WORKSPACE_DIR,
     STOREFRONT_WORKSPACE_DIR,
     toPackageName,
@@ -98,6 +99,13 @@ export async function runCreate(options: CreateOptions, context: RunCreateContex
         throw e;
     }
 }
+
+/** The project's emails, relative to `src/`. Each is a template file in `assets/` with `.template` added. */
+const EMAIL_FILES = [
+    'email/index.ts',
+    'email/order-confirmation/definition.ts',
+    'email/order-confirmation/template.tsx',
+];
 
 /** What every step of {@link runSteps} needs. */
 interface Project {
@@ -204,7 +212,17 @@ function writeProjectFiles({ options, context, pmInfo, storefront, root, serverD
     if (pmInfo.name === 'yarn') {
         fs.outputFileSync(path.join(root, '.yarnrc.yml'), getYarnRcYml());
     }
-    fs.copySync(asset('vendure-config.ts.template'), path.join(serverDir, 'src/vendure-config.ts'));
+    fs.outputFileSync(
+        path.join(serverDir, 'src/vendure-config.ts'),
+        renderServerConfig(fs.readFileSync(asset('vendure-config.ts.template'), 'utf-8'), {
+            name: options.name,
+            storefront,
+        }),
+    );
+    // The emails the config sends: the order confirmation, with the project's own template.
+    for (const file of EMAIL_FILES) {
+        fs.copySync(asset(`${file}.template`), path.join(serverDir, 'src', file));
+    }
     // Git keeps no empty directory. The migrations glob matches no dotfile.
     fs.outputFileSync(path.join(serverDir, 'src/migrations/.gitkeep'), '');
     fs.copySync(asset('tsconfig.template.json'), path.join(serverDir, 'tsconfig.json'));

@@ -166,6 +166,9 @@ describe('create --yes --json', () => {
             'README.md',
             'package.json',
             'pnpm-workspace.yaml',
+            'src/email/index.ts',
+            'src/email/order-confirmation/definition.ts',
+            'src/email/order-confirmation/template.tsx',
             'src/migrations/.gitkeep',
             'src/vendure-config.ts',
             'tsconfig.json',
@@ -176,6 +179,24 @@ describe('create --yes --json', () => {
         expect(fs.readFileSync(path.join(projectDir, 'src/vendure-config.ts'), 'utf-8')).toContain(
             'defineCloudConfig(',
         );
+    });
+
+    it("writes the emails, with the order confirmation as the project's own copy", () => {
+        expect(fs.readFileSync(path.join(projectDir, 'src/email/index.ts'), 'utf-8')).toContain(
+            "from './order-confirmation/definition'",
+        );
+        expect(
+            fs.readFileSync(path.join(projectDir, 'src/email/order-confirmation/template.tsx'), 'utf-8'),
+        ).toContain('defineEmailTemplate<OrderConfirmationProps>(');
+        const config = fs.readFileSync(path.join(projectDir, 'src/vendure-config.ts'), 'utf-8');
+        expect(config).toContain("const shopName = 'my-shop';");
+        expect(config).not.toContain('{{');
+        const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf-8'));
+        expect(pkg.dependencies['@vendure/email']).toBe('4.0.0-test');
+        expect(pkg.vendure.cli.plugins).toContain('@vendure/email');
+        const tsconfig = JSON.parse(fs.readFileSync(path.join(projectDir, 'tsconfig.json'), 'utf-8'));
+        expect(tsconfig.compilerOptions.jsx).toBe('react-jsx');
+        expect(tsconfig.include).toContain('src/**/*.tsx');
     });
 
     it('ignores local Vendure state but keeps the create record', () => {

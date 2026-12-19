@@ -1,0 +1,13 @@
+import { defaultEmails } from '@vendure/email';
+
+import { orderConfirmationEmail } from './order-confirmation/definition';
+
+/**
+ * The emails the server sends. This is every email of `@vendure/email`, with the order
+ * confirmation replaced by the project's own copy in ./order-confirmation, so you can change its
+ * template and its definition. To copy another default email here, run
+ * `vendure email eject <type>`, and swap it in below. To stop sending an email, filter it out.
+ */
+export const emails = defaultEmails.map(email =>
+    email.type === 'order-confirmation' ? orderConfirmationEmail : email,
+);
