@@ -179,7 +179,50 @@ describe('email extensions', () => {
         expect(() => validateEmailExtensions([clash], defaultEmails)).toThrow(
             'adds the variable "orderCode" to the "order-confirmation" email',
         );
-        expect(() => validateEmailExtensions([purchaseOrder], defaultEmails)).not.toThrow();
+        expect(() => validateEmailExtensions([purchaseOrder], [...defaultEmails, testEmail])).not.toThrow();
+    });
+
+    it('may not override a built-in variable', () => {
+        const shopName = defineEmailExtension({
+            name: 'shop-name',
+            details: { shopName: { label: 'Shop', value: () => 'x' } },
+        });
+        expect(() => validateEmailExtensions([shopName], defaultEmails)).toThrow(
+            'but the built-in variables already has one',
+        );
+    });
+
+    it('may not use one key in both details and lineDetails', () => {
+        const both = defineEmailExtension({
+            name: 'both',
+            details: { comment: { label: 'Comment', value: () => 'x' } },
+            lineDetails: { comment: { label: 'Line comment', value: () => 'y' } },
+        });
+        expect(() => validateEmailExtensions([both], defaultEmails)).toThrow(
+            'uses the keys comment in both `details` and `lineDetails`',
+        );
+    });
+
+    it('may only name configured emails', () => {
+        const typo = defineEmailExtension({ name: 'typo', emails: ['order-confirmaton'] });
+        expect(() => validateEmailExtensions([typo], defaultEmails)).toThrow(
+            'names emails that are not configured: order-confirmaton',
+        );
+    });
+
+    it('name the extension when its filter throws', async () => {
+        const failing = defineEmailExtension({
+            name: 'broken-filter',
+            filter: () => {
+                throw new Error('boom');
+            },
+        });
+        const result = await prepareEmail(testEmail, new TestEvent(ctx, 1), {
+            ...options,
+            extensions: [failing],
+        });
+        expect(result).toMatchObject({ status: 'failed', stage: 'filter' });
+        expect(String((result as any).error.message)).toContain('"broken-filter"');
     });
 });
 
@@ -218,6 +261,24 @@ describe('rendering the rows of email extensions', () => {
         expect(result.text).toContain('PO-4711');
         expect(result.text).toContain('Comment: Gift wrap');
         expect(result.text.match(/Comment:/g)).toHaveLength(1);
+    });
+
+    it('names the extension when a value() throws while rendering', async () => {
+        const failing = defineEmailExtension({
+            name: 'broken-value',
+            emails: ['order-confirmation'],
+            details: {
+                broken: {
+                    label: 'Broken',
+                    value: () => {
+                        throw new Error('boom');
+                    },
+                },
+            },
+        });
+        await expect(
+            renderOrderConfirmation(renderService(defaultEmails, [failing]), { 'broken-value': {} }),
+        ).rejects.toThrow('The email extension "broken-value" threw: boom');
     });
 
     it('renders the same HTML as before without extension data', async () => {

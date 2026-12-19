@@ -467,8 +467,9 @@ export const collectedOrdersEmailExtension = defineEmailExtension({
 });
 ```
 
-The plugin refuses to start when an extension adds a slot or variable that the email's template or another extension
-already has.
+The plugin refuses to start when an extension names an email that is not configured, uses one key in both `details`
+and `lineDetails`, or adds a slot or variable that a built-in variable, the email's template or another extension
+already has. An error in an extension's functions names the extension.
 
 ### Emails shipped by a plugin
 

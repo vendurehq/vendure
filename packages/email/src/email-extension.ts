@@ -2,6 +2,7 @@ import { Injector, RequestContext } from '@vendure/core';
 import { createContext, useContext } from 'react';
 
 import type { EmailDefinition } from './define-email';
+import { builtInEmailVariables } from './template/email-content';
 import {
     EmailContentSlot,
     EmailTemplate,
@@ -256,9 +257,9 @@ export function withExtensionContent(
 }
 
 /**
- * Checks that the extensions have unique names, and that the slots and variables they add to an
- * email do not clash with those of its template or of another extension. Throws on the first
- * problem.
+ * Checks that the extensions have unique names, that the emails they name are configured, and that
+ * the slots and variables they add to an email do not clash with those of its template, the
+ * built-in variables, each other or another extension. Throws on the first problem.
  */
 export function validateEmailExtensions(
     extensions: Array<EmailExtension<any, any, any>>,
@@ -271,8 +272,29 @@ export function validateEmailExtensions(
         }
         names.add(extension.name);
     }
+    for (const extension of extensions) {
+        const unknown = (extension.emails ?? []).filter(type => !emails.some(e => e.type === type));
+        if (unknown.length) {
+            throw new Error(
+                `The email extension "${extension.name}" names emails that are not configured: ` +
+                    `${unknown.join(', ')}. Configured: ${emails.map(e => e.type).join(', ')}`,
+            );
+        }
+        const shared = Object.keys(extension.details ?? {}).filter(
+            key => key in (extension.lineDetails ?? {}),
+        );
+        if (shared.length) {
+            throw new Error(
+                `The email extension "${extension.name}" uses the keys ${shared.join(', ')} in both ` +
+                    '`details` and `lineDetails`, so their labels would share one content slot. Rename one of them.',
+            );
+        }
+    }
     for (const email of emails) {
         const owners = new Map<string, string>();
+        for (const name of Object.keys(builtInEmailVariables)) {
+            owners.set(`variable "${name}"`, 'the built-in variables');
+        }
         for (const name of Object.keys(email.template.content ?? {})) {
             owners.set(`content slot "${name}"`, 'its template');
         }
@@ -290,7 +312,7 @@ export function validateEmailExtensions(
                 if (owner) {
                     throw new Error(
                         `The email extension "${extension.name}" adds the ${key} to the "${email.type}" email, ` +
-                            `but ${owner} has one with that name. Rename the key in the extension's details.`,
+                            `but ${owner} already has one with that name. Rename the key in the extension.`,
                     );
                 }
                 owners.set(key, `the extension "${extension.name}"`);
@@ -308,7 +330,13 @@ export async function runEmailExtensionFilters(
 ): Promise<boolean> {
     for (const extension of extensions) {
         if (extension.filter && extensionAppliesTo(extension, input.definition.type)) {
-            if (!(await extension.filter(input))) {
+            let passes: boolean;
+            try {
+                passes = await extension.filter(input);
+            } catch (error) {
+                throw new EmailExtensionError(extension.name, error);
+            }
+            if (!passes) {
                 return false;
             }
         }
@@ -421,15 +449,26 @@ export function buildEmailExtensionRows(
     if (!applicable.length) {
         return noRows;
     }
+    // A value() that throws fails the render, with the name of the extension in the error.
+    const valueOf = (extension: EmailExtension, compute: () => string | number | null | undefined) => {
+        try {
+            return toText(compute());
+        } catch (error) {
+            throw new EmailExtensionError(extension.name, error);
+        }
+    };
     const details = applicable.flatMap(({ extension, data }) =>
         Object.entries(extension.details ?? {})
-            .map(([key, detail]) => ({ key, value: toText(detail.value(data, context)) }))
+            .map(([key, detail]) => ({ key, value: valueOf(extension, () => detail.value(data, context)) }))
             .filter(row => row.value !== ''),
     );
     const lineDetails = (line: { id?: string | number | null }) =>
         applicable.flatMap(({ extension, data }) =>
             Object.entries(extension.lineDetails ?? {})
-                .map(([key, detail]) => ({ key, value: toText(detail.value(data, line, context)) }))
+                .map(([key, detail]) => ({
+                    key,
+                    value: valueOf(extension, () => detail.value(data, line, context)),
+                }))
                 .filter(row => row.value !== ''),
         );
     return { details, lineDetails };
