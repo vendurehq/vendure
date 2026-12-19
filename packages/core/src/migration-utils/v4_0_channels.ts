@@ -6,7 +6,6 @@ import { getChannelAssignmentEntities } from '../entity/channel-assignment/chann
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
-import { isPureSellerChannelSql, SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import { narrowApiKeyRoleAssignments, NarrowApiKeyRoleAssignmentsResult } from './v4_0_api_key_scope';
 import {
     type ChannelsMigrationCounts,
@@ -683,22 +682,23 @@ export async function countChannelsMigration(sql: MigrationSql): Promise<Channel
          FROM ${tbl('order')} o INNER JOIN ${tbl('store')} s ON s.${esc('id')} = o.${esc('storeId')}
          GROUP BY s.${esc('code')}`,
     );
-    // The Store of a pure Seller which the conversion had to keep is not counted, nor its Markets
-    const notAPureSeller = async (column: string) =>
-        (await sql.hasTable(SELLER_CHANNEL_TABLE))
-            ? `NOT ${isPureSellerChannelSql(esc, tbl(SELLER_CHANNEL_TABLE), esc(column))}`
-            : '1 = 1';
+    // The Store of a pure Seller which the conversion had to keep is not counted, nor its Markets.
+    // The conversion moves the SalesChannel of a pure Seller to another Store, so the kept Store is
+    // the one without a SalesChannel. This holds after removeLegacyChannelTables() has dropped the
+    // record of the pure Sellers (v4_seller_channel), so the counts do not change when it goes.
+    const hasSalesChannel = (column: string) =>
+        `EXISTS (SELECT 1 FROM ${tbl('sales_channel')} sc WHERE sc.${esc('storeId')} = t.${esc(column)})`;
     const countWhere = async (table: string, condition: string) =>
         Number(
             (
                 await sql.rows<{ n: unknown }>(
-                    `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)} WHERE ${condition}`,
+                    `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)} t WHERE ${condition}`,
                 )
             )[0].n,
         );
     return {
-        stores: await countWhere('store', await notAPureSeller('id')),
-        markets: await countWhere('market', await notAPureSeller('storeId')),
+        stores: await countWhere('store', hasSalesChannel('id')),
+        markets: await countWhere('market', hasSalesChannel('storeId')),
         salesChannels: await count('sales_channel'),
         sellerListings: await countWhere('listing', `${esc('sellerId')} IS NOT NULL`),
         ordersByStore: sortKeys(Object.fromEntries(orders.map(row => [row.code, Number(row.n)]))),

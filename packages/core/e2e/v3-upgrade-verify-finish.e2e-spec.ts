@@ -36,7 +36,7 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         // The custom fields of the database that Vendure 3.8 wrote
         mergeConfig(testConfig(), { customFields: V3_FIXTURE_CUSTOM_FIELDS }),
     );
-    // The fixture's pure Seller, bobs-parts, keeps its Store, which its Orders reference, while its
+    // The fixture's pure Seller, bobs-parts, keeps its Store, which owns its payment methods, while its
     // base PriceLists move to the Seller. The prices check finds its prices in the Seller's lists.
     const decisions: V4UpgradeDecisions = { rolling: true };
 
@@ -89,7 +89,7 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         try {
             const bobsParts = fixture.manifest.channels.find(c => c.code === 'bobs-parts')!;
             expect(bobsParts.sellerKind).toBe('seller');
-            // Its Orders keep its Store, but its base PriceLists moved to the Seller
+            // Its payment methods keep its Store, but its base PriceLists moved to the Seller
             expect(await queryRunner.manager.getRepository(Store).existsBy({ code: 'bobs-parts' })).toBe(
                 true,
             );
@@ -171,13 +171,9 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         const finished = await verifyV4Upgrade(fixture.source);
 
         expect(finished.dataMigrations).toEqual([]);
-        // The Store of bobs-parts, which its Orders keep, is counted once the finish migration has
-        // dropped v4_seller_channel, which names it as a pure Seller's Store
-        expect(finished.counts).toEqual({
-            ...rolling.counts,
-            stores: rolling.counts!.stores + 1,
-            markets: rolling.counts!.markets + 1,
-        });
+        // The kept Store of bobs-parts is left out of the counts, as before the finish migration
+        // dropped v4_seller_channel
+        expect(finished.counts).toEqual(rolling.counts);
         expect(finished.schemaChanges).toEqual([]);
         expect(finished.deferredSchemaChanges).toEqual([]);
     });
