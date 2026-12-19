@@ -260,24 +260,34 @@ Note that in the variables above, we did **not** specify a password, as this wil
 If a password _does_ get passed at this step, then it won't be needed at the verification step. This is a decision
 you can make based on the desired user experience of your storefront.
 
-Upon registration, the [EmailPlugin](/reference/core-plugins/email-plugin/) will generate an email to the
-customer containing a link to the verification page. In a default Vendure installation this is set in the vendure config file:
+Upon registration, the `email-verification` email of the [`EmailPlugin`](/core-concepts/email/) is sent to the
+customer. It contains a link to the verification page: the `verifyEmailAddressUrl` template variable with the token
+appended as the `token` query parameter, for example `https://demo.vendure.io/storefront/account/verify?token=...`. The
+variable is set in the Vendure config file:
 
 ```ts title="src/vendure-config.ts"
+import { defaultEmails, EmailPlugin } from '@vendure/email';
+
 EmailPlugin.init({
-    route: 'mailbox',
-    handlers: defaultEmailHandlers,
-    templatePath: path.join(__dirname, '../static/email/templates'),
-    outputPath: path.join(__dirname, '../static/email/output'),
+    emails: defaultEmails,
+    defaultFrom: '"Vendure Demo Store" <noreply@vendure.io>',
     globalTemplateVars: {
-        fromAddress: '"Vendure Demo Store" <noreply@vendure.io>',
         verifyEmailAddressUrl: 'https://demo.vendure.io/storefront/account/verify', // [!code highlight]
         passwordResetUrl: 'https://demo.vendure.io/storefront/account/reset-password',
-        changeEmailAddressUrl: 'https://demo.vendure.io/storefront/account/change-email-address'
+        changeEmailAddressUrl: 'https://demo.vendure.io/storefront/account/change-email-address',
     },
-    devMode: true,
+    transport: {
+        type: 'smtp',
+        host: 'smtp.example.com',
+        port: 587,
+        auth: { user: 'username', pass: 'password' },
+    },
 }),
 ```
+
+In development, use [dev mode](/core-concepts/email/#developing-and-testing-emails) instead of a `transport`. It keeps
+the emails instead of sending them. Open **System > Emails** in the Dashboard to preview each email and to see the ones
+the server has sent. A project made with `npx @vendure/create` keeps the emails in a local mailbox when it runs with `vendure dev`.
 
 The verification page needs to get the token from the query string, and pass it to the [`verifyCustomerAccount` mutation](/reference/graphql-api/shop/mutations/#verifycustomeraccount):
 
@@ -377,8 +387,8 @@ mutation RequestPasswordReset($emailAddress: String!) {
 </TabItem>
 </Tabs>
 
-Again, this mutation will trigger an event which the EmailPlugin's default email handlers will pick up and send
-an email to the customer. The password reset page then needs to get the token from the url and pass it to the
+Again, this mutation will trigger an event which the `password-reset` email of the EmailPlugin picks up and sends
+to the customer. The password reset page then needs to get the token from the url and pass it to the
 [`resetPassword` mutation](/reference/graphql-api/shop/mutations/#resetpassword):
 
 
@@ -436,10 +446,10 @@ The mutation returns an error if the `shopAuthenticationStrategy` in your `authO
 `NativeAuthenticationStrategy`, or if the Customer is a guest or has no native authentication method.
 
 The mutation sets a new reset token and publishes a `PasswordResetEvent`, the same event as the Shop API
-`requestPasswordReset` mutation. An email is only sent if a handler listens for that event, such as the
-`passwordResetHandler` of the EmailPlugin's default handlers. Without one, the mutation still succeeds but
+`requestPasswordReset` mutation. An email is only sent if an email definition listens for that event, such as the
+`password-reset` email in `defaultEmails` of `@vendure/email`. Without one, the mutation still succeeds but
 no email goes out.
 
-The link in the email is the `passwordResetUrl` from the EmailPlugin's `globalTemplateVars` with the token appended,
+The link in the email is the `passwordResetUrl` from the `globalTemplateVars` of the EmailPlugin with the token appended,
 so it leads to the same storefront page as the flow above. Each request replaces the token, so a second request makes
 the link from the first email invalid.
