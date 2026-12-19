@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ID } from '@vendure/common/lib/shared-types';
 import crypto from 'crypto';
 import ms, { type StringValue } from 'ms';
+import { isDeepStrictEqual } from 'node:util';
 import {
     Brackets,
     EntitySubscriberInterface,
@@ -21,6 +22,7 @@ import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Instrument } from '../../common/instrument-decorator';
 import { API_KEY_AUTH_STRATEGY_DEFAULT_DURATION_MS, API_KEY_AUTH_STRATEGY_NAME, Logger } from '../../config';
 import { ConfigService } from '../../config/config.service';
+import { NoopSessionCacheStrategy } from '../../config/session-cache/noop-session-cache-strategy';
 import { CachedSession, SessionCacheStrategy } from '../../config/session-cache/session-cache-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -53,6 +55,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
     private readonly sessionDurationInMs: number;
     private readonly sessionCacheTimeoutMs = 50;
     private readonly pendingSessionCacheInvalidations = new WeakMap<QueryRunner, Set<string>>();
+    private readonly pendingSessionCacheClears = new WeakSet<QueryRunner>();
     /**
      * `user` is declared on AuthenticatedSession, not the abstract Session queried here, so an
      * object literal typed against Session does not compile.
@@ -129,28 +132,36 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         }
         const tokens = this.pendingSessionCacheInvalidations.get(queryRunner);
         this.pendingSessionCacheInvalidations.delete(queryRunner);
+        if (this.pendingSessionCacheClears.delete(queryRunner)) {
+            await this.runDeferredSessionCacheInvalidation(() => this.sessionCacheStrategy.clear());
+        }
         if (tokens) {
             for (const token of tokens) {
-                // Observe the deletion even if it rejects after the timeout. Its boolean result
-                // distinguishes a completed delete from withTimeout() returning undefined.
-                const deletion = Promise.resolve()
-                    .then(() => this.sessionCacheStrategy.delete(token))
-                    .then(
-                        () => true,
-                        (error: unknown) => {
-                            // The database outcome is already final; a cache failure must not change it.
-                            const message = error instanceof Error ? error.message : String(error);
-                            Logger.error(`Could not invalidate session cache after transaction: ${message}`);
-                            return false;
-                        },
-                    );
-                if ((await this.withTimeout(deletion)) === undefined) {
-                    Logger.warn(
-                        `Session cache invalidation timed out after ${this.sessionCacheTimeoutMs}ms; ` +
-                            'the cache entry may remain stale until it expires.',
-                    );
-                }
+                await this.runDeferredSessionCacheInvalidation(() => this.sessionCacheStrategy.delete(token));
             }
+        }
+    }
+
+    private async runDeferredSessionCacheInvalidation(invalidate: () => void | Promise<void>): Promise<void> {
+        // Observe failures even if the operation completes after the timeout.
+        const invalidation = Promise.resolve()
+            .then(invalidate)
+            // Retry a failed clear or delete once within the same wait budget.
+            // A timeout alone does not mean the first operation has stopped.
+            .catch(() => invalidate())
+            .then(
+                () => true,
+                (error: unknown) => {
+                    const message = error instanceof Error ? error.message : String(error);
+                    Logger.error(`Could not invalidate session cache after transaction: ${message}`);
+                    return false;
+                },
+            );
+        if ((await this.withTimeout(invalidation)) === undefined) {
+            Logger.warn(
+                `Session cache invalidation timed out after ${this.sessionCacheTimeoutMs}ms; ` +
+                    'the cache entry may remain stale until it expires.',
+            );
         }
     }
 
@@ -178,6 +189,10 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             // session cache will be wrong, so we just clear the entire cache. It should however
             // be a very rare occurrence in normal operation, once initial setup is complete.
             if (event.entity instanceof Channel || event.entity instanceof Role) {
+                if (event.queryRunner?.isTransactionActive) {
+                    this.pendingSessionCacheClears.add(event.queryRunner);
+                    return;
+                }
                 await this.withTimeout(this.sessionCacheStrategy.clear());
             }
         }
@@ -277,13 +292,81 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             const session = await this.findSessionByToken(sessionToken);
             if (session) {
                 serializedSession = this.serializeSession(session);
-                await this.withTimeout(this.sessionCacheStrategy.set(serializedSession));
+                await this.withTimeout(
+                    this.setAndCheckSessionCache(serializedSession).catch((error: unknown) => {
+                        const message = error instanceof Error ? error.message : String(error);
+                        Logger.error(`Could not refill session cache: ${message}`);
+                    }),
+                );
                 return serializedSession;
             } else {
                 return;
             }
         }
         return serializedSession;
+    }
+
+    /**
+     * Keep the verification attached to the actual write, even if the request times out.
+     */
+    private async setAndCheckSessionCache(written: CachedSession): Promise<void> {
+        await this.writeSessionCache(written);
+        await this.evictIfChanged(written);
+    }
+
+    private async writeSessionCache(written: CachedSession): Promise<void> {
+        try {
+            await this.sessionCacheStrategy.set(written);
+        } catch (error: unknown) {
+            // A cache can store the entry before reporting failure. Check it without
+            // delaying the original error past the caller's timeout.
+            void this.evictIfChanged(written);
+            throw error;
+        }
+    }
+
+    private async evictIfChanged(written: CachedSession): Promise<void> {
+        // A subclass can override set() to store entries and still needs verification.
+        if (this.sessionCacheStrategy.set === NoopSessionCacheStrategy.prototype.set) {
+            return;
+        }
+        try {
+            // Bound verification separately, starting only once the write settles.
+            const latest = await this.withTimeout(this.readSessionByToken(written.token));
+            if (latest && latest.expires > new Date()) {
+                const current = this.serializeSession(latest);
+                if (this.isSameCachedSession(written, current)) {
+                    return;
+                }
+            }
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            Logger.error(`Could not re-check session cache refill: ${message}`);
+        }
+        try {
+            await this.sessionCacheStrategy.delete(written.token);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            Logger.error(`Could not evict stale session cache entry: ${message}`);
+        }
+    }
+
+    private isSameCachedSession(written: CachedSession, current: CachedSession): boolean {
+        // Ignore the two independently refreshed expiry fields. Permission order
+        // is not significant, but every permission and channel field is compared.
+        const state = (session: CachedSession) => ({
+            ...session,
+            cacheExpiry: 0,
+            expires: undefined,
+            user: session.user && {
+                ...session.user,
+                channelPermissions: session.user.channelPermissions.map(channel => ({
+                    ...channel,
+                    permissions: [...channel.permissions].sort(),
+                })),
+            },
+        });
+        return isDeepStrictEqual(state(written), state(current));
     }
 
     /**
@@ -335,6 +418,14 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * Looks for a valid session with the given token and returns one if found.
      */
     private async findSessionByToken(token: string): Promise<Session | undefined> {
+        const session = await this.readSessionByToken(token);
+        if (session && session.expires > new Date()) {
+            await this.updateSessionExpiry(session);
+            return session;
+        }
+    }
+
+    private async readSessionByToken(token: string): Promise<Session | undefined> {
         // A cache refill after commit must not cache an active-order link from a lagging replica.
         const queryRunner = this.connection.rawConnection.createQueryRunner('master');
         let session: Session | null;
@@ -352,10 +443,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             await queryRunner.release();
         }
 
-        if (session && session.expires > new Date()) {
-            await this.updateSessionExpiry(session);
-            return session;
-        }
+        return session ?? undefined;
     }
 
     /**
@@ -380,7 +468,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             await this.connection.getRepository(ctx, Session).save(session, { reload: false });
             const updatedSerializedSession = this.serializeSession(session);
             if (!this.deferSessionCacheInvalidation(ctx, updatedSerializedSession.token)) {
-                await this.withTimeout(this.sessionCacheStrategy.set(updatedSerializedSession));
+                await this.withTimeout(this.setAndCheckSessionCache(updatedSerializedSession));
             }
             return updatedSerializedSession;
         }
@@ -407,7 +495,8 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
                 await this.connection.getRepository(ctx, Session).save(session);
                 const updatedSerializedSession = this.serializeSession(session);
                 if (!this.deferSessionCacheInvalidation(ctx, updatedSerializedSession.token)) {
-                    await this.sessionCacheStrategy.set(updatedSerializedSession);
+                    await this.writeSessionCache(updatedSerializedSession);
+                    await this.withTimeout(this.evictIfChanged(updatedSerializedSession));
                 }
                 return updatedSerializedSession;
             }
@@ -428,7 +517,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             session.activeChannel = channel;
             await this.connection.rawConnection.getRepository(Session).save(session, { reload: false });
             const updatedSerializedSession = this.serializeSession(session);
-            await this.withTimeout(this.sessionCacheStrategy.set(updatedSerializedSession));
+            await this.withTimeout(this.setAndCheckSessionCache(updatedSerializedSession));
             return updatedSerializedSession;
         }
         return serializedSession;
@@ -490,7 +579,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             user: { id: apiKey.userId },
             authenticationStrategy: API_KEY_AUTH_STRATEGY_NAME,
         });
-        await this.withTimeout(this.sessionCacheStrategy.delete(apiKey.apiKeyHash));
+        if (!this.deferSessionCacheInvalidation(ctx, apiKey.apiKeyHash)) {
+            await this.withTimeout(this.sessionCacheStrategy.delete(apiKey.apiKeyHash));
+        }
     }
 
     /**
@@ -512,7 +603,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             .getMany();
         await this.connection.getRepository(ctx, Session).remove(sessions);
         for (const session of sessions) {
-            await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+            if (!this.deferSessionCacheInvalidation(ctx, session.token)) {
+                await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+            }
         }
     }
 
@@ -547,7 +640,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         Logger.verbose(`Cleaning ${sessions.length} expired sessions`);
         await this.connection.getRepository(ctx, Session).remove(sessions);
         for (const session of sessions) {
-            await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+            if (!this.deferSessionCacheInvalidation(ctx, session.token)) {
+                await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+            }
         }
         Logger.verbose(`Cleaned ${sessions.length} expired sessions`);
         return sessions.length;
