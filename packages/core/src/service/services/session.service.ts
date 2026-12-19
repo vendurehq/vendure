@@ -306,8 +306,19 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * Keep the verification attached to the actual write, even if the request times out.
      */
     private async setAndCheckSessionCache(written: CachedSession): Promise<void> {
-        await this.sessionCacheStrategy.set(written);
+        await this.writeSessionCache(written);
         await this.evictIfChanged(written);
+    }
+
+    private async writeSessionCache(written: CachedSession): Promise<void> {
+        try {
+            await this.sessionCacheStrategy.set(written);
+        } catch (error: unknown) {
+            // A cache can store the entry before reporting failure. Check it without
+            // delaying the original error past the caller's timeout.
+            void this.evictIfChanged(written);
+            throw error;
+        }
     }
 
     private async evictIfChanged(written: CachedSession): Promise<void> {
@@ -475,7 +486,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
                 await this.connection.getRepository(ctx, Session).save(session);
                 const updatedSerializedSession = this.serializeSession(session);
                 if (!this.deferSessionCacheInvalidation(ctx, updatedSerializedSession.token)) {
-                    await this.sessionCacheStrategy.set(updatedSerializedSession);
+                    await this.writeSessionCache(updatedSerializedSession);
                     await this.withTimeout(this.evictIfChanged(updatedSerializedSession));
                 }
                 return updatedSerializedSession;

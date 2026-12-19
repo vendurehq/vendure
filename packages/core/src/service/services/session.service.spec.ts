@@ -260,6 +260,38 @@ describe('SessionService active order caching', () => {
         expect(cacheStrategy.delete).toHaveBeenCalledTimes(retained ? 0 : 1);
     });
 
+    it('evicts a stale refill when a custom cache stores then rejects', async () => {
+        const write = deferred();
+        vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+        cacheStrategy.set.mockImplementation(async (session: CachedSession) => {
+            await write.promise;
+            cache.set(session.token, session);
+            throw new Error('Cache write failed after storing');
+        });
+
+        const refill = service.getSessionFromToken(row.token);
+        try {
+            await vi.advanceTimersByTimeAsync(0);
+            expect(primaryRead).toHaveBeenCalledOnce();
+            expect(cacheStrategy.set).toHaveBeenCalledOnce();
+
+            primaryRead.mockResolvedValue(null);
+            await cacheStrategy.delete(row.token);
+            cacheStrategy.delete.mockClear();
+
+            await vi.advanceTimersByTimeAsync(50);
+            expect(await refill).toBeDefined();
+        } finally {
+            write.resolve();
+            await refill;
+            await vi.advanceTimersByTimeAsync(0);
+        }
+
+        expect(cache.has(row.token)).toBe(false);
+        expect(cacheStrategy.delete).toHaveBeenCalledWith(row.token);
+        expect(primaryRead).toHaveBeenCalledTimes(2);
+    });
+
     it('does not keep a refill which cannot be verified', async () => {
         primaryRead
             .mockResolvedValueOnce(new AnonymousSession(row))
@@ -328,6 +360,8 @@ describe('SessionService active order caching', () => {
 
     it('propagates a late non-transactional unset cache write rejection', async () => {
         const write = deferred();
+        const verification = deferred();
+        primaryRead.mockReturnValueOnce(verification.promise.then(() => null));
         cacheStrategy.set.mockImplementation(() => write.promise);
         const result = service.unsetActiveOrder(RequestContext.empty(), primeCache()).then(
             () => undefined,
@@ -337,7 +371,14 @@ describe('SessionService active order caching', () => {
         await vi.advanceTimersByTimeAsync(75);
         const error = new Error('Cache write failed');
         write.reject(error);
-        expect(await result).toBe(error);
+        try {
+            expect(await result).toBe(error);
+            expect(primaryRead).toHaveBeenCalledOnce();
+        } finally {
+            verification.resolve();
+        }
+        await vi.advanceTimersByTimeAsync(0);
+        expect(cache.has(row.token)).toBe(false);
     });
 
     it('keeps the existing timeout for a non-transactional set cache write', async () => {
