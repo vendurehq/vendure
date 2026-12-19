@@ -12,7 +12,7 @@
           "title": "Installation",
           "slug": "installation",
           "file": "docs/guides/getting-started/installation/index.mdx",
-          "lastModified": "2026-11-27T16:51:08+01:00"
+          "lastModified": "2026-12-19T08:55:35+01:00"
         },
         {
           "title": "Introducing GraphQL",
@@ -195,7 +195,7 @@
           "title": "Email",
           "slug": "email",
           "file": "docs/guides/core-concepts/email/index.mdx",
-          "lastModified": "2026-12-18T16:37:41+01:00"
+          "lastModified": "2026-12-19T08:55:35+01:00"
         },
         {
           "title": "Shipping",
