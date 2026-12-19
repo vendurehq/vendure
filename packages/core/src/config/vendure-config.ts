@@ -541,6 +541,9 @@ export interface AuthOptions {
      * If passed as a number should represent milliseconds and if passed as a string describes a time span per
      * [zeit/ms](https://github.com/zeit/ms.js).  Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
      *
+     * The expiry of an Administrator invite, as shown in the invite email and the admin UI, is also
+     * calculated from this value. A custom `verificationTokenStrategy` should use the same lifetime.
+     *
      * @default '7d'
      */
     verificationTokenDuration?: string | number;
@@ -613,6 +616,9 @@ export interface AuthOptions {
     /**
      * @description
      * Allows you to customize the way verification tokens are generated.
+     *
+     * Administrator invites show an expiry of `verificationTokenDuration` after the invite was sent,
+     * so a strategy which validates tokens for a different length of time should use that option too.
      *
      * @default DefaultVerificationTokenStrategy
      * @since 3.2.0

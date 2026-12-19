@@ -32,6 +32,16 @@ export const ADMINISTRATOR_FRAGMENT = gql`
                 ...Role
             }
         }
+        invite {
+            status
+            invitedAt
+            expiresAt
+            invitedBy {
+                id
+                firstName
+                lastName
+            }
+        }
     }
     ${ROLE_FRAGMENT}
 `;
@@ -52,6 +62,24 @@ export const CREATE_ADMINISTRATOR = gql`
         }
     }
     ${ADMINISTRATOR_FRAGMENT}
+`;
+
+export const RESEND_ADMINISTRATOR_INVITE = gql`
+    mutation ResendAdministratorInvite($administratorId: ID!) {
+        resendAdministratorInvite(administratorId: $administratorId) {
+            ...Administrator
+        }
+    }
+    ${ADMINISTRATOR_FRAGMENT}
+`;
+
+export const REVOKE_ADMINISTRATOR_INVITE = gql`
+    mutation RevokeAdministratorInvite($administratorId: ID!) {
+        revokeAdministratorInvite(administratorId: $administratorId) {
+            result
+            message
+        }
+    }
 `;
 
 export const UPDATE_ADMINISTRATOR = gql`
