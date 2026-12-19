@@ -888,7 +888,12 @@ export async function getV4UpgradeSchemaMigration(
     const pricingUpgrade =
         (await getOrderPricingUpgrade(connection)) ?? (await getPendingOrderPricingUpgrade(connection));
     const { sqlInMemory } = await logUpgradeSchemaChanges(connection, pricingUpgrade, { resume: true });
-    const entityIdStatements = await withoutRecreatedEntityIdColumns(connection, sqlInMemory.upQueries);
+    const channelsUpgrade = await hasLegacyChannelTable(connection);
+    // As when the migration was first written: only the 1-prepare migration of a v3 database with
+    // Channels converts the id columns, so only then are their statements left out
+    const entityIdStatements: EntityIdColumnStatements<Query> = channelsUpgrade
+        ? await withoutRecreatedEntityIdColumns(connection, sqlInMemory.upQueries)
+        : { kept: sqlInMemory.upQueries, removed: [], unmatched: [] };
     const isMysql = connection.driver instanceof MysqlDriver;
     const format = (q: Query) => {
         const portable = makeMetadataQueryPortable(
@@ -902,7 +907,7 @@ export async function getV4UpgradeSchemaMigration(
     const queries = entityIdStatements.kept.map(q => q.query);
     const formatted = entityIdStatements.kept.map(format);
     // The statements on the v3 join tables are in the migrations after this one
-    const statements = (await hasLegacyChannelTable(connection))
+    const statements = channelsUpgrade
         ? splitChannelsMigrationStatements(
               queries,
               formatted,
@@ -1242,8 +1247,12 @@ async function withoutRecreatedEntityIdColumns(
  */
 export const UNMATCHED_ID_COLUMN_MARKER = 'VENDURE_UPGRADE_CHECK';
 
-/** The statements, with the comment of {@link UNMATCHED_ID_COLUMN_MARKER} above each of `unmatched`. */
-function withUnmatchedIdColumnMarkers(statements: string[], unmatched: string[]): string[] {
+/**
+ * The statements, with the comment of {@link UNMATCHED_ID_COLUMN_MARKER} above each of `unmatched`.
+ *
+ * @internal
+ */
+export function withUnmatchedIdColumnMarkers(statements: string[], unmatched: string[]): string[] {
     return statements.map(statement =>
         unmatched.includes(statement)
             ? `        // ${UNMATCHED_ID_COLUMN_MARKER}: the next statement drops an id column, and the one after it\n` +

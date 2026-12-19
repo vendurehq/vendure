@@ -38,5 +38,6 @@ export const runIdColumnRecreated = defineError<{ statements: Array<{ file: stri
         statements.map(({ file, statement }) => `  ${file}:\n    ${statement}`).join('\n') +
         '\nTo keep the data, convert the column in a migration which runs before this one, and delete both ' +
         'statements. To run them as they are, delete the "VENDURE_UPGRADE_CHECK" comment above each. Then run ' +
-        '"vendure migrate upgrade run" again.',
+        '"vendure migrate upgrade run" again. On MySQL and MariaDB, when a run stops in the schema migration, ' +
+        'the next run generates it again with the comment, so delete it again.',
 });

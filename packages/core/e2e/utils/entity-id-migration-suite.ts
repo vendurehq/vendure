@@ -314,10 +314,23 @@ export function entityIdMigrationSuite(
             );
             await fs.remove(dir);
             schemaMigrationFile = path.join(dir, '1700000000002-v4-upgrade-2-schema.ts');
-            const migration = await getV4UpgradeSchemaMigration(rawConnection, {
+            // Without the v3 Channels, no 1-prepare migration converts the columns, so the statements stay
+            const withoutChannels = await getV4UpgradeSchemaMigration(rawConnection, {
                 file: schemaMigrationFile,
                 v4Upgrade: {},
             });
+            expect(filtered.removed.filter(q => !withoutChannels.content.includes(q.query))).toEqual([]);
+            // The upgrade of a v3 database, which has the v3 `channel` table until its last migration
+            await queryRunner.query(`CREATE TABLE ${esc(table('channel'))} (${esc('id')} integer)`);
+            let migration: Awaited<ReturnType<typeof getV4UpgradeSchemaMigration>>;
+            try {
+                migration = await getV4UpgradeSchemaMigration(rawConnection, {
+                    file: schemaMigrationFile,
+                    v4Upgrade: {},
+                });
+            } finally {
+                await queryRunner.query(`DROP TABLE ${esc(table('channel'))}`);
+            }
             await fs.outputFile(schemaMigrationFile, migration.content);
             schemaMigrationStatements = migration.statements;
 

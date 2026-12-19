@@ -16,7 +16,13 @@ import { PREFLIGHT_CODES, runPreflight } from './preflight.js';
 import { upgradeRunDefinition } from './run/upgrade-run.command.js';
 import { resumeHint, resumeSchemaMigration } from './run/upgrade-run.run.js';
 import type { UpgradeRunOutput } from './run/upgrade-run.schema.js';
-import { findUpgradeFiles, isUpgradeMigrationClass, upStatements } from './upgrade-files.js';
+import {
+    findUpgradeFiles,
+    isUpgradeMigrationClass,
+    markedStatements,
+    UNMATCHED_ID_COLUMN_MARKER,
+    upStatements,
+} from './upgrade-files.js';
 
 const project = vi.hoisted(() => {
     const config: { dbConnectionOptions: Record<string, unknown> } = { dbConnectionOptions: {} };
@@ -338,6 +344,25 @@ describe('vendure migrate upgrade generate', () => {
 });
 
 describe('a statement that drops and re-adds an id column', () => {
+    it('is found in a migration that the generator of @vendure/core marked', async () => {
+        const core = await import('@vendure/core/dist/migrate.js');
+        const drop = '        await queryRunner.query(`ALTER TABLE "item" DROP COLUMN "id"`, []);';
+        const add = '        await queryRunner.query(`ALTER TABLE "item" ADD "id" uuid NOT NULL`, []);';
+        const file = path.join(dir, SCHEMA_FILE);
+        fs.writeFileSync(
+            file,
+            core.getTemplate(
+                'v4-upgrade-2-schema',
+                1700000000002,
+                core.withUnmatchedIdColumnMarkers([drop, add], [drop]),
+                [],
+            ),
+        );
+
+        expect(UNMATCHED_ID_COLUMN_MARKER).toBe(core.UNMATCHED_ID_COLUMN_MARKER);
+        expect(markedStatements(file)).toEqual([{ file, statement: drop.trim() }]);
+    });
+
     it('generate reports it as a finding', async () => {
         createV3Database();
         await generate();
