@@ -5,13 +5,13 @@ import { In, IsNull, QueryResult, QueryRunner, Table } from 'typeorm';
 import { Logger } from '../config/logger/vendure-logger';
 import { PriceList } from '../entity/price-list/price-list.entity';
 import { Store } from '../entity/store/store.entity';
-import { globalDefaultPriceListCode } from '../service/helpers/price-list/global-default-price-list';
 import { newGlobalDefaultPriceList, writeBaseLists } from '../service/helpers/price-list/base-price-lists';
-import { findPureSellerChannelIds } from './seller-channel-record';
+import { globalDefaultPriceListCode } from '../service/helpers/price-list/global-default-price-list';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+import { findPureSellerChannelIds } from './seller-channel-record';
 import { loadMirroredChannels, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
-import { runStartupDataMigration } from './v4_0_startup_migration';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import { hasRows } from './v4_0_stores_catalog_rows';
 
 const LEGACY_TABLE = 'product_variant_price';
@@ -298,35 +298,23 @@ export function hasLegacyProductVariantPriceTable(queryRunner: QueryRunner): Pro
 }
 
 /**
- * Checks that the prices of a v3 database have been copied to PriceLists. A v3 table with rows
- * next to an empty `price_list_entry` table means that the helper has not run. Without
- * `synchronize` that is an error which names the helper, since the copy belongs in the reviewed v4
- * migration. With `synchronize` there is no migration to call it from, so it runs here.
+ * Throws if the prices of a v3 database have not been copied to PriceLists: a v3 table with rows
+ * next to an empty `price_list_entry` table means that the helper has not run. The error names the
+ * helper, since the copy belongs in the reviewed v4 migration. It only reads.
  *
- * Call it after the Store mirror is in sync: the copied prices go to the Stores' base lists.
+ * Call it after the Stores of new Channels have been written: the copied prices go to the Stores'
+ * base lists.
  *
  * @internal
  */
-export async function ensureProductVariantPricesMigrated(
-    queryRunner: QueryRunner,
-    options: { synchronize: boolean } & ProductVariantPricesMigrationOptions,
-): Promise<ProductVariantPricesMigrationResult | undefined> {
-    const isPending = () => hasPendingPrices(queryRunner);
-    if (!(await isPending())) {
-        return;
-    }
-    if (!options.synchronize) {
-        throw new Error(
+export async function assertProductVariantPricesMigrated(queryRunner: QueryRunner): Promise<void> {
+    if (await hasPendingPrices(queryRunner)) {
+        throw new V4DataMigrationRefusal(
             `The prices in ${qualifiedTableName(queryRunner, LEGACY_TABLE)} have not been copied to PriceLists. ` +
                 'Call migrateProductVariantPricesToPriceLists() from a migration, after migrateChannelsToStores(). ' +
                 'See https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#product-variant-prices',
         );
     }
-    return runStartupDataMigration(
-        queryRunner,
-        () => migrateProductVariantPricesToPriceLists(queryRunner, { log: options.log }),
-        isPending,
-    );
 }
 
 /**
@@ -346,11 +334,12 @@ async function hasPendingPrices(queryRunner: QueryRunner): Promise<boolean> {
     ) {
         return false;
     }
-    const { groups, unassigned } = await assignPriceLists(queryRunner, { create: false });
-    if (unassigned.length) {
+    const assigned = await assignPriceLists(queryRunner, { create: false });
+    const sellerGroups = await assignSellerBaseLists(queryRunner, assigned.unassigned);
+    if (sellerGroups.length < assigned.unassigned.length) {
         return true;
     }
-    for (const group of groups) {
+    for (const group of [...assigned.groups, ...sellerGroups]) {
         const copied: unknown[] = await queryRunner.query(
             `SELECT 1 FROM ${escTable(queryRunner, legacyTable)} l
              WHERE ${groupCondition(queryRunner, group)} AND ${entryExists(queryRunner, group)}
@@ -361,6 +350,53 @@ async function hasPendingPrices(queryRunner: QueryRunner): Promise<boolean> {
         }
     }
     return false;
+}
+
+/**
+ * The groups of pure Seller Channels among `unassigned`, each with the base PriceList of its
+ * currency that the Seller owns. The conversion of a pure Seller moves its Store's base lists to
+ * the Seller, and keeps the Store when other rows reference it, so its group finds no base list of
+ * the Store. A group without a Seller list is left out.
+ */
+async function assignSellerBaseLists(
+    queryRunner: QueryRunner,
+    unassigned: PriceGroup[],
+): Promise<PriceGroup[]> {
+    if (!unassigned.length) {
+        return [];
+    }
+    const pureSellers = await findPureSellerChannelIds(queryRunner.manager);
+    const sellerGroups = unassigned.filter(group => pureSellers.has(group.channelId));
+    if (!sellerGroups.length) {
+        return [];
+    }
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const channelIds = sellerGroups.map(group => sqlLiteral(group.channelId)).join(', ');
+    // Raw SQL on the v3 table: Vendure v4 has no Channel entity
+    const channels: Array<{ id: ID; sellerId: ID | null }> = await queryRunner.query(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('sellerId')} AS ${esc('sellerId')}
+         FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, 'channel'))}
+         WHERE ${esc('id')} IN (${channelIds})`,
+    );
+    const sellerOf = new Map(channels.map(channel => [String(channel.id), channel.sellerId]));
+    const sellerIds = [...new Set(channels.map(channel => channel.sellerId).filter(id => id != null))];
+    const lists = sellerIds.length
+        ? await queryRunner.manager.getRepository(PriceList).find({
+              where: { ownerSellerId: In(sellerIds), ownerStoreId: IsNull(), isBase: true },
+              select: { id: true, ownerSellerId: true, currencyCode: true },
+              order: { id: 'ASC' },
+          })
+        : [];
+    return sellerGroups.flatMap(group => {
+        const sellerId = sellerOf.get(group.channelId);
+        const list = lists.find(
+            l =>
+                sellerId != null &&
+                String(l.ownerSellerId) === String(sellerId) &&
+                l.currencyCode === group.currencyCode,
+        );
+        return list ? [{ ...group, priceListId: list.id }] : [];
+    });
 }
 
 /** The v3 rows that no group holds, because their variant or Channel is NULL. */

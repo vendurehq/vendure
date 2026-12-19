@@ -16,9 +16,9 @@ import {
     connectionOptionsFromUrl,
     databaseIdentity,
     openUpgradeConnection,
-    readOnlyFileOptions,
     SchemaReader,
 } from './upgrade-database.js';
+import { targetConnectionOptions } from './upgrade-target.js';
 import { migrateUpgradeDefinitions } from './upgrade.commands.js';
 
 const projectCore = vi.hoisted(() => ({ version: '3.9.1' as string | undefined }));
@@ -367,15 +367,6 @@ describe('connectionOptionsFromUrl()', () => {
         expect(() => connectionOptionsFromUrl('shop')).toThrow('not a URL');
     });
 
-    it('opens an SQLite file read-only with both drivers, and leaves other databases alone', () => {
-        expect(readOnlyFileOptions({ type: 'better-sqlite3', database: 'a' })).toEqual({
-            readonly: true,
-            fileMustExist: true,
-        });
-        expect(readOnlyFileOptions({ type: 'sqlite', database: 'a' } as never)).toEqual({ flags: 1 });
-        expect(readOnlyFileOptions({ type: 'postgres' })).toEqual({});
-    });
-
     it('names a database whose URL does not parse, without throwing', () => {
         expect(databaseIdentity({ type: 'postgres', url: 'postgres://u:p#w@/' } as never)).toMatchObject({
             type: 'postgres',
@@ -513,14 +504,12 @@ describe('vendure migrate upgrade (SQLite)', () => {
     it('opens the database read-only', async () => {
         createDatabase(v3Statements);
         const connection = await openUpgradeConnection(
-            typeorm,
             connectionOptionsFromUrl(`sqlite:${file}`),
+            dir,
             false,
         );
         try {
-            const dataSource = (connection.reader as unknown as { queryRunner: typeorm.QueryRunner })
-                .queryRunner;
-            await expect(dataSource.query('DELETE FROM "channel"')).rejects.toThrow(/readonly/i);
+            await expect(connection.queryRunner.query('DELETE FROM "channel"')).rejects.toThrow(/readonly/i);
             expect(await connection.reader.executedMigrations()).toEqual(['V3Init1']);
             expect(await connection.reader.tables()).toContain('product_channels_channel');
         } finally {
@@ -532,12 +521,61 @@ describe('vendure migrate upgrade (SQLite)', () => {
 describe('the phases that are not implemented yet', () => {
     it.each(
         migrateUpgradeDefinitions
-            .filter(def => !['status', 'preview'].includes(def.path[2]))
+            .filter(
+                def => !['status', 'preview', 'generate', 'run', 'verify', 'finish'].includes(def.path[2]),
+            )
             .map(def => [def.path[2], def] as const),
     )('%s returns a coded error', async (phase, def) => {
         const { envelope, exitCode } = await runCommandInHarness(def, {});
         expect(exitCode).toBe(1);
         expect(envelope.error?.code).toBe('migrate.upgrade-phase-not-implemented');
         expect(envelope.error?.message).toContain(`vendure migrate upgrade ${phase}`);
+    });
+});
+
+describe('targetConnectionOptions()', () => {
+    const configured = {
+        type: 'postgres',
+        host: 'localhost',
+        entityPrefix: 'shop_',
+        schema: 'v3',
+        migrations: ['migrations/*.ts'],
+        migrationsTableName: 'shop_migrations',
+        synchronize: false,
+    } as never;
+
+    it('reads the --db-url database with the prefix, migrations and schema of the config', () => {
+        expect(
+            targetConnectionOptions(configured, { type: 'postgres', url: 'postgres://reader@db/shop' }),
+        ).toEqual({
+            type: 'postgres',
+            url: 'postgres://reader@db/shop',
+            entityPrefix: 'shop_',
+            schema: 'v3',
+            migrations: ['migrations/*.ts'],
+            migrationsTableName: 'shop_migrations',
+        });
+    });
+
+    it('keeps the schema that the URL names', () => {
+        expect(
+            targetConnectionOptions(configured, {
+                type: 'postgres',
+                url: 'postgres://reader@db/shop?schema=live',
+                schema: 'live',
+            } as never),
+        ).toMatchObject({ schema: 'live' });
+    });
+
+    it('takes the config schema only for Postgres', () => {
+        expect(
+            targetConnectionOptions(configured, { type: 'mysql', url: 'mysql://reader@db/shop' }),
+        ).not.toHaveProperty('schema');
+    });
+
+    it('uses the config without --db-url, and the URL without a config', () => {
+        expect(targetConnectionOptions(configured, undefined)).toBe(configured);
+        const fromUrl = { type: 'better-sqlite3', database: 'shop.sqlite' } as const;
+        expect(targetConnectionOptions(undefined, fromUrl)).toBe(fromUrl);
     });
 });

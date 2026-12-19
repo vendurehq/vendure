@@ -4,10 +4,6 @@ import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { Logger } from '../config/logger/vendure-logger';
 import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
-import {
-    isPureSellerChannelSql,
-    SELLER_CHANNEL_TABLE,
-} from './seller-channel-record';
 
 import { escTable, MigrationSql } from './migration-sql';
 import {
@@ -17,6 +13,7 @@ import {
     readChannelJoinTable,
     readSellerChannels,
 } from './plugin-entity-channels';
+import { isPureSellerChannelSql, SELLER_CHANNEL_TABLE } from './seller-channel-record';
 
 type RawId = string | number;
 
@@ -230,12 +227,22 @@ function storeRecordColumns(
 /**
  * The storeId columns of StoreRecord tables which exist without one: plugin tables from before v4.
  */
-async function storeRecordColumnsMissing(queryRunner: QueryRunner): Promise<ColumnMetadata[]> {
+async function storeRecordColumnsMissing(
+    queryRunner: QueryRunner,
+    includeNullable = false,
+): Promise<ColumnMetadata[]> {
     const missing: ColumnMetadata[] = [];
     for (const { metadata, column } of storeRecordColumns(queryRunner.connection)) {
+        if (!(await queryRunner.hasTable(metadata.tablePath))) {
+            continue;
+        }
+        const existing = includeNullable
+            ? (await queryRunner.getTable(metadata.tablePath))?.findColumnByName(column.databaseName)
+            : undefined;
         if (
-            (await queryRunner.hasTable(metadata.tablePath)) &&
-            !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
+            existing
+                ? existing.isNullable
+                : !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
         ) {
             missing.push(column);
         }
@@ -247,18 +254,21 @@ async function storeRecordColumnsMissing(queryRunner: QueryRunner): Promise<Colu
  * Runs `fn` with the `storeId` columns of StoreRecord entities which the database lacks declared
  * nullable, as the v4 schema migration must add them to a v3 database before
  * {@link migrateStoreRecordEntity} fills them. Columns which already exist keep their definition,
- * so a NOT NULL column is never relaxed. The metadata is restored afterwards.
+ * so a NOT NULL column is never relaxed. With `includeNullable`, the columns which exist and are
+ * nullable stay nullable too, as a schema migration which stopped part way on MySQL or MariaDB left
+ * them. The metadata is restored afterwards.
  *
  * @internal
  */
 export async function withMissingStoreRecordColumnsNullable<T>(
     dataSource: DataSource,
     fn: (columnsAdded: number) => Promise<T>,
+    { includeNullable = false }: { includeNullable?: boolean } = {},
 ): Promise<T> {
     const queryRunner = dataSource.createQueryRunner();
     let columns: ColumnMetadata[];
     try {
-        columns = await storeRecordColumnsMissing(queryRunner);
+        columns = await storeRecordColumnsMissing(queryRunner, includeNullable);
     } finally {
         await queryRunner.release();
     }

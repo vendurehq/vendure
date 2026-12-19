@@ -182,3 +182,5 @@ export {
     previewTimestamptzMigrationFromSchema,
 };
 export { detectSellerChannels } from './v4_0_seller_channels_detect';
+// The poolForChannel of a customerPools preset, which the CLI passes to the channels preview
+export { customerPoolPreset } from './v4_0_upgrade_decisions';

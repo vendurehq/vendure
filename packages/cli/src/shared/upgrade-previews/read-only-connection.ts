@@ -17,11 +17,13 @@ const SQLITE_OPEN_READONLY = 0x00000001;
  * empty database. The SQLite options `prepareDatabase` and `enableWAL` are dropped: both run on the
  * connection before it is read-only, and `enableWAL` changes the database file. The connection
  * options of the project stay as they are otherwise, so the previews see the `entityPrefix`, the
- * Postgres `schema` and the naming strategy.
+ * Postgres `schema` and the naming strategy. With `keepMigrations`, the `migrations` patterns stay,
+ * so that the DataSource loads the migration classes (it never runs them).
  */
 export function readOnlyDataSourceOptions(
     dbConnectionOptions: Record<string, unknown>,
     cwd: string,
+    { keepMigrations = false }: { keepMigrations?: boolean } = {},
 ): Record<string, unknown> {
     const type = String(dbConnectionOptions.type);
     const {
@@ -32,7 +34,7 @@ export function readOnlyDataSourceOptions(
     const options: Record<string, unknown> = {
         ...projectOptions,
         entities: [],
-        migrations: [],
+        migrations: keepMigrations ? (projectOptions.migrations ?? []) : [],
         subscribers: [],
         synchronize: false,
         migrationsRun: false,
@@ -45,7 +47,7 @@ export function readOnlyDataSourceOptions(
         const file = dbConnectionOptions[key];
         if (typeof file !== 'string' || !file || file === ':memory:') {
             throw new Error(
-                `The upgrade preview reads a database file, but the "${type}" connection has no file in "${key}".`,
+                `The upgrade reads a database file, but the "${type}" connection has no file in "${key}".`,
             );
         }
         const resolved = path.resolve(cwd, file);
@@ -65,7 +67,7 @@ export function readOnlyDataSourceOptions(
     if (POSTGRES_TYPES.includes(type) || MYSQL_TYPES.includes(type)) {
         return options;
     }
-    throw new Error(`The upgrade preview does not support the "${type}" database.`);
+    throw new Error(`The upgrade does not support the "${type}" database.`);
 }
 
 /**
@@ -82,38 +84,95 @@ function readOnlyStatements(type: string): string[] {
     return ['SET SESSION TRANSACTION READ ONLY', 'START TRANSACTION READ ONLY'];
 }
 
+/** A read-only connection, which {@link openReadOnlyConnection} opens. */
+export interface ReadOnlyConnection {
+    /** The QueryRunner of the read-only transaction. */
+    queryRunner: QueryRunner;
+    /**
+     * With `withMigrations`, the names of the migration classes that the `migrations` patterns load,
+     * or why they could not load. `undefined` otherwise.
+     */
+    migrations: { names: string[] } | { error: string } | undefined;
+    /** Rolls the transaction back and closes the connection. */
+    close(): Promise<void>;
+}
+
 /**
  * Opens a read-only connection to the database of `dbConnectionOptions` with the TypeORM of the
- * project's `@vendure/core`, which also loads the project's database driver, and runs `fn` with a
- * QueryRunner in a read-only transaction. The transaction is rolled back and the connection closed
- * afterwards. It works with a v3 project: it needs neither the v4 core nor the entities.
+ * project's `@vendure/core`, which also loads the project's database driver, and starts a read-only
+ * transaction on its QueryRunner. It works with a v3 project: it needs neither the v4 core nor the
+ * entities. The caller closes it.
+ *
+ * `withMigrations` loads the classes of the `migrations` patterns, so that the caller can name the
+ * migrations that have not run. When they fail to load, the connection opens without them, and
+ * `migrations` holds the error.
+ */
+export async function openReadOnlyConnection(
+    dbConnectionOptions: Record<string, unknown>,
+    cwd: string,
+    { withMigrations = false }: { withMigrations?: boolean } = {},
+): Promise<ReadOnlyConnection> {
+    const { DataSource } = requireFromProjectCore<typeof import('typeorm')>('typeorm', cwd);
+    let migrations: ReadOnlyConnection['migrations'];
+    let dataSource: InstanceType<typeof DataSource> | undefined;
+    if (withMigrations && dbConnectionOptions.migrations) {
+        try {
+            const withMigrationClasses = readOnlyDataSourceOptions(dbConnectionOptions, cwd, {
+                keepMigrations: true,
+            });
+            dataSource = await new DataSource(withMigrationClasses as any).initialize();
+            migrations = { names: dataSource.migrations.map(m => m.name ?? m.constructor.name) };
+        } catch (e) {
+            // A connection that fails again without the migrations is a database problem, which
+            // the second attempt reports
+            migrations = { error: e instanceof Error ? e.message : String(e) };
+            dataSource = undefined;
+        }
+    }
+    const options = readOnlyDataSourceOptions(dbConnectionOptions, cwd);
+    if (!dataSource) {
+        dataSource = await new DataSource(options as any).initialize();
+    }
+    const ds = dataSource;
+    const queryRunner = ds.createQueryRunner();
+    try {
+        for (const statement of readOnlyStatements(String(options.type))) {
+            await queryRunner.query(statement);
+        }
+    } catch (e) {
+        await queryRunner.release().catch(() => undefined);
+        await ds.destroy().catch(() => undefined);
+        throw e;
+    }
+    return {
+        queryRunner,
+        migrations,
+        async close() {
+            try {
+                // Ends the read-only transaction. A failing ROLLBACK is ignored, so that it does
+                // not replace an error of the caller.
+                await queryRunner.query('ROLLBACK').catch(() => undefined);
+                await queryRunner.release();
+            } finally {
+                await ds.destroy();
+            }
+        },
+    };
+}
+
+/**
+ * Runs `fn` with the QueryRunner of a read-only connection (see {@link openReadOnlyConnection}),
+ * then rolls the transaction back and closes the connection.
  */
 export async function withReadOnlyConnection<T>(
     dbConnectionOptions: Record<string, unknown>,
     cwd: string,
     fn: (queryRunner: QueryRunner) => Promise<T>,
 ): Promise<T> {
-    const { DataSource } = requireFromProjectCore<typeof import('typeorm')>('typeorm', cwd);
-    const options = readOnlyDataSourceOptions(dbConnectionOptions, cwd);
-    const dataSource = new DataSource(options as any);
-    await dataSource.initialize();
+    const connection = await openReadOnlyConnection(dbConnectionOptions, cwd);
     try {
-        const queryRunner = dataSource.createQueryRunner();
-        try {
-            for (const statement of readOnlyStatements(String(options.type))) {
-                await queryRunner.query(statement);
-            }
-            try {
-                return await fn(queryRunner);
-            } finally {
-                // Ends the read-only transaction. A failing ROLLBACK is ignored, so that it does not
-                // replace an error thrown by fn.
-                await queryRunner.query('ROLLBACK').catch(() => undefined);
-            }
-        } finally {
-            await queryRunner.release();
-        }
+        return await fn(connection.queryRunner);
     } finally {
-        await dataSource.destroy();
+        await connection.close();
     }
 }

@@ -63,10 +63,7 @@ export interface SkuConflict {
  */
 export async function findSkuConflicts(queryRunner: QueryRunner): Promise<SkuConflict[]> {
     const { esc, tbl } = new MigrationSql(queryRunner);
-    if (
-        !(await queryRunner.hasColumn(qualifiedTableName(queryRunner, 'product'), 'ownerStoreId')) ||
-        (await isStoreCatalogConversionPending(queryRunner))
-    ) {
+    if (!(await hasProductOwners(queryRunner))) {
         throw new Error(
             'findSkuConflicts() needs the owners of the Products. Call it after migrateStoreCatalog().',
         );
@@ -142,4 +139,17 @@ export function formatSkuConflicts(conflicts: SkuConflict[]): string {
               : `of Seller ${c.ownerSellerId ?? ''}`;
     const lines = conflicts.map(c => `SKU "${c.sku}" ${ownerOf(c)}: variant ids ${c.variantIds.join(', ')}`);
     return [`${conflicts.length} SKU conflict(s) found:`, ...lines].join('\n');
+}
+
+/**
+ * Whether the Products have their owners, which {@link findSkuConflicts} needs: the owner columns
+ * exist, and {@link migrateStoreCatalog} has converted the catalog.
+ *
+ * @internal
+ */
+export async function hasProductOwners(queryRunner: QueryRunner): Promise<boolean> {
+    return (
+        (await queryRunner.hasColumn(qualifiedTableName(queryRunner, 'product'), 'ownerStoreId')) &&
+        !(await isStoreCatalogConversionPending(queryRunner))
+    );
 }

@@ -1,20 +1,22 @@
-import { Body } from '@react-email/body';
-import { Button } from '@react-email/button';
-import { Container } from '@react-email/container';
-import { Head } from '@react-email/head';
-import { Heading } from '@react-email/heading';
-import { Hr } from '@react-email/hr';
-import { Html } from '@react-email/html';
-import { Img } from '@react-email/img';
-import { Link } from '@react-email/link';
-import { Preview } from '@react-email/preview';
-import { Section } from '@react-email/section';
-import { Text } from '@react-email/text';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { EmailBranding, EmailBrandingContext, useEmailBranding, useOptionalEmailContext } from './branding';
 import { formatDate, formatMoney } from './formatting';
 import { useEmailLabel } from './labels';
+import {
+    Body,
+    Button,
+    Container,
+    Head,
+    Heading,
+    Hr,
+    Html,
+    Img,
+    Link,
+    Preview,
+    Section,
+    Text,
+} from './react-email';
 
 /*
  * Design tokens of the default emails. Email clients only support inline styles, so the components
@@ -61,17 +63,20 @@ export interface EmailLayoutProps {
  * @since 4.0.0
  */
 export function EmailLayout({ title, preview, branding = {}, children }: Readonly<EmailLayoutProps>) {
-    const languageCode = useOptionalEmailContext()?.languageCode;
+    const lang = useOptionalEmailContext()?.languageCode?.replace(/_/g, '-');
     return (
         <EmailBrandingContext.Provider value={branding}>
-            <Html lang={languageCode?.replace(/_/g, '-')}>
+            <Html lang={lang}>
                 <Head>
                     <title>{title}</title>
                     <meta name="color-scheme" content="light" />
                     <meta name="supported-color-schemes" content="light" />
                 </Head>
-                {preview ? <Preview>{preview}</Preview> : null}
+                {/* The document already has the title above. */}
+                {preview ? <Preview useTitleTag={false}>{preview}</Preview> : null}
+                {/* Body sets `lang` on the body element too, and its default is English. */}
                 <Body
+                    lang={lang}
                     style={{
                         backgroundColor: emailTheme.pageBackground,
                         margin: 0,

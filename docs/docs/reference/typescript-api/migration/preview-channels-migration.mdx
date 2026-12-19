@@ -4,7 +4,7 @@ generated: true
 ---
 ## previewChannelsMigration
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="761" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_preview.ts" sourceLine="106" packageName="@vendure/core" since="4.0.0" />
 
 Predicts, without writing anything, what [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) will write: the Stores,
 Markets, SalesChannels and CustomerPools, the role assignments and the Orders of each Store. It
@@ -31,12 +31,13 @@ Parameters
 
 ## previewChannelsMigrationOfDatabase
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="368" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="440" packageName="@vendure/core" since="4.0.0" />
 
 Opens the database of the config and runs [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration) on it: what the
 v4.0 data migration of Channels will write, predicted from the v3 tables, with the
 [buildChannelsMigrationReport](/reference/typescript-api/migration/build-channels-migration-report#buildchannelsmigrationreport) of the same data in `report`. It only reads, so it is safe
-to run against production. `vendure migrate upgrade preview` calls it.
+to run against production. `vendure migrate upgrade preview` runs the same preview, with every
+other upgrade preview, without the v4 core: see [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews).
 
 ```ts title="Signature"
 function previewChannelsMigrationOfDatabase(userConfig: Partial<VendureConfig>, options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments' | 'sellerChannels' | 'entities'> = {}): Promise<ChannelsMigrationPreview & { report: ChannelsMigrationReport }>
@@ -53,7 +54,7 @@ Parameters
 
 ## ChannelsMigrationCounts
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="244" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_preview.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
 
 The counts which [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration) predicts and [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3)checks after migrating.
 
@@ -99,7 +100,7 @@ interface ChannelsMigrationCounts {
 </div>
 ## ChannelsMigrationPreview
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="269" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_preview.ts" sourceLine="55" packageName="@vendure/core" since="4.0.0" />
 
 The result of [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration).
 

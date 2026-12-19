@@ -4,6 +4,7 @@ import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { coreEntitiesMap } from '../entity/entities';
 
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 import { BackfillTables } from './v4_0_order_pricing_backfill_tables';
 import {
     OrderPricingSnapshotColumn,
@@ -243,7 +244,7 @@ export async function assertOrderPricingSnapshotComplete(
         return;
     }
     if (!total) {
-        throw new Error(
+        throw new V4DataMigrationRefusal(
             `This database has orders from Vendure 3, without the order pricing columns. ${BACKFILL_HELP}`,
         );
     }
@@ -251,7 +252,9 @@ export async function assertOrderPricingSnapshotComplete(
         return;
     }
     if (await hasOrderWithoutSnapshot(queryRunner, t)) {
-        throw new Error(`Some orders have no order pricing snapshot (no stored total). ${BACKFILL_HELP}`);
+        throw new V4DataMigrationRefusal(
+            `Some orders have no order pricing snapshot (no stored total). ${BACKFILL_HELP}`,
+        );
     }
     if (!metadataNullable(t)) {
         options.warn(

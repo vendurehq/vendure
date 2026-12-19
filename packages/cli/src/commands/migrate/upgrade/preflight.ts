@@ -5,6 +5,7 @@ import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
 import { DECISIONS_FILE_NAME, LoadedUpgradeDecisions } from './decisions-file.js';
 import type { UpgradePhase } from './phase.js';
 import type { DatabaseIdentity, SchemaReader } from './upgrade-database.js';
+import { isUpgradeMigrationClass } from './upgrade-files.js';
 
 /**
  * The codes of the preflight findings. They are stable: a script or an agent may match on them.
@@ -71,6 +72,14 @@ export function backupConsentPreview(database: DatabaseIdentity) {
     return { backupOf: database };
 }
 
+/** The suffix of the v3 join tables of the `channels` relations, such as `product_channels_channel`. */
+const CHANNELS_JOIN_TABLE_SUFFIX = '_channels_channel';
+
+/** Whether the table is a v3 join table of a `channels` relation, of a core or a plugin entity. */
+export function isChannelsJoinTable(table: string): boolean {
+    return table.endsWith(CHANNELS_JOIN_TABLE_SUFFIX);
+}
+
 /**
  * The v3 join tables of the `channels` relations of the core entities. The same list as
  * `CORE_JOIN_TABLES` in `@vendure/core`, which a v3 project's core does not export.
@@ -92,7 +101,7 @@ export const CORE_CHANNEL_JOIN_TABLES = [
     'role',
     'shipping_method',
     'stock_location',
-].map(entity => `${entity}_channels_channel`);
+].map(entity => `${entity}${CHANNELS_JOIN_TABLE_SUFFIX}`);
 
 export interface PreflightInput {
     db: SchemaReader;
@@ -259,16 +268,18 @@ async function migrationFindings(
     }
     const applied = new Set(executed);
     const pending = loaded.filter(name => !applied.has(name));
-    // Before the upgrade, a pending migration is a v3 one. Once it has started, they are the upgrade's.
-    if (phase === 'v3' && pending.length) {
+    // Before the upgrade, a pending migration is a v3 one, unless the upgrade generated it. Once it
+    // has started, they are the upgrade's.
+    const v3Pending = pending.filter(name => !isUpgradeMigrationClass(name));
+    if (phase === 'v3' && v3Pending.length) {
         return {
             findings: [
                 {
                     code: PREFLIGHT_CODES.pendingV3Migrations,
                     severity: 'blocker',
                     message:
-                        `${pending.length} migration${pending.length === 1 ? ' has' : 's have'} not run: ` +
-                        `${pending.join(', ')}. Run them with the v3 project before the upgrade.`,
+                        `${v3Pending.length} migration${v3Pending.length === 1 ? ' has' : 's have'} not run: ` +
+                        `${v3Pending.join(', ')}. Run them with the v3 project before the upgrade.`,
                     fix: {
                         description: 'Run the pending migrations with the v3 project',
                         path: ['migrate', 'run'],
@@ -297,7 +308,7 @@ export async function unmappedPluginJoinTables(
     decisions: LoadedUpgradeDecisions,
 ): Promise<string[]> {
     const core = new Set(CORE_CHANNEL_JOIN_TABLES);
-    const plugin = (await db.tables()).filter(t => t.endsWith('_channels_channel') && !core.has(t));
+    const plugin = (await db.tables()).filter(t => isChannelsJoinTable(t) && !core.has(t));
     if (!plugin.length) {
         return [];
     }
@@ -307,7 +318,7 @@ export async function unmappedPluginJoinTables(
             continue;
         }
         const joinTable = typeof value === 'object' ? value.channelJoinTable : undefined;
-        mapped.add(joinTable ?? `${snakeCase(entity)}_channels_channel`);
+        mapped.add(joinTable ?? `${snakeCase(entity)}${CHANNELS_JOIN_TABLE_SUFFIX}`);
     }
     return plugin.filter(t => !mapped.has(t));
 }

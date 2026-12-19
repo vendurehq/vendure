@@ -1,0 +1,126 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * The name of the upgrade migrations: their files are `<timestamp>-v4-upgrade-<part>.ts`, and the
+ * generator names their classes `V4Upgrade<Part><timestamp>`.
+ */
+export const UPGRADE_MIGRATION_NAME = 'v4-upgrade';
+
+/**
+ * The files of the upgrade, in the order the generator writes them. The ones a database does not
+ * need are not written: `timestamptz` only on Postgres, `4-deferred-schema` not with `rolling`,
+ * the order pricing files only on a database with v3 orders.
+ */
+export const UPGRADE_PARTS = [
+    'timestamptz',
+    '1-prepare',
+    '2-schema',
+    '3-data',
+    '4-deferred-schema',
+    'upgrade-plugin-layout',
+    'order-pricing-backfill',
+    'order-pricing-constraints',
+] as const;
+
+export type UpgradePart = (typeof UPGRADE_PARTS)[number];
+
+/** The schema migration of the upgrade: the one MySQL and MariaDB can leave part way. */
+export const SCHEMA_PART: UpgradePart = '2-schema';
+
+/** The migration that removes the v3 tables. A rolling upgrade has none, and `finish` removes them. */
+export const DEFERRED_SCHEMA_PART: UpgradePart = '4-deferred-schema';
+
+/** The parts that change only data, so a failed one rolls back or continues where it stopped. */
+const DATA_PARTS: UpgradePart[] = ['1-prepare', '3-data', 'upgrade-plugin-layout', 'order-pricing-backfill'];
+
+const FILE = new RegExp(`^(\\d+)-${UPGRADE_MIGRATION_NAME}-(${UPGRADE_PARTS.join('|')})\\.[cm]?[jt]s$`);
+
+/** `V4Upgrade2Schema1700000000002`, as TypeORM's `camelCase()` names the class of each part. */
+const CLASS = new RegExp(
+    `^V4Upgrade(${UPGRADE_PARTS.map(part =>
+        part
+            .split('-')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(''),
+    ).join('|')})(\\d+)$`,
+);
+
+export interface UpgradeFile {
+    /** The absolute path of the file. */
+    file: string;
+    part: UpgradePart;
+    timestamp: number;
+    /** Whether the database has applied the migration. */
+    applied: boolean;
+}
+
+/** Whether the migration class is one of the upgrade, by the name the database records. */
+export function isUpgradeMigrationClass(name: string): boolean {
+    return CLASS.test(name);
+}
+
+/** The timestamp of an upgrade migration class, which ends its name. */
+function classTimestamp(name: string): number | undefined {
+    const match = CLASS.exec(name);
+    return match ? Number(match[2]) : undefined;
+}
+
+/**
+ * The upgrade migrations in the folder, in the order they run, each with whether the database has
+ * applied it, by the migration names of `executed`. A `.orig` file, which a resumed run keeps, is
+ * not a migration.
+ */
+export function findUpgradeFiles(dir: string, executed: string[]): UpgradeFile[] {
+    let files: string[];
+    try {
+        files = fs.readdirSync(dir);
+    } catch {
+        return [];
+    }
+    const applied = new Set(executed.map(classTimestamp).filter(ts => ts !== undefined));
+    return files
+        .flatMap(file => {
+            const match = FILE.exec(file);
+            if (!match) {
+                return [];
+            }
+            const timestamp = Number(match[1]);
+            return [
+                {
+                    file: path.join(dir, file),
+                    part: match[2] as UpgradePart,
+                    timestamp,
+                    applied: applied.has(timestamp),
+                },
+            ];
+        })
+        .sort((a, b) => a.timestamp - b.timestamp);
+}
+
+/** The upgrade migrations of the folder which the database has not applied. */
+export function pendingUpgradeFiles(dir: string, executed: string[]): UpgradeFile[] {
+    return findUpgradeFiles(dir, executed).filter(file => !file.applied);
+}
+
+/** Whether the migration of the class name is the upgrade migration of the file. */
+export function isClassOfFile(name: string, file: UpgradeFile): boolean {
+    return classTimestamp(name) === file.timestamp;
+}
+
+/** Whether a failure in the part leaves only data to redo, which running it again does. */
+export function isDataPart(part: UpgradePart): boolean {
+    return DATA_PARTS.includes(part);
+}
+
+/**
+ * The statements of the `up()` of a generated migration: its `queryRunner.query()` calls, one per
+ * line as the generator writes them.
+ */
+export function upStatements(content: string): string[] {
+    const up = content.split(/public async down\(/)[0];
+    return up
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line.startsWith('await queryRunner.query('));
+}

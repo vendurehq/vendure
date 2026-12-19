@@ -1,0 +1,42 @@
+---
+title: "OrderPricingUpgradePreview"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_preview.ts" sourceLine="124" packageName="@vendure/core" since="4.0.0" />
+
+The result of [previewOrderPricingUpgrade](/reference/typescript-api/migration/preview-order-pricing-upgrade#previeworderpricingupgrade).
+
+```ts title="Signature"
+interface OrderPricingUpgradePreview {
+    orders: number;
+    v38: { ran: boolean; rescaledLines: number };
+    v39QuoteColumns: boolean;
+    upgradePlugin: { layout: 1 | undefined; missing: string[]; stagedOrders: number };
+}
+```
+
+<div className="members-wrapper">
+
+### orders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### v38
+
+<MemberInfo kind="property" type={`{ ran: boolean; rescaledLines: number }`}   />
+
+
+### v39QuoteColumns
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### upgradePlugin
+
+<MemberInfo kind="property" type={`{ layout: 1 | undefined; missing: string[]; stagedOrders: number }`}   />
+
+
+
+
+</div>

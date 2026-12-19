@@ -39,7 +39,7 @@ export interface UpgradeState {
 }
 
 /** The Seller detection's record, which `migrateChannelsFromV3()` writes and the legacy removal drops. */
-const SELLER_CHANNEL_TABLE = 'v4_seller_channel';
+export const SELLER_CHANNEL_TABLE = 'v4_seller_channel';
 
 /**
  * Reads the phase of the upgrade from the database: which tables and columns exist, and whether

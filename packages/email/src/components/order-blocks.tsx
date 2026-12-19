@@ -1,12 +1,8 @@
-import { Column } from '@react-email/column';
-import { Img } from '@react-email/img';
-import { Row } from '@react-email/row';
-import { Section } from '@react-email/section';
-import { Text } from '@react-email/text';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { emailTheme, FormattedDate, Money } from './blocks';
 import { useEmailLabel } from './labels';
+import { Column, Img, Row, Section, Text } from './react-email';
 
 export const EMAIL_DATA_TABLE_CLASS = 'email-data-table';
 

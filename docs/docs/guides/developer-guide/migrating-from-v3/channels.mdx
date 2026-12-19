@@ -12,10 +12,10 @@ A v3 Channel held a shop's team and orders, its currency and tax settings, its s
 1. [Preview the migration](#preview-the-migration) with `npx vendure migrate upgrade preview`.
 2. [Check Seller detection](#seller-detection), if you run a marketplace.
 3. [Update your plugin code](#update-your-plugin-code) with `npx vendure codemod channels`.
-4. [Migrate the data](#migrate-the-data) with the generated migration, which calls `migrateChannelsFromV3`.
+4. [Migrate the data](#migrate-the-data) with `npx vendure migrate upgrade run`, which writes and runs migrations that call `migrateChannelsFromV3`.
 5. [Update your storefront](#update-your-storefront).
 
-Optionally, [rehearse the migration](#rehearse-your-migration) on a copy of your database.
+Optionally, [rehearse the migration](#rehearse-your-migration) on a restored copy of your database.
 
 The steps fit into the overall order of [Migrating from v3](/developer-guide/migrating-from-v3). The details of each data-migration helper are in [Database migration](/developer-guide/migrating-from-v3/database-migration).
 
@@ -45,8 +45,15 @@ It takes these flags:
 
 - `--default-channel-assignments global|store`: where the role grants on the default Channel go, as you will pass it to `migrateChannelsFromV3`. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel).
 - `--seller <code>`, `--seller-and-store <code>` and `--store <code>`: set the kind of one Channel. See [Overriding detection](#overriding-detection).
+- `--only <section>`: run only one section of the preview, such as `channels` or `role-assignments`. Repeat the flag for more.
+- `--output <file>`: also write the preview as JSON to a file. `npx vendure migrate upgrade verify --compare <file>` compares the migrated database with it.
+- `--compare <file>`: compare the counts of this preview with a saved one.
+- `--db-url <url>`: read another database, such as a read-only replica.
+- `--decisions <file>`: read another decisions file. The default is `vendure-v4-upgrade.json`.
 - `--config <path>`: the path to a custom Vendure config file.
 - `--json`: writes the preview as JSON, in the `output` of the envelope that every command writes.
+
+A decision that the preview needs, such as `defaultChannelAssignments`, `customerPools` or the kind of a detected Seller, stops it with exit code 3 until you answer it in `vendure-v4-upgrade.json`. See [The decisions file](/developer-guide/migrating-from-v3/database-migration#the-decisions-file).
 
 To preview from your own code, call [`previewChannelsMigration`](/reference/typescript-api/migration/preview-channels-migration) with a QueryRunner and the options you will migrate with: `defaultChannelAssignments`, `poolForChannel` and `sellerChannels`.
 
@@ -85,7 +92,7 @@ Seller detection:
     Customers of its own: 5
 ```
 
-The preview runs outside your migration, so it can't call your `poolForChannel` function. Its pools, and the role assignments of those pools, are those without `poolForChannel`. Call `previewChannelsMigration` with `poolForChannel` to see the pools of your migration.
+The preview runs outside your migration. It uses the `customerPools` preset of the decisions file for its pools, and the shared pool when the key is missing. It can't call a `poolForChannel` function of your own. Call `previewChannelsMigration` with your `poolForChannel` to see the pools of your migration.
 
 ### Patterns and items to review
 
@@ -141,17 +148,19 @@ A pure Seller gets no Store. Its products, prices, stock locations and role gran
 
 ### Overriding detection
 
-If detection gets a Channel wrong, set its kind by its code with the `sellerChannels` option of `migrateChannelsFromV3`, and preview the result with the matching flags. Each flag names one Channel, and can be repeated:
+If detection gets a Channel wrong, set its kind by its code in `sellerChannels` of `vendure-v4-upgrade.json`. `generate` copies it into the `3-data` migration. A Channel that detection makes a Seller, or a Seller with a Store, stops `preview`, `generate` and `run` with the finding `decision-seller-channels` until `sellerChannels` confirms its kind. To try an override before you write it down, preview it with the matching flags. Each flag names one Channel, and can be repeated, and the flags replace `sellerChannels` of the file for that preview:
 
 ```bash
 npx vendure migrate upgrade preview --seller bobs-parts --seller-and-store alices-wares --store wholesale
 ```
 
-```ts
-await migrateChannelsFromV3(queryRunner, {
-    sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store', wholesale: 'store' },
-});
+```json
+{
+    "sellerChannels": { "bobs-parts": "seller", "alices-wares": "seller-and-store", "wholesale": "store" }
+}
 ```
+
+The `3-data` migration then passes the same option to `migrateChannelsFromV3`.
 
 Detection still runs, and an override replaces its result only for the Channel it names. Only a Channel with a Seller of its own can be made a Seller. A code which is not a Channel, or a Channel given two kinds, is an error.
 
@@ -165,7 +174,7 @@ After the migration, a Seller's variant has an `APPROVED` Listing of the Seller 
 
 This is a breaking change for a v3 marketplace storefront. It must read `defaultOffer` (its `seller` and `price`), and pass its `sellerId` to `addItemToOrder`. See [Variants that only a Seller sells](/developer-guide/migrating-from-v3/storefront-migration#variants-that-only-a-seller-sells).
 
-**Done when:** each Channel of the preview has the kind you expect, with an override where detection was wrong, and your migration passes the same overrides.
+**Done when:** each Channel of the preview has the kind you expect, with an override where detection was wrong, and `vendure-v4-upgrade.json` holds the same overrides.
 
 ## Update your plugin code
 
@@ -353,56 +362,51 @@ GROUP BY s.code;
 
 ## Migrate the data
 
-Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations). On a database with v3 Channels, the generated migration calls three functions:
+Run the upgrade as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
 
-1. `prepareChannelsMigration`, **before** the generated statements. It removes references to deleted rows, which the new foreign keys would reject, and copies the seller Channel of each order line.
-2. [`migrateChannelsFromV3`](/reference/typescript-api/migration/migrate-channels-from-v3), **after** the generated statements. It runs every data-migration helper of the Channel redesign in order, converts the Sellers, and migrates the plugin entities of the `entities` option. It keeps the v3 tables.
-3. `removeLegacyChannelTables`, which drops the v3 tables. The generated statements that drop `api_key_channels_channel` go before it, and after `migrateChannelsFromV3`, which reads that table.
+<Callout type="danger">
+With UUID ids on PostgreSQL or MariaDB 10.7+, do not run `run` directly. The generated `2-schema` migration drops and re-adds id columns, and deletes the data that `1-prepare` converted. Run `generate`, delete those statements, then run `run`. See [Running the migration](/developer-guide/migrating-from-v3/database-migration#4-run-the-migration).
+</Callout>
+
+On a database with v3 Channels, `npx vendure migrate upgrade run` splits the upgrade into four migrations, which run one after the other. Each data migration skips the work that is done. How a failed migration continues depends on the database, so see [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) before you run the command again:
+
+1. `<timestamp>-v4-upgrade-1-prepare.ts` calls `prepareChannelsMigration`, **before** the generated statements. It removes references to deleted rows, which the new foreign keys would reject, and copies the seller Channel of each order line.
+2. `<timestamp>-v4-upgrade-2-schema.ts` holds the generated statements.
+3. `<timestamp>-v4-upgrade-3-data.ts` calls [`migrateChannelsFromV3`](/reference/typescript-api/migration/migrate-channels-from-v3). It runs every data-migration helper of the Channel redesign in order, converts the Sellers, and migrates the plugin entities of the `entities` option. It keeps the v3 tables.
+4. `<timestamp>-v4-upgrade-4-deferred-schema.ts` holds the generated statements that drop `api_key_channels_channel`, which `migrateChannelsFromV3` reads, and calls `removeLegacyChannelTables`, which drops the v3 tables.
 
 ```ts
-await prepareChannelsMigration(queryRunner);
-// --- Auto-generated DDL ---
+// <timestamp>-v4-upgrade-3-data.ts
 await migrateChannelsFromV3(queryRunner, {
+    // From vendure-v4-upgrade.json, when this migration was generated
+    sellerChannels: { wholesale: 'store' },
     // From vendure-v4-entities.json, when this migration was generated
     entities: {
         Brand: 'StoreAware',
         ShoppingList: 'StoreRecord',
     },
-    sellerChannels: { wholesale: 'store' },
 });
-// --- Auto-generated statements which drop api_key_channels_channel ---
-await removeLegacyChannelTables(queryRunner);
 ```
 
-Pass the options you previewed with: `defaultChannelAssignments`, `poolForChannel` and `sellerChannels`. `migrateChannelsFromV3` also takes `onCustomerSplit`, `defaultChannelIsStorefront` and `allStores`, which it passes to the helpers that take them. If you change `vendure-v4-entities.json` after generating the migration, change the `entities` option too.
+The command writes the options you previewed with from `vendure-v4-upgrade.json`: `defaultChannelAssignments`, `sellerChannels`, `defaultChannelIsStorefront` and the `customerPools` preset, which sets `poolForChannel`. See [The decisions file](/developer-guide/migrating-from-v3/database-migration#the-decisions-file) for all keys. For another `poolForChannel`, or for `onCustomerSplit` and `allStores`, run `npx vendure migrate upgrade generate`, edit the call in the `3-data` migration, then run `npx vendure migrate upgrade run`. If you change `vendure-v4-upgrade.json` or `vendure-v4-entities.json` after generating the migrations, delete the migrations that have not run and generate them again, or change the calls.
 
 Before the first step, `migrateChannelsFromV3` predicts the counts of the result, as the preview does. After the last step it compares them with the database, and throws when they differ, so the migration fails rather than passing with wrong data. Pass `verify: false` only to run it again on a database which v4 servers have changed since the first run. If a step fails, the error names it and the steps which ran before it. Each helper skips work which is already done, so the migration can be run again.
 
-The grants on the default Channel become global assignments by default. Those Administrators then see every Store, as the default Channel let them in v3, including Stores they had no Role in. To keep them in the default Channel's Store, pass `defaultChannelAssignments: 'store'`. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel).
+The grants on the default Channel become global assignments by default. Those Administrators then see every Store, as the default Channel let them in v3, including Stores they had no Role in. To keep them in the default Channel's Store, set `defaultChannelAssignments` to `store` in `vendure-v4-upgrade.json`. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel).
 
 ### During a rolling deployment
 
-`migrateChannelsFromV3` keeps the v3 tables, so v3 servers keep working while v4 servers start. If you stop every v3 server and worker before you migrate, keep `removeLegacyChannelTables` in the same migration. For a rolling deployment, move it, and the generated statements which drop `api_key_channels_channel`, to a second migration, and run that once the last v3 server has stopped:
+`migrateChannelsFromV3` keeps the v3 tables, so v3 servers keep working while v4 servers start. If you stop every v3 server and worker before you migrate, the `4-deferred-schema` migration drops them in the same run. For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, or pass `--rolling`, before you generate the migrations. The command then writes no `4-deferred-schema` migration. Its lines, the generated statements which drop `api_key_channels_channel` and the `removeLegacyChannelTables` call, are a comment at the end of the `3-data` migration. Once the last v3 server has stopped, run:
 
-```ts
-import { MigrationInterface, QueryRunner } from 'typeorm';
-import { removeLegacyChannelTables } from '@vendure/core';
-
-export class RemoveLegacyChannelTables1234567891 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<any> {
-        // The statements which drop api_key_channels_channel, moved from the v4 migration
-        await removeLegacyChannelTables(queryRunner);
-    }
-
-    public async down(queryRunner: QueryRunner): Promise<any> {
-        // Restore the backup taken before the upgrade to go back to v3
-    }
-}
+```bash
+npx vendure migrate upgrade finish
 ```
 
-Before it drops each table, it applies or lists what v3 servers changed since the first migration. Until then, don't change Roles, Administrators, API keys or Channels, and avoid catalog and price changes on v3 servers. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment) and [Removing the legacy tables](/developer-guide/migrating-from-v3/database-migration#removing-the-legacy-tables).
+`finish` checks the database as `verify` does, writes a migration with the lines of that comment, runs it, and lists what v3 servers changed that it did not apply. Do not move the lines by hand.
 
-**Done when:** `migrateChannelsFromV3` has logged the Stores, Markets and SalesChannels it migrated, with no "Differs from the prediction" warning, you have handled the conflicts of the plugin entities, `removeLegacyChannelTables` has run, and Vendure v4 starts.
+Before the removal drops each table, it applies or lists what v3 servers changed since the first migration. Until then, don't change Roles, Administrators, API keys or Channels, and avoid catalog and price changes on v3 servers. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment) and [Removing the legacy tables](/developer-guide/migrating-from-v3/database-migration#removing-the-legacy-tables).
+
+**Done when:** `run` has logged the Stores, Markets and SalesChannels it migrated, with no "Differs from the prediction" warning, `verify --compare` reports no `counts-differ` warning that you cannot explain, you have handled the conflicts of the plugin entities, the v3 tables are removed (by `4-deferred-schema`, or by `finish`), and Vendure v4 starts.
 
 ## Update your storefront
 
@@ -452,10 +456,10 @@ Vendure's own rehearsal gets its first snapshot from fixtures that a v4 server b
 
 On your project, use the harness to compare two migrations of the same copy of your database, for example `defaultChannelAssignments: 'global'` against `'store'`, or detection against a `sellerChannels` override. Each difference is something that the option changes.
 
-1. Restore the backup into a staging database, and set the options of `migrateChannelsFromV3` in your generated migration.
-2. Run the migration. It calls `prepareChannelsMigration`, the generated statements, `migrateChannelsFromV3` and `removeLegacyChannelTables`, as in [Migrate the data](#migrate-the-data):
+1. Restore the backup into a staging database, and set the options in `vendure-v4-upgrade.json`. To change the call of `migrateChannelsFromV3` itself, run `npx vendure migrate upgrade generate` and edit the `3-data` migration.
+2. Run the upgrade. It runs the migrations of [Migrate the data](#migrate-the-data):
    ```bash
-   npx vendure migrate run
+   npx vendure migrate upgrade run
    ```
 3. Start Vendure v4 on the staging database, and capture a snapshot to a file:
    ```ts title="capture-behaviour.ts"

@@ -1,0 +1,86 @@
+---
+title: "GenerateV4UpgradeSchemaMigration"
+generated: true
+---
+## generateV4UpgradeSchemaMigration
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="811" packageName="@vendure/core" since="4.0.0" />
+
+Generates the schema migration of the upgrade from v3 (`…-2-schema.ts`) again, from the schema
+the database has now, and returns its content without writing it. On MySQL and MariaDB each
+schema statement commits on its own, so a schema migration which stopped part way leaves some
+statements applied, and is not recorded as run. Its statements which ran are not in the new
+content, so running the new content continues the upgrade. The columns which the schema
+migration adds nullable, and which the data migrations after it fill, stay nullable.
+`vendure migrate upgrade run` uses it to resume the upgrade.
+
+```ts title="Signature"
+function generateV4UpgradeSchemaMigration(userConfig: Partial<VendureConfig>, options: V4UpgradeSchemaMigrationOptions): Promise<V4UpgradeSchemaMigration>
+```
+Parameters
+
+### userConfig
+
+<MemberInfo kind="parameter" type={`Partial<<a href='/reference/typescript-api/configuration/vendure-config#vendureconfig'>VendureConfig</a>>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/generate-v4upgrade-schema-migration#v4upgradeschemamigrationoptions'>V4UpgradeSchemaMigrationOptions</a>`} />
+
+## V4UpgradeSchemaMigrationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="766" packageName="@vendure/core" since="4.0.0" />
+
+Options for [generateV4UpgradeSchemaMigration](/reference/typescript-api/migration/generate-v4upgrade-schema-migration#generatev4upgradeschemamigration).
+
+```ts title="Signature"
+interface V4UpgradeSchemaMigrationOptions {
+    file: string;
+    v4Upgrade?: V4UpgradeDecisions;
+}
+```
+
+<div className="members-wrapper">
+
+### file
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### v4Upgrade
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/v4upgrade-decisions#v4upgradedecisions'>V4UpgradeDecisions</a>`}   />
+
+
+
+
+</div>
+## V4UpgradeSchemaMigration
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="789" packageName="@vendure/core" since="4.0.0" />
+
+The schema migration of the upgrade from v3, generated again by
+[generateV4UpgradeSchemaMigration](/reference/typescript-api/migration/generate-v4upgrade-schema-migration#generatev4upgradeschemamigration).
+
+```ts title="Signature"
+interface V4UpgradeSchemaMigration {
+    content: string;
+    statements: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### content
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### statements
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>

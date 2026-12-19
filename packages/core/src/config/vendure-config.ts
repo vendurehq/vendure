@@ -12,7 +12,6 @@ import { PermissionDefinition } from '../common/permission-definition';
 import type { Customer } from '../entity/customer/customer.entity';
 import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
-import { StoreCatalogMigrationOptions } from '../migration-utils/v4_0_stores_catalog';
 import { ScheduledTask } from '../scheduler/scheduled-task';
 import { SchedulerStrategy } from '../scheduler/scheduler-strategy';
 
@@ -1181,17 +1180,6 @@ export interface CatalogOptions {
      * @since 2.0.0
      */
     stockLocationStrategy?: StockLocationStrategy;
-    /**
-     * @description
-     * Options for the Store catalog migration that Vendure runs at startup when
-     * `dbConnectionOptions.synchronize` is enabled on a database upgraded from v3. For manual
-     * migrations, pass these options directly to {@link migrateStoreCatalog}. See
-     * {@link StoreCatalogMigrationOptions}.
-     *
-     * @default { allStores: 'detect' }
-     * @since 4.0.0
-     */
-    storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
 
 /**

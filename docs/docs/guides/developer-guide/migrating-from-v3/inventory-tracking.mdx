@@ -10,7 +10,7 @@ import { Callout } from '@vendure-io/docs-provider/components';
 Vendure v4 lets you track inventory for some Stores or stock locations and not others, and set a different out-of-stock threshold per Store. The global settings are gone, and the Store decides instead.
 
 <Callout type="warning">
-Upgrade with `synchronize: false` and run the data migrations from your v4 migration. Vendure v4 refuses to start until they have run.
+Upgrade with `synchronize: false` and run `npx vendure migrate upgrade run`, which runs the data migrations. Vendure v4 refuses to start until they have run.
 </Callout>
 
 ## What changes
@@ -37,7 +37,7 @@ The migration copies the v3 `GlobalSettings.trackInventory` and `GlobalSettings.
 
 ### With migrations
 
-Call the helpers from your v4 migration, **after** the generated statements:
+`npx vendure migrate upgrade run` runs both helpers in the generated `3-data` migration, through `migrateChannelsFromV3`, and `preview` reports the Channels whose values they overwrite (`stock-settings-overwritten`). Call the helpers yourself only in a migration you write by hand, **after** the generated statements:
 
 ```ts
 import { migrateOutOfStockThresholdToChannels, migrateTrackInventoryToChannels } from '@vendure/core';
@@ -58,9 +58,9 @@ export class V4Upgrade1234567890 implements MigrationInterface {
 
 ### With `synchronize: true`
 
-Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and run the helpers from a migration as described above. You can switch `synchronize` back on afterwards.
+Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and run the migrations as described above. You can switch `synchronize` back on afterwards.
 
-If you leave `synchronize` on, no data is lost: Vendure keeps the v3 columns (`global_settings.trackInventory` and `global_settings.outOfStockThreshold`) until the helpers have copied them, and refuses to start. The schema is then already synchronized, so a generated migration would be empty: write one by hand which only calls the helpers. See [If you already started v4 with `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#if-you-already-started-v4-with-synchronize-true).
+Vendure v4 refuses to synchronize a v3 database, so nothing is lost. On a database whose schema is already v4, Vendure keeps the v3 columns (`global_settings.trackInventory` and `global_settings.outOfStockThreshold`) until the helpers have copied them, and refuses to start. See [If a v4 preview release synchronized the database](/developer-guide/migrating-from-v3/database-migration#if-a-v4-preview-release-synchronized-the-database).
 
 ### Startup check
 

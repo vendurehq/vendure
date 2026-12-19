@@ -2,7 +2,7 @@
 title: "MigrationOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="59" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="68" packageName="@vendure/core" />
 
 Configuration for generating a new migration script via [generateMigration](/reference/typescript-api/migration/generate-migration#generatemigration).
 
@@ -11,6 +11,7 @@ interface MigrationOptions {
     name: string;
     outputDir?: string;
     fromEmpty?: boolean;
+    v4Upgrade?: V4UpgradeDecisions;
 }
 ```
 
@@ -41,6 +42,13 @@ For SQL-based databases (Postgres, MySQL/MariaDB) this creates and drops a tempo
 on the same server; the configured database server must be reachable (and, for Postgres, the
 configured database must exist, since the temporary database is created from a connection to
 it). For SQLite-based databases an in-memory database is used.
+### v4Upgrade
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/v4upgrade-decisions#v4upgradedecisions'>V4UpgradeDecisions</a>`}  since="4.0.0"  />
+
+The decisions of an upgrade from v3, which the generated migrations of a v3 database pass
+to the data migration helpers. Without it, they are read from `vendure-v4-upgrade.json` in
+the current directory, if it exists.
 
 
 </div>

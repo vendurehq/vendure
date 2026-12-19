@@ -6,12 +6,24 @@ import gql from 'graphql-tag';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { defaultEmails } from '../src/emails';
+import { defineEmail } from '../src/define-email';
+import { adminInviteEmail, defaultEmails } from '../src/emails';
 import { EmailContentOverride } from '../src/entities/email-content-override.entity';
 import { EmailPlugin } from '../src/plugin';
 import { EmailDetails } from '../src/types';
 
 const PASSWORD = 'test-password';
+
+/** An email with cc and bcc, to check that a test email goes to its address only. */
+const inviteWithCopies = defineEmail({
+    ...adminInviteEmail,
+    type: 'admin-invite-with-copies',
+    recipient: async input => ({
+        to: String(await adminInviteEmail.recipient(input)),
+        cc: 'cc@example.com',
+        bcc: 'bcc@example.com',
+    }),
+});
 
 const PREVIEW_EMAIL = gql`
     query PreviewEmail($input: EmailPreviewInput!) {
@@ -59,7 +71,7 @@ describe('@vendure/email', () => {
         mergeConfig(testConfig(), {
             plugins: [
                 EmailPlugin.init({
-                    emails: defaultEmails,
+                    emails: [...defaultEmails, inviteWithCopies],
                     defaultFrom: 'shop@example.com',
                     transport: { type: 'testing', onSend: email => sent.push(email) },
                 }),
@@ -516,6 +528,100 @@ describe('@vendure/email', () => {
                 .toContain(
                     `Email "Order confirmation" (Order ${orderCode}) sent to copy@example.com, sent manually`,
                 );
+        });
+
+        describe('test emails', () => {
+            const SEND_TEST_EMAIL = gql`
+                mutation SendTestEmail($input: SendTestEmailInput!) {
+                    sendTestEmail(input: $input) {
+                        recipient
+                    }
+                }
+            `;
+
+            afterAll(async () => {
+                adminClient.setSalesChannelToken(null);
+                await adminClient.asSuperAdmin();
+            });
+
+            it('sends the email with the unsaved text to the address only, and adds no history note', async () => {
+                adminClient.setSalesChannelToken(null);
+                await adminClient.asSuperAdmin();
+                const notesBefore = await orderNotes();
+                // There are several Stores, so the request names the Store of the email.
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                const { sendTestEmail } = await adminClient.query(SEND_TEST_EMAIL, {
+                    input: {
+                        type: 'order-confirmation',
+                        sampleArgs: { order: orderCode },
+                        content: { subject: 'Draft subject for {{ orderCode }}' },
+                        to: ' tester@example.com ',
+                    },
+                });
+                expect(sendTestEmail).toEqual({ recipient: 'tester@example.com' });
+
+                const email = await waitForEmail(e => e.recipient === 'tester@example.com');
+                expect(email.subject).toBe(`[Test] Draft subject for ${orderCode}`);
+                expect(email.body).toContain(orderCode);
+                expect(email.cc).toBeUndefined();
+                expect(email.bcc).toBeUndefined();
+                // The draft was not saved.
+                const { emailContent } = await adminClient.query(EMAIL_CONTENT, {
+                    type: 'order-confirmation',
+                    languageCode: 'en',
+                    scope: 'ALL_STORES',
+                });
+                expect(emailContent.fields.find((f: { name: string }) => f.name === 'subject').value).toBe(
+                    null,
+                );
+                await new Promise(resolve => setTimeout(resolve, 300));
+                adminClient.setSalesChannelToken(null);
+                expect(await orderNotes()).toEqual(notesBefore);
+            });
+
+            it('leaves out the cc and bcc of the email', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                await adminClient.query(SEND_TEST_EMAIL, {
+                    input: { type: 'admin-invite-with-copies', to: 'copies@example.com' },
+                });
+                const email = await waitForEmail(e => e.recipient === 'copies@example.com');
+                expect(email.cc).toBeUndefined();
+                expect(email.bcc).toBeUndefined();
+                adminClient.setSalesChannelToken(null);
+            });
+
+            it('refuses an address that is not an email address', async () => {
+                const before = sent.length;
+                const error = await errorOf(
+                    adminClient.query(SEND_TEST_EMAIL, { input: { type: 'admin-invite', to: 'nope' } }),
+                );
+                expect(error).toBe('"nope" is not an email address');
+                await new Promise(resolve => setTimeout(resolve, 300));
+                expect(sent.length).toBe(before);
+            });
+
+            it('needs both PreviewEmail and UpdateSettings', async () => {
+                const input = { input: { type: 'admin-invite', to: 'permissions@example.com' } };
+                const loginInDefaultStore = async (code: string, permissions: string[]) => {
+                    await loginWithPermissions(code, permissions);
+                    adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                };
+                await loginInDefaultStore('test-sender-preview-only', ['PreviewEmail']);
+                expect(await errorOf(adminClient.query(SEND_TEST_EMAIL, input))).toMatch(
+                    /not currently authorized/,
+                );
+                await loginInDefaultStore('test-sender-settings-only', ['ReadSettings', 'UpdateSettings']);
+                expect(await errorOf(adminClient.query(SEND_TEST_EMAIL, input))).toMatch(
+                    /not currently authorized/,
+                );
+
+                await loginInDefaultStore('test-sender', ['PreviewEmail', 'UpdateSettings']);
+                const { sendTestEmail } = await adminClient.query(SEND_TEST_EMAIL, input);
+                expect(sendTestEmail.recipient).toBe('permissions@example.com');
+                const email = await waitForEmail(e => e.recipient === 'permissions@example.com');
+                // The Stores tests stored this subject for all Stores.
+                expect(email.subject).toBe('[Test] For all Stores');
+            });
         });
 
         it('refuses an order email that the order is not eligible for', async () => {

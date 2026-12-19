@@ -1,4 +1,9 @@
-import type { DataSource, DataSourceOptions, QueryRunner, TableColumn } from 'typeorm';
+import type { DataSourceOptions, QueryRunner, TableColumn } from 'typeorm';
+
+import {
+    openReadOnlyConnection,
+    ReadOnlyConnection,
+} from '../../../shared/upgrade-previews/read-only-connection.js';
 
 /**
  * The database types that `vendure migrate upgrade` supports, as a short name. `sqlite` stands for
@@ -107,25 +112,6 @@ export function databaseIdentity(options: DataSourceOptions): DatabaseIdentity {
     return identity;
 }
 
-/**
- * The options that open an SQLite file read-only, and make a missing file an error instead of a
- * new, empty database: `readonly` and `fileMustExist` for `better-sqlite3`, and the `OPEN_READONLY`
- * flag (without `OPEN_CREATE`) for the `sqlite3` driver.
- */
-export function readOnlyFileOptions(options: DataSourceOptions): Record<string, unknown> {
-    switch (options.type as string) {
-        case 'better-sqlite3':
-            return { readonly: true, fileMustExist: true };
-        case 'sqlite':
-            return { flags: SQLITE_OPEN_READONLY };
-        default:
-            return {};
-    }
-}
-
-/** `sqlite3.OPEN_READONLY` */
-const SQLITE_OPEN_READONLY = 0x00000001;
-
 function safeDecode(value: string): string {
     try {
         return decodeURIComponent(value);
@@ -134,90 +120,33 @@ function safeDecode(value: string): string {
     }
 }
 
-/** An open, read-only connection for the upgrade commands. */
-export interface UpgradeConnection {
+/** An open, read-only connection for the upgrade commands, with a {@link SchemaReader} over it. */
+export interface UpgradeConnection extends ReadOnlyConnection {
     reader: SchemaReader;
-    /** The migration classes the config's `migrations` patterns load, or why they could not load. */
-    migrations: { names: string[] } | { error: string } | undefined;
-    close(): Promise<void>;
 }
 
 /**
- * Opens the database read-only. SQLite is opened with `readonly` and `fileMustExist`, so a wrong
- * path is an error and not a new empty database. On Postgres, MySQL and MariaDB every query runs
- * in one read-only transaction, which is rolled back on close.
+ * Opens the database read-only, with the project's TypeORM (see {@link openReadOnlyConnection}):
+ * SQLite is opened read-only and a missing file is an error, not a new empty database, and every
+ * query runs in one read-only transaction, which is rolled back on close. `cwd` is a folder of the
+ * project, from which the project's TypeORM is loaded and a relative SQLite file is resolved.
  *
  * `withMigrations` loads the classes of the config's `migrations` patterns, so that the preflight
- * can name the migrations that have not run. When they fail to load, the connection opens without
- * them and `migrations` holds the error.
+ * can name the migrations that have not run.
  */
 export async function openUpgradeConnection(
-    typeorm: Pick<typeof import('typeorm'), 'DataSource'>,
     options: DataSourceOptions,
+    cwd: string,
     withMigrations: boolean,
 ): Promise<UpgradeConnection> {
     const type = upgradeDatabaseType(options.type);
     if (!type) {
         throw new Error(`The database type "${options.type}" is not supported by the upgrade`);
     }
-    const base = {
-        ...options,
-        entities: [],
-        subscribers: [],
-        synchronize: false,
-        migrationsRun: false,
-        dropSchema: false,
-        logging: false,
-        ...readOnlyFileOptions(options),
-        // sql.js keeps the database in memory and only writes it back with autoSave
-        ...(options.type === 'sqljs' ? { autoSave: false } : {}),
-    } as DataSourceOptions;
-    let migrations: UpgradeConnection['migrations'];
-    let dataSource: DataSource | undefined;
-    if (withMigrations && options.migrations) {
-        try {
-            dataSource = await new typeorm.DataSource(base).initialize();
-            migrations = { names: dataSource.migrations.map(m => m.name ?? m.constructor.name) };
-        } catch (e) {
-            // A connection that fails again without the migrations is a database problem, which
-            // the second attempt reports
-            migrations = { error: e instanceof Error ? e.message : String(e) };
-            dataSource = undefined;
-        }
-    }
-    if (!dataSource) {
-        dataSource = await new typeorm.DataSource({
-            ...base,
-            migrations: [],
-        }).initialize();
-    }
-    const queryRunner = dataSource.createQueryRunner();
-    let inTransaction = false;
-    try {
-        if (type !== 'sqlite') {
-            await queryRunner.query('START TRANSACTION READ ONLY');
-            inTransaction = true;
-        }
-    } catch (e) {
-        await queryRunner.release();
-        await dataSource.destroy();
-        throw e;
-    }
-    const ds = dataSource;
-    return {
-        reader: new QueryRunnerSchemaReader(queryRunner, type),
-        migrations,
-        async close() {
-            try {
-                if (inTransaction) {
-                    await queryRunner.query('ROLLBACK');
-                }
-            } finally {
-                await queryRunner.release();
-                await ds.destroy();
-            }
-        },
-    };
+    const connection = await openReadOnlyConnection(options as unknown as Record<string, unknown>, cwd, {
+        withMigrations,
+    });
+    return { ...connection, reader: new QueryRunnerSchemaReader(connection.queryRunner, type) };
 }
 
 /** A {@link SchemaReader} over a TypeORM query runner. */

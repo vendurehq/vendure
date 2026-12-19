@@ -1,0 +1,31 @@
+---
+title: "GlobalStockSettingPreview"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_global_stock_settings_preview.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+One GlobalSettings value which the v4.0 migration copies to every Channel, in the result of
+[previewGlobalStockSettings](/reference/typescript-api/migration/preview-global-stock-settings#previewglobalstocksettings).
+
+```ts title="Signature"
+interface GlobalStockSettingPreview<T> {
+    globalValue: T | undefined;
+    channelsToOverwrite: Array<{ code: string; value: T }>;
+}
+```
+
+<div className="members-wrapper">
+
+### globalValue
+
+<MemberInfo kind="property" type={`T | undefined`}   />
+
+
+### channelsToOverwrite
+
+<MemberInfo kind="property" type={`Array<{ code: string; value: T }>`}   />
+
+
+
+
+</div>

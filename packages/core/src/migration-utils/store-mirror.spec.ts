@@ -17,7 +17,8 @@ import { Store } from '../entity/store/store.entity';
 import { searchIndexEntities } from '../plugin/default-search-plugin/entities/search-index-entities';
 
 import { deleteStoreMirror, findStoreMirrorDrift, writeStoreMirror } from './store-mirror';
-import { ensureStoreMirrorInSync } from './v4_0_stores_mirror';
+import { checkV4DataMigrations } from './v4_0_data_migration_checks';
+import { assertStoreMirrorWritten, writeStoresOfNewChannels } from './v4_0_stores_mirror';
 
 const entities = [...Object.values(coreEntitiesMap), ...searchIndexEntities] as Array<Type<any>>;
 
@@ -584,7 +585,7 @@ describe('store mirror', () => {
         const warn = vi.fn();
 
         try {
-            await expect(ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn })).rejects.toThrow(
+            await expect(writeStoresOfNewChannels(queryRunner, { warn })).rejects.toThrow(
                 new RegExp(
                     `Could not write the Store, Market or SalesChannel of Channel\\(s\\) ${String(b.id)}: ` +
                         'duplicate key value violates unique constraint',
@@ -604,13 +605,84 @@ describe('store mirror', () => {
         vi.spyOn(queryRunner, 'hasTable').mockImplementation(table => Promise.resolve(table !== storeTable));
 
         try {
-            await expect(
-                ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn: vi.fn() }),
-            ).rejects.toThrow(
+            await expect(assertStoreMirrorWritten(queryRunner)).rejects.toThrow(
                 `The table(s) ${storeTable} of the Store, Market, SalesChannel and CustomerPool`,
             );
         } finally {
             await queryRunner.release();
         }
+    });
+
+    describe('on startup', () => {
+        const storesFindings = async () => {
+            const queryRunner = dataSource.createQueryRunner();
+            try {
+                return checkV4DataMigrations(queryRunner, { checks: ['stores'] });
+            } finally {
+                await queryRunner.release();
+            }
+        };
+        const writeNewChannels = async (warn: (message: string) => void) => {
+            const queryRunner = dataSource.createQueryRunner();
+            try {
+                await writeStoresOfNewChannels(queryRunner, { warn });
+            } finally {
+                await queryRunner.release();
+            }
+        };
+
+        it('refuses to start, and writes nothing, before the Stores of the Channels are written', async () => {
+            await saveChannel('a');
+            const warn = vi.fn();
+
+            await writeNewChannels(warn);
+
+            expect(await dataSource.getRepository(Store).count()).toBe(0);
+            expect(warn).not.toHaveBeenCalled();
+            expect(await storesFindings()).toEqual([
+                {
+                    check: 'stores',
+                    severity: 'refusal',
+                    message: expect.stringContaining('Call migrateChannelsToStores() from a migration'),
+                },
+            ]);
+        });
+
+        it('throws an error of a check which is not a refusal', async () => {
+            await saveChannel('a');
+            const queryRunner = dataSource.createQueryRunner();
+            vi.spyOn(queryRunner, 'hasTable').mockRejectedValue(new TypeError('a bug in the check'));
+            try {
+                await expect(checkV4DataMigrations(queryRunner, { checks: ['stores'] })).rejects.toThrow(
+                    TypeError,
+                );
+            } finally {
+                await queryRunner.release();
+            }
+        });
+
+        it('writes the Stores of the Channels which a v3 server created since', async () => {
+            await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            const b = await saveChannel('b');
+            expect(await storesFindings()).toEqual([
+                {
+                    check: 'stores',
+                    severity: 'warning',
+                    message: expect.stringContaining(`Channel(s) ${String(b.id)} have no Store`),
+                },
+            ]);
+            const warn = vi.fn();
+
+            await writeNewChannels(warn);
+
+            expect(warn).toHaveBeenCalledWith(
+                expect.stringContaining(
+                    `Wrote the Store, Market and SalesChannel of Channel(s) ${String(b.id)}`,
+                ),
+            );
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+            expect(await storesFindings()).toEqual([]);
+        });
     });
 });

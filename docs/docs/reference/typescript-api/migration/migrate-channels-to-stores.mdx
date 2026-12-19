@@ -2,7 +2,7 @@
 title: "MigrateChannelsToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="122" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="124" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for the Store, Market, SalesChannel and CustomerPool entities.
 
@@ -29,9 +29,9 @@ Call it from your v4 migration, after the generated statements, which create the
 after the other data-migration helpers, which set Channel values that it copies (such as
 `trackInventory`).
 
-Vendure v4 refuses to start until it has run, unless `synchronize` is enabled. Writing the rows
-of every Channel for the first time belongs in a migration that you review and run once, not in
-every server and worker as it boots. After that, Vendure writes any rows which are missing or
+Vendure v4 refuses to start until it has run. Writing the rows of every Channel for the first
+time belongs in a migration that you review and run once, not in every server and worker as it
+boots. After that, Vendure writes any rows which are missing or
 differ from their Channel on startup, and logs a warning. The helper can be run again: it only
 writes what differs.
 

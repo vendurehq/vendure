@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
+    ForbiddenError,
     Injector,
     RequestContext,
     RequestContextService,
@@ -15,7 +16,7 @@ import { EmailContentScope } from './email-content.service';
 import { EmailRenderService } from './email-render.service';
 import { EmailService } from './email.service';
 import { previewEmailPermission } from './permissions';
-import { EventWithContext } from './types';
+import { EmailJobData, EventWithContext } from './types';
 
 /**
  * @description
@@ -182,6 +183,46 @@ export class EmailPreviewService {
             },
             templateVars: job.templateVars,
         };
+    }
+
+    /**
+     * @description
+     * Sends the email built from sample data to `to` only, through the job queue and the configured
+     * transport, so that it can be checked in real email clients. It is rendered with the unsaved
+     * text and the content scope of the input, exactly as the preview shows it. A test email has
+     * "[Test]" in the subject, has no cc or bcc, adds no note to the order history, and has
+     * `test: true` in its metadata, which the `EmailSendEvent` and the dev outbox entry carry.
+     *
+     * With a `caller`, the caller needs `UpdateSettings` in the Store of the email as well as
+     * `PreviewEmail`, because a test email sends real customer and order data to any address.
+     */
+    async sendTest(
+        input: EmailPreviewInput & { to: string },
+        req?: Request,
+        caller?: RequestContext,
+    ): Promise<{ recipient: string }> {
+        // The Store, and so the permission check in it, is only known once prepare() has built the
+        // context. The preview runs the same definition functions for a caller with PreviewEmail.
+        const { ctx, job } = await this.prepare(input, req, caller);
+        if (
+            caller &&
+            !caller.userHasAllPermissions([Permission.UpdateSettings, previewEmailPermission.Permission], {
+                storeId: ctx.storeId,
+            })
+        ) {
+            throw new ForbiddenError();
+        }
+        const testJob: EmailJobData = {
+            ...job,
+            recipient: input.to,
+            cc: undefined,
+            bcc: undefined,
+            // Tells EmailSendEvent subscribers and the dev outbox that this is not a real send.
+            metadata: { ...job.metadata, test: true },
+            test: { contentDraft: input.contentDraft, contentScope: input.contentScope },
+        };
+        await this.runStage('queue', () => this.emailService.enqueue(testJob));
+        return { recipient: input.to };
     }
 
     /**

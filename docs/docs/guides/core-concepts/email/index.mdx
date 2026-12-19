@@ -313,13 +313,17 @@ The design stays as it is in code.
 - **Use default.** The list of changed text below the preview has a "Use default" button for each piece of text,
   which removes the stored text so it falls back again.
 - **Validation.** Saving fails when the text uses a variable the email doesn't have.
+- **Send test.** Sends the email, with the unsaved text, to one address through the configured transport, so that
+  you can check it in real email clients. It uses the same data as the preview, has "[Test]" in the subject, goes
+  to that address only (no cc or bcc), and adds no note to the order history.
 
 Editing the text needs the `UpdateSettings` permission, and viewing it needs `ReadSettings`. Every Store uses the
 text for all Stores, so changing it needs a global `UpdateSettings`: an administrator whose role applies to one Store
 can only change the text of that Store. The preview needs the
 `PreviewEmail` permission, which the plugin adds, because it shows real customer and order data. The preview of
 another Store needs `PreviewEmail` in that Store. Without it, all the
-text is edited in fields, without a preview.
+text is edited in fields, without a preview. Sending a test email needs both `PreviewEmail` and `UpdateSettings` in the Store of
+the email, because it sends real customer and order data to any address.
 
 The text is stored in the `email_content_override` table. Generate a migration for it when you add `@vendure/email`
 to an existing project.

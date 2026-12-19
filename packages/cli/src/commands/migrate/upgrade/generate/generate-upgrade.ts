@@ -1,0 +1,139 @@
+import { CommandContext, CommandNeed, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
+import type { V4UpgradeDecisions } from '@vendure/core';
+import path from 'node:path';
+
+import { withCoreRunningInCli } from '../../../../shared/project-core.js';
+import { defaultMigrationDir } from '../../migration-project.js';
+import type { Finding } from '../preflight.js';
+import { decisionNeed } from '../preview/upgrade-preview.findings.js';
+import { readPreviews } from '../preview/upgrade-preview.run.js';
+import { configOfTarget, V4ProjectCore } from '../upgrade-core.js';
+import {
+    DEFERRED_SCHEMA_PART,
+    pendingUpgradeFiles,
+    UPGRADE_MIGRATION_NAME,
+    UpgradeFile,
+} from '../upgrade-files.js';
+import type { UpgradeTarget } from '../upgrade-target.js';
+
+import { generateFailed, rollingMismatch } from './upgrade-generate.errors.js';
+
+/** The input fields of generate and run that say what to write. */
+export interface GenerateInput {
+    outputDir?: string;
+    rolling?: boolean;
+}
+
+/**
+ * The folder of the upgrade migrations: `--output-dir`, or else the folder of the migrations of
+ * the config.
+ */
+export function upgradeOutputDir(
+    input: GenerateInput,
+    cwd: string,
+    project: NonNullable<UpgradeTarget['project']>,
+): string {
+    return path.resolve(cwd, input.outputDir ?? defaultMigrationDir(project.config));
+}
+
+/**
+ * The decisions the migrations are generated with: the decisions file, with `rolling` from
+ * `--rolling` when it is given.
+ */
+export function upgradeDecisions(target: UpgradeTarget, input: GenerateInput): V4UpgradeDecisions {
+    const { decisions } = target.decisions;
+    return input.rolling === undefined ? decisions : { ...decisions, rolling: input.rolling };
+}
+
+/** Whether the migrations keep the v3 tables, which `finish` removes once every v3 server stopped. */
+function isRolling(target: UpgradeTarget, input: GenerateInput): boolean {
+    return upgradeDecisions(target, input).rolling === true;
+}
+
+/**
+ * Whether the upgrade keeps the v3 tables. When the folder holds upgrade migrations that have not
+ * run, it is what they were written with: a rolling upgrade has no `4-deferred-schema` file. The
+ * decisions file and `--rolling` must then agree with them, so a run never removes the v3 tables
+ * that a rolling upgrade keeps.
+ */
+export function upgradeRolling(
+    target: UpgradeTarget,
+    input: GenerateInput,
+    files: UpgradeFile[],
+    outputDir: string,
+): boolean | ErrorResult {
+    const requested = isRolling(target, input);
+    if (!files.some(file => !file.applied)) {
+        return requested;
+    }
+    const written = !files.some(file => file.part === DEFERRED_SCHEMA_PART);
+    return written === requested ? written : fail(rollingMismatch, { outputDir, written });
+}
+
+/**
+ * The checks of a v3 database before its upgrade migrations are written: the preflight and the
+ * findings of every preview, with the decisions of the decisions file. It reads only, on the open
+ * connection of the target.
+ */
+export async function checkBeforeGenerate(
+    target: UpgradeTarget,
+    ctx: CommandContext,
+): Promise<Finding[] | ErrorResult> {
+    const { decisions } = target.decisions;
+    try {
+        const previews = await readPreviews(
+            target,
+            {
+                decisions,
+                defaultChannelAssignments: decisions.defaultChannelAssignments,
+                sellerChannels: decisions.sellerChannels,
+            },
+            undefined,
+            ctx,
+        );
+        return isErrorResult(previews) ? previews : previews.findings;
+    } catch (e) {
+        return fail(generateFailed, { message: e instanceof Error ? e.message : String(e) });
+    }
+}
+
+/**
+ * What stops the migrations from being written: `blocked` on a blocker, or else a person need for
+ * each decision that the decisions file does not answer, which the generated migrations would
+ * otherwise get as defaults.
+ */
+export function generateRefusal(findings: Finding[]): { blocked: true } | { needs: CommandNeed[] } | null {
+    if (findings.some(f => f.severity === 'blocker')) {
+        return { blocked: true };
+    }
+    const open = findings.filter(f => f.severity === 'decision');
+    return open.length ? { needs: open.map(decisionNeed) } : null;
+}
+
+/**
+ * Writes the upgrade migrations with the project's v4 core, and returns the ones the database has
+ * not applied, which are those just written.
+ */
+export async function writeUpgradeMigrations(
+    core: V4ProjectCore,
+    target: UpgradeTarget,
+    input: GenerateInput,
+    { outputDir, executed }: { outputDir: string; executed: string[] },
+): Promise<UpgradeFile[] | ErrorResult> {
+    if (!target.project) {
+        throw new Error('The upgrade migrations are generated with the config of the project');
+    }
+    const config = configOfTarget(target.project);
+    try {
+        await withCoreRunningInCli(() =>
+            core.generateMigration(config, {
+                name: UPGRADE_MIGRATION_NAME,
+                outputDir,
+                v4Upgrade: upgradeDecisions(target, input),
+            }),
+        );
+    } catch (e) {
+        return fail(generateFailed, { message: e instanceof Error ? e.message : String(e) });
+    }
+    return pendingUpgradeFiles(outputDir, executed);
+}

@@ -3,11 +3,11 @@ import { DataSource, EntityMetadata, QueryRunner, Table, TableColumn } from 'typ
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { CustomerGroup } from '../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../entity/customer/customer.entity';
 import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
 import { escTable, qualifiedTableName } from './migration-sql';
 import { V3Channel } from './v3-channels';
@@ -29,6 +29,7 @@ import {
     SplitStopForTest,
     Sql,
 } from './v4_0_customer_pools_split';
+import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 
 // The v4 upgrade of the customer accounts: v4 puts every Customer and CustomerGroup (and any other
 // pool-scoped entity) on a CustomerPool, with a NOT NULL poolId. The generated migration adds the
@@ -183,12 +184,22 @@ function poolColumns(dataSource: DataSource): Array<{ metadata: EntityMetadata; 
  * The poolId columns of the pool-scoped tables which exist without one: the tables of a database
  * from before v4.
  */
-async function poolColumnsMissing(queryRunner: QueryRunner): Promise<ColumnMetadata[]> {
+async function poolColumnsMissing(
+    queryRunner: QueryRunner,
+    includeNullable = false,
+): Promise<ColumnMetadata[]> {
     const missing: ColumnMetadata[] = [];
     for (const { metadata, column } of poolColumns(queryRunner.connection)) {
+        if (!(await queryRunner.hasTable(metadata.tablePath))) {
+            continue;
+        }
+        const existing = includeNullable
+            ? (await queryRunner.getTable(metadata.tablePath))?.findColumnByName(column.databaseName)
+            : undefined;
         if (
-            (await queryRunner.hasTable(metadata.tablePath)) &&
-            !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
+            existing
+                ? existing.isNullable
+                : !(await queryRunner.hasColumn(metadata.tablePath, column.databaseName))
         ) {
             missing.push(column);
         }
@@ -199,18 +210,21 @@ async function poolColumnsMissing(queryRunner: QueryRunner): Promise<ColumnMetad
 /**
  * Runs `fn` with the poolId columns which the database lacks declared nullable, as the v4 schema
  * migration adds them to a v3 database. Columns which exist keep their definition, so a NOT NULL
- * column is never relaxed. The metadata is restored afterwards.
+ * column is never relaxed. With `includeNullable`, the columns which exist and are nullable stay
+ * nullable too, as a schema migration which stopped part way on MySQL or MariaDB left them. The
+ * metadata is restored afterwards.
  *
  * @internal
  */
 export async function withMissingPoolColumnsNullable<T>(
     dataSource: DataSource,
     fn: (columnsAdded: number) => Promise<T>,
+    { includeNullable = false }: { includeNullable?: boolean } = {},
 ): Promise<T> {
     const queryRunner = dataSource.createQueryRunner();
     let columns: ColumnMetadata[];
     try {
-        columns = await poolColumnsMissing(queryRunner);
+        columns = await poolColumnsMissing(queryRunner, includeNullable);
     } finally {
         await queryRunner.release();
     }
@@ -736,7 +750,7 @@ export async function assertCustomerPoolsMigrated(queryRunner: QueryRunner): Pro
         }
         const poolColumn = table.findColumnByName(column.databaseName);
         if (!poolColumn) {
-            throw new Error(
+            throw new V4DataMigrationRefusal(
                 `The ${metadata.tablePath} table has no ${column.databaseName} column. ${MIGRATION_HELP}`,
             );
         }
@@ -748,7 +762,9 @@ export async function assertCustomerPoolsMigrated(queryRunner: QueryRunner): Pro
             `SELECT 1 AS ${esc('found')} FROM ${escTable(queryRunner, metadata.tablePath)} WHERE ${esc(column.databaseName)} IS NULL LIMIT 1`,
         );
         if (rows.length) {
-            throw new Error(`Some rows of ${metadata.tablePath} have no CustomerPool. ${MIGRATION_HELP}`);
+            throw new V4DataMigrationRefusal(
+                `Some rows of ${metadata.tablePath} have no CustomerPool. ${MIGRATION_HELP}`,
+            );
         }
     }
 }

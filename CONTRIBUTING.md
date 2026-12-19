@@ -383,6 +383,7 @@ start-case, pascal-case and upper-case subjects.
 * core
 * create
 * dashboard
+* email
 * email-plugin
 * etc.
 

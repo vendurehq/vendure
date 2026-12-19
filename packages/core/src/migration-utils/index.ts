@@ -61,6 +61,12 @@ export {
     migrateCustomerStoreLinks,
     removeLegacyCustomerChannelTable,
 } from './v4_0_customer_store_links';
+export {
+    V4DataMigrationCheck,
+    V4DataMigrationFinding,
+    checkV4DataMigrations,
+} from './v4_0_data_migration_checks';
+export { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
 export { KeptLegacyChannelTable, LegacyChannelTableDropResult } from './v4_0_legacy_channel_tables';
 export {
@@ -193,6 +199,7 @@ export {
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
+export { CustomerPoolPreset, V4UpgradeDecisions, customerPoolPreset } from './v4_0_upgrade_decisions';
 export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';
 export { GlobalStockSettingPreview, previewGlobalStockSettings } from './v4_0_global_stock_settings_preview';
 export {

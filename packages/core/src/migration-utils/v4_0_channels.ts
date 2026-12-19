@@ -668,8 +668,12 @@ export async function removeLegacyChannelTables(
     };
 }
 
-/** The counts of {@link ChannelsMigrationCounts} in the migrated database. */
-async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrationCounts> {
+/**
+ * The counts of {@link ChannelsMigrationCounts} in the migrated database.
+ *
+ * @internal
+ */
+export async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrationCounts> {
     const { esc, tbl } = sql;
     const count = async (table: string) =>
         Number((await sql.rows<{ n: unknown }>(`SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)}`))[0].n);

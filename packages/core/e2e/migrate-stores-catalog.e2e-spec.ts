@@ -1,9 +1,12 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { migrateStoreCatalog, Seller, TransactionalConnection } from '@vendure/core';
+import {
+    migrateCatalogAssignmentsToStores,
+    migrateStoreCatalog,
+    Seller,
+    TransactionalConnection,
+} from '@vendure/core';
 import { QueryRunner, TableIndex } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { ensureCatalogAssignmentsMigrated } from '../src/migration-utils/v4_0_stores_catalog';
 
 import {
     b2bSegments,
@@ -213,28 +216,23 @@ describe('migrateStoreCatalog()', () => {
 
     describe('single shop edge cases', () => {
         let loaded: LoadedFixture;
-        let queryRunners: QueryRunner[];
+        let queryRunner: QueryRunner;
         let esc: (name: string) => string;
-        let isSqlite: boolean;
 
         beforeAll(async () => {
             loaded = await loadFixture({ ...singleShop, name: 'single_shop_edge' }, testConfig());
             const connection = loaded.server.app.get(TransactionalConnection).rawConnection;
-            queryRunners = [connection.createQueryRunner(), connection.createQueryRunner()];
+            queryRunner = connection.createQueryRunner();
             esc = (name: string) => connection.driver.escape(name);
-            isSqlite = ['sqljs', 'sqlite', 'better-sqlite3'].includes(connection.options.type);
-            await rewindStoreCatalogToV3(queryRunners[0]);
+            await rewindStoreCatalogToV3(queryRunner);
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
-            for (const queryRunner of queryRunners ?? []) {
-                await queryRunner.release();
-            }
+            await queryRunner?.release();
             await loaded?.server.destroy();
         });
 
-        it('a Product in no Channel is hidden, and two processes starting with synchronize convert once', async () => {
-            const [queryRunner] = queryRunners;
+        it('a Product in no Channel is hidden, and a second run converts nothing', async () => {
             const [mug] = await queryRunner.query(
                 `SELECT ${esc('baseId')} AS ${esc('id')} FROM ${esc('product_translation')} WHERE ${esc('slug')} = 'mug'`,
             );
@@ -247,19 +245,9 @@ describe('migrateStoreCatalog()', () => {
                      WHERE ${esc('productId')} = ${String(mug.id)})`,
             );
 
-            const start = (runner: QueryRunner) =>
-                ensureCatalogAssignmentsMigrated(runner, {
-                    synchronize: true,
-                    log: { info: () => undefined, warn: () => undefined },
-                });
-            // The server and the worker. SQLite has one connection, which runs one transaction at
-            // a time, so there they start one after the other.
-            if (isSqlite) {
-                await start(queryRunners[0]);
-                await start(queryRunners[1]);
-            } else {
-                await Promise.all(queryRunners.map(start));
-            }
+            const log = { info: () => undefined, warn: () => undefined };
+            await migrateCatalogAssignmentsToStores(queryRunner, { log });
+            await migrateStoreCatalog(queryRunner, { log });
 
             const rows = await readRows(queryRunner);
             expect(rows.productStore).toEqual(['__default_channel__ mug global disabled']);

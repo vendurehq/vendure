@@ -130,6 +130,17 @@ describe('default emails', () => {
         }
     }
 
+    it('marks the whole document with the email language', async () => {
+        const de = await render('order-confirmation', LanguageCode.de);
+        expect(de.html).toContain('<html dir="ltr" lang="de">');
+        expect(de.html).not.toContain('lang="en"');
+    });
+
+    it('has one title, which is not the preview text', async () => {
+        const result = await render('order-confirmation', LanguageCode.en);
+        expect(result.html.match(/<title>/g)).toHaveLength(1);
+    });
+
     it('formats money in the email language', async () => {
         const en = await render('order-refunded', LanguageCode.en);
         const de = await render('order-refunded', LanguageCode.de);

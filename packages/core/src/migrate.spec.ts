@@ -3,7 +3,15 @@ import BetterSqlite3 from 'better-sqlite3';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
-import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterface } from 'typeorm';
+import {
+    Column,
+    DataSource,
+    DefaultNamingStrategy,
+    Entity,
+    Index,
+    NamingStrategyInterface,
+    PrimaryGeneratedColumn,
+} from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
 import { ScriptTarget } from 'typescript/ast';
 import { API, formatDiagnostics, ModuleKind, ModuleResolutionKind } from 'typescript/sync';
@@ -21,18 +29,28 @@ import { Store } from './entity/store/store.entity';
 import {
     flattenReplication,
     generateMigration,
+    getChannelsDataTemplate,
+    getChannelsDeferredSchemaTemplate,
+    getChannelsPrepareTemplate,
     getDeferredChannelJoinTables,
     getOrderPricingBackfillTemplate,
     getOrderPricingConstraintsTemplate,
     getTemplate,
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    logSchemaChanges,
     makeMetadataQueryPortable,
+    readChannelsEntityMapping,
+    readUpgradeDecisions,
     splitChannelsMigrationStatements,
+    validateUpgradeDecisions,
     withDatabase,
+    withoutStaleSqliteUniqueConstraints,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
+import { V3Channel } from './migration-utils/v3-channels';
 import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
+import { customerPoolPreset } from './migration-utils/v4_0_upgrade_decisions';
 import { VendurePlugin } from './plugin/vendure-plugin';
 
 @Entity()
@@ -825,32 +843,205 @@ describe('the migration of a v3 database with Channels', () => {
         }
     }, 60_000);
 
-    it('calls prepareChannelsMigration before the generated statements, and migrateChannelsFromV3 and removeLegacyChannelTables after them', () => {
-        const { beforeComposer, afterComposer } = splitChannelsMigrationStatements(queries, formatted);
-        const template = getTemplate('v4-upgrade', 1700000000000, beforeComposer, [], [], { afterComposer });
+    it('writes the upgrade of a v3 database with Channels as files which run, and can be run again, one by one', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-migrate-v3-channels-'));
+        const dbPath = path.join(tmpDir, 'test.sqlite');
+        const outputDir = path.join(tmpDir, 'migrations');
+        const cfg = {
+            dbConnectionOptions: {
+                type: 'better-sqlite3' as const,
+                database: dbPath,
+                logging: false as const,
+            },
+        };
+        try {
+            const seed = await generateMigration(cfg, { name: 'seed', outputDir, fromEmpty: true });
+            const db = new BetterSqlite3(dbPath);
+            db.pragma('foreign_keys = OFF');
+            runUpStatements(db, seed as string);
+            // The tables by which the generator tells a v3 database with Channels
+            db.exec('DROP TABLE "store"');
+            db.exec('CREATE TABLE "channel" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL)');
+            db.close();
+            fs.removeSync(outputDir);
+
+            const schemaFile = await generateMigration(cfg, {
+                name: 'v4-upgrade',
+                outputDir,
+                v4Upgrade: {
+                    customerPools: 'per-seller',
+                    defaultChannelAssignments: 'store',
+                    defaultChannelIsStorefront: false,
+                },
+            });
+            const files = fs.readdirSync(outputDir);
+            const names = files.map(file => file.replace(/^\d+-/, ''));
+            expect(names).toEqual([
+                'v4-upgrade-1-prepare.ts',
+                'v4-upgrade-2-schema.ts',
+                'v4-upgrade-3-data.ts',
+                'v4-upgrade-4-deferred-schema.ts',
+            ]);
+            // TypeORM runs migrations in the order of the timestamp of their class name
+            const timestamps = files.map(file => Number(file.split('-')[0]));
+            expect(timestamps).toEqual(timestamps.map((_, i) => timestamps[0] + i));
+            expect(schemaFile).toBe(path.join(outputDir, files[1]));
+            const read = (i: number) => fs.readFileSync(path.join(outputDir, files[i]), 'utf-8');
+            expect(read(0)).toContain('await prepareChannelsMigration(queryRunner);');
+            expect(read(1)).toContain('CREATE TABLE "store"');
+            expect(read(1)).not.toContain('prepareChannelsMigration');
+            expect(read(1)).not.toContain('migrateChannelsFromV3');
+            expect(read(2)).toContain('poolForChannel: customerPoolPreset("per-seller"),');
+            expect(read(2)).toContain('defaultChannelAssignments: "store",');
+            // removeLegacyChannelTables() copies the Store links added since, as migrateChannelsFromV3() did
+            expect(read(2)).toContain('defaultChannelIsStorefront: false,');
+            expect(read(3)).toContain(
+                [
+                    '        await removeLegacyChannelTables(queryRunner, {',
+                    '            // From vendure-v4-upgrade.json, when this migration was generated',
+                    '            defaultChannelIsStorefront: false,',
+                    '        });',
+                ].join('\n'),
+            );
+            for (const i of [0, 1, 2, 3]) {
+                expect(read(i)).toContain('Restore the backup of the database taken before the upgrade.');
+            }
+
+            // A rolling deployment keeps the v3 tables: there is no fourth file
+            fs.removeSync(outputDir);
+            await generateMigration(cfg, { name: 'v4-upgrade', outputDir, v4Upgrade: { rolling: true } });
+            const rollingFiles = fs.readdirSync(outputDir);
+            expect(rollingFiles.map(file => file.replace(/^\d+-/, ''))).toEqual([
+                'v4-upgrade-1-prepare.ts',
+                'v4-upgrade-2-schema.ts',
+                'v4-upgrade-3-data.ts',
+            ]);
+            // Its lines are kept as a comment, as a later generate can't write them again
+            expect(fs.readFileSync(path.join(outputDir, rollingFiles[2]), 'utf-8')).toMatch(
+                /^ {8}\/\/ await removeLegacyChannelTables\(queryRunner\);$/m,
+            );
+
+            // A decision of the option is checked before any file is written
+            fs.removeSync(outputDir);
+            await expect(
+                generateMigration(cfg, {
+                    name: 'v4-upgrade',
+                    outputDir,
+                    v4Upgrade: { customerPools: 'per-brand' as any },
+                }),
+            ).rejects.toThrow('"customerPools" in the v4Upgrade option must be one of');
+            expect(fs.existsSync(outputDir)).toBe(false);
+        } finally {
+            fs.removeSync(tmpDir);
+        }
+    }, 60_000);
+
+    it('runs prepareChannelsMigration in a file of its own, and its down() refuses', () => {
+        const template = getChannelsPrepareTemplate('v4-upgrade-1-prepare', 1700000000000);
+        expect(template).toContain('export class V4Upgrade1Prepare1700000000000');
+        expect(template).toContain('import { prepareChannelsMigration } from "@vendure/core";');
+        expect(template).toContain('await prepareChannelsMigration(queryRunner);');
         expect(template).toContain(
-            'import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
+            'throw new Error("The upgrade of the v3 Channels cannot be reverted. Restore the backup of the database taken before the upgrade.");',
         );
+    });
+
+    it('writes migrateChannelsFromV3 without poolForChannel, and a place for a custom function, by default', () => {
+        const template = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002);
+        expect(template).toContain('import { migrateChannelsFromV3 } from "@vendure/core";');
+        expect(template).not.toContain('customerPoolPreset');
+        expect(template).toContain(
+            [
+                '        await migrateChannelsFromV3(queryRunner, {',
+                '            // Every Store shares one CustomerPool, so all Customers stay one customer base, as in v3.',
+            ].join('\n'),
+        );
+        expect(template).toMatch(
+            /^ {12}\/\/ poolForChannel: channel => String\(channel\.customFields\.region\),$/m,
+        );
+        // The preview command of the CLI
+        expect(template).toContain('preview ("npx vendure migrate upgrade preview") predicts');
+        expect(template).not.toMatch(/^ {12}poolForChannel/m);
+        expect(template).not.toContain('vendure-v4-upgrade.json, when');
+        expect(template).toContain('Restore the backup of the database taken before the upgrade.');
+    });
+
+    it('writes the decisions into migrateChannelsFromV3 as literal options', () => {
+        const template = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002, {
+            decisions: {
+                customerPools: 'per-channel',
+                defaultChannelAssignments: 'store',
+                defaultChannelIsStorefront: false,
+                sellerChannels: { brand: 'seller-and-store' },
+            },
+        });
+        expect(template).toContain(
+            'import { customerPoolPreset, migrateChannelsFromV3 } from "@vendure/core";',
+        );
+        expect(template).toContain(
+            [
+                '        await migrateChannelsFromV3(queryRunner, {',
+                '            // From vendure-v4-upgrade.json, when this migration was generated',
+                '            defaultChannelAssignments: "store",',
+                '            defaultChannelIsStorefront: false,',
+                '            sellerChannels: {"brand":"seller-and-store"},',
+                '            poolForChannel: customerPoolPreset("per-channel"),',
+                '            // For another split of the customer bases, replace the line above with your own function.',
+            ].join('\n'),
+        );
+        expect(template).not.toContain('removeLegacyChannelTables');
+    });
+
+    it('says in the data migration of a rolling deployment that the v3 tables stay', () => {
+        const template = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002, {
+            decisions: { rolling: true, defaultChannelIsStorefront: true },
+            deferredStatements: [formatted[2]],
+        });
+        expect(template).toContain('A rolling deployment ("rolling": true in vendure-v4-upgrade.json)');
+        // The lines of the later migration, as a comment
+        expect(template).toContain(
+            [
+                '        // // Generated with the schema: these drop the v3 join tables which migrateChannelsFromV3() read',
+                '        // await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);',
+                '        // await removeLegacyChannelTables(queryRunner, {',
+                '        //     // From vendure-v4-upgrade.json, when this migration was generated',
+                '        //     defaultChannelIsStorefront: true,',
+                '        // });',
+            ].join('\n'),
+        );
+        expect(template).not.toMatch(/^ {8}await removeLegacyChannelTables/m);
+        expect(template).not.toContain('import { removeLegacyChannelTables');
+    });
+
+    it('drops the v3 join tables after migrateChannelsFromV3, and then calls removeLegacyChannelTables', () => {
+        const { afterComposer } = splitChannelsMigrationStatements(queries, formatted);
+        const template = getChannelsDeferredSchemaTemplate('v4-upgrade-4-deferred-schema', 1700000000003, {
+            statements: afterComposer,
+        });
+        expect(template).toContain('import { removeLegacyChannelTables } from "@vendure/core";');
         const order = [
-            'await prepareChannelsMigration(queryRunner);',
-            formatted[1],
-            formatted[3],
-            'await migrateChannelsFromV3(queryRunner);',
+            'public async up(',
             formatted[0],
             formatted[2],
             'await removeLegacyChannelTables(queryRunner);',
             'public async down(',
+            'Restore the backup of the database taken before the upgrade.',
         ].map(text => template.indexOf(text));
-        expect(order.every(index => index > template.indexOf('public async up('))).toBe(true);
+        expect(order.every(index => index >= 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
+        expect(template).not.toContain(formatted[1]);
     });
 
     it('passes the entity mapping to migrateChannelsFromV3 and removeLegacyChannelTables as an object literal', () => {
-        const template = getTemplate('v4-upgrade', 1700000000000, [], [], [], {
-            afterComposer: [],
-            entityMapping: { Review: 'PoolScoped', Banner: null },
+        const entityMapping = {
+            mapping: { Review: 'PoolScoped', Banner: null },
+            source: 'vendure-v4-entities.json',
+        };
+        const data = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002, { entityMapping });
+        const deferred = getChannelsDeferredSchemaTemplate('v4-upgrade-4-deferred-schema', 1700000000003, {
+            statements: [],
+            entityMapping,
         });
-        expect(template).not.toContain('.json"');
         const mapping = [
             '            // From vendure-v4-entities.json, when this migration was generated',
             '            entities: {',
@@ -858,42 +1049,87 @@ describe('the migration of a v3 database with Channels', () => {
             '                "Review": "PoolScoped",',
             '            },',
             '        });',
-        ];
-        expect(template).toContain(['await migrateChannelsFromV3(queryRunner, {', ...mapping].join('\n'));
+        ].join('\n');
+        expect(data).not.toContain('.json"');
+        expect(data).toContain(mapping);
         // It drops only the join tables of the plugin entities which the mapping migrated
-        expect(template).toContain(['await removeLegacyChannelTables(queryRunner, {', ...mapping].join('\n'));
+        expect(deferred).toContain(['await removeLegacyChannelTables(queryRunner, {', mapping].join('\n'));
+    });
+
+    it('keeps deduplicateTranslations in the schema migration of the upgrade', () => {
+        const template = getTemplate(
+            'v4-upgrade-2-schema',
+            1700000000001,
+            [formatted[1]],
+            [],
+            ['product_translation'],
+        );
+        expect(template).toContain('import { deduplicateTranslations } from "@vendure/core";');
+        expect(template).not.toContain('migrateChannelsFromV3');
     });
 
     // A generated migration must compile in a project with the default tsconfig, which has no
-    // resolveJsonModule. @vendure/core resolves to the source of the three functions it imports.
-    it('generates a migration which type-checks', () => {
-        const template = getTemplate(
-            'v4-upgrade',
-            1700000000000,
-            ['        await queryRunner.query(`SELECT 1`);'],
-            [],
-            ['product_translation'],
-            {
-                afterComposer: ['        await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);'],
-                entityMapping: { Review: 'PoolScoped', Banner: null },
-            },
-        );
+    // resolveJsonModule. @vendure/core resolves to the source of the functions it imports.
+    it('generates migrations which type-check', () => {
+        const entityMapping = {
+            mapping: { Review: 'PoolScoped', Banner: null },
+            source: 'vendure-v4-upgrade.json',
+        };
+        const templates = {
+            '1700000000000-v4-upgrade-1-prepare.ts': getChannelsPrepareTemplate(
+                'v4-upgrade-1-prepare',
+                1700000000000,
+            ),
+            '1700000000001-v4-upgrade-2-schema.ts': getTemplate(
+                'v4-upgrade-2-schema',
+                1700000000001,
+                ['        await queryRunner.query(`SELECT 1`);'],
+                [],
+                ['product_translation'],
+            ),
+            '1700000000002-v4-upgrade-3-data.ts': getChannelsDataTemplate(
+                'v4-upgrade-3-data',
+                1700000000002,
+                {
+                    decisions: { customerPools: 'per-seller', sellerChannels: { brand: 'seller' } },
+                    entityMapping,
+                },
+            ),
+            '1700000000003-v4-upgrade-4-deferred-schema.ts': getChannelsDeferredSchemaTemplate(
+                'v4-upgrade-4-deferred-schema',
+                1700000000003,
+                {
+                    statements: ['        await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);'],
+                    entityMapping,
+                },
+            ),
+            '1700000000004-v4-upgrade-order-pricing-backfill.ts': getOrderPricingBackfillTemplate(
+                'v4-upgrade-order-pricing-backfill',
+                1700000000004,
+                { v37: false, rescaledLines: 2, quoteColumns: false },
+                { v38RescaleRan: true, importedOrders: 'none' },
+            ),
+        };
         // Inside the package, so that typeorm resolves from its node_modules
         const dir = fs.mkdtempSync(path.join(__dirname, '..', '.migration-template-'));
         try {
-            const file = path.join(dir, '1700000000000-v4-upgrade.ts');
-            fs.writeFileSync(file, template);
+            const files = Object.entries(templates).map(([file, template]) => {
+                fs.writeFileSync(path.join(dir, file), template);
+                return path.join(dir, file);
+            });
             const stub = path.join(dir, 'vendure-core.ts');
             const source = (name: string) =>
                 path.join(__dirname, 'migration-utils', name).split(path.sep).join('/');
             fs.writeFileSync(
                 stub,
                 `export { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '${source('v4_0_channels')}';\n` +
-                    `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n`,
+                    `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n` +
+                    `export { customerPoolPreset } from '${source('v4_0_upgrade_decisions')}';\n` +
+                    `export { backfillOrderPricingSnapshot } from '${source('v4_0_order_pricing_backfill')}';\n`,
             );
             const api = new API({ cwd: dir });
             try {
-                const program = api.createProgram([file], {
+                const program = api.createProgram(files, {
                     noEmit: true,
                     strict: true,
                     skipLibCheck: true,
@@ -905,10 +1141,10 @@ describe('the migration of a v3 database with Channels', () => {
                     esModuleInterop: true,
                     paths: { '@vendure/core': [stub] },
                 });
-                const diagnostics = [
+                const diagnostics = files.flatMap(file => [
                     ...program.getSyntacticDiagnostics(file),
                     ...program.getSemanticDiagnostics(file),
-                ];
+                ]);
                 expect(formatDiagnostics(diagnostics, program)).toBe('');
             } finally {
                 api.close();
@@ -917,15 +1153,6 @@ describe('the migration of a v3 database with Channels', () => {
             fs.removeSync(dir);
         }
     }, 120_000);
-
-    it('combines the core imports with deduplicateTranslations', () => {
-        const template = getTemplate('v4-upgrade', 1700000000000, [], [], ['product_translation'], {
-            afterComposer: [],
-        });
-        expect(template).toContain(
-            'import { deduplicateTranslations, migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
-        );
-    });
 });
 
 // OSS-1835: the migrations that the generator adds after the schema migration of a v3 database.
@@ -952,6 +1179,124 @@ describe('getOrderPricingBackfillTemplate()', () => {
         const template = backfill({ v37: false, rescaledLines: 3 });
         expect(template).toContain('3 order line(s) were partly cancelled before Vendure 3.8');
         expect(template).toMatch(/^ {12}\/\/ v38RescaleRan: true,$/m);
+    });
+
+    it('writes v38RescaleRan and importedOrders from the decisions of the upgrade', () => {
+        const template = getOrderPricingBackfillTemplate(
+            'v4-order-pricing-backfill',
+            1700000000001,
+            { v37: false, rescaledLines: 3, quoteColumns: false },
+            { v38RescaleRan: true, importedOrders: 'none' },
+        );
+        expect(template).toContain(
+            [
+                '            // From vendure-v4-upgrade.json, when this migration was generated',
+                '            v38RescaleRan: true,',
+            ].join('\n'),
+        );
+        expect(template).not.toContain('order line(s) were partly cancelled');
+        expect(template).toMatch(/^ {12}isImportedOrder: \(\) => false,$/m);
+        expect(template).not.toContain('// isImportedOrder');
+    });
+});
+
+describe('readUpgradeDecisions()', () => {
+    let dir: string;
+    beforeAll(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-upgrade-decisions-'));
+        vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    });
+    afterAll(() => {
+        vi.restoreAllMocks();
+        fs.removeSync(dir);
+    });
+    const write = (decisions: unknown) =>
+        fs.writeFileSync(path.join(dir, 'vendure-v4-upgrade.json'), JSON.stringify(decisions));
+
+    it('reads the decisions of the project root', () => {
+        write({ customerPools: 'per-channel', v38RescaleRan: false, rolling: true });
+        expect(readUpgradeDecisions()).toEqual({
+            customerPools: 'per-channel',
+            v38RescaleRan: false,
+            rolling: true,
+        });
+    });
+
+    it('refuses an unknown preset before any file is written', () => {
+        write({ customerPools: 'per-brand' });
+        expect(() => readUpgradeDecisions()).toThrow(
+            '"customerPools" in vendure-v4-upgrade.json must be one of "shared", "per-channel", "per-seller", but is "per-brand"',
+        );
+    });
+
+    it('refuses an unknown key, such as a typo, which would generate the defaults', () => {
+        write({ $schema: './schema.json', customerPool: 'per-seller', rollling: true });
+        expect(() => readUpgradeDecisions()).toThrow(
+            'vendure-v4-upgrade.json has unknown keys: "customerPool", "rollling".',
+        );
+    });
+
+    it('checks the decisions of the option, and names it', () => {
+        expect(() => validateUpgradeDecisions({ rolling: 'yes' }, 'the v4Upgrade option')).toThrow(
+            '"rolling" in the v4Upgrade option must be true or false, but is "yes"',
+        );
+    });
+
+    it('takes vendure-v4-entities.json when the decisions have an empty entities mapping', () => {
+        fs.writeFileSync(
+            path.join(dir, 'vendure-v4-entities.json'),
+            JSON.stringify({ Review: 'PoolScoped' }),
+        );
+        try {
+            expect(readChannelsEntityMapping({ entities: {} })).toEqual({
+                mapping: { Review: 'PoolScoped' },
+                source: 'vendure-v4-entities.json',
+            });
+            expect(readChannelsEntityMapping({ entities: { Brand: 'StoreAware' } })).toEqual({
+                mapping: { Brand: 'StoreAware' },
+                source: 'vendure-v4-upgrade.json',
+            });
+        } finally {
+            fs.removeSync(path.join(dir, 'vendure-v4-entities.json'));
+        }
+    });
+
+    it('refuses an unknown kind of a seller Channel', () => {
+        write({ sellerChannels: { brand: 'seller-and-stor' } });
+        expect(() => readUpgradeDecisions()).toThrow(
+            'The kind of Channel "brand" in "sellerChannels" of vendure-v4-upgrade.json must be one of "store", "seller", "seller-and-store", but is "seller-and-stor"',
+        );
+    });
+
+    it('refuses a decision of the wrong type', () => {
+        write({ v38RescaleRan: 'yes' });
+        expect(() => readUpgradeDecisions()).toThrow('must be true or false');
+    });
+
+    it('reads nothing when the project has no file', () => {
+        fs.removeSync(path.join(dir, 'vendure-v4-upgrade.json'));
+        expect(readUpgradeDecisions()).toBeUndefined();
+    });
+});
+
+describe('customerPoolPreset()', () => {
+    const channel = (code: string, sellerId: ID | null) => ({ code, sellerId }) as unknown as V3Channel;
+
+    it('gives no poolForChannel for one shared pool', () => {
+        expect(customerPoolPreset('shared')).toBeUndefined();
+    });
+
+    it('gives each Channel a pool of its own', () => {
+        expect(customerPoolPreset('per-channel')?.(channel('eu', 2))).toBe('eu');
+    });
+
+    it('gives the Channels of one Seller one pool', () => {
+        const poolOf = customerPoolPreset('per-seller');
+        expect(poolOf?.(channel('eu', 2))).toBe('seller-2');
+        expect(poolOf?.(channel('us', 2))).toBe('seller-2');
+        expect(poolOf?.(channel('solo', null))).toBe('channel-solo');
+        // A Channel without a Seller never shares the pool of a Seller
+        expect(poolOf?.(channel('seller-2', null))).toBe('channel-seller-2');
     });
 });
 
@@ -1249,5 +1594,78 @@ describe('deduplicateTranslations() with a missing column', () => {
                 'Cannot de-duplicate the thing_translation table: it has no column named "updatedAt"',
             );
         });
+    });
+});
+
+// A table whose `code` was unique on its own, as `facet.code` in v3, and is unique per owner after.
+@Entity('unique_code_thing')
+class UniqueCodeThingBefore {
+    @PrimaryGeneratedColumn() id: number;
+    @Column({ unique: true }) code: string;
+}
+
+@Entity('unique_code_thing')
+@Index(['code', 'owner'], { unique: true })
+class UniqueCodeThingAfter {
+    @PrimaryGeneratedColumn() id: number;
+    @Column() code: string;
+    @Column({ default: '' }) owner: string;
+}
+
+// On SQLite TypeORM recreates a table to change a column, and kept the unique constraint of a
+// column that is no longer unique, so every later generate rebuilt the table.
+describe('a column which is no longer unique on SQLite', () => {
+    it('loses its unique constraint, and a second generate finds nothing', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-migrate-stale-unique-'));
+        const database = path.join(tmpDir, 'test.sqlite');
+        try {
+            const before = await new DataSource({
+                type: 'better-sqlite3',
+                database,
+                entities: [UniqueCodeThingBefore],
+                synchronize: true,
+            }).initialize();
+            await before.query(`INSERT INTO "unique_code_thing" ("code") VALUES ('a')`);
+            await before.destroy();
+
+            const after = await new DataSource({
+                type: 'better-sqlite3',
+                database,
+                entities: [UniqueCodeThingAfter],
+            }).initialize();
+            try {
+                const { upQueries } = await logSchemaChanges(after);
+                expect(upQueries.some(q => q.query.includes('temporary_unique_code_thing'))).toBe(true);
+                expect(upQueries.some(q => /UNIQUE \("code"\)/.test(q.query))).toBe(false);
+                for (const query of upQueries) {
+                    await after.query(query.query, query.parameters);
+                }
+                // Two rows with the same code and different owners are allowed now
+                await after.query(`INSERT INTO "unique_code_thing" ("code", "owner") VALUES ('a', 'x')`);
+                expect((await logSchemaChanges(after)).upQueries).toEqual([]);
+            } finally {
+                await after.destroy();
+            }
+        } finally {
+            fs.removeSync(tmpDir);
+        }
+    });
+
+    it('keeps the unique constraint of a column which the entity declares unique', () => {
+        const metadata = {
+            tableName: 'thing',
+            uniques: [{ columns: [{ databaseName: 'code' }] }],
+        } as any;
+        const sql =
+            'CREATE TABLE "temporary_thing" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, ' +
+            '"sku" varchar NOT NULL, CONSTRAINT "UQ_1" UNIQUE ("code"), CONSTRAINT "UQ_2" UNIQUE ("sku"), ' +
+            'CONSTRAINT "UQ_3" UNIQUE ("code", "sku"))';
+        const [query] = withoutStaleSqliteUniqueConstraints([metadata], [new Query(sql)]);
+        expect(query.query).toBe(
+            'CREATE TABLE "temporary_thing" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, ' +
+                '"sku" varchar NOT NULL, CONSTRAINT "UQ_1" UNIQUE ("code"), CONSTRAINT "UQ_3" UNIQUE ("code", "sku"))',
+        );
+        const other = new Query(sql.replace('temporary_thing', 'temporary_other'));
+        expect(withoutStaleSqliteUniqueConstraints([metadata], [other])[0]).toBe(other);
     });
 });
