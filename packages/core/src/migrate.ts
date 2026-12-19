@@ -45,7 +45,12 @@ import {
 } from './migration-utils/v4_0_channels_report';
 import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
 import { checkV4DataMigrations, V4DataMigrationFinding } from './migration-utils/v4_0_data_migration_checks';
-import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import {
+    findV38RescaledLines,
+    OrderPricingBackfillOptions,
+    OrderPricingBackfillPreview,
+    previewOrderPricingBackfill,
+} from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
 import { withPendingOrderStoreColumnNullable } from './migration-utils/v4_0_order_stores';
@@ -451,6 +456,38 @@ export async function previewChannelsMigrationOfDatabase(
                 sellerChannels: preview.sellerChannels,
             });
             return { ...preview, report };
+        } finally {
+            await queryRunner.release();
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * @description
+ * Opens the database of the config and runs {@link previewOrderPricingBackfill} on it: how many
+ * orders the order pricing backfill converts, whether their stored values break an invariant of
+ * the snapshot, and how long the backfill takes, measured on a sample of orders that is written
+ * and rolled back. It needs the v4 schema, so call it after the schema migration of the upgrade
+ * and before the backfill migration. Because it writes the sample, run it on a copy of the
+ * production database. `vendure migrate upgrade rehearse` does.
+ *
+ * @docsCategory migration
+ * @docsPage previewOrderPricingBackfill
+ * @since 4.0.0
+ */
+export async function previewOrderPricingBackfillOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: OrderPricingBackfillOptions & { sampleOrders?: number } = {},
+): Promise<OrderPricingBackfillPreview> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        const queryRunner = connection.createQueryRunner();
+        try {
+            return await previewOrderPricingBackfill(queryRunner, options);
         } finally {
             await queryRunner.release();
             await connection.destroy();

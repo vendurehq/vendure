@@ -16,12 +16,21 @@ export type V4ProjectCore = Pick<
     | 'generateV4UpgradeSchemaMigration'
 >;
 
+/** The functions of {@link V4ProjectCore}, and the one that only `rehearse` calls. */
+export type V4RehearseCore = V4ProjectCore &
+    Pick<typeof import('@vendure/core'), 'previewOrderPricingBackfillOfDatabase'>;
+
 const V4_CORE_FUNCTIONS: Array<keyof V4ProjectCore> = [
     'verifyV4UpgradeOfDatabase',
     'generateV4UpgradeFinishMigration',
     'runMigrations',
     'generateMigration',
     'generateV4UpgradeSchemaMigration',
+];
+
+const V4_REHEARSE_CORE_FUNCTIONS: Array<keyof V4RehearseCore> = [
+    ...V4_CORE_FUNCTIONS,
+    'previewOrderPricingBackfillOfDatabase',
 ];
 
 /**
@@ -33,16 +42,34 @@ export function loadV4ProjectCore(
     target: Pick<UpgradeTarget, 'coreVersion'>,
     cwd: string,
 ): V4ProjectCore | ErrorResult {
-    let core: Partial<V4ProjectCore>;
+    return loadCoreWith<V4ProjectCore>(phase, target, cwd, V4_CORE_FUNCTIONS);
+}
+
+/** {@link loadV4ProjectCore}, for `rehearse`, which also calls the estimate of the order pricing backfill. */
+export function loadV4RehearseCore(
+    phase: string,
+    target: Pick<UpgradeTarget, 'coreVersion'>,
+    cwd: string,
+): V4RehearseCore | ErrorResult {
+    return loadCoreWith<V4RehearseCore>(phase, target, cwd, V4_REHEARSE_CORE_FUNCTIONS);
+}
+
+function loadCoreWith<T extends V4ProjectCore>(
+    phase: string,
+    target: Pick<UpgradeTarget, 'coreVersion'>,
+    cwd: string,
+    functions: Array<keyof T>,
+): T | ErrorResult {
+    let core: Partial<T>;
     try {
-        core = requireProjectCore(cwd);
+        core = requireProjectCore(cwd) as unknown as Partial<T>;
     } catch {
         return fail(needsV4Packages, { phase, version: target.coreVersion });
     }
-    if (V4_CORE_FUNCTIONS.some(name => typeof core[name] !== 'function')) {
+    if (functions.some(name => typeof core[name] !== 'function')) {
         return fail(needsV4Packages, { phase, version: target.coreVersion });
     }
-    return core as V4ProjectCore;
+    return core as T;
 }
 
 /** The connection options that name where a database is, which a `--db-url` replaces. */
