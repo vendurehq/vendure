@@ -98,9 +98,9 @@ The default emails use the same global template variables for their links as the
 | `transport` | `transport`, unchanged. |
 | `emailSender` | `emailSender`. `EmailSender` has the same shape in both packages, so a sender written for `@vendure/email-plugin` works. Import its types from `@vendure/email`. |
 | `devMode`, `outputPath`, `route` | The same options. Emails are written to `outputPath`, and the Dashboard page **System > Emails** shows them. `route` serves the endpoints of the `vendure email` CLI and the [rendered HTML of an email](/core-concepts/email/#rendered-html-for-screenshots), not the dev mailbox page. |
-| `templatePath`, `templateLoader` with `FileBasedTemplateLoader` | Not needed. Each template is part of its email definition. |
+| `templatePath`, `templateLoader` with `FileBasedTemplateLoader` | None. See [What has no equivalent](#what-has-no-equivalent). |
 | `templateLoader` with a custom `TemplateLoader` | `templateLoader` with an `EmailTemplateLoader`, which returns an `EmailTemplate` instead of a Handlebars string. See [Template loaders](/core-concepts/email/#template-loaders). |
-| `emailGenerator` | Removed. Templates are React components. |
+| `emailGenerator` | None. See [What has no equivalent](#what-has-no-equivalent). |
 | `EmailSendEvent` | `EmailSendEvent` from `@vendure/email`, with the same fields. |
 
 ### 3. Move your customized emails
@@ -256,7 +256,6 @@ import {
     defineEmailTemplate,
     EmailBranding,
     EmailButton,
-    emailButtonContent,
     EmailLayout,
     EmailSection,
     EmailText,
@@ -284,7 +283,6 @@ export const BackInStockTemplate = defineEmailTemplate<BackInStockProps>({
             multiline: true,
         },
         buttonLabel: { label: 'Button label', default: 'Buy now' },
-        ...emailButtonContent,
     },
     variables: {
         firstName: { label: 'First name', value: ({ firstName }) => firstName },
@@ -391,8 +389,6 @@ npm uninstall @vendure/email-plugin
 7. The plugins you use ship emails for `@vendure/email`, if they sent emails before.
 8. `npx vendure email check` passes for every language you send emails in.
 9. `rg "@vendure/email-plugin"` finds nothing, and the `static/email/templates` folder is deleted.
-
-**Done when:** every item of the checklist is done.
 
 ## Vendure Cloud projects
 
