@@ -36,6 +36,10 @@ export const GET_ADMINISTRATOR_LIST = gql`
                 description
             }
         }
+        invite {
+            status
+            expiresAt
+        }
     }
 `;
 

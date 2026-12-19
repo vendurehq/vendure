@@ -444,6 +444,11 @@ const manifestInput: DocsPackageManifestInput = {
                     slug: 'telemetry',
                     file: file('docs/guides/how-to/telemetry/index.mdx'),
                 },
+                {
+                    title: 'Variants Without Option Groups',
+                    slug: 'variants-without-option-groups',
+                    file: file('docs/guides/how-to/variants-without-option-groups/index.mdx'),
+                },
             ],
         },
         {

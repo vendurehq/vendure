@@ -28,7 +28,12 @@ import { IsNull, Not } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../common/error/error-result';
-import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
+import {
+    EntityNotFoundError,
+    IllegalOperationError,
+    InternalServerError,
+    UserInputError,
+} from '../../common/error/errors';
 import { EmailAddressConflictError as EmailAddressConflictAdminError } from '../../common/error/generated-graphql-admin-errors';
 import {
     EmailAddressConflictError,
@@ -635,18 +640,22 @@ export class CustomerService {
     async requestPasswordReset(ctx: RequestContext, emailAddress: string): Promise<void> {
         const user = await this.userService.setPasswordResetToken(ctx, emailAddress);
         if (user) {
-            await this.eventBus.publish(new PasswordResetEvent(ctx, user));
             const customer = await this.findOneByUserId(ctx, user.id);
             if (!customer) {
                 throw new InternalServerError('error.cannot-locate-customer-for-user');
             }
-            await this.historyService.createHistoryEntryForCustomer({
-                customerId: customer.id,
-                ctx,
-                type: HistoryEntryType.CUSTOMER_PASSWORD_RESET_REQUESTED,
-                data: {},
-            });
+            await this.publishPasswordResetRequested(ctx, user, customer.id);
         }
+    }
+
+    private async publishPasswordResetRequested(ctx: RequestContext, user: User, customerId: ID) {
+        await this.eventBus.publish(new PasswordResetEvent(ctx, user));
+        await this.historyService.createHistoryEntryForCustomer({
+            customerId,
+            ctx,
+            type: HistoryEntryType.CUSTOMER_PASSWORD_RESET_REQUESTED,
+            data: {},
+        });
     }
 
     /**
@@ -677,6 +686,45 @@ export class CustomerService {
         });
         await this.eventBus.publish(new PasswordResetVerifiedEvent(ctx, result));
         return result;
+    }
+
+    /**
+     * @description
+     * Requests a password reset email for the Customer on behalf of an administrator, the same as
+     * {@link CustomerService.requestPasswordReset}: sets a reset token and publishes a
+     * {@link PasswordResetEvent}. The event carries the administrator's RequestContext, so an email
+     * sent from it uses the administrator's language.
+     *
+     * When `authOptions.requireVerification` is on, a Customer who has not verified their account is
+     * marked as verified when they complete the reset. No {@link AccountVerifiedEvent} is published.
+     *
+     * A Customer with no User (a guest checkout), or whose User has no native authentication method,
+     * has no native credential to reset, and is rejected.
+     *
+     * The request is also rejected when `authOptions.shopAuthenticationStrategy` has no
+     * {@link NativeAuthenticationStrategy}, since the Shop API then cannot complete the reset.
+     *
+     * @since 3.9.0
+     */
+    async requestCustomerPasswordReset(ctx: RequestContext, customerId: ID): Promise<void> {
+        const shopHasNativeAuthStrategy = this.configService.authOptions.shopAuthenticationStrategy.some(
+            strategy => strategy.name === NATIVE_AUTH_STRATEGY_NAME,
+        );
+        if (!shopHasNativeAuthStrategy) {
+            throw new IllegalOperationError('error.shop-has-no-native-auth-strategy');
+        }
+        const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+            channelId: ctx.channelId,
+            relations: ['user', 'user.authenticationMethods'],
+        });
+        if (!customer.user) {
+            throw new UserInputError('error.customer-has-no-user-account');
+        }
+        const user = await this.userService.setPasswordResetTokenForUser(ctx, customer.user);
+        if (!user) {
+            throw new UserInputError('error.cannot-set-password-without-native-credential');
+        }
+        await this.publishPasswordResetRequested(ctx, user, customer.id);
     }
 
     /**

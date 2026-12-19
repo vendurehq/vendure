@@ -42,9 +42,12 @@ export class V4StagedSurcharge extends VendureEntity {
     @Column('varchar')
     type: string;
 
-    /** `intent` or `pricing`, as the v4 `Surcharge.source`. */
-    @Column('varchar')
-    source: string;
+    /**
+     * `INTENT` or `PRICING`, as the v4 `Surcharge.source`. Null, read as `INTENT`, for the
+     * surcharges of the v4 migration.
+     */
+    @Column('varchar', { nullable: true })
+    source: string | null;
 
     @Money()
     price: number;

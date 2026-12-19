@@ -52,6 +52,18 @@ export interface PollingJobQueueStrategyConfig {
     pollInterval?: number | ((queueName: string) => number);
     /**
      * @description
+     * The longest interval in ms between polls of an idle queue. When a poll finds no
+     * job, the interval before the next poll doubles, up to this value. When a poll finds
+     * a job, the interval returns to `pollInterval`.
+     *
+     * By default this equals `pollInterval`, so the interval does not change.
+     *
+     * @since 3.9.0
+     * @default pollInterval
+     */
+    maxIdlePollInterval?: number | ((queueName: string) => number);
+    /**
+     * @description
      * When a job is added to the JobQueue using `JobQueue.add()`, the calling
      * code may specify the number of retries in case of failure. This option allows
      * you to override that number and specify your own number of retries based on
@@ -89,13 +101,16 @@ class ActiveQueue<Data extends JobData<Data> = object> {
     private forceStopped = false;
     private polling = false;
     private pollAgain = false;
+    private settledSincePoll = false;
     private pollNow: () => void = () => undefined;
 
     private errorNotifier$ = new Subject<[string, string]>();
     private queueStopped$ = new Subject<typeof STOP_SIGNAL>();
     private subscription: Subscription;
     private readonly pollInterval: number;
+    private readonly maxIdlePollInterval: number;
     private readonly concurrency: number;
+    private delay: number;
 
     constructor(
         private readonly queueName: string,
@@ -106,6 +121,14 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             typeof this.jobQueueStrategy.pollInterval === 'function'
                 ? this.jobQueueStrategy.pollInterval(queueName)
                 : this.jobQueueStrategy.pollInterval;
+        const maxIdlePollInterval = this.jobQueueStrategy.maxIdlePollInterval;
+        this.maxIdlePollInterval = Math.max(
+            this.pollInterval,
+            (typeof maxIdlePollInterval === 'function'
+                ? maxIdlePollInterval(queueName)
+                : maxIdlePollInterval) ?? this.pollInterval,
+        );
+        this.delay = this.pollInterval;
         this.concurrency =
             typeof this.jobQueueStrategy.concurrency === 'function'
                 ? this.jobQueueStrategy.concurrency(queueName)
@@ -128,8 +151,12 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             }
             this.polling = true;
             this.pollAgain = false;
+            const afterSettle = this.settledSincePoll;
+            this.settledSincePoll = false;
+            let idle = false;
             try {
                 const runningJobsCount = this.activeJobs.length;
+                idle = runningJobsCount < this.concurrency;
                 for (let i = runningJobsCount; i < this.concurrency; i++) {
                     // Don't claim further jobs once stop() has been called, otherwise
                     // shutdown would have to wait for each of them as well.
@@ -147,6 +174,7 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                         this.claimingNext = false;
                     }
                     if (nextJob) {
+                        idle = false;
                         // Track the job as active before awaiting the initial status update,
                         // so it stays visible to awaitRunningJobsOrTimeout() during a shutdown
                         // that races this update. If the update throws, remove it again so the
@@ -225,11 +253,18 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             }
             this.polling = false;
             if (this.running) {
-                this.timer = setTimeout(runNextJobs, this.pollAgain ? 0 : this.pollInterval);
+                this.delay =
+                    idle && !afterSettle && !this.pollAgain
+                        ? Math.min(this.delay * 2, this.maxIdlePollInterval)
+                        : this.pollInterval;
+                this.timer = setTimeout(runNextJobs, this.pollAgain ? 0 : this.delay);
             }
         };
 
-        this.pollNow = () => void runNextJobs();
+        this.pollNow = () => {
+            this.settledSincePoll = true;
+            void runNextJobs();
+        };
         void runNextJobs();
     }
 
@@ -332,6 +367,7 @@ class ActiveQueue<Data extends JobData<Data> = object> {
 export abstract class PollingJobQueueStrategy extends InjectableJobQueueStrategy {
     public concurrency: number | ((queueName: string) => number);
     public pollInterval: number | ((queueName: string) => number);
+    public maxIdlePollInterval?: number | ((queueName: string) => number);
     public setRetries: (queueName: string, job: Job) => number;
     public backOffStrategy?: BackoffStrategy;
     public gracefulShutdownTimeout: number;
@@ -346,6 +382,7 @@ export abstract class PollingJobQueueStrategy extends InjectableJobQueueStrategy
         if (concurrencyOrConfig && isObject(concurrencyOrConfig)) {
             this.concurrency = concurrencyOrConfig.concurrency ?? 1;
             this.pollInterval = concurrencyOrConfig.pollInterval ?? 200;
+            this.maxIdlePollInterval = concurrencyOrConfig.maxIdlePollInterval;
             this.backOffStrategy = concurrencyOrConfig.backoffStrategy ?? (() => 1000);
             this.setRetries = concurrencyOrConfig.setRetries ?? ((_, job) => job.retries);
             this.gracefulShutdownTimeout = concurrencyOrConfig.gracefulShutdownTimeout ?? 20_000;
