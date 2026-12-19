@@ -3072,7 +3072,7 @@
                   "title": "MigrateChannelsFromV3",
                   "slug": "migrate-channels-from-v3",
                   "file": "docs/reference/typescript-api/migration/migrate-channels-from-v3.mdx",
-                  "lastModified": "2026-12-18T14:20:50Z"
+                  "lastModified": "2026-12-19T08:04:00Z"
                 },
                 {
                   "title": "MigrateChannelsToStores",
@@ -3306,7 +3306,7 @@
                   "title": "PreviewChannelsMigration",
                   "slug": "preview-channels-migration",
                   "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
-                  "lastModified": "2026-12-19T08:07:17+01:00"
+                  "lastModified": "2026-12-19T08:04:00Z"
                 },
                 {
                   "title": "PreviewGlobalStockSettings",
