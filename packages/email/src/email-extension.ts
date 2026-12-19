@@ -91,7 +91,7 @@ export type NoEmailExtensionPoints = Record<never, never>;
  * ```
  *
  * The template then renders the rows of the point for each item with {@link EmailExtensionItemRows},
- * for example `<EmailExtensionItemRows point={quoteLineDetails} item={line} />` in the cell of each
+ * for example `<EmailExtensionItemRows extensionPoint={quoteLineDetails} item={line} />` in the cell of each
  * quote line, or reads them with {@link useEmailExtensionRows} for a layout of its own.
  *
  * @docsCategory core plugins/Email
@@ -509,10 +509,10 @@ function extensionContentEntries(
             variable: { label: variable.label, value: valueOf((data, c) => variable.value(data, c)) },
         });
     }
-    const points: EmailExtensionPoints = email.extensionPoints ?? {};
-    for (const [pointKey, rows] of Object.entries(rowsOf(extension))) {
-        const point = points[pointKey];
-        if (!point) {
+    const extensionPoints: EmailExtensionPoints = email.extensionPoints ?? {};
+    for (const [extensionPointKey, rows] of Object.entries(rowsOf(extension))) {
+        const extensionPoint = extensionPoints[extensionPointKey];
+        if (!extensionPoint) {
             // Rejected by validateEmailExtensions() at start-up.
             continue;
         }
@@ -520,9 +520,9 @@ function extensionContentEntries(
             entries.push({
                 kind: 'content slot',
                 name: rowLabelSlot(key),
-                slot: { label: `${point.label}: ${row.label}`, default: row.label },
+                slot: { label: `${extensionPoint.label}: ${row.label}`, default: row.label },
             });
-            if (!point.perItem) {
+            if (!extensionPoint.perItem) {
                 // A row about the email as a whole is also a variable of its text.
                 entries.push({
                     kind: 'variable',
@@ -760,14 +760,17 @@ export interface RenderedEmailExtensionRow {
  * read them for.
  */
 export interface EmailExtensionRowSource {
-    rows(point: EmailExtensionPoint<any>, item?: unknown): Array<Omit<RenderedEmailExtensionRow, 'label'>>;
+    rows(
+        extensionPoint: EmailExtensionPoint<any>,
+        item?: unknown,
+    ): Array<Omit<RenderedEmailExtensionRow, 'label'>>;
     /** Marks a point as rendered without reading rows, for a per-item point with no items. */
-    markRendered(point: EmailExtensionPoint<any>): void;
+    markRendered(extensionPoint: EmailExtensionPoint<any>): void;
     /**
      * The extension points that extensions fill with rows, but that the template did not read
      * while it rendered, so that the rows are missing from the email. Call after rendering.
      */
-    unrenderedPoints(): Array<{ point: string; label: string; extensions: string[] }>;
+    unrenderedPoints(): Array<{ extensionPoint: string; label: string; extensions: string[] }>;
 }
 
 /** @internal */
@@ -790,17 +793,17 @@ export const EmailExtensionReactContext = createContext<EmailExtensionRowSource 
  * @docsPage defineEmailExtension
  * @since 4.0.0
  */
-export function useEmailExtensionRows(point: EmailExtensionPoint<void>): RenderedEmailExtensionRow[];
+export function useEmailExtensionRows(extensionPoint: EmailExtensionPoint<void>): RenderedEmailExtensionRow[];
 export function useEmailExtensionRows<Item>(
-    point: EmailExtensionPoint<Item>,
+    extensionPoint: EmailExtensionPoint<Item>,
     item: Item,
 ): RenderedEmailExtensionRow[];
 export function useEmailExtensionRows(
-    point: EmailExtensionPoint<any>,
+    extensionPoint: EmailExtensionPoint<any>,
     item?: unknown,
 ): RenderedEmailExtensionRow[] {
     const content = useEmailContent();
-    const rows = useContext(EmailExtensionReactContext)?.rows(point, item) ?? [];
+    const rows = useContext(EmailExtensionReactContext)?.rows(extensionPoint, item) ?? [];
     return rows.map(row => ({ ...row, label: content[rowLabelSlot(row.key)] ?? row.key }));
 }
 
@@ -816,8 +819,8 @@ export function useEmailExtensionRows(
  * @docsPage defineEmailExtension
  * @since 4.0.0
  */
-export function useEmailExtensionPointRendered(point: EmailExtensionPoint<any>): void {
-    useContext(EmailExtensionReactContext)?.markRendered(point);
+export function useEmailExtensionPointRendered(extensionPoint: EmailExtensionPoint<any>): void {
+    useContext(EmailExtensionReactContext)?.markRendered(extensionPoint);
 }
 
 function toText(value: RowValue): string {
@@ -852,26 +855,28 @@ export function buildEmailExtensionRows(
             throw new EmailExtensionError(extension.name, error);
         }
     };
-    const keysOf = (point: EmailExtensionPoint<any>) =>
-        Object.keys(declared).filter(key => declared[key] === point);
+    const keysOf = (extensionPoint: EmailExtensionPoint<any>) =>
+        Object.keys(declared).filter(key => declared[key] === extensionPoint);
     return {
-        markRendered(point) {
-            keysOf(point).forEach(key => read.add(key));
+        markRendered(extensionPoint) {
+            keysOf(extensionPoint).forEach(key => read.add(key));
         },
-        rows(point, item) {
-            const keys = keysOf(point);
+        rows(extensionPoint, item) {
+            const keys = keysOf(extensionPoint);
             keys.forEach(key => read.add(key));
-            return keys.flatMap(pointKey =>
+            return keys.flatMap(extensionPointKey =>
                 applicable.flatMap(extension => {
                     const data = emailExtensionData(props, extension);
                     if (data === undefined) {
                         return [];
                     }
-                    return Object.entries(rowsOf(extension)[pointKey] ?? {})
+                    return Object.entries(rowsOf(extension)[extensionPointKey] ?? {})
                         .map(([key, row]) => ({
                             key,
                             value: valueOf(extension, () =>
-                                point.perItem ? row.value(data, item, context) : row.value(data, context),
+                                extensionPoint.perItem
+                                    ? row.value(data, item, context)
+                                    : row.value(data, context),
                             ),
                         }))
                         .filter(row => row.value !== '');
@@ -882,7 +887,7 @@ export function buildEmailExtensionRows(
             return Object.keys(declared)
                 .filter(key => !read.has(key))
                 .map(key => ({
-                    point: key,
+                    extensionPoint: key,
                     label: declared[key].label,
                     extensions: applicable
                         .filter(extension => Object.keys(rowsOf(extension)[key] ?? {}).length)

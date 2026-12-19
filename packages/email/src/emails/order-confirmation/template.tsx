@@ -50,7 +50,7 @@ export const OrderConfirmationTemplate = defineEmailTemplate<OrderConfirmationPr
                     <EmailHeading>{content.summaryHeading}</EmailHeading>
                     <OrderSummary order={order} shippingLines={shippingLines} />
                 </EmailSection>
-                <EmailExtensionRows point={emailDetails} />
+                <EmailExtensionRows extensionPoint={emailDetails} />
                 {order.shippingAddress ? (
                     <EmailSection>
                         <EmailHeading>{content.addressHeading}</EmailHeading>

@@ -275,12 +275,12 @@ describe('defineEmailExtensionPoint()', () => {
     });
 
     it('types the item that EmailExtensionItemRows takes', () => {
-        EmailExtensionItemRows({ point: orderLineDetails, item: { id: 1 } });
-        EmailExtensionItemRows({ point: quoteLineDetails, item: { id: 'a', sku: 'SKU-A' } });
+        EmailExtensionItemRows({ extensionPoint: orderLineDetails, item: { id: 1 } });
+        EmailExtensionItemRows({ extensionPoint: quoteLineDetails, item: { id: 'a', sku: 'SKU-A' } });
         // @ts-expect-error the item of an order line point is an order line
-        EmailExtensionItemRows({ point: orderLineDetails, item: { sku: 'x' } });
+        EmailExtensionItemRows({ extensionPoint: orderLineDetails, item: { sku: 'x' } });
         // @ts-expect-error the item of a quote line point is a quote line
-        EmailExtensionItemRows({ point: quoteLineDetails, item: { id: 1 } });
+        EmailExtensionItemRows({ extensionPoint: quoteLineDetails, item: { id: 1 } });
     });
 });
 

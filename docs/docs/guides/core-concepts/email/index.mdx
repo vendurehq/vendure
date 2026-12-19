@@ -459,7 +459,7 @@ place in the template, so they go in `rows`, by **extension point**. An email de
 
 | Point | Rows | Declared by | Rendered by |
 | --- | --- | --- | --- |
-| `details` (`emailDetails`) | about the email | the six default order emails | `<EmailExtensionRows point={emailDetails} />` |
+| `details` (`emailDetails`) | about the email | the six default order emails | `<EmailExtensionRows extensionPoint={emailDetails} />` |
 | `lineDetails` (`orderLineDetails`) | for each order line | the default order emails that show order lines (not `order-refunded`) | `OrderSummary`, `FulfillmentSummary` |
 
 The account emails, such as `email-verification`, declare no points, so an extension can only add `data`,
@@ -530,11 +530,11 @@ export const quoteSentEmail = defineEmail({
 // In the body, for each line: the rows of the line, as small "Label: value" lines under its name.
 <EmailText>
     {line.name}
-    <EmailExtensionItemRows point={quoteLineDetails} item={line} />
+    <EmailExtensionItemRows extensionPoint={quoteLineDetails} item={line} />
 </EmailText>
 
 // Once, for the rows about the quote:
-<EmailExtensionRows point={emailDetails} />
+<EmailExtensionRows extensionPoint={emailDetails} />
 ```
 
 `EmailExtensionItemRows` is what `OrderSummary` and `FulfillmentSummary` render under each order line. For a layout

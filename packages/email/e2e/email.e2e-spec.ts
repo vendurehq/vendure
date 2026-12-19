@@ -94,7 +94,7 @@ function QuoteLineText({ line }: Readonly<{ line: QuoteLine }>) {
         EmailText,
         null,
         line.sku,
-        createElement(EmailExtensionItemRows<QuoteLine>, { point: quoteLineDetails, item: line }),
+        createElement(EmailExtensionItemRows<QuoteLine>, { extensionPoint: quoteLineDetails, item: line }),
     );
 }
 
@@ -122,7 +122,7 @@ const quoteSentEmail = defineEmail({
                 ...props.quote.lines.map((line: QuoteLine) =>
                     createElement(QuoteLineText, { key: line.id, line }),
                 ),
-                createElement(EmailExtensionRows, { point: emailDetails }),
+                createElement(EmailExtensionRows, { extensionPoint: emailDetails }),
             ),
     }),
 });
@@ -134,7 +134,7 @@ const quoteReminderEmail = defineEmail({
     label: 'Quote reminder',
     template: defineEmailTemplate<any>({
         subject: 'Your quote {{ quote.code }}',
-        body: () => createElement(EmailExtensionRows, { point: emailDetails }),
+        body: () => createElement(EmailExtensionRows, { extensionPoint: emailDetails }),
     }),
 });
 

@@ -359,7 +359,7 @@ describe('rendering the rows of email extensions', () => {
             ...orderConfirmationEmail,
             template: defineEmailTemplate<any>({
                 subject: 'Order',
-                body: () => <EmailExtensionRows point={emailDetails} />,
+                body: () => <EmailExtensionRows extensionPoint={emailDetails} />,
             }),
         });
         const result = await renderOrderConfirmation(
@@ -498,7 +498,7 @@ describe('an email that is not about an order', () => {
                     {props.quote.lines.map((line: QuoteLine) => (
                         <QuoteLineCell key={line.id} line={line} />
                     ))}
-                    <EmailExtensionRows point={emailDetails} />
+                    <EmailExtensionRows extensionPoint={emailDetails} />
                 </>
             ),
         }),
@@ -564,7 +564,7 @@ describe("the rows of one item of a plugin's per-item point", () => {
                 props.lines.map((line: ReturnLine) => (
                     <EmailText key={line.id}>
                         {line.name}
-                        <EmailExtensionItemRows point={returnLineDetails} item={line} />
+                        <EmailExtensionItemRows extensionPoint={returnLineDetails} item={line} />
                     </EmailText>
                 )),
         }),

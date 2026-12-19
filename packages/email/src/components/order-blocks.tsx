@@ -252,7 +252,7 @@ function LineName({
             <span
                 style={{ fontSize: '13px', color: emailTheme.muted }}
             >{`${quantityLabel} ${quantity}`}</span>
-            <EmailExtensionItemRows point={orderLineDetails} item={{ id: lineId }} />
+            <EmailExtensionItemRows extensionPoint={orderLineDetails} item={{ id: lineId }} />
         </>
     );
 }
@@ -273,7 +273,7 @@ function LineName({
  * ```tsx
  * <EmailText>
  *     {`${line.quantity} x ${line.name}`}
- *     <EmailExtensionItemRows point={quoteLineDetails} item={line} />
+ *     <EmailExtensionItemRows extensionPoint={quoteLineDetails} item={line} />
  * </EmailText>
  * ```
  *
@@ -282,10 +282,10 @@ function LineName({
  * @since 4.0.0
  */
 export function EmailExtensionItemRows<Item>({
-    point,
+    extensionPoint,
     item,
-}: Readonly<{ point: EmailExtensionPoint<Item>; item: NoInfer<Item> }>) {
-    const rows = useEmailExtensionRows(point, item);
+}: Readonly<{ extensionPoint: EmailExtensionPoint<Item>; item: NoInfer<Item> }>) {
+    const rows = useEmailExtensionRows(extensionPoint, item);
     return rows.map(row => (
         <span key={row.key}>
             <br />
@@ -297,7 +297,7 @@ export function EmailExtensionItemRows<Item>({
 /**
  * @description
  * The label and value rows that the {@link EmailExtension}s add to an extension point about the
- * email as a whole, such as a PO number, in a box. `point` defaults to {@link emailDetails}, the
+ * email as a whole, such as a PO number, in a box. `extensionPoint` defaults to {@link emailDetails}, the
  * `details` point of the default order emails. Place it directly in {@link EmailLayout}. Renders
  * nothing when there are no rows.
  *
@@ -306,7 +306,7 @@ export function EmailExtensionItemRows<Item>({
  *
  * @example
  * ```tsx
- * <EmailExtensionRows point={emailDetails} />
+ * <EmailExtensionRows extensionPoint={emailDetails} />
  * ```
  *
  * @docsCategory core plugins/Email
@@ -314,9 +314,9 @@ export function EmailExtensionItemRows<Item>({
  * @since 4.0.0
  */
 export function EmailExtensionRows({
-    point = emailDetails,
-}: Readonly<{ point?: EmailExtensionPoint<void> }>) {
-    const rows = useEmailExtensionRows(point);
+    extensionPoint = emailDetails,
+}: Readonly<{ extensionPoint?: EmailExtensionPoint<void> }>) {
+    const rows = useEmailExtensionRows(extensionPoint);
     if (!rows.length) {
         return null;
     }

@@ -80,7 +80,7 @@ export const OrderRefundedTemplate = defineEmailTemplate<OrderRefundedProps>({
                         <EmailText style={{ margin: '8px 0 0', fontSize: '14px' }}>{refund.reason}</EmailText>
                     ) : null}
                 </EmailSection>
-                <EmailExtensionRows point={emailDetails} />
+                <EmailExtensionRows extensionPoint={emailDetails} />
                 <EmailSection>
                     <EmailText style={{ margin: '16px 0 0' }}>{content.note}</EmailText>
                 </EmailSection>

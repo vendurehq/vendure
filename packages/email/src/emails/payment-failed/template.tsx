@@ -59,7 +59,7 @@ export const PaymentFailedTemplate = defineEmailTemplate<PaymentFailedProps>({
                     <EmailHeading>{content.summaryHeading}</EmailHeading>
                     <OrderSummary order={order} />
                 </EmailSection>
-                <EmailExtensionRows point={emailDetails} />
+                <EmailExtensionRows extensionPoint={emailDetails} />
             </EmailLayout>
         );
     },
