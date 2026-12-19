@@ -23,6 +23,8 @@ interface ColumnToConvert {
     tablePath: string;
     column: string;
     isNullable: boolean;
+    /** Whether the column is part of the primary key of its table. */
+    isPrimary: boolean;
 }
 
 /**
@@ -52,9 +54,11 @@ export interface EntityIdForeignKeyMigrationResult {
  *
  * 1. With the UUID id strategy on PostgreSQL, or on MariaDB 10.7+ (which has a native `uuid` type),
  *    it converts the `@EntityId()` columns which v3 created as `varchar` to `uuid`, keeping their
- *    data. These are `order.taxZoneId` and any such column of a plugin entity. The generated migration drops and re-adds these columns instead, which deletes
- *    their data, so delete those statements from it. On other databases, and with integer ids, the
- *    column types do not change.
+ *    data. These are `order.taxZoneId` and any such column of a plugin entity. The migration that
+ *    `generateMigration()` writes drops and re-adds these columns instead, which deletes their data.
+ *    `npx vendure migrate upgrade generate` leaves those statements out. In a migration generated
+ *    any other way, delete them. On other databases, and with integer ids, the column types do not
+ *    change.
  * 2. It removes the references to deleted rows, which the foreign key would reject: `order.taxZoneId`
  *    of a deleted Zone is set to `NULL`. The next tax calculation of the Order then uses the active
  *    tax Zone, as it would for any Zone change.
@@ -151,32 +155,220 @@ export async function assertEntityIdColumnsMigrated(queryRunner: QueryRunner): P
 }
 
 /**
+ * An `@EntityId()` column which the entity metadata declares as `uuid`, on a database with a native
+ * `uuid` type.
+ *
+ * @internal
+ */
+export interface UuidIdColumn {
+    /** The table path, as used in SQL, e.g. `vdr_order` or `myschema.order` */
+    tablePath: string;
+    column: string;
+    isPrimary: boolean;
+    /** Whether {@link prepareEntityIdForeignKeys} converts it, keeping its data. */
+    converted: boolean;
+}
+
+/**
+ * The result of {@link filterEntityIdColumnStatements}.
+ *
+ * @internal
+ */
+export interface EntityIdColumnStatements<T> {
+    /** The statements to write, in their order. */
+    kept: T[];
+    /** The statements left out, which would delete the data of a converted column. */
+    removed: T[];
+    /**
+     * Of the kept statements, each one which drops a `uuid` id column that the next statement adds
+     * again, and which {@link prepareEntityIdForeignKeys} does not convert. Running it deletes the
+     * data of the column.
+     */
+    unmatched: T[];
+}
+
+/**
+ * The id columns of the connection's entities whose generated statements
+ * {@link filterEntityIdColumnStatements} checks: every `uuid` column, each with whether
+ * {@link prepareEntityIdForeignKeys} converts it. It finds them as the helper does, so the two
+ * agree. Empty on databases without a native `uuid` type and with integer ids.
+ *
+ * @internal
+ */
+export async function findUuidIdColumns(queryRunner: QueryRunner): Promise<UuidIdColumn[]> {
+    const converted = new Set(
+        (await findEntityIdColumnsToConvert(queryRunner)).map(c => `${c.tablePath}.${c.column}`),
+    );
+    return [...findUuidColumns(queryRunner)].flatMap(([tablePath, columns]) =>
+        [...columns].map(([column, { isPrimary }]) => ({
+            tablePath,
+            column,
+            isPrimary,
+            converted: converted.has(`${tablePath}.${column}`),
+        })),
+    );
+}
+
+/**
+ * Leaves out of generated schema statements those which would delete the data that
+ * {@link prepareEntityIdForeignKeys} keeps. TypeORM changes the type of a column by dropping it and
+ * adding it again, so for each column the helper converts, the diff has a `DROP COLUMN` followed by
+ * an `ADD` of the column. When the column is part of a composite primary key, the statements before
+ * and after them also drop the key, re-create it without the column, and later drop and re-create
+ * it with the column. These are left out too: with the column kept, the shortened key would reject
+ * rows which differ only in that column. The other statements, such as those of indexes and foreign
+ * keys, are kept.
+ *
+ * A drop and re-add of a `uuid` id column which the helper does not convert is kept, and returned
+ * in `unmatched`, for the caller to report.
+ *
+ * Works with the statements of TypeORM's PostgreSQL and MySQL query runners, on statements of any
+ * type through `sqlOf`.
+ *
+ * @internal
+ */
+export function filterEntityIdColumnStatements<T>(
+    statements: T[],
+    sqlOf: (statement: T) => string,
+    columns: UuidIdColumn[],
+): EntityIdColumnStatements<T> {
+    const sqls = statements.map(statement => sqlOf(statement).trim());
+    const parsed = sqls.map(parseAlterTable);
+    const removed = new Set<number>();
+    const unmatched: number[] = [];
+    for (let i = 0; i < statements.length - 1; i++) {
+        const drop = parsed[i];
+        const add = parsed[i + 1];
+        const dropped = drop && /^DROP COLUMN (?:IF EXISTS )?("[^"]+"|`[^`]+`)$/.exec(drop.rest);
+        const added = add && /^ADD ("[^"]+"|`[^`]+`) /.exec(add.rest);
+        if (!drop || !add || !dropped || !added || unquote(dropped[1]) !== unquote(added[1])) {
+            continue;
+        }
+        if (!sameTable(drop.table, add.table)) {
+            continue;
+        }
+        const name = unquote(dropped[1]);
+        const column = columns.find(c => c.column === name && sameTable(drop.table, c.tablePath.split('.')));
+        if (!column) {
+            continue;
+        }
+        if (!column.converted) {
+            unmatched.push(i);
+            continue;
+        }
+        removed.add(i);
+        removed.add(i + 1);
+        if (column.isPrimary) {
+            for (const index of primaryKeyStatementsAround(sqls, parsed, i, drop.table)) {
+                removed.add(index);
+            }
+        }
+    }
+    return {
+        kept: statements.filter((_, i) => !removed.has(i)),
+        removed: statements.filter((_, i) => removed.has(i)),
+        unmatched: unmatched.map(i => statements[i]),
+    };
+}
+
+interface AlterTable {
+    /** The table, unquoted: `[name]` or `[schema, name]` */
+    table: string[];
+    /** What follows the table */
+    rest: string;
+}
+
+const QUOTED = '(?:"[^"]+"|`[^`]+`)';
+const ALTER_TABLE = new RegExp(`^ALTER TABLE (${QUOTED}(?:\\.${QUOTED})?) ([\\s\\S]*)$`);
+
+function parseAlterTable(sql: string): AlterTable | undefined {
+    const match = ALTER_TABLE.exec(sql.trim());
+    if (!match) {
+        return;
+    }
+    const table = (match[1].match(new RegExp(QUOTED, 'g')) ?? []).map(unquote);
+    return { table, rest: match[2].trim() };
+}
+
+function unquote(name: string): string {
+    return name.slice(1, -1);
+}
+
+/** Whether two tables are the same: the same name, and the same schema when both name one. */
+function sameTable(a: string[], b: string[]): boolean {
+    if (a[a.length - 1] !== b[b.length - 1]) {
+        return false;
+    }
+    return a.length < 2 || b.length < 2 || a[0] === b[0];
+}
+
+/**
+ * The primary key statements that TypeORM writes around the drop and re-add of a primary key
+ * column at `dropIndex`: before the drop, the key is dropped and re-created without the column,
+ * which may be followed by the drops of the column's index, unique and check constraints. After the
+ * add, the key is dropped and re-created with the column.
+ */
+function primaryKeyStatementsAround(
+    sqls: string[],
+    parsed: Array<AlterTable | undefined>,
+    dropIndex: number,
+    table: string[],
+): number[] {
+    // The names of the primary keys of the table: each key the statements drop is created again
+    const keyNames = new Set(
+        parsed.flatMap(p => {
+            const match =
+                p && sameTable(p.table, table) && /^ADD CONSTRAINT ("[^"]+") PRIMARY KEY /.exec(p.rest);
+            return match ? [unquote(match[1])] : [];
+        }),
+    );
+    const isPrimaryKeyStatement = (p: AlterTable | undefined) => {
+        if (!p || !sameTable(p.table, table)) {
+            return false;
+        }
+        const dropConstraint = /^DROP CONSTRAINT ("[^"]+")$/.exec(p.rest);
+        return (
+            /^(DROP PRIMARY KEY|ADD PRIMARY KEY \(|ADD CONSTRAINT "[^"]+" PRIMARY KEY \()/.test(p.rest) ||
+            (!!dropConstraint && keyNames.has(unquote(dropConstraint[1])))
+        );
+    };
+    // Before the drop: the drops of the column's index (which PostgreSQL writes without the table),
+    // unique and check constraints, and before them at most two primary key statements
+    const isDropOfColumnBlock = (i: number) =>
+        parsed[i]
+            ? sameTable(parsed[i].table, table) &&
+              !isPrimaryKeyStatement(parsed[i]) &&
+              /^DROP (CONSTRAINT|INDEX|CHECK) /.test(parsed[i].rest)
+            : /^DROP INDEX /.test(sqls[i]);
+    let before = dropIndex - 1;
+    while (before >= 0 && isDropOfColumnBlock(before)) {
+        before--;
+    }
+    const result: number[] = [];
+    for (let i = before; i >= 0 && i > before - 2 && isPrimaryKeyStatement(parsed[i]); i--) {
+        result.push(i);
+    }
+    // After the add: at most two primary key statements
+    for (
+        let i = dropIndex + 2;
+        i < parsed.length && i < dropIndex + 4 && isPrimaryKeyStatement(parsed[i]);
+        i++
+    ) {
+        result.push(i);
+    }
+    return result;
+}
+
+/**
  * Returns the columns which the entity metadata declares as `uuid` but which have another type
  * in the database. Under the UUID strategy, v3 created `@EntityId()` columns without a relation
  * as `varchar`. Only databases with a native `uuid` type have any: elsewhere, TypeORM stores a
  * `uuid` column as `varchar` anyway.
  */
 async function findEntityIdColumnsToConvert(queryRunner: QueryRunner): Promise<ColumnToConvert[]> {
-    const { driver, entityMetadatas } = queryRunner.connection;
-    if (driver.normalizeType({ type: 'uuid' }) !== 'uuid') {
-        return [];
-    }
-    // Several entities can share a table (single table inheritance, channel assignment entities)
-    const uuidColumnsByTable = new Map<string, Set<string>>();
-    for (const metadata of entityMetadatas) {
-        if (metadata.tableType === 'view') {
-            continue;
-        }
-        for (const column of metadata.columns) {
-            if (!column.isVirtual && driver.normalizeType(column) === 'uuid') {
-                const columns = uuidColumnsByTable.get(metadata.tablePath) ?? new Set<string>();
-                columns.add(column.databaseName);
-                uuidColumnsByTable.set(metadata.tablePath, columns);
-            }
-        }
-    }
+    const uuidColumnsByTable = findUuidColumns(queryRunner);
     if (!uuidColumnsByTable.size) {
-        // Integer ids
+        // Integer ids, or no native uuid type
         return [];
     }
     const tables = new Map(
@@ -185,14 +377,41 @@ async function findEntityIdColumnsToConvert(queryRunner: QueryRunner): Promise<C
     const result: ColumnToConvert[] = [];
     for (const [tablePath, columns] of uuidColumnsByTable) {
         const table = tables.get(tableName(tablePath));
-        for (const column of columns) {
+        for (const [column, { isPrimary }] of columns) {
             const tableColumn = table?.findColumnByName(column);
             if (tableColumn && tableColumn.type !== 'uuid') {
-                result.push({ tablePath, column, isNullable: tableColumn.isNullable });
+                result.push({ tablePath, column, isNullable: tableColumn.isNullable, isPrimary });
             }
         }
     }
     return result;
+}
+
+/**
+ * The columns which the entity metadata declares as `uuid`, by table path, on a database with a
+ * native `uuid` type. Empty on other databases.
+ */
+function findUuidColumns(queryRunner: QueryRunner): Map<string, Map<string, { isPrimary: boolean }>> {
+    const { driver, entityMetadatas } = queryRunner.connection;
+    // Several entities can share a table (single table inheritance, channel assignment entities)
+    const uuidColumnsByTable = new Map<string, Map<string, { isPrimary: boolean }>>();
+    if (driver.normalizeType({ type: 'uuid' }) !== 'uuid') {
+        return uuidColumnsByTable;
+    }
+    for (const metadata of entityMetadatas) {
+        if (metadata.tableType === 'view') {
+            continue;
+        }
+        for (const column of metadata.columns) {
+            if (!column.isVirtual && driver.normalizeType(column) === 'uuid') {
+                const columns = uuidColumnsByTable.get(metadata.tablePath) ?? new Map();
+                const isPrimary = columns.get(column.databaseName)?.isPrimary || column.isPrimary;
+                columns.set(column.databaseName, { isPrimary });
+                uuidColumnsByTable.set(metadata.tablePath, columns);
+            }
+        }
+    }
+    return uuidColumnsByTable;
 }
 
 async function convertToUuid(queryRunner: QueryRunner, column: ColumnToConvert) {

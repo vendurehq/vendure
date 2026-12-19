@@ -193,6 +193,28 @@ async function runUpgrade(input: Record<string, unknown> = {}) {
 
 const fileNames = (files: string[]) => files.map(file => path.basename(file));
 
+const SCHEMA_FILE = '1700000000002-v4-upgrade-2-schema.ts';
+const RECREATED = 'await queryRunner.query(`ALTER TABLE "item" DROP COLUMN "variantId"`, []);';
+
+/**
+ * Adds to the schema migration a drop of an id column that the generator could not leave out,
+ * with the comment the generator writes above it.
+ */
+function markSchemaStatement() {
+    const file = path.join(migrationsDir, SCHEMA_FILE);
+    fs.writeFileSync(
+        file,
+        fs
+            .readFileSync(file, 'utf-8')
+            .replace(
+                '        await queryRunner.query(`-- 2-schema`);',
+                '        // VENDURE_UPGRADE_CHECK: the next statement drops an id column, and the one after it\n' +
+                    `        ${RECREATED}\n` +
+                    '        await queryRunner.query(`-- 2-schema`);',
+            ),
+    );
+}
+
 describe('vendure migrate upgrade generate', () => {
     it('writes the upgrade migrations of a v3 database, and nothing more when run again', async () => {
         createV3Database();
@@ -312,6 +334,58 @@ describe('vendure migrate upgrade generate', () => {
 
         expect(envelope.error?.code).toBe('migrate.upgrade-files-missing');
         expect(project.core.generateMigration).not.toHaveBeenCalled();
+    });
+});
+
+describe('a statement that drops and re-adds an id column', () => {
+    it('generate reports it as a finding', async () => {
+        createV3Database();
+        await generate();
+        markSchemaStatement();
+
+        const { envelope } = await generate();
+
+        expect((envelope.output as UpgradeGenerateOutput).findings).toEqual([
+            expect.objectContaining({
+                code: 'id-column-recreated',
+                severity: 'warning',
+                message: expect.stringContaining(RECREATED),
+            }),
+        ]);
+    });
+
+    it('run refuses to run the migrations, and names the statement', async () => {
+        createV3Database();
+        await generate();
+        markSchemaStatement();
+
+        const { envelope, exitCode } = await runUpgrade();
+
+        expect(exitCode).toBe(1);
+        expect(envelope.error).toMatchObject({ code: 'migrate.upgrade-run-id-column-recreated' });
+        expect(envelope.error?.message).toContain(RECREATED);
+        expect(envelope.error?.message).toContain(SCHEMA_FILE);
+        expect(project.core.runMigrations).not.toHaveBeenCalled();
+    });
+
+    it('run runs the migrations once the comment is deleted', async () => {
+        createV3Database();
+        await generate();
+        markSchemaStatement();
+        const file = path.join(migrationsDir, SCHEMA_FILE);
+        fs.writeFileSync(
+            file,
+            fs
+                .readFileSync(file, 'utf-8')
+                .split('\n')
+                .filter(line => !line.includes('VENDURE_UPGRADE_CHECK'))
+                .join('\n'),
+        );
+
+        const { exitCode } = await runUpgrade();
+
+        expect(exitCode).toBe(0);
+        expect(project.core.runMigrations).toHaveBeenCalled();
     });
 });
 

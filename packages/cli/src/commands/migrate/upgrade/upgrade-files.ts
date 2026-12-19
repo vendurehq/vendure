@@ -124,3 +124,45 @@ export function upStatements(content: string): string[] {
         .map(line => line.trim())
         .filter(line => line.startsWith('await queryRunner.query('));
 }
+
+/**
+ * The comment that the generator writes above a statement which drops an id column, when the
+ * `1-prepare` migration does not convert that column and the next statement adds it again. Running
+ * the statement deletes the data of the column. Keep it equal to `UNMATCHED_ID_COLUMN_MARKER` of
+ * `@vendure/core` (`migrate.ts`).
+ */
+export const UNMATCHED_ID_COLUMN_MARKER = 'VENDURE_UPGRADE_CHECK';
+
+/** A statement of an upgrade migration that the generator marked for a check before it runs. */
+export interface MarkedStatement {
+    file: string;
+    statement: string;
+}
+
+/**
+ * The statements of the `up()` of the migration in `file` which follow the comment of
+ * {@link UNMATCHED_ID_COLUMN_MARKER}. The comment stays until someone deletes it.
+ */
+export function markedStatements(file: string): MarkedStatement[] {
+    let content: string;
+    try {
+        content = fs.readFileSync(file, 'utf-8');
+    } catch {
+        return [];
+    }
+    const lines = content
+        .split(/public async down\(/)[0]
+        .split('\n')
+        .map(line => line.trim());
+    const result: MarkedStatement[] = [];
+    lines.forEach((line, i) => {
+        if (!line.startsWith(`// ${UNMATCHED_ID_COLUMN_MARKER}`)) {
+            return;
+        }
+        const statement = lines.slice(i + 1).find(next => next.startsWith('await queryRunner.query('));
+        if (statement) {
+            result.push({ file, statement });
+        }
+    });
+    return result;
+}

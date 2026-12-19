@@ -41,7 +41,15 @@ It logs and returns the number of rows it changed. It honours the `entityPrefix`
 
 ### With migrations
 
-`npx vendure migrate upgrade run` calls the helper, through `prepareChannelsMigration`, in the `1-prepare` migration, which runs before the `2-schema` migration. In a migration you write by hand, call it **before** the generated statements:
+`npx vendure migrate upgrade run` calls the helper, through `prepareChannelsMigration`, in the `1-prepare` migration, which runs before the `2-schema` migration.
+
+With UUID ids on PostgreSQL or MariaDB 10.7+, TypeORM changes the type of a column by dropping and re-adding it, which would delete the data that the helper has just converted. So `npx vendure migrate upgrade generate` leaves these statements out of the `2-schema` migration, for each column the helper converts: `order.taxZoneId` and those of your plugin entities. When such a column is part of a composite primary key, it also leaves out the statements that drop and re-create the key around it. It keeps the statements which create the indexes and add the foreign keys.
+
+If the `2-schema` migration drops and re-adds an id column that the helper does not convert, `generate` keeps the statement, marks it with a `VENDURE_UPGRADE_CHECK` comment and reports the finding `id-column-recreated`. `run` then refuses with the error `migrate.upgrade-run-id-column-recreated`, which names the statement. To keep the data of the column, convert it in a migration that runs before `2-schema`, and delete the drop and the re-add. To run the statements as they are, delete the comment.
+
+#### In a migration you write yourself
+
+Call the helper **before** the generated statements:
 
 ```ts
 import { prepareEntityIdForeignKeys } from '@vendure/core';
@@ -57,18 +65,14 @@ export class V4Upgrade1234567890 implements MigrationInterface {
 }
 ```
 
-With UUID ids on PostgreSQL or MariaDB 10.7+, the generated migration drops and re-adds the columns whose type changes, for example:
+With UUID ids on PostgreSQL or MariaDB 10.7+, `npx vendure migrate generate` writes the statements that drop and re-add each column the helper converts, for example:
 
 ```sql
 ALTER TABLE "order" DROP COLUMN "taxZoneId"
 ALTER TABLE "order" ADD "taxZoneId" uuid
 ```
 
-<Callout type="danger">
-The command does not remove these statements. Run `npx vendure migrate upgrade generate` first, delete them from the `2-schema` migration, then run `npx vendure migrate upgrade run`. Delete these statements from the generated migration, for each column the helper converts: `order.taxZoneId` and those of your plugin entities. They would delete the data that the helper has just converted. Keep the statements which create the indexes and add the foreign keys.
-</Callout>
-
-If a plugin column is part of a composite primary key, the generated migration also changes the primary key around it. It drops the key, re-creates it without the column, drops and re-adds the column, and then drops and re-creates the key with the column again. Delete these primary key statements as well: `DROP CONSTRAINT "PK_…"` and `ADD CONSTRAINT "PK_…" PRIMARY KEY (…)` on PostgreSQL, `DROP PRIMARY KEY` and `ADD PRIMARY KEY (…)` on MariaDB. With the column kept, the shortened key would reject rows that differ only in that column.
+Delete them. If the column is part of a composite primary key, also delete the primary key statements around them: `DROP CONSTRAINT "PK_…"` and `ADD CONSTRAINT "PK_…" PRIMARY KEY (…)` on PostgreSQL, `DROP PRIMARY KEY` and `ADD PRIMARY KEY (…)` on MariaDB. Keep the statements which create the indexes and add the foreign keys.
 
 **Done when:** the migration succeeds, the helper has logged its result, and Vendure v4 starts.
 
@@ -90,5 +94,5 @@ With UUID ids on PostgreSQL, v3 code which runs `MIN()` or `MAX()` on a plugin c
 |---|---|
 | Deletes Zones with raw SQL, or in a migration | Nothing. The database now sets `order.taxZoneId` to `NULL` itself. |
 | Sets `Order.taxZoneId` to the id of a row which does not exist (for example in test fixtures) | Use the id of an existing Zone. The database rejects the row otherwise. |
-| Has a plugin entity with an `@EntityId()` column that is not the join column of a relation, on UUID ids | The helper converts the column to `uuid`. On PostgreSQL and MariaDB 10.7+, delete the generated statements which drop and re-add it, and any primary key statements around it. To keep it `varchar` instead, use `@EntityId({ storeUuidAsVarchar: true })`. |
+| Has a plugin entity with an `@EntityId()` column that is not the join column of a relation, on UUID ids | Nothing for the upgrade: the helper converts the column to `uuid`, and `npx vendure migrate upgrade` leaves out the statements which would drop and re-add it. In a migration you write yourself, delete them. To keep the column `varchar` instead, use `@EntityId({ storeUuidAsVarchar: true })`. |
 | Runs SQL with `MIN()` or `MAX()` on such a column, on PostgreSQL with UUID ids | PostgreSQL has no `MIN` or `MAX` for `uuid`. Aggregate the column as text, e.g. `MIN("t"."productVariantId"::text)`, or keep the column `varchar` with `storeUuidAsVarchar`. |

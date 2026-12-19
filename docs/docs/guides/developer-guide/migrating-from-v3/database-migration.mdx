@@ -127,15 +127,13 @@ npx vendure migrate upgrade run --json
 npx vendure migrate upgrade run --backup <digest> --run-upgrade <digest>
 ```
 
-<Callout type="danger">
-With UUID ids on PostgreSQL or MariaDB 10.7+, do not run `run` before you have read the `2-schema` migration. The generated statements in it drop and re-add id columns, such as `order.taxZoneId`. The `1-prepare` migration converts these columns in place, and the statements would delete their data. Use `generate`, delete the statements, then use `run`. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
-</Callout>
+With UUID ids on PostgreSQL or MariaDB 10.7+, the `1-prepare` migration converts some id columns to `uuid` in place, such as `order.taxZoneId`. TypeORM would change their type by dropping and re-adding them, which deletes their data, so the `2-schema` migration leaves those statements out. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
 
 To read or change the migrations before they run, use `generate` first, edit the files, then `run`. `run` runs the files that are in the folder, and writes none. Edit them in these cases:
 
-- With UUID ids on PostgreSQL or MariaDB 10.7+, delete the statements of the `2-schema` migration that drop and re-add id columns, as the callout above says.
 - For a split of the customer bases other than the three `customerPools` presets, replace `poolForChannel` in the `3-data` migration.
 - On PostgreSQL, when your data was written in other timezones than those of the process that runs the migration, pass them to the helper in the `timestamptz` migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns).
+- When `generate` reports the finding `id-column-recreated`, the `2-schema` migration drops and re-adds an id column that `1-prepare` does not convert, and `run` refuses to run until you check it. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
 
 If you change the decisions file after you generated the migrations, delete the migrations that have not run and generate them again, or change the calls in the files.
 
