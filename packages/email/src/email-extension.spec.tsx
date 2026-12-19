@@ -6,10 +6,26 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 
 import { ejectTemplate } from './cli/eject';
+import { EmailText } from './components/blocks';
+import { EmailExtensionRows } from './components/order-blocks';
 import { defineEmail, definePluginEmails, prepareEmail } from './define-email';
-import { defineEmailExtension, emailExtensionData, validateEmailExtensions } from './email-extension';
+import {
+    defineEmailExtension,
+    defineEmailExtensionPoint,
+    emailDetails,
+    emailExtensionData,
+    orderEmailExtensionPoints,
+    useEmailExtensionRows,
+    validateEmailExtensions,
+} from './email-extension';
 import { EmailRenderService } from './email-render.service';
-import { defaultEmails, orderCancelledEmail, orderConfirmationEmail } from './emails';
+import {
+    defaultEmails,
+    emailVerificationEmail,
+    orderCancelledEmail,
+    orderConfirmationEmail,
+    orderRefundedEmail,
+} from './emails';
 import { listEmailVariables } from './template/email-content';
 import { defineEmailTemplate } from './template/email-template';
 
@@ -45,24 +61,31 @@ const order = {
 const testEmail = defineEmail({
     type: 'test',
     event: TestEvent,
+    extensionPoints: orderEmailExtensionPoints,
     data: ({ event }) => ({ order: { ...order, id: event.orderId } }),
     recipient: () => 'a@test.com',
     template: defineEmailTemplate<any>({ subject: 'Hi', body: () => null }),
 });
 
-const purchaseOrder = defineEmailExtension<{
+interface PurchaseOrderData {
     purchaseOrderNumber: string;
     lineComments?: Record<string, string>;
-}>({
+}
+
+const purchaseOrder = defineEmailExtension({
     name: 'purchase-order',
-    emails: ['test', 'order-confirmation'],
-    data: ({ data }) =>
+    emails: [testEmail, orderConfirmationEmail],
+    data: ({ data }): PurchaseOrderData | undefined =>
         data.order.id === 1
             ? { purchaseOrderNumber: 'PO-4711', lineComments: { '11': 'Gift wrap' } }
             : undefined,
-    sample: () => ({ purchaseOrderNumber: 'PO-SAMPLE' }),
-    details: { purchaseOrderNumber: { label: 'PO number', value: d => d.purchaseOrderNumber } },
-    lineDetails: { lineComment: { label: 'Comment', value: (d, line) => d.lineComments?.[String(line.id)] } },
+    sample: (): PurchaseOrderData => ({ purchaseOrderNumber: 'PO-SAMPLE' }),
+    rows: {
+        details: { purchaseOrderNumber: { label: 'PO number', value: d => d.purchaseOrderNumber } },
+        lineDetails: {
+            lineComment: { label: 'Comment', value: (d, line) => d.lineComments?.[String(line.id)] },
+        },
+    },
 });
 
 const options = { injector: {} as any, globals: {}, defaultFrom: 'x@test.com' };
@@ -154,7 +177,7 @@ describe('email extensions', () => {
     it('report the extension stage and name when they throw', async () => {
         const failing = defineEmailExtension({
             name: 'broken',
-            data: () => {
+            data: (): object => {
                 throw new Error('boom');
             },
         });
@@ -174,9 +197,18 @@ describe('email extensions', () => {
             name: 'clash',
             emails: ['order-confirmation'],
             data: () => ({}),
-            details: { orderCode: { label: 'Order', value: () => 'x' } },
+            variables: { orderCode: { label: 'Order', value: () => 'x' } },
         });
         expect(() => validateEmailExtensions([clash], defaultEmails)).toThrow(
+            'adds the variable "orderCode" to the "order-confirmation" email',
+        );
+        const rowClash = defineEmailExtension({
+            name: 'row-clash',
+            emails: [orderConfirmationEmail],
+            data: () => ({}),
+            rows: { details: { orderCode: { label: 'Order', value: () => 'x' } } },
+        });
+        expect(() => validateEmailExtensions([rowClash], defaultEmails)).toThrow(
             'adds the variable "orderCode" to the "order-confirmation" email',
         );
         expect(() => validateEmailExtensions([purchaseOrder], [...defaultEmails, testEmail])).not.toThrow();
@@ -185,21 +217,57 @@ describe('email extensions', () => {
     it('may not override a built-in variable', () => {
         const shopName = defineEmailExtension({
             name: 'shop-name',
-            details: { shopName: { label: 'Shop', value: () => 'x' } },
+            variables: { shopName: { label: 'Shop', value: () => 'x' } },
         });
         expect(() => validateEmailExtensions([shopName], defaultEmails)).toThrow(
             'but the built-in variables already has one',
         );
     });
 
-    it('may not use one key in both details and lineDetails', () => {
+    it('may not use one row key in two extension points', () => {
         const both = defineEmailExtension({
             name: 'both',
-            details: { comment: { label: 'Comment', value: () => 'x' } },
-            lineDetails: { comment: { label: 'Line comment', value: () => 'y' } },
+            emails: [orderConfirmationEmail],
+            rows: {
+                details: { comment: { label: 'Comment', value: () => 'x' } },
+                lineDetails: { comment: { label: 'Line comment', value: () => 'y' } },
+            },
         });
         expect(() => validateEmailExtensions([both], defaultEmails)).toThrow(
-            'uses the keys comment in both `details` and `lineDetails`',
+            'adds the content slot "commentLabel" to the "order-confirmation" email, but the extension "both" already has one',
+        );
+    });
+
+    it('may only fill extension points that every targeted email declares', () => {
+        // A type cast, `any` or a project's own definition can get past the types.
+        const lines = defineEmailExtension({
+            name: 'lines',
+            emails: [orderConfirmationEmail],
+            rows: { lineDetails: { lineNote: { label: 'Note', value: () => 'x' } } },
+        });
+        expect(() => validateEmailExtensions([lines], defaultEmails)).not.toThrow();
+        const projectOrderConfirmation = defineEmail({
+            ...orderConfirmationEmail,
+            extensionPoints: { details: emailDetails },
+        });
+        expect(() => validateEmailExtensions([lines], [projectOrderConfirmation])).toThrow(
+            'The email extension "lines" adds rows to the extension point "lineDetails", which the ' +
+                '"order-confirmation" email does not declare. It declares: details.',
+        );
+        const refunded = { ...lines, name: 'refunded', emails: [orderRefundedEmail] } as any;
+        expect(() => validateEmailExtensions([refunded], defaultEmails)).toThrow(
+            'which the "order-refunded" email does not declare',
+        );
+        const register = { ...lines, name: 'register', emails: [emailVerificationEmail] } as any;
+        expect(() => validateEmailExtensions([register], defaultEmails)).toThrow(
+            'which the "email-verification" email does not declare. It declares: none.',
+        );
+    });
+
+    it('must name their emails to have rows', () => {
+        const everyEmail = { name: 'every-email', rows: { details: {} } } as any;
+        expect(() => validateEmailExtensions([everyEmail], defaultEmails)).toThrow(
+            'The email extension "every-email" has rows, so it must name its emails',
         );
     });
 
@@ -255,23 +323,49 @@ describe('rendering the rows of email extensions', () => {
         'purchase-order': { purchaseOrderNumber: 'PO-4711', lineComments: { '11': 'Gift wrap' } },
     };
 
-    it('shows the details and the line details in the default order emails', async () => {
+    it('shows the rows of both points in the default order emails', async () => {
         const result = await renderOrderConfirmation(renderService(defaultEmails, [purchaseOrder]), data);
         expect(result.text).toContain('PO number');
         expect(result.text).toContain('PO-4711');
         expect(result.text).toContain('Comment: Gift wrap');
         expect(result.text.match(/Comment:/g)).toHaveLength(1);
+        expect(result.warnings).toEqual([]);
+    });
+
+    it('reports an extension point with rows that the template does not render', async () => {
+        const projectEmail = defineEmail({
+            ...orderConfirmationEmail,
+            template: defineEmailTemplate<any>({
+                subject: 'Order',
+                body: () => <EmailExtensionRows point={emailDetails} />,
+            }),
+        });
+        const result = await renderOrderConfirmation(
+            renderService([projectEmail], [purchaseOrder]),
+            // Reported without data too: the template never asks for the rows of the point.
+            undefined,
+        );
+        expect(result.warnings).toEqual([
+            expect.stringContaining(
+                'The template of the "order-confirmation" email does not render the extension point "lineDetails" ' +
+                    '(Order line), so the rows of the email extensions "purchase-order" are missing.',
+            ),
+        ]);
+        const plain = await renderOrderConfirmation(renderService([projectEmail]));
+        expect(plain.warnings).toEqual([]);
     });
 
     it('names the extension when a value() throws while rendering', async () => {
         const failing = defineEmailExtension({
             name: 'broken-value',
-            emails: ['order-confirmation'],
-            details: {
-                broken: {
-                    label: 'Broken',
-                    value: () => {
-                        throw new Error('boom');
+            emails: [orderConfirmationEmail],
+            rows: {
+                details: {
+                    broken: {
+                        label: 'Broken',
+                        value: () => {
+                            throw new Error('boom');
+                        },
                     },
                 },
             },
@@ -294,16 +388,37 @@ describe('rendering the rows of email extensions', () => {
             languageCode: LanguageCode.en,
         });
         expect(template.content?.purchaseOrderNumberLabel).toEqual({
-            label: 'Label: PO number',
+            label: 'Details: PO number',
             default: 'PO number',
         });
-        expect(template.content?.lineCommentLabel?.default).toBe('Comment');
+        expect(template.content?.lineCommentLabel).toEqual({
+            label: 'Order line: Comment',
+            default: 'Comment',
+        });
+        // A row of a per-item point is not a variable: it has a value for each item.
+        expect(listEmailVariables(template).map(v => v.name)).not.toContain('lineComment');
         expect(listEmailVariables(template).map(v => v.name)).toContain('purchaseOrderNumber');
         const { template: other } = await service.resolveTemplate(RequestContext.empty(), {
             type: 'order-cancelled',
             languageCode: LanguageCode.en,
         });
         expect(other.content).not.toHaveProperty('purchaseOrderNumberLabel');
+    });
+
+    it('adds variables, but no label fields, to an email without extension points', async () => {
+        const loyalty = defineEmailExtension({
+            name: 'loyalty',
+            emails: ['email-verification'],
+            data: () => ({ points: 120 }),
+            variables: { loyaltyPoints: { label: 'Loyalty points', value: d => d.points } },
+        });
+        const service = renderService(defaultEmails, [loyalty]);
+        const { template } = await service.resolveTemplate(RequestContext.empty(), {
+            type: 'email-verification',
+            languageCode: LanguageCode.en,
+        });
+        expect(listEmailVariables(template).map(v => v.name)).toContain('loyaltyPoints');
+        expect(Object.keys(template.content ?? {}).filter(name => name.startsWith('loyalty'))).toEqual([]);
     });
 
     it('uses the stored text of a label and fills in the variable', async () => {
@@ -328,6 +443,83 @@ describe('rendering the rows of email extensions', () => {
         const result = await renderOrderConfirmation(service, data);
         expect(result.text).toContain('Bestellnummer');
         expect(result.text).toContain('Your order PO-4711 is confirmed.');
+    });
+});
+
+describe('an email that is not about an order', () => {
+    interface QuoteLine {
+        id: string;
+        sku: string;
+    }
+    const quoteLineDetails = defineEmailExtensionPoint<QuoteLine>({ label: 'Quote line', perItem: true });
+
+    function QuoteLineCell({ line }: Readonly<{ line: QuoteLine }>) {
+        const rows = useEmailExtensionRows(quoteLineDetails, line);
+        return (
+            <EmailText>
+                {line.sku}
+                {rows.map(row => ` [${row.key}=${row.value}]`).join('')}
+            </EmailText>
+        );
+    }
+
+    const quoteEmail = defineEmail({
+        type: 'quote-sent',
+        event: TestEvent,
+        extensionPoints: { details: emailDetails, quoteLineDetails },
+        data: () => ({ quote: { code: 'Q-1', lines: [{ id: 'a', sku: 'SKU-A' }] } }),
+        recipient: () => 'a@test.com',
+        template: defineEmailTemplate<any>({
+            subject: 'Your quote',
+            body: props => (
+                <>
+                    {props.quote.lines.map((line: QuoteLine) => (
+                        <QuoteLineCell key={line.id} line={line} />
+                    ))}
+                    <EmailExtensionRows point={emailDetails} />
+                </>
+            ),
+        }),
+    });
+
+    const quoteExtension = defineEmailExtension({
+        name: 'quote-extras',
+        emails: [quoteEmail, orderConfirmationEmail],
+        data: ({ data }) => ('quote' in data ? { reference: `REF-${data.quote.code}` } : undefined),
+        rows: { details: { quoteReference: { label: 'Reference', value: d => d.reference } } },
+    });
+    const quoteLineExtension = defineEmailExtension({
+        name: 'quote-lines',
+        emails: [quoteEmail],
+        data: () => ({ discounted: { a: '10%' } as Record<string, string> }),
+        rows: {
+            quoteLineDetails: { discount: { label: 'Discount', value: (d, line) => d.discounted[line.id] } },
+        },
+    });
+
+    it('gets the rows of a shared point and of its own point', async () => {
+        const extensions = [quoteExtension, quoteLineExtension];
+        expect(() => validateEmailExtensions(extensions, [quoteEmail, orderConfirmationEmail])).not.toThrow();
+        const job = await prepared(quoteEmail as any, new TestEvent(ctx, 1), { extensions });
+        const service = renderService([quoteEmail, orderConfirmationEmail], extensions);
+        const result = await service.render(RequestContext.empty(), {
+            type: 'quote-sent',
+            from: 'x',
+            templateVars: job.templateVars,
+            languageCode: LanguageCode.en,
+        });
+        expect(result.text).toContain('SKU-A [discount=10%]');
+        expect(result.text).toContain('Reference');
+        expect(result.text).toContain('REF-Q-1');
+        expect(result.warnings).toEqual([]);
+        const { template } = await service.resolveTemplate(RequestContext.empty(), {
+            type: 'quote-sent',
+            languageCode: LanguageCode.en,
+        });
+        expect(template.content?.discountLabel).toEqual({
+            label: 'Quote line: Discount',
+            default: 'Discount',
+        });
     });
 });
 

@@ -1,6 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 
-import { detailLabelSlot, useEmailExtensionRows } from '../email-extension';
+import {
+    emailDetails,
+    EmailExtensionPoint,
+    orderLineDetails,
+    rowLabelSlot,
+    useEmailExtensionRows,
+} from '../email-extension';
 import { useEmailContent } from '../template/email-content';
 
 import { emailTheme, FormattedDate, Money } from './blocks';
@@ -242,7 +248,7 @@ function LineName({
 }: Readonly<{ name: string; quantity: number; lineId?: string | number | null }>) {
     const quantityLabel = useEmailLabel('labelQuantity');
     const content = useEmailContent();
-    const details = useEmailExtensionRows().lineDetails({ id: lineId });
+    const details = useEmailExtensionRows(orderLineDetails, { id: lineId });
     return (
         <>
             <span style={{ fontWeight: 600, color: emailTheme.heading }}>{name}</span>
@@ -254,7 +260,7 @@ function LineName({
                 <span key={row.key}>
                     <br />
                     <span style={{ fontSize: '13px', color: emailTheme.muted }}>
-                        {`${content[detailLabelSlot(row.key)] ?? row.key}: ${row.value}`}
+                        {`${content[rowLabelSlot(row.key)] ?? row.key}: ${row.value}`}
                     </span>
                 </span>
             ))}
@@ -264,25 +270,36 @@ function LineName({
 
 /**
  * @description
- * The label and value rows that the {@link EmailExtension}s add to the email, such as a PO number,
- * in a box. Place it directly in {@link EmailLayout}. Renders nothing when there are none. The
- * default order emails show it under the order summary.
+ * The label and value rows that the {@link EmailExtension}s add to an extension point about the
+ * email as a whole, such as a PO number, in a box. `point` defaults to {@link emailDetails}, the
+ * `details` point of the default order emails. Place it directly in {@link EmailLayout}. Renders
+ * nothing when there are no rows.
+ *
+ * A template must render each extension point that its definition declares. For a per-item point
+ * (such as the lines of a quote), read the rows of each item with {@link useEmailExtensionRows}.
+ *
+ * @example
+ * ```tsx
+ * <EmailExtensionRows point={emailDetails} />
+ * ```
  *
  * @docsCategory core plugins/Email
  * @docsPage Email components
  * @since 4.0.0
  */
-export function EmailExtensionDetails() {
+export function EmailExtensionRows({
+    point = emailDetails,
+}: Readonly<{ point?: EmailExtensionPoint<void> }>) {
     const content = useEmailContent();
-    const { details } = useEmailExtensionRows();
-    if (!details.length) {
+    const rows = useEmailExtensionRows(point);
+    if (!rows.length) {
         return null;
     }
     return (
         <Box>
-            {details.map((row, index) => (
+            {rows.map((row, index) => (
                 <Section key={row.key} style={index ? { marginTop: '10px' } : undefined}>
-                    <Text style={label}>{content[detailLabelSlot(row.key)] ?? row.key}</Text>
+                    <Text style={label}>{content[rowLabelSlot(row.key)] ?? row.key}</Text>
                     <Text style={{ ...value, whiteSpace: 'pre-line' }}>{row.value}</Text>
                 </Section>
             ))}

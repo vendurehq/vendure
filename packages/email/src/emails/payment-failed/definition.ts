@@ -1,6 +1,7 @@
 import { Order, PaymentStateTransitionEvent, RequestContext } from '@vendure/core';
 
 import { defineEmail, OrderEmailTarget } from '../../define-email';
+import { orderEmailExtensionPoints } from '../../email-extension';
 import { markPackageDefault } from '../../template/email-template';
 import {
     findSampleOrderWithTarget,
@@ -60,6 +61,7 @@ function createEvent(ctx: RequestContext, order: Order, targetId: string) {
  */
 export const paymentFailedEmail = defineEmail({
     type: 'payment-failed',
+    extensionPoints: orderEmailExtensionPoints,
     label: 'Payment failed',
     event: PaymentStateTransitionEvent,
     context: orderEmailContext<PaymentStateTransitionEvent>(event => event.order.id),

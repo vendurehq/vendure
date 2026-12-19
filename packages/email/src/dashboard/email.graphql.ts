@@ -87,6 +87,7 @@ export const previewEmailQuery = graphql(`
             text
             templateOrigin
             contentOrigins
+            warnings
         }
     }
 `);

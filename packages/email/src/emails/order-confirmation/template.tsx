@@ -3,13 +3,14 @@ import { EmailBranding } from '../../components/branding';
 import { orderHighlightsContent, orderSummaryContent } from '../../components/labels';
 import {
     AddressBlock,
-    EmailExtensionDetails,
+    EmailExtensionRows,
     EmailOrder,
     EmailShippingLine,
     OrderHighlights,
     OrderSummary,
 } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
+import { emailDetails } from '../../email-extension';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -49,7 +50,7 @@ export const OrderConfirmationTemplate = defineEmailTemplate<OrderConfirmationPr
                     <EmailHeading>{content.summaryHeading}</EmailHeading>
                     <OrderSummary order={order} shippingLines={shippingLines} />
                 </EmailSection>
-                <EmailExtensionDetails />
+                <EmailExtensionRows point={emailDetails} />
                 {order.shippingAddress ? (
                     <EmailSection>
                         <EmailHeading>{content.addressHeading}</EmailHeading>

@@ -40,11 +40,11 @@ export class EmailService {
         this.directProcessor = processor;
     }
 
-    get emails(): Array<EmailDefinition<any, any>> {
+    get emails(): Array<EmailDefinition<any, any, any>> {
         return this.options.emails;
     }
 
-    getDefinition(type: string): EmailDefinition<any, any> | undefined {
+    getDefinition(type: string): EmailDefinition<any, any, any> | undefined {
         return this.options.emails.find(e => e.type === type);
     }
 
@@ -65,7 +65,7 @@ export class EmailService {
      * so it holds exactly what the template will receive in the worker.
      */
     async prepare(
-        definition: EmailDefinition<any, any>,
+        definition: EmailDefinition<any, any, any>,
         event: EventWithContext,
         options: { languageCode?: LanguageCode; preview?: boolean } = {},
     ): Promise<PrepareEmailResult> {

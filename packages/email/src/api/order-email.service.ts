@@ -132,7 +132,7 @@ export class OrderEmailService {
         return { job: result.job, target, emailCtx };
     }
 
-    private getOrderEmail(type: string): EmailDefinition<any, any> {
+    private getOrderEmail(type: string): EmailDefinition<any, any, any> {
         const definition = this.emailService.getDefinition(type);
         if (!definition?.orderSend) {
             throw new UserInputError(`There is no order email of type "${type}"`);
@@ -142,7 +142,7 @@ export class OrderEmailService {
 
     private async getEligibleTarget(
         ctx: RequestContext,
-        definition: EmailDefinition<any, any>,
+        definition: EmailDefinition<any, any, any>,
         order: Order,
         targetId: string,
     ): Promise<OrderEmailTarget> {
@@ -179,7 +179,7 @@ export class OrderEmailService {
         return createOrderEmailContext(this.injector, ctx, order.id, languageCode);
     }
 
-    private orderSend(definition: EmailDefinition<any, any>) {
+    private orderSend(definition: EmailDefinition<any, any, any>) {
         if (!definition.orderSend) {
             throw new UserInputError(`"${definition.type}" cannot be sent from the order page`);
         }

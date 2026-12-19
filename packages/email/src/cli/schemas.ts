@@ -24,12 +24,20 @@ const contentOrigins = z
     .optional()
     .describe('Where the text of each content slot comes from: draft, store, all-stores or default');
 
+const warnings = z
+    .array(z.string())
+    .optional()
+    .describe(
+        'Problems that did not stop the render, e.g. an extension point with rows that the template did not render',
+    );
+
 const renderedEmail = z.looseObject({
     subject: z.string(),
     from: z.string(),
     recipient: z.string(),
     templateOrigin: z.string().optional(),
     contentOrigins,
+    warnings,
     htmlPath: z.string().describe('The file the HTML was written to'),
     textPath: z.string().describe('The file the plain text was written to'),
 });
@@ -148,6 +156,7 @@ export const check = {
                 subject: z.string().optional(),
                 stage: z.string().optional(),
                 error: z.string().optional(),
+                warnings,
             }),
         ),
     }),

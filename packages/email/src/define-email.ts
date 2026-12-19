@@ -6,7 +6,9 @@ import { serializeAttachments } from './attachment-utils';
 import {
     EMAIL_EXTENSIONS_KEY,
     EmailExtension,
+    EmailExtensionPoints,
     loadEmailExtensionData,
+    NoEmailExtensionPoints,
     runEmailExtensionFilters,
 } from './email-extension';
 import { EmailTemplate, markPluginTemplate } from './template/email-template';
@@ -120,6 +122,7 @@ export type SampleEventFn<Event> = (input: {
 export interface EmailDefinition<
     Event extends EventWithContext = EventWithContext,
     Data extends object = any,
+    Points extends EmailExtensionPoints = NoEmailExtensionPoints,
 > {
     /** Unique name of the email, e.g. `'order-confirmation'`. */
     type: string;
@@ -162,6 +165,15 @@ export interface EmailDefinition<
     template: EmailTemplate<Data & GlobalTemplateVars>;
     sample?: SampleEventFn<Event>;
     orderSend?: OrderEmailSend<Event>;
+    /**
+     * The places in this email where {@link EmailExtension}s can add label and value rows, by key,
+     * e.g. `{ details: emailDetails, quoteLineDetails }`. The template (or a component it uses,
+     * such as {@link OrderSummary}) must render each of them with {@link useEmailExtensionRows};
+     * `vendure email check` and the preview report a point with rows that was not rendered. The
+     * default order emails declare {@link orderEmailExtensionPoints}; the other default emails
+     * declare none. See {@link defineEmailExtensionPoint}.
+     */
+    extensionPoints?: Points;
 }
 
 /**
@@ -184,9 +196,11 @@ export interface EmailDefinition<
  * @docsPage defineEmail
  * @since 4.0.0
  */
-export function defineEmail<Event extends EventWithContext, Data extends object = Record<string, never>>(
-    definition: EmailDefinition<Event, Data>,
-): EmailDefinition<Event, Data> {
+export function defineEmail<
+    Event extends EventWithContext,
+    Data extends object = Record<string, never>,
+    Points extends EmailExtensionPoints = NoEmailExtensionPoints,
+>(definition: EmailDefinition<Event, Data, Points>): EmailDefinition<Event, Data, Points> {
     return definition;
 }
 
@@ -210,7 +224,7 @@ export function defineEmail<Event extends EventWithContext, Data extends object 
  * @docsPage defineEmail
  * @since 4.0.0
  */
-export function definePluginEmails<T extends Array<EmailDefinition<any, any>>>(
+export function definePluginEmails<T extends Array<EmailDefinition<any, any, any>>>(
     packageName: string,
     emails: T,
 ): T {
@@ -229,7 +243,8 @@ export function definePluginEmails<T extends Array<EmailDefinition<any, any>>>(
  * @docsPage defineEmail
  * @since 4.0.0
  */
-export type EmailData<D> = D extends EmailDefinition<any, infer Data> ? Data & GlobalTemplateVars : never;
+export type EmailData<D> =
+    D extends EmailDefinition<any, infer Data, any> ? Data & GlobalTemplateVars : never;
 
 export type PrepareEmailResult =
     | { status: 'ready'; job: EmailJobData }
@@ -254,7 +269,7 @@ export type PrepareEmailStage =
  * sends from the dashboard and the dev tooling, so they all behave the same.
  */
 export async function prepareEmail(
-    definition: EmailDefinition<any, any>,
+    definition: EmailDefinition<any, any, any>,
     event: EventWithContext,
     options: {
         injector: Injector;
@@ -264,7 +279,7 @@ export async function prepareEmail(
         /** The language chosen for a send from the order page or a preview. */
         languageCode?: LanguageCode;
         /** The configured email extensions. */
-        extensions?: Array<EmailExtension<any, any, any>>;
+        extensions?: Array<EmailExtension<any, any>>;
         /** True for a preview, so that the extensions' `sample` functions fill in missing data. */
         preview?: boolean;
     },

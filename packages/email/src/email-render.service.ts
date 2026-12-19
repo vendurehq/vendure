@@ -7,6 +7,7 @@ import { createElement } from 'react';
 
 import { EMAIL_DATA_TABLE_CLASS } from './components/order-blocks';
 import { EMAIL_OPTIONS } from './constants';
+import { EmailDefinition } from './define-email';
 import { EmailContentScope, EmailContentService } from './email-content.service';
 import { buildEmailExtensionRows, EmailExtensionReactContext, withExtensionContent } from './email-extension';
 import { editableSlotToken, markEditableContent } from './template/editable-content';
@@ -79,6 +80,11 @@ export interface RenderedEmail {
     templateOrigin: EmailTemplateOrigin;
     /** Where the text of each content slot came from. */
     contentOrigins: Record<string, EmailContentOrigin>;
+    /**
+     * Problems that did not stop the render, e.g. an extension point that extensions fill with
+     * rows but that the template did not render, so that the rows are missing.
+     */
+    warnings: string[];
 }
 
 /**
@@ -105,7 +111,7 @@ export class EmailRenderService {
         );
         const { template, origin } = input.template
             ? {
-                  template: withExtensionContent(input.template, this.extensions, input.type),
+                  template: withExtensionContent(input.template, this.extensions, this.email(input.type)),
                   origin: 'override' as const,
               }
             : await this.resolveTemplate(ctx, { type: input.type, languageCode, storeCode });
@@ -116,7 +122,12 @@ export class EmailRenderService {
             : undefined;
         const overrides = input.contentScope === 'all-stores' ? { allStores: stored?.allStores } : stored;
         const content = resolveEmailContent(template, vars, variableContext, overrides, input.contentDraft);
-        const extensionRows = buildEmailExtensionRows(this.extensions, input.type, vars, variableContext);
+        const extensionRows = buildEmailExtensionRows(
+            this.extensions,
+            this.email(input.type),
+            vars,
+            variableContext,
+        );
         const element = createElement(
             EmailRenderReactContext.Provider,
             { value: { type: input.type, ...variableContext } },
@@ -156,6 +167,13 @@ export class EmailRenderService {
             text,
             templateOrigin: origin,
             contentOrigins: content.origins,
+            warnings: (extensionRows?.unrenderedPoints() ?? []).map(
+                ({ point, label, extensions }) =>
+                    `The template of the "${input.type}" email does not render the extension point "${point}" ` +
+                    `(${label}), so the rows of the email extensions ${extensions.map(n => `"${n}"`).join(', ')} ` +
+                    'are missing. Render it with useEmailExtensionRows(), <EmailExtensionRows />, or a component ' +
+                    'that does, such as OrderSummary.',
+            ),
         };
     }
 
@@ -182,7 +200,7 @@ export class EmailRenderService {
             const loaded = await loader.load(injector, ctx, input);
             if (loaded) {
                 return {
-                    template: withExtensionContent(loaded, this.extensions, input.type),
+                    template: withExtensionContent(loaded, this.extensions, this.email(input.type)),
                     origin: `loader:${loader.name ?? loader.constructor.name}`,
                 };
             }
@@ -192,13 +210,18 @@ export class EmailRenderService {
             throw new Error(`No email of type "${input.type}" is configured`);
         }
         return {
-            template: withExtensionContent(definition.template, this.extensions, input.type),
+            template: withExtensionContent(definition.template, this.extensions, definition),
             origin: getTemplateOrigin(definition.template),
         };
     }
 
     private get extensions() {
         return this.options.extensions ?? [];
+    }
+
+    /** The configured definition of the type, or only the type when there is none. */
+    private email(type: string): Pick<EmailDefinition<any, any, any>, 'type' | 'extensionPoints'> {
+        return this.options.emails.find(e => e.type === type) ?? { type };
     }
 }
 

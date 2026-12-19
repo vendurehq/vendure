@@ -183,7 +183,7 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
         }
     }
 
-    private async handleEvent(email: EmailDefinition<any, any>, event: EventWithContext) {
+    private async handleEvent(email: EmailDefinition<any, any, any>, event: EventWithContext) {
         try {
             const result = await this.emailService.prepare(email, event);
             if (result.status === 'ready') {

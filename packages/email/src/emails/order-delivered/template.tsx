@@ -2,12 +2,13 @@ import { EmailHeading, EmailLayout, EmailSection, EmailText, EmailTitle } from '
 import { EmailBranding } from '../../components/branding';
 import { fulfillmentSummaryContent } from '../../components/labels';
 import {
-    EmailExtensionDetails,
+    EmailExtensionRows,
     EmailFulfillment,
     EmailOrder,
     FulfillmentSummary,
 } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
+import { emailDetails } from '../../email-extension';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -47,7 +48,7 @@ export const OrderDeliveredTemplate = defineEmailTemplate<OrderDeliveredProps>({
                     <EmailHeading>{content.itemsHeading}</EmailHeading>
                     <FulfillmentSummary fulfillment={fulfillment} />
                 </EmailSection>
-                <EmailExtensionDetails />
+                <EmailExtensionRows point={emailDetails} />
             </EmailLayout>
         );
     },

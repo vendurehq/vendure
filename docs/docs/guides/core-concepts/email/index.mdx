@@ -404,39 +404,43 @@ token, as long as you don't save them.
 
 ### Adding data to emails you don't own
 
-An email extension adds data, labelled values and a filter to emails that are defined elsewhere, such as the default
-order emails. A plugin or a project can show its own order data, such as a PO number or a comment of the buyer, in
-the order emails without replacing their definitions or templates. Create one with `defineEmailExtension()` and add it
-to `extensions`:
+An email extension adds data, variables, label and value rows, and a filter to emails that are defined elsewhere, such
+as the default order emails. A plugin or a project can show its own data, such as a PO number or a comment of the
+buyer, in those emails without replacing their definitions or templates. Create one with `defineEmailExtension()` and
+add it to `extensions`:
 
 ```ts title="src/email/purchase-order-extension.ts"
-import { defineEmailExtension } from '@vendure/email';
+import { defineEmailExtension, orderConfirmationEmail, orderShippedEmail } from '@vendure/email';
 
 export const purchaseOrderEmailExtension = defineEmailExtension({
     name: 'purchase-order',
     // The emails it applies to. Without it, every email.
-    emails: ['order-confirmation'],
+    emails: [orderConfirmationEmail, orderShippedEmail],
     // Runs after the definition's data(), in the email's context. Return undefined to add nothing.
+    // `data` is what the definitions' data() returned, so `data.order` is typed.
     data: async ({ data, ctx, injector }) => {
-        const order = data.order;
-        return order?.customFields?.purchaseOrderNumber
+        const purchaseOrderNumber = data.order.customFields.purchaseOrderNumber;
+        return purchaseOrderNumber
             ? {
-                  purchaseOrderNumber: order.customFields.purchaseOrderNumber,
+                  purchaseOrderNumber,
                   lineComments: Object.fromEntries(
-                      order.lines.map(line => [String(line.id), line.customFields?.comment]),
+                      data.order.lines.map(line => [String(line.id), line.customFields.comment]),
                   ),
               }
             : undefined;
     },
     // Used by previews and test emails when data() returns undefined for the sample.
     sample: () => ({ purchaseOrderNumber: 'PO-4711', lineComments: {} }),
-    // Label and value rows of the email.
-    details: {
-        purchaseOrderNumber: { label: 'PO number', value: data => data.purchaseOrderNumber },
-    },
-    // Label and value rows of each order line.
-    lineDetails: {
-        lineComment: { label: 'Comment', value: (data, line) => data.lineComments[String(line.id)] },
+    // Label and value rows, by extension point.
+    rows: {
+        // Rows about the email: shown in a box under the order summary.
+        details: {
+            purchaseOrderNumber: { label: 'PO number', value: data => data.purchaseOrderNumber },
+        },
+        // Rows for each order line: shown under the name of the line.
+        lineDetails: {
+            lineComment: { label: 'Comment', value: (data, line) => data.lineComments[String(line.id)] },
+        },
     },
 });
 ```
@@ -449,11 +453,27 @@ EmailPlugin.init({
 }),
 ```
 
-- The default order emails show the `details` in a box under the order summary. In your own template, place them
-  with `<EmailExtensionDetails />`. `OrderSummary` and `FulfillmentSummary` show the `lineDetails` under the name of
-  each line.
+The top-level keys work for every email: `name`, `emails`, `filter`, `data`, `sample` and `variables`. Rows need a
+place in the template, so they go in `rows`, by **extension point**. An email definition declares its points in
+`extensionPoints`, and its template renders them:
+
+| Point | Rows | Declared by | Rendered by |
+| --- | --- | --- | --- |
+| `details` (`emailDetails`) | about the email | the six default order emails | `<EmailExtensionRows point={emailDetails} />` |
+| `lineDetails` (`orderLineDetails`) | for each order line | the default order emails that show order lines (not `order-refunded`) | `OrderSummary`, `FulfillmentSummary` |
+
+The account emails, such as `email-verification`, declare no points, so an extension can only add `data`,
+`variables` and a `filter` to them.
+
+- With definitions in `emails`, the event and data of the extension's functions are typed, and `rows` offers only the
+  points that every listed email declares. A point that one of them lacks does not compile. `emails` also takes type
+  strings, such as `['order-delivered']`, for an extension that must not import the package of the email. The
+  functions are then untyped, and there are no rows.
+- An extension applies to the configured email with the same type, so it also extends your own version of a default
+  email (`defineEmail({ ...orderConfirmationEmail, template })`), which keeps the `extensionPoints` of the default.
 - The label of each row is a content slot named `<key>Label`, so admins can change and translate it on the Emails
-  page. Each key of `details` is also a variable, so the text can use `{{ purchaseOrderNumber }}`.
+  page. A row of `details` is also a variable, so the text can use `{{ purchaseOrderNumber }}`. `variables` adds
+  `{{ name }}` values without a row, in any email.
 - The data is stored with the email under the extension's name. A template reads it with
   `emailExtensionData(props, purchaseOrderEmailExtension)`.
 - An extension's `filter` runs after the definition's filter. It lets a plugin stop an email of another package, for
@@ -462,14 +482,53 @@ EmailPlugin.init({
 ```ts
 export const collectedOrdersEmailExtension = defineEmailExtension({
     name: 'collected-orders',
-    emails: ['order-delivered'],
-    filter: async ({ event, injector }) => !(await isCollectedInStore(injector, event)),
+    emails: [orderDeliveredEmail],
+    // `event` is a FulfillmentStateTransitionEvent
+    filter: async ({ event, injector }) => !(await isCollectedInStore(injector, event.fulfillment)),
 });
 ```
 
-The plugin refuses to start when an extension names an email that is not configured, uses one key in both `details`
-and `lineDetails`, or adds a slot or variable that a built-in variable, the email's template or another extension
-already has. An error in an extension's functions names the extension.
+The plugin refuses to start when an extension names an email that is not configured, adds rows to a point that one of
+its emails does not declare, has rows but names no emails, or adds a slot or variable that a built-in variable, the
+email's template or another extension already has. An error in an extension's functions names the extension.
+
+#### Extension points of your own emails
+
+An email of your own, or of a plugin, declares the points its template renders. It can reuse `emailDetails` and
+`orderLineDetails`, so that the extensions of the order emails can target it too, and add its own with
+`defineEmailExtensionPoint()`:
+
+```ts title="src/emails/quote-sent/definition.ts"
+import { defineEmail, defineEmailExtensionPoint, emailDetails } from '@vendure/email';
+
+// Rows for each line of a quote. The item type is what each row is about.
+export const quoteLineDetails = defineEmailExtensionPoint<QuoteLine>({ label: 'Quote line', perItem: true });
+
+export const quoteSentEmail = defineEmail({
+    type: 'quote-sent',
+    event: QuoteSentEvent,
+    extensionPoints: { details: emailDetails, quoteLineDetails },
+    // ...
+});
+```
+
+```tsx title="src/emails/quote-sent/template.tsx"
+function QuoteLineRows({ line }: { line: QuoteLine }) {
+    const content = useEmailContent();
+    const rows = useEmailExtensionRows(quoteLineDetails, line);
+    return rows.map(row => <EmailMutedText key={row.key}>{`${content[`${row.key}Label`]}: ${row.value}`}</EmailMutedText>);
+}
+
+// In the body: <QuoteLineRows line={line} /> for each line, and
+// <EmailExtensionRows point={emailDetails} /> for the rows about the quote.
+```
+
+An extension with `emails: [orderConfirmationEmail, quoteSentEmail]` can then fill `details`, the point both declare.
+In the Dashboard, each email only gets the label fields of the points it declares.
+
+A template must render every point its definition declares. If a project replaces the template and leaves a point
+out, `vendure email check`, `vendure email render` and the preview on the Emails page report the point and the
+extensions whose rows are missing.
 
 ### Emails shipped by a plugin
 

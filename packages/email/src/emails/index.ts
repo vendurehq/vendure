@@ -51,7 +51,7 @@ export * from './order-helpers';
  * @docsPage Default emails
  * @since 4.0.0
  */
-export const defaultEmails: Array<EmailDefinition<any, any>> = [
+export const defaultEmails: Array<EmailDefinition<any, any, any>> = [
     orderConfirmationEmail,
     orderShippedEmail,
     orderDeliveredEmail,

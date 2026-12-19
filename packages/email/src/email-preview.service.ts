@@ -184,6 +184,7 @@ export class EmailPreviewService {
                 attachments: job.attachments.map(a => ({ filename: a.filename ?? undefined })),
                 templateOrigin: rendered.templateOrigin,
                 contentOrigins: rendered.contentOrigins,
+                warnings: rendered.warnings,
             },
             templateVars: job.templateVars,
         };
@@ -232,7 +233,8 @@ export class EmailPreviewService {
     /**
      * @description
      * Renders every email (or the given types) in each language. Missing sample data, or a sample the
-     * filter rejects, is reported as skipped rather than failed.
+     * filter rejects, is reported as skipped rather than failed. The `warnings` of a rendered email,
+     * such as an extension point that the template does not render, are reported without failing.
      */
     async check(input: { languageCodes?: string[]; storeCode?: string; types?: string[] }, req?: Request) {
         const languageCodes = input.languageCodes?.length ? input.languageCodes : [undefined];
@@ -253,6 +255,7 @@ export class EmailPreviewService {
                         ok: true,
                         subject: result.email.subject,
                         templateOrigin: result.email.templateOrigin,
+                        ...(result.email.warnings.length ? { warnings: result.email.warnings } : {}),
                     });
                 } catch (e: any) {
                     const error = toPreviewErrorBody(e);
@@ -276,7 +279,7 @@ export class EmailPreviewService {
     }
 
     private async buildSampleEvent(
-        definition: EmailDefinition<any, any>,
+        definition: EmailDefinition<any, any, any>,
         ctx: RequestContext,
         args: Record<string, string>,
     ): Promise<EventWithContext> {

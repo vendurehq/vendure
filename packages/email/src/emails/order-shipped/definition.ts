@@ -1,6 +1,7 @@
 import { FulfillmentStateTransitionEvent } from '@vendure/core';
 
 import { defineEmail } from '../../define-email';
+import { orderEmailExtensionPoints } from '../../email-extension';
 import { markPackageDefault } from '../../template/email-template';
 import { fulfillmentEmailSend, loadFulfillmentData, orderIdOfFulfillment } from '../fulfillment-helpers';
 import { orderEmailContext } from '../order-helpers';
@@ -19,6 +20,7 @@ const { orderSend, sample } = fulfillmentEmailSend('Shipped', ['Shipped', 'Deliv
  */
 export const orderShippedEmail = defineEmail({
     type: 'order-shipped',
+    extensionPoints: orderEmailExtensionPoints,
     label: 'Order shipped',
     event: FulfillmentStateTransitionEvent,
     context: orderEmailContext<FulfillmentStateTransitionEvent>((event, injector) =>

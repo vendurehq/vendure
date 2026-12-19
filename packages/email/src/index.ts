@@ -8,14 +8,24 @@ export * from './components/order-variables';
 export * from './define-email';
 export {
     defineEmailExtension,
+    defineEmailExtensionPoint,
+    emailDetails,
     emailExtensionData,
     EmailExtension,
-    EmailExtensionDetail,
     EmailExtensionError,
     EmailExtensionInput,
-    EmailExtensionLineDetail,
+    EmailExtensionPoint,
+    EmailExtensionPoints,
     EmailExtensionRow,
-    EmailExtensionRows,
+    EmailExtensionRowArgs,
+    EmailExtensionRowsConfig,
+    EmailExtensionTarget,
+    EmailExtensionVariable,
+    EmailLineRef,
+    NoEmailExtensionPoints,
+    orderEmailExtensionPoints,
+    orderLineDetails,
+    RenderedEmailExtensionRow,
     useEmailExtensionRows,
 } from './email-extension';
 export * from './email-content.service';

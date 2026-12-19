@@ -1,6 +1,7 @@
 import { OrderStateTransitionEvent } from '@vendure/core';
 
 import { defineEmail } from '../../define-email';
+import { orderEmailExtensionPoints } from '../../email-extension';
 import { markPackageDefault } from '../../template/email-template';
 import {
     findSampleOrder,
@@ -30,6 +31,7 @@ const CONFIRMED_STATES = new Set([
  */
 export const orderConfirmationEmail = defineEmail({
     type: 'order-confirmation',
+    extensionPoints: orderEmailExtensionPoints,
     label: 'Order confirmation',
     event: OrderStateTransitionEvent,
     context: orderEmailContext<OrderStateTransitionEvent>(event => event.order.id),

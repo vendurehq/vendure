@@ -315,6 +315,14 @@ export function EmailEditorBlock({
                             }}
                         />
                     ) : null}
+                    {rendered?.warnings.length ? (
+                        // e.g. an extension point with rows that the template does not render
+                        <Alert data-testid="email-preview-warnings">
+                            <AlertDescription className="whitespace-pre-wrap">
+                                {rendered.warnings.join('\n')}
+                            </AlertDescription>
+                        </Alert>
+                    ) : null}
 
                     <div className="flex flex-wrap items-center gap-3 text-sm">
                         {editing ? (
