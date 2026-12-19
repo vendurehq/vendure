@@ -259,9 +259,11 @@ export interface ServerConfigInput {
 
 /** `src/vendure-config.ts`, with the project name and the local ports filled in. */
 export function renderServerConfig(template: string, input: ServerConfigInput): string {
-    return Handlebars.compile(template, { noEscape: true })({
-        // A string literal, so a name with a quote or a backslash cannot break the file.
-        shopName: `'${input.name.replace(/[\\']/g, String.raw`\$&`)}'`,
+    // A string literal, so a name with a quote or a backslash cannot break the file. The template
+    // writes it with `{{{ }}}`, which does not HTML-escape it.
+    const escapedName = input.name.replace(/[\\']/g, String.raw`\$&`);
+    return Handlebars.compile(template)({
+        shopName: "'" + escapedName + "'",
         storefront: input.storefront,
         serverPort: SERVER_PORT,
         storefrontPort: STOREFRONT_PORT,
