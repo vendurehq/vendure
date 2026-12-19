@@ -74,7 +74,9 @@ Then add `loyaltyPoints` to the template's props interface.
 
 To add a labelled value (such as a PO number) to emails without ejecting them, or to stop an email of another package, use an email extension in `EmailPlugin.init({ extensions })`: `defineEmailExtension({ name, emails: [orderConfirmationEmail], filter, data, sample, variables, rows: { details: {...}, lineDetails: {...} } })`. Pass definitions in `emails` to get typed data and rows. `rows` fills the extension points that every listed email declares in its `extensionPoints`: the default order emails declare `details` and (except `order-refunded`) `lineDetails`; the account emails declare none.
 
-An ejected or custom template must render every extension point its definition declares: `<EmailExtensionRows point={emailDetails} />` for `details`, and `OrderSummary` or `FulfillmentSummary` (or `useEmailExtensionRows(orderLineDetails, line)`) for `lineDetails`. `render` and `check` print a `Warning:` line (JSON: `email.warnings`, `results[].warnings`) for a point that has rows but was not rendered. Keep the component that renders it.
+An extension that should apply only to the listed emails that the project configures sets `skipUnconfiguredEmails: true`. Without it, the server refuses to start when the extension names an email that is not configured.
+
+An ejected or custom template must render every extension point its definition declares: `<EmailExtensionRows point={emailDetails} />` for `details`, and `OrderSummary` or `FulfillmentSummary` (or `<EmailExtensionItemRows point={orderLineDetails} item={line} />` under each line) for `lineDetails`. For a per-item point of your own email, render `<EmailExtensionItemRows point={myPoint} item={item} />` for each item. `useEmailExtensionRows(point, item?)` returns the rows with their `label`, for a layout of your own; do not build the label slot name yourself. `render` and `check` print a `Warning:` line (JSON: `email.warnings`, `results[].warnings`) for a point that has rows but was not rendered. Keep the component that renders it.
 
 ## Adding an email
 

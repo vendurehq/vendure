@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 /**
  * A package that ships email templates to eject: `@vendure/email`, or a plugin package whose
@@ -108,10 +109,214 @@ function rewriteRelativeImports(template: string, importPath: string): string {
     return `import { ${sorted.join(', ')} } from '${importPath}';\n` + body.replace(/^\n+/, '\n');
 }
 
+/** The names under which the email's definition and template are exported. */
+interface EmailExports {
+    definitionExport: string;
+    templateExport: string;
+}
+
+function isEmailDefinition(value: unknown, type: string): value is { type: string; template: object } {
+    return (
+        !!value &&
+        typeof value === 'object' &&
+        (value as { type?: unknown }).type === type &&
+        !!(value as { template?: unknown }).template &&
+        typeof (value as { template?: unknown }).template === 'object'
+    );
+}
+
+/**
+ * The file of the module that `importPath` names, resolved from the project like Node.js does for
+ * an `import`: through the `exports` of the package's package.json, or its `main`.
+ */
+function resolveImportPath(importPath: string, cwd: string): string {
+    const parts = importPath.split('/');
+    const packageName = importPath.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+    const subpath = `.${importPath.slice(packageName.length)}`;
+    const packageJsonFile = findPackageJson(packageName, cwd);
+    if (!packageJsonFile) {
+        throw new Error(`${packageName} is not installed`);
+    }
+    const packageDir = path.dirname(packageJsonFile);
+    const packageJson = readJson(packageJsonFile) ?? {};
+    const pick = (target: unknown): string | undefined => {
+        if (typeof target === 'string') {
+            return target;
+        }
+        if (target && typeof target === 'object' && !Array.isArray(target)) {
+            const conditions = target as Record<string, unknown>;
+            for (const condition of ['node', 'import', 'require', 'default']) {
+                const found = condition in conditions ? pick(conditions[condition]) : undefined;
+                if (found) {
+                    return found;
+                }
+            }
+        }
+        return undefined;
+    };
+    const exportsField = packageJson.exports;
+    if (exportsField !== undefined) {
+        const entries =
+            typeof exportsField === 'string' || Object.keys(exportsField).some(key => !key.startsWith('.'))
+                ? { '.': exportsField }
+                : exportsField;
+        const target = pick(entries[subpath]);
+        if (!target) {
+            throw new Error(`the "exports" of ${packageJsonFile} have no entry for "${subpath}"`);
+        }
+        return path.join(packageDir, target);
+    }
+    const base = subpath === '.' ? (packageJson.main ?? 'index.js') : subpath;
+    for (const candidate of [base, `${base}.js`, path.join(base, 'index.js')]) {
+        const file = path.join(packageDir, candidate);
+        if (existsSync(file) && !statSync(file).isDirectory()) {
+            return file;
+        }
+    }
+    throw new Error(`no file for "${subpath}" in ${packageDir}`);
+}
+
+/** The module that exports the emails of the source, loaded as the server would load it. */
+async function loadEmailsModule(source: EmailTemplateSource, cwd: string): Promise<Record<string, unknown>> {
+    let file: string;
+    if (source.importPath === '@vendure/email') {
+        // lib/emails/index.js when built, src/emails/index.ts when run from source
+        const dir = path.join(__dirname, '../emails');
+        file = ['index.js', 'index.ts'].map(name => path.join(dir, name)).find(f => existsSync(f)) ?? dir;
+    } else {
+        file = resolveImportPath(source.importPath, cwd);
+    }
+    return (await import(pathToFileURL(file).href)) as Record<string, unknown>;
+}
+
+/**
+ * The names of the email's exports, read from the module that the package exports its emails from:
+ * the export whose value is the definition of the email type, and the export whose value is its
+ * template. This works however the definition and template are built, for example with a helper
+ * function of the package.
+ */
+async function exportsFromModule(
+    source: EmailTemplateSource,
+    type: string,
+    cwd: string,
+): Promise<Partial<EmailExports>> {
+    const emailsModule = await loadEmailsModule(source, cwd);
+    const entries = Object.entries(emailsModule);
+    const definition = entries.find(([, value]) => isEmailDefinition(value, type));
+    if (!definition) {
+        return {};
+    }
+    const template = (definition[1] as { template: object }).template;
+    return {
+        definitionExport: definition[0],
+        templateExport: entries.find(([, value]) => value === template)?.[0],
+    };
+}
+
+/** The names of the `export const`, `export function` and `export { }` declarations of a source file. */
+function exportedNames(source: string): string[] {
+    const names = new Set<string>();
+    for (const match of source.matchAll(/^export\s+(?:const|let|var|function)\s+(\w+)/gm)) {
+        names.add(match[1]);
+    }
+    for (const match of source.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)) {
+        for (const entry of match[1].split(',')) {
+            const name = entry
+                .trim()
+                .split(/\s+as\s+/)
+                .pop();
+            if (name && !name.startsWith('type ')) {
+                names.add(name);
+            }
+        }
+    }
+    return [...names];
+}
+
+/**
+ * The names of the email's exports, read from the source files when the module can not be loaded,
+ * e.g. in a package that is not built. The definition is the only export of `definition.ts`, or the
+ * one whose declaration names the email type. The template is the export of `template.tsx` that
+ * `definition.ts` imports, or its only export.
+ */
+function exportsFromSource(type: string, definition: string, template: string): Partial<EmailExports> {
+    const declarations = definition.split(/^(?=export\s)/m);
+    const definitionNames = exportedNames(definition);
+    const definitionExport =
+        definitionNames.length === 1
+            ? definitionNames[0]
+            : definitionNames.find(name =>
+                  declarations.some(
+                      declaration =>
+                          exportedNames(declaration).includes(name) &&
+                          (declaration.includes(`'${type}'`) || declaration.includes(`"${type}"`)),
+                  ),
+              );
+    const templateNames = exportedNames(template);
+    const imported = /import\s*(?:type\s+)?\{([^}]*)\}\s*from\s*['"]\.\/template['"]/.exec(definition)?.[1];
+    const importedNames = (imported ?? '').split(',').map(entry => entry.trim().split(/\s+as\s+/)[0]);
+    const templateExport =
+        templateNames.find(name => importedNames.includes(name)) ??
+        (templateNames.length === 1 ? templateNames[0] : undefined);
+    return { definitionExport, templateExport };
+}
+
+async function findEmailExports(
+    source: EmailTemplateSource,
+    type: string,
+    sourceDir: string,
+    cwd: string,
+    files: { definition: string; template: string },
+): Promise<EmailExports> {
+    let fromModule: Partial<EmailExports> = {};
+    let loadError: string | undefined;
+    try {
+        fromModule = await exportsFromModule(source, type, cwd);
+    } catch (error) {
+        loadError = error instanceof Error ? error.message : String(error);
+    }
+    const fromSource = exportsFromSource(type, files.definition, files.template);
+    const definitionExport = fromModule.definitionExport ?? fromSource.definitionExport;
+    // The ejected definition imports the template from the copied template.tsx, so the name must be
+    // one that the file declares.
+    const templateNames = exportedNames(files.template);
+    const templateExport = [fromModule.templateExport, fromSource.templateExport].find(
+        name => name && templateNames.includes(name),
+    );
+    if (definitionExport && templateExport) {
+        return { definitionExport, templateExport };
+    }
+    const reasons = [
+        loadError
+            ? `${source.importPath} could not be loaded (${loadError})`
+            : `${source.importPath} does not export ${
+                  fromModule.definitionExport ? 'the template of' : 'a definition of'
+              } the "${type}" email`,
+    ];
+    if (!definitionExport) {
+        reasons.push(
+            `${path.join(sourceDir, 'definition.ts')} does not have exactly one export, or one that names ` +
+                `the type '${type}'`,
+        );
+    }
+    if (!templateExport) {
+        reasons.push(
+            `${path.join(sourceDir, 'template.tsx')} does not have exactly one export, or one that ` +
+                'definition.ts imports from "./template"',
+        );
+    }
+    throw new Error(
+        `Could not find the exports of the "${type}" email of ${source.packageName}: ${reasons.join('; ')}. ` +
+            `Export the definition and the template from ${source.importPath}.`,
+    );
+}
+
 /**
  * Copies an email's template into the project and writes a definition that spreads the package's
  * definition. The email is looked up in `@vendure/email` first, then in the plugin packages that
- * declare email templates (see {@link emailTemplateSources}).
+ * declare email templates (see {@link emailTemplateSources}). The names of the definition and the
+ * template are read from the package's emails module, so that emails built with a helper function
+ * can be ejected too.
  */
 export async function ejectTemplate(type: string, dir: string, force: boolean, cwd = process.cwd()) {
     const sources = emailTemplateSources(cwd);
@@ -131,11 +336,10 @@ export async function ejectTemplate(type: string, dir: string, force: boolean, c
     const sourceDir = path.join(source.dir, type);
     const template = await fs.readFile(path.join(sourceDir, 'template.tsx'), 'utf-8');
     const definition = await fs.readFile(path.join(sourceDir, 'definition.ts'), 'utf-8');
-    const definitionExport = /export const (\w+) = defineEmail\(/.exec(definition)?.[1];
-    const templateExport = /export const (\w+) = defineEmailTemplate/.exec(template)?.[1];
-    if (!definitionExport || !templateExport) {
-        throw new Error(`Could not read the exports of the "${type}" email`);
-    }
+    const { definitionExport, templateExport } = await findEmailExports(source, type, sourceDir, cwd, {
+        definition,
+        template,
+    });
     const ejectedTemplate =
         `// Ejected from ${source.packageName}. Edit freely: this file is now owned by the project.\n` +
         rewriteRelativeImports(template, source.importPath);

@@ -2,7 +2,7 @@ import { Injector, RequestContext } from '@vendure/core';
 import { createContext, useContext } from 'react';
 
 import type { EmailDefinition } from './define-email';
-import { builtInEmailVariables } from './template/email-content';
+import { builtInEmailVariables, useEmailContent } from './template/email-content';
 import {
     EmailContentSlot,
     EmailTemplate,
@@ -320,6 +320,19 @@ export interface EmailExtension<
      */
     emails?: Target[];
     /**
+     * When true, the emails in `emails` that the project does not configure are skipped. By
+     * default the plugin refuses to start when the extension names an email that is not
+     * configured, so that a mistake shows at once.
+     *
+     * Set it on an extension that a plugin ships for several emails, such as the default order
+     * emails, so that it works in a project that configures only some of them. The typing of
+     * `rows` does not change: it still offers only the extension points that every listed email
+     * declares.
+     *
+     * @default false
+     */
+    skipUnconfiguredEmails?: boolean;
+    /**
      * Return false to not send the email. Runs after the definition's `filter`, so that a plugin
      * can stop an email of another package, e.g. the default `order-delivered` email for an order
      * that is collected in a store.
@@ -447,7 +460,17 @@ export function extensionAppliesTo(extension: RegisteredExtension, type: string)
     return !extension.emails || extension.emails.some(target => targetType(target) === type);
 }
 
-/** The name of the content slot of the label of a row. */
+/**
+ * @description
+ * The name of the content slot that holds the label of an extension row with the given key: the
+ * key followed by `Label`, e.g. `purchaseOrderNumberLabel`. Admins edit the label in the Dashboard
+ * under this name. Templates do not need it to show a row: {@link useEmailExtensionRows} returns the
+ * label of each row.
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage defineEmailExtension
+ * @since 4.0.0
+ */
 export function rowLabelSlot(key: string): string {
     return `${key}Label`;
 }
@@ -556,7 +579,7 @@ export function withExtensionContent(
  * definition bypasses them). Throws on the first problem:
  *
  * - the extensions have unique names;
- * - the emails they name are configured;
+ * - the emails they name are configured, unless they set `skipUnconfiguredEmails`;
  * - an extension with `rows` names its emails, and each configured email it names declares every
  *   extension point that the rows fill;
  * - the slots and variables they add to an email do not clash with those of its template, the
@@ -576,10 +599,12 @@ export function validateEmailExtensions(
     for (const extension of extensions) {
         const targets = (extension.emails ?? []).map(targetType);
         const unknown = targets.filter(type => !emails.some(e => e.type === type));
-        if (unknown.length) {
+        if (unknown.length && !extension.skipUnconfiguredEmails) {
             throw new Error(
                 `The email extension "${extension.name}" names emails that are not configured: ` +
-                    `${unknown.join(', ')}. Configured: ${emails.map(e => e.type).join(', ')}`,
+                    `${unknown.join(', ')}. Configured: ${emails.map(e => e.type).join(', ')}. ` +
+                    'Set `skipUnconfiguredEmails: true` on the extension if it should only apply to the ' +
+                    'configured ones.',
             );
         }
         const pointKeys = Object.keys(rowsOf(extension));
@@ -708,7 +733,7 @@ export class EmailExtensionError extends Error {
 /**
  * @description
  * A row that the extensions add to an extension point of the email being rendered: the `key` of
- * the row (its label is the content slot `<key>Label`) and the text of its value.
+ * the row, its label in the language of the email, and the text of its value.
  *
  * @docsCategory core plugins/Email
  * @docsPage defineEmailExtension
@@ -716,6 +741,11 @@ export class EmailExtensionError extends Error {
  */
 export interface RenderedEmailExtensionRow {
     key: string;
+    /**
+     * The text of the row's label: the content slot {@link rowLabelSlot}(key), as edited in the
+     * Dashboard, or the `label` of the row. The key when the template renders outside an email.
+     */
+    label: string;
     value: string;
 }
 
@@ -724,7 +754,7 @@ export interface RenderedEmailExtensionRow {
  * read them for.
  */
 export interface EmailExtensionRowSource {
-    rows(point: EmailExtensionPoint<any>, item?: unknown): RenderedEmailExtensionRow[];
+    rows(point: EmailExtensionPoint<any>, item?: unknown): Array<Omit<RenderedEmailExtensionRow, 'label'>>;
     /** Marks a point as rendered without reading rows, for a per-item point with no items. */
     markRendered(point: EmailExtensionPoint<any>): void;
     /**
@@ -741,10 +771,10 @@ export const EmailExtensionReactContext = createContext<EmailExtensionRowSource 
  * @description
  * The rows that the {@link EmailExtension}s add to an extension point of the email being
  * rendered. Pass the item for a per-item point, e.g. `useEmailExtensionRows(orderLineDetails, line)`.
- * Each row has the `key` of the row and the text of its value; the label is the content slot
- * `<key>Label`, read with `useEmailContent()`. {@link EmailExtensionRows}, {@link OrderSummary}
- * and {@link FulfillmentSummary} use it. Empty outside an email that the plugin renders, and for
- * a point that the email's definition does not declare.
+ * Each row has its `key`, its `label` (the editable content slot {@link rowLabelSlot}(key)) and
+ * the text of its value. {@link EmailExtensionRows} and {@link EmailExtensionItemRows} render
+ * them. Empty outside an email that the plugin renders, and for a point that the email's
+ * definition does not declare.
  *
  * A template must render every extension point that its definition declares: `vendure email
  * check` and the preview report a point that has rows but was not read. A per-item point is read
@@ -763,7 +793,9 @@ export function useEmailExtensionRows(
     point: EmailExtensionPoint<any>,
     item?: unknown,
 ): RenderedEmailExtensionRow[] {
-    return useContext(EmailExtensionReactContext)?.rows(point, item) ?? [];
+    const content = useEmailContent();
+    const rows = useContext(EmailExtensionReactContext)?.rows(point, item) ?? [];
+    return rows.map(row => ({ ...row, label: content[rowLabelSlot(row.key)] ?? row.key }));
 }
 
 /**

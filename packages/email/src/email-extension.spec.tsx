@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ejectTemplate } from './cli/eject';
 import { EmailText } from './components/blocks';
-import { EmailExtensionRows } from './components/order-blocks';
+import { EmailExtensionItemRows, EmailExtensionRows } from './components/order-blocks';
 import { defineEmail, definePluginEmails, prepareEmail } from './define-email';
 import {
     defineEmailExtension,
@@ -15,6 +15,7 @@ import {
     emailDetails,
     emailExtensionData,
     orderEmailExtensionPoints,
+    rowLabelSlot,
     useEmailExtensionPointRendered,
     useEmailExtensionRows,
     validateEmailExtensions,
@@ -279,6 +280,26 @@ describe('email extensions', () => {
         );
     });
 
+    it('may skip the emails they name that are not configured, when they say so', () => {
+        const orderEmails = defineEmailExtension({
+            name: 'order-emails',
+            emails: [orderConfirmationEmail, orderCancelledEmail],
+            skipUnconfiguredEmails: true,
+            rows: { details: { orderNote: { label: 'Note', value: () => 'x' } } },
+        });
+        expect(() => validateEmailExtensions([orderEmails], [orderConfirmationEmail])).not.toThrow();
+        expect(() => validateEmailExtensions([orderEmails], [emailVerificationEmail])).not.toThrow();
+        // The configured emails must still declare the points that the rows fill.
+        const projectOrderConfirmation = defineEmail({ ...orderConfirmationEmail, extensionPoints: {} });
+        expect(() => validateEmailExtensions([orderEmails], [projectOrderConfirmation])).toThrow(
+            'which the "order-confirmation" email does not declare',
+        );
+        const strict = { ...orderEmails, skipUnconfiguredEmails: false } as typeof orderEmails;
+        expect(() => validateEmailExtensions([strict], [orderConfirmationEmail])).toThrow(
+            'names emails that are not configured: order-cancelled',
+        );
+    });
+
     it('name the extension when its filter throws', async () => {
         const failing = defineEmailExtension({
             name: 'broken-filter',
@@ -524,6 +545,70 @@ describe('an email that is not about an order', () => {
     });
 });
 
+describe("the rows of one item of a plugin's per-item point", () => {
+    interface ReturnLine {
+        id: string;
+        name: string;
+    }
+    const returnLineDetails = defineEmailExtensionPoint<ReturnLine>({ label: 'Return line', perItem: true });
+
+    const returnEmail = defineEmail({
+        type: 'return-requested',
+        event: TestEvent,
+        extensionPoints: { returnLineDetails },
+        data: () => ({ lines: [{ id: 'a', name: 'Laptop' }] as ReturnLine[] }),
+        recipient: () => 'a@test.com',
+        template: defineEmailTemplate<any>({
+            subject: 'Your return',
+            body: props =>
+                props.lines.map((line: ReturnLine) => (
+                    <EmailText key={line.id}>
+                        {line.name}
+                        <EmailExtensionItemRows point={returnLineDetails} item={line} />
+                    </EmailText>
+                )),
+        }),
+    });
+    const returnReasons = defineEmailExtension({
+        name: 'return-reasons',
+        emails: [returnEmail],
+        data: () => ({ reasons: { a: 'Damaged' } as Record<string, string> }),
+        rows: {
+            returnLineDetails: { returnReason: { label: 'Reason', value: (d, line) => d.reasons[line.id] } },
+        },
+    });
+
+    async function renderReturn(overrides?: Record<string, string>) {
+        const extensions = [returnReasons];
+        const job = await prepared(returnEmail as any, new TestEvent(ctx, 1), { extensions });
+        const service = new EmailRenderService(
+            { emails: [returnEmail], extensions, templateLoaders: [], defaultFrom: '' } as any,
+            moduleRef(),
+            overrides
+                ? ({ getOverrides: () => Promise.resolve({ allStores: overrides }) } as any)
+                : undefined,
+        );
+        return service.render(RequestContext.empty(), {
+            type: 'return-requested',
+            from: 'x',
+            templateVars: job.templateVars,
+            languageCode: LanguageCode.en,
+            storeCode: 'default',
+        });
+    }
+
+    it('are shown with their label, without the template naming the label slot', async () => {
+        const result = await renderReturn();
+        expect(result.text).toContain('Reason: Damaged');
+        expect(result.warnings).toEqual([]);
+    });
+
+    it('use the label that admins edited', async () => {
+        const result = await renderReturn({ [rowLabelSlot('returnReason')]: 'Grund' });
+        expect(result.text).toContain('Grund: Damaged');
+    });
+});
+
 describe('a per-item point with no items', () => {
     interface QuoteLine {
         id: string;
@@ -661,5 +746,119 @@ describe('templates shipped by a plugin', () => {
         await expect(ejectTemplate('nope', 'src/email', false, dir)).rejects.toThrow(
             '@acme/quotes: quote-sent',
         );
+    });
+});
+
+describe('ejecting a plugin email that is built with a helper function', () => {
+    /** A project with an installed plugin package that ships the email sources in `src/emails`. */
+    function projectWithPlugin(files: Record<string, string>, packageJson: Record<string, unknown> = {}) {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-email-eject-helper-'));
+        const pkgDir = path.join(dir, 'node_modules/@acme/budgets');
+        fs.writeFileSync(
+            path.join(dir, 'package.json'),
+            JSON.stringify({ dependencies: { '@acme/budgets': '1' } }),
+        );
+        for (const [file, content] of Object.entries(files)) {
+            fs.mkdirSync(path.dirname(path.join(pkgDir, file)), { recursive: true });
+            fs.writeFileSync(path.join(pkgDir, file), content);
+        }
+        fs.writeFileSync(
+            path.join(pkgDir, 'package.json'),
+            JSON.stringify({
+                name: '@acme/budgets',
+                vendure: { emails: { source: 'src/emails', import: '@acme/budgets/emails' } },
+                ...packageJson,
+            }),
+        );
+        return dir;
+    }
+
+    const read = (dir: string, file: string) => fs.readFileSync(path.join(dir, 'src/email', file), 'utf-8');
+
+    it('finds the exports in the source when the package module is not built', async () => {
+        // The template and the definition are built with helpers of the package, as in
+        // `export const X = defineBudgetAlertTemplate({ ... })`.
+        const dir = projectWithPlugin({
+            'src/emails/budget-exceeded/template.tsx': [
+                "import { defineBudgetAlertTemplate } from '../budget-alert-template';",
+                '',
+                'export const BudgetExceededTemplate = defineBudgetAlertTemplate({',
+                "    subject: 'Budget exceeded',",
+                '});',
+                '',
+            ].join('\n'),
+            'src/emails/budget-exceeded/definition.ts': [
+                "import { defineBudgetEmail } from '../budget-email-helpers';",
+                "import { BudgetExceededTemplate } from './template';",
+                '',
+                "export const budgetExceededEmail = defineBudgetEmail('budget-exceeded', BudgetExceededTemplate);",
+                '',
+            ].join('\n'),
+        });
+        const result = await ejectTemplate('budget-exceeded', 'src/email', false, dir);
+        expect(result).toMatchObject({ source: '@acme/budgets', definitionExport: 'budgetExceededEmail' });
+        expect(read(dir, 'budget-exceeded/template.tsx')).toContain(
+            "import { defineBudgetAlertTemplate } from '@acme/budgets/emails';",
+        );
+        const definition = read(dir, 'budget-exceeded/definition.ts');
+        expect(definition).toContain(
+            "import { budgetExceededEmail as packageDefault } from '@acme/budgets/emails';",
+        );
+        expect(definition).toContain("import { BudgetExceededTemplate } from './template';");
+        expect(definition).toContain('    template: BudgetExceededTemplate,');
+    });
+
+    it('reads the exports from the package module, which the source alone does not settle', async () => {
+        // Two exports in each file, and the type is not written in the definition file, so only
+        // the module that the package exports its emails from tells which export is which.
+        const dir = projectWithPlugin(
+            {
+                'src/emails/recurring-order-placed/template.tsx': [
+                    "import { runEmailTemplate } from '../run-template';",
+                    '',
+                    "export const placedTemplateText = { subject: 'Your recurring order was placed' };",
+                    'export const RecurringOrderPlacedTemplate = runEmailTemplate(placedTemplateText);',
+                    '',
+                ].join('\n'),
+                'src/emails/recurring-order-placed/definition.ts': [
+                    "import { RUN_EMAIL_TYPES, runEmail } from '../run-email';",
+                    "import { RecurringOrderPlacedTemplate as Template } from './template';",
+                    '',
+                    'export const recurringOrderPlacedEmail = runEmail(RUN_EMAIL_TYPES.placed, Template);',
+                    'export const recurringOrderPlacedLabel = RUN_EMAIL_TYPES.placed;',
+                    '',
+                ].join('\n'),
+                'dist/emails.mjs': [
+                    "const template = { subject: 'Your recurring order was placed' };",
+                    "export const placedTemplateText = { subject: 'Your recurring order was placed' };",
+                    'export const RecurringOrderPlacedTemplate = template;',
+                    "export const recurringOrderPlacedEmail = { type: 'recurring-order-placed', template };",
+                    "export const recurringOrderPlacedLabel = 'recurring-order-placed';",
+                    '',
+                ].join('\n'),
+            },
+            { exports: { './emails': { types: './dist/emails.d.ts', import: './dist/emails.mjs' } } },
+        );
+        const result = await ejectTemplate('recurring-order-placed', 'src/email', false, dir);
+        expect(result.definitionExport).toBe('recurringOrderPlacedEmail');
+        const definition = read(dir, 'recurring-order-placed/definition.ts');
+        expect(definition).toContain("import { RecurringOrderPlacedTemplate } from './template';");
+        expect(definition).toContain('export const recurringOrderPlacedEmail = defineEmail({');
+    });
+
+    it('names the files and the reason when it can not find the exports', async () => {
+        const dir = projectWithPlugin({
+            'src/emails/budget-threshold/template.tsx':
+                'export const a = make();\nexport const b = make();\n',
+            'src/emails/budget-threshold/definition.ts':
+                'export const one = build(TYPE);\nexport const two = build(OTHER);\n',
+        });
+        const error = await ejectTemplate('budget-threshold', 'src/email', false, dir).catch(e => e);
+        expect(error.message).toContain(
+            'Could not find the exports of the "budget-threshold" email of @acme/budgets',
+        );
+        expect(error.message).toContain('@acme/budgets/emails could not be loaded');
+        expect(error.message).toContain(path.join('budget-threshold', 'definition.ts'));
+        expect(error.message).toContain(path.join('budget-threshold', 'template.tsx'));
     });
 });

@@ -4,10 +4,8 @@ import {
     emailDetails,
     EmailExtensionPoint,
     orderLineDetails,
-    rowLabelSlot,
     useEmailExtensionRows,
 } from '../email-extension';
-import { useEmailContent } from '../template/email-content';
 
 import { emailTheme, FormattedDate, Money } from './blocks';
 import { useEmailLabel } from './labels';
@@ -247,8 +245,6 @@ function LineName({
     lineId,
 }: Readonly<{ name: string; quantity: number; lineId?: string | number | null }>) {
     const quantityLabel = useEmailLabel('labelQuantity');
-    const content = useEmailContent();
-    const details = useEmailExtensionRows(orderLineDetails, { id: lineId });
     return (
         <>
             <span style={{ fontWeight: 600, color: emailTheme.heading }}>{name}</span>
@@ -256,16 +252,46 @@ function LineName({
             <span
                 style={{ fontSize: '13px', color: emailTheme.muted }}
             >{`${quantityLabel} ${quantity}`}</span>
-            {details.map(row => (
-                <span key={row.key}>
-                    <br />
-                    <span style={{ fontSize: '13px', color: emailTheme.muted }}>
-                        {`${content[rowLabelSlot(row.key)] ?? row.key}: ${row.value}`}
-                    </span>
-                </span>
-            ))}
+            <EmailExtensionItemRows point={orderLineDetails} item={{ id: lineId }} />
         </>
     );
+}
+
+/**
+ * @description
+ * The label and value rows that the {@link EmailExtension}s add to one item of a per-item
+ * extension point, such as an order line, as small grey "Label: value" lines. Each line starts with
+ * a line break, so place it after the name of the item, in the same cell or paragraph.
+ * {@link OrderSummary} and {@link FulfillmentSummary} use it for {@link orderLineDetails}. Renders
+ * nothing when the item has no rows.
+ *
+ * A template that lists the items of its own per-item point renders it once per item. When the
+ * list can be empty, also call {@link useEmailExtensionPointRendered} once in the component that
+ * renders the list.
+ *
+ * @example
+ * ```tsx
+ * <EmailText>
+ *     {`${line.quantity} x ${line.name}`}
+ *     <EmailExtensionItemRows point={quoteLineDetails} item={line} />
+ * </EmailText>
+ * ```
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage Email components
+ * @since 4.0.0
+ */
+export function EmailExtensionItemRows<Item>({
+    point,
+    item,
+}: Readonly<{ point: EmailExtensionPoint<Item>; item: NoInfer<Item> }>) {
+    const rows = useEmailExtensionRows(point, item);
+    return rows.map(row => (
+        <span key={row.key}>
+            <br />
+            <span style={{ fontSize: '13px', color: emailTheme.muted }}>{`${row.label}: ${row.value}`}</span>
+        </span>
+    ));
 }
 
 /**
@@ -276,7 +302,7 @@ function LineName({
  * nothing when there are no rows.
  *
  * A template must render each extension point that its definition declares. For a per-item point
- * (such as the lines of a quote), read the rows of each item with {@link useEmailExtensionRows}.
+ * (such as the lines of a quote), render the rows of each item with {@link EmailExtensionItemRows}.
  *
  * @example
  * ```tsx
@@ -290,7 +316,6 @@ function LineName({
 export function EmailExtensionRows({
     point = emailDetails,
 }: Readonly<{ point?: EmailExtensionPoint<void> }>) {
-    const content = useEmailContent();
     const rows = useEmailExtensionRows(point);
     if (!rows.length) {
         return null;
@@ -299,7 +324,7 @@ export function EmailExtensionRows({
         <Box>
             {rows.map((row, index) => (
                 <Section key={row.key} style={index ? { marginTop: '10px' } : undefined}>
-                    <Text style={label}>{content[rowLabelSlot(row.key)] ?? row.key}</Text>
+                    <Text style={label}>{row.label}</Text>
                     <Text style={{ ...value, whiteSpace: 'pre-line' }}>{row.value}</Text>
                 </Section>
             ))}
