@@ -68,6 +68,7 @@ export const emailOverviewQuery = graphql(`
                 event
                 hasSample
                 canSendFromOrder
+                templateOrigin
             }
         }
     }
@@ -86,6 +87,7 @@ export const previewEmailQuery = graphql(`
             text
             templateOrigin
             contentOrigins
+            warnings
         }
     }
 `);

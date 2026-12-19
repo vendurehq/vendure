@@ -30,6 +30,8 @@ export const emailAdminApiExtensions = gql`
         event: String!
         hasSample: Boolean!
         canSendFromOrder: Boolean!
+        "Where the email definition's template comes from: package-default (built in), plugin:<package> or project. A template loader is not taken into account, unlike the templateOrigin of a preview"
+        templateOrigin: String!
     }
 
     type EmailOverview {
@@ -65,6 +67,8 @@ export const emailAdminApiExtensions = gql`
         templateOrigin: String!
         "Where the text of each content slot came from: draft, store, all-stores or default"
         contentOrigins: JSON!
+        "Problems that did not stop the render, e.g. an extension point with rows that the template does not render"
+        warnings: [String!]!
     }
 
     enum EmailContentScope {

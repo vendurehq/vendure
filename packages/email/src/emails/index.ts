@@ -34,6 +34,7 @@ export * from './password-reset/definition';
 export * from './password-reset/template';
 export * from './payment-failed/definition';
 export * from './payment-failed/template';
+export * from './email-helpers';
 export * from './order-helpers';
 
 /**
@@ -50,7 +51,7 @@ export * from './order-helpers';
  * @docsPage Default emails
  * @since 4.0.0
  */
-export const defaultEmails: Array<EmailDefinition<any, any>> = [
+export const defaultEmails: Array<EmailDefinition<any, any, any>> = [
     orderConfirmationEmail,
     orderShippedEmail,
     orderDeliveredEmail,

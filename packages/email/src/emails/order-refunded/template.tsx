@@ -9,8 +9,9 @@ import {
 } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { formatMoney } from '../../components/formatting';
-import { EmailOrder } from '../../components/order-blocks';
+import { EmailExtensionRows, EmailOrder } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
+import { emailDetails } from '../../email-extension';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -79,6 +80,7 @@ export const OrderRefundedTemplate = defineEmailTemplate<OrderRefundedProps>({
                         <EmailText style={{ margin: '8px 0 0', fontSize: '14px' }}>{refund.reason}</EmailText>
                     ) : null}
                 </EmailSection>
+                <EmailExtensionRows point={emailDetails} />
                 <EmailSection>
                     <EmailText style={{ margin: '16px 0 0' }}>{content.note}</EmailText>
                 </EmailSection>

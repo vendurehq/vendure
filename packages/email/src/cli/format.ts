@@ -29,6 +29,7 @@ export function renderRender(output: RenderOutput): string {
         `To:       ${email.recipient}`,
         `Template: ${String(email.templateOrigin)}`,
         ...storedContentLine(email.contentOrigins),
+        ...(email.warnings ?? []).map(warning => `Warning:  ${warning}`),
         `HTML:     ${email.htmlPath}`,
         `Text:     ${email.textPath}`,
         ...(previewUrl ? [`Preview:  ${previewUrl}`] : []),
@@ -59,14 +60,15 @@ export function renderCheck(output: CheckOutput): string {
                 status = 'OK  ';
             }
             const detail = r.ok && !r.skipped ? String(r.subject) : `[${String(r.stage)}] ${String(r.error)}`;
-            return `${status} ${r.type} (${r.languageCode ?? 'default'}): ${detail}`;
+            const warnings = (r.warnings ?? []).map(warning => `\n     Warning: ${warning}`).join('');
+            return `${status} ${r.type} (${r.languageCode ?? 'default'}): ${detail}${warnings}`;
         })
         .join('\n');
 }
 
 export function renderEject(output: EjectOutput): string {
     return [
-        `Wrote ${output.files.join(' and ')}`,
+        `Wrote ${output.files.join(' and ')} (from ${output.source})`,
         '',
         `Next: in vendure-config.ts, replace ${output.definitionExport} in the EmailPlugin \`emails\` list with:`,
         `    import { ${output.definitionExport} } from '${output.importPath}';`,

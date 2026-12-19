@@ -373,7 +373,7 @@ The fields of `defineEmail()` are:
 | `type` | Unique name of the email, e.g. `'welcome'`. |
 | `label` | Name shown in the Dashboard and CLI. |
 | `event` | The event class that sends the email. |
-| `filter` | `event => boolean`. Return `false` to not send the email. |
+| `filter` | `(event, { injector }) => boolean`. Return `false` to not send the email. May be async, and may use the injector to read data that the event does not carry. |
 | `data` | `({ event, ctx, injector }) => data`. The template's data. Runs in the server process before the email is queued. |
 | `recipient` | Returns an address, or `{ to, cc?, bcc?, replyTo? }`. |
 | `context` | The `RequestContext` of the email. Defaults to the context of the event. The default order emails use `orderEmailContext()`, so an automatic send and a send from the order page both use the order's Store and Market, in the Market's default language. |
@@ -390,6 +390,182 @@ the result of `data()`.
 
 The `sample` event is only used to render the email, so it is safe to set placeholder values on it, such as a sample
 token, as long as you don't save them.
+
+`@vendure/email` exports helpers for these functions:
+
+- `createEmailContext(injector, ctx, { store, marketCode, salesChannelToken, languageCode })` builds the `context`
+  of an email in a Store and Market, or in the Store and Market of a SalesChannel. The email is then sent with the
+  Store's text and branding, in the Market's default language. `createOrderEmailContext()` and `orderEmailContext()`
+  do this for an order.
+- `toApiId(injector, id)` turns a database id into the id that the APIs show, for links in an email. The configured
+  `EntityIdStrategy` may encode ids.
+- `fromApiId(injector, value)` turns an id from the APIs, such as a `--arg` of the CLI, into a database id.
+- `requireStore(ctx)` returns the Store of a `sample` function's context, and throws a clear error when there is none.
+
+### Adding data to emails you don't own
+
+An email extension adds data, variables, label and value rows, and a filter to emails that are defined elsewhere, such
+as the default order emails. A plugin or a project can show its own data, such as a PO number or a comment of the
+buyer, in those emails without replacing their definitions or templates. Create one with `defineEmailExtension()` and
+add it to `extensions`:
+
+```ts title="src/email/purchase-order-extension.ts"
+import { defineEmailExtension, orderConfirmationEmail, orderShippedEmail } from '@vendure/email';
+
+export const purchaseOrderEmailExtension = defineEmailExtension({
+    name: 'purchase-order',
+    // The emails it applies to. Without it, every email.
+    emails: [orderConfirmationEmail, orderShippedEmail],
+    // Runs after the definition's data(), in the email's context. Return undefined to add nothing.
+    // `data` is what the definitions' data() returned, so `data.order` is typed.
+    data: async ({ data, ctx, injector }) => {
+        const purchaseOrderNumber = data.order.customFields.purchaseOrderNumber;
+        return purchaseOrderNumber
+            ? {
+                  purchaseOrderNumber,
+                  lineComments: Object.fromEntries(
+                      data.order.lines.map(line => [String(line.id), line.customFields.comment]),
+                  ),
+              }
+            : undefined;
+    },
+    // Used by previews and test emails when data() returns undefined for the sample.
+    sample: () => ({ purchaseOrderNumber: 'PO-4711', lineComments: {} }),
+    // Label and value rows, by extension point.
+    rows: {
+        // Rows about the email: shown in a box under the order summary.
+        details: {
+            purchaseOrderNumber: { label: 'PO number', value: data => data.purchaseOrderNumber },
+        },
+        // Rows for each order line: shown under the name of the line.
+        lineDetails: {
+            lineComment: { label: 'Comment', value: (data, line) => data.lineComments[String(line.id)] },
+        },
+    },
+});
+```
+
+```ts title="src/vendure-config.ts"
+EmailPlugin.init({
+    emails: defaultEmails,
+    extensions: [purchaseOrderEmailExtension],
+    // ...
+}),
+```
+
+The top-level keys work for every email: `name`, `emails`, `filter`, `data`, `sample` and `variables`. Rows need a
+place in the template, so they go in `rows`, by **extension point**. An email definition declares its points in
+`extensionPoints`, and its template renders them:
+
+| Point | Rows | Declared by | Rendered by |
+| --- | --- | --- | --- |
+| `details` (`emailDetails`) | about the email | the six default order emails | `<EmailExtensionRows point={emailDetails} />` |
+| `lineDetails` (`orderLineDetails`) | for each order line | the default order emails that show order lines (not `order-refunded`) | `OrderSummary`, `FulfillmentSummary` |
+
+The account emails, such as `email-verification`, declare no points, so an extension can only add `data`,
+`variables` and a `filter` to them.
+
+- With definitions in `emails`, the event and data of the extension's functions are typed, and `rows` offers only the
+  points that every listed email declares. A point that one of them lacks does not compile. `emails` also takes type
+  strings, such as `['order-delivered']`, for an extension that must not import the package of the email. The
+  functions are then untyped, and there are no rows.
+- An extension applies to the configured email with the same type, so it also extends your own version of a default
+  email (`defineEmail({ ...orderConfirmationEmail, template })`), which keeps the `extensionPoints` of the default.
+- The label of each row is a content slot named `<key>Label`, so admins can change and translate it on the Emails
+  page. A row of `details` is also a variable, so the text can use `{{ purchaseOrderNumber }}`. `variables` adds
+  `{{ name }}` values without a row, in any email.
+- The data is stored with the email under the extension's name. A template reads it with
+  `emailExtensionData(props, purchaseOrderEmailExtension)`.
+- An extension's `filter` runs after the definition's filter. It lets a plugin stop an email of another package, for
+  example the default `order-delivered` email for an order that is collected in a store:
+
+```ts
+export const collectedOrdersEmailExtension = defineEmailExtension({
+    name: 'collected-orders',
+    emails: [orderDeliveredEmail],
+    // `event` is a FulfillmentStateTransitionEvent
+    filter: async ({ event, injector }) => !(await isCollectedInStore(injector, event.fulfillment)),
+});
+```
+
+The plugin refuses to start when an extension names an email that is not configured, adds rows to a point that one of
+its emails does not declare, has rows but names no emails, or adds a slot or variable that a built-in variable, the
+email's template or another extension already has. An error in an extension's functions names the extension.
+
+#### Extension points of your own emails
+
+An email of your own, or of a plugin, declares the points its template renders. It can reuse `emailDetails` and
+`orderLineDetails`, so that the extensions of the order emails can target it too, and add its own with
+`defineEmailExtensionPoint()`:
+
+```ts title="src/emails/quote-sent/definition.ts"
+import { defineEmail, defineEmailExtensionPoint, emailDetails } from '@vendure/email';
+
+// Rows for each line of a quote. The item type is what each row is about.
+export const quoteLineDetails = defineEmailExtensionPoint<QuoteLine>({ label: 'Quote line', perItem: true });
+
+export const quoteSentEmail = defineEmail({
+    type: 'quote-sent',
+    event: QuoteSentEvent,
+    extensionPoints: { details: emailDetails, quoteLineDetails },
+    // ...
+});
+```
+
+```tsx title="src/emails/quote-sent/template.tsx"
+function QuoteLineRows({ line }: { line: QuoteLine }) {
+    const content = useEmailContent();
+    const rows = useEmailExtensionRows(quoteLineDetails, line);
+    return rows.map(row => <EmailMutedText key={row.key}>{`${content[`${row.key}Label`]}: ${row.value}`}</EmailMutedText>);
+}
+
+// In the body: <QuoteLineRows line={line} /> for each line, and
+// <EmailExtensionRows point={emailDetails} /> for the rows about the quote.
+```
+
+An extension with `emails: [orderConfirmationEmail, quoteSentEmail]` can then fill `details`, the point both declare.
+In the Dashboard, each email only gets the label fields of the points it declares.
+
+A template must render every point its definition declares. If a project replaces the template and leaves a point
+out, `vendure email check`, `vendure email render` and the preview on the Emails page report the point and the
+extensions whose rows are missing. A per-item point is read once for each item, so when its list can be empty (a quote
+with no lines), also call `useEmailExtensionPointRendered(quoteLineDetails)` once where the list is rendered.
+
+### Emails shipped by a plugin
+
+A plugin package can ship emails for its own events. Export the definitions, and an array of them marked with
+`definePluginEmails()`, from an entry point of its own, so that the main entry point does not depend on
+`@vendure/email`:
+
+```ts title="src/emails/index.ts"
+import { definePluginEmails } from '@vendure/email';
+
+export * from './quote-sent/definition';
+export * from './quote-sent/template';
+
+export const quoteEmails = definePluginEmails('@acme/quotes', [quoteSentEmail]);
+```
+
+The project adds them to its list, for example `emails: [...defaultEmails, ...quoteEmails]`. The Emails page, and
+`vendure email render` and `check`, show the package as the origin of their templates (`plugin:@acme/quotes`).
+
+To let projects eject the emails with `vendure email eject <type>`, ship the email sources and name them in the
+package.json of the plugin:
+
+```json title="package.json"
+{
+    "files": ["dist", "src/emails"],
+    "vendure": {
+        "emails": { "source": "src/emails", "import": "@acme/quotes/emails" }
+    }
+}
+```
+
+`source` is the folder with one `<type>/definition.ts` and `<type>/template.tsx` per email, and `import` is the
+entry point that exports the definitions. The CLI looks for an email in `@vendure/email` first, then in the
+dependencies of the project that declare `vendure.emails`. In the ejected template, the imports of the plugin's own
+files become imports of `import`, so a template may only import from `@vendure/email` and from what that entry point
+exports.
 
 ### Sending order emails from the Dashboard
 
@@ -464,6 +640,7 @@ The dev tooling reports where the template of a rendered email came from:
 
 - `loader:<name>`: a configured template loader
 - `project`: the template set on your email definition
+- `plugin:<package>`: a template shipped by a plugin package, see `definePluginEmails()`
 - `package-default`: the default template of `@vendure/email`
 - `override`: a template passed to `EmailRenderService.render()` directly
 
@@ -540,7 +717,7 @@ npx vendure email send password-reset --to me@example.com
 # Render every email in each language, and fail if any template errors
 npx vendure email check --language en,de
 
-# Copy a default email into src/email/<type>/
+# Copy an email of @vendure/email or of a plugin package into src/email/<type>/
 npx vendure email eject order-shipped
 ```
 
@@ -574,7 +751,8 @@ Enable the commands by adding `@vendure/email` to the CLI plugins in your `packa
 
 The commands are designed to be used by coding agents as well as people. With `--json`, they print one JSON document
 with the result. A failed email has the error code `email.failed`, and its message names the stage it failed at, for
-example `sample` if there is no matching data, `filter` if the definition's filter rejected the event, `render` if
+example `sample` if there is no matching data, `filter` if the definition's filter rejected the event, `extensions` if
+an email extension threw, `render` if
 the template threw, or `queue` if no worker processed the email. Exit codes are `0` for success, `1` if the email
 failed or nothing arrived in time, and `2` if the server is not reachable.
 

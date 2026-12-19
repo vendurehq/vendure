@@ -138,6 +138,7 @@ export function defineEmailTemplate<Props = any>(template: EmailTemplate<Props>)
 }
 
 const packageDefaults = new WeakSet<EmailTemplate<any>>();
+const pluginTemplates = new WeakMap<EmailTemplate<any>, string>();
 
 /** @internal Marks a template that ships with `@vendure/email`, so tooling can report it as such. */
 export function markPackageDefault<T extends EmailTemplate<any>>(template: T): T {
@@ -145,7 +146,25 @@ export function markPackageDefault<T extends EmailTemplate<any>>(template: T): T
     return template;
 }
 
-/** @internal */
-export function isPackageDefault(template: EmailTemplate<any>): boolean {
-    return packageDefaults.has(template);
+/** @internal Marks a template that ships with a plugin package. See `definePluginEmails()`. */
+export function markPluginTemplate<T extends EmailTemplate<any>>(template: T, packageName: string): T {
+    if (!packageDefaults.has(template)) {
+        pluginTemplates.set(template, packageName);
+    }
+    return template;
+}
+
+/**
+ * @internal
+ * Where a template comes from: `package-default` for the templates of `@vendure/email`,
+ * `plugin:<package>` for one that a plugin ships, else `project`.
+ */
+export function getTemplateOrigin(
+    template: EmailTemplate<any>,
+): 'package-default' | 'project' | `plugin:${string}` {
+    if (packageDefaults.has(template)) {
+        return 'package-default';
+    }
+    const packageName = pluginTemplates.get(template);
+    return packageName ? `plugin:${packageName}` : 'project';
 }

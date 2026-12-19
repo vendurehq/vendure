@@ -3,11 +3,13 @@ import { EmailBranding } from '../../components/branding';
 import { fulfillmentSummaryContent } from '../../components/labels';
 import {
     AddressBlock,
+    EmailExtensionRows,
     EmailFulfillment,
     EmailOrder,
     FulfillmentSummary,
 } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
+import { emailDetails } from '../../email-extension';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -48,6 +50,7 @@ export const OrderShippedTemplate = defineEmailTemplate<OrderShippedProps>({
                     <EmailHeading>{content.shipmentHeading}</EmailHeading>
                     <FulfillmentSummary fulfillment={fulfillment} />
                 </EmailSection>
+                <EmailExtensionRows point={emailDetails} />
                 {order.shippingAddress ? (
                     <EmailSection>
                         <EmailHeading>{content.addressHeading}</EmailHeading>

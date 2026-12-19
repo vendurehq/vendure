@@ -1,17 +1,36 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { mergeConfig, PaymentMethodHandler, TransactionalConnection } from '@vendure/core';
+import {
+    mergeConfig,
+    Order,
+    OrderService,
+    PaymentMethodHandler,
+    RequestContext,
+    TransactionalConnection,
+    VendureEvent,
+} from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'node:path';
+import { createElement, Fragment } from 'react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { defineEmail } from '../src/define-email';
+import { EmailText } from '../src/components/blocks';
+import { EmailExtensionRows } from '../src/components/order-blocks';
+import { defineEmail, definePluginEmails } from '../src/define-email';
+import {
+    defineEmailExtension,
+    defineEmailExtensionPoint,
+    emailDetails,
+    useEmailExtensionRows,
+} from '../src/email-extension';
 import { EmailPreviewService } from '../src/email-preview.service';
-import { adminInviteEmail, defaultEmails } from '../src/emails';
+import { adminInviteEmail, defaultEmails, orderConfirmationEmail, passwordResetEmail } from '../src/emails';
 import { EmailContentOverride } from '../src/entities/email-content-override.entity';
 import { EmailPlugin } from '../src/plugin';
+import { useEmailContent } from '../src/template/email-content';
+import { defineEmailTemplate } from '../src/template/email-template';
 import { EmailDetails } from '../src/types';
 
 const PASSWORD = 'test-password';
@@ -26,6 +45,133 @@ const inviteWithCopies = defineEmail({
         bcc: 'bcc@example.com',
     }),
 });
+
+/**
+ * Adds a reference and the SKU of each line, both read from the database, to the order
+ * confirmation, and stops it for customers whose address starts with "skip-".
+ */
+const referenceExtension = defineEmailExtension({
+    name: 'e2e-reference',
+    emails: [orderConfirmationEmail],
+    filter: async ({ event, injector }) => {
+        const order = await injector
+            .get(TransactionalConnection)
+            .getRepository(event.ctx, Order)
+            .findOne({ where: { id: event.order.id }, relations: { customer: true } });
+        return !order?.customer?.emailAddress.startsWith('skip-');
+    },
+    data: async ({ data, ctx, injector }) => {
+        const order = await injector.get(OrderService).findOne(ctx, data.order.id, ['lines.productVariant']);
+        if (!order) {
+            return undefined;
+        }
+        return {
+            reference: `REF-${order.code}`,
+            skus: Object.fromEntries(order.lines.map(line => [String(line.id), line.productVariant.sku])),
+        };
+    },
+    rows: {
+        details: { orderReference: { label: 'Reference', value: data => data.reference } },
+        lineDetails: { lineSku: { label: 'SKU', value: (data, line) => data.skus[String(line.id)] } },
+    },
+});
+
+/** The event of an email that is not about an order. */
+class QuoteSentEvent extends VendureEvent {
+    constructor(
+        public ctx: RequestContext,
+        public quote: { code: string; customerEmail: string; lines: QuoteLine[] },
+    ) {
+        super();
+    }
+}
+
+interface QuoteLine {
+    id: string;
+    sku: string;
+}
+
+/** A quote email's own extension point: rows for each quote line. */
+const quoteLineDetails = defineEmailExtensionPoint<QuoteLine>({ label: 'Quote line', perItem: true });
+
+function QuoteLineText({ line }: Readonly<{ line: QuoteLine }>) {
+    const content = useEmailContent();
+    const rows = useEmailExtensionRows(quoteLineDetails, line);
+    const text = [line.sku, ...rows.map(row => `${content[`${row.key}Label`]}: ${row.value}`)].join(' | ');
+    return createElement(EmailText, null, text);
+}
+
+/** An email that is not about an order, with the shared `details` point and a point of its own. */
+const quoteSentEmail = defineEmail({
+    type: 'quote-sent',
+    label: 'Quote sent',
+    event: QuoteSentEvent,
+    extensionPoints: { details: emailDetails, quoteLineDetails },
+    data: ({ event }) => ({ quote: event.quote }),
+    recipient: ({ data }) => data.quote.customerEmail,
+    sample: ({ ctx }) =>
+        new QuoteSentEvent(ctx, {
+            code: 'Q-1',
+            customerEmail: 'quote@example.com',
+            lines: [{ id: 'l1', sku: 'QUOTE-SKU' }],
+        }),
+    template: defineEmailTemplate<any>({
+        subject: 'Your quote {{ quote.code }}',
+        // This spec is not a .tsx file, so the templates use createElement().
+        body: props =>
+            createElement(
+                Fragment,
+                null,
+                ...props.quote.lines.map((line: QuoteLine) =>
+                    createElement(QuoteLineText, { key: line.id, line }),
+                ),
+                createElement(EmailExtensionRows, { point: emailDetails }),
+            ),
+    }),
+});
+
+/** A version of the quote email whose template leaves out the quote line rows. */
+const quoteReminderEmail = defineEmail({
+    ...quoteSentEmail,
+    type: 'quote-reminder',
+    label: 'Quote reminder',
+    template: defineEmailTemplate<any>({
+        subject: 'Your quote {{ quote.code }}',
+        body: () => createElement(EmailExtensionRows, { point: emailDetails }),
+    }),
+});
+
+/** A PO number for an order email and the quote emails, in the `details` point they share. */
+const purchaseOrderExtension = defineEmailExtension({
+    name: 'e2e-purchase-order',
+    emails: [orderConfirmationEmail, quoteSentEmail, quoteReminderEmail],
+    // Only the quotes have a PO number in this test.
+    data: ({ data }) => ('quote' in data ? { purchaseOrderNumber: `PO-${data.quote.code}` } : undefined),
+    rows: {
+        details: { purchaseOrderNumber: { label: 'PO number', value: data => data.purchaseOrderNumber } },
+    },
+});
+
+/** A discount on each quote line, in the quote emails' own point. */
+const quoteDiscountExtension = defineEmailExtension({
+    name: 'e2e-quote-discount',
+    emails: [quoteSentEmail, quoteReminderEmail],
+    data: () => ({ discounts: { l1: '10%' } as Record<string, string> }),
+    rows: {
+        quoteLineDetails: {
+            lineDiscount: { label: 'Discount', value: (data, line) => data.discounts[line.id] },
+        },
+    },
+});
+
+/** An email that a plugin package ships. */
+const pluginEmails = definePluginEmails('@acme/e2e-plugin', [
+    defineEmail({
+        ...passwordResetEmail,
+        type: 'plugin-password-reset',
+        template: defineEmailTemplate({ ...passwordResetEmail.template }),
+    }),
+]);
 
 /** Settles the payment, and can refund it. */
 const refundablePaymentHandler = new PaymentMethodHandler({
@@ -74,6 +220,15 @@ const PREVIEW_ORDER_EMAIL = gql`
     }
 `;
 
+const PREVIEW_EMAIL_HTML = gql`
+    query PreviewEmailWithWarnings($input: EmailPreviewInput!) {
+        previewEmail(input: $input) {
+            html
+            warnings
+        }
+    }
+`;
+
 const EMAIL_CONTENT = gql`
     query EmailContent($type: String!, $languageCode: LanguageCode!, $scope: EmailContentScope!) {
         emailContent(type: $type, languageCode: $languageCode, scope: $scope) {
@@ -103,7 +258,14 @@ describe('@vendure/email', () => {
             paymentOptions: { paymentMethodHandlers: [refundablePaymentHandler, decliningPaymentHandler] },
             plugins: [
                 EmailPlugin.init({
-                    emails: [...defaultEmails, inviteWithCopies],
+                    emails: [
+                        ...defaultEmails,
+                        inviteWithCopies,
+                        ...pluginEmails,
+                        quoteSentEmail,
+                        quoteReminderEmail,
+                    ],
+                    extensions: [referenceExtension, purchaseOrderExtension, quoteDiscountExtension],
                     defaultFrom: 'shop@example.com',
                     transport: { type: 'testing', onSend: email => sent.push(email) },
                 }),
@@ -858,6 +1020,232 @@ describe('@vendure/email', () => {
             const problems = results.filter(r => !r.ok || r.skipped);
             expect(problems.map(r => `${r.type}: ${r.message ?? r.error?.message}`)).toEqual([]);
             expect(ok).toBe(true);
+        });
+
+        describe('email extensions and plugin emails', () => {
+            /** The code of the e2e default Store, which has sample data. */
+            async function defaultStoreCode(): Promise<string> {
+                const { stores } = await adminClient.query(gql`
+                    query {
+                        stores {
+                            items {
+                                code
+                            }
+                        }
+                    }
+                `);
+                return stores.items.find((s: { code: string }) => !s.code.startsWith('email-store')).code;
+            }
+
+            /** Waits for an email to the address. The job queue runs in the background. */
+            async function emailTo(recipient: string): Promise<EmailDetails> {
+                await expect
+                    .poll(() => sent.some(e => e.recipient === recipient), { timeout: 10_000 })
+                    .toBe(true);
+                return sent.find(e => e.recipient === recipient) as EmailDetails;
+            }
+
+            it('adds the rows of an extension, read from the database, to the order confirmation', async () => {
+                const code = await placeOrder('ext-rows', refundablePaymentHandler.code);
+                const email = await emailTo('ext-rows@example.com');
+                expect(email.body).toContain('Reference');
+                expect(email.body).toContain(`REF-${code}`);
+                expect(email.body).toContain('SKU: TEST-01');
+            });
+
+            it('does not send an email that the async filter of an extension stops', async () => {
+                await placeOrder('skip-ext', refundablePaymentHandler.code);
+                // An email that is sent after it is the barrier.
+                await placeOrder('ext-barrier', refundablePaymentHandler.code);
+                await emailTo('ext-barrier@example.com');
+                expect(sent.filter(e => e.recipient === 'skip-ext@example.com')).toEqual([]);
+            });
+
+            it('shows the rows in the preview and in a test email', async () => {
+                const { previewEmail } = await adminClient.query(
+                    gql`
+                        query PreviewEmailHtml($input: EmailPreviewInput!) {
+                            previewEmail(input: $input) {
+                                html
+                            }
+                        }
+                    `,
+                    { input: { type: 'order-confirmation', sampleArgs: { order: shippedCode } } },
+                );
+                expect(previewEmail.html).toContain(`REF-${shippedCode}`);
+                await adminClient.query(
+                    gql`
+                        mutation SendTestEmail($input: SendTestEmailInput!) {
+                            sendTestEmail(input: $input) {
+                                recipient
+                            }
+                        }
+                    `,
+                    {
+                        input: {
+                            type: 'order-confirmation',
+                            sampleArgs: { order: shippedCode },
+                            to: 'ext-test@example.com',
+                        },
+                    },
+                );
+                expect((await emailTo('ext-test@example.com')).body).toContain(`REF-${shippedCode}`);
+            });
+
+            it('lets admins change the label of a row, and use its value in the text', async () => {
+                const { emailContent } = await adminClient.query(EMAIL_CONTENT, {
+                    type: 'order-confirmation',
+                    languageCode: 'en',
+                    scope: 'ALL_STORES',
+                });
+                expect(emailContent.fields.map((f: { name: string }) => f.name)).toEqual(
+                    expect.arrayContaining(['orderReferenceLabel', 'lineSkuLabel']),
+                );
+                const update = (content: Record<string, string>) =>
+                    adminClient.query(UPDATE_EMAIL_CONTENT, {
+                        input: {
+                            type: 'order-confirmation',
+                            languageCode: 'en',
+                            scope: 'ALL_STORES',
+                            content,
+                        },
+                    });
+                await update({ orderReferenceLabel: 'Your reference', title: 'Order {{ orderReference }}' });
+                try {
+                    const { previewEmail } = await adminClient.query(
+                        gql`
+                            query PreviewEmailHtml($input: EmailPreviewInput!) {
+                                previewEmail(input: $input) {
+                                    html
+                                }
+                            }
+                        `,
+                        { input: { type: 'order-confirmation', sampleArgs: { order: shippedCode } } },
+                    );
+                    expect(previewEmail.html).toContain('Your reference');
+                    expect(previewEmail.html).toContain(`Order REF-${shippedCode}`);
+                } finally {
+                    await update({ orderReferenceLabel: '', title: '' });
+                }
+            });
+
+            it('reports where each template comes from', async () => {
+                const { emailOverview } = await adminClient.query(gql`
+                    query {
+                        emailOverview {
+                            emails {
+                                type
+                                templateOrigin
+                            }
+                        }
+                    }
+                `);
+                const origins = Object.fromEntries(
+                    emailOverview.emails.map((e: { type: string; templateOrigin: string }) => [
+                        e.type,
+                        e.templateOrigin,
+                    ]),
+                );
+                expect(origins['order-confirmation']).toBe('package-default');
+                expect(origins['plugin-password-reset']).toBe('plugin:@acme/e2e-plugin');
+                const { stores } = await adminClient.query(gql`
+                    query {
+                        stores {
+                            items {
+                                code
+                            }
+                        }
+                    }
+                `);
+                const storeCode = stores.items.find(
+                    (s: { code: string }) => !s.code.startsWith('email-store'),
+                ).code;
+                const { results } = await server.app
+                    .get(EmailPreviewService)
+                    .check({ storeCode, types: ['plugin-password-reset'] });
+                expect(results.map(r => [r.ok, r.templateOrigin])).toEqual([
+                    [true, 'plugin:@acme/e2e-plugin'],
+                ]);
+            });
+
+            it('adds rows of a shared point and of its own point to an email that is not about an order', async () => {
+                const { previewEmail } = await adminClient.query(PREVIEW_EMAIL_HTML, {
+                    input: { type: 'quote-sent' },
+                });
+                expect(previewEmail.html).toContain('QUOTE-SKU | Discount: 10%');
+                expect(previewEmail.html).toContain('PO number');
+                expect(previewEmail.html).toContain('PO-Q-1');
+                expect(previewEmail.warnings).toEqual([]);
+                const fieldsOf = async (type: string) => {
+                    const { emailContent } = await adminClient.query(EMAIL_CONTENT, {
+                        type,
+                        languageCode: 'en',
+                        scope: 'ALL_STORES',
+                    });
+                    return emailContent.fields.map((f: { name: string }) => f.name);
+                };
+                expect(await fieldsOf('quote-sent')).toEqual(
+                    expect.arrayContaining(['purchaseOrderNumberLabel', 'lineDiscountLabel']),
+                );
+                // Each email gets the label fields of the points it declares only.
+                const orderFields = await fieldsOf('order-confirmation');
+                expect(orderFields).toContain('purchaseOrderNumberLabel');
+                expect(orderFields).not.toContain('lineDiscountLabel');
+                const registerFields = await fieldsOf('email-verification');
+                for (const label of [
+                    'orderReferenceLabel',
+                    'lineSkuLabel',
+                    'purchaseOrderNumberLabel',
+                    'lineDiscountLabel',
+                ]) {
+                    expect(registerFields).not.toContain(label);
+                }
+            });
+
+            it('reports an extension point with rows that the template does not render', async () => {
+                const { previewEmail } = await adminClient.query(PREVIEW_EMAIL_HTML, {
+                    input: { type: 'quote-reminder' },
+                });
+                expect(previewEmail.html).toContain('PO-Q-1');
+                expect(previewEmail.html).not.toContain('QUOTE-SKU');
+                expect(previewEmail.warnings).toEqual([
+                    expect.stringContaining(
+                        'does not render the extension point "quoteLineDetails" (Quote line), so the rows of ' +
+                            'the email extensions "e2e-quote-discount" are missing',
+                    ),
+                ]);
+                const { ok, results } = await server.app
+                    .get(EmailPreviewService)
+                    .check({ storeCode: await defaultStoreCode(), types: ['quote-sent', 'quote-reminder'] });
+                expect(ok).toBe(true);
+                expect(results.map(r => [r.type, r.ok, r.warnings?.length ?? 0])).toEqual([
+                    ['quote-sent', true, 0],
+                    ['quote-reminder', true, 1],
+                ]);
+            });
+
+            it('refuses to start with rows for a point that a targeted email does not declare', () => {
+                // The types reject this extension; a cast gets past them, the start-up check does not.
+                const lineComments = defineEmailExtension({
+                    name: 'e2e-line-comments',
+                    emails: [orderConfirmationEmail],
+                    rows: { lineDetails: { lineComment: { label: 'Comment', value: () => 'x' } } },
+                });
+                const emails = [...defaultEmails, quoteSentEmail];
+                expect(() =>
+                    EmailPlugin.init({
+                        emails,
+                        extensions: [
+                            { ...lineComments, emails: [orderConfirmationEmail, quoteSentEmail] } as any,
+                        ],
+                        defaultFrom: 'shop@example.com',
+                        transport: { type: 'none' },
+                    }),
+                ).toThrow(
+                    'The email extension "e2e-line-comments" adds rows to the extension point "lineDetails", ' +
+                        'which the "quote-sent" email does not declare. It declares: details, quoteLineDetails.',
+                );
+            });
         });
     });
 });

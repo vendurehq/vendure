@@ -1,6 +1,7 @@
 import { Order, RefundStateTransitionEvent, RequestContext } from '@vendure/core';
 
 import { defineEmail, OrderEmailTarget } from '../../define-email';
+import { emailDetails } from '../../email-extension';
 import { markPackageDefault } from '../../template/email-template';
 import {
     findSampleOrderWithTarget,
@@ -44,6 +45,8 @@ function createEvent(ctx: RequestContext, order: Order, targetId: string) {
  */
 export const orderRefundedEmail = defineEmail({
     type: 'order-refunded',
+    // Its template shows no order lines, so it has no `lineDetails`.
+    extensionPoints: { details: emailDetails },
     label: 'Order refunded',
     event: RefundStateTransitionEvent,
     context: orderEmailContext<RefundStateTransitionEvent>(event => event.order.id),

@@ -9,16 +9,15 @@ import {
     Order,
     OrderService,
     RequestContext,
-    RequestContextService,
     ShippingLine,
-    Store,
     TransactionalConnection,
-    User,
 } from '@vendure/core';
 import { SelectQueryBuilder } from 'typeorm';
 
 import { formatMoney } from '../components/formatting';
 import { OrderEmailTarget } from '../define-email';
+
+import { createEmailContext, requireStore } from './email-helpers';
 
 /**
  * @description
@@ -57,10 +56,8 @@ export async function loadOrderForEmail(
 /**
  * @description
  * A context in the order's Store and Market, in the given language or else the Market's default
- * language. The context of the event that causes an order email is that of whoever caused it, such
- * as an administrator with another UI language, possibly with no Store. The email goes to the
- * customer, so it is prepared and sent in the order's context instead. An administrator's user is
- * kept, so the order history note names them.
+ * language: {@link createEmailContext} for an order. An administrator's user is kept, so the order
+ * history note names them.
  *
  * @docsCategory core plugins/Email
  * @docsPage Order email helpers
@@ -72,25 +69,17 @@ export async function createOrderEmailContext(
     orderId: ID,
     languageCode?: LanguageCode,
 ): Promise<RequestContext> {
-    const connection = injector.get(TransactionalConnection);
-    const order = await connection.rawConnection.getRepository(Order).findOne({
-        where: { id: orderId },
-        relations: { market: true },
-    });
+    const order = await injector
+        .get(TransactionalConnection)
+        .rawConnection.getRepository(Order)
+        .findOne({ where: { id: orderId }, relations: { market: true } });
     if (!order) {
         throw new Error(`No order with id "${String(orderId)}"`);
     }
-    const user =
-        ctx.apiType === 'admin' && ctx.activeUserId
-            ? await connection.rawConnection.getRepository(User).findOne({ where: { id: ctx.activeUserId } })
-            : undefined;
-    return injector.get(RequestContextService).create({
-        req: ctx.req,
-        apiType: 'admin',
+    return createEmailContext(injector, ctx, {
         store: order.storeId,
         marketCode: order.market?.code,
         languageCode,
-        user: user ?? undefined,
     });
 }
 
@@ -162,16 +151,6 @@ export function formatOrderAmount(amount: number, currencyCode: string): string 
         'en',
         getMoneyPrecision(getConfig().entityOptions.moneyStrategy),
     );
-}
-
-/**
- * The Store of the context, for the sample data, which is read from one Store.
- */
-export function requireStore(ctx: RequestContext): Store {
-    if (!ctx.store) {
-        throw new Error('Sample data is read from one Store, and this context has none. Choose a Store.');
-    }
-    return ctx.store;
 }
 
 /**

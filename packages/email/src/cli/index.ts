@@ -86,7 +86,7 @@ export const commands = [
     defineCommand({
         path: ['email', 'eject'],
         description:
-            'Copy a default email into the project (src/email/<type>/) to edit it. The definition keeps the package defaults for everything but the template',
+            "Copy an email of @vendure/email or of a plugin package into the project (src/email/<type>/) to edit it. The definition keeps the package's logic for everything but the template",
         behavior: 'mutating',
         schemas: () => import('./schemas.js').then(m => m.eject),
         cli: { positional: ['type'] },

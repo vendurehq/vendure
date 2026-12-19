@@ -2,8 +2,9 @@ import { EmailHeading, EmailLayout, EmailSection, EmailText, EmailTitle } from '
 import { EmailBranding } from '../../components/branding';
 import { formatMoney } from '../../components/formatting';
 import { orderSummaryContent } from '../../components/labels';
-import { EmailOrder, OrderSummary } from '../../components/order-blocks';
+import { EmailExtensionRows, EmailOrder, OrderSummary } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
+import { emailDetails } from '../../email-extension';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -58,6 +59,7 @@ export const PaymentFailedTemplate = defineEmailTemplate<PaymentFailedProps>({
                     <EmailHeading>{content.summaryHeading}</EmailHeading>
                     <OrderSummary order={order} />
                 </EmailSection>
+                <EmailExtensionRows point={emailDetails} />
             </EmailLayout>
         );
     },

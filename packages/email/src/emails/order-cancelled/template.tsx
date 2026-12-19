@@ -1,8 +1,9 @@
 import { EmailHeading, EmailLayout, EmailSection, EmailText, EmailTitle } from '../../components/blocks';
 import { EmailBranding } from '../../components/branding';
 import { orderSummaryContent } from '../../components/labels';
-import { EmailOrder, OrderSummary } from '../../components/order-blocks';
+import { EmailExtensionRows, EmailOrder, OrderSummary } from '../../components/order-blocks';
 import { orderVariables } from '../../components/order-variables';
+import { emailDetails } from '../../email-extension';
 import { useEmailContent } from '../../template/email-content';
 import { defineEmailTemplate } from '../../template/email-template';
 
@@ -38,6 +39,7 @@ export const OrderCancelledTemplate = defineEmailTemplate<OrderCancelledProps>({
                     <EmailHeading>{content.itemsHeading}</EmailHeading>
                     <OrderSummary order={order} />
                 </EmailSection>
+                <EmailExtensionRows point={emailDetails} />
             </EmailLayout>
         );
     },

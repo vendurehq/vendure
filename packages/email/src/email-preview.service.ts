@@ -16,13 +16,15 @@ import { EmailContentScope } from './email-content.service';
 import { EmailRenderService } from './email-render.service';
 import { EmailService } from './email.service';
 import { previewEmailPermission } from './permissions';
+import { getTemplateOrigin } from './template/email-template';
 import { EmailJobData, EventWithContext } from './types';
 
 /**
  * @description
  * The stage at which previewing an email failed, so that the caller (often an agent) knows where to
  * look: `lookup` (unknown type), `context` (no such Store, or no Store chosen), `sample` (no sample
- * data), `filter` (the definition's filter rejected the sample, or threw), `data`, `recipient`,
+ * data), `filter` (the definition's or an extension's filter rejected the sample, or threw), `data`,
+ * `extensions` (an {@link EmailExtension} threw), `recipient`,
  * `languageCode`, `attachments` or `metadata` (that definition function threw), `render` (the
  * template threw) or `queue`.
  *
@@ -36,6 +38,7 @@ export type EmailPreviewStage =
     | 'sample'
     | 'filter'
     | 'data'
+    | 'extensions'
     | 'recipient'
     | 'languageCode'
     | 'attachments'
@@ -102,6 +105,8 @@ export class EmailPreviewService {
             event: e.event?.name,
             hasSample: !!e.sample,
             canSendFromOrder: !!e.orderSend,
+            // The origin of the definition's template: a template loader is only known when rendering
+            templateOrigin: getTemplateOrigin(e.template),
         }));
     }
 
@@ -129,6 +134,7 @@ export class EmailPreviewService {
         const event = await this.runStage('sample', () => this.buildSampleEvent(definition, ctx, args));
         const prepared = await this.emailService.prepare(definition, event, {
             languageCode: (input.languageCode as LanguageCode | undefined) || undefined,
+            preview: true,
         });
         if (prepared.status === 'filtered') {
             throw new EmailPreviewError(
@@ -137,12 +143,11 @@ export class EmailPreviewService {
             );
         }
         if (prepared.status === 'failed') {
-            throw new EmailPreviewError(
-                prepared.stage,
-                `The ${prepared.stage}() function of the "${definition.type}" email threw: ${errorMessage(prepared.error)}`,
-                422,
-                prepared.error,
-            );
+            const message =
+                prepared.stage === 'extensions'
+                    ? `${errorMessage(prepared.error)} (in the "${definition.type}" email)`
+                    : `The ${prepared.stage}() function of the "${definition.type}" email threw: ${errorMessage(prepared.error)}`;
+            throw new EmailPreviewError(prepared.stage, message, 422, prepared.error);
         }
         return { definition, ctx, job: prepared.job, sampleArgs: args };
     }
@@ -180,6 +185,7 @@ export class EmailPreviewService {
                 attachments: job.attachments.map(a => ({ filename: a.filename ?? undefined })),
                 templateOrigin: rendered.templateOrigin,
                 contentOrigins: rendered.contentOrigins,
+                warnings: rendered.warnings,
             },
             templateVars: job.templateVars,
         };
@@ -228,7 +234,8 @@ export class EmailPreviewService {
     /**
      * @description
      * Renders every email (or the given types) in each language. Missing sample data, or a sample the
-     * filter rejects, is reported as skipped rather than failed.
+     * filter rejects, is reported as skipped rather than failed. The `warnings` of a rendered email,
+     * such as an extension point that the template does not render, are reported without failing.
      */
     async check(input: { languageCodes?: string[]; storeCode?: string; types?: string[] }, req?: Request) {
         const languageCodes = input.languageCodes?.length ? input.languageCodes : [undefined];
@@ -249,6 +256,7 @@ export class EmailPreviewService {
                         ok: true,
                         subject: result.email.subject,
                         templateOrigin: result.email.templateOrigin,
+                        ...(result.email.warnings.length ? { warnings: result.email.warnings } : {}),
                     });
                 } catch (e: any) {
                     const error = toPreviewErrorBody(e);
@@ -272,7 +280,7 @@ export class EmailPreviewService {
     }
 
     private async buildSampleEvent(
-        definition: EmailDefinition<any, any>,
+        definition: EmailDefinition<any, any, any>,
         ctx: RequestContext,
         args: Record<string, string>,
     ): Promise<EventWithContext> {

@@ -6,6 +6,7 @@ import SMTPTransport from 'nodemailer/lib/smtp-transport';
 
 import type { EmailDefinition } from './define-email';
 import type { EmailContentScope } from './email-content.service';
+import type { EmailExtension } from './email-extension';
 import type { EmailSender } from './sender/email-sender';
 import type { EmailTemplateLoader } from './template/template-loader';
 
@@ -38,7 +39,15 @@ export interface EmailPluginOptions {
      * The emails to send. Use `defaultEmails` for the built-in set, and replace or add entries
      * made with {@link defineEmail}.
      */
-    emails: Array<EmailDefinition<any, any>>;
+    emails: Array<EmailDefinition<any, any, any>>;
+    /**
+     * @description
+     * Extensions that add data, variables, label and value rows and filters to the emails, e.g. a plugin's order
+     * data in the default order emails. See {@link EmailExtension}.
+     *
+     * @since 4.0.0
+     */
+    extensions?: Array<EmailExtension<any, any>>;
     /**
      * @description
      * The "from" address used by every email that does not set its own `from`.

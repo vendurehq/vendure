@@ -1,6 +1,7 @@
 import { OrderStateTransitionEvent } from '@vendure/core';
 
 import { defineEmail } from '../../define-email';
+import { orderEmailExtensionPoints } from '../../email-extension';
 import { markPackageDefault } from '../../template/email-template';
 import { findSampleOrder, loadOrderForEmail, orderEmailContext } from '../order-helpers';
 
@@ -16,6 +17,7 @@ import { OrderCancelledTemplate } from './template';
  */
 export const orderCancelledEmail = defineEmail({
     type: 'order-cancelled',
+    extensionPoints: orderEmailExtensionPoints,
     label: 'Order cancelled',
     event: OrderStateTransitionEvent,
     context: orderEmailContext<OrderStateTransitionEvent>(event => event.order.id),

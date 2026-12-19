@@ -6,6 +6,27 @@ import { EmailOverviewResult } from '../email.graphql';
 type EmailInfo = EmailOverviewResult['emailOverview']['emails'][number];
 
 /**
+ * Where the email's template comes from: built in, a plugin package, or the project.
+ */
+function TemplateOrigin({ origin }: Readonly<{ origin: string }>) {
+    const pluginPackage = origin.startsWith('plugin:') ? origin.slice('plugin:'.length) : undefined;
+    return (
+        <span
+            className="truncate text-xs font-normal text-muted-foreground"
+            data-testid="email-template-origin"
+        >
+            {origin === 'package-default' ? (
+                <Trans>Built in</Trans>
+            ) : pluginPackage ? (
+                <Trans>Plugin: {pluginPackage}</Trans>
+            ) : (
+                <Trans>Project</Trans>
+            )}
+        </span>
+    );
+}
+
+/**
  * The list of configured emails. Selecting one shows its preview.
  */
 export function EmailListBlock({
@@ -35,7 +56,10 @@ export function EmailListBlock({
                                 : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground')
                         }
                     >
-                        <span className="truncate">{email.label}</span>
+                        <span className="flex min-w-0 flex-col">
+                            <span className="truncate">{email.label}</span>
+                            <TemplateOrigin origin={email.templateOrigin} />
+                        </span>
                         {email.canSendFromOrder ? (
                             <Badge variant="default" className="shrink-0">
                                 <Trans>Order</Trans>

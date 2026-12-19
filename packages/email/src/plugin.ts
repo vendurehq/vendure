@@ -27,6 +27,7 @@ import { EmailDefinition } from './define-email';
 import { DevEmailApi } from './dev/dev-email-api';
 import { DevOutbox, getDevOutboxDir } from './dev/dev-outbox';
 import { EmailContentService } from './email-content.service';
+import { validateEmailExtensions } from './email-extension';
 import { EmailPreviewService } from './email-preview.service';
 import { EmailProcessor } from './email-processor';
 import { EmailRenderService } from './email-render.service';
@@ -132,6 +133,7 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
             }
             types.add(email.type);
         }
+        validateEmailExtensions(options.extensions ?? [], options.emails);
         this.options = {
             ...options,
             templateLoaders: toArray(options.templateLoader),
@@ -181,7 +183,7 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
         }
     }
 
-    private async handleEvent(email: EmailDefinition<any, any>, event: EventWithContext) {
+    private async handleEvent(email: EmailDefinition<any, any, any>, event: EventWithContext) {
         try {
             const result = await this.emailService.prepare(email, event);
             if (result.status === 'ready') {
