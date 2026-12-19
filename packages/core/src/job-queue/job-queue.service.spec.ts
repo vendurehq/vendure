@@ -188,16 +188,10 @@ describe('JobQueueService', () => {
 
         subject.next();
         await tick();
-        expect(await getStates()).toEqual([JobState.COMPLETED, JobState.PENDING, JobState.PENDING]);
-
-        await tick(queuePollInterval);
         expect(await getStates()).toEqual([JobState.COMPLETED, JobState.RUNNING, JobState.PENDING]);
 
         subject.next();
         await tick();
-        expect(await getStates()).toEqual([JobState.COMPLETED, JobState.COMPLETED, JobState.PENDING]);
-
-        await tick(queuePollInterval);
         expect(await getStates()).toEqual([JobState.COMPLETED, JobState.COMPLETED, JobState.RUNNING]);
 
         subject.next();
@@ -234,9 +228,6 @@ describe('JobQueueService', () => {
 
         subject.next();
         await tick();
-        expect(await getStates()).toEqual([JobState.COMPLETED, JobState.COMPLETED, JobState.PENDING]);
-
-        await tick(queuePollInterval);
         expect(await getStates()).toEqual([JobState.COMPLETED, JobState.COMPLETED, JobState.RUNNING]);
 
         subject.next();

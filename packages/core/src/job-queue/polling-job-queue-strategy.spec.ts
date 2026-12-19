@@ -33,6 +33,108 @@ describe('PollingJobQueueStrategy', () => {
         strategy.destroy();
     });
 
+    it('starts the next job as soon as a running job settles instead of waiting for the next poll', async () => {
+        const slowPollStrategy = new InMemoryJobQueueStrategy({ concurrency: 1, pollInterval: 500 });
+        slowPollStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        for (const id of ['job-1', 'job-2', 'job-3', 'job-4']) {
+            await slowPollStrategy.add(new Job({ id, queueName: 'test', data: {} }));
+        }
+        const processed: string[] = [];
+        const process = (job: Job) => {
+            processed.push(job.id as string);
+            return Promise.resolve(true);
+        };
+        try {
+            await slowPollStrategy.start('test', process);
+            await vi.waitFor(() => expect(processed).toEqual(['job-1', 'job-2', 'job-3', 'job-4']), {
+                timeout: 400,
+                interval: 10,
+            });
+        } finally {
+            await slowPollStrategy.stop('test', process);
+            slowPollStrategy.destroy();
+        }
+    });
+
+    it('never runs more jobs than the concurrency limit while draining a backlog', async () => {
+        const concurrentStrategy = new InMemoryJobQueueStrategy({ concurrency: 3, pollInterval: 500 });
+        concurrentStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        for (let i = 1; i <= 12; i++) {
+            await concurrentStrategy.add(new Job({ id: `job-${i}`, queueName: 'test', data: {} }));
+        }
+        const originalNext = concurrentStrategy.next.bind(concurrentStrategy);
+        vi.spyOn(concurrentStrategy, 'next').mockImplementation(async (queueName: string) => {
+            await new Promise(resolve => setTimeout(resolve, 5));
+            return originalNext(queueName);
+        });
+        let running = 0;
+        let maxRunning = 0;
+        let completed = 0;
+        const process = async () => {
+            running++;
+            maxRunning = Math.max(maxRunning, running);
+            await new Promise(resolve => setTimeout(resolve, 3));
+            running--;
+            completed++;
+            return true;
+        };
+        try {
+            await concurrentStrategy.start('test', process);
+            await vi.waitFor(() => expect(completed).toBe(12), { timeout: 400, interval: 10 });
+            expect(maxRunning).toBeLessThanOrEqual(3);
+        } finally {
+            await concurrentStrategy.stop('test', process);
+            concurrentStrategy.destroy();
+        }
+    });
+
+    it('polls again when a job settles while a poll is still claiming jobs', async () => {
+        const overlapStrategy = new InMemoryJobQueueStrategy({ concurrency: 2, pollInterval: 500 });
+        overlapStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        for (const id of ['short', 'long', 'last']) {
+            await overlapStrategy.add(new Job({ id, queueName: 'test', data: {} }));
+        }
+        const originalNext = overlapStrategy.next.bind(overlapStrategy);
+        vi.spyOn(overlapStrategy, 'next').mockImplementation(async (queueName: string) => {
+            await new Promise(resolve => setTimeout(resolve, 10));
+            return originalNext(queueName);
+        });
+        const durations: Record<string, number> = { short: 2, long: 600, last: 1 };
+        const processed: string[] = [];
+        const process = async (job: Job) => {
+            await new Promise(resolve => setTimeout(resolve, durations[job.id as string]));
+            processed.push(job.id as string);
+            return true;
+        };
+        try {
+            await overlapStrategy.start('test', process);
+            await vi.waitFor(() => expect(processed).toContain('last'), { timeout: 300, interval: 10 });
+        } finally {
+            await overlapStrategy.stop('test', process);
+            overlapStrategy.destroy();
+        }
+    });
+
+    it('does not retry a failed job before the next poll', async () => {
+        const retryStrategy = new InMemoryJobQueueStrategy(1, 150);
+        retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        await retryStrategy.add(new Job({ id: 'job-1', queueName: 'test', data: {}, retries: 2 }));
+        const attemptTimes: number[] = [];
+        const process = () => {
+            attemptTimes.push(Date.now());
+            return Promise.reject(new Error('fail'));
+        };
+        try {
+            await retryStrategy.start('test', process);
+            await vi.waitFor(() => expect(attemptTimes.length).toBe(3), { timeout: 2000, interval: 10 });
+            expect(attemptTimes[1] - attemptTimes[0]).toBeGreaterThanOrEqual(100);
+            expect(attemptTimes[2] - attemptTimes[1]).toBeGreaterThanOrEqual(100);
+        } finally {
+            await retryStrategy.stop('test', process);
+            retryStrategy.destroy();
+        }
+    });
+
     it('releases the concurrency slot even when the settling update() throws', async () => {
         const originalUpdate = strategy.update.bind(strategy);
         vi.spyOn(strategy, 'update').mockImplementation(async (job: Job) => {

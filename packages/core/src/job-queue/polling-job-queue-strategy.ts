@@ -99,6 +99,10 @@ class ActiveQueue<Data extends JobData<Data> = object> {
     private activeJobs: Array<Job<Data>> = [];
     private claimingNext = false;
     private forceStopped = false;
+    private polling = false;
+    private pollAgain = false;
+    private settledSincePoll = false;
+    private pollNow: () => void = () => undefined;
 
     private errorNotifier$ = new Subject<[string, string]>();
     private queueStopped$ = new Subject<typeof STOP_SIGNAL>();
@@ -140,6 +144,15 @@ class ActiveQueue<Data extends JobData<Data> = object> {
         this.running = true;
         this.forceStopped = false;
         const runNextJobs = async () => {
+            clearTimeout(this.timer);
+            if (this.polling) {
+                this.pollAgain = true;
+                return;
+            }
+            this.polling = true;
+            this.pollAgain = false;
+            const afterSettle = this.settledSincePoll;
+            this.settledSincePoll = false;
             let idle = false;
             try {
                 const runningJobsCount = this.activeJobs.length;
@@ -238,12 +251,20 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                     e.stack,
                 ]);
             }
+            this.polling = false;
             if (this.running) {
-                this.delay = idle ? Math.min(this.delay * 2, this.maxIdlePollInterval) : this.pollInterval;
-                this.timer = setTimeout(runNextJobs, this.delay);
+                this.delay =
+                    idle && !afterSettle && !this.pollAgain
+                        ? Math.min(this.delay * 2, this.maxIdlePollInterval)
+                        : this.pollInterval;
+                this.timer = setTimeout(runNextJobs, this.pollAgain ? 0 : this.delay);
             }
         };
 
+        this.pollNow = () => {
+            this.settledSincePoll = true;
+            void runNextJobs();
+        };
         void runNextJobs();
     }
 
@@ -319,6 +340,9 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             await this.jobQueueStrategy.update(job);
         } finally {
             this.removeJobFromActive(job);
+            if (this.running && job.state !== JobState.RETRYING) {
+                this.pollNow();
+            }
         }
     }
 
