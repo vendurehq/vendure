@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Logger } from '../../config/logger/vendure-logger';
-import { CachedSession } from '../../config/session-cache/session-cache-strategy';
+import { NoopSessionCacheStrategy } from '../../config/session-cache/noop-session-cache-strategy';
+import { CachedSession, SessionCacheStrategy } from '../../config/session-cache/session-cache-strategy';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -29,6 +30,7 @@ function deferred() {
 // #5625: preserve committed session state and the existing cache completion behavior.
 describe('SessionService active order caching', () => {
     let service: SessionService;
+    let createService: (strategy: SessionCacheStrategy) => SessionService;
     let row: AnonymousSession;
     let cache: Map<string, CachedSession>;
     let cacheStrategy: {
@@ -110,19 +112,21 @@ describe('SessionService active order caching', () => {
                 }),
             },
         };
-        service = new SessionService(
-            connection as any,
-            {
-                authOptions: {
-                    sessionCacheStrategy: cacheStrategy,
-                    sessionDuration: '1h',
-                    sessionCacheTTL: 60,
-                },
-            } as any,
-            {} as any,
-            {} as any,
-            {} as any,
-        );
+        createService = strategy =>
+            new SessionService(
+                connection as any,
+                {
+                    authOptions: {
+                        sessionCacheStrategy: strategy,
+                        sessionDuration: '1h',
+                        sessionCacheTTL: 60,
+                    },
+                } as any,
+                {} as any,
+                {} as any,
+                {} as any,
+            );
+        service = createService(cacheStrategy);
     });
 
     afterEach(() => {
@@ -155,6 +159,45 @@ describe('SessionService active order caching', () => {
         expect(primaryRead).toHaveBeenCalledTimes(2);
         expect(release).toHaveBeenCalledTimes(2);
         expect(cacheStrategy.delete).not.toHaveBeenCalled();
+    });
+
+    it('reads the primary only once when session caching is disabled', async () => {
+        service = createService(new NoopSessionCacheStrategy());
+        expect(await service.getSessionFromToken(row.token)).toBeDefined();
+        expect(primaryRead).toHaveBeenCalledOnce();
+    });
+
+    it('still verifies a subclass that replaces the no-op writer', async () => {
+        class CustomCache extends NoopSessionCacheStrategy {
+            set(session: CachedSession) {
+                cache.set(session.token, session);
+                return undefined;
+            }
+        }
+        service = createService(new CustomCache());
+        await service.getSessionFromToken(row.token);
+        expect(cache.has(row.token)).toBe(true);
+        expect(primaryRead).toHaveBeenCalledTimes(2);
+    });
+
+    it('evicts an unverified refill when the primary read stalls', async () => {
+        const verification = deferred();
+        primaryRead.mockResolvedValueOnce(row).mockReturnValueOnce(verification.promise.then(() => row));
+        const refill = service.getSessionFromToken(row.token);
+        try {
+            await vi.advanceTimersByTimeAsync(49);
+            expect(cache.has(row.token)).toBe(true);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(await refill).toBeDefined();
+            expect(cache.has(row.token)).toBe(false);
+            expect(release).toHaveBeenCalledOnce();
+        } finally {
+            verification.resolve();
+            await vi.advanceTimersByTimeAsync(0);
+        }
+        expect(release).toHaveBeenCalledTimes(2);
+        expect(cacheStrategy.delete).toHaveBeenCalledOnce();
+        expect(cache.has(row.token)).toBe(false);
     });
 
     // #5859: the existing four-method custom strategy still refills normally.
@@ -396,14 +439,14 @@ describe('SessionService active order caching', () => {
         'defers Role and Channel cache clears until the outer %s',
         async outcome => {
             const queryRunner = { isTransactionActive: true };
-            const event = { queryRunner } as TransactionCommitEvent & TransactionRollbackEvent;
+            const event = { queryRunner } as UpdateEvent<Role | Channel>;
             const finish = () =>
                 outcome === 'commit'
                     ? service.afterTransactionCommit(event)
                     : service.afterTransactionRollback(event);
 
-            await service.afterUpdate({ entity: new Role(), queryRunner } as UpdateEvent<any>);
-            await service.afterUpdate({ entity: new Channel(), queryRunner } as UpdateEvent<any>);
+            await service.afterUpdate({ ...event, entity: new Role() });
+            await service.afterUpdate({ ...event, entity: new Channel() });
             expect(cacheStrategy.clear).not.toHaveBeenCalled();
             await finish();
             expect(cacheStrategy.clear).not.toHaveBeenCalled();
@@ -437,6 +480,26 @@ describe('SessionService active order caching', () => {
         },
     );
 
+    it.each(['clear', 'delete'] as const)('retries a transient post-commit %s failure once', async op => {
+        const queryRunner = { isTransactionActive: true };
+        const event = { queryRunner } as UpdateEvent<Role>;
+        primeCache();
+        const invalidate = cacheStrategy[op];
+        invalidate.mockRejectedValueOnce(new Error('Cache temporarily unavailable'));
+        if (op === 'clear') {
+            await service.afterUpdate({ ...event, entity: new Role() });
+        } else {
+            const ctx = RequestContext.empty();
+            (ctx as any)[TRANSACTION_MANAGER_KEY] = { queryRunner };
+            await service.deleteSessionsByActiveOrderId(ctx, 123);
+        }
+        expect(invalidate).not.toHaveBeenCalled();
+        queryRunner.isTransactionActive = false;
+        await service.afterTransactionCommit(event);
+        expect(invalidate).toHaveBeenCalledTimes(2);
+        expect(cache.size).toBe(0);
+    });
+
     it.each(['commit', 'rollback'] as const)(
         'logs a timed-out deletion and its late rejection after %s',
         async outcome => {
@@ -460,10 +523,12 @@ describe('SessionService active order caching', () => {
             await vi.advanceTimersByTimeAsync(1);
             await result;
             expect(warn).toHaveBeenCalledWith(expect.stringContaining('timed out'));
+            expect(cacheStrategy.delete).toHaveBeenCalledOnce();
             expect(error).not.toHaveBeenCalled();
 
             deletion.reject(new Error('Late delete failure'));
             await vi.advanceTimersByTimeAsync(0);
+            expect(cacheStrategy.delete).toHaveBeenCalledTimes(2);
             expect(error).toHaveBeenCalledWith(expect.stringContaining('Late delete failure'));
         },
     );
@@ -488,6 +553,7 @@ describe('SessionService active order caching', () => {
         const error = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
 
         await expect(service.afterTransactionCommit(event)).resolves.toBeUndefined();
+        expect(cacheStrategy.delete).toHaveBeenCalledTimes(2);
         expect(error).toHaveBeenCalledWith(expect.stringContaining('Delete failed'));
     });
 });

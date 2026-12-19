@@ -22,6 +22,7 @@ import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Instrument } from '../../common/instrument-decorator';
 import { API_KEY_AUTH_STRATEGY_DEFAULT_DURATION_MS, API_KEY_AUTH_STRATEGY_NAME, Logger } from '../../config';
 import { ConfigService } from '../../config/config.service';
+import { NoopSessionCacheStrategy } from '../../config/session-cache/noop-session-cache-strategy';
 import { CachedSession, SessionCacheStrategy } from '../../config/session-cache/session-cache-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -145,6 +146,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         // Observe failures even if the operation completes after the timeout.
         const invalidation = Promise.resolve()
             .then(invalidate)
+            // Retry a failed clear or delete once within the same wait budget.
+            // A timeout alone does not mean the first operation has stopped.
+            .catch(() => invalidate())
             .then(
                 () => true,
                 (error: unknown) => {
@@ -322,8 +326,13 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
     }
 
     private async evictIfChanged(written: CachedSession): Promise<void> {
+        // A subclass can override set() to store entries and still needs verification.
+        if (this.sessionCacheStrategy.set === NoopSessionCacheStrategy.prototype.set) {
+            return;
+        }
         try {
-            const latest = await this.readSessionByToken(written.token);
+            // Bound verification separately, starting only once the write settles.
+            const latest = await this.withTimeout(this.readSessionByToken(written.token));
             if (latest && latest.expires > new Date()) {
                 const current = this.serializeSession(latest);
                 if (this.isSameCachedSession(written, current)) {
