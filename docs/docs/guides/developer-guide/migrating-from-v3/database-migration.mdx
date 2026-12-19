@@ -27,7 +27,7 @@ For what each v3 Channel becomes, and the order of the Channel upgrade from the 
 | `run` | Writes the upgrade migrations when the folder has none that have not run, then runs the ones that have not run. | Migration files and the database | Yes |
 | `verify` | Checks the database after the migrations ran. | Nothing | Yes |
 | `finish` | After a rolling deployment, removes the v3 tables. | A migration file and the database | Yes |
-| `rehearse` | Not available yet. The command exists, and always exits with the error `migrate.upgrade-phase-not-implemented`. See [Rehearsing on a copy](#rehearsing-on-a-copy). | Nothing | Not applicable |
+| `rehearse` | Upgrades a copy of the database as `run`, `finish` and `verify` do, and reports how long the order pricing backfill takes. See [Rehearsing on a copy](#rehearsing-on-a-copy). | Migration files and the copy, never the database of the config | Yes |
 
 A command that needs v4 packages stops with the error `migrate.upgrade-needs-v4-packages` when the `@vendure/core` of the project is not v4. `status` and `preview` work with v3 packages, because the CLI carries the code of the previews. Both load your Vendure config, except `status` with `--db-url`.
 
@@ -40,7 +40,7 @@ Every command takes these flags:
 | `--decisions <path>` | The decisions file. Default: `vendure-v4-upgrade.json`. See [The decisions file](#the-decisions-file). |
 | `--json` | Writes one JSON document, as every command of the CLI does. See [JSON Output for Scripts and Agents](/developer-guide/cli#json-output-for-scripts-and-agents). |
 
-`generate`, `run` and `finish` also take `--output-dir <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate` and `run` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
+`generate`, `run`, `finish` and `rehearse` also take `--output-dir <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
 
 ## Running the migration
 
@@ -133,7 +133,7 @@ To read or change the migrations before they run, use `generate` first, edit the
 
 - For a split of the customer bases other than the three `customerPools` presets, replace `poolForChannel` in the `3-data` migration.
 - On PostgreSQL, when your data was written in other timezones than those of the process that runs the migration, pass them to the helper in the `timestamptz` migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns).
-- When `generate` reports the finding `id-column-recreated`, the `2-schema` migration drops and re-adds an id column that `1-prepare` does not convert, and `run` refuses to run until you check it. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
+- When `generate` reports the finding `id-column-recreated`, the `2-schema` migration drops and re-adds an id column that `1-prepare` does not convert. `generate` marks each such statement with a `VENDURE_UPGRADE_CHECK` comment, and `run` and `rehearse` refuse to run until you have deleted the comment, or have converted the column and deleted the statements. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
 
 If you change the decisions file after you generated the migrations, delete the migrations that have not run and generate them again, or change the calls in the files.
 
@@ -241,6 +241,12 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `upgrade-plugin-layout-incomplete` | blocker | The staging columns of the v4 upgrade plugin are only partly there. |
 | `stock-settings-overwritten` | warning | The migration overwrites stock settings that Channels have. |
 
+**Generate findings**, from `generate`:
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `id-column-recreated` | warning | The `2-schema` migration drops an id column and adds it again, and the upgrade does not convert the column. The statement is marked with a `VENDURE_UPGRADE_CHECK` comment, and `run` and `rehearse` refuse to run it until the comment is deleted. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations). |
+
 **Verify findings**, from `verify` and `finish`:
 
 | Code | Severity | Meaning |
@@ -296,7 +302,8 @@ A command that changes the database asks for named consents before it does. `--y
 | --- | --- | --- | --- |
 | `backup` | `--backup <digest>` | `run`, `finish` | The database has a backup. The upgrade changes the schema and the data, and cannot be reverted: restoring the backup is the way back. |
 | `runUpgrade` | `--run-upgrade <digest>` | `run` | Running the upgrade migrations that the command lists, or writes into the folder it names. |
-| `regenerateSchema` | `--regenerate-schema <digest>` | `run` | Replacing the schema migration of the upgrade, which stopped part way on MySQL or MariaDB. See [Resuming after a failure](#resuming-after-a-failure). |
+| `regenerateSchema` | `--regenerate-schema <digest>` | `run`, `rehearse` | Replacing the schema migration of the upgrade, which stopped part way on MySQL or MariaDB. See [Resuming after a failure](#resuming-after-a-failure). |
+| `rehearseCopy` | `--rehearse-copy <digest>` | `rehearse` | The database of `--db-url` is a copy, not the database of the config. The rehearsal upgrades it, and cannot revert it: restoring the copy from the backup is the way back. |
 
 In a terminal, the command shows what it will do and asks you to confirm. Without a terminal, or with `--json`, it exits with 3, and its `needs` list a `consent` for each one, with a `preview` and a `digest`. Run the same command again, and pass each digest as the value of its flag.
 
@@ -439,14 +446,34 @@ It refuses to drop the tables while rows of a Channel without a Store are left, 
 
 ## Rehearsing on a copy
 
-The `rehearse` phase is not available yet. `vendure migrate upgrade rehearse` exits with the error `migrate.upgrade-phase-not-implemented`, and the [CLI reference](/reference/cli/migrate) says "Not implemented yet". Rehearse by hand until it ships:
+`rehearse` runs the whole upgrade on a copy of your production database, so that you find a blocker, a failing migration and the duration of the order pricing backfill before the real upgrade. It needs the v4 packages.
 
-1. Restore a backup of production to another database. Never rehearse on production, because the backfill writes to the copy.
-2. Point a copy of your project at it, or pass `--db-url <copy>`.
-3. Run `npx vendure migrate upgrade status`, `preview`, `generate` and `run` on the copy, in this order, as in [Running the migration](#running-the-migration).
-4. Note the time of each migration, and run `npx vendure migrate upgrade verify --compare preview.json`.
+1. Restore a backup of production to another database or file. Never rehearse on production: the rehearsal upgrades the database it runs on, and the backfill writes to it.
+2. Run `rehearse` with the URL of the copy:
 
-To measure the order pricing backfill alone, see [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill). To compare what your Administrators and buyers see, use the [rehearsal harness](/developer-guide/migrating-from-v3/channels#rehearse-your-migration).
+```bash
+npx vendure migrate upgrade rehearse --db-url postgres://user:password@localhost:5432/shop_copy
+```
+
+`--db-url` is required. It must not be the database of the config. When it is, the command stops with the error `migrate.upgrade-rehearse-same-database` before it asks for a consent, and it never opens the database of the config. The config is still loaded, and its `entityPrefix`, `migrations` and Postgres `schema` apply to the copy. `rehearse` also takes `--config`, `--decisions`, `--output-dir` and `--rolling`, as `run` does, and `--sample-orders <n>`, the number of Orders that the estimate of the backfill writes and rolls back. The default is 20000, or all the Orders when there are fewer.
+
+`rehearse` asks for the `rehearseCopy` consent, which says that the database of `--db-url` is a copy. It asks for no `backup` consent. Without a terminal, it returns `incomplete` with the digest, and you run it again with `--rehearse-copy <digest>`. A copy with nothing left to run needs no consent.
+
+It does these in order:
+
+1. Reads the copy as `preview` does, and keeps the counts.
+2. Writes the upgrade migrations into the folder, when it has none that have not run, and runs them as `run` does. An open decision stops it before anything runs, as it stops `run`. Before the order pricing backfill migration, it estimates the duration of the backfill on a sample of Orders. It writes the sample, and rolls it back.
+3. Runs the backfill migration, and times each migration.
+4. When the upgrade keeps the v3 tables, because of `rolling`, runs `finish` to remove them.
+5. Checks the copy as `verify` does, with its counts compared with the counts from step 1.
+
+The migrations stay in the folder, so the upgrade of the real database runs the same files.
+
+The output gives the time of each migration, and, for the order pricing backfill, the estimate and the measured time, each in total and for 1,000 Orders. Compare the two to see how well the estimate holds for your data. A finding that is a blocker fails the command with exit code 1, as for `verify`. If a migration fails on the copy, the error is `migrate.upgrade-run-failed`: see [Resuming after a failure](#resuming-after-a-failure).
+
+**Done when:** `rehearse` exits with 0, you have read each warning, and you know how long the backfill takes.
+
+To estimate the order pricing backfill alone, see [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill). To compare what your Administrators and buyers see, use the [rehearsal harness](/developer-guide/migrating-from-v3/channels#rehearse-your-migration) against a server on the rehearsed copy.
 
 ## Exit codes and errors
 
@@ -474,16 +501,17 @@ The error codes of the upgrade:
 | `migrate.upgrade-preview-output-unwritable` | The file of `--output` cannot be written. |
 | `migrate.upgrade-database-empty` | The database has no Vendure tables. |
 | `migrate.upgrade-files-missing` | Part of the upgrade has run, and the migrations that have not run are not in the folder. |
+| `migrate.upgrade-rehearse-same-database` | `rehearse` was given the database of the config as `--db-url`. Restore a backup into another database or file, and pass its URL. |
 | `migrate.upgrade-rolling-mismatch` | The migrations in the folder were written with another `rolling` choice. |
 | `migrate.upgrade-generate-failed` | Writing the migrations failed. |
 | `migrate.upgrade-run-failed` | An upgrade migration failed. See [Resuming after a failure](#resuming-after-a-failure). |
 | `migrate.upgrade-run-not-loaded` | The `migrations` patterns of the config do not load the upgrade migrations. |
+| `migrate.upgrade-run-id-column-recreated` | The `2-schema` migration drops an id column and adds it again, and the upgrade does not convert the column, so the statement would delete its data. Nothing ran. The message names each statement. Convert the column in a migration that runs before `2-schema` and delete both statements, or delete the `VENDURE_UPGRADE_CHECK` comment above each statement to run it as it is. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations). |
 | `migrate.upgrade-verify-not-upgraded` | The database has not been upgraded, so there is nothing to verify. |
 | `migrate.upgrade-verify-failed` | The checks of the project's core failed with an error. |
 | `migrate.upgrade-finish-not-ready` | Part of the upgrade has not run, so the v3 tables cannot be removed yet. |
 | `migrate.upgrade-finish-not-loaded` | The `migrations` patterns of the config do not load the finish migration. |
 | `migrate.upgrade-finish-failed` | Running the finish migration failed. |
-| `migrate.upgrade-phase-not-implemented` | The phase is not in this version of the CLI. |
 
 ## The migration report
 

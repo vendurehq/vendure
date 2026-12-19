@@ -225,7 +225,7 @@ Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the it
 
 ### Previewing the backfill
 
-`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, rehearse the whole upgrade on a restored copy of the production database. The `rehearse` phase of the command is not available yet, so see [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy) for the manual way.
+`npx vendure migrate upgrade preview --only order-pricing` only reads the v3 data. It reports the number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It cannot time the backfill, because the backfill needs the columns that the v4 schema migration adds. To time it, run `npx vendure migrate upgrade rehearse --db-url <copy>` on a restored copy of the production database. It estimates the backfill on a sample after the schema migration, then measures the real backfill. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
 
 To preview the backfill itself, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
 
