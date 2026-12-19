@@ -33,6 +33,9 @@ export type StreamTransportInfo = {
  * @description
  * Uses the configured transport to send the generated email.
  *
+ * @deprecated Use `NodemailerEmailSender` from `@vendure/email` instead. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
+ *
  * @docsCategory core plugins/EmailPlugin
  * @docsPage EmailSender
  */

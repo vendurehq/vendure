@@ -35,6 +35,12 @@ import {
 
 /**
  * @description
+ * :::warning
+ * `@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+ * Use the `EmailPlugin` of `@vendure/email` instead. See [Email
+ * templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
+ * :::
+ *
  * The EmailPlugin creates and sends transactional emails based on Vendure events. By default, it uses an [MJML](https://mjml.io/)-based
  * email generator to generate the email body and [Nodemailer](https://nodemailer.com/about/) to send the emails.
  *
@@ -306,7 +312,8 @@ import {
  * ```
  *
  * @deprecated Use `EmailPlugin` from `@vendure/email` instead. This package is frozen at its v3
- * behaviour, receives security fixes only, and will be removed in v5.
+ * behaviour, receives security fixes only, and will be removed in v5. See
+ * https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/email-templates
  *
  * @docsCategory core plugins/EmailPlugin
  */
@@ -427,11 +434,7 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
             if (typeof globalTemplateVars === 'function') {
                 globalTemplateVars = await globalTemplateVars(event.ctx, injector);
             }
-            const result = await handler.handle(
-                event as any,
-                globalTemplateVars,
-                injector,
-            );
+            const result = await handler.handle(event as any, globalTemplateVars, injector);
             if (!result) {
                 return;
             }

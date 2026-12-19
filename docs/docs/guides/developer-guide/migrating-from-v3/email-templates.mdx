@@ -7,7 +7,7 @@ order: 7
 
 import { Callout } from '@vendure-io/docs-provider/components';
 
-Vendure v4 adds a new package, `@vendure/email`, which replaces `@vendure/email-plugin`. Each email is defined with `defineEmail()` and has a React template, rendered with [React Email](https://react.email/). See [Email & Notifications](/core-concepts/email/).
+Vendure v4 adds a new package, `@vendure/email`, which replaces `@vendure/email-plugin`. Each email is defined with `defineEmail()` and has a React template, rendered with [React Email](https://react.email/). Admins can change the text of an email in the Dashboard. See [Email & Notifications](/core-concepts/email/).
 
 The v3 package, `@vendure/email-plugin`, is unchanged on v4. It is deprecated, only receives security fixes, and will be removed in v5.
 
@@ -17,12 +17,13 @@ The v3 package, `@vendure/email-plugin`, is unchanged on v4. It is deprecated, o
 |---|---|
 | You want to upgrade to v4 first and move emails later | [Keep `@vendure/email-plugin`](#option-a-keep-vendureemail-plugin). |
 | You are ready to move your emails | [Switch to `@vendure/email`](#option-b-switch-to-vendureemail). |
+| Your project runs on Vendure Cloud | [Vendure Cloud projects](#vendure-cloud-projects), then option A or B. |
 
 You have to switch before you upgrade to v5.
 
 ## Option A: Keep @vendure/email-plugin
 
-Update `@vendure/email-plugin` to the same v4 version as your other `@vendure/*` packages. No code changes are needed. Your `EmailEventListener` handlers, Handlebars/MJML templates, `templateLoader` or `templatePath`, custom `EmailGenerator` and dev mailbox keep working as in v3.
+Update `@vendure/email-plugin` to the same v4 version as your other `@vendure/*` packages. No code changes are needed. Your `EmailEventListener` handlers, Handlebars/MJML templates, `templateLoader` or `templatePath`, custom `EmailGenerator` and dev mailbox keep working as in v3. TypeScript marks the APIs of the package as deprecated.
 
 There is one bug fix: a subject function set with `setSubject()`, and a language code set with `setLanguageCode()`, are now kept when `loadData()` is called after them. Before, `loadData()` dropped them.
 
@@ -65,75 +66,105 @@ npm install @vendure/email
  }),
 ```
 
-The `transport`, `devMode`, `outputPath`, `route` and `emailSender` options work as before. The `[company header]` and `[footer text]` placeholders of the old default templates are replaced by `branding`. See [Branding](/core-concepts/email/#branding).
+The `[company header]` and `[footer text]` placeholders of the old default templates are replaced by `branding`. See [Branding](/core-concepts/email/#branding).
 
-Your project's `tsconfig.json` needs `"jsx": "react-jsx"`, and its `include` must cover `.tsx` files.
+Then:
 
-### 2. Move your customized emails
+- **Generate a migration.** The text that admins change in the Dashboard is stored in the new `email_content_override` table. Run `npx vendure migrate generate` and run the migration.
+- **Configure TypeScript for templates.** Your project's `tsconfig.json` needs `"jsx": "react-jsx"`, and its `include` must cover `.tsx` files.
+- **Choose the default emails.** `defaultEmails` has five emails that `defaultEmailHandlers` did not have: `order-shipped`, `order-delivered`, `order-cancelled`, `order-refunded` and `payment-failed`. They are sent as soon as you switch. To keep sending only the emails you sent before, leave the others out, for example `defaultEmails.filter(email => !['order-shipped', 'order-delivered'].includes(email.type))`. See [The default emails](/core-concepts/email/#the-default-emails).
+
+The default handlers map to these default emails:
+
+| `@vendure/email-plugin` | `@vendure/email` |
+|---|---|
+| `defaultEmailHandlers` | `defaultEmails` |
+| `orderConfirmationHandler` | `orderConfirmationEmail` |
+| `emailVerificationHandler` | `emailVerificationEmail` |
+| `passwordResetHandler` | `passwordResetEmail` |
+| `adminPasswordResetHandler` | `adminPasswordResetEmail` |
+| `adminInviteHandler` | `adminInviteEmail` |
+| `emailAddressChangeHandler` | `emailAddressChangeEmail` |
+
+The default emails use the same global template variables for their links as the default handlers: `verifyEmailAddressUrl`, `passwordResetUrl`, `changeEmailAddressUrl`, `adminPasswordResetUrl` and `adminInviteUrl`.
+
+### 2. Map the plugin options
+
+| `@vendure/email-plugin` | `@vendure/email` |
+|---|---|
+| `handlers` | `emails` |
+| `globalTemplateVars.fromAddress`, used in `setFrom('{{ fromAddress }}')` | `defaultFrom`. An email can still set its own `from`. |
+| `globalTemplateVars` | `globalTemplateVars`, as an object or a function of `(ctx, injector)`. |
+| `transport` | `transport`, unchanged. |
+| `emailSender` | `emailSender`. `EmailSender` has the same shape in both packages, so a sender written for `@vendure/email-plugin` works. Import its types from `@vendure/email`. |
+| `devMode`, `outputPath`, `route` | The same options. Emails are written to `outputPath`, and the Dashboard page **System > Emails** shows them. `route` serves the endpoints of the `vendure email` CLI and the [rendered HTML of an email](/core-concepts/email/#rendered-html-for-screenshots), not the dev mailbox page. |
+| `templatePath`, `templateLoader` with `FileBasedTemplateLoader` | Not needed. Each template is part of its email definition. |
+| `templateLoader` with a custom `TemplateLoader` | `templateLoader` with an `EmailTemplateLoader`, which returns an `EmailTemplate` instead of a Handlebars string. See [Template loaders](/core-concepts/email/#template-loaders). |
+| `emailGenerator` | Removed. Templates are React components. |
+| `EmailSendEvent` | `EmailSendEvent` from `@vendure/email`, with the same fields. |
+
+### 3. Move your customized emails
 
 If you used the default templates without changes, delete `static/email/templates` and skip this step.
 
-For each email you customized:
+For each default email you customized:
 
-1. If it is a default email, copy it into the project with `npx vendure email eject <type>`, and use the ejected definition in place of the package default in your `emails` list. See [Customizing an email](/core-concepts/email/#customizing-an-email).
-2. Move your changes to `template.tsx`, and to `definition.ts` if you changed the handler.
-3. Delete the `.hbs` files of that email.
-4. Run `npx vendure email render <type> --preview` and compare the output with the old email.
+- **If you only changed the text**, change it in the Dashboard in **System > Emails**, per language and Store. You don't need any code. See [Editing the text in the Dashboard](/core-concepts/email/#editing-the-text-in-the-dashboard).
+- **If you added data to an order email**, such as a custom field of the order, add an email extension instead of copying the template. See [Adding data from a custom field](#adding-data-from-a-custom-field) below.
+- **If you changed the layout**, copy the email into the project with `npx vendure email eject <type>`, and use the ejected definition in place of the package default in your `emails` list. Move your changes to `template.tsx`, and to `definition.ts` if you changed the handler. See [Customizing an email](/core-concepts/email/#customizing-an-email).
 
-For each handler of your own, write a definition with `defineEmail()` and a template with `defineEmailTemplate()`, using the tables below.
+Then delete the `.hbs` files of that email, and run `npx vendure email render <type> --preview` to compare the output with the old email.
+
+For each handler of your own, write a definition with `defineEmail()` and a template with `defineEmailTemplate()`, using the tables below. See [Moving a handler and its template](#moving-a-handler-and-its-template) for an example.
 
 ### Mapping handler methods to definition fields
 
 | `EmailEventListener` / `EmailEventHandler` | `defineEmail()` |
 |---|---|
 | `new EmailEventListener('type')` | `type: 'type'`. Add a `label` for the Dashboard and CLI. |
-| `.on(Event)` | `event: Event` |
-| `.filter(fn)` | `filter: fn` |
+| `.on(Event)` | `event: Event`. Your own events work, as long as they have a `ctx`. |
+| `.filter(fn)` | `filter: (event, { injector }) => boolean`. It may be async. Combine several `.filter()` calls into one function. |
 | `.loadData(fn)` and `.setTemplateVars(fn)` | `data: ({ event, ctx, injector }) => data`. One function returns the template's data. There is no `event.data`. |
 | `.setRecipient(fn)` | `recipient: ({ event, data }) => address` |
 | `.setOptionalAddressFields(fn)` | `recipient` returns `{ to, cc, bcc, replyTo }` |
-| `.setSubject(subject)` | `subject` of the template |
+| `.setSubject('...')` | A `subject` slot in the template's `content`, so admins can change it, or `subject` of the template. |
+| `.setSubject(fn)` | `subject` of the template, as a function of the props. |
 | `.setFrom(from)` | `from`, or the plugin's `defaultFrom` |
 | `.setLanguageCode(fn)` | `languageCode: ({ event, data }) => code` |
 | `.setAttachments(fn)` | `attachments: ({ event, data }) => attachments` |
-| `.setMetadata(fn)` | `metadata: ({ event, data }) => metadata` |
-| `.setMockEvent(event)` | `sample: ({ ctx, injector, args }) => event`. Builds the event from your database. |
-| `.setPlainTextBody(fn)` | `text` of the template |
-| `.addTemplate()` per language or Store | `useEmailContext().languageCode` in the template, or an `EmailTemplateLoader` |
-| `.hbs` template file | `template: defineEmailTemplate({ subject, body, text? })` |
+| `.setMetadata(fn)` | `metadata: ({ event, data }) => metadata`. An `orderId` in the metadata links the email to the order history. |
+| `.setMockEvent(event)` | `sample: ({ ctx, injector, args }) => event`. Returns an instance of the event, usually built from your database. |
+| `.setPlainTextBody(fn)` | `text` of the template, as a function of the props. |
+| `.addTemplate()` per language or Store | Text per language and Store in the Dashboard, `useEmailContext()` in the template, or an `EmailTemplateLoader` |
+| `.hbs` template file | `template: defineEmailTemplate({ content, variables, body })` |
 
 `recipient`, `languageCode`, `attachments` and `metadata` receive `{ event, data, ctx, injector }`, where `data` is the result of `data()`.
 
-| Plugin option | `@vendure/email` |
-|---|---|
-| `handlers` | `emails` |
-| `globalTemplateVars.fromAddress` | `defaultFrom` |
-| `templateLoader`, `templatePath` | Not needed. Templates are part of the definitions. Use `templateLoader` with an `EmailTemplateLoader` only for overrides, e.g. stored in the database. |
-| `emailGenerator` | Removed. Templates are React components. |
-| `EmailSendEvent` from `@vendure/email-plugin` | `EmailSendEvent` from `@vendure/email` |
-
-### Translating Handlebars to React
+### Translating Handlebars/MJML to React
 
 | Handlebars/MJML | React |
 |---|---|
-| `{{ order.code }}` | `{order.code}` |
+| Text in the template | A slot in `content`, read with `useEmailContent()`. Admins can then change and translate it in the Dashboard. |
+| `{{ firstName }}` in text | `{{ firstName }}` in the slot's text, with `firstName` declared in `variables` |
+| `{{ order.code }}` in markup | `{order.code}` |
 | `{{#each order.lines}} ... {{/each}}` | `{order.lines.map(line => ...)}` |
 | `{{#if order.shippingAddress}} ... {{/if}}` | `{order.shippingAddress ? ... : null}` |
 | `{{> header title="..." }}` and `{{> footer }}` | `<EmailLayout title="..." branding={branding}>...</EmailLayout>` |
-| `{{ formatMoney total order.currencyCode 'en' }}` | `<Money value={total} currencyCode={order.currencyCode} />` |
+| `{{ formatMoney total order.currencyCode 'en' }}` | `<Money value={total} currencyCode={order.currencyCode} />`, or `formatMoney()` in a variable |
 | `{{ formatDate order.orderPlacedAt }}` | `<FormattedDate value={order.orderPlacedAt} />` |
 | `<mj-section>`, `<mj-text>`, `<mj-button href="...">` | `<EmailSection>`, `<EmailText>`, `<EmailButton href="...">` |
 | `<mj-raw><style>...</style></mj-raw>` | `style` props |
+| A custom Handlebars helper or partial | A function or a React component of your own |
 
 `Money` and `FormattedDate` format in the language of the email. The Handlebars templates used `'en'` throughout.
 
 The template receives the same kind of data as before: the global template variables and the email's data, as props. The data has passed through the job queue, so dates are ISO strings, and entity getters and methods are gone.
 
-A subject string keeps its `{{ path.to.value }}` placeholders. Placeholders have no Handlebars helpers or block expressions. For anything more, make `subject` a function of the props.
+The text of a `content` slot can only use the template's `variables`, the built-in `shopName`, and the variables of [email extensions](/core-concepts/email/#adding-data-to-emails-you-dont-own). A `subject` set directly on the template, and `from`, can use `{{ path.to.value }}` placeholders for any prop. Placeholders have no Handlebars helpers or block expressions.
 
-### Example
+### Moving a handler and its template
 
-A v3 handler that sends a "back in stock" email, with its Handlebars template:
+A v3 handler that sends a "back in stock" email, with its Handlebars/MJML template:
 
 ```ts title="src/plugins/stock/back-in-stock-handler.ts"
 import { ProductVariantService } from '@vendure/core';
@@ -152,24 +183,34 @@ export const backInStockHandler = new EmailEventListener('back-in-stock')
     .setFrom('{{ fromAddress }}')
     .setSubject('{{ productName }} is back in stock')
     .setTemplateVars(event => ({
-        productName: event.data.variant.name,
-        productUrl: `https://myshop.com/products/${event.data.variant.product.slug}`,
+        firstName: event.subscription.firstName,
+        productName: event.data.variant?.name,
+        productUrl: `https://myshop.com/products/${event.data.variant?.product.slug}`,
+        price: event.data.variant?.priceWithTax,
+        currencyCode: event.data.variant?.currencyCode,
     }))
-    .setMockEvent({ subscription: { emailAddress: 'jo@example.com' }, variantId: 1 });
+    .setMockEvent({
+        subscription: { emailAddress: 'jo@example.com', firstName: 'Jo' },
+        variantId: 1,
+        createdAt: new Date(),
+    });
 ```
 
 ```hbs title="static/email/templates/back-in-stock/body.hbs"
 {{> header title="Back in stock" }}
 <mj-section>
     <mj-column>
-        <mj-text>{{ productName }} is available again.</mj-text>
+        <mj-text>
+            Hi {{ firstName }}, {{ productName }} is available again,
+            for {{ formatMoney price currencyCode 'en' }}.
+        </mj-text>
         <mj-button href="{{ productUrl }}">Buy now</mj-button>
     </mj-column>
 </mj-section>
 {{> footer }}
 ```
 
-The same email with `@vendure/email`:
+The same email with `@vendure/email`. The definition holds the handler's logic:
 
 ```ts title="src/email/back-in-stock/definition.ts"
 import { ProductVariantService } from '@vendure/core';
@@ -186,43 +227,132 @@ export const backInStockEmail = defineEmail({
     filter: event => !!event.subscription.emailAddress,
     data: async ({ event, ctx, injector }) => {
         const variant = await injector.get(ProductVariantService).findOne(ctx, event.variantId);
+        if (!variant) {
+            throw new Error(`ProductVariant ${event.variantId} not found`);
+        }
         return {
-            productName: variant?.name ?? '',
-            productUrl: `https://myshop.com/products/${variant?.product.slug ?? ''}`,
+            firstName: event.subscription.firstName,
+            productName: variant.name,
+            productUrl: `https://myshop.com/products/${variant.product.slug}`,
+            price: variant.priceWithTax,
+            currencyCode: variant.currencyCode,
         };
     },
     recipient: ({ event }) => event.subscription.emailAddress,
     template: BackInStockTemplate,
-    sample: async ({ ctx, args }) =>
-        new BackInStockEvent(ctx, { emailAddress: args.email ?? 'jo@example.com' }, args.variant ?? 1),
+    sample: ({ ctx, args }) =>
+        new BackInStockEvent(
+            ctx,
+            { emailAddress: args.email ?? 'jo@example.com', firstName: 'Jo' },
+            args.variant ?? 1,
+        ),
 });
 ```
 
+The template holds the subject and the text as content slots, so admins can change them in the Dashboard. The values the text uses are declared in `variables`. The price is formatted in the language of the email:
+
 ```tsx title="src/email/back-in-stock/template.tsx"
-import { defineEmailTemplate, EmailBranding, EmailButton, EmailLayout, EmailSection, EmailText } from '@vendure/email';
+import {
+    defineEmailTemplate,
+    EmailBranding,
+    EmailButton,
+    emailButtonContent,
+    EmailLayout,
+    EmailSection,
+    EmailText,
+    EmailTitle,
+    formatMoney,
+    useEmailContent,
+} from '@vendure/email';
 
 export interface BackInStockProps {
+    firstName: string;
     productName: string;
     productUrl: string;
+    price: number;
+    currencyCode: string;
     branding?: EmailBranding;
 }
 
 export const BackInStockTemplate = defineEmailTemplate<BackInStockProps>({
-    subject: '{{ productName }} is back in stock',
-    body: ({ productName, productUrl, branding }) => (
-        <EmailLayout title="Back in stock" branding={branding}>
-            <EmailSection>
-                <EmailText>{productName} is available again.</EmailText>
-                <EmailButton href={productUrl}>Buy now</EmailButton>
-            </EmailSection>
-        </EmailLayout>
-    ),
+    content: {
+        subject: { label: 'Subject', default: '{{ productName }} is back in stock' },
+        title: { label: 'Title', default: 'Back in stock' },
+        intro: {
+            label: 'Introduction',
+            default: 'Hi {{ firstName }}, {{ productName }} is available again, for {{ price }}.',
+            multiline: true,
+        },
+        buttonLabel: { label: 'Button label', default: 'Buy now' },
+        ...emailButtonContent,
+    },
+    variables: {
+        firstName: { label: 'First name', value: ({ firstName }) => firstName },
+        productName: { label: 'Product name', value: ({ productName }) => productName },
+        price: {
+            label: 'Price',
+            value: ({ price, currencyCode }, { languageCode, moneyPrecision }) =>
+                formatMoney(price, currencyCode, languageCode, moneyPrecision),
+        },
+    },
+    body: ({ productUrl, branding }) => {
+        const content = useEmailContent();
+        return (
+            <EmailLayout title={content.title} branding={branding}>
+                <EmailSection>
+                    <EmailTitle>{content.title}</EmailTitle>
+                    <EmailText>{content.intro}</EmailText>
+                    <EmailButton href={productUrl}>{content.buttonLabel}</EmailButton>
+                </EmailSection>
+            </EmailLayout>
+        );
+    },
 });
 ```
 
-Then add `backInStockEmail` to the `emails` list. The `from` is not set, so the email uses `defaultFrom`.
+Then add `backInStockEmail` to the `emails` list, for example `emails: [...defaultEmails, backInStockEmail]`. The `from` is not set, so the email uses `defaultFrom`.
 
-### 3. Check your emails
+### Adding data from a custom field
+
+In v3, a project that showed a custom field in the order confirmation, such as a PO number, edited `order-confirmation/body.hbs`. With `@vendure/email`, an email extension adds the row to the default order emails, and the project keeps the default templates:
+
+```ts title="src/email/purchase-order-extension.ts"
+import { defineEmailExtension, orderConfirmationEmail } from '@vendure/email';
+
+export const purchaseOrderEmailExtension = defineEmailExtension({
+    name: 'purchase-order',
+    emails: [orderConfirmationEmail],
+    data: ({ data }) => {
+        const purchaseOrderNumber = data.order.customFields.purchaseOrderNumber;
+        return purchaseOrderNumber ? { purchaseOrderNumber } : undefined;
+    },
+    sample: () => ({ purchaseOrderNumber: 'PO-4711' }),
+    rows: {
+        details: {
+            purchaseOrderNumber: { label: 'PO number', value: data => data.purchaseOrderNumber },
+        },
+    },
+});
+```
+
+Add it to the `extensions` option of the plugin. See [Adding data to emails you don't own](/core-concepts/email/#adding-data-to-emails-you-dont-own).
+
+### What has no equivalent
+
+| `@vendure/email-plugin` | What to do |
+|---|---|
+| Handlebars/MJML templates, `.hbs` files loaded at runtime | Rewrite them as React templates. `@vendure/email` cannot render Handlebars or MJML. |
+| `emailGenerator`, `EmailGenerator`, `HandlebarsMjmlGenerator`, `NoopEmailGenerator` | None. Every email is rendered by React Email. To build the HTML another way, render it in your own code and send it with your own subscriber to the event. |
+| Custom Handlebars helpers and partials | Write them as functions or React components. |
+| `templatePath`, `FileBasedTemplateLoader` | None. Templates are code, imported by the definitions. An `EmailTemplateLoader` can supply templates from another source, such as a database, but it returns `EmailTemplate` objects, not template files. |
+| `channelCode` in `LoadTemplateInput` | `storeCode` in `LoadEmailTemplateInput`. |
+| A subject function with access to `ctx` and `injector` (`setSubject(fn)`) | The template's `subject` function only receives the props. Load what it needs in `data()`. |
+| `setPlainTextBody(fn)` with access to the event | The template's `text` function only receives the props. Load what it needs in `data()`. |
+| `setTemplateVars(fn)` receiving the global template variables | `data()` does not receive them. The template receives both, merged, as props. |
+| The dev mailbox page at `route` | Use **System > Emails** in the Dashboard, and the `vendure email` CLI. |
+| `EmailEventListener` handlers that a plugin package ships | The plugin has to ship definitions made with `defineEmail()`. There is no adapter that runs an `EmailEventHandler` in `@vendure/email`. Until the plugin is updated, keep `@vendure/email-plugin` for the whole project. |
+
+### 4. Check your emails
 
 Enable the `vendure email` commands by adding `@vendure/email` to the CLI plugins in your `package.json`:
 
@@ -250,4 +380,42 @@ When nothing imports `@vendure/email-plugin` any more, uninstall it:
 npm uninstall @vendure/email-plugin
 ```
 
-**Done when:** `npx vendure email check` passes for every language you send emails in, and `rg "@vendure/email-plugin"` finds nothing.
+### Checklist
+
+1. `@vendure/email` is installed, and `EmailPlugin` from `@vendure/email-plugin` is removed from the config.
+2. The migration for `email_content_override` has run.
+3. `tsconfig.json` has `"jsx": "react-jsx"` and includes `.tsx` files.
+4. The `emails` list has the default emails you want to send, including or leaving out the five new ones, and one definition for each handler of your own.
+5. `defaultFrom` is set, and `fromAddress` is no longer needed in `globalTemplateVars`.
+6. Each customized template is moved: text to the Dashboard, data from custom fields to an extension, layout changes to an ejected `template.tsx`.
+7. The plugins you use ship emails for `@vendure/email`, if they sent emails before.
+8. `npx vendure email check` passes for every language you send emails in.
+9. `rg "@vendure/email-plugin"` finds nothing, and the `static/email/templates` folder is deleted.
+
+**Done when:** every item of the checklist is done.
+
+## Vendure Cloud projects
+
+A Vendure Cloud project declares its emails with `CloudEmailPlugin.init()` from `@vendure/cloud`, not with `EmailPlugin`. Vendure Cloud supplies the sender and, in `vendure dev`, the local mailbox, so the options set no `transport`, `emailSender`, `devMode`, `outputPath` or `route`.
+
+`CloudEmailPlugin` uses the package that its options are written for:
+
+- With `handlers` and `templatePath` or `templateLoader`, it sends with `@vendure/email-plugin`. This is option A.
+- With `emails` and `defaultFrom`, it sends with `@vendure/email`. This is option B. It needs `@vendure/cloud` 0.9.0 or later.
+
+To switch, follow option B, and change the options of `CloudEmailPlugin.init()` instead of `EmailPlugin.init()`:
+
+```diff title="src/vendure-config.ts"
+ CloudEmailPlugin.init({
+-    handlers: defaultEmailHandlers,
+-    templateLoader: new FileBasedTemplateLoader(path.join(__dirname, '../static/email/templates')),
++    emails: defaultEmails,
++    defaultFrom: '"My Shop" <noreply@myshop.com>',
+     globalTemplateVars: {
+-        fromAddress: '"My Shop" <noreply@myshop.com>',
+         // ...
+     },
+ }),
+```
+
+`CloudEmailPlugin` refuses options that mix the two packages, such as `handlers` with `emails`. It also takes `templateLoader` and `orderHistory` of `@vendure/email`.
