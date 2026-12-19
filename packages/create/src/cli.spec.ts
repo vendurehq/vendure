@@ -188,6 +188,9 @@ describe('create --yes --json', () => {
         expect(
             fs.readFileSync(path.join(projectDir, 'src/email/order-confirmation/template.tsx'), 'utf-8'),
         ).toContain('defineEmailTemplate<OrderConfirmationProps>(');
+        const config = fs.readFileSync(path.join(projectDir, 'src/vendure-config.ts'), 'utf-8');
+        expect(config).toContain("const shopName = 'my-shop';");
+        expect(config).not.toContain('{{');
         const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, 'package.json'), 'utf-8'));
         expect(pkg.dependencies['@vendure/email']).toBe('4.0.0-test');
         expect(pkg.vendure.cli.plugins).toContain('@vendure/email');

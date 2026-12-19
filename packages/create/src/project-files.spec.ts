@@ -22,6 +22,7 @@ import {
     getServerPackageJson,
     getWorkspaceRootPackageJson,
     renderReadme,
+    renderServerConfig,
     toPackageName,
 } from './project-files.js';
 import { STOREFRONT_STARTERS } from './storefront-starters.js';
@@ -206,10 +207,11 @@ describe('getWorkspaceRootPackageJson()', () => {
 });
 
 describe('the Cloud Config template', () => {
-    const source = fs.readFileSync(
+    const template = fs.readFileSync(
         path.join(import.meta.dirname, '../templates/vendure-config.ts.template'),
         'utf-8',
     );
+    const source = renderServerConfig(template, { name: 'my-shop', storefront: undefined });
 
     it('defines a Cloud Config with a store extension that declares migrations', () => {
         expect(source).toContain('export const config = defineCloudConfig(');
@@ -234,6 +236,25 @@ describe('the Cloud Config template', () => {
         // Vendure Cloud supplies the sender and the local mailbox, and refuses these.
         expect(source).not.toMatch(/\b(transport|emailSender|devMode|outputPath|route):/);
         expect(source).not.toContain("from '@vendure/email'");
+    });
+
+    it('fills in the project name and the local ports', () => {
+        expect(source).not.toContain('{{');
+        expect(source).toContain("const shopName = 'my-shop';");
+        expect(source).toContain("process.env.SERVER_URL ?? 'http://localhost:3000'");
+        expect(source).toContain("process.env.STOREFRONT_URL ?? 'http://localhost:3001'");
+        expect(source).toContain('Create made no storefront');
+        const withStorefront = renderServerConfig(template, {
+            name: 'my-shop',
+            storefront: STOREFRONT_STARTERS.find(s => s.id === 'nextjs'),
+        });
+        expect(withStorefront).not.toContain('Create made no storefront');
+        expect(withStorefront).toContain("process.env.STOREFRONT_URL ?? 'http://localhost:3001'");
+    });
+
+    it('writes a project name with a quote or a backslash as a string literal', () => {
+        const odd = renderServerConfig(template, { name: String.raw`it's a\shop`, storefront: undefined });
+        expect(odd).toContain(String.raw`const shopName = 'it\'s a\\shop';`);
     });
 
     it('sets nothing the Cloud runtime owns', () => {

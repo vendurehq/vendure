@@ -5,9 +5,18 @@ import { randomBytes } from 'node:crypto';
 
 import { emails } from './email';
 
+// The name in the emails. It is also in the sender address of every email, which is a placeholder:
+// change `defaultFrom` to an address of your own before you deploy.
+const shopName = {{{ shopName }}};
 // Where the storefront and the server are served, for the links in the emails. Set both in production.
-const storefrontUrl = process.env.STOREFRONT_URL ?? 'http://localhost:3001';
-const serverUrl = process.env.SERVER_URL ?? 'http://localhost:3000';
+{{#if storefront}}
+const storefrontUrl = process.env.STOREFRONT_URL ?? 'http://localhost:{{ storefrontPort }}';
+{{else}}
+// Create made no storefront, so the account emails link to a page that does not exist until you set
+// STOREFRONT_URL to your own storefront.
+const storefrontUrl = process.env.STOREFRONT_URL ?? 'http://localhost:{{ storefrontPort }}';
+{{/if}}
+const serverUrl = process.env.SERVER_URL ?? 'http://localhost:{{ serverPort }}';
 
 // The store's own plugins and migrations. The first `vendure dev` writes the initial migration
 // into ./migrations and runs it. Commit it, together with every later migration.
@@ -25,7 +34,7 @@ const store = defineVendureExtension({
         // to set. See https://docs.vendure.io/guides/core-concepts/email/
         CloudEmailPlugin.init({
             emails,
-            defaultFrom: '"My Shop" <noreply@example.com>',
+            defaultFrom: `"${shopName}" <noreply@example.com>`,
             globalTemplateVars: {
                 // The pages of the storefront that the account emails link to.
                 verifyEmailAddressUrl: `${storefrontUrl}/verify`,
@@ -34,7 +43,7 @@ const store = defineVendureExtension({
                 adminPasswordResetUrl: `${serverUrl}/dashboard/reset-password`,
                 adminInviteUrl: `${serverUrl}/dashboard/accept-invite`,
                 // The shop name, logo, colours and footer of every email.
-                branding: { name: 'My Shop', footerText: 'My Shop' },
+                branding: { name: shopName, footerText: shopName },
             },
         }),
     ],

@@ -42,4 +42,4 @@ In development, `vendure dev` does not send email. It keeps every email in a loc
 
 ## Deploy
 
-Deploy to Vendure Cloud with `vendure cloud deploy`. Production needs `STOREFRONT_URL` and `SERVER_URL`, the public origins of the storefront and the server, for the links in the emails. Vendure Cloud sends the email. It also needs two variables for the MCP plugin: `MCP_TOKEN_SECRET`, a long random secret, and `MCP_ISSUER`, the server's public https origin. To run Vendure on your own infrastructure instead, see [Self-hosting]({{ selfHostingGuideUrl }}).
+Deploy to Vendure Cloud with `vendure cloud deploy`. Production needs `STOREFRONT_URL` and `SERVER_URL`, the public origins of the storefront and the server, for the links in the emails. Vendure Cloud sends the email. Production also needs two variables for the MCP plugin: `MCP_TOKEN_SECRET`, a long random secret, and `MCP_ISSUER`, the server's public https origin. To run Vendure on your own infrastructure instead, see [Self-hosting]({{ selfHostingGuideUrl }}).

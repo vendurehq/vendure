@@ -29,7 +29,8 @@ uses `@vendure/email-plugin`, is covered at the end.
 
 1. **Start-up refusal.** "EmailPlugin ... is supplied by Vendure Cloud" means
    the config declares `EmailPlugin` directly. Use `CloudEmailPlugin.init`
-   with `emails`, `defaultFrom`, `globalTemplateVars` and `templateLoader`.
+   with `emails`, `defaultFrom` and `globalTemplateVars`, and optionally
+   `templateLoader` and `orderHistory`.
    "The email options set options the platform supplies" means it sets
    `transport`, `emailSender`, `devMode`, `outputPath` or `route`. Remove them.
 2. **Emails listed.** Run `vendure email list`. An email that is missing is
@@ -78,7 +79,7 @@ of the package is `node_modules/@vendure/email/AGENTS.md`.
 The rest of this file is for a project that uses `@vendure/email-plugin`.
 The admin password reset email is a default handler since v3.8.0.
 
-## Symptoms
+### Symptoms (`@vendure/email-plugin`)
 
 - Order confirmation, verification or password reset emails do not arrive.
 - No email is sent in development, or the dev mailbox is empty.
@@ -86,7 +87,7 @@ The admin password reset email is a default handler since v3.8.0.
 - Links in emails point to the wrong URL.
 - A template error, or a template is not found.
 
-## Checks
+### Checks (`@vendure/email-plugin`)
 
 1. **Plugin present.** The context inventory lists `@vendure/email-plugin`,
    and the config `plugins` array has `EmailPlugin.init(...)`.
@@ -123,7 +124,7 @@ The admin password reset email is a default handler since v3.8.0.
    output with credentials removed.
    Doc: `reference/core-plugins/email-plugin#troubleshooting-smtp-connections`
 
-## Remedies
+### Remedies (`@vendure/email-plugin`)
 
 | Cause                                 | Remedy                                                                      | Reference                                                              |
 | ------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |

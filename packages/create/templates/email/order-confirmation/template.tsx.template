@@ -1,4 +1,4 @@
-// Ejected from @vendure/email. Edit freely: this file is now owned by the project.
+// Copied from @vendure/email. This file belongs to the project. Edit it freely.
 import {
     AddressBlock,
     defineEmailTemplate,
