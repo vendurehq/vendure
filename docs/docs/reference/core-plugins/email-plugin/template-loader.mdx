@@ -4,10 +4,17 @@ generated: true
 ---
 ## TemplateLoader
 
-<GenerationInfo sourceFile="packages/email-plugin/src/template-loader/template-loader.ts" sourceLine="32" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/template-loader/template-loader.ts" sourceLine="42" packageName="@vendure/email-plugin" />
 
 Loads email templates based on the given request context, type and template name
 and return the template as a string.
+
+:::warning
+`@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+Templates of `@vendure/email` are part of the email definitions, and its `EmailTemplateLoader`
+supplies overrides. See [Email templates](/developer-guide/migrating-from-v3/email-templates) in the
+v4 migration guide.
+:::
 
 *Example*
 
@@ -53,7 +60,7 @@ This method is only called during initialization, i.e. during server startup.
 </div>
 ## FileBasedTemplateLoader
 
-<GenerationInfo sourceFile="packages/email-plugin/src/template-loader/file-based-template-loader.ts" sourceLine="17" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/template-loader/file-based-template-loader.ts" sourceLine="21" packageName="@vendure/email-plugin" />
 
 Loads email templates from the local file system. This is the default
 loader used by the EmailPlugin.

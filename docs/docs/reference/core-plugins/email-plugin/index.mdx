@@ -2,7 +2,13 @@
 title: "EmailPlugin"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/email-plugin/src/plugin.ts" sourceLine="313" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/plugin.ts" sourceLine="320" packageName="@vendure/email-plugin" />
+
+:::warning
+`@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+Use the `EmailPlugin` of `@vendure/email` instead. See [Email
+templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
+:::
 
 The EmailPlugin creates and sends transactional emails based on Vendure events. By default, it uses an [MJML](https://mjml.io/)-based
 email generator to generate the email body and [Nodemailer](https://nodemailer.com/about/) to send the emails.

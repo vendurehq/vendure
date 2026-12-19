@@ -4,9 +4,15 @@ generated: true
 ---
 ## EmailPluginOptions
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="77" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="86" packageName="@vendure/email-plugin" />
 
 Configuration for the EmailPlugin.
+
+:::warning
+`@vendure/email-plugin` is deprecated: it only receives security fixes, and will be removed in v5.
+Use the `EmailPluginOptions` of `@vendure/email` instead. See [Email
+templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
+:::
 
 ```ts title="Signature"
 interface EmailPluginOptions {
@@ -109,7 +115,7 @@ type GlobalTemplateVarsFn = (
 ```
 ## EmailPluginDevModeOptions
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="150" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="162" packageName="@vendure/email-plugin" />
 
 Configuration for running the EmailPlugin in development mode.
 
