@@ -5436,70 +5436,70 @@
                   "title": "Email Plugin Types",
                   "slug": "email-plugin-types",
                   "file": "docs/reference/core-plugins/email-plugin/email-plugin-types.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "Email Utils",
                   "slug": "email-utils",
                   "file": "docs/reference/core-plugins/email-plugin/email-utils.mdx",
-                  "lastModified": "2026-12-17T16:32:07Z"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "EmailEventHandler",
                   "slug": "email-event-handler",
                   "file": "docs/reference/core-plugins/email-plugin/email-event-handler.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "EmailEventHandlerWithAsyncData",
                   "slug": "email-event-handler-with-async-data",
                   "file": "docs/reference/core-plugins/email-plugin/email-event-handler-with-async-data.mdx",
-                  "lastModified": "2026-12-18T14:19:13Z"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "EmailEventListener",
                   "slug": "email-event-listener",
                   "file": "docs/reference/core-plugins/email-plugin/email-event-listener.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "EmailGenerator",
                   "slug": "email-generator",
                   "file": "docs/reference/core-plugins/email-plugin/email-generator.mdx",
-                  "lastModified": "2026-11-25T14:55:44Z"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "EmailPluginOptions",
                   "slug": "email-plugin-options",
                   "file": "docs/reference/core-plugins/email-plugin/email-plugin-options.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "EmailSender",
                   "slug": "email-sender",
                   "file": "docs/reference/core-plugins/email-plugin/email-sender.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "EmailSendEvent",
                   "slug": "email-send-event",
                   "file": "docs/reference/core-plugins/email-plugin/email-send-event.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "TemplateLoader",
                   "slug": "template-loader",
                   "file": "docs/reference/core-plugins/email-plugin/template-loader.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 },
                 {
                   "title": "Transport Options",
                   "slug": "transport-options",
                   "file": "docs/reference/core-plugins/email-plugin/transport-options.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-19T23:08:54Z"
                 }
               ],
-              "lastModified": "2026-12-18T14:19:13Z"
+              "lastModified": "2026-12-19T23:08:54Z"
             },
             {
               "title": "GraphiQLPlugin",
