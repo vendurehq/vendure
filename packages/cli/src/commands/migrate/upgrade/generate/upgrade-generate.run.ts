@@ -10,6 +10,7 @@ import { databaseUnreadable } from '../upgrade.errors.js';
 import {
     checkBeforeGenerate,
     generateRefusal,
+    markedStatementFindings,
     upgradeOutputDir,
     upgradeRolling,
     writeUpgradeMigrations,
@@ -76,7 +77,7 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
         outputDir,
         files: listed.map(f => f.file),
         rolling,
-        findings,
+        findings: [...findings, ...markedStatementFindings(listed)],
         next: listed.length ? RUN_NEXT : null,
     });
     if (state.phase === 'empty') {

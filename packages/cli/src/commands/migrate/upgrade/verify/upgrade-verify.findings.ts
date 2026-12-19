@@ -3,6 +3,7 @@ import type { V4UpgradeVerification } from '@vendure/core';
 import { SELLER_CHANNEL_TABLE, UpgradeState } from '../phase.js';
 import { Finding, isChannelsJoinTable } from '../preflight.js';
 import { compareCounts } from '../preview/upgrade-preview.findings.js';
+import { isUpgradeMigrationClass } from '../upgrade-files.js';
 
 import type { UpgradeVerifyOutput } from './upgrade-verify.schema.js';
 
@@ -74,7 +75,7 @@ export function verifyFindings(input: VerifyFindingsInput): Finding[] {
             message: `Parts of the upgrade have not run: ${pendingSteps.join(', ')}.`,
             fix: {
                 description: 'Run the upgrade migrations that have not run yet',
-                path: ['migrate', 'run'],
+                path: ['migrate', 'upgrade', 'run'],
                 input: {},
             },
             docs: DOCS_DATABASE_MIGRATION,
@@ -87,7 +88,14 @@ export function verifyFindings(input: VerifyFindingsInput): Finding[] {
             message:
                 `${pendingMigrations.length} migration${pendingMigrations.length === 1 ? ' has' : 's have'} ` +
                 `not run: ${pendingMigrations.join(', ')}. The checks of the data run once they have.`,
-            fix: { description: 'Run the pending migrations', path: ['migrate', 'run'], input: {} },
+            // The upgrade migrations run with their own command, which reports and resumes them
+            fix: pendingMigrations.some(isUpgradeMigrationClass)
+                ? {
+                      description: 'Run the pending migrations',
+                      path: ['migrate', 'upgrade', 'run'],
+                      input: {},
+                  }
+                : { description: 'Run the pending migrations', path: ['migrate', 'run'], input: {} },
         });
     }
     if (verification) {

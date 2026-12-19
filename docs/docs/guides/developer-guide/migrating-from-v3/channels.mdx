@@ -364,10 +364,6 @@ GROUP BY s.code;
 
 Run the upgrade as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
 
-<Callout type="danger">
-With UUID ids on PostgreSQL or MariaDB 10.7+, do not run `run` directly. The generated `2-schema` migration drops and re-adds id columns, and deletes the data that `1-prepare` converted. Run `generate`, delete those statements, then run `run`. See [Running the migration](/developer-guide/migrating-from-v3/database-migration#4-run-the-migration).
-</Callout>
-
 On a database with v3 Channels, `npx vendure migrate upgrade run` splits the upgrade into four migrations, which run one after the other. Each data migration skips the work that is done. How a failed migration continues depends on the database, so see [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) before you run the command again:
 
 1. `<timestamp>-v4-upgrade-1-prepare.ts` calls `prepareChannelsMigration`, **before** the generated statements. It removes references to deleted rows, which the new foreign keys would reject, and copies the seller Channel of each order line.

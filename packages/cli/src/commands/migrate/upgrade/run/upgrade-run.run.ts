@@ -30,6 +30,7 @@ import {
     isClassOfFile,
     isDataPart,
     isUpgradeMigrationClass,
+    markedStatements,
     SCHEMA_PART,
     UpgradeFile,
     upStatements,
@@ -38,7 +39,7 @@ import type { UpgradeInput } from '../upgrade-input.js';
 import { openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
 import { databaseUnreadable } from '../upgrade.errors.js';
 
-import { runFailed, runMigrationsNotLoaded } from './upgrade-run.errors.js';
+import { runFailed, runIdColumnRecreated, runMigrationsNotLoaded } from './upgrade-run.errors.js';
 import { REGENERATE_CONSENT } from './upgrade-run.plan.js';
 import type { UpgradeRunInput, UpgradeRunOutput } from './upgrade-run.schema.js';
 
@@ -149,6 +150,11 @@ export async function runUpgrade(input: UpgradeRunInput, ctx: CommandContext, ho
     const regenerated = await resumeSchemaMigration(core, target, input, pending[0], ctx);
     if (isErrorResult(regenerated) || (regenerated && 'vendureResult' in regenerated)) {
         return regenerated;
+    }
+    // A statement the generator could not leave out would delete the data of an id column
+    const marked = pending.flatMap(file => markedStatements(file.file));
+    if (marked.length) {
+        return fail(runIdColumnRecreated, { statements: marked });
     }
     const ran = await runUpgradeMigrations(core, target, pending, ctx, hooks);
     if (isErrorResult(ran)) {

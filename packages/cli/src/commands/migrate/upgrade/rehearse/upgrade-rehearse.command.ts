@@ -10,7 +10,7 @@ import {
     upgradeFilesMissing,
 } from '../generate/upgrade-generate.errors.js';
 import { previewFailed, previewNotV3 } from '../preview/upgrade-preview.errors.js';
-import { runFailed, runMigrationsNotLoaded } from '../run/upgrade-run.errors.js';
+import { runFailed, runIdColumnRecreated, runMigrationsNotLoaded } from '../run/upgrade-run.errors.js';
 import { REGENERATE_CONSENT } from '../run/upgrade-run.plan.js';
 import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, needsV4Packages } from '../upgrade.errors.js';
 import { verifyFailed, verifyNotUpgraded } from '../verify/upgrade-verify.errors.js';
@@ -56,6 +56,7 @@ export const upgradeRehearseDefinition = defineCommand({
         generateFailed,
         runFailed,
         runMigrationsNotLoaded,
+        runIdColumnRecreated,
         finishNotReady,
         finishMigrationNotLoaded,
         finishFailed,

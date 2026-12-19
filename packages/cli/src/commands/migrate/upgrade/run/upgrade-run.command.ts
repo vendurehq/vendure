@@ -12,7 +12,7 @@ import { BACKUP_CONSENT } from '../preflight.js';
 import { previewFailed, previewNotV3 } from '../preview/upgrade-preview.errors.js';
 import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, needsV4Packages } from '../upgrade.errors.js';
 
-import { runFailed, runMigrationsNotLoaded } from './upgrade-run.errors.js';
+import { runFailed, runIdColumnRecreated, runMigrationsNotLoaded } from './upgrade-run.errors.js';
 import { REGENERATE_CONSENT, RUN_CONSENT } from './upgrade-run.plan.js';
 
 export const upgradeRunDefinition = defineCommand({
@@ -52,6 +52,7 @@ export const upgradeRunDefinition = defineCommand({
         generateFailed,
         runFailed,
         runMigrationsNotLoaded,
+        runIdColumnRecreated,
     ],
     examples: ['vendure migrate upgrade run', 'vendure migrate upgrade run --rolling'],
     plan: () => import('./upgrade-run.plan.js'),

@@ -46,6 +46,11 @@ import {
 import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
 import { checkV4DataMigrations, V4DataMigrationFinding } from './migration-utils/v4_0_data_migration_checks';
 import {
+    EntityIdColumnStatements,
+    filterEntityIdColumnStatements,
+    findUuidIdColumns,
+} from './migration-utils/v4_0_entity_id_foreign_keys';
+import {
     findV38RescaledLines,
     OrderPricingBackfillOptions,
     OrderPricingBackfillPreview,
@@ -883,9 +888,14 @@ export async function getV4UpgradeSchemaMigration(
     const pricingUpgrade =
         (await getOrderPricingUpgrade(connection)) ?? (await getPendingOrderPricingUpgrade(connection));
     const { sqlInMemory } = await logUpgradeSchemaChanges(connection, pricingUpgrade, { resume: true });
+    const channelsUpgrade = await hasLegacyChannelTable(connection);
+    // As when the migration was first written: only the 1-prepare migration of a v3 database with
+    // Channels converts the id columns, so only then are their statements left out
+    const entityIdStatements: EntityIdColumnStatements<Query> = channelsUpgrade
+        ? await withoutRecreatedEntityIdColumns(connection, sqlInMemory.upQueries)
+        : { kept: sqlInMemory.upQueries, removed: [], unmatched: [] };
     const isMysql = connection.driver instanceof MysqlDriver;
-    const queries = sqlInMemory.upQueries.map(q => q.query);
-    const formatted = sqlInMemory.upQueries.map(q => {
+    const format = (q: Query) => {
         const portable = makeMetadataQueryPortable(
             q,
             getDatabaseType(connection),
@@ -893,9 +903,11 @@ export async function getV4UpgradeSchemaMigration(
             connection.driver.database,
         );
         return formatMigrationQuery(portable.query, portable.parameters, isMysql);
-    });
+    };
+    const queries = entityIdStatements.kept.map(q => q.query);
+    const formatted = entityIdStatements.kept.map(format);
     // The statements on the v3 join tables are in the migrations after this one
-    const statements = (await hasLegacyChannelTable(connection))
+    const statements = channelsUpgrade
         ? splitChannelsMigrationStatements(
               queries,
               formatted,
@@ -905,7 +917,7 @@ export async function getV4UpgradeSchemaMigration(
     const content = getTemplate(
         name,
         timestamp,
-        statements,
+        withUnmatchedIdColumnMarkers(statements, entityIdStatements.unmatched.map(format)),
         [RESTORE_BACKUP_DOWN],
         getTranslationTablesGainingUniqueConstraint(connection.entityMetadatas, queries),
         `// The schema of the v4 upgrade, generated again from the database after an earlier run of\n` +
@@ -1039,6 +1051,12 @@ export async function writeMigrationFiles(
                   orderStoreUpgrade: false,
               }
             : await logUpgradeSchemaChanges(connection, pricingUpgrade);
+    // The 1-prepare migration of a v3 database converts the id columns whose type changes, keeping
+    // their data, so the statements which drop and re-add them are left out
+    const entityIdStatements: EntityIdColumnStatements<Query> = channelsUpgrade
+        ? await withoutRecreatedEntityIdColumns(connection, sqlInMemory.upQueries)
+        : { kept: sqlInMemory.upQueries, removed: [], unmatched: [] };
+    sqlInMemory.upQueries = entityIdStatements.kept;
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
@@ -1159,7 +1177,10 @@ export async function writeMigrationFiles(
         const schemaContent = getTemplate(
             schemaName,
             schemaTimestamp,
-            channelStatements?.beforeComposer ?? upSqls,
+            withUnmatchedIdColumnMarkers(
+                channelStatements?.beforeComposer ?? upSqls,
+                entityIdStatements.unmatched.map(format),
+            ),
             // The reverse statements would drop the v4 tables, without the v3 data
             channelStatements ? [RESTORE_BACKUP_DOWN] : downSqls.reverse(),
             translationTablesToDeduplicate,
@@ -1197,6 +1218,50 @@ export async function writeMigrationFiles(
         log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
     }
     return outputPath(schemaFile ?? files[0].file);
+}
+
+/**
+ * The schema statements without those which drop and re-add the id columns that
+ * `prepareEntityIdForeignKeys()` converts, which would delete their data. See
+ * {@link filterEntityIdColumnStatements}.
+ */
+async function withoutRecreatedEntityIdColumns(
+    connection: DataSource,
+    queries: Query[],
+): Promise<EntityIdColumnStatements<Query>> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        const columns = await findUuidIdColumns(queryRunner);
+        return filterEntityIdColumnStatements(queries, q => q.query, columns);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/**
+ * The comment which the generator writes above a statement that drops an id column which
+ * `prepareEntityIdForeignKeys()` does not convert, and which the next statement adds again.
+ * `vendure migrate upgrade run` refuses to run a migration with this comment.
+ *
+ * @internal
+ */
+export const UNMATCHED_ID_COLUMN_MARKER = 'VENDURE_UPGRADE_CHECK';
+
+/**
+ * The statements, with the comment of {@link UNMATCHED_ID_COLUMN_MARKER} above each of `unmatched`.
+ *
+ * @internal
+ */
+export function withUnmatchedIdColumnMarkers(statements: string[], unmatched: string[]): string[] {
+    return statements.map(statement =>
+        unmatched.includes(statement)
+            ? `        // ${UNMATCHED_ID_COLUMN_MARKER}: the next statement drops an id column, and the one after it\n` +
+              `        // adds it again, which deletes the data of the column. "vendure migrate upgrade run" refuses\n` +
+              `        // to run this migration until you delete this comment. To keep the data, convert the column in\n` +
+              `        // a migration which runs before this one, and delete both statements.\n` +
+              statement
+            : statement,
+    );
 }
 
 /**
@@ -2071,9 +2136,9 @@ export function getChannelsDataTemplate(
         ? [
               '',
               `        // A rolling deployment ("rolling": true in ${UPGRADE_DECISIONS_FILE}): the v3 tables stay, so`,
-              `        // that the v3 servers keep working. Once the last one has stopped, move the lines below into`,
-              `        // the up() of a new migration, with removeLegacyChannelTables imported from "@vendure/core", and`,
-              `        // run it. A later "migrate generate" does not write them again.`,
+              `        // that the v3 servers keep working. Once the last one has stopped, run`,
+              `        // "npx vendure migrate upgrade finish", which writes the lines below into a new migration and`,
+              `        // runs it. They show what it runs: do not move them by hand.`,
               ...getDeferredSchemaLines(deferredStatements, entityMapping, decisions).map(line =>
                   line.replace(/^ {8}/, '        // '),
               ),

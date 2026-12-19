@@ -10,6 +10,7 @@ import { readPreviews } from '../preview/upgrade-preview.run.js';
 import { configOfTarget, V4ProjectCore } from '../upgrade-core.js';
 import {
     DEFERRED_SCHEMA_PART,
+    markedStatements,
     pendingUpgradeFiles,
     UPGRADE_MIGRATION_NAME,
     UpgradeFile,
@@ -136,4 +137,27 @@ export async function writeUpgradeMigrations(
         return fail(generateFailed, { message: e instanceof Error ? e.message : String(e) });
     }
     return pendingUpgradeFiles(outputDir, executed);
+}
+
+/** The code of the finding of {@link markedStatementFindings}. Stable: never change or reuse it. */
+export const ID_COLUMN_RECREATED = 'id-column-recreated';
+
+/**
+ * A finding for each statement of the upgrade migrations which drops an id column and adds it
+ * again, which the generator could not leave out. `run` refuses to run them until the comment
+ * above each is deleted.
+ */
+export function markedStatementFindings(files: UpgradeFile[]): Finding[] {
+    return files
+        .flatMap(file => markedStatements(file.file))
+        .map(({ file, statement }) => ({
+            code: ID_COLUMN_RECREATED,
+            severity: 'warning' as const,
+            message:
+                `${path.basename(file)} drops an id column and adds it again, which deletes the data of the ` +
+                `column: ${statement} The upgrade does not convert this column. To keep the data, convert it ` +
+                'in a migration which runs before this one and delete both statements, or delete the ' +
+                '"VENDURE_UPGRADE_CHECK" comment above it to run it as it is. "vendure migrate upgrade run" ' +
+                'refuses to run the migrations until then.',
+        }));
 }

@@ -12,7 +12,12 @@ import { upgradeFinishDefinition } from './finish/upgrade-finish.command.js';
 import { findFinishFile, WarningCollector } from './finish/upgrade-finish.run.js';
 import type { UpgradeFinishOutput } from './finish/upgrade-finish.schema.js';
 import { upgradeVerifyDefinition } from './verify/upgrade-verify.command.js';
-import { compareWithPreview, VERIFY_CODES, verifyCounts } from './verify/upgrade-verify.findings.js';
+import {
+    compareWithPreview,
+    VERIFY_CODES,
+    verifyCounts,
+    verifyFindings,
+} from './verify/upgrade-verify.findings.js';
 import type { UpgradeVerifyOutput } from './verify/upgrade-verify.schema.js';
 
 const project = vi.hoisted(() => {
@@ -261,6 +266,38 @@ describe('vendure migrate upgrade verify', () => {
             differences: [{ count: 'channels.after.ordersByStore.de', saved: 3, current: 4 }],
         });
         expect(output.findings.find(f => f.code === VERIFY_CODES.countsDiffer)?.severity).toBe('warning');
+    });
+});
+
+describe('verifyFindings()', () => {
+    const findingsOf = (pendingMigrations: string[], pendingStep: boolean) =>
+        verifyFindings({
+            state: {
+                phase: 'in-progress',
+                steps: [{ step: 'order-pricing-backfill', state: pendingStep ? 'pending' : 'done' }],
+                next: null,
+            },
+            pendingMigrations,
+            verification: null,
+            legacyTables: [],
+        });
+
+    it('points at "migrate upgrade run" for the parts of the upgrade that have not run', () => {
+        expect(findingsOf([], true)).toEqual([
+            expect.objectContaining({
+                code: VERIFY_CODES.upgradeIncomplete,
+                fix: expect.objectContaining({ path: ['migrate', 'upgrade', 'run'] }),
+            }),
+        ]);
+    });
+
+    it('points at "migrate upgrade run" for pending upgrade migrations, and "migrate run" for others', () => {
+        expect(findingsOf(['V4Upgrade3Data1700000000003'], false)[0].fix?.path).toEqual([
+            'migrate',
+            'upgrade',
+            'run',
+        ]);
+        expect(findingsOf(['AddReviews1700000000009'], false)[0].fix?.path).toEqual(['migrate', 'run']);
     });
 });
 
