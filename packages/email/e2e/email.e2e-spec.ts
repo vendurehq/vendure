@@ -672,23 +672,21 @@ describe('@vendure/email', () => {
     describe('the sample data of the order emails', () => {
         const fragment = `... on Order { id code state } ... on ErrorResult { errorCode message }`;
 
-        async function shop(document: string, variables?: Record<string, unknown>) {
-            const result = await shopClient.query(gql(document), variables);
-            const value: any = Object.values(result)[0];
-            if (value?.errorCode) {
-                throw new Error(`${document}: ${String(value.message)}`);
-            }
-            return value;
-        }
+        let shippedCode: string;
+        let declinedCode: string;
 
-        async function admin(document: string, variables?: Record<string, unknown>) {
-            const result = await adminClient.query(gql(document), variables);
+        async function run(client: typeof shopClient, document: string, variables?: Record<string, unknown>) {
+            const result = await client.query(gql(document), variables);
             const value: any = Object.values(result)[0];
             if (value?.errorCode) {
                 throw new Error(`${document}: ${String(value.message)}`);
             }
             return value;
         }
+        const shop = (document: string, variables?: Record<string, unknown>) =>
+            run(shopClient, document, variables);
+        const admin = (document: string, variables?: Record<string, unknown>) =>
+            run(adminClient, document, variables);
 
         /** Places an order for a new customer, and pays it with the payment method. */
         async function placeOrder(name: string, method: string) {
@@ -702,7 +700,7 @@ describe('@vendure/email', () => {
                     }
                 }
             `);
-            await shop(
+            const added = await shop(
                 `mutation ($id: ID!) { addItemToOrder(productVariantId: $id, quantity: 2) { ${fragment} } }`,
                 { id: productVariants.items[0].id },
             );
@@ -729,6 +727,7 @@ describe('@vendure/email', () => {
                     { input: { method, metadata: {} } },
                 )
                 .catch(() => undefined);
+            return added.code as string;
         }
 
         beforeAll(async () => {
@@ -751,7 +750,7 @@ describe('@vendure/email', () => {
                 );
             }
             // A paid order with a delivered fulfillment and a settled refund
-            await placeOrder('shipped', refundablePaymentHandler.code);
+            shippedCode = await placeOrder('shipped', refundablePaymentHandler.code);
             const { orders } = await adminClient.query(gql`
                 query {
                     orders(options: { sort: { id: DESC }, take: 1 }) {
@@ -821,7 +820,7 @@ describe('@vendure/email', () => {
                 { input: { orderId: latest.items[0].id, cancelShipping: true } },
             );
             // An order with a declined payment
-            await placeOrder('declined', decliningPaymentHandler.code);
+            declinedCode = await placeOrder('declined', decliningPaymentHandler.code);
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -831,14 +830,16 @@ describe('@vendure/email', () => {
 
         // The sample queries page through the orders with the ordered column selected, which
         // Postgres needs when TypeORM wraps a joined, paged query in a DISTINCT subquery.
-        it.each(['order-shipped', 'order-delivered', 'order-refunded', 'payment-failed'])(
-            'previews the %s email from the latest order with data for it',
-            async type => {
-                const { previewEmail } = await adminClient.query(PREVIEW_EMAIL, { input: { type } });
-                expect(previewEmail.type).toBe(type);
-                expect(previewEmail.subject).toBeTruthy();
-            },
-        );
+        it.each([
+            ['order-shipped', 'shipped'],
+            ['order-delivered', 'shipped'],
+            ['order-refunded', 'shipped'],
+            ['payment-failed', 'declined'],
+        ])('previews the %s email from the order with data for it', async (type, which) => {
+            const { previewEmail } = await adminClient.query(PREVIEW_EMAIL, { input: { type } });
+            expect(previewEmail.type).toBe(type);
+            expect(previewEmail.subject).toContain(`#${which === 'shipped' ? shippedCode : declinedCode}`);
+        });
 
         it('check() renders every email without a failure or a skipped email', async () => {
             const { stores } = await adminClient.query(gql`
