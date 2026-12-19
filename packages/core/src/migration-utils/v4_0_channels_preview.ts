@@ -28,9 +28,14 @@ import {
  * @since 4.0.0
  */
 export interface ChannelsMigrationCounts {
-    /** One Store per Channel, except the Channels of pure Sellers. */
+    /**
+     * One Store per Channel, except the Channels of pure Sellers. When the Store of a pure Seller
+     * still owns rows which a Seller can't own, such as payment methods, the migration keeps it,
+     * and the count after the migration leaves it out: it has no SalesChannel, as the
+     * SalesChannel of a pure Seller moves to the Store where it sells.
+     */
     stores: number;
-    /** One Market per currency of each Store. */
+    /** One Market per currency of each Store, not counting the Markets of a pure Seller's kept Store. */
     markets: number;
     /** One SalesChannel per Channel, with the Channel's token. */
     salesChannels: number;

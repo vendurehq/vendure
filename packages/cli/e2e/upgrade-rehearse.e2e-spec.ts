@@ -162,9 +162,7 @@ export const config: VendureConfig = {
         }
         this.write('vendure-v4-upgrade.json', {
             defaultChannelAssignments: 'global',
-            // No pure Seller: once the v3 tables are gone, the count of Stores after the upgrade includes
-            // the Store that the conversion keeps for a pure Seller, which the preview does not predict
-            sellerChannels: { 'bobs-parts': 'seller-and-store', 'alices-wares': 'seller-and-store' },
+            sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store' },
             customerPools: 'shared',
             // Vendure 3.8 wrote every order line of the fixture, so none is from before its rescale.
             // On Postgres the preview finds one, as the session timezone of the fixture shifts the
