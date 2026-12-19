@@ -2892,7 +2892,7 @@
                   "title": "BackfillOrderPricingSnapshot",
                   "slug": "backfill-order-pricing-snapshot",
                   "file": "docs/reference/typescript-api/migration/backfill-order-pricing-snapshot.mdx",
-                  "lastModified": "2026-12-18T17:13:40Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "BuildChannelsMigrationReport",
@@ -2988,7 +2988,7 @@
                   "title": "FindTimestampColumnsToMigrate",
                   "slug": "find-timestamp-columns-to-migrate",
                   "file": "docs/reference/typescript-api/migration/find-timestamp-columns-to-migrate.mdx",
-                  "lastModified": "2026-12-18T14:20:50Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "FinishOrderPricingSnapshotColumns",
@@ -3180,7 +3180,7 @@
                   "title": "MigrateTimestampColumnsToTimestamptz",
                   "slug": "migrate-timestamp-columns-to-timestamptz",
                   "file": "docs/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz.mdx",
-                  "lastModified": "2026-12-18T14:20:50Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "MigrateTrackInventoryToChannels",
@@ -3216,19 +3216,19 @@
                   "title": "OrderPricingBackfillOptions",
                   "slug": "order-pricing-backfill-options",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-options.mdx",
-                  "lastModified": "2026-12-11T13:56:23+01:00"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "OrderPricingBackfillPreview",
                   "slug": "order-pricing-backfill-preview",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-preview.mdx",
-                  "lastModified": "2026-12-11T13:56:23+01:00"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "OrderPricingBackfillResult",
                   "slug": "order-pricing-backfill-result",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-result.mdx",
-                  "lastModified": "2026-12-11T13:56:23+01:00"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "OrderPricingSnapshotColumn",
@@ -3252,7 +3252,7 @@
                   "title": "OrderPricingUpgradePreview",
                   "slug": "order-pricing-upgrade-preview",
                   "file": "docs/reference/typescript-api/migration/order-pricing-upgrade-preview.mdx",
-                  "lastModified": "2026-12-18T17:13:40Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "OrderStoresMigrationResult",
@@ -3318,13 +3318,13 @@
                   "title": "PreviewOrderPricingBackfill",
                   "slug": "preview-order-pricing-backfill",
                   "file": "docs/reference/typescript-api/migration/preview-order-pricing-backfill.mdx",
-                  "lastModified": "2026-12-19T08:07:17+01:00"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "PreviewOrderPricingUpgrade",
                   "slug": "preview-order-pricing-upgrade",
                   "file": "docs/reference/typescript-api/migration/preview-order-pricing-upgrade.mdx",
-                  "lastModified": "2026-12-18T17:13:40Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "PreviewRoleAssignmentMigration",
@@ -3336,7 +3336,7 @@
                   "title": "PreviewTimestamptzMigration",
                   "slug": "preview-timestamptz-migration",
                   "file": "docs/reference/typescript-api/migration/preview-timestamptz-migration.mdx",
-                  "lastModified": "2026-12-18T14:20:50Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "PreviewTimestamptzMigrationFromSchema",
@@ -3426,7 +3426,7 @@
                   "title": "RevertTimestamptzMigration",
                   "slug": "revert-timestamptz-migration",
                   "file": "docs/reference/typescript-api/migration/revert-timestamptz-migration.mdx",
-                  "lastModified": "2026-12-18T14:20:50Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "RunMigrations",
@@ -3516,7 +3516,7 @@
                   "title": "TimestamptzMigrationOptions",
                   "slug": "timestamptz-migration-options",
                   "file": "docs/reference/typescript-api/migration/timestamptz-migration-options.mdx",
-                  "lastModified": "2026-12-18T14:20:50Z"
+                  "lastModified": "2026-12-19T07:10:11Z"
                 },
                 {
                   "title": "TimestamptzMigrationPreview",
