@@ -1989,8 +1989,8 @@ msgid "Failed to create product"
 msgstr "Misslyckades att skapa produkt"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Administration"
+#~ msgid "Administration"
+#~ msgstr "Administration"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -6108,6 +6108,7 @@ msgstr "Global vy namnändrad"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Tillbaka"
 
@@ -7726,6 +7727,11 @@ msgstr "Endast listade globala produkter och kollektioner ingår. Nya importer m
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Inga widgetar att visa. Använd \"Redigera layout\" för att lägga till widgetar."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Mer"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7897,7 +7903,7 @@ msgstr "Inga resultat hittades."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "Butik"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8644,6 +8650,11 @@ msgstr "Betalning genomförd"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Skickad"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Organisation"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -10120,6 +10131,11 @@ msgid "Sellers"
 msgstr "Säljare"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Försäljning"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Inställningar"
@@ -10311,6 +10327,11 @@ msgstr "Alla widgetar är dolda. Använd knappen \"Lägg till widget\" för att 
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Lagerplatser"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Butik"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10811,6 +10832,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Lägg till alternativ"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, tillbaka"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

@@ -19,6 +19,17 @@ function configWithItems(items: Array<{ id: string; shortcut?: string }>): NavMe
 }
 
 describe('validateNavigationShortcuts', () => {
+    it('reserves G S for the Settings entry of the sidebar', () => {
+        const result = validateNavigationShortcuts(
+            configWithItems([{ id: 'global-settings', shortcut: 's' }]),
+        );
+
+        expect(result.errors).toEqual([
+            'Navigation shortcut collision: G → S is reserved by the built-in navigation item "settings" ' +
+                'and cannot be declared by "global-settings".',
+        ]);
+    });
+
     it('preserves unique extension shortcuts', () => {
         const config = configWithItems([{ id: 'reviews', shortcut: 'r' }]);
 

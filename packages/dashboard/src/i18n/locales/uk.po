@@ -1989,8 +1989,8 @@ msgid "Failed to create product"
 msgstr "Не вдалося створити товар"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Адміністрування"
+#~ msgid "Administration"
+#~ msgstr "Адміністрування"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -6108,6 +6108,7 @@ msgstr "Глобальне подання успішно перейменова�
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Назад"
 
@@ -7726,6 +7727,11 @@ msgstr "Включено лише додані глобальні товари �
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Немає віджетів для відображення. Використовуйте «Редагувати макет», щоб додати віджети."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Більше"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7897,7 +7903,7 @@ msgstr "Нічого не знайдено."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "Магазин"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8644,6 +8650,11 @@ msgstr "Оплата проведена"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Відправлено"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Організація"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -10120,6 +10131,11 @@ msgid "Sellers"
 msgstr "Продавці"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Продажі"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Налаштування"
@@ -10311,6 +10327,11 @@ msgstr "Усі віджети приховані. Використовуйте �
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Місця зберігання"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Магазин"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10811,6 +10832,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Додати опцію"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, назад"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

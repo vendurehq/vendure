@@ -364,7 +364,7 @@ test('should recover the active store after deleting the current one', async ({ 
             const sidebar = page.locator('[data-slot="sidebar"]');
             const storesLink = sidebar.getByRole('link', { name: 'Stores', exact: true });
             if (!(await storesLink.isVisible().catch(() => false))) {
-                await sidebar.getByRole('button', { name: 'Settings' }).click();
+                await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
             }
             await storesLink.click();
             const lp = listPage(page);

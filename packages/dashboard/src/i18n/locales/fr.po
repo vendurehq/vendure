@@ -1989,8 +1989,8 @@ msgid "Failed to create product"
 msgstr "Échec de la création du produit"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Administration"
+#~ msgid "Administration"
+#~ msgstr "Administration"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -6108,6 +6108,7 @@ msgstr "Vue globale renommée avec succès"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Retour"
 
@@ -7726,6 +7727,11 @@ msgstr "Seuls les produits et collections du catalogue global référencés ici 
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Aucun widget à afficher. Utilisez « Modifier la disposition » pour ajouter des widgets."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Plus"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7897,7 +7903,7 @@ msgstr "Aucun résultat."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "Boutique"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8644,6 +8650,11 @@ msgstr "Paiement réglé"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Expédiée"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Organisation"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -10120,6 +10131,11 @@ msgid "Sellers"
 msgstr "Vendeurs"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Vente"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Paramètres"
@@ -10311,6 +10327,11 @@ msgstr "Tous les widgets sont masqués. Utilisez le bouton « Ajouter un widget 
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Emplacements de stock"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Boutique"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10811,6 +10832,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Ajouter une option"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, retour"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"
