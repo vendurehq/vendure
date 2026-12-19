@@ -15,7 +15,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "You do not have permission to create new options. Choose an existing option."
-msgstr ""
+msgstr "Du har inte behörighet att skapa nya alternativ. Välj ett befintligt alternativ."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -32,7 +32,7 @@ msgstr "Välj artiklar"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
-msgstr ""
+msgstr "Ny administratör"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -54,7 +54,7 @@ msgstr "Textstil"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "The selected permissions will be applied to the these channels."
-msgstr "De valda behörigheterna kommer tillämpas på dessa kanaler."
+msgstr "De valda behörigheterna tillämpas på dessa kanaler."
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Product options"
@@ -79,7 +79,7 @@ msgstr "Ny roll"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apartment, suite, etc."
-msgstr "Lägenhet, svit, etc."
+msgstr "Lägenhet, våning, osv."
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -91,7 +91,7 @@ msgstr "Inga fler artiklar"
 #. placeholder {2}: fileUploads.length
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "{0, plural, one {Upload progress for {1} file} other {Upload progress for {2} files}}"
-msgstr ""
+msgstr "{0, plural, one {Uppladdningsförlopp för {1} fil} other {Uppladdningsförlopp för {2} filer}}"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Edit link"
@@ -107,7 +107,7 @@ msgstr "Lägg till produkter för att skapa en testbeställning"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create address"
-msgstr "Misslyckades att skapa adress"
+msgstr "Kunde inte skapa adress"
 
 #: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 #: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
@@ -134,11 +134,11 @@ msgstr "Rubrik 5"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
-msgstr "Misslyckades att lägga till betalning"
+msgstr "Kunde inte lägga till betalning"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
-msgstr ""
+msgstr "{days, plural, one {Länken går ut om # dag.} other {Länken går ut om # dagar.}}"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -147,7 +147,7 @@ msgstr "Uppdaterad"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Failed to update global settings"
-msgstr "Misslyckades att uppdatera globala inställningar"
+msgstr "Kunde inte uppdatera globala inställningar"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Successfully fulfilled order"
@@ -160,7 +160,7 @@ msgstr "Är du säker på att du vill ta bort {0} {entityName}?"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global out of stock threshold"
-msgstr "Global utlagd tröskel"
+msgstr "Global tröskel för slut i lager"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -183,7 +183,7 @@ msgstr "Borttagen"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Deleted {selectionLength} assets"
-msgstr "Tog bort {selectionLength} tillgångar"
+msgstr "Borttagna tillgångar: {selectionLength}"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Successfully updated tax rate"
@@ -199,7 +199,7 @@ msgstr "Typ"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "The default currency is chosen from this list."
-msgstr ""
+msgstr "Standardvalutan väljs från den här listan."
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: entityName.toLowerCase()
@@ -213,7 +213,7 @@ msgstr "Välj {0}"
 #. placeholder {0}: selectedItems.length
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Add more ({0} selected)"
-msgstr "Lägg till fler ({0} valda)"
+msgstr "Lägg till fler (valda: {0})"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 #~ msgid "View values"
@@ -246,7 +246,7 @@ msgstr "{0, plural, one {Det gick inte att ta bort {1} lagerplats: {messages}} o
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
-msgstr "När detta är aktiverat kommer priserna i produktkatalogen inkludera skatt för standardskattzonen."
+msgstr "När detta är aktiverat inkluderar priserna i produktkatalogen skatt för standardskattezonen."
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create variants for your product"
@@ -254,7 +254,7 @@ msgstr "När detta är aktiverat kommer priserna i produktkatalogen inkludera sk
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order completed"
-msgstr "Utkast till beställning slutfört"
+msgstr "Beställningsutkast slutfört"
 
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -285,7 +285,7 @@ msgstr "Det finns inga objekt att visa ännu."
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Order items"
-msgstr "Orderrader"
+msgstr "Beställningsartiklar"
 
 #: src/lib/components/shared/asset/asset-properties.tsx
 msgid "File Size"
@@ -312,7 +312,7 @@ msgstr "Läser in topprodukter…"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go to dashboard"
-msgstr "Gå till dashboarden"
+msgstr "Gå till översikten"
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
@@ -324,7 +324,7 @@ msgstr "Säljare"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
-msgstr "Art.nr:"
+msgstr "SKU:"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment"
@@ -336,7 +336,7 @@ msgstr "Expandera"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-shipping-method-sheet.tsx
 msgid "Test this shipping method by simulating an order to see if it's eligible and what the shipping cost would be."
-msgstr "Testa denna fraktmetod genom att simulera en beställning för att se om den är lämplig och vad fraktkostnaden skulle bli."
+msgstr "Testa den här fraktmetoden genom att simulera en beställning för att se om den är giltig och vad fraktkostnaden blir."
 
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Enterprise Edition"
@@ -350,7 +350,7 @@ msgstr "Lagerplatser"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
-msgstr ""
+msgstr "{firstName} har inte accepterat inbjudan ännu, så inget lösenord har angetts. {firstName} väljer ett lösenord när inbjudningslänken öppnas."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
@@ -377,7 +377,7 @@ msgstr "Roll skapad"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
-msgstr "Inga alternativgrupper definierade ännu. Lägg till alternativgrupper när varianter skiljer sig åt genom en delad egenskap (t.ex. Storlek, Färg, Material). Utan dem, lägg till varianterna en i taget nedan."
+msgstr "Inga alternativgrupper har definierats ännu. Lägg till alternativgrupper när varianter skiljer sig åt genom en gemensam egenskap (t.ex. storlek, färg, material). Utan dem lägger du till en variant i taget nedan."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
@@ -395,16 +395,16 @@ msgstr "{0, plural, one {Flyttar # kollektion till vald kollektion} other {Flytt
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open"
-msgstr ""
+msgstr "Öppna"
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Toggle selection for {0}"
-msgstr ""
+msgstr "Växla markering för {0}"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Failed to create administrator"
-msgstr "Misslyckades med att skapa administratör"
+msgstr "Kunde inte skapa administratör"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -418,11 +418,11 @@ msgstr "Produktvariant uppdaterad"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
-msgstr ""
+msgstr "Ladda upp bilder, videor eller filer för att börja bygga ditt tillgångsbibliotek."
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {failed} {entityName}: {allErrors}"
-msgstr "Misslyckades att ta bort {failed} {entityName}: {allErrors}"
+msgstr "Kunde inte ta bort {failed} {entityName}: {allErrors}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully updated product"
@@ -430,7 +430,7 @@ msgstr "Produkt uppdaterad"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Failed to update country"
-msgstr "Misslyckades att uppdatera land"
+msgstr "Kunde inte uppdatera land"
 
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Type at least 2 characters to search..."
@@ -522,7 +522,7 @@ msgstr "Senaste 7 dagarna"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Failed to create channel"
-msgstr "Misslyckades att skapa kanal"
+msgstr "Kunde inte skapa kanal"
 
 #: src/lib/components/layout/dev-mode-indicator.tsx
 #: src/lib/components/layout/nav-user.tsx
@@ -535,7 +535,7 @@ msgstr "Ny roll"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete assets: {message}"
-msgstr "Misslyckades att ta bort tillgångar: {message}"
+msgstr "Kunde inte ta bort tillgångar: {message}"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Return to stock"
@@ -563,7 +563,7 @@ msgstr "Skapa \"{0}\""
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Choose a password to finish setting up your administrator account."
-msgstr ""
+msgstr "Välj ett lösenord för att slutföra konfigurationen av ditt administratörskonto."
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -575,7 +575,7 @@ msgstr "Byt namn"
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Choose your preferred display language and locale settings"
-msgstr "Välj önskat visningsspråk och regionsinställningar"
+msgstr "Välj önskat visningsspråk och regionala inställningar"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "← Back"
@@ -583,15 +583,15 @@ msgstr "Välj önskat visningsspråk och regionsinställningar"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Successfully removed {successCount} option groups from channel"
-msgstr "{successCount} alternativgrupper togs bort från kanal"
+msgstr "Tog bort alternativgrupper ({successCount}) från kanalen"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
-msgstr "Fraktmetod är inte lämplig för denna beställning"
+msgstr "Fraktmetoden är inte giltig för den här beställningen"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to update address"
-msgstr "Misslyckades att uppdatera adress"
+msgstr "Kunde inte uppdatera adress"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address deleted successfully"
@@ -607,7 +607,7 @@ msgstr "Skattesats"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
-msgstr ""
+msgstr "Länken skickas endast via e-post. Skicka igen skickar en ny länk och ogiltigförklarar den gamla. Återkalla tar bort administratören."
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -624,7 +624,7 @@ msgstr "Insikter"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
-msgstr ""
+msgstr "Kunde inte ladda upp tillgångar"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Run"
@@ -632,7 +632,7 @@ msgstr "Kör"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Failed to update tax rate"
-msgstr "Misslyckades att uppdatera skattesats"
+msgstr "Kunde inte uppdatera skattesats"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-sheet.tsx
 msgid "This is the contents of the <0>{collectionName}</0> collection."
@@ -644,7 +644,7 @@ msgstr "privat"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully created product option"
-msgstr "Produktalternativ skapades"
+msgstr "Produktalternativ skapat"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Parent product"
@@ -652,7 +652,7 @@ msgstr "Produktalternativ skapades"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create new customer"
-msgstr ""
+msgstr "Skapa ny kund"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
@@ -689,7 +689,7 @@ msgstr "Det här fältet är skrivskyddat"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province (optional)"
-msgstr ""
+msgstr "Län/region (valfritt)"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -705,7 +705,7 @@ msgstr "Sök alternativ..."
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+msgstr "{0, plural, one {Tilldelade {entityIdsLength} {entityType} till {1} kanal} other {Tilldelade {entityIdsLength} {entityType} till {2} kanaler}}"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -714,7 +714,7 @@ msgstr "Antal beställningar"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must first select an available currency to set a default currency"
-msgstr ""
+msgstr "Du måste först välja minst en tillgänglig valuta för att kunna ange en standardvaluta"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfilled items"
@@ -744,7 +744,7 @@ msgstr "Sök betalningsmetoder..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite expired"
-msgstr ""
+msgstr "Inbjudan har gått ut"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
@@ -753,26 +753,26 @@ msgstr "Leveransadress borttagen för beställning"
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Create {enabledCount} variants"
-msgstr "Skapa {enabledCount} varianter"
+msgstr "Skapa varianter ({enabledCount})"
 
 #. placeholder {0}: entry.data.paymentId
 #. placeholder {1}: entry.data.to
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
-msgstr "Betalning #{0} övergick till {1}"
+msgstr "Betalning #{0} ändrades till {1}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 msgid "Error loading customer history: {0}"
-msgstr "Fel vid laddning av kundhistorik: {0}"
+msgstr "Fel vid inläsning av kundhistorik: {0}"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Profile picture"
-msgstr ""
+msgstr "Profilbild"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Successfully removed {selectionLength} {entityType} from channel"
-msgstr "{selectionLength} {entityType} borttagen från kanal"
+msgstr "Tog bort {selectionLength} {entityType} från kanalen"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value"
@@ -789,11 +789,11 @@ msgstr "är efter"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
-msgstr "Produktalternativ uppdaterades"
+msgstr "Produktalternativ uppdaterat"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "The previous link no longer works."
-msgstr ""
+msgstr "Den tidigare länken fungerar inte längre."
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -821,7 +821,7 @@ msgstr "Roller"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
-msgstr ""
+msgstr "Detta avbryter alla artiklar i beställningen och frigör reserverat lager. Ingen betalning återbetalas eller avbryts."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Grid view"
@@ -829,7 +829,7 @@ msgstr "Rutnätsvy"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to delete address"
-msgstr "Misslyckades att ta bort adress"
+msgstr "Kunde inte ta bort adress"
 
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 msgid "No shipping methods available"
@@ -841,11 +841,11 @@ msgstr "Global vy konverterad till personlig vy"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Fulfillment transitioned"
-msgstr "Leverans övergick"
+msgstr "Leveransstatus ändrad"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Are you sure you want to delete {selectionLength} assets?"
-msgstr "Är du säker på att du vill ta bort {selectionLength} tillgångar?"
+msgstr "Vill du ta bort markerade tillgångar ({selectionLength})?"
 
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
@@ -853,7 +853,7 @@ msgstr "Logga in"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
-msgstr ""
+msgstr "Välkommen, {firstName}. Välj ett lösenord för att slutföra konfigurationen av ditt administratörskonto."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -861,7 +861,7 @@ msgstr "Listvy"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant is available in the shop"
-msgstr ""
+msgstr "När varianten är aktiverad är den tillgänglig i butiken"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Test Order"
@@ -877,11 +877,11 @@ msgstr "Alternativgrupp tilldelad"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Marks the account as verified without the customer having to use a verification email."
-msgstr ""
+msgstr "Markerar kontot som verifierat utan att kunden behöver använda ett verifieringsmejl."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Allocated refund amounts must equal refund total"
-msgstr ""
+msgstr "Fördelade återbetalningsbelopp måste motsvara den totala återbetalningen"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Run Test"
@@ -901,7 +901,7 @@ msgstr "Växla rubrikrad"
 
 #: src/lib/hooks/use-widget-config.ts
 msgid "useWidgetConfig must be used within an Insights page widget"
-msgstr "useWidgetConfig måste användas inom en widget på Insights-sidan"
+msgstr "useWidgetConfig måste användas i en widget på sidan Insikter"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Select address"
@@ -909,11 +909,11 @@ msgstr "Välj adress"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Payment eligibility checker"
-msgstr "Kontroll av betalningsberättigande"
+msgstr "Behörighetskontroll för betalning"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Default tax zone"
-msgstr "Standardskattzon"
+msgstr "Standardskattezon"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Clear formatting"
@@ -944,7 +944,7 @@ msgstr "Nytt facettvärde"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Choose the shared marker color used for this channel."
-msgstr ""
+msgstr "Välj den delade markeringsfärgen som används för den här kanalen."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully updated channel"
@@ -978,11 +978,11 @@ msgstr "Sök kunder..."
 #. placeholder {0}: selectedIds.size
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select {0} Items"
-msgstr "Välj {0} artiklar"
+msgstr "Välj objekt ({0})"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Placed At"
-msgstr "Placerad"
+msgstr "Beställd"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotating this key will immediately invalidate the current key. Any integrations using it will stop working until updated with the new key."
@@ -1010,11 +1010,11 @@ msgstr "Slutför utkast"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "This deletes the administrator. They can no longer use the invite link."
-msgstr ""
+msgstr "Detta tar bort administratören. Inbjudningslänken går då inte längre att använda."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
-msgstr ""
+msgstr "{refundedAmount} återbetalades i {refundCount} återbetalning(ar), men \"{failedTargetLabel}\" misslyckades: {failureReason}. Kontrollera beställningens betalningar innan du försöker igen."
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
@@ -1044,7 +1044,7 @@ msgstr "Namn"
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Failed to fulfill order"
-msgstr "Misslyckades att leverera beställning"
+msgstr "Kunde inte leverera beställning"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
@@ -1064,7 +1064,7 @@ msgstr "Din API-nyckel"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
-msgstr "Är du säker på att du vill ta bort detta utkast till beställning?"
+msgstr "Vill du ta bort det här beställningsutkastet?"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Fulfillment created"
@@ -1112,11 +1112,11 @@ msgstr "Rabatter"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Enter refund note"
-msgstr "Ange återbetalningsnotering"
+msgstr "Ange anteckning för återbetalning"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite revoked"
-msgstr ""
+msgstr "Inbjudan återkallad"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1124,7 +1124,7 @@ msgstr "Beställningsrad borttagen"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
-msgstr ""
+msgstr "Om du anger ett lösenord här verifieras kontot direkt. Lämnas fältet tomt har kunden inget lösenord och kan inte logga in förrän ett lösenord har angetts."
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Content:"
@@ -1146,7 +1146,7 @@ msgstr "Kunde inte slutföra beställningsutkastet: {0}"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
-msgstr "Misslyckades att skapa kollektion"
+msgstr "Kunde inte skapa kollektion"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to first page"
@@ -1154,15 +1154,15 @@ msgstr "Gå till första sidan"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Failed to resend the invite"
-msgstr ""
+msgstr "Kunde inte skicka inbjudan igen"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
-msgstr "Misslyckades att skapa produkt"
+msgstr "Kunde inte skapa produkt"
 
 #: src/lib/components/layout/nav-main.tsx
 msgid "Administration"
-msgstr ""
+msgstr "Administration"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1178,7 +1178,7 @@ msgstr "Metadata som returnerats av betalningshanteraren."
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Update address"
-msgstr ""
+msgstr "Uppdatera adress"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Page not found"
@@ -1187,7 +1187,7 @@ msgstr "Sidan hittades inte"
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Error loading order history: {0}"
-msgstr "Fel vid laddning av beställningshistorik: {0}"
+msgstr "Fel vid inläsning av beställningshistorik: {0}"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
@@ -1208,11 +1208,11 @@ msgstr "Välj nästa status för beställningen"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{count} selected"
-msgstr "{count} valda"
+msgstr "Valda: {count}"
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Locale"
-msgstr "Lokal"
+msgstr "Region"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1242,11 +1242,11 @@ msgstr "Detta är facettvärdena för facetten <0>{facetName}</0>."
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Successfully added payment to order"
-msgstr "Betalning tillagd till beställning"
+msgstr "Betalning har lagts till i beställningen"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
-msgstr "Faktureringsadress inställd för beställning"
+msgstr "Faktureringsadress angiven för beställning"
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Revenue"
@@ -1254,7 +1254,7 @@ msgstr "Intäkter"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Failed to update zone"
-msgstr "Misslyckades att uppdatera zon"
+msgstr "Kunde inte uppdatera zon"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -1271,11 +1271,11 @@ msgstr "Lösenord"
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Failed to delete"
-msgstr "Misslyckades att ta bort"
+msgstr "Kunde inte ta bort"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task will be executed"
-msgstr "Schemalagd uppgift kommer köras"
+msgstr "Schemalagd uppgift kommer att köras"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
@@ -1305,7 +1305,7 @@ msgstr "Inga produkter hittades"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
-msgstr ""
+msgstr "Återbetalningen har genomförts, men beställningens artiklar avbröts inte"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
@@ -1313,7 +1313,7 @@ msgstr "Lägg till rad före"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
-msgstr "Övergå till {suggestedState}"
+msgstr "Ändra status till {suggestedState}"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -1326,7 +1326,7 @@ msgstr "Ångra"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Failed to create facet"
-msgstr "Misslyckades att skapa facett"
+msgstr "Kunde inte skapa facett"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
@@ -1342,7 +1342,7 @@ msgstr "Transaktions-ID"
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Allocated"
-msgstr "Allokerad"
+msgstr "Allokerat"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Add another option group"
@@ -1351,11 +1351,11 @@ msgstr "Allokerad"
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set coupon code for order: {0}"
-msgstr "Kunde inte ange kupongkod för beställningen: {0}"
+msgstr "Kunde inte ange rabattkod för beställningen: {0}"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke invite?"
-msgstr ""
+msgstr "Återkalla inbjudan?"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -1390,7 +1390,7 @@ msgstr "Pris"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Draft order"
-msgstr "Utkast till beställning"
+msgstr "Beställningsutkast"
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Enter your email address and we will send you a link to reset your password"
@@ -1398,7 +1398,7 @@ msgstr "Ange din e-postadress så skickar vi en länk för att återställa ditt
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Appearance"
-msgstr ""
+msgstr "Utseende"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -1411,7 +1411,7 @@ msgstr "Lägg till villkor"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is eligible for this order"
-msgstr "Fraktmetod är lämplig för denna beställning"
+msgstr "Fraktmetoden är giltig för den här beställningen"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -1432,19 +1432,19 @@ msgstr "Ingen betalning eller återbetalning krävs"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Download as .env file"
-msgstr "Ladda ned som .env-fil"
+msgstr "Ladda ner som .env-fil"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "When enabled, a promotion is available in the shop"
-msgstr "När aktiverad är kampanjen tillgänglig i butiken"
+msgstr "När kampanjen är aktiverad är den tillgänglig i butiken"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "When tracked, product variant stock levels will be automatically adjusted when sold. This setting can be overridden by individual product variants."
-msgstr "När spårad kommer produktvariantens lagernivåer justeras automatiskt vid försäljning. Denna inställning kan åsidosättas av enskilda produktvarianter."
+msgstr "När lagerspårning är aktiverad justeras produktvariantens lagernivåer automatiskt vid försäljning. Den här inställningen kan åsidosättas för enskilda produktvarianter."
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping method set for order"
-msgstr "Leveransmetod angiven för beställning"
+msgstr "Fraktmetod angiven för beställning"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Open in new tab"
@@ -1453,7 +1453,7 @@ msgstr "Öppna i ny flik"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Failed to update promotion"
-msgstr "Misslyckades att uppdatera kampanj"
+msgstr "Kunde inte uppdatera kampanj"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -1464,7 +1464,7 @@ msgstr "Bilder"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "API Keys"
-msgstr "API Keys"
+msgstr "API-nycklar"
 
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 msgid "Search {name}..."
@@ -1502,7 +1502,7 @@ msgstr "E-postadress"
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove coupon code from order: {0}"
-msgstr "Kunde inte ta bort kupongkoden från beställningen: {0}"
+msgstr "Kunde inte ta bort rabattkoden från beställningen: {0}"
 
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
@@ -1559,7 +1559,7 @@ msgstr "Ny skattesats"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment transitioned"
-msgstr "Betalning övergick"
+msgstr "Betalningsstatus ändrad"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Remaining:"
@@ -1571,7 +1571,7 @@ msgstr "Ingen duplicerare hittades med kod \"{duplicatorCode}\" för {entityName
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Prices include tax for default tax zone"
-msgstr "Priser inkluderar skatt för standardskattzon"
+msgstr "Priser inkluderar skatt för standardskattezonen"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -1580,7 +1580,7 @@ msgstr "Priser inkluderar skatt för standardskattzon"
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
 msgid "This field is required"
-msgstr ""
+msgstr "Det här fältet är obligatoriskt"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
@@ -1601,12 +1601,12 @@ msgstr "Inga artiklar valda"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Phone (optional)"
-msgstr ""
+msgstr "Telefon (valfritt)"
 
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
-msgstr ", {0} valda"
+msgstr ", valda: {0}"
 
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
@@ -1617,7 +1617,7 @@ msgstr "Inga länder hittades"
 #: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/components/layout/app-sidebar.tsx
 msgid "Toggle sidebar"
-msgstr ""
+msgstr "Växla sidomeny"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1631,7 +1631,7 @@ msgstr "Generera slug automatiskt"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharge"
-msgstr "Tillägg"
+msgstr "Tilläggsavgift"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
@@ -1658,7 +1658,7 @@ msgstr "Inga kunder hittades"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Use global out-of-stock threshold"
-msgstr "Använd global utlagd tröskel"
+msgstr "Använd global tröskel för slut i lager"
 
 #: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "New product option group"
@@ -1724,7 +1724,7 @@ msgstr "Ny kanal"
 
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to create seller"
-msgstr "Misslyckades att skapa säljare"
+msgstr "Kunde inte skapa säljare"
 
 #. placeholder {0}: entityName.toLowerCase()
 #: src/app/common/duplicate-entity-dialog.tsx
@@ -1737,7 +1737,7 @@ msgstr "Inga varianter matchar det aktuella filtret."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Sent by"
-msgstr ""
+msgstr "Skickad av"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1764,7 +1764,7 @@ msgstr "Kanalspråk"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to create option group"
-msgstr "Misslyckades att skapa alternativgrupp"
+msgstr "Kunde inte skapa alternativgrupp"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
@@ -1776,7 +1776,7 @@ msgstr "Välj kund"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order transitioned"
-msgstr "Beställning övergick"
+msgstr "Beställningsstatus ändrad"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
@@ -1793,7 +1793,7 @@ msgstr "Denna alternativkombination används redan av \"{0}\""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
-msgstr "Ta bort utkast till beställning"
+msgstr "Ta bort beställningsutkast"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -1832,11 +1832,11 @@ msgstr "Visningsspråk"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 2"
-msgstr ""
+msgstr "Färg 2"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The source file remains unchanged. Keep the original extension or omit it."
-msgstr ""
+msgstr "Källfilen förblir oförändrad. Behåll den ursprungliga filändelsen eller utelämna den."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Fulfillment details"
@@ -1884,7 +1884,7 @@ msgstr "Ny kund"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
-msgstr ""
+msgstr "Filtrera tillgångar efter taggar"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Latest Orders"
@@ -1906,7 +1906,7 @@ msgstr "{0, plural, one {Tog bort # land från zonen} other {Tog bort # länder 
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default billing address"
-msgstr "Använd som standardfakturaadress"
+msgstr "Använd som standardfaktureringsadress"
 
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
@@ -1934,7 +1934,7 @@ msgstr "Lägg till variant"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Failed to create country"
-msgstr "Misslyckades att skapa land"
+msgstr "Kunde inte skapa land"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -1947,7 +1947,7 @@ msgstr "Läser in mätvärden…"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer account verified"
-msgstr ""
+msgstr "Kundkonto verifierat"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -1956,7 +1956,7 @@ msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to rename view"
-msgstr "Misslyckades att byta namn på vy"
+msgstr "Kunde inte byta namn på vy"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Available"
@@ -2032,7 +2032,7 @@ msgstr "Laddar adresser..."
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to unset billing address for order: {0}"
-msgstr "Kunde inte ta bort fakturaadressen för beställningen: {0}"
+msgstr "Kunde inte ta bort faktureringsadressen för beställningen: {0}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer details updated"
@@ -2059,7 +2059,7 @@ msgstr "Nytt produktalternativ"
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "A variant with these options already exists: {0} ({1})"
-msgstr ""
+msgstr "En variant med dessa alternativ finns redan: {0} ({1})"
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to last page"
@@ -2115,7 +2115,7 @@ msgstr "Produktvariant skapad"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
-msgstr "Återbetalning från denna metod"
+msgstr "Återbetala via denna metod"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -2141,7 +2141,7 @@ msgstr "Ny skattekategori"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invited"
-msgstr ""
+msgstr "Inbjuden"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Set custom fields"
@@ -2159,7 +2159,7 @@ msgstr "Välj behörighetskontroll för frakt"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Delete variant"
-msgstr "Radera variant"
+msgstr "Ta bort variant"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "No modifications made"
@@ -2175,11 +2175,11 @@ msgstr "Anledning:"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Update view"
-msgstr ""
+msgstr "Uppdatera vy"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "They choose their own password. The link works once."
-msgstr ""
+msgstr "Administratören väljer själv ett lösenord. Länken fungerar en gång."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2194,7 +2194,7 @@ msgstr "Leveransadress"
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Transition to {0}"
-msgstr "Övergå till {0}"
+msgstr "Ändra status till {0}"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
@@ -2208,11 +2208,11 @@ msgstr "Privata kollektioner är inte synliga i butiken"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
-msgstr ""
+msgstr "Skapa kund"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in the shop"
-msgstr "När aktiverad är produkten tillgänglig i butiken"
+msgstr "När produkten är aktiverad är den tillgänglig i butiken"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task could not be executed"
@@ -2289,7 +2289,7 @@ msgstr "Kunde inte ta bort alternativgrupp"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to update tax category"
-msgstr "Misslyckades att uppdatera skattekategori"
+msgstr "Kunde inte uppdatera skattekategori"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund settled successfully"
@@ -2356,7 +2356,7 @@ msgstr "Betalningsmetod"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
+msgstr "Destination"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2425,7 +2425,7 @@ msgstr "Kod"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to remove option groups"
-msgstr "Misslyckades med att ta bort alternativgrupper"
+msgstr "Kunde inte ta bort alternativgrupper"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order delivered"
@@ -2445,11 +2445,11 @@ msgstr "Ta bort från zon"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this channel"
-msgstr "Välj från globalt tillgängliga språk för denna kanal"
+msgstr "Välj bland globalt tillgängliga språk för den här kanalen"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
-msgstr ""
+msgstr "Uppladdningen tog för lång tid"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
@@ -2457,15 +2457,15 @@ msgstr "Är du säker på att du vill ta bort denna adress?"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to assign option group"
-msgstr "Misslyckades med att tilldela alternativgrupp"
+msgstr "Kunde inte tilldela alternativgrupp"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
-msgstr "Misslyckades att uppdatera tillgång"
+msgstr "Kunde inte uppdatera tillgång"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Active"
-msgstr ""
+msgstr "Aktiv"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -2488,24 +2488,24 @@ msgstr "Facetter"
 #: src/app/routes/_authenticated/_customers/components/customer-history/use-customer-history.ts
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to add note"
-msgstr "Misslyckades att lägga till anteckning"
+msgstr "Kunde inte lägga till anteckning"
 
 #. js-lingui-explicit-id
 #: src/app/routes/_authenticated/_customers/components/customer-history/use-customer-history.ts
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to delete note"
-msgstr "Misslyckades att ta bort anteckning"
+msgstr "Kunde inte ta bort anteckning"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
 msgid "Failed to extend query document"
-msgstr "Misslyckades att förlänga frågedokument"
+msgstr "Kunde inte utöka frågedokumentet"
 
 #. js-lingui-explicit-id
 #: src/app/routes/_authenticated/_customers/components/customer-history/use-customer-history.ts
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to update note"
-msgstr "Misslyckades att uppdatera anteckning"
+msgstr "Kunde inte uppdatera anteckning"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund shipping"
@@ -2519,11 +2519,11 @@ msgstr "Skrivskyddad"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate global view"
-msgstr "Misslyckades att duplicera global vy"
+msgstr "Kunde inte duplicera global vy"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Showing {shown} of {total} • {selected} selected"
-msgstr "Visar {shown} av {total} • {selected} valda"
+msgstr "Visar {shown} av {total} • Valda: {selected}"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-shipping-method-sheet.tsx
 msgid "Test Shipping Method"
@@ -2544,18 +2544,18 @@ msgstr "Tema"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must select at least one available currency"
-msgstr ""
+msgstr "Du måste välja minst en tillgänglig valuta"
 
 #. placeholder {0}: value.totalItems
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "{0} customers"
-msgstr "{0} kunder"
+msgstr "Kunder: {0}"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "API Keys"
-msgstr "API Keys"
+msgstr "API-nycklar"
 
 #: src/lib/components/shared/language-selector.tsx
 msgid "Select a language"
@@ -2567,7 +2567,7 @@ msgstr "Logga ut"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
-msgstr ""
+msgstr "Betalningsleverantören slutförde inte återbetalningen. Beställningens artiklar avbröts inte."
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -2612,7 +2612,7 @@ msgstr "Kod"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.couponCode"
-msgstr "Kupongkod"
+msgstr "Rabattkod"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -2657,7 +2657,7 @@ msgstr "Data"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.defaultCurrencyCode"
-msgstr "Standard valutakod"
+msgstr "Standardvalutakod"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -2672,7 +2672,7 @@ msgstr "Standardfraktzon"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.defaultTaxZone"
-msgstr "Standardskattzon"
+msgstr "Standardskattezon"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -2872,7 +2872,7 @@ msgstr "Resultat"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.retries"
-msgstr "Återförsök"
+msgstr "Omförsök"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -2882,7 +2882,7 @@ msgstr "Säljare"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.settledAt"
-msgstr "Avklarad den"
+msgstr "Genomförd den"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -2912,7 +2912,7 @@ msgstr "Börjar"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.state"
-msgstr "Tillstånd"
+msgstr "Status"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3001,7 +3001,7 @@ msgstr "Skapa din första facett"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Collections moved successfully"
-msgstr "Samlingar flyttades framgångsrikt"
+msgstr "Kollektioner flyttade"
 
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Change selection"
@@ -3022,7 +3022,7 @@ msgstr "Avbryt jobb"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets yet"
-msgstr ""
+msgstr "Inga tillgångar ännu"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Ends at"
@@ -3040,7 +3040,7 @@ msgstr "Sats"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
-msgstr ""
+msgstr "Ersätt"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Size, colour, etc."
@@ -3049,7 +3049,7 @@ msgstr "Storlek, färg etc."
 #: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Browse facets"
-msgstr "Bläddra bland fasetter"
+msgstr "Bläddra bland facetter"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} items"
@@ -3099,7 +3099,7 @@ msgstr "Spara vy"
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0} selected"
-msgstr "{0} valda"
+msgstr "Valda: {0}"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Search option groups..."
@@ -3141,11 +3141,11 @@ msgstr "Sök länder..."
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Stock on Hand"
-msgstr "Lager tillgängligt"
+msgstr "Tillgängligt lager"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild could not be started"
-msgstr "Återuppbyggnad av sökindex kunde inte startas"
+msgstr "Ombyggnad av sökindex kunde inte startas"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -3195,11 +3195,11 @@ msgstr "Standardkanal"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
-msgstr "Infoga en ny bild med källa, titel och dimensioner"
+msgstr "Infoga en ny bild med källa, titel och mått"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to create facet value"
-msgstr "Misslyckades att skapa facettvärde"
+msgstr "Kunde inte skapa facettvärde"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "="
@@ -3215,7 +3215,7 @@ msgstr "Kunde inte uppdatera produktalternativ"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
-msgstr "Kupongkod"
+msgstr "Rabattkod"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer verified"
@@ -3236,7 +3236,7 @@ msgstr "Schema"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Cannot move a collection into its own descendant"
-msgstr "Kan inte flytta en samling till sin egen underordnade"
+msgstr "Det går inte att flytta en kollektion till en egen underordnad kollektion"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
@@ -3268,7 +3268,7 @@ msgstr "Ta bort vy"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+msgstr "Kunde inte tilldela {entityIdsLength} {entityType} till de valda kanalerna"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -3280,7 +3280,7 @@ msgstr "Fler vyer"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 msgid "(incl. {taxRate}% tax)"
-msgstr ""
+msgstr "(inkl. {taxRate} % skatt)"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit the selected image properties"
@@ -3288,11 +3288,11 @@ msgstr "Redigera egenskaper för den valda bilden"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied view \"{viewName}\""
-msgstr "Tillämpade vy \"{viewName}\""
+msgstr "Tillämpade vyn \"{viewName}\""
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 msgid "Successfully removed {successCount} facets from channel"
-msgstr "{successCount} facetter borttagna från kanal"
+msgstr "Tog bort facetter ({successCount}) från kanalen"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "New Product"
@@ -3329,21 +3329,21 @@ msgstr "Tillgångar"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading..."
-msgstr ""
+msgstr "Laddar upp..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke"
-msgstr ""
+msgstr "Återkalla"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
-msgstr "Detta tar bort alla alternativgrupper från produkten och återgår till variantval."
+msgstr "Detta tar bort alla alternativgrupper från produkten och återgår till valet av variantupplägg."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address"
-msgstr "Fakturaadress"
+msgstr "Faktureringsadress"
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3352,7 +3352,7 @@ msgstr "Lägg till facettvärde"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "How will they sign in?"
-msgstr ""
+msgstr "Hur ska administratören logga in?"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -3383,7 +3383,7 @@ msgstr "Beställning avbruten"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Sent"
-msgstr ""
+msgstr "Skickad"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Discount"
@@ -3401,7 +3401,7 @@ msgstr "Alla typer"
 #. placeholder {0}: entityIds.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select channels to assign {0} {entityType} to"
-msgstr ""
+msgstr "Välj kanaler att tilldela {0} {entityType} till"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collapse"
@@ -3409,15 +3409,15 @@ msgstr "Fäll ihop"
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Only draft orders can be completed"
-msgstr "Endast utkastbeställningar kan slutföras"
+msgstr "Endast beställningsutkast kan slutföras"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to update product"
-msgstr "Misslyckades att uppdatera produkt"
+msgstr "Kunde inte uppdatera produkt"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "For scripts, seeding, or shops without email set up."
-msgstr ""
+msgstr "För skript, testdata eller butiker utan konfigurerad e-post."
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -3426,7 +3426,7 @@ msgstr "Lägg till kollektionsfilter"
 #. placeholder {0}: adjustedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adjusting {0} lines"
-msgstr "Justerar {0} rader"
+msgstr "Justerar rader ({0})"
 
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Add facet values"
@@ -3472,7 +3472,7 @@ msgstr "Bild"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully created administrator"
-msgstr "Administratör har skapats"
+msgstr "Administratör skapad"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -3490,11 +3490,11 @@ msgstr "{0, plural, one {Flyttar # kollektion till toppnivå} other {Flyttar # k
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund only partially completed"
-msgstr ""
+msgstr "Återbetalningen genomfördes bara delvis"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Set password and sign in"
-msgstr ""
+msgstr "Ange lösenord och logga in"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3503,7 +3503,7 @@ msgstr "Skapar..."
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
-msgstr "Är du säker på att du vill ta bort denna globala vy? Denna åtgärd kan inte ångras och kommer påverka alla användare."
+msgstr "Vill du ta bort den här globala vyn? Åtgärden kan inte ångras och påverkar alla användare."
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
@@ -3524,7 +3524,7 @@ msgstr "Facettvärden uppdaterade för {entityIdsLength} {entityType}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
-msgstr "Misslyckades att ta bort kund från grupp"
+msgstr "Kunde inte ta bort kund från grupp"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "1 property"
@@ -3533,11 +3533,11 @@ msgstr "Misslyckades att ta bort kund från grupp"
 #. placeholder {0}: testResult.length
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-result.tsx
 msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligible shipping methods}}"
-msgstr "{0, plural, one {Hittade # lämplig fraktmetod} other {Hittade # lämpliga fraktmetoder}}"
+msgstr "{0, plural, one {Hittade # giltig fraktmetod} other {Hittade # giltiga fraktmetoder}}"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
-msgstr ""
+msgstr "Uppladdningen misslyckades (HTTP {detail})"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -3550,15 +3550,15 @@ msgstr "Användningsgräns per kund"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Billing address changed"
-msgstr "Fakturaadress ändrad"
+msgstr "Faktureringsadress ändrad"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
-msgstr ""
+msgstr "Hantera alternativgrupper"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Send invite"
-msgstr ""
+msgstr "Skicka inbjudan"
 
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
@@ -3569,7 +3569,7 @@ msgstr "Välj ett alternativ"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open {0}"
-msgstr ""
+msgstr "Öppna {0}"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Copy to Personal"
@@ -3627,7 +3627,7 @@ msgstr "Från {0} till {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
-msgstr "Misslyckades att skapa kund"
+msgstr "Kunde inte skapa kund"
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
@@ -3639,7 +3639,7 @@ msgstr "Alternativvärden"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Default Billing Address"
-msgstr "Standardfakturaadress"
+msgstr "Standardfaktureringsadress"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -3648,12 +3648,12 @@ msgstr "Ingen kund"
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Failed to remove countries from zone"
-msgstr "Misslyckades med att ta bort länder från zonen"
+msgstr "Kunde inte ta bort länder från zonen"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Failed to create promotion"
-msgstr "Misslyckades att skapa kampanj"
+msgstr "Kunde inte skapa kampanj"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -3676,7 +3676,7 @@ msgstr "Igår"
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
-msgstr "Lägger till {0} tillägg"
+msgstr "Lägger till {0} tilläggsavgift(er)"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link href"
@@ -3705,7 +3705,7 @@ msgstr "matchar regex"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view renamed successfully"
-msgstr "Global vy namnändrad"
+msgstr "Namnet på den globala vyn har ändrats"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "No tags selected"
@@ -3719,7 +3719,7 @@ msgstr "Tillbaka"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View renamed successfully"
-msgstr "Vy namnändrad"
+msgstr "Vyn har bytt namn"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -3758,7 +3758,7 @@ msgstr "Testar fraktmetod..."
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "Dark"
-msgstr "Mörk"
+msgstr "Mörkt"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -3783,7 +3783,7 @@ msgstr "Sök produkter..."
 
 #: src/lib/components/shared/history-timeline/history-note-input.tsx
 msgid "Add a note..."
-msgstr ""
+msgstr "Lägg till en anteckning..."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
@@ -3800,7 +3800,7 @@ msgstr "Adress uppdaterad"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed successfully"
-msgstr "Återbetalning behandlad framgångsrikt"
+msgstr "Återbetalning genomförd"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select value"
@@ -3826,7 +3826,7 @@ msgstr "Ny zon"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Failed to update collection position"
-msgstr "Misslyckades med att uppdatera samlingsposition"
+msgstr "Kunde inte uppdatera kollektionens position"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund"
@@ -3872,15 +3872,15 @@ msgstr "Återställning av lösenord verifierad"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
-msgstr "Misslyckades att ta bort vy"
+msgstr "Kunde inte ta bort vy"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
-msgstr "Är du säker på att du vill lämna denna sida? Alla osparade ändringar kommer förloras."
+msgstr "Vill du lämna den här sidan? Alla osparade ändringar går förlorade."
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 1"
-msgstr ""
+msgstr "Färg 1"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header column"
@@ -3904,7 +3904,7 @@ msgstr "Kunde inte ladda upp bilden"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
-msgstr ""
+msgstr "Inga tillgångar matchar de här filtren"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option value name"
@@ -3925,7 +3925,7 @@ msgstr "Slug är angiven"
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
-msgstr "Misslyckades att uppdatera fokuspunkt"
+msgstr "Kunde inte uppdatera fokuspunkt"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
@@ -3934,23 +3934,23 @@ msgstr "Zon uppdaterad"
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Revoke invite"
-msgstr ""
+msgstr "Återkalla inbjudan"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
-msgstr "Region/Provins"
+msgstr "Län/region"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
-msgstr "Misslyckades med att uppdatera alternativgrupp"
+msgstr "Kunde inte uppdatera alternativgrupp"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Channel defaults"
-msgstr "Kanalinställningar"
+msgstr "Standardinställningar för kanal"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
-msgstr "Misslyckades att skapa skattekategori"
+msgstr "Kunde inte skapa skattekategori"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnId} column"
@@ -3974,7 +3974,7 @@ msgstr "Jobbkö"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apt 4B (optional)"
-msgstr ""
+msgstr "Lgh 1201 (valfritt)"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -3986,11 +3986,11 @@ msgstr "Bekräfta borttagning"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to modify order"
-msgstr "Misslyckades att ändra beställning"
+msgstr "Kunde inte ändra beställning"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Includes tax at {taxRate}%"
-msgstr "Inkluderar moms på {taxRate}%"
+msgstr "Inkluderar skatt ({taxRate} %)"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order metrics"
@@ -4006,7 +4006,7 @@ msgstr "Välj visningsspråk"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
-msgstr ""
+msgstr "Inbjudningslänkar fungerar bara en gång och går ut efter en tid. Be administratören som bjöd in dig att skicka en ny."
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4026,7 +4026,7 @@ msgstr "start"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Failed to rotate API key"
-msgstr "Misslyckades med att rotera API-nyckel"
+msgstr "Kunde inte rotera API-nyckel"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "in"
@@ -4061,7 +4061,7 @@ msgstr "Bearbetar..."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "123 Main St"
-msgstr ""
+msgstr "Storgatan 1"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
@@ -4098,7 +4098,7 @@ msgstr "Flyttar..."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Needed only for a customer who has no password yet, since that account cannot be logged into. Leave empty for a customer who already has one."
-msgstr ""
+msgstr "Behövs bara för en kund som ännu inte har något lösenord, eftersom det annars inte går att logga in på kontot. Lämna fältet tomt om kunden redan har ett lösenord."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
@@ -4114,11 +4114,11 @@ msgstr "Säljare skapad"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Failed to update profile picture"
-msgstr ""
+msgstr "Kunde inte uppdatera profilbild"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
-msgstr ""
+msgstr "Vi kunde inte läsa in tillgångar"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -4129,11 +4129,11 @@ msgstr "Försök igen"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully updated shipping method"
-msgstr "Fraktmetod uppdaterades"
+msgstr "Fraktmetod uppdaterad"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to update product variant"
-msgstr "Misslyckades att uppdatera produktvariant"
+msgstr "Kunde inte uppdatera produktvariant"
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Drag to reorder"
@@ -4153,7 +4153,7 @@ msgstr "Välj vad som ska hända med det lagersaldo som finns kvar på {count, p
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Search facet values..."
-msgstr "Sök fasettvärden..."
+msgstr "Sök facettvärden..."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Note"
@@ -4171,11 +4171,11 @@ msgstr "Tillgängliga språk"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expires"
-msgstr ""
+msgstr "Går ut"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
-msgstr ""
+msgstr "Färg 3"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
@@ -4198,7 +4198,7 @@ msgstr "Facettvärden"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Failed to reorder items"
-msgstr "Misslyckades med att ändra ordning på artiklar"
+msgstr "Kunde inte ändra ordning på artiklar"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Orders"
@@ -4206,7 +4206,7 @@ msgstr "Totalt antal beställningar"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-result.tsx
 msgid "No eligible shipping methods found for this order."
-msgstr "Inga lämpliga fraktmetoder hittades för denna beställning."
+msgstr "Inga giltiga fraktmetoder hittades för den här beställningen."
 
 #: src/app/routes/_authenticated/_products/components/product-options-table.tsx
 msgid "Add product option"
@@ -4232,7 +4232,7 @@ msgstr "E-postuppdatering begärd"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Error transitioning to state"
-msgstr "Fel vid övergång till status"
+msgstr "Kunde inte ändra status"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully created customer group"
@@ -4252,7 +4252,7 @@ msgstr "Roll uppdaterad"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The display name can omit the extension or keep {sourceExtensionLabel}. It cannot use a different file extension."
-msgstr ""
+msgstr "Visningsnamnet kan utelämna filändelsen eller behålla {sourceExtensionLabel}. En annan filändelse kan inte användas."
 
 #: src/lib/components/shared/address-country-select.tsx
 msgid "Select a country"
@@ -4306,12 +4306,12 @@ msgstr "Uppdatera anteckningens innehåll eller synlighet"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Latest Customers Widget"
-msgstr "Widgeten 'Senaste kunder'"
+msgstr "Widget: Senaste kunder"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Latest Orders Widget"
-msgstr "Senaste beställningar-widget"
+msgstr "Widget: Senaste beställningar"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Loading stock levels…"
@@ -4345,7 +4345,7 @@ msgstr "Uppdatera"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Existing customer"
-msgstr ""
+msgstr "Befintlig kund"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "e.g. Size"
@@ -4376,7 +4376,7 @@ msgstr "Frakt återbetald"
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
-msgstr ""
+msgstr "Kunde inte skapa alternativ i gruppen \"{0}\""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Asset type"
@@ -4401,7 +4401,7 @@ msgstr "Ny produkt"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
-msgstr ""
+msgstr "Misslyckades för: {failedCodes}"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -4431,7 +4431,7 @@ msgstr "Ta bort från grupp"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Low Stock Widget"
-msgstr "Widgeten 'Lågt lager'"
+msgstr "Widget: Lågt lager"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "Search API keys..."
@@ -4449,12 +4449,12 @@ msgstr "Välj datum och tid"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
-msgstr ""
+msgstr "Det här fältet är ogiltigt"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Failed to update fulfillment state"
-msgstr "Misslyckades att uppdatera leveransstatus"
+msgstr "Kunde inte uppdatera leveransstatus"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
@@ -4474,7 +4474,7 @@ msgstr "Välj en skattekategori"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Plans"
-msgstr ""
+msgstr "Planer"
 
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Skapad"
@@ -4497,7 +4497,7 @@ msgstr "Välj tillgängliga språk"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
-msgstr ""
+msgstr "Andra betalningar kan ha återbetalats. Beställningens artiklar avbröts inte. Kontrollera beställningens betalningar innan du försöker igen."
 
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -4510,15 +4510,15 @@ msgstr "Lägg till rad efter"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax total"
-msgstr "Totalt skatt"
+msgstr "Total skatt"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order status"
-msgstr "Utkastbeställningsstatus"
+msgstr "Status för beställningsutkast"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Expired"
-msgstr ""
+msgstr "Gick ut"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -4535,7 +4535,7 @@ msgstr "Läser in lagerplatser…"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Failed to create payment method"
-msgstr "Misslyckades att skapa betalningsmetod"
+msgstr "Kunde inte skapa betalningsmetod"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Successfully created facet value"
@@ -4548,11 +4548,11 @@ msgstr "Marknadsföring"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Existing address"
-msgstr ""
+msgstr "Befintlig adress"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order deleted"
-msgstr "Utkast till beställning borttaget"
+msgstr "Beställningsutkast borttaget"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than"
@@ -4561,7 +4561,7 @@ msgstr "större än"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Metrics Widget"
-msgstr "Mätwidget"
+msgstr "Widget: Mätvärden"
 
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
@@ -4569,11 +4569,11 @@ msgstr "Sök valutor..."
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Invite"
-msgstr ""
+msgstr "Inbjudan"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
-msgstr ""
+msgstr "Återbetalning väntar"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4590,7 +4590,7 @@ msgstr "Infoga bild"
 
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to update seller"
-msgstr "Misslyckades att uppdatera säljare"
+msgstr "Kunde inte uppdatera säljare"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Successfully created country"
@@ -4602,7 +4602,7 @@ msgstr "Välj säljare"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
-msgstr ""
+msgstr "Bilden beskärs så att den passar där den visas."
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -4619,27 +4619,27 @@ msgstr "Inga widgetar att visa. Använd \"Redigera layout\" för att lägga till
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
-msgstr "{0} varianter"
+msgstr "Varianter: {0}"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
-msgstr "Misslyckades att genomföra betalning"
+msgstr "Kunde inte genomföra betalning"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "View \"{viewName}\" updated"
-msgstr ""
+msgstr "Vyn \"{viewName}\" har uppdaterats"
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+msgstr "{0, plural, one {Kunde inte tilldela {entityIdsLength} {entityType} till {1} kanal} other {Kunde inte tilldela {entityIdsLength} {entityType} till {2} kanaler}}"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
-msgstr "Ingen fakturaadress"
+msgstr "Ingen faktureringsadress"
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
@@ -4692,19 +4692,19 @@ msgstr "OCH"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
-msgstr "Misslyckades att skapa kundgrupp"
+msgstr "Kunde inte skapa kundgrupp"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Resend"
-msgstr ""
+msgstr "Skicka igen"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
-msgstr "Misslyckades att skapa roll"
+msgstr "Kunde inte skapa roll"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Payment methods"
-msgstr ""
+msgstr "Betalningsmetoder"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product name"
@@ -4712,7 +4712,7 @@ msgstr "Produktnamn"
 
 #: src/lib/components/data-input/password-form-input.tsx
 msgid "Hidden — you do not have permission to view this value"
-msgstr ""
+msgstr "Dolt — du har inte behörighet att visa det här värdet"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment state updated successfully"
@@ -4770,12 +4770,12 @@ msgstr "Artiklar som ingår i denna leverans."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
-msgstr ""
+msgstr "Återbetalningen har inte bekräftats ännu. Kontrollera att den genomförs."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to cancel payment"
-msgstr "Misslyckades att avbryta betalning"
+msgstr "Kunde inte avbryta betalning"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
@@ -4804,7 +4804,7 @@ msgstr "Filtrera varianter..."
 
 #: src/lib/components/shared/history-timeline/history-note-input.tsx
 msgid "Add note"
-msgstr ""
+msgstr "Lägg till anteckning"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -4819,7 +4819,7 @@ msgstr "E-postadress eller identifierare"
 #. placeholder {1}: entry.data.to
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Refund #{0} transitioned to {1}"
-msgstr "Återbetalning #{0} övergick till {1}"
+msgstr "Återbetalning #{0} ändrades till {1}"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -4834,11 +4834,11 @@ msgstr "Rubrik 4"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
-msgstr "Misslyckades att uppdatera lagerplats"
+msgstr "Kunde inte uppdatera lagerplats"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "{range} of {total}"
-msgstr ""
+msgstr "{range} av {total}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -4868,7 +4868,7 @@ msgstr "Inga varningar"
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-shipping-method-sheet.tsx
 msgid "Test"
-msgstr "Test"
+msgstr "Testa"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "between"
@@ -4895,7 +4895,7 @@ msgstr "Anteckning uppdaterad"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle refund"
-msgstr "Misslyckades att genomföra återbetalning"
+msgstr "Kunde inte genomföra återbetalning"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -4913,11 +4913,11 @@ msgstr "API-nyckel skapad"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify account"
-msgstr ""
+msgstr "Verifiera konto"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Loading preview…"
-msgstr "Laddar förhandsgranskning..."
+msgstr "Laddar förhandsgranskning…"
 
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Back to search"
@@ -4946,11 +4946,11 @@ msgstr "Beskrivning"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
-msgstr ""
+msgstr "Varje återbetalningsmål måste dras från en betalning"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Your password is set. Signing you in…"
-msgstr ""
+msgstr "Ditt lösenord har angetts. Loggar in…"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -4968,7 +4968,7 @@ msgstr "Något gick fel"
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove order line: {0}"
-msgstr "Kunde inte ta bort orderraden: {0}"
+msgstr "Kunde inte ta bort beställningsraden: {0}"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Street Address 2"
@@ -5022,11 +5022,11 @@ msgstr "Filter"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Failed to update administrator"
-msgstr "Misslyckades med att uppdatera administratör"
+msgstr "Kunde inte uppdatera administratör"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
-msgstr ""
+msgstr "Ingen betalning eller destination valdes"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage your personal saved views for this table"
@@ -5054,12 +5054,12 @@ msgstr "Falskt"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Asset name extension does not match the source file"
-msgstr ""
+msgstr "Filändelsen i tillgångsnamnet matchar inte källfilen"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
 msgid "Light"
-msgstr "Ljus"
+msgstr "Ljust"
 
 #: src/lib/components/data-table/data-table-view-options.tsx
 msgid "Reset"
@@ -5076,7 +5076,7 @@ msgstr "Källfil"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — check your connection"
-msgstr ""
+msgstr "Uppladdningen misslyckades — kontrollera din anslutning"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -5106,7 +5106,7 @@ msgstr "Skattekategori skapad"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Failed to move collections"
-msgstr "Misslyckades att flytta kollektioner"
+msgstr "Kunde inte flytta kollektioner"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Blockquote"
@@ -5119,7 +5119,7 @@ msgstr "Välj tabellstorlek"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to update payment state"
-msgstr "Misslyckades att uppdatera betalningsstatus"
+msgstr "Kunde inte uppdatera betalningsstatus"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Your orders summary"
@@ -5162,11 +5162,11 @@ msgstr "Anpassade fält"
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Select or create {0}"
-msgstr ""
+msgstr "Välj eller skapa {0}"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
-msgstr "Alla möjliga ordertillstånd och deras övergångar. Aktuellt tillstånd är markerat."
+msgstr "Alla möjliga beställningsstatusar och deras övergångar. Aktuell status är markerad."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -5176,7 +5176,7 @@ msgstr "Beställningar"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Orders Summary Widget"
-msgstr "Beställningssammanfattning-widget"
+msgstr "Widget: Beställningsöversikt"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5186,12 +5186,12 @@ msgstr "Lägger till artiklar"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "orderState.ArrangingAdditionalPayment"
-msgstr "Ordnar ytterligare betalning"
+msgstr "Förbereder ytterligare betalning"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "orderState.ArrangingPayment"
-msgstr "Ordnar betalning"
+msgstr "Förbereder betalning"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5216,7 +5216,7 @@ msgstr "Utkast"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "orderState.Modifying"
-msgstr "Modifierar"
+msgstr "Ändras"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5245,7 +5245,7 @@ msgstr "Skickad"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
-msgstr ""
+msgstr "Det här kan inte sparas förrän följande fel har åtgärdats:"
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Monitored Resources"
@@ -5266,7 +5266,7 @@ msgstr "Hantera mina vyer"
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
-msgstr "Ordersumma"
+msgstr "Beställningssumma"
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Visible to admins only"
@@ -5306,7 +5306,7 @@ msgstr "Tillgängliga åtgärder"
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order line: {0}"
-msgstr "Kunde inte uppdatera orderraden: {0}"
+msgstr "Kunde inte uppdatera beställningsraden: {0}"
 
 #: src/app/routes/_authenticated/index.tsx
 #: src/app/routes/_authenticated/index.tsx
@@ -5323,7 +5323,7 @@ msgstr "Denna länk är ogiltig eller har gått ut"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "If enabled, the filters will be inherited from the parent collection and combined with the filters set on this collection."
-msgstr "Om aktiverad kommer filtren ärvas från överordnad kollektion och kombineras med filtren på denna kollektion."
+msgstr "Om detta aktiveras ärvs filtren från den överordnade kollektionen och kombineras med filtren för den här kollektionen."
 
 #: src/lib/components/shared/zone-selector.tsx
 msgid "Select a zone"
@@ -5389,16 +5389,16 @@ msgstr "Väntar"
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
 msgid "paymentState.Settled"
-msgstr "Avklarad"
+msgstr "Genomförd"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Average Order Value"
-msgstr "Genomsnittligt ordervärde"
+msgstr "Genomsnittligt beställningsvärde"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Failed to create zone"
-msgstr "Misslyckades att skapa zon"
+msgstr "Kunde inte skapa zon"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Stock levels"
@@ -5406,7 +5406,7 @@ msgstr "Lagernivåer"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to update API key"
-msgstr "Misslyckades med att uppdatera API-nyckel"
+msgstr "Kunde inte uppdatera API-nyckel"
 
 #: src/lib/framework/dashboard-widget/base-widget.tsx
 msgid "{title}"
@@ -5420,7 +5420,7 @@ msgstr "Beställningsrader"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to rename global view"
-msgstr "Misslyckades att byta namn på global vy"
+msgstr "Kunde inte byta namn på global vy"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Insert a new hyperlink with URL and target options"
@@ -5428,7 +5428,7 @@ msgstr "Misslyckades att byta namn på global vy"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Display name"
-msgstr ""
+msgstr "Visningsnamn"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Height"
@@ -5436,7 +5436,7 @@ msgstr "Höjd"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign {entityType} to channels"
-msgstr ""
+msgstr "Tilldela {entityType} till kanaler"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -5444,7 +5444,7 @@ msgstr "En återbetalning på {formattedDiff} krävs. Välj betalningsbelopp och
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "File exceeds the server upload size limit"
-msgstr ""
+msgstr "Filen överskrider serverns maxgräns för uppladdning"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -5454,7 +5454,7 @@ msgstr "Enhetspris"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
-msgstr ""
+msgstr "Prova att ändra sökning, tillgångstyp eller valda taggar."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "If an account exists for {submittedEmailAddress}, you will receive an email with a link to reset your password."
@@ -5517,7 +5517,7 @@ msgstr "Inga nya kunder under denna period"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert view to global"
-msgstr "Misslyckades att konvertera vy till global"
+msgstr "Kunde inte konvertera vy till global"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "Select Payment Eligibility Checker"
@@ -5525,7 +5525,7 @@ msgstr "Välj behörighetskontroll för betalning"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Select one or more channels"
-msgstr ""
+msgstr "Välj en eller flera kanaler"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
@@ -5548,7 +5548,7 @@ msgstr "Kampanjer"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Neutral"
-msgstr ""
+msgstr "Neutral"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to create product option"
@@ -5564,17 +5564,17 @@ msgstr "Spara en vy som \"Global\" för att göra den tillgänglig för alla anv
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
-msgstr ""
+msgstr "Sök taggar..."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Failed to revoke the invite"
-msgstr ""
+msgstr "Kunde inte återkalla inbjudan"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Failed to create variants"
-msgstr "Misslyckades med att skapa varianter"
+msgstr "Kunde inte skapa varianter"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 #~ msgid "Upload progress for {0} files"
@@ -5620,7 +5620,7 @@ msgstr "t.ex. Röd, Stor, Bomull"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Failed to update profile"
-msgstr "Misslyckades att uppdatera profil"
+msgstr "Kunde inte uppdatera profil"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
@@ -5629,7 +5629,7 @@ msgstr "Kursiv"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
-msgstr "Kupongkoder borttagna"
+msgstr "Rabattkoder borttagna"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
@@ -5653,7 +5653,7 @@ msgstr "Växla alla synliga varianter"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 4"
-msgstr ""
+msgstr "Färg 4"
 
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Verified"
@@ -5682,11 +5682,11 @@ msgstr "Inga globala vyer har skapats ännu."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to update role"
-msgstr "Misslyckades att uppdatera roll"
+msgstr "Kunde inte uppdatera roll"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
-msgstr "Detta är enda tillfället då hela API-nyckeln visas. Kopiera eller ladda ned den nu — den kan inte hämtas senare."
+msgstr "Detta är enda tillfället då hela API-nyckeln visas. Kopiera eller ladda ner den nu — den kan inte hämtas senare."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
@@ -5710,7 +5710,7 @@ msgstr "ELLER"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "You must select a default currency from the list of available currencies"
-msgstr ""
+msgstr "Du måste välja en standardvaluta från listan över tillgängliga valutor"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Manage tags"
@@ -5718,7 +5718,7 @@ msgstr "Hantera taggar"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
-msgstr "Kupongkod borttagen från beställning"
+msgstr "Rabattkod borttagen från beställning"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -5729,7 +5729,7 @@ msgstr "Aldrig"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
-msgstr "Misslyckades att uppdatera facettvärde"
+msgstr "Kunde inte uppdatera facettvärde"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Remove group"
@@ -5745,12 +5745,12 @@ msgstr "Läser in valda objekt..."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{cancelError}. The refund was kept; cancel the items separately."
-msgstr ""
+msgstr "{cancelError}. Återbetalningen behölls — avbryt artiklarna separat."
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set billing address for order: {0}"
-msgstr "Kunde inte ange fakturaadress för beställningen: {0}"
+msgstr "Kunde inte ange faktureringsadress för beställningen: {0}"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
@@ -5759,32 +5759,32 @@ msgstr "Ingen leveransadress"
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
 msgid "Query extension contains invalid GraphQL syntax"
-msgstr "Frågeförlängning innehåller ogiltig GraphQL-syntax"
+msgstr "Frågeutökningen innehåller ogiltig GraphQL-syntax"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-detail-query.ts
 #: src/lib/hooks/use-extended-list-query.ts
 msgid "Query extension error"
-msgstr "Frågeförlängningsfel"
+msgstr "Fel i frågeutökning"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
 msgid "Query extension error: "
-msgstr "Frågeförlängningsfel:"
+msgstr "Fel i frågeutökning: "
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
 msgid "Query extension is invalid: must have at least one top-level field"
-msgstr "Frågeförlängning är ogiltig: måste ha minst ett toppnivåfält"
+msgstr "Frågeutökningen är ogiltig: måste ha minst ett toppnivåfält"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
 msgid "Query extension mismatch: "
-msgstr "Felmatchning av frågeförlängning:"
+msgstr "Frågeutökningen stämmer inte överens: "
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
-msgstr "publik"
+msgstr "offentlig"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Successfully updated tax category"
@@ -5800,19 +5800,19 @@ msgstr "Redigera eller ta bort befintliga taggar"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
-msgstr "Denna fraktmetods berättigandevillkor är inte uppfyllda för nuvarande beställning och leveransadress."
+msgstr "Den här fraktmetodens behörighetsvillkor är inte uppfyllda för aktuell beställning och leveransadress."
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Saved views"
-msgstr ""
+msgstr "Sparade vyer"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
-msgstr "Lägg till kupongkod"
+msgstr "Lägg till rabattkod"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
-msgstr "Kupongkod inställd för beställning"
+msgstr "Rabattkod angiven för beställning"
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
@@ -5840,17 +5840,17 @@ msgstr "Förhandsvisning"
 #. placeholder {1}: line.quantity
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "{0} of {1} available to fulfill"
-msgstr "{0} av {1} tillgängliga att leverera"
+msgstr "Kan levereras: {0} av {1}"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
 msgid "Month to date"
-msgstr "Månad hittills"
+msgstr "Månaden hittills"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "refundReason.CustomerRequest"
-msgstr "Kundförfrågan"
+msgstr "På kundens begäran"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5893,7 +5893,7 @@ msgstr "Återbetalningar ({0})"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
-msgstr "Senast kördes"
+msgstr "Senast körd"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Payment details"
@@ -5901,7 +5901,7 @@ msgstr "Betalningsdetaljer"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
-msgstr "Återuppbygg sökindex"
+msgstr "Bygg om sökindex"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -5914,7 +5914,7 @@ msgstr "Var 60:e sekund"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
-msgstr "Misslyckades att uppdatera kundgrupp"
+msgstr "Kunde inte uppdatera kundgrupp"
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "Remove widget"
@@ -5934,7 +5934,7 @@ msgstr "Avbryt ändring"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
-msgstr "Tillämpa filter på tabellen och klicka \"Spara vy\" för att komma igång."
+msgstr "Tillämpa filter på tabellen och klicka på \"Spara vy\" för att komma igång."
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -5952,7 +5952,7 @@ msgstr "Ytterligare betalning krävs"
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Failed to update order"
-msgstr "Misslyckades att uppdatera beställning"
+msgstr "Kunde inte uppdatera beställning"
 
 #: src/lib/components/shared/asset/asset-bulk-actions.tsx
 #~ msgid "With selected..."
@@ -5964,7 +5964,7 @@ msgstr "Välj ett nytt lösenord för ditt konto"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
-msgstr "Misslyckades att skapa lagerplats"
+msgstr "Kunde inte skapa lagerplats"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than or equal"
@@ -5983,7 +5983,7 @@ msgstr "Kunde inte ange adress för beställningen: {0}"
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "State"
-msgstr "Tillstånd"
+msgstr "Status"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -5998,7 +5998,7 @@ msgstr "Leverans #{0} skapad"
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
 msgid "Running pending search index updates"
-msgstr "Kör väntande sökindesuppdateringar"
+msgstr "Kör väntande sökindexuppdateringar"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
@@ -6010,11 +6010,11 @@ msgstr "Mina sparade vyer"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Other refund destinations"
-msgstr ""
+msgstr "Övriga återbetalningsmål"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "State / Province"
-msgstr "Region / Provins"
+msgstr "Län / region"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -6043,11 +6043,11 @@ msgstr "Redigera medlemmar"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
-msgstr "Lager tillgängligt"
+msgstr "Tillgängligt lager"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
-msgstr ""
+msgstr "Ny adress"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} properties"
@@ -6080,7 +6080,7 @@ msgstr "Förhandsgranska ändringar"
 
 #: src/lib/components/shared/assigned-channels.tsx
 msgid "Failed to remove {entityType} from channel"
-msgstr "Misslyckades med att ta bort {entityType} från kanal"
+msgstr "Kunde inte ta bort {entityType} från kanalen"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
@@ -6110,11 +6110,11 @@ msgstr "Schemalagda uppgifter"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
-msgstr ""
+msgstr "Använd {sourceExtensionLabel} eller ta bort filändelsen från visningsnamnet."
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved changes"
-msgstr ""
+msgstr "Osparade ändringar"
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Are you sure you want to delete this item? This action cannot be undone."
@@ -6162,15 +6162,15 @@ msgstr "Identifierare"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
-msgstr ""
+msgstr "Laddar upp tillgångar"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
-msgstr "Välj en fulfillment-hanterare"
+msgstr "Välj en leveranshanterare"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
-msgstr "Misslyckades att uppdatera kollektion"
+msgstr "Kunde inte uppdatera kollektion"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Price and tax"
@@ -6235,7 +6235,7 @@ msgstr "{0, plural, one {# tillgång uppladdad} other {# tillgångar uppladdade}
 #. placeholder {0}: selectedIds.length
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "{0} items selected"
-msgstr "{0} artiklar valda"
+msgstr "Valda objekt: {0}"
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
@@ -6277,7 +6277,7 @@ msgstr "Innehåll"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
-msgstr "Misslyckades att konvertera global vy till personlig vy"
+msgstr "Kunde inte konvertera global vy till personlig vy"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #~ msgid "The assigned option groups have no options yet. Add options to your option groups before generating variants."
@@ -6312,11 +6312,11 @@ msgstr "Ta bort"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to update customer"
-msgstr "Misslyckades att uppdatera kund"
+msgstr "Kunde inte uppdatera kund"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
-msgstr ""
+msgstr "Dra från"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Remove option groups?"
@@ -6324,7 +6324,7 @@ msgstr "Ta bort alternativgrupper?"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "This is a preview of the collection contents based on the current filter settings. Once you save the collection, the contents will be updated to reflect the new filter settings."
-msgstr "Detta är en förhandsvisning av samlingens innehåll baserat på aktuella filterinställningar. När du sparar samlingen kommer innehållet att uppdateras för att återspegla de nya filterinställningarna."
+msgstr "Detta är en förhandsvisning av kollektionens innehåll baserat på aktuella filterinställningar. När du sparar kollektionen uppdateras innehållet så att det återspeglar de nya filterinställningarna."
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "{count, plural, one {Removed {count} customer from group} other {Removed {count} customers from group}}"
@@ -6350,7 +6350,7 @@ msgstr "Det gick inte att ta bort kunder från gruppen"
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Set up your account"
-msgstr ""
+msgstr "Konfigurera ditt konto"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
@@ -6358,7 +6358,7 @@ msgstr "Vi kunde inte läsa in de senaste kunderna"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Failed to load global settings"
-msgstr "Misslyckades att ladda globala inställningar"
+msgstr "Kunde inte läsa in globala inställningar"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select items to refund and optionally return to stock"
@@ -6388,7 +6388,7 @@ msgstr "Förhandsgranska beställningsändringar"
 #: src/lib/hooks/use-extended-detail-query.ts
 #: src/lib/hooks/use-extended-list-query.ts
 msgid "The page will continue with the default query."
-msgstr "Sidan kommer fortsätta med standardfrågan."
+msgstr "Sidan fortsätter med standardfrågan."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -6401,15 +6401,15 @@ msgstr "Inget lågt lager i detta urval"
 
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "No more facets"
-msgstr "Inga fler fasetter"
+msgstr "Inga fler facetter"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild started"
-msgstr "Återuppbyggnad av sökindex startad"
+msgstr "Ombyggnad av sökindex startad"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collection position updated"
-msgstr "Samlingsposition uppdaterad"
+msgstr "Kollektionens position uppdaterad"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Option group name"
@@ -6426,7 +6426,7 @@ msgstr "Ny produktvariant"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund transitioned"
-msgstr "Återbetalning övergick"
+msgstr "Återbetalningsstatus ändrad"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using native authentication strategy"
@@ -6453,7 +6453,7 @@ msgstr "Standardspråk"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Top Products Widget"
-msgstr "Widgeten 'Topprodukter'"
+msgstr "Widget: Topprodukter"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Token"
@@ -6465,7 +6465,7 @@ msgstr "Levererar..."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company (optional)"
-msgstr ""
+msgstr "Företag (valfritt)"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
@@ -6473,7 +6473,7 @@ msgstr "Sök kollektioner..."
 
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "This invite link is invalid or has expired"
-msgstr ""
+msgstr "Den här inbjudningslänken är ogiltig eller har gått ut"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
@@ -6490,7 +6490,7 @@ msgstr "Säljare uppdaterad"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to transition order to state"
-msgstr "Misslyckades att överföra beställning till status"
+msgstr "Kunde inte ändra beställningens status"
 
 #. placeholder {0}: group.entries.length - 2
 #: src/lib/components/shared/history-timeline/history-timeline-with-grouping.tsx
@@ -6499,7 +6499,7 @@ msgstr "Visa alla ({0})"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Failed to create tax rate"
-msgstr "Misslyckades att skapa skattesats"
+msgstr "Kunde inte skapa skattesats"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "I have saved this API key"
@@ -6513,7 +6513,7 @@ msgstr "Konfigurera tillgängliga språk för din butik och kanaler"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Cancel order"
-msgstr ""
+msgstr "Avbryt beställning"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -6534,7 +6534,7 @@ msgstr "Redigera anteckning"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "John Doe"
-msgstr ""
+msgstr "Anna Andersson"
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Inga tillgångar hittades. Försök justera filtren."
@@ -6553,15 +6553,15 @@ msgstr "Spara alternativgrupp"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
-msgstr "Klicka \"Kör test\" för att testa denna fraktmetod."
+msgstr "Klicka på \"Kör test\" för att testa den här fraktmetoden."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 msgid "Gross price"
-msgstr ""
+msgstr "Bruttopris"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
-msgstr "Administratör har uppdaterats"
+msgstr "Administratör uppdaterad"
 
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
@@ -6581,7 +6581,7 @@ msgstr "Leverans #{0} från {1} till {2}"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete global view"
-msgstr "Misslyckades att ta bort global vy"
+msgstr "Kunde inte ta bort global vy"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Default language"
@@ -6596,7 +6596,7 @@ msgstr "Status"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Okay"
-msgstr ""
+msgstr "OK"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -6605,7 +6605,7 @@ msgstr "Inga alternativ hittades"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload assets"
-msgstr ""
+msgstr "Ladda upp tillgångar"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -6648,7 +6648,7 @@ msgstr "Alternativvärde tillagt"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collection moved to new parent"
-msgstr "Samling flyttad till ny förälder"
+msgstr "Kollektion flyttad till ny överordnad kollektion"
 
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
@@ -6661,11 +6661,11 @@ msgstr "Glömt lösenordet?"
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
-msgstr "Övergå till vald status"
+msgstr "Ändra till vald status"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "An additional payment of {formattedDiff} will be required."
-msgstr "En ytterligare betalning på {formattedDiff} kommer krävas."
+msgstr "En ytterligare betalning på {formattedDiff} krävs."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Track inventory by default"
@@ -6673,15 +6673,15 @@ msgstr "Spåra lager som standard"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "{selected} of {total} selected"
-msgstr "{selected} av {total} valda"
+msgstr "Valda: {selected} av {total}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
-msgstr ""
+msgstr "Verifiera"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
-msgstr "Fraktmetod skapades"
+msgstr "Fraktmetod skapad"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "New Customer Group"
@@ -6690,7 +6690,7 @@ msgstr "Ny kundgrupp"
 #. placeholder {0}: fileUploads.length
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "{doneCount} of {0} done"
-msgstr ""
+msgstr "{doneCount} av {0} klart"
 
 #: src/lib/components/shared/history-timeline/history-note-checkbox.tsx
 msgid "Visible to customer"
@@ -6709,7 +6709,7 @@ msgstr "Skattesatser"
 
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug will be generated automatically..."
-msgstr "Slug kommer genereras automatiskt..."
+msgstr "Slug genereras automatiskt..."
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 msgid "Customer not found"
@@ -6717,7 +6717,7 @@ msgstr "Kund hittades inte"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Track)"
-msgstr ""
+msgstr "Ärv från globala inställningar (Spåra)"
 
 #. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -6733,7 +6733,7 @@ msgstr "Nya facettvärden att lägga till:"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
-msgstr "Misslyckades med att behandla återbetalning"
+msgstr "Kunde inte behandla återbetalning"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -6816,7 +6816,7 @@ msgstr "Profil"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test data has been updated. Click \"Run Test\" to see updated results."
-msgstr "Testdata har uppdaterats. Klicka \"Kör test\" för att se uppdaterade resultat."
+msgstr "Testdata har uppdaterats. Klicka på \"Kör test\" för att se uppdaterade resultat."
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is not in"
@@ -6836,7 +6836,7 @@ msgstr "Dubblettvärdet \"{trimmed}\" finns redan"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Email them an invite link"
-msgstr ""
+msgstr "Skicka en inbjudningslänk via e-post"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -6844,7 +6844,7 @@ msgstr "Skapa din första kund"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Use a shared color marker to make channels easier to recognize."
-msgstr ""
+msgstr "Använd en delad färgmarkering för att göra kanaler lättare att känna igen."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -6857,7 +6857,7 @@ msgstr "Kundgrupper"
 
 #: src/lib/components/shared/assigned-channels.tsx
 msgid "Successfully removed {entityType} from channel"
-msgstr "{entityType} togs bort från kanal"
+msgstr "{entityType} togs bort från kanalen"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -6872,7 +6872,7 @@ msgstr "Alternativgrupper"
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Add surcharge"
-msgstr "Lägg till tillägg"
+msgstr "Lägg till tilläggsavgift"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Current facet values"
@@ -6901,7 +6901,7 @@ msgstr "Skapa din första kampanj"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Defaults to the default language."
-msgstr ""
+msgstr "Standardspråket används som standard."
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -6919,7 +6919,7 @@ msgstr "mindre än"
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Failed to update view \"{viewName}\""
-msgstr ""
+msgstr "Kunde inte uppdatera vyn \"{viewName}\""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
@@ -6947,7 +6947,7 @@ msgstr "Ny kollektion"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund and cancel order"
-msgstr "Återbetala och avbryt order"
+msgstr "Återbetala och avbryt beställning"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Select Assets"
@@ -7010,12 +7010,12 @@ msgstr "Inga åtgärder tillgängliga"
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "Anpassa kanalfärger"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Failed to update channel"
-msgstr "Misslyckades att uppdatera kanal"
+msgstr "Kunde inte uppdatera kanal"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "General"
@@ -7067,7 +7067,7 @@ msgstr "Prisomräkningsfaktor"
 
 #: src/app/routes/_authenticated/_orders/orders_.$aggregateOrderId_.seller-orders.$sellerOrderId.tsx
 msgid "Seller order"
-msgstr "Säljarorder"
+msgstr "Säljarbeställning"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
@@ -7076,7 +7076,7 @@ msgstr "Ny facett"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
-msgstr ""
+msgstr "Färg 5"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -7111,11 +7111,11 @@ msgstr "{cancellableCount, plural, one {Är du säker på att du vill avbryta {c
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
-msgstr ""
+msgstr "Gå till alternativgrupp"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Revenue"
-msgstr "Total omsättning"
+msgstr "Totala intäkter"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Applying filters…"
@@ -7143,7 +7143,7 @@ msgstr "Medellångt datum"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Invalid number"
-msgstr "Ogiltigt nummer"
+msgstr "Ogiltigt tal"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "You haven't saved any views yet."
@@ -7155,11 +7155,11 @@ msgstr "Är du säker på att du vill ta bort denna vy? Denna åtgärd kan inte 
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "View order process"
-msgstr "Visa orderprocess"
+msgstr "Visa beställningsprocess"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate view"
-msgstr "Misslyckades att duplicera vy"
+msgstr "Kunde inte duplicera vy"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default shipping address"
@@ -7172,7 +7172,7 @@ msgstr "Redigera slug manuellt"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
-msgstr "Lägg till filter för att förhandsgranska samlingens innehåll."
+msgstr "Lägg till filter för att förhandsgranska kollektionens innehåll."
 
 #: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$productOptionGroupId.options_.$id.tsx
 #~ msgid "Product Option Group"
@@ -7184,7 +7184,7 @@ msgstr "Delsumma"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code (optional)"
-msgstr ""
+msgstr "Postnummer (valfritt)"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
@@ -7192,7 +7192,7 @@ msgstr "är mindre än"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Recalculate tax, replacing the tax that was paid"
-msgstr ""
+msgstr "Beräkna om skatten och ersätt den skatt som betalades"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
@@ -7200,7 +7200,7 @@ msgstr "Återbetalnings-ID"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order custom fields updated"
-msgstr "Anpassade orderfält uppdaterade"
+msgstr "Anpassade fält för beställning uppdaterade"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Search entries..."
@@ -7213,7 +7213,7 @@ msgstr "Kalkylator"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 msgid "Failed to remove option group from channel: {message}"
-msgstr "Misslyckades med att ta bort alternativgrupp från kanal: {message}"
+msgstr "Kunde inte ta bort alternativgrupp från kanalen: {message}"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "View job data"
@@ -7277,7 +7277,7 @@ msgstr "Vi kunde inte läsa in denna sida"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Failed to update facet"
-msgstr "Misslyckades att uppdatera facett"
+msgstr "Kunde inte uppdatera facett"
 
 #: src/lib/hooks/use-widget-filters.ts
 msgid "useWidgetFilters must be used within a WidgetFiltersProvider"
@@ -7294,12 +7294,12 @@ msgstr "Redigera adress"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 msgid "Failed to remove facet from channel: {message}"
-msgstr "Misslyckades att ta bort facett från kanal: {message}"
+msgstr "Kunde inte ta bort facett från kanalen: {message}"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/lib/components/login/accept-invite-form.tsx
 msgid "Confirm password"
-msgstr ""
+msgstr "Bekräfta lösenord"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -7319,7 +7319,7 @@ msgstr "Sök skattekategorier..."
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
-msgstr ""
+msgstr "Uppladdningen misslyckades — ogiltigt serversvar"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -7335,7 +7335,7 @@ msgstr "Det uppstod ett problem vid inläsningen av dina senaste beställningar.
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock allocated"
-msgstr "Lager allokerat"
+msgstr "Reserverat lager"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than or equal"
@@ -7351,7 +7351,7 @@ msgstr "Anger lagernivån vid vilken denna variant anses vara slut i lager. Anv�
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
-msgstr ""
+msgstr "Uppladdning avbruten"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -7360,7 +7360,7 @@ msgstr "Sparar..."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
-msgstr ""
+msgstr "Återbetalningen misslyckades för den första betalningen"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7375,7 +7375,7 @@ msgstr "Rader per sida"
 #. placeholder {0}: formatCurrency(capacity, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Amounts drawn from payment {label} exceed its refundable amount of {0}"
-msgstr ""
+msgstr "Beloppen som dras från betalning {label} överskrider det återbetalningsbara beloppet på {0}"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Browse and select one or more assets"
@@ -7404,11 +7404,11 @@ msgstr "Kund tillagd i grupp"
 
 #: src/app/routes/_authenticated/_orders/orders_.$id.tsx
 msgid "Seller orders"
-msgstr "Säljarordrar"
+msgstr "Säljarbeställningar"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Failed to add option value"
-msgstr "Misslyckades att lägga till alternativvärde"
+msgstr "Kunde inte lägga till alternativvärde"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value to {groupName}"
@@ -7445,7 +7445,7 @@ msgstr "Fler formateringsalternativ"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "{totalQuantity} item(s) refunded"
-msgstr "{totalQuantity} artikel/artiklar återbetalade"
+msgstr "Återbetalade artiklar: {totalQuantity}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
@@ -7453,7 +7453,7 @@ msgstr "Ny e-post:"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Failed to update payment method"
-msgstr "Misslyckades att uppdatera betalningsmetod"
+msgstr "Kunde inte uppdatera betalningsmetod"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Available:"
@@ -7467,7 +7467,7 @@ msgstr "Skapad den"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Failed to create product variant"
-msgstr "Misslyckades att skapa produktvariant"
+msgstr "Kunde inte skapa produktvariant"
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -7477,7 +7477,7 @@ msgstr "Sök..."
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Invite sent to {emailAddress}"
-msgstr ""
+msgstr "Inbjudan skickad till {emailAddress}"
 
 #. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
@@ -7494,7 +7494,7 @@ msgstr "Skattesats skapad"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Do not track)"
-msgstr ""
+msgstr "Ärv från globala inställningar (Spåra inte)"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
@@ -7506,7 +7506,7 @@ msgstr "Rubrik 6"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Added coupon codes"
-msgstr "Kupongkoder tillagda"
+msgstr "Rabattkoder tillagda"
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgctxt "active language"
@@ -7525,12 +7525,12 @@ msgstr "Ladda fler"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
-msgstr ""
+msgstr "När detta är aktiverat använder varianten den globala tröskeln för slut i lager som har konfigurerats i Inställningar i stället för sitt eget värde."
 
 #. placeholder {0}: daysLeft(invite.expiresAt)
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "{0, plural, one {# day left} other {# days left}}"
-msgstr ""
+msgstr "{0, plural, one {# dag kvar} other {# dagar kvar}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
@@ -7538,11 +7538,11 @@ msgstr "Återbetalning genomförd"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "API Key"
-msgstr "API Key"
+msgstr "API-nyckel"
 
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Successfully duplicated {count} {entityName}"
-msgstr "{count} {entityName} duplicerad"
+msgstr "Duplicerade {count} {entityName}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
@@ -7550,7 +7550,7 @@ msgstr "Ny alternativgrupp"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Set a password now"
-msgstr ""
+msgstr "Ange ett lösenord nu"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7596,7 +7596,7 @@ msgstr "Länk"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
-msgstr "Lägg till betalning till beställning"
+msgstr "Lägg till betalning i beställning"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
@@ -7612,7 +7612,7 @@ msgstr "Lägg till betalning till beställning"
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
-msgstr ""
+msgstr "Du har inte åtkomst till någon kanal"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
@@ -7640,11 +7640,11 @@ msgstr "Sidan du letar efter finns inte eller kan ha flyttats."
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {failed} {entityName}"
-msgstr "Misslyckades att ta bort {failed} {entityName}"
+msgstr "Kunde inte ta bort {failed} {entityName}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Out-of-stock threshold"
-msgstr "Utlagd tröskel"
+msgstr "Tröskel för slut i lager"
 
 #: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Successfully removed product from channel"
@@ -7652,11 +7652,11 @@ msgstr "Utlagd tröskel"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Failed to update value"
-msgstr "Misslyckades med att uppdatera värde"
+msgstr "Kunde inte uppdatera värde"
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
-msgstr "Misslyckades med att skapa API-nyckel"
+msgstr "Kunde inte skapa API-nyckel"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -7671,7 +7671,7 @@ msgstr "Betalningsmetod krävs"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
-msgstr "Misslyckades att lägga till kund i grupp"
+msgstr "Kunde inte lägga till kund i grupp"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
@@ -7685,11 +7685,11 @@ msgstr "Hantera varianter"
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "{0, plural, one {Moving # collection into {destination}} other {Moving # collections into {destination}}}"
-msgstr "{0, plural, one {Flyttar # kollektion till: {destination}} other {Flyttar # kollektioner till: {destination}}}"
+msgstr "{0, plural, one {Flyttar # kollektion till {destination}} other {Flyttar # kollektioner till {destination}}}"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied global view \"{viewName}\""
-msgstr "Tillämpade global vy \"{viewName}\""
+msgstr "Tillämpade globala vyn \"{viewName}\""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer registered"
@@ -7697,7 +7697,7 @@ msgstr "Kund registrerad"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Remaining"
-msgstr ""
+msgstr "Återstår"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7707,7 +7707,7 @@ msgstr "Zoner"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Failed to cancel order"
-msgstr ""
+msgstr "Kunde inte avbryta beställning"
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/lib/components/shared/seller-selector.tsx
@@ -7724,11 +7724,11 @@ msgstr "Alternativ"
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 msgid "Resend invite"
-msgstr ""
+msgstr "Skicka inbjudan igen"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"
-msgstr "Orderprocess"
+msgstr "Beställningsprocess"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -7737,7 +7737,7 @@ msgstr "Telefonnummer"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
-msgstr ""
+msgstr "Behåll beställning"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
@@ -7761,4 +7761,4 @@ msgstr "API-nyckel uppdaterad"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
-msgstr "Dessa språk kommer vara tillgängliga för alla kanaler att använda"
+msgstr "Dessa språk blir tillgängliga för alla kanaler att använda"
