@@ -22,6 +22,8 @@ import { useUiLanguageLoader } from '@/vdb/hooks/use-ui-language-loader.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { AppProviders, queryClient } from './app-providers.js';
+import { toBcp47Tag } from '@/vdb/lib/utils.js';
+
 import { setDocumentDirection } from './common/set-document-direction.js';
 import { deriveBaseUrl } from './derive-base-url.js';
 import { routeTree } from './routeTree.gen.js';
@@ -102,7 +104,8 @@ function InnerApp() {
 
     useEffect(() => {
         setDocumentDirection(isRTL ? 'rtl' : 'ltr');
-    }, [isRTL]);
+        document.documentElement.lang = toBcp47Tag(settings.displayLanguage);
+    }, [isRTL, settings.displayLanguage]);
 
     const isReady = hasSetCustomFieldsMap || auth.status === 'unauthenticated';
     return (

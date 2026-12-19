@@ -57,6 +57,12 @@ const TABLE_ENTITIES: Record<V4UpgradeTable, Type<any>> = {
  * large shop, edit the generated migration to use `CREATE UNIQUE INDEX CONCURRENTLY` (and run that
  * statement outside a transaction), so orders can still be placed meanwhile.
  *
+ * ## Filling the prices before the upgrade
+ *
+ * On Vendure 3.9, {@link preBackfillOrderPricingSnapshot} fills the staging columns from the
+ * stored v3 values while the shop runs, so that the v4 migration only fills the orders that changed
+ * since. Run it from a script, as often as you like, ideally once more just before the upgrade.
+ *
  * The plugin works on Vendure 3.7 and later 3.x versions. A v4 server refuses to start with it:
  * remove it when you upgrade.
  *

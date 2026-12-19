@@ -143,6 +143,7 @@ export const devConfig: VendureConfig = {
                 passwordResetUrl: `${dashboardUrl}/reset-password`,
                 changeEmailAddressUrl: `${dashboardUrl}/change-email-address`,
                 adminPasswordResetUrl: `${dashboardUrl}/reset-password`,
+                adminInviteUrl: `${dashboardUrl}/accept-invite`,
             },
         }),
         ...(IS_INSTRUMENTED ? [loadPackage('@vendure/telemetry-plugin').TelemetryPlugin.init({})] : []),

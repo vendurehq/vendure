@@ -10,10 +10,12 @@ import {
 import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashboard-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
+import { useLingui } from '@lingui/react/macro';
 import * as React from 'react';
 import { ChannelSwitcher } from './channel-switcher.js';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+    const { t } = useLingui();
     const { extensionsLoaded } = useDashboardExtensions();
     const { isRTL } = useDisplayLocale();
     const { sections } = getNavMenuConfig();
@@ -30,7 +32,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 <SidebarFooter>
                     <NavUser />
                 </SidebarFooter>
-                <SidebarRail />
+                <SidebarRail aria-label={t`Toggle sidebar`} title={t`Toggle sidebar`} />
             </Sidebar>
         )
     );
