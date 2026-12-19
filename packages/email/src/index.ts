@@ -26,6 +26,7 @@ export {
     orderEmailExtensionPoints,
     orderLineDetails,
     RenderedEmailExtensionRow,
+    rowLabelSlot,
     useEmailExtensionPointRendered,
     useEmailExtensionRows,
 } from './email-extension';

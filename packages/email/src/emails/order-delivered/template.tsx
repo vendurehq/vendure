@@ -48,7 +48,7 @@ export const OrderDeliveredTemplate = defineEmailTemplate<OrderDeliveredProps>({
                     <EmailHeading>{content.itemsHeading}</EmailHeading>
                     <FulfillmentSummary fulfillment={fulfillment} />
                 </EmailSection>
-                <EmailExtensionRows point={emailDetails} />
+                <EmailExtensionRows extensionPoint={emailDetails} />
             </EmailLayout>
         );
     },

@@ -459,7 +459,7 @@ place in the template, so they go in `rows`, by **extension point**. An email de
 
 | Point | Rows | Declared by | Rendered by |
 | --- | --- | --- | --- |
-| `details` (`emailDetails`) | about the email | the six default order emails | `<EmailExtensionRows point={emailDetails} />` |
+| `details` (`emailDetails`) | about the email | the six default order emails | `<EmailExtensionRows extensionPoint={emailDetails} />` |
 | `lineDetails` (`orderLineDetails`) | for each order line | the default order emails that show order lines (not `order-refunded`) | `OrderSummary`, `FulfillmentSummary` |
 
 The account emails, such as `email-verification`, declare no points, so an extension can only add `data`,
@@ -471,8 +471,8 @@ The account emails, such as `email-verification`, declare no points, so an exten
   functions are then untyped, and there are no rows.
 - An extension applies to the configured email with the same type, so it also extends your own version of a default
   email (`defineEmail({ ...orderConfirmationEmail, template })`), which keeps the `extensionPoints` of the default.
-- The label of each row is a content slot named `<key>Label`, so admins can change and translate it on the Emails
-  page. A row of `details` is also a variable, so the text can use `{{ purchaseOrderNumber }}`. `variables` adds
+- The label of each row is a content slot named `<key>Label` (`rowLabelSlot(key)`), so admins can change and
+  translate it on the Emails page. A row of `details` is also a variable, so the text can use `{{ purchaseOrderNumber }}`. `variables` adds
   `{{ name }}` values without a row, in any email.
 - The data is stored with the email under the extension's name. A template reads it with
   `emailExtensionData(props, purchaseOrderEmailExtension)`.
@@ -491,6 +491,20 @@ export const collectedOrdersEmailExtension = defineEmailExtension({
 The plugin refuses to start when an extension names an email that is not configured, adds rows to a point that one of
 its emails does not declare, has rows but names no emails, or adds a slot or variable that a built-in variable, the
 email's template or another extension already has. An error in an extension's functions names the extension.
+
+An extension that a plugin ships for several emails, such as all the default order emails, may run in a project that
+configures only some of them. Set `skipUnconfiguredEmails: true` on it: the plugin then skips the listed emails that
+the project does not configure, and the project can add the extension as it is. The rows are still typed by every
+listed email, and each configured email must still declare the points that the rows fill:
+
+```ts
+export const giftMessageEmailExtension = defineEmailExtension({
+    name: 'gift-message',
+    emails: [orderConfirmationEmail, orderShippedEmail, orderDeliveredEmail],
+    skipUnconfiguredEmails: true,
+    // ...
+});
+```
 
 #### Extension points of your own emails
 
@@ -513,15 +527,19 @@ export const quoteSentEmail = defineEmail({
 ```
 
 ```tsx title="src/emails/quote-sent/template.tsx"
-function QuoteLineRows({ line }: { line: QuoteLine }) {
-    const content = useEmailContent();
-    const rows = useEmailExtensionRows(quoteLineDetails, line);
-    return rows.map(row => <EmailMutedText key={row.key}>{`${content[`${row.key}Label`]}: ${row.value}`}</EmailMutedText>);
-}
+// In the body, for each line: the rows of the line, as small "Label: value" lines under its name.
+<EmailText>
+    {line.name}
+    <EmailExtensionItemRows extensionPoint={quoteLineDetails} item={line} />
+</EmailText>
 
-// In the body: <QuoteLineRows line={line} /> for each line, and
-// <EmailExtensionRows point={emailDetails} /> for the rows about the quote.
+// Once, for the rows about the quote:
+<EmailExtensionRows extensionPoint={emailDetails} />
 ```
+
+`EmailExtensionItemRows` is what `OrderSummary` and `FulfillmentSummary` render under each order line. For a layout
+of your own, `useEmailExtensionRows(quoteLineDetails, line)` returns the rows of the line, each with its `key`, its
+`label` (in the language of the email, as edited in the Dashboard) and its `value`.
 
 An extension with `emails: [orderConfirmationEmail, quoteSentEmail]` can then fill `details`, the point both declare.
 In the Dashboard, each email only gets the label fields of the points it declares.
@@ -562,10 +580,18 @@ package.json of the plugin:
 ```
 
 `source` is the folder with one `<type>/definition.ts` and `<type>/template.tsx` per email, and `import` is the
-entry point that exports the definitions. The CLI looks for an email in `@vendure/email` first, then in the
-dependencies of the project that declare `vendure.emails`. In the ejected template, the imports of the plugin's own
-files become imports of `import`, so a template may only import from `@vendure/email` and from what that entry point
-exports.
+entry point that exports the definitions and the templates. The CLI looks for an email in `@vendure/email` first, then
+in the dependencies of the project that declare `vendure.emails`. In the ejected template, the imports of the plugin's
+own files become imports of `import`, so a template may only import from `@vendure/email` and from what that entry
+point exports.
+
+The CLI loads the `import` entry point to find the names of the email's definition and template: the export whose
+value is the definition of the type, and the export whose value is its template. So the definitions and templates may
+be built with helper functions of the plugin, for example
+`export const BudgetExceededTemplate = defineBudgetAlertTemplate({ ... })`. When the entry point can not be loaded,
+for example in a package that is not built, the CLI reads the source files instead: the definition is the only export
+of `definition.ts` or the one that names the type, and the template is the export of `template.tsx` that
+`definition.ts` imports. When neither works, the error names the files and the reason.
 
 ### Sending order emails from the Dashboard
 
