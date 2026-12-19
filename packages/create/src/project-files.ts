@@ -13,6 +13,7 @@ import {
     NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE,
     NESTJS_GRAPHQL_VERSION,
     PG_VERSION,
+    REACT_DOM_VERSION,
     REACT_VERSION,
     SELF_HOSTING_GUIDE_URL,
     SERVER_PORT,
@@ -90,6 +91,7 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         // The project's email templates are React components. See REACT_VERSION.
         '@types/react': TYPES_REACT_VERSION,
         react: REACT_VERSION,
+        'react-dom': REACT_DOM_VERSION,
         // Generated migrations import from `typeorm`. Only pnpm's strict node_modules fails to
         // resolve it as a transitive dependency, so it is declared for pnpm only.
         ...(input.packageManager === 'pnpm' ? { typeorm: TYPEORM_VERSION } : {}),

@@ -80,6 +80,12 @@ The options are:
 - `emailSender`: optional. Replaces the Nodemailer sender.
 - `orderHistory`: whether to add a private note to the order history for every email sent about an order. Defaults to `true`.
 
+A project made with `npx @vendure/create` is a Vendure Cloud app, and its config declares the plugin with
+`CloudEmailPlugin.init({ emails, defaultFrom, globalTemplateVars })` from `@vendure/cloud` instead. Vendure Cloud
+supplies the sender and, in `vendure dev`, the local mailbox, so that config sets no `transport`, `devMode`,
+`route` or `outputPath`, and declaring `EmailPlugin` there is refused. The rest of this page applies to it
+unchanged. The project holds the order confirmation as an example in `src/email/`.
+
 If your project has its own email templates, its `tsconfig.json` needs `"jsx": "react-jsx"`, and its `include`
 must cover `.tsx` files.
 

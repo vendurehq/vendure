@@ -10,10 +10,11 @@ export const SERVER_PORT = 3000;
 export const STOREFRONT_PORT = 3001;
 /**
  * The `@vendure/cloud` range a generated project depends on. It is bumped by hand when a
- * `@vendure/cloud` release is needed by what create writes, and a test pins it. The `-0` lower
- * bound also accepts the 0.9.0 prereleases, such as `0.9.0-dev.*`, which `^0.9.0` does not.
+ * `@vendure/cloud` release is needed by what create writes, and a test pins it. The lower bound is
+ * the first 0.9.0 build whose `CloudEmailPlugin` takes the options of `@vendure/email`. It also
+ * accepts the later 0.9.0 prereleases, such as `0.9.0-dev.*`, which `^0.9.0` does not.
  */
-export const CLOUD_PACKAGE_RANGE = '>=0.9.0-0 <0.10.0';
+export const CLOUD_PACKAGE_RANGE = '>=0.9.0-dev.20261219050407 <0.10.0';
 /**
  * The TypeScript version range installed in new projects. It is shared with @vendure/cli and
  * @vendure/dashboard, which use the TypeScript 7.1 API at runtime, so that projects only
@@ -46,13 +47,14 @@ export const NESTJS_GRAPHQL_VERSION = '~14.0.0';
  */
 export const NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE = '^5.5.0 || ^6.0.0';
 /**
- * The project's own email templates are `.tsx` files, which import the React JSX runtime. pnpm's
- * strict `node_modules` does not expose the `react` and `@types/react` that `@vendure/email`
- * depends on, so every project declares them. The ranges must stay equal to the ones
- * `@vendure/email` declares, so that the package manager keeps a single copy, which a test in
- * project-files.spec.ts enforces.
+ * The project's own email templates are `.tsx` files, which import the React JSX runtime.
+ * `@vendure/email` needs `react` and `react-dom` as peer dependencies and depends on
+ * `@types/react`. pnpm's strict `node_modules` does not expose them to the project, so every
+ * project declares them. The ranges must stay equal to the ones `@vendure/email` declares, so that
+ * the package manager keeps a single copy, which a test in project-files.spec.ts enforces.
  */
 export const REACT_VERSION = '^19.2.4';
+export const REACT_DOM_VERSION = '^19.2.4';
 export const TYPES_REACT_VERSION = '^19.2.0';
 /**
  * The Dashboard build that `vendure dev` runs needs `vite` as a direct dependency, because strict

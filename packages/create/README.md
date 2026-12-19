@@ -25,6 +25,8 @@ The agent files are:
 
 A client whose config could not be completed is listed in `agentFiles.failed` with the reason. When running `vendure mcp install` again would complete a client's config, `next` lists it for that client. That command changes the committed config, so commit again afterwards. For other failures, the reason says what to do.
 
+The project sends email with `@vendure/email`. `src/email/` holds the emails, with the order confirmation as a copy you can edit, and the config passes them to `CloudEmailPlugin`. `vendure dev` keeps every email in a local mailbox (System > Emails in the Dashboard, or `vendure email`), and Vendure Cloud sends the email when deployed. The links in the account emails use the `STOREFRONT_URL` and `SERVER_URL` environment variables, which default to the local servers.
+
 Create records your choices in `.vendure/create.json`, which `vendure dev` reads.
 
 ## Options
