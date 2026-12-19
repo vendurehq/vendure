@@ -39,7 +39,7 @@ export const OrderCancelledTemplate = defineEmailTemplate<OrderCancelledProps>({
                     <EmailHeading>{content.itemsHeading}</EmailHeading>
                     <OrderSummary order={order} />
                 </EmailSection>
-                <EmailExtensionRows point={emailDetails} />
+                <EmailExtensionRows extensionPoint={emailDetails} />
             </EmailLayout>
         );
     },

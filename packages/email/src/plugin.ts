@@ -114,6 +114,8 @@ import {
 })
 export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdown, NestModule {
     private static options: InitializedEmailPluginOptions;
+    /** The emails that extensions with `skipUnconfiguredEmails` skip, logged at start-up. */
+    private static skippedExtensionEmails: Array<{ extension: string; skipped: string[] }> = [];
 
     constructor(
         private readonly eventBus: EventBus,
@@ -133,7 +135,7 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
             }
             types.add(email.type);
         }
-        validateEmailExtensions(options.extensions ?? [], options.emails);
+        this.skippedExtensionEmails = validateEmailExtensions(options.extensions ?? [], options.emails);
         this.options = {
             ...options,
             templateLoaders: toArray(options.templateLoader),
@@ -153,6 +155,12 @@ export class EmailPlugin implements OnApplicationBootstrap, OnApplicationShutdow
             this.emailService.sendDirectly(this.emailProcessor);
         } else {
             await this.emailService.useJobQueue(this.emailProcessor);
+        }
+        for (const { extension, skipped } of EmailPlugin.skippedExtensionEmails) {
+            Logger.debug(
+                `The email extension "${extension}" skips the emails it names that are not configured: ${skipped.join(', ')}`,
+                loggerCtx,
+            );
         }
         for (const email of this.options.emails) {
             this.eventBus

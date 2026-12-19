@@ -1,6 +1,7 @@
 import { FulfillmentStateTransitionEvent, ID, Order, RequestContext, VendureEvent } from '@vendure/core';
 import { describe, expectTypeOf, it } from 'vitest';
 
+import { EmailExtensionItemRows } from './components/order-blocks';
 import { defineEmail } from './define-email';
 import {
     defineEmailExtension,
@@ -11,6 +12,8 @@ import {
     EmailLineRef,
     useEmailExtensionRows,
     orderLineDetails,
+    RenderedEmailExtensionRow,
+    rowLabelSlot,
 } from './email-extension';
 import { emailVerificationEmail } from './emails/email-verification/definition';
 import { orderConfirmationEmail } from './emails/order-confirmation/definition';
@@ -262,5 +265,43 @@ describe('defineEmailExtensionPoint()', () => {
         useEmailExtensionRows(orderLineDetails, { sku: 'x' });
         // @ts-expect-error a per-item point needs the item
         useEmailExtensionRows(orderLineDetails);
+    });
+
+    it('returns rows with their label', () => {
+        const [row] = useEmailExtensionRows(emailDetails);
+        expectTypeOf(row).toEqualTypeOf<RenderedEmailExtensionRow>();
+        expectTypeOf(row.label).toEqualTypeOf<string>();
+        expectTypeOf(rowLabelSlot('purchaseOrderNumber')).toEqualTypeOf<string>();
+    });
+
+    it('types the item that EmailExtensionItemRows takes', () => {
+        EmailExtensionItemRows({ extensionPoint: orderLineDetails, item: { id: 1 } });
+        EmailExtensionItemRows({ extensionPoint: quoteLineDetails, item: { id: 'a', sku: 'SKU-A' } });
+        // @ts-expect-error the item of an order line point is an order line
+        EmailExtensionItemRows({ extensionPoint: orderLineDetails, item: { sku: 'x' } });
+        // @ts-expect-error the item of a quote line point is a quote line
+        EmailExtensionItemRows({ extensionPoint: quoteLineDetails, item: { id: 1 } });
+    });
+});
+
+describe('skipUnconfiguredEmails', () => {
+    it('keeps the rows typed by every listed email', () => {
+        defineEmailExtension({
+            name: 'optional-order-emails',
+            emails: [orderConfirmationEmail, orderShippedEmail, orderRefundedEmail],
+            skipUnconfiguredEmails: true,
+            data: ({ data }) => ({ code: data.order.code }),
+            rows: { details: { orderReference: { label: 'Reference', value: data => data.code } } },
+        });
+        defineEmailExtension({
+            name: 'optional-line-rows',
+            emails: [orderConfirmationEmail, orderRefundedEmail],
+            skipUnconfiguredEmails: true,
+            data: () => ({ comment: 'x' }),
+            rows: {
+                // @ts-expect-error `order-refunded` declares only `details`, also when it may be skipped
+                lineDetails: { lineComment: { label: 'Comment', value: data => data.comment } },
+            },
+        });
     });
 });

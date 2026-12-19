@@ -17,19 +17,13 @@ import { createElement, Fragment } from 'react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EmailText } from '../src/components/blocks';
-import { EmailExtensionRows } from '../src/components/order-blocks';
+import { EmailExtensionItemRows, EmailExtensionRows } from '../src/components/order-blocks';
 import { defineEmail, definePluginEmails } from '../src/define-email';
-import {
-    defineEmailExtension,
-    defineEmailExtensionPoint,
-    emailDetails,
-    useEmailExtensionRows,
-} from '../src/email-extension';
+import { defineEmailExtension, defineEmailExtensionPoint, emailDetails } from '../src/email-extension';
 import { EmailPreviewService } from '../src/email-preview.service';
 import { adminInviteEmail, defaultEmails, orderConfirmationEmail, passwordResetEmail } from '../src/emails';
 import { EmailContentOverride } from '../src/entities/email-content-override.entity';
 import { EmailPlugin } from '../src/plugin';
-import { useEmailContent } from '../src/template/email-content';
 import { defineEmailTemplate } from '../src/template/email-template';
 import { EmailDetails } from '../src/types';
 
@@ -94,11 +88,14 @@ interface QuoteLine {
 /** A quote email's own extension point: rows for each quote line. */
 const quoteLineDetails = defineEmailExtensionPoint<QuoteLine>({ label: 'Quote line', perItem: true });
 
+/** A quote line: the SKU, and under it the rows that the extensions add to the line. */
 function QuoteLineText({ line }: Readonly<{ line: QuoteLine }>) {
-    const content = useEmailContent();
-    const rows = useEmailExtensionRows(quoteLineDetails, line);
-    const text = [line.sku, ...rows.map(row => `${content[`${row.key}Label`]}: ${row.value}`)].join(' | ');
-    return createElement(EmailText, null, text);
+    return createElement(
+        EmailText,
+        null,
+        line.sku,
+        createElement(EmailExtensionItemRows<QuoteLine>, { extensionPoint: quoteLineDetails, item: line }),
+    );
 }
 
 /** An email that is not about an order, with the shared `details` point and a point of its own. */
@@ -125,7 +122,7 @@ const quoteSentEmail = defineEmail({
                 ...props.quote.lines.map((line: QuoteLine) =>
                     createElement(QuoteLineText, { key: line.id, line }),
                 ),
-                createElement(EmailExtensionRows, { point: emailDetails }),
+                createElement(EmailExtensionRows, { extensionPoint: emailDetails }),
             ),
     }),
 });
@@ -137,14 +134,21 @@ const quoteReminderEmail = defineEmail({
     label: 'Quote reminder',
     template: defineEmailTemplate<any>({
         subject: 'Your quote {{ quote.code }}',
-        body: () => createElement(EmailExtensionRows, { point: emailDetails }),
+        body: () => createElement(EmailExtensionRows, { extensionPoint: emailDetails }),
     }),
 });
 
-/** A PO number for an order email and the quote emails, in the `details` point they share. */
+/** A version of the quote email that the server of this spec does not configure. */
+const quoteExpiredEmail = defineEmail({ ...quoteSentEmail, type: 'quote-expired', label: 'Quote expired' });
+
+/**
+ * A PO number for an order email and the quote emails, in the `details` point they share. It also
+ * names an email that the server does not configure, and skips it.
+ */
 const purchaseOrderExtension = defineEmailExtension({
     name: 'e2e-purchase-order',
-    emails: [orderConfirmationEmail, quoteSentEmail, quoteReminderEmail],
+    emails: [orderConfirmationEmail, quoteSentEmail, quoteReminderEmail, quoteExpiredEmail],
+    skipUnconfiguredEmails: true,
     // Only the quotes have a PO number in this test.
     data: ({ data }) => ('quote' in data ? { purchaseOrderNumber: `PO-${data.quote.code}` } : undefined),
     rows: {
@@ -1172,7 +1176,10 @@ describe('@vendure/email', () => {
                 const { previewEmail } = await adminClient.query(PREVIEW_EMAIL_HTML, {
                     input: { type: 'quote-sent' },
                 });
-                expect(previewEmail.html).toContain('QUOTE-SKU | Discount: 10%');
+                // The label comes from the row, the template does not name its content slot.
+                expect(previewEmail.html).toMatch(
+                    /QUOTE-SKU(<!-- -->)?<span><br\/><span[^>]*>Discount: 10%<\/span>/,
+                );
                 expect(previewEmail.html).toContain('PO number');
                 expect(previewEmail.html).toContain('PO-Q-1');
                 expect(previewEmail.warnings).toEqual([]);
@@ -1222,6 +1229,24 @@ describe('@vendure/email', () => {
                     ['quote-sent', true, 0],
                     ['quote-reminder', true, 1],
                 ]);
+            });
+
+            it('refuses to start with an extension that names an email that is not configured', () => {
+                // purchaseOrderExtension skips the quote-expired email, which this server does not configure.
+                const strict = {
+                    ...purchaseOrderExtension,
+                    skipUnconfiguredEmails: false,
+                } as typeof purchaseOrderExtension;
+                expect(() =>
+                    EmailPlugin.init({
+                        emails: [...defaultEmails, quoteSentEmail, quoteReminderEmail],
+                        extensions: [strict],
+                        defaultFrom: 'shop@example.com',
+                        transport: { type: 'none' },
+                    }),
+                ).toThrow(
+                    'The email extension "e2e-purchase-order" names emails that are not configured: quote-expired',
+                );
             });
 
             it('refuses to start with rows for a point that a targeted email does not declare', () => {

@@ -50,7 +50,7 @@ export const OrderShippedTemplate = defineEmailTemplate<OrderShippedProps>({
                     <EmailHeading>{content.shipmentHeading}</EmailHeading>
                     <FulfillmentSummary fulfillment={fulfillment} />
                 </EmailSection>
-                <EmailExtensionRows point={emailDetails} />
+                <EmailExtensionRows extensionPoint={emailDetails} />
                 {order.shippingAddress ? (
                     <EmailSection>
                         <EmailHeading>{content.addressHeading}</EmailHeading>
