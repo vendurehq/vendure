@@ -1,11 +1,9 @@
 import {
-    DateOperators,
     JobFilterParameter,
     JobListOptions,
     JobSortParameter,
     JobState,
-    NumberOperators,
-    StringOperators,
+    LogicalOperator,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
@@ -86,7 +84,7 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
                 items = this.applySort(items, options.sort);
             }
             if (options.filter) {
-                items = this.applyFilters(items, options.filter);
+                items = this.applyFilters(items, options.filter, options.filterOperator);
             }
         }
         // `totalItems` is the count of all matching jobs, so it must be taken before
@@ -238,62 +236,107 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
         return items;
     }
 
-    private applyFilters(items: Job[], filters: JobFilterParameter): Job[] {
-        for (const [prop, operator] of Object.entries(filters)) {
-            const key = prop as keyof Required<Omit<JobFilterParameter, '_and' | '_or'>>;
-            if (Array.isArray(operator)) {
-                continue;
-            }
-            if (operator?.eq !== undefined) {
-                const eq = operator.eq;
-                items =
-                    key === 'id'
-                        ? items.filter(i => idsAreEqual(i.id, eq as ID))
-                        : items.filter(i => i[key] === eq);
-            }
-
-            const contains = (operator as StringOperators)?.contains;
-            if (contains) {
-                items = items.filter(i => (i[key] as string).includes(contains));
-            }
-            const gt = (operator as NumberOperators)?.gt;
-            if (gt) {
-                items = items.filter(i => (i[key] as number) > gt);
-            }
-            const gte = (operator as NumberOperators)?.gte;
-            if (gte) {
-                items = items.filter(i => (i[key] as number) >= gte);
-            }
-            const lt = (operator as NumberOperators)?.lt;
-            if (lt) {
-                items = items.filter(i => (i[key] as number) < lt);
-            }
-            const lte = (operator as NumberOperators)?.lte;
-            if (lte) {
-                items = items.filter(i => (i[key] as number) <= lte);
-            }
-            const before = (operator as DateOperators)?.before;
-            if (before) {
-                items = items.filter(i => (i[key] as Date) <= before);
-            }
-            const after = (operator as DateOperators)?.after;
-            if (after) {
-                items = items.filter(i => (i[key] as Date) >= after);
-            }
-            const between = (operator as NumberOperators)?.between;
-            if (between) {
-                items = items.filter(i => {
-                    const num = i[key] as number;
-                    return num > between.start && num < between.end;
-                });
-            }
+    /**
+     * Matches the semantics of the `ListQueryBuilder` used by the SQL-based strategies: every
+     * operator of every top-level field is one condition, and `filterOperator` combines them.
+     * An `_and` or `_or` block combines the conditions of all its entries with its own operator.
+     */
+    private applyFilters(
+        items: Job[],
+        filters: JobFilterParameter,
+        filterOperator?: LogicalOperator | null,
+    ): Job[] {
+        const conditions = this.getFilterConditions(filters);
+        if (!conditions.length) {
+            return items;
         }
-        return items;
+        return items.filter(this.combineConditions(conditions, filterOperator ?? LogicalOperator.AND));
     }
 
+    private getFilterConditions(filters: JobFilterParameter): Array<(job: Job) => boolean> {
+        const conditions: Array<(job: Job) => boolean> = [];
+        for (const [prop, operators] of Object.entries(filters)) {
+            if (!operators) {
+                continue;
+            }
+            if (prop === '_and' || prop === '_or') {
+                const nested = (operators as JobFilterParameter[]).flatMap(f => this.getFilterConditions(f));
+                if (nested.length) {
+                    const operator = prop === '_and' ? LogicalOperator.AND : LogicalOperator.OR;
+                    conditions.push(this.combineConditions(nested, operator));
+                }
+                continue;
+            }
+            if (Array.isArray(operators)) {
+                continue;
+            }
+            const key = prop as keyof Required<Omit<JobFilterParameter, '_and' | '_or'>>;
+            for (const [operator, operand] of Object.entries(operators)) {
+                const condition = this.getFilterCondition(key, operator, operand);
+                if (condition) {
+                    conditions.push(condition);
+                }
+            }
+        }
+        return conditions;
+    }
+
+    private getFilterCondition(
+        key: keyof Required<Omit<JobFilterParameter, '_and' | '_or'>>,
+        operator: string,
+        operand: any,
+    ): ((job: Job) => boolean) | undefined {
+        if (operand === undefined || (operand === null && operator !== 'eq')) {
+            return;
+        }
+        const isEqual = (job: Job, value: unknown) =>
+            key === 'id' ? idsAreEqual(job.id, value as ID) : job[key] === value;
+        switch (operator) {
+            case 'eq':
+                return job => isEqual(job, operand);
+            case 'notEq':
+                return job => !isEqual(job, operand);
+            case 'in':
+                return job => (operand as unknown[]).some(value => isEqual(job, value));
+            case 'notIn':
+                return job => !(operand as unknown[]).some(value => isEqual(job, value));
+            case 'contains':
+                return job => (job[key] as string).includes(operand);
+            case 'notContains':
+                return job => !(job[key] as string).includes(operand);
+            case 'gt':
+            case 'after':
+                return job => (job[key] as number) > operand;
+            case 'gte':
+                return job => (job[key] as number) >= operand;
+            case 'lt':
+            case 'before':
+                return job => (job[key] as number) < operand;
+            case 'lte':
+                return job => (job[key] as number) <= operand;
+            case 'between':
+                return job => {
+                    const value = job[key] as number;
+                    return value >= operand.start && value <= operand.end;
+                };
+        }
+    }
+
+    private combineConditions(
+        conditions: Array<(job: Job) => boolean>,
+        operator: LogicalOperator,
+    ): (job: Job) => boolean {
+        return operator === LogicalOperator.OR
+            ? job => conditions.some(condition => condition(job))
+            : job => conditions.every(condition => condition(job));
+    }
+
+    /**
+     * Like the `ListQueryBuilder`, a `take` of 0 means "no limit".
+     */
     private applyPagination(items: Job[], skip?: number | null, take?: number | null): Job[] {
         const start = skip || 0;
-        const end = take != null ? start + take : undefined;
+        const end = take ? start + take : undefined;
         return items.slice(start, end);
     }
 

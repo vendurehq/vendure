@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { JobListOptions, JobState, SortOrder } from '@vendure/common/lib/generated-types';
+import { JobListOptions, JobState, LogicalOperator, SortOrder } from '@vendure/common/lib/generated-types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { InMemoryJobQueueStrategy } from './in-memory-job-queue-strategy';
@@ -145,6 +145,174 @@ describe('InMemoryJobQueueStrategy', () => {
             await strategy.update(video1!);
 
             expect(await getIdResultsFor({ filter: { isSettled: { eq: true } } })).toEqual(['video-1']);
+        });
+    });
+
+    // The operators must give the same results as the list query builder, which the SQL-based
+    // strategies use.
+    describe('findMany operator semantics', () => {
+        beforeEach(async () => {
+            const jobs = [
+                { id: 'job-0', queueName: 'a', progress: 0, createdAt: new Date(1000) },
+                { id: 'job-1', queueName: 'b', progress: 1, createdAt: new Date(1001) },
+                { id: 'job-2', queueName: 'b', progress: 2, createdAt: new Date(1002) },
+            ];
+            for (const job of jobs) {
+                await strategy.add(new Job({ ...job, data: {} }));
+            }
+        });
+
+        async function getIdResultsFor(options: JobListOptions): Promise<string[]> {
+            const result = await strategy.findMany(options);
+            return result.items.map(j => j.id as string);
+        }
+
+        it('number comparisons with a zero operand', async () => {
+            expect(await getIdResultsFor({ filter: { progress: { gt: 0 } } })).toEqual(['job-1', 'job-2']);
+            expect(await getIdResultsFor({ filter: { progress: { gte: 0 } } })).toEqual([
+                'job-0',
+                'job-1',
+                'job-2',
+            ]);
+            expect(await getIdResultsFor({ filter: { progress: { lt: 0 } } })).toEqual([]);
+            expect(await getIdResultsFor({ filter: { progress: { lte: 0 } } })).toEqual(['job-0']);
+            expect(await getIdResultsFor({ filter: { progress: { eq: 0 } } })).toEqual(['job-0']);
+        });
+
+        it('between includes both endpoints', async () => {
+            expect(
+                await getIdResultsFor({ filter: { progress: { between: { start: 0, end: 2 } } } }),
+            ).toEqual(['job-0', 'job-1', 'job-2']);
+            expect(
+                await getIdResultsFor({ filter: { progress: { between: { start: 1, end: 1 } } } }),
+            ).toEqual(['job-1']);
+            expect(
+                await getIdResultsFor({
+                    filter: { createdAt: { between: { start: new Date(1000), end: new Date(1002) } } },
+                }),
+            ).toEqual(['job-0', 'job-1', 'job-2']);
+        });
+
+        it('before and after exclude an equal date', async () => {
+            expect(await getIdResultsFor({ filter: { createdAt: { before: new Date(1001) } } })).toEqual([
+                'job-0',
+            ]);
+            expect(await getIdResultsFor({ filter: { createdAt: { after: new Date(1001) } } })).toEqual([
+                'job-2',
+            ]);
+        });
+
+        it('filterOperator OR', async () => {
+            const filter = { queueName: { eq: 'a' }, progress: { eq: 2 } };
+            expect(await getIdResultsFor({ filter })).toEqual([]);
+            expect(await getIdResultsFor({ filter, filterOperator: LogicalOperator.AND })).toEqual([]);
+            expect(await getIdResultsFor({ filter, filterOperator: LogicalOperator.OR })).toEqual([
+                'job-0',
+                'job-2',
+            ]);
+        });
+
+        it('nested _and and _or', async () => {
+            expect(
+                await getIdResultsFor({
+                    filter: { _or: [{ queueName: { eq: 'a' } }, { progress: { eq: 2 } }] },
+                }),
+            ).toEqual(['job-0', 'job-2']);
+            expect(
+                await getIdResultsFor({
+                    filter: { _and: [{ queueName: { eq: 'b' } }, { progress: { gt: 1 } }] },
+                }),
+            ).toEqual(['job-2']);
+            expect(
+                await getIdResultsFor({
+                    filter: {
+                        queueName: { eq: 'b' },
+                        _or: [
+                            { progress: { eq: 0 } },
+                            { _and: [{ progress: { gte: 1 } }, { progress: { lt: 2 } }] },
+                        ],
+                    },
+                }),
+            ).toEqual(['job-1']);
+            expect(
+                await getIdResultsFor({
+                    filter: { queueName: { eq: 'a' }, _and: [{ progress: { gt: 1 } }] },
+                    filterOperator: LogicalOperator.OR,
+                }),
+            ).toEqual(['job-0', 'job-2']);
+        });
+
+        // The GraphQL schema allows `_and` and `_or` to be null.
+        it('ignores a null or undefined _and and _or', async () => {
+            for (const group of [null, undefined]) {
+                for (const key of ['_and', '_or'] as const) {
+                    const topLevel = await strategy.findMany({
+                        filter: { [key]: group, queueName: { eq: 'a' } },
+                    });
+                    expect(topLevel.items.map(j => j.id)).toEqual(['job-0']);
+                    expect(topLevel.totalItems).toBe(1);
+
+                    const nested = await strategy.findMany({
+                        filter: {
+                            queueName: { eq: 'b' },
+                            _and: [{ [key]: group, progress: { gt: 1 } }],
+                        },
+                    });
+                    expect(nested.items.map(j => j.id)).toEqual(['job-2']);
+                    expect(nested.totalItems).toBe(1);
+
+                    const onlyNull = await strategy.findMany({ filter: { [key]: group }, take: 1 });
+                    expect(onlyNull.items.map(j => j.id)).toEqual(['job-0']);
+                    expect(onlyNull.totalItems).toBe(3);
+                }
+            }
+            expect(
+                await getIdResultsFor({
+                    filter: {
+                        _and: null,
+                        _or: [{ queueName: { eq: 'a' } }, { _and: null, progress: { eq: 2 } }],
+                    },
+                }),
+            ).toEqual(['job-0', 'job-2']);
+        });
+
+        it('queueName notEq, in, notIn and notContains', async () => {
+            expect(await getIdResultsFor({ filter: { queueName: { notEq: 'a' } } })).toEqual([
+                'job-1',
+                'job-2',
+            ]);
+            expect(await getIdResultsFor({ filter: { queueName: { in: ['a'] } } })).toEqual(['job-0']);
+            expect(await getIdResultsFor({ filter: { queueName: { in: [] } } })).toEqual([]);
+            expect(await getIdResultsFor({ filter: { queueName: { notIn: ['a'] } } })).toEqual([
+                'job-1',
+                'job-2',
+            ]);
+            expect(await getIdResultsFor({ filter: { queueName: { notIn: [] } } })).toEqual([
+                'job-0',
+                'job-1',
+                'job-2',
+            ]);
+            expect(await getIdResultsFor({ filter: { queueName: { notContains: 'a' } } })).toEqual([
+                'job-1',
+                'job-2',
+            ]);
+        });
+
+        it('filters before paging and counts totalItems before paging', async () => {
+            const result = await strategy.findMany({
+                filter: { queueName: { eq: 'b' } },
+                skip: 1,
+                take: 1,
+            });
+            expect(result.items.map(j => j.id)).toEqual(['job-2']);
+            expect(result.totalItems).toBe(2);
+        });
+
+        it('ignores a take of zero', async () => {
+            expect(await strategy.findMany({ take: 0 })).toMatchObject({ totalItems: 3 });
+            expect(await getIdResultsFor({ take: 0 })).toEqual(['job-0', 'job-1', 'job-2']);
+            expect(await getIdResultsFor({ skip: 1, take: 0 })).toEqual(['job-1', 'job-2']);
+            expect(await getIdResultsFor({ skip: 1, take: 1 })).toEqual(['job-1']);
         });
     });
 
