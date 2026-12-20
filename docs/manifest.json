@@ -327,7 +327,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-20T17:13:00+01:00"
+              "lastModified": "2026-12-20T18:58:27+01:00"
             },
             {
               "title": "Breaking API Changes",
@@ -351,13 +351,13 @@
               "title": "Role Assignments",
               "slug": "role-assignments",
               "file": "docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx",
-              "lastModified": "2026-12-18T23:22:00+01:00"
+              "lastModified": "2026-12-20T18:58:27+01:00"
             },
             {
               "title": "Channels",
               "slug": "channels",
               "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
-              "lastModified": "2026-12-20T09:26:25+01:00"
+              "lastModified": "2026-12-20T18:58:27+01:00"
             },
             {
               "title": "Upgrade Steps for Plugin Authors",
@@ -366,7 +366,7 @@
               "lastModified": "2026-12-20T17:13:00+01:00"
             }
           ],
-          "lastModified": "2026-12-20T09:26:25+01:00"
+          "lastModified": "2026-12-20T18:58:27+01:00"
         },
         {
           "title": "Worker & Job Queue",
