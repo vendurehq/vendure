@@ -1,0 +1,170 @@
+{
+    "schemaVersion": 1,
+    "status": "ok",
+    "output": {
+        "database": {
+            "type": "better-sqlite3",
+            "database": "/home/user/shop/vendure.sqlite"
+        },
+        "sections": [
+            "channels",
+            "role-assignments",
+            "slug-conflicts",
+            "timestamptz",
+            "order-pricing",
+            "stock-settings"
+        ],
+        "previews": {
+            "channels": {
+                "before": {
+                    "channels": 1,
+                    "orders": 0,
+                    "customers": 0,
+                    "productAssignments": 54,
+                    "variantAssignments": 88,
+                    "collectionAssignments": 10,
+                    "prices": 88
+                },
+                "after": {
+                    "stores": 1,
+                    "markets": 1,
+                    "salesChannels": 1,
+                    "ordersByStore": {},
+                    "sellerListings": 0
+                },
+                "channels": [
+                    {
+                        "code": "__default_channel__",
+                        "currencies": [
+                            "USD"
+                        ],
+                        "pool": "default"
+                    }
+                ],
+                "sellerChannels": [],
+                "pools": [
+                    "default"
+                ],
+                "roleAssignments": 1,
+                "report": {
+                    "patterns": [],
+                    "review": {
+                        "defaultChannelAdmins": {
+                            "defaultChannelAssignments": "global",
+                            "assignmentCount": 0,
+                            "users": []
+                        },
+                        "storeRolesWithGlobalOnlyPermissions": [],
+                        "sharedStockLocations": [],
+                        "methodCopies": [],
+                        "slugConflicts": [],
+                        "skuConflicts": [
+                            {
+                                "owner": "global",
+                                "sku": "404.038.96",
+                                "variantIds": [
+                                    "86",
+                                    "87",
+                                    "88"
+                                ]
+                            }
+                        ],
+                        "poolConflicts": null
+                    }
+                }
+            },
+            "roleAssignments": {
+                "migration": {
+                    "userCount": 1,
+                    "assignmentCount": 1
+                },
+                "administrators": {
+                    "userCount": 1,
+                    "superAdminCount": 1,
+                    "assignmentCount": 1
+                },
+                "customersWithRoles": {
+                    "userCount": 0,
+                    "assignmentCount": 0,
+                    "roles": []
+                },
+                "customersLosingAccess": 0,
+                "customerChannelChanges": [],
+                "customerRoleDroppedPermissions": [],
+                "rolesWithoutChannels": [],
+                "rolesBecomingGlobal": [],
+                "storeRolesWithGlobalOnlyPermissions": [],
+                "defaultChannelGrants": {
+                    "defaultChannelAssignments": "global",
+                    "assignmentCount": 0,
+                    "users": []
+                }
+            },
+            "slugConflicts": [],
+            "timestamptz": {
+                "sessionTimezone": "UTC",
+                "columns": [],
+                "offsetByMonth": []
+            },
+            "orderPricing": {
+                "orders": 0,
+                "v38": {
+                    "ran": true,
+                    "rescaledLines": 0
+                },
+                "v39QuoteColumns": true,
+                "upgradePlugin": {
+                    "missing": [],
+                    "stagedOrders": 0
+                }
+            },
+            "stockSettings": {
+                "trackInventory": {
+                    "globalValue": true,
+                    "channelsToOverwrite": []
+                },
+                "outOfStockThreshold": {
+                    "globalValue": 0,
+                    "channelsToOverwrite": []
+                }
+            }
+        },
+        "findings": [
+            {
+                "code": "backup-consent",
+                "severity": "info",
+                "message": "Back up the database (better-sqlite3, /home/user/shop/vendure.sqlite) before you run the upgrade migrations. The phases that change the database ask for consent that it has a backup."
+            }
+        ],
+        "counts": {
+            "channels.before.channels": 1,
+            "channels.before.orders": 0,
+            "channels.before.customers": 0,
+            "channels.before.productAssignments": 54,
+            "channels.before.variantAssignments": 88,
+            "channels.before.collectionAssignments": 10,
+            "channels.before.prices": 88,
+            "channels.after.stores": 1,
+            "channels.after.markets": 1,
+            "channels.after.salesChannels": 1,
+            "channels.after.sellerListings": 0,
+            "channels.pools": 1,
+            "channels.roleAssignments": 1,
+            "roleAssignments.users": 1,
+            "roleAssignments.assignments": 1,
+            "roleAssignments.customersLosingAccess": 0,
+            "roleAssignments.defaultChannelGrants": 0,
+            "slugConflicts": 0,
+            "timestamptz.columns": 0,
+            "orderPricing.orders": 0,
+            "orderPricing.v38RescaledLines": 0,
+            "stockSettings.channelsToOverwrite": 0
+        },
+        "decisions": {
+            "file": "/home/user/shop/vendure-v4-upgrade.json",
+            "exists": false,
+            "entitiesSource": null
+        }
+    },
+    "notices": []
+}

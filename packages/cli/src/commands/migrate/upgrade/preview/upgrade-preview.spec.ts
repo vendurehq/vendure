@@ -423,3 +423,19 @@ describe('the role assignment section', () => {
         ]);
     });
 });
+
+describe('the output that the publish smoke test checks', () => {
+    // The "publish & install" workflow runs the preview of the published CLI on a v3 project, and
+    // checks the shape of its output with .github/workflows/scripts/upgrade-preview-smoke.js. This
+    // is a real output of the command: if the schema changes, update the fixture and the script.
+    it('has the shape of the output schema', () => {
+        const file = path.join(
+            __dirname,
+            '../../../../../../../.github/workflows/fixtures/upgrade-preview/envelope.json',
+        );
+        const envelope = JSON.parse(fs.readFileSync(file, 'utf-8'));
+
+        expect(envelope.status).toBe('ok');
+        expect(output.parse(envelope.output)).toEqual(envelope.output);
+    });
+});

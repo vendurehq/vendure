@@ -467,3 +467,62 @@ jobs:
                   cd "$HOME/install dir"
                   npx @vendure/create@ci shop-mono --yes --json --no-install --storefront nextjs > create-result.json
                   node "$GITHUB_WORKSPACE/.github/workflows/scripts/check-create-result.js" create-result.json npm nextjs
+
+    # Job 5: Run `vendure migrate upgrade preview` of the published CLI on a Vendure 3 project, as
+    # `npx @vendure/cli` runs it. The v3 project comes from the public registry, with the v3
+    # release of `@vendure/create`, and has a SQLite database with the sample data. The CLI comes
+    # from Verdaccio. The check is in upgrade-preview-smoke.js: the exit code, the JSON output and
+    # the hash of the database file, which the preview must not change. `@vendure/*` packages are
+    # not proxied by Verdaccio, so the registry is set only for the step that runs the CLI.
+    test_upgrade_preview:
+        needs: build_and_publish
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - name: Use Node.js 22.x
+              uses: actions/setup-node@v7.0.0
+              with:
+                  node-version: 22.x
+            - name: Create a Vendure 3 project
+              timeout-minutes: 15
+              env:
+                  GIT_AUTHOR_NAME: CI
+                  GIT_AUTHOR_EMAIL: ci@example.com
+                  GIT_COMMITTER_NAME: CI
+                  GIT_COMMITTER_EMAIL: ci@example.com
+              run: |
+                  mkdir -p $HOME/v3
+                  cd $HOME/v3
+                  npx --yes @vendure/create@3 shop --ci --use-npm --db sqlite
+                  echo "Created a project with @vendure/core $(node -p "require('./shop/node_modules/@vendure/core/package.json').version")"
+                  ls -la shop/vendure.sqlite
+            - name: Download Verdaccio storage
+              uses: actions/download-artifact@v8.0.1
+              with:
+                  name: verdaccio-storage
+                  path: ~/verdaccio-download
+            - name: Start Verdaccio with the pre-built packages
+              run: |
+                  npm install -g verdaccio
+                  npm install -g wait-on
+                  mkdir -p $HOME/.config/verdaccio
+                  cp -v ./.github/workflows/verdaccio/config.yaml $HOME/.config/verdaccio/config.yaml
+                  cd $HOME/.config/verdaccio
+                  tar -xzf ~/verdaccio-download/verdaccio-storage.tar.gz
+                  nohup verdaccio --config $HOME/.config/verdaccio/config.yaml &
+                  wait-on http://localhost:4873
+            - name: Preview the upgrade of the v3 project with the published CLI
+              timeout-minutes: 10
+              env:
+                  npm_config_registry: http://localhost:4873/
+              run: |
+                  CLI_VERSION=$(npm view @vendure/cli@ci version)
+                  echo "Resolved @vendure/cli@ci -> $CLI_VERSION"
+                  # npx must run the published CLI, not the v3 CLI that is in the project
+                  test "$(cd $HOME/v3/shop && npx --yes @vendure/cli@$CLI_VERSION --version)" = "$CLI_VERSION"
+                  node .github/workflows/scripts/upgrade-preview-smoke.js \
+                    --project $HOME/v3/shop \
+                    --cli "npx --yes @vendure/cli@$CLI_VERSION"
