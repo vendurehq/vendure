@@ -71,9 +71,11 @@ database. See [backfillOrderPricingSnapshot](/reference/typescript-api/migration
 
 <MemberInfo kind="property" type={`boolean`} default={`false`}   />
 
-A rolling deployment, in which v3 servers keep running while the database is migrated.
-The generated migrations then keep the v3 tables, and a later migration removes them once
-the last v3 server has stopped.
+A rolling deployment, in which v3 servers keep serving anonymous catalog reads and search
+while the database is migrated. Writes by v3 servers are not supported, v3 workers must be
+stopped before the migrations run, and rolling back means restoring the backup. The
+generated migrations keep the v3 tables, and a later migration removes them once the last v3
+server has stopped.
 ### pluginSteps
 
 <MemberInfo kind="property" type={`UpgradeStepDecisions`}   />
@@ -104,7 +106,7 @@ type CustomerPoolPreset = 'shared' | 'per-channel' | 'per-seller'
 ```
 ## customerPoolPreset
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="110" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="112" packageName="@vendure/core" since="4.0.0" />
 
 The `poolForChannel` function of a [CustomerPoolPreset](/reference/typescript-api/migration/v4upgrade-decisions#customerpoolpreset), or `undefined` for `shared`.
 The migration which `vendure migrate generate` writes calls it, and so does the preview, so

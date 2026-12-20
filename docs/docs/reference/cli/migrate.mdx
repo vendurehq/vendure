@@ -218,7 +218,7 @@ vendure migrate upgrade generate [options]
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 | `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
-| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables, so that v3 servers keep running during a rolling deployment. "vendure migrate upgrade finish" removes them once every v3 server has stopped. Overrides "rolling" of the decisions file. |
+| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables for a rolling deployment: until "vendure migrate upgrade finish", v3 servers serve anonymous catalog reads and search only, and writes by v3 servers are not supported. Stop every v3 worker before run. Rolling back means restoring the backup. Overrides "rolling" of the decisions file. |
 
 ### Output
 
@@ -347,7 +347,7 @@ vendure migrate upgrade rehearse [options]
 | `--db-url <db-url>` | string | Required. The copy of the database to rehearse the upgrade on, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. The rehearsal upgrades it, so it must not be the database of the Vendure config: the command refuses that. The config is loaded, and its entityPrefix, migrations and Postgres schema are kept. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 | `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
-| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables, so that v3 servers keep running during a rolling deployment. "vendure migrate upgrade finish" removes them once every v3 server has stopped. Overrides "rolling" of the decisions file. |
+| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables for a rolling deployment: until "vendure migrate upgrade finish", v3 servers serve anonymous catalog reads and search only, and writes by v3 servers are not supported. Stop every v3 worker before run. Rolling back means restoring the backup. Overrides "rolling" of the decisions file. |
 | `--sample-orders <sample-orders>` | number | The orders that the estimate of the order pricing backfill writes and rolls back to measure its speed. Default: 20000, or all the orders when there are fewer. |
 
 ### Consents
@@ -428,7 +428,7 @@ vendure migrate upgrade run [options]
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 | `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
-| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables, so that v3 servers keep running during a rolling deployment. "vendure migrate upgrade finish" removes them once every v3 server has stopped. Overrides "rolling" of the decisions file. |
+| `--rolling`, `--no-rolling` | boolean | Keep the v3 tables for a rolling deployment: until "vendure migrate upgrade finish", v3 servers serve anonymous catalog reads and search only, and writes by v3 servers are not supported. Stop every v3 worker before run. Rolling back means restoring the backup. Overrides "rolling" of the decisions file. |
 
 ### Consents
 

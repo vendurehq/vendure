@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateRoleAssignmentData
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="176" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="177" packageName="@vendure/core" since="4.0.0" />
 
 The first step of the role assignment migration. Populates the `role_assignment` table
 from the pre-v4 `user_roles_role` and `role_channels_channel` join tables. In v3 a User
@@ -60,8 +60,9 @@ SuperAdmin role.
 Finally the helper records when the copy ran, and the `defaultChannelAssignments` option it
 ran with, in the `role_assignment_migration` table, which [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata) reads.
 
-The legacy tables are left as they are, so v3 servers keep working during a rolling
-deployment, and v4 servers can change role assignments straight away. Once no
+The legacy tables are left as they are, so v3 servers can serve anonymous catalog reads during
+a rolling deployment (writes by v3 servers are not supported), and v4 servers can change role
+assignments straight away. Once no
 v3 server or worker is running, call [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata), in the same migration
 if you stop v3 before migrating, or in a later deployment otherwise.
 
