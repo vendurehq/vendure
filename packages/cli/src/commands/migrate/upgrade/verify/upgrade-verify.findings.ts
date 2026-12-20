@@ -158,10 +158,11 @@ function describeDifferences(differences: Comparison['differences']): string {
 
 /**
  * The findings of the counts that differ from the saved preview. A count that is lower than the
- * preview predicted is a blocker: nothing explains a Store, Market, SalesChannel, Seller Listing
- * or Order that is gone, and the removal of the v3 tables must not follow. A higher count is a
- * warning, because v3 servers that kept running after the preview may have created Channels and
- * Orders.
+ * preview predicted is a blocker, because the upgrade may not have kept every Store, Market,
+ * SalesChannel, Seller Listing or Order. Only `verify --compare` and `rehearse` find it: `finish`
+ * has no comparison. A v3 server that kept running after the preview can also have lowered a
+ * count, for example by deleting a draft Order or a Channel, and a higher count may come from
+ * Channels and Orders it created, which is why a higher count is only a warning.
  */
 function comparisonFindings(comparison: Comparison): Finding[] {
     if (!comparison.compared) {
@@ -183,10 +184,12 @@ function comparisonFindings(comparison: Comparison): Finding[] {
             severity: 'blocker',
             message:
                 `${lost.length === 1 ? 'A count is' : 'Counts are'} lower than the saved preview predicted: ` +
-                `${describeDifferences(lost)}. The upgrade has not kept every row.`,
+                `${describeDifferences(lost)}. The upgrade may not have kept every row.`,
             fix: {
                 description:
-                    'Restore the database from the backup and run the upgrade again, or find the missing rows',
+                    'Find the missing rows, or restore the database from the backup and run the upgrade again. ' +
+                    'If v3 servers that kept running after the preview deleted them, for example draft Orders ' +
+                    'or Channels, run verify without --compare',
             },
             docs: DOCS_DATABASE_MIGRATION,
         });

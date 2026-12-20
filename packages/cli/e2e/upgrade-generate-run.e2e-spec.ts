@@ -392,8 +392,8 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
         );
 
         it(
-            'verify --compare passes on a correct upgrade, and fails when rows are missing',
-            async () => {
+            'verify --compare passes on a correct upgrade',
+            () => {
                 const verified = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
 
                 expect(verified.exitCode, JSON.stringify(verified.envelope.output?.findings)).toBe(0);
@@ -404,20 +404,6 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
                 const codes = verified.envelope.output.findings.map((f: { code: string }) => f.code);
                 expect(codes).not.toContain('counts-differ');
                 expect(codes).not.toContain('counts-lost');
-
-                // Takes the Orders away from the upgraded database
-                const orders = await project.deleteOrders();
-                expect(orders).toBeGreaterThan(0);
-                const lost = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
-
-                expect(lost.exitCode).toBe(1);
-                const finding = lost.envelope.output.findings.find(
-                    (f: { code: string }) => f.code === 'counts-lost',
-                );
-                expect(finding).toMatchObject({ severity: 'blocker' });
-                expect(finding.message).toMatch(
-                    /channels\.after\.ordersByStore\.\S+ \d+ in the preview, none now/,
-                );
             },
             RUN_TIMEOUT_MS,
         );
@@ -435,6 +421,26 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
                 const generated = project.cli(['migrate', 'upgrade', 'generate']);
                 expect(generated.envelope.output).toMatchObject({ nothingToDo: true, files: [] });
                 expect(project.files()).toEqual(files);
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        // Keep this test last: it deletes the Orders of the upgraded database
+        it(
+            'verify --compare fails when rows are missing',
+            async () => {
+                const orders = await project.deleteOrders();
+                expect(orders).toBeGreaterThan(0);
+                const lost = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
+
+                expect(lost.exitCode).toBe(1);
+                const finding = lost.envelope.output.findings.find(
+                    (f: { code: string }) => f.code === 'counts-lost',
+                );
+                expect(finding).toMatchObject({ severity: 'blocker' });
+                expect(finding.message).toMatch(
+                    /channels\.after\.ordersByStore\.\S+ \d+ in the preview, none now/,
+                );
             },
             RUN_TIMEOUT_MS,
         );

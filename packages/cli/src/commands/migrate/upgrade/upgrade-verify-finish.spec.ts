@@ -359,6 +359,46 @@ describe('verifyFindings()', () => {
     });
 });
 
+describe('verifyFindings() of a comparison', () => {
+    const comparison = (
+        differences: Array<{ count: string; saved: number | null; current: number | null }>,
+    ) => ({
+        file: 'preview.json',
+        matches: false,
+        compared: 4,
+        differences,
+        notCompared: [],
+    });
+    const findingsOf = (
+        differences: Array<{ count: string; saved: number | null; current: number | null }>,
+    ) =>
+        verifyFindings({
+            state: { phase: 'migrated', steps: [], next: null },
+            pendingMigrations: [],
+            verification: null,
+            legacyTables: [],
+            comparison: comparison(differences),
+        }).filter(f => f.code === VERIFY_CODES.countsLost || f.code === VERIFY_CODES.countsDiffer);
+
+    it('treats a count that the preview predicted as 0 and the database lacks as a warning', () => {
+        expect(findingsOf([{ count: 'channels.after.ordersByStore.fr', saved: 0, current: null }])).toEqual([
+            expect.objectContaining({ code: VERIFY_CODES.countsDiffer, severity: 'warning' }),
+        ]);
+    });
+
+    it('treats a count that is new since the preview as a warning', () => {
+        expect(findingsOf([{ count: 'channels.after.ordersByStore.fr', saved: null, current: 2 }])).toEqual([
+            expect.objectContaining({ code: VERIFY_CODES.countsDiffer, severity: 'warning' }),
+        ]);
+    });
+
+    it('treats a count that the database lacks as lost', () => {
+        expect(findingsOf([{ count: 'channels.after.ordersByStore.fr', saved: 2, current: null }])).toEqual([
+            expect.objectContaining({ code: VERIFY_CODES.countsLost, severity: 'blocker' }),
+        ]);
+    });
+});
+
 describe('verifyCounts() and compareWithPreview()', () => {
     it('leaves out the Seller Listings that the preview could not predict', () => {
         const current = verifyCounts({
