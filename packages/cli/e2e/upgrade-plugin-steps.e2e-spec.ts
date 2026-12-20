@@ -3,7 +3,8 @@
  * E2E tests of the upgrade steps that plugin packages declare in `vendure.upgrade.steps` of their
  * package.json, on databases that a real Vendure 3.8 release wrote (tools/e2e/v3-fixtures), of the
  * database type of `DB`. The project has a test plugin package with a step of each phase and a
- * preview. The built CLI runs in a process of its own, as a user runs it.
+ * preview. A second test plugin package owns the fixture's `Supplier` entity, and declares its v4
+ * shape in `vendure.upgrade.entities`. The built CLI runs in a process of its own, as a user runs it.
  */
 import {
     dropV3Fixture,
@@ -28,6 +29,8 @@ const DB = fixtureDbOf();
 const MINOR = '3.8';
 const RUN_TIMEOUT_MS = 5 * 60_000;
 const PLUGIN = 'upgrade-steps-test-plugin';
+/** The test plugin package that owns the fixture's `Supplier` entity, which was ChannelAware in v3. */
+const ENTITIES_PLUGIN = 'upgrade-entities-test-plugin';
 /** The environment variable that makes the after-channels step fail, after it has written its row. */
 const FAIL_ENV = 'UPGRADE_STEPS_TEST_FAIL';
 
@@ -96,6 +99,31 @@ export declare function recordStores(queryRunner: QueryRunner, options: { confir
 export declare function recordLegacyChannels(queryRunner: QueryRunner): Promise<void>;
 `;
 
+/**
+ * The v4 `Supplier` entity of the entities test plugin: `Owned`, where the v3 one was in Channels.
+ * It takes TypeORM from `@vendure/core`, so that its decorators reach the metadata that core reads.
+ */
+const ENTITIES_PLUGIN_MODULE = `
+const core = require('@vendure/core');
+const typeorm = require(require.resolve('typeorm', { paths: [require.resolve('@vendure/core')] }));
+
+class Supplier extends core.VendureEntity {
+    constructor(input) {
+        super(input);
+    }
+}
+typeorm.Column({ type: 'varchar' })(Supplier.prototype, 'name');
+typeorm.Column({ type: 'varchar' })(Supplier.prototype, 'code');
+typeorm.Entity()(Supplier);
+core.OwnerColumns()(Supplier);
+
+class SupplierPlugin {}
+core.VendurePlugin({ imports: [core.PluginCommonModule], entities: [Supplier] })(SupplierPlugin);
+
+exports.Supplier = Supplier;
+exports.SupplierPlugin = SupplierPlugin;
+`;
+
 /** The folder of an installed package, whose `exports` may not include its package.json. */
 function packageDir(name: string): string {
     let dir = path.dirname(requireHere.resolve(name));
@@ -125,17 +153,25 @@ class PluginStepsProject {
     private constructor(
         readonly dir: string,
         readonly fixture: LoadedV3Fixture,
+        readonly withEntitiesPlugin: boolean,
     ) {}
 
-    static async create(name: string): Promise<PluginStepsProject> {
+    /**
+     * With `entitiesPlugin`, the project has the test plugin package that owns the fixture's
+     * Supplier entity. Without it, the fixture's Supplier join table is dropped.
+     */
+    static async create(name: string, { entitiesPlugin = false } = {}): Promise<PluginStepsProject> {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vendure-upgrade-steps-${name}-`));
         const fixture = await loadV3Fixture(MINOR, DB, {
             name: `upgrade_steps_${name}`.replace(/-/g, '_'),
             sqliteDir: dir,
             sqliteDriver: 'better-sqlite3',
         });
-        const project = new PluginStepsProject(dir, fixture);
+        const project = new PluginStepsProject(dir, fixture, entitiesPlugin);
         project.writeFiles();
+        if (entitiesPlugin) {
+            return project;
+        }
         // The fixture's Supplier plugin is not part of this project
         await project.query(async dataSource => {
             const queryRunner = dataSource.createQueryRunner();
@@ -184,10 +220,29 @@ class PluginStepsProject {
         });
         fs.writeFileSync(path.join(plugin, 'index.js'), PLUGIN_MODULE);
         fs.writeFileSync(path.join(plugin, 'index.d.ts'), PLUGIN_TYPES);
+        if (this.withEntitiesPlugin) {
+            fs.mkdirSync(path.join(modules, ENTITIES_PLUGIN));
+            this.write(`node_modules/${ENTITIES_PLUGIN}/package.json`, {
+                name: ENTITIES_PLUGIN,
+                version: '2.0.0',
+                main: 'index.js',
+                types: 'index.d.ts',
+                vendure: { upgrade: { entities: { Supplier: 'Owned' } } },
+            });
+            fs.writeFileSync(path.join(modules, ENTITIES_PLUGIN, 'index.js'), ENTITIES_PLUGIN_MODULE);
+            fs.writeFileSync(
+                path.join(modules, ENTITIES_PLUGIN, 'index.d.ts'),
+                'export declare class Supplier {}\nexport declare class SupplierPlugin {}\n',
+            );
+        }
         this.write('package.json', {
             name: 'v4-shop',
             private: true,
-            dependencies: { '@vendure/core': '4.0.0', [PLUGIN]: '1.0.0' },
+            dependencies: {
+                '@vendure/core': '4.0.0',
+                [PLUGIN]: '1.0.0',
+                ...(this.withEntitiesPlugin ? { [ENTITIES_PLUGIN]: '2.0.0' } : {}),
+            },
         });
         this.write('tsconfig.json', {
             compilerOptions: {
@@ -204,7 +259,7 @@ class PluginStepsProject {
             path.join(this.dir, 'src/vendure-config.ts'),
             `import { NoopLogger, VendureConfig } from '@vendure/core';
 import path from 'node:path';
-
+${this.withEntitiesPlugin ? `import { SupplierPlugin } from '${ENTITIES_PLUGIN}';\n` : ''}
 const upgrade = JSON.parse(process.env.UPGRADE_E2E_CONFIG ?? '{}');
 
 export const config: VendureConfig = {
@@ -219,7 +274,7 @@ export const config: VendureConfig = {
     },
     paymentOptions: { paymentMethodHandlers: [] },
     customFields: upgrade.customFields,
-    plugins: [],
+    plugins: [${this.withEntitiesPlugin ? 'SupplierPlugin' : ''}],
 };
 `,
         );
@@ -541,6 +596,114 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                 expect(finished.exitCode, finished.envelope.error?.message).toBe(0);
                 expect(finished.envelope.output).toMatchObject({ phase: 'migrated', legacyTables: [] });
                 expect(Number((await project.stepRows()).finish)).toBeGreaterThan(0);
+                expectVerified(project, 'migrated');
+            },
+            RUN_TIMEOUT_MS,
+        );
+    });
+
+    describe('a plugin package that declares the v4 shape of its ChannelAware entity', () => {
+        let project: PluginStepsProject;
+
+        beforeAll(async () => {
+            project = await PluginStepsProject.create('entities', { entitiesPlugin: true });
+            project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+        }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+        afterAll(async () => {
+            await project?.close();
+        });
+
+        it(
+            'status and preview take the shape of the package, so the join table needs no mapping',
+            () => {
+                const supplier = {
+                    entity: 'Supplier',
+                    shape: 'Owned',
+                    channelJoinTable: 'supplier_channels_channel',
+                    source: 'package',
+                    package: ENTITIES_PLUGIN,
+                    version: '2.0.0',
+                };
+                const status = project.cli(['migrate', 'upgrade', 'status']);
+
+                expect(status.exitCode, JSON.stringify(status.envelope.output?.findings)).toBe(0);
+                expect(status.envelope.output.pluginEntities).toEqual([supplier]);
+                expect(status.envelope.output.findings.map((f: { code: string }) => f.code)).not.toContain(
+                    'entities-mapping-missing',
+                );
+
+                const preview = project.cli(['migrate', 'upgrade', 'preview']);
+                expect(preview.exitCode, JSON.stringify(preview.envelope.output?.findings)).toBe(0);
+                expect(preview.envelope.output.pluginEntities).toEqual([supplier]);
+
+                // The project's own mapping wins, and the preflight says so
+                project.writeDecisions({
+                    pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } },
+                    entities: { Supplier: 'StoreAware' },
+                });
+                const overridden = project.cli(['migrate', 'upgrade', 'status']);
+                expect(overridden.envelope.output.pluginEntities).toEqual([
+                    {
+                        entity: 'Supplier',
+                        shape: 'StoreAware',
+                        channelJoinTable: 'supplier_channels_channel',
+                        source: 'project',
+                    },
+                ]);
+                expect(overridden.envelope.output.findings).toContainEqual(
+                    expect.objectContaining({ code: 'entities-package-overridden', severity: 'info' }),
+                );
+                project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'run migrates the rows of the entity from its v3 join table, and drops the table',
+            async () => {
+                const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+
+                expect(ran.exitCode, ran.envelope.error?.message ?? ran.stderr.slice(-2000)).toBe(0);
+                expect(ran.envelope.output.phase).toBe('migrated');
+                const data = fs.readFileSync(
+                    path.join(
+                        project.dir,
+                        'migrations',
+                        project.files().find(f => f.endsWith('-3-data.ts'))!,
+                    ),
+                    'utf-8',
+                );
+                expect(data).toContain(`"Supplier": "Owned", // ${ENTITIES_PLUGIN}`);
+
+                const acme = project.fixture.manifest.channels.find(c => c.code === 'acme')!;
+                const { suppliers, joinTableLeft } = await project.query(async dataSource => {
+                    const queryRunner = dataSource.createQueryRunner();
+                    try {
+                        const q = (name: string) => dataSource.driver.escape(name);
+                        const rows: Array<{ code: string; ownerStoreId: unknown; ownerSellerId: unknown }> =
+                            await dataSource.query(
+                                `SELECT ${q('code')} AS ${q('code')}, ${q('ownerStoreId')} AS ${q('ownerStoreId')}, ` +
+                                    `${q('ownerSellerId')} AS ${q('ownerSellerId')} FROM ${q('supplier')}`,
+                            );
+                        return {
+                            suppliers: Object.fromEntries(rows.map(row => [row.code, row])),
+                            joinTableLeft: await queryRunner.hasTable('supplier_channels_channel'),
+                        };
+                    } finally {
+                        await queryRunner.release();
+                    }
+                });
+                // In the default Channel and acme: owned by the Store of acme
+                expect(String(suppliers['acme-supplies'].ownerStoreId)).toBe(String(acme.id));
+                expect(suppliers['acme-supplies'].ownerSellerId).toBeNull();
+                // In three Channels: global
+                expect(suppliers['global-goods'].ownerStoreId).toBeNull();
+                expect(suppliers['global-goods'].ownerSellerId).toBeNull();
+                // In the Channel of a pure Seller: owned by the Seller
+                expect(suppliers['bobs-sourcing'].ownerStoreId).toBeNull();
+                expect(suppliers['bobs-sourcing'].ownerSellerId).not.toBeNull();
+                expect(joinTableLeft).toBe(false);
                 expectVerified(project, 'migrated');
             },
             RUN_TIMEOUT_MS,

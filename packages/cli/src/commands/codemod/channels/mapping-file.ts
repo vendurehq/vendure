@@ -1,3 +1,4 @@
+import { UPGRADE_ENTITY_SHAPES } from '@vendure/common/lib/upgrade-steps';
 import fs from 'fs-extra';
 import path from 'node:path';
 
@@ -10,7 +11,7 @@ import path from 'node:path';
  * - `PoolScoped`: a buyer-side root in one CustomerPool, with `@PoolScopedColumn()`;
  * - `Child`: hangs off a parent and is visible wherever the parent is, so it has no scope.
  */
-export const ENTITY_SHAPES = ['StoreAware', 'StoreRecord', 'Owned', 'PoolScoped', 'Child'] as const;
+export const ENTITY_SHAPES = UPGRADE_ENTITY_SHAPES;
 
 export type EntityShape = (typeof ENTITY_SHAPES)[number];
 

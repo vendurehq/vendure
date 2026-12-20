@@ -89,6 +89,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
                         outputDir,
                         v4Upgrade: target.decisions.decisions,
                         v4UpgradeSteps: target.upgradeSteps,
+                        v4UpgradeEntities: target.decisions.packageEntities,
                     }),
                 )) ?? null;
         }

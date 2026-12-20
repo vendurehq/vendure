@@ -4,12 +4,17 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+    defaultChannelJoinTable,
+    findUpgradeDeclarations,
     findUpgradeSteps,
+    mergeUpgradeEntityMapping,
+    readUpgradeDeclarations,
     readUpgradeStepDeclarations,
     unknownUpgradeStepDecisions,
     UpgradeStepDeclarationError,
     upgradeStepDecisionsProblems,
     upgradeStepOptions,
+    UpgradeEntityShape,
     upgradeStepsOfPhase,
 } from './upgrade-steps';
 
@@ -109,10 +114,179 @@ describe('readUpgradeStepDeclarations()', () => {
         ]);
     });
 
-    it('refuses an entry without a steps array', () => {
-        expect(() => readUpgradeStepDeclarations({ name: 'x', vendure: { upgrade: [] } })).toThrow(
-            '"vendure.upgrade" must be an object with a "steps" array',
+    it('refuses an entry without a steps array or an entities object', () => {
+        for (const upgrade of [[], {}, { steps: {} }]) {
+            expect(() => readUpgradeStepDeclarations({ name: 'x', vendure: { upgrade } })).toThrow(
+                '"vendure.upgrade" must be an object with a "steps" array, an "entities" object, or both',
+            );
+        }
+    });
+});
+
+describe('readUpgradeDeclarations()', () => {
+    const declaringEntities = (entities: unknown) => ({
+        name: '@acme/quotes-plugin',
+        version: '1.2.0',
+        vendure: { upgrade: { entities } },
+    });
+
+    it('reads the entities of a package without steps', () => {
+        expect(
+            readUpgradeDeclarations(
+                declaringEntities({
+                    Quote: 'StoreRecord',
+                    QuoteTemplate: {
+                        shape: 'Owned',
+                        channelJoinTable: 'template_channels',
+                        future: 'ignored',
+                    },
+                }),
+            ),
+        ).toEqual({
+            steps: [],
+            entities: [
+                { package: '@acme/quotes-plugin', version: '1.2.0', entity: 'Quote', shape: 'StoreRecord' },
+                {
+                    package: '@acme/quotes-plugin',
+                    version: '1.2.0',
+                    entity: 'QuoteTemplate',
+                    shape: 'Owned',
+                    channelJoinTable: 'template_channels',
+                },
+            ],
+        });
+    });
+
+    it('lists every problem of the entities', () => {
+        let error: unknown;
+        try {
+            readUpgradeDeclarations(
+                declaringEntities({
+                    'quote-entity': 'StoreRecord',
+                    Quote: 'Global',
+                    QuoteLine: null,
+                    QuoteTemplate: { shape: 'Owned', channelJoinTable: 'public.template' },
+                    QuoteNote: { channelJoinTable: 'note_channels' },
+                }),
+            );
+        } catch (e) {
+            error = e;
+        }
+        expect(error).toBeInstanceOf(UpgradeStepDeclarationError);
+        expect((error as UpgradeStepDeclarationError).problems).toEqual([
+            'vendure.upgrade.entities has the key "quote-entity", which is not a class name',
+            'vendure.upgrade.entities.Quote must be one of "StoreAware", "StoreRecord", "Owned", "PoolScoped", ' +
+                '"Child", or an object with a "shape", but is "Global"',
+            'vendure.upgrade.entities.QuoteLine must be one of "StoreAware", "StoreRecord", "Owned", "PoolScoped", ' +
+                '"Child", or an object with a "shape", but is null',
+            'vendure.upgrade.entities.QuoteTemplate.channelJoinTable must be the name of a table, but is "public.template"',
+            'vendure.upgrade.entities.QuoteNote.shape must be one of "StoreAware", "StoreRecord", "Owned", ' +
+                '"PoolScoped", "Child", but is undefined',
+        ]);
+    });
+
+    it('refuses entities that are not an object', () => {
+        expect(() => readUpgradeDeclarations(declaringEntities(['Quote']))).toThrow(
+            'vendure.upgrade.entities must be an object of entity names and their v4 shapes',
         );
+    });
+});
+
+describe('mergeUpgradeEntityMapping()', () => {
+    const declared = (pkg: string, entity: string, shape: UpgradeEntityShape, channelJoinTable?: string) => ({
+        package: pkg,
+        entity,
+        shape,
+        ...(channelJoinTable ? { channelJoinTable } : {}),
+    });
+
+    it('adds the entities of the packages to the mapping of the project', () => {
+        const merged = mergeUpgradeEntityMapping({ Brand: 'StoreAware' }, [
+            declared('@acme/quotes-plugin', 'QuoteTemplate', 'Owned', 'template_channels'),
+            declared('@acme/quotes-plugin', 'Quote', 'StoreRecord'),
+        ]);
+
+        expect(merged.mapping).toEqual({
+            Brand: 'StoreAware',
+            Quote: 'StoreRecord',
+            QuoteTemplate: { shape: 'Owned', channelJoinTable: 'template_channels' },
+        });
+        expect(merged.entities).toEqual([
+            {
+                entity: 'Brand',
+                shape: 'StoreAware',
+                channelJoinTable: 'brand_channels_channel',
+                source: 'project',
+            },
+            {
+                entity: 'Quote',
+                shape: 'StoreRecord',
+                channelJoinTable: 'quote_channels_channel',
+                source: 'package',
+                package: '@acme/quotes-plugin',
+            },
+            {
+                entity: 'QuoteTemplate',
+                shape: 'Owned',
+                channelJoinTable: 'template_channels',
+                source: 'package',
+                package: '@acme/quotes-plugin',
+            },
+        ]);
+        expect(merged.overridden).toEqual([]);
+        expect(merged.conflicts).toEqual([]);
+    });
+
+    it('lets the project override a package, by entity and by join table, and fills in its null entries', () => {
+        const merged = mergeUpgradeEntityMapping(
+            {
+                Quote: 'Owned',
+                MyTemplate: { shape: 'StoreAware', channelJoinTable: 'quote_template_channels_channel' },
+                ShoppingList: null,
+            },
+            [
+                declared('@acme/quotes-plugin', 'Quote', 'StoreRecord'),
+                declared('@acme/quotes-plugin', 'QuoteTemplate', 'Owned'),
+                declared('@acme/lists-plugin', 'ShoppingList', 'StoreRecord'),
+            ],
+        );
+
+        expect(merged.mapping).toEqual({
+            Quote: 'Owned',
+            MyTemplate: { shape: 'StoreAware', channelJoinTable: 'quote_template_channels_channel' },
+            ShoppingList: 'StoreRecord',
+        });
+        expect(merged.overridden.map(e => e.entity)).toEqual(['Quote', 'QuoteTemplate']);
+        expect(merged.entities.find(e => e.entity === 'ShoppingList')?.source).toBe('package');
+    });
+
+    it('leaves out packages that conflict, until the project names the entity', () => {
+        const packages = [
+            declared('a-plugin', 'Quote', 'StoreRecord'),
+            declared('b-plugin', 'Quote', 'Owned'),
+            declared('c-plugin', 'Offer', 'Owned', 'quote_channels_channel'),
+            declared('a-plugin', 'Brand', 'StoreAware'),
+            declared('d-plugin', 'Brand', 'StoreAware'),
+        ];
+        const merged = mergeUpgradeEntityMapping(undefined, packages);
+
+        expect(merged.mapping).toEqual({ Brand: 'StoreAware' });
+        expect(merged.conflicts).toEqual([
+            {
+                entities: ['Offer', 'Quote'],
+                channelJoinTables: ['quote_channels_channel'],
+                packages: ['a-plugin', 'b-plugin', 'c-plugin'],
+            },
+        ]);
+
+        const resolved = mergeUpgradeEntityMapping({ Quote: 'StoreRecord' }, packages);
+        expect(resolved.conflicts).toEqual([]);
+        expect(resolved.mapping).toEqual({ Brand: 'StoreAware', Quote: 'StoreRecord' });
+    });
+
+    it('names the default join table as TypeORM does', () => {
+        expect(defaultChannelJoinTable('QuoteTemplate')).toBe('quote_template_channels_channel');
+        expect(defaultChannelJoinTable('B2BAccount')).toBe('b2_b_account_channels_channel');
     });
 });
 
@@ -210,6 +384,31 @@ describe('findUpgradeSteps()', () => {
 
     it('finds nothing without a package.json', () => {
         expect(findUpgradeSteps(dir)).toEqual([]);
+    });
+
+    it('reads the entities of the dependencies, with their steps', () => {
+        write('package.json', { name: 'server', dependencies: { 'b-plugin': '1', 'a-plugin': '1' } });
+        write('node_modules/b-plugin/package.json', {
+            name: 'b-plugin',
+            vendure: {
+                upgrade: {
+                    entities: { Brand: 'StoreAware' },
+                    steps: [{ phase: 'finish', import: 'b-plugin', export: 'step' }],
+                },
+            },
+        });
+        write('node_modules/a-plugin/package.json', {
+            name: 'a-plugin',
+            vendure: { upgrade: { entities: { Quote: 'StoreRecord' } } },
+        });
+
+        const declarations = findUpgradeDeclarations(dir);
+
+        expect(declarations.entities.map(e => `${e.package} ${e.entity}`)).toEqual([
+            'a-plugin Quote',
+            'b-plugin Brand',
+        ]);
+        expect(declarations.steps.map(s => s.export)).toEqual(['step']);
     });
 });
 

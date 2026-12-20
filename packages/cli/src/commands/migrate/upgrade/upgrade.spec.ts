@@ -263,6 +263,56 @@ describe('runPreflight()', () => {
         expect(mapped.findings.map(f => f.code)).not.toContain(PREFLIGHT_CODES.entitiesMappingMissing);
     });
 
+    it('takes the entities that plugin packages declare, under the mapping of the project', async () => {
+        const db = fakeSchema({ ...v3Tables(), quote_channels_channel: {}, template_channels: {} });
+        const quotes = (shape: 'StoreRecord' | 'Owned', pkg = '@acme/quotes-plugin') => ({
+            package: pkg,
+            entity: 'Quote',
+            shape,
+        });
+        const declared = {
+            ...decisions,
+            packageEntities: [
+                quotes('StoreRecord'),
+                {
+                    package: '@acme/quotes-plugin',
+                    entity: 'QuoteTemplate',
+                    shape: 'Owned' as const,
+                    channelJoinTable: 'template_channels',
+                },
+            ],
+        };
+        expect(await codes({ db, decisions: declared })).toEqual(['info backup-consent']);
+
+        const overridden = await runPreflight(
+            input({ db, decisions: { ...declared, decisions: { entities: { Quote: 'Owned' } } } }),
+        );
+        expect(overridden.findings[0]).toMatchObject({
+            code: PREFLIGHT_CODES.entitiesPackageOverridden,
+            severity: 'info',
+        });
+        expect(overridden.findings[0].message).toContain('Quote (@acme/quotes-plugin: StoreRecord)');
+
+        const conflicting = await runPreflight(
+            input({
+                db,
+                decisions: {
+                    ...declared,
+                    packageEntities: [...declared.packageEntities, quotes('Owned', '@other/quotes-plugin')],
+                },
+            }),
+        );
+        expect(conflicting.findings.map(f => `${f.severity} ${f.code}`)).toEqual([
+            'blocker entities-package-conflict',
+            'blocker entities-mapping-missing',
+            'info backup-consent',
+        ]);
+        expect(conflicting.findings[0].message).toContain(
+            'The packages @acme/quotes-plugin, @other/quotes-plugin declare the v3 Channels entities Quote',
+        );
+        expect(conflicting.findings[1].message).toContain('quote_channels_channel');
+    });
+
     it('checks nothing on a migrated database', async () => {
         expect(
             await codes({

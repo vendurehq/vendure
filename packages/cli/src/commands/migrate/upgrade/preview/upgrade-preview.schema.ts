@@ -1,6 +1,7 @@
 import { UPGRADE_STEP_PHASES } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
+import { pluginEntitiesSchema } from '../plugin-entities.js';
 import { findingSchema } from '../preflight.js';
 import { upgradeInputFields } from '../upgrade-input.js';
 
@@ -391,6 +392,7 @@ export const output = z.object({
         .optional()
         .describe('The comparison with the preview of --compare'),
     outputFile: z.string().optional().describe('The file that --output wrote'),
+    pluginEntities: pluginEntitiesSchema,
     decisions: z
         .object({
             file: z.string(),

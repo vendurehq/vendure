@@ -7,7 +7,7 @@ order: 14
 
 import { Callout } from '@vendure-io/docs-provider/components';
 
-When the data of your plugin must change in the upgrade from v3 to v4, the plugin package can declare upgrade steps. [`vendure migrate upgrade`](/developer-guide/migrating-from-v3/database-migration) writes a call of each step into the upgrade migrations of every project that has the package in its `dependencies`, in the place of its phase. The users of the plugin do not write a migration or call a helper.
+When the data of your plugin must change in the upgrade from v3 to v4, the plugin package can declare upgrade steps, and the v4 shapes of its entities that were `ChannelAware` in v3 (see [Declaring the shapes of your entities](#declaring-the-shapes-of-your-entities)). [`vendure migrate upgrade`](/developer-guide/migrating-from-v3/database-migration) writes a call of each step into the upgrade migrations of every project that has the package in its `dependencies`, in the place of its phase. The users of the plugin do not write a migration or call a helper.
 
 A step is a function that takes the `QueryRunner` of the migration. Vendure never loads it when it starts: only the generated migrations import it, and the CLI loads it to run its preview.
 
@@ -98,6 +98,38 @@ export class V4Upgrade3Data1700000000003 implements MigrationInterface {
    // ...
 }
 ```
+
+## Declaring the shapes of your entities
+
+When an entity of your plugin was `ChannelAware` in v3, its rows are in a `<entity>_channels_channel` join table, and the upgrade needs its v4 shape to migrate them. Declare the shape in `vendure.upgrade.entities` of the package.json, so that the users of the plugin do not have to name it in their own entity mapping:
+
+```json
+{
+    "name": "@acme/quotes-plugin",
+    "vendure": {
+        "upgrade": {
+            "entities": {
+                "Quote": "StoreRecord",
+                "QuoteTemplate": { "shape": "Owned", "channelJoinTable": "acme_quote_template_channels" }
+            }
+        }
+    }
+}
+```
+
+The keys are the class names of the entities, and the values are the same as in `vendure-v4-entities.json`, which `npx vendure codemod channels` writes for your plugin's source: a shape, or an object with the `shape` and the `channelJoinTable`. Give `channelJoinTable` when the `channels` relation had `@JoinTable({ name })`, or when the entity's table has another name than its class. Otherwise the upgrade uses the name TypeORM gives the table, such as `quote_template_channels_channel`.
+
+| Shape | Migration of the rows |
+| --- | --- |
+| `StoreAware` | Each Channel of a row becomes an assignment to the Channel's Store. |
+| `StoreRecord` | A row gets the Store of its one Channel other than the default Channel. A row in several Channels, or in none, is reported and left as it is. |
+| `Owned` | A row in exactly one Channel other than the default Channel becomes owned by that Channel's Store, or by its Seller. Every other row stays global. |
+| `PoolScoped` | A row goes to the CustomerPool of the Stores of its Channels, and is linked to each of those Stores through the entity's `StoreLink`. A row whose Channels are on several pools is reported and left as it is. |
+| `Child` | Nothing to migrate: the row is scoped through its parent. The join table is dropped. |
+
+`migrateChannelsFromV3` migrates the rows in the `3-data` migration, and `removeLegacyChannelTables` drops the join tables. The entity must be in the project's config, as the migration finds it by its class name.
+
+The project's own entity mapping wins over your declaration, entity by entity, so a user can give an entity another shape. When two packages declare the same entity, or the same join table, differently, the preflight stops with the blocker `entities-package-conflict` until the user names the entity in the decisions file. An invalid entry stops every command with the error `migrate.upgrade-steps-invalid`, as an invalid step does. A package can declare `entities` without `steps`.
 
 ## Writing a step
 

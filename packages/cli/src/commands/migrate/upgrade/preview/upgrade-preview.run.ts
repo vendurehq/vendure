@@ -6,6 +6,7 @@ import {
     incomplete,
     isErrorResult,
 } from '@vendure/common/lib/command';
+import type { MergedUpgradeEntity } from '@vendure/common/lib/upgrade-steps';
 import type { SellerChannelKind, UpgradePreviewOptions } from '@vendure/core';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +15,7 @@ import {
     loadUpgradePreviews,
     UpgradePreviewModule,
 } from '../../../../shared/upgrade-previews/upgrade-previews.js';
+import { upgradeEntityMapping } from '../decisions-file.js';
 import { detectUpgradeState, isBeforeSchema } from '../phase.js';
 import { runPreflight } from '../preflight.js';
 import { hasBeforeSchemaSteps, openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
@@ -123,13 +125,14 @@ export async function readPreviews(
     const coreSections = sections.filter(
         (section): section is keyof typeof PREVIEW_SECTIONS => section !== PLUGIN_STEPS_SECTION,
     );
+    const { entities } = upgradeEntityMapping(target.decisions);
     let previews: UpgradePreviewOutput['previews'] = {};
     if (coreSections.length) {
         const module = await loadUpgradePreviews();
         ctx.progress('Running the previews');
         previews = await module.runUpgradePreviews(
             queryRunner,
-            previewOptions(coreSections, answered, module),
+            previewOptions(coreSections, answered, module, entities),
         );
     }
     const pluginSteps = sections.includes(PLUGIN_STEPS_SECTION)
@@ -153,6 +156,7 @@ export async function readPreviews(
             exists: target.decisions.exists,
             entitiesSource: target.decisions.entitiesSource,
         },
+        pluginEntities: entities,
     };
 }
 
@@ -161,6 +165,7 @@ function previewOptions(
     sections: Array<keyof typeof PREVIEW_SECTIONS>,
     answered: PreviewDecisions,
     module: UpgradePreviewModule,
+    entities: MergedUpgradeEntity[],
 ): UpgradePreviewOptions {
     const { decisions } = answered;
     const poolForChannel = decisions.customerPools
@@ -172,7 +177,14 @@ function previewOptions(
             ? { defaultChannelAssignments: answered.defaultChannelAssignments }
             : {}),
         ...(answered.sellerChannels ? { sellerChannels: answered.sellerChannels } : {}),
-        ...(decisions.entities ? { entities: decisions.entities } : {}),
+        // With the join table of each entity, which the preview cannot name without the v4 entities
+        ...(entities.length
+            ? {
+                  entities: Object.fromEntries(
+                      entities.map(e => [e.entity, { shape: e.shape, channelJoinTable: e.channelJoinTable }]),
+                  ),
+              }
+            : {}),
         ...(poolForChannel ? { poolForChannel } : {}),
     };
 }

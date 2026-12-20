@@ -1,3 +1,8 @@
+import {
+    MergedUpgradeEntityMapping,
+    mergeUpgradeEntityMapping,
+    UpgradeEntity,
+} from '@vendure/common/lib/upgrade-steps';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -95,6 +100,20 @@ export interface LoadedUpgradeDecisions {
      * `vendure-v4-entities.json`, or nowhere.
      */
     entitiesSource: 'decisions' | 'entities-file' | null;
+    /**
+     * The entities that the dependencies of the project declare in `vendure.upgrade.entities` of
+     * their package.json. The entity mapping of the upgrade adds them under the project's own.
+     */
+    packageEntities?: UpgradeEntity[];
+}
+
+/**
+ * The entity mapping of the upgrade: the project's own (the `entities` of the decisions, or
+ * `vendure-v4-entities.json`), with the entities that the plugin packages declare under it. The
+ * generator of `@vendure/core` merges them the same way.
+ */
+export function upgradeEntityMapping(decisions: LoadedUpgradeDecisions): MergedUpgradeEntityMapping {
+    return mergeUpgradeEntityMapping(decisions.decisions.entities, decisions.packageEntities ?? []);
 }
 
 /** Thrown for a decisions file that cannot be read or that the schema rejects. */

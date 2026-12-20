@@ -1,7 +1,10 @@
 /* eslint-disable no-console */
 import {
     BEFORE_SCHEMA_MIGRATION_PART,
+    findUpgradeDeclarations,
     findUpgradeSteps,
+    mergeUpgradeEntityMapping,
+    UpgradeEntity,
     UpgradeStep,
     upgradeStepDecisionsProblems,
     upgradeStepOptions,
@@ -134,6 +137,17 @@ export interface MigrationOptions {
      * @since 4.0.0
      */
     v4UpgradeSteps?: UpgradeStep[];
+    /**
+     * @description
+     * The v4 shapes of the entities that plugin packages declare in the `vendure.upgrade.entities`
+     * entry of their package.json. They are added to the entity mapping of the upgrade, and the
+     * project's own mapping (`entities` of the decisions, or `vendure-v4-entities.json`) wins over
+     * them, entity by entity. Without it, they are read from the `dependencies` of the
+     * package.json in the current directory.
+     *
+     * @since 4.0.0
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 
 /**
@@ -658,6 +672,11 @@ export interface V4UpgradeVerificationOptions {
      * the finish migration runs.
      */
     v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * The entities that plugin packages declare, as in {@link MigrationOptions}. Default: those
+     * that the `dependencies` of the package.json in the current working directory declare.
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 
 /**
@@ -672,6 +691,7 @@ export async function verifyV4Upgrade(
     const { schemaChanges, deferred, timestampColumns } = await logPendingUpgradeChanges(
         connection,
         options.v4Upgrade,
+        options.v4UpgradeEntities,
     );
     const queryRunner = connection.createQueryRunner();
     try {
@@ -698,6 +718,7 @@ export async function verifyV4Upgrade(
 async function logPendingUpgradeChanges(
     connection: DataSource,
     v4Upgrade: V4UpgradeDecisions | undefined,
+    v4UpgradeEntities: UpgradeEntity[] | undefined,
 ): Promise<{
     schemaChanges: string[];
     deferred: string[];
@@ -708,7 +729,7 @@ async function logPendingUpgradeChanges(
     const decisions = v4Upgrade
         ? validateUpgradeDecisions(v4Upgrade, 'the v4Upgrade option')
         : (readUpgradeDecisions() ?? {});
-    const entityMapping = readChannelsEntityMapping(decisions);
+    const entityMapping = readChannelsEntityMapping(decisions, v4UpgradeEntities);
     const pricingUpgrade = await getOrderPricingUpgrade(connection);
     const { sqlInMemory, timestampColumns } = await logUpgradeSchemaChanges(connection, pricingUpgrade);
     const isMysql = connection.driver instanceof MysqlDriver;
@@ -760,6 +781,11 @@ export interface V4UpgradeFinishMigrationOptions {
      * in the current working directory declare.
      */
     v4UpgradeSteps?: UpgradeStep[];
+    /**
+     * The entities that plugin packages declare, as in {@link MigrationOptions}. Default: those
+     * that the `dependencies` of the package.json in the current working directory declare.
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 
 /**
@@ -808,6 +834,7 @@ export async function writeV4UpgradeFinishMigration(
     const { deferred, decisions, entityMapping } = await logPendingUpgradeChanges(
         connection,
         options.v4Upgrade,
+        options.v4UpgradeEntities,
     );
     const timestamp = new Date().getTime();
     const file = path.join(options.outputDir ?? process.cwd(), `${timestamp}-${options.name}.ts`);
@@ -846,6 +873,11 @@ export interface V4UpgradeSchemaMigrationOptions {
      * current working directory.
      */
     v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * The entities that plugin packages declare, as in {@link MigrationOptions}. Default: those
+     * that the `dependencies` of the package.json in the current working directory declare.
+     */
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 
 /**
@@ -913,7 +945,7 @@ export async function getV4UpgradeSchemaMigration(
     const decisions = options.v4Upgrade
         ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
         : (readUpgradeDecisions() ?? {});
-    const entityMapping = readChannelsEntityMapping(decisions);
+    const entityMapping = readChannelsEntityMapping(decisions, options.v4UpgradeEntities);
     const pricingUpgrade =
         (await getOrderPricingUpgrade(connection)) ?? (await getPendingOrderPricingUpgrade(connection));
     const { sqlInMemory } = await logUpgradeSchemaChanges(connection, pricingUpgrade, { resume: true });
@@ -1138,7 +1170,9 @@ export async function writeMigrationFiles(
     let schemaFile: string | undefined;
     if (upSqls.length) {
         const decisions = channelsUpgrade || pricingUpgrade ? upgradeDecisionsOf(options) : undefined;
-        const entityMapping = channelsUpgrade ? readChannelsEntityMapping(decisions) : undefined;
+        const entityMapping = channelsUpgrade
+            ? readChannelsEntityMapping(decisions, options.v4UpgradeEntities)
+            : undefined;
         const channelStatements = channelsUpgrade
             ? splitChannelsMigrationStatements(
                   sqlInMemory.upQueries.map(q => q.query),
@@ -2046,40 +2080,83 @@ export function validateUpgradeDecisions(decisions: object, source: string): V4U
 }
 
 /**
- * The entity mapping of the upgrade, and the file it came from.
+ * The entity mapping of the upgrade, and where it came from.
  *
  * @internal
  */
 export interface EntityMappingOfUpgrade {
     mapping: Record<string, unknown>;
-    source: string;
+    /** The file of the project's own mapping, or `undefined` when only packages declare entities. */
+    source: string | undefined;
+    /** The entities of the mapping that a plugin package declares, with the name of the package. */
+    packages: Record<string, string>;
 }
 
 /**
- * The `entities` of the decisions, or else the content of `vendure-v4-entities.json`.
+ * The `entities` of the decisions, or else the content of `vendure-v4-entities.json`, with the
+ * entities that the plugin packages declare in their package.json (by default, those of the
+ * `dependencies` in the current directory). The project's mapping wins, entity by entity. Packages
+ * that declare an entity differently, and that the project's mapping does not settle, throw.
  *
  * @internal
  */
 export function readChannelsEntityMapping(
     decisions?: V4UpgradeDecisions,
+    packageEntities: UpgradeEntity[] = findUpgradeDeclarations(process.cwd()).entities,
 ): EntityMappingOfUpgrade | undefined {
     // An empty mapping in the decisions says nothing, so the file is used
-    if (decisions?.entities && Object.keys(decisions.entities).length) {
-        return { mapping: decisions.entities, source: UPGRADE_DECISIONS_FILE };
+    const project =
+        decisions?.entities && Object.keys(decisions.entities).length
+            ? { mapping: decisions.entities as Record<string, unknown>, source: UPGRADE_DECISIONS_FILE }
+            : (() => {
+                  const mapping = readEntityMapping();
+                  return mapping && { mapping, source: ENTITY_MAPPING_FILE };
+              })();
+    if (!packageEntities.length) {
+        return project && { ...project, packages: {} };
     }
-    const mapping = readEntityMapping();
-    return mapping && { mapping, source: ENTITY_MAPPING_FILE };
+    const merged = mergeUpgradeEntityMapping(project?.mapping, packageEntities);
+    if (merged.conflicts.length) {
+        throw new Error(
+            'Plugin packages declare the same v3 Channels entities differently in "vendure.upgrade.entities": ' +
+                merged.conflicts
+                    .map(
+                        c =>
+                            `${c.entities.join(', ')} (${c.channelJoinTables.join(', ')}) by ${c.packages.join(', ')}`,
+                    )
+                    .join('; ') +
+                `. Give each of these entities its v4 shape in the "entities" of ${UPGRADE_DECISIONS_FILE}.`,
+        );
+    }
+    const packages: Record<string, string> = {};
+    for (const entity of merged.entities) {
+        if (entity.source === 'package' && entity.package) {
+            packages[entity.entity] = entity.package;
+        }
+    }
+    if (!project && !Object.keys(merged.mapping).length) {
+        return;
+    }
+    return { mapping: merged.mapping, source: project?.source, packages };
 }
 
 /** The `entities` option of a generated call, one entity per line. */
 function formatEntityMappingOption(entityMapping: EntityMappingOfUpgrade): string[] {
-    const { mapping } = entityMapping;
+    const { mapping, packages } = entityMapping;
+    const sources = [
+        ...(entityMapping.source ? [entityMapping.source] : []),
+        ...(Object.keys(packages).length ? ['the package.json of the plugins'] : []),
+    ];
     return [
-        `            // From ${entityMapping.source}, when this migration was generated`,
+        `            // From ${sources.join(' and ')}, when this migration was generated`,
         `            entities: {`,
         ...Object.keys(mapping)
             .sort((a, b) => a.localeCompare(b))
-            .map(name => `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},`),
+            .map(
+                name =>
+                    `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},` +
+                    (packages[name] ? ` // ${packages[name]}` : ''),
+            ),
         `            },`,
     ];
 }

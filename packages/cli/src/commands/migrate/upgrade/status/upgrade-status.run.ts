@@ -1,5 +1,6 @@
 import { CommandContext, fail, failed, isErrorResult } from '@vendure/common/lib/command';
 
+import { upgradeEntityMapping } from '../decisions-file.js';
 import { detectUpgradeState } from '../phase.js';
 import { runPreflight } from '../preflight.js';
 import type { UpgradeInput } from '../upgrade-input.js';
@@ -36,6 +37,7 @@ export async function run(input: UpgradeInput, ctx: CommandContext) {
             ...state,
             ...preflight,
             upgradeSteps: target.upgradeSteps.map(({ options: _options, ...step }) => step),
+            pluginEntities: upgradeEntityMapping(target.decisions).entities,
             decisions: {
                 file: target.decisions.file,
                 exists: target.decisions.exists,

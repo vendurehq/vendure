@@ -68,7 +68,10 @@ export async function verifyUpgradedDatabase(
         try {
             const config = configOfTarget(target.project);
             verification = await withCoreRunningInCli(() =>
-                core.verifyV4UpgradeOfDatabase(config, { v4Upgrade: target.decisions.decisions }),
+                core.verifyV4UpgradeOfDatabase(config, {
+                    v4Upgrade: target.decisions.decisions,
+                    v4UpgradeEntities: target.decisions.packageEntities,
+                }),
             );
         } catch (e) {
             return fail(verifyFailed, { message: e instanceof Error ? e.message : String(e) });
