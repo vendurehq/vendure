@@ -202,6 +202,7 @@ describe('Job class', () => {
                 });
 
                 expect(job.data).toEqual({ item: { sku: 'A' }, box: { item: { sku: 'A' } } });
+                expect(JSON.stringify(job.data)).toBe('{"item":{"sku":"A"},"box":{"item":{"sku":"A"}}}');
             });
 
             it('keeps a shared object regardless of key order', () => {
@@ -279,18 +280,36 @@ describe('Job class', () => {
                 expect(job.data).toEqual({ item: { sku: 'A' }, box: { item: { sku: 'A' } } });
             });
 
-            it('can be stringified as JSON', () => {
-                const item = { sku: 'A' };
+            it('duplicates a widely shared graph at every reference', () => {
+                const channel = { code: 'default' };
+                const product = { sku: 'A', channel };
+                const lines = [1, 2, 3, 4].map(id => ({ id, product, channel }));
 
                 const job = new Job({
                     queueName: 'test',
-                    data: { item, box: { item } },
+                    data: { product, channel, lines, summary: { product, firstLine: lines[0] } },
                 });
 
-                expect(JSON.parse(JSON.stringify(job.data))).toEqual({
-                    item: { sku: 'A' },
-                    box: { item: { sku: 'A' } },
+                const expectedProduct = { sku: 'A', channel: { code: 'default' } };
+                expect(job.data).toEqual({
+                    product: expectedProduct,
+                    channel: { code: 'default' },
+                    lines: [1, 2, 3, 4].map(id => ({
+                        id,
+                        product: expectedProduct,
+                        channel: { code: 'default' },
+                    })),
+                    summary: {
+                        product: expectedProduct,
+                        firstLine: { id: 1, product: expectedProduct, channel: { code: 'default' } },
+                    },
                 });
+                // The product is reachable from 7 places: directly, from each of the 4 lines,
+                // from the summary and from the summary's line. The channel is reachable from
+                // 1 direct reference, 4 lines, 7 products and the summary's line = 13 places.
+                const json = JSON.stringify(job.data);
+                expect(json.match(/"sku":"A"/g)).toHaveLength(7);
+                expect(json.match(/"code":"default"/g)).toHaveLength(13);
             });
 
             it('marks a real cycle in each place a shared object is reached', () => {

@@ -233,7 +233,9 @@ export class Job<T extends JobData<T> = any> {
      *
      * `ancestors` holds the objects on the path from the root to the current value. A value is only
      * a circular reference when it is one of its own ancestors. An object that is reachable from
-     * several places without being its own ancestor is serialized in full each time.
+     * several places without being its own ancestor is serialized in full each time. Shared values
+     * are duplicated by design, in the same way as `JSON.stringify()`. The output can therefore be
+     * considerably larger than the input graph when many objects point to the same values.
      */
     private ensureDataIsSerializable(
         data: any,
