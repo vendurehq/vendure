@@ -270,23 +270,33 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
     }
 
     /**
-     * `update()` writes nothing to a settled job, for example one that completed after
-     * `super.cancelJob()` read it. So the job is read again, and the stored state is returned.
-     * The read uses the primary, because a replica may not have the update yet.
+     * Reads the job from the primary before and after the update. A replica may not have a new
+     * job yet, nor the cancellation. `update()` writes nothing to a settled job, for example one
+     * that completed after the first read, so the second read returns the stored state.
      */
     async cancelJob(jobId: ID): Promise<Job | undefined> {
-        if (!(await super.cancelJob(jobId))) {
+        const record = await this.findRecordOnPrimary(jobId);
+        if (!record) {
             return;
         }
+        const job = this.fromRecord(record);
+        job.cancel();
+        await this.update(job);
+        const stored = await this.findRecordOnPrimary(jobId);
+        return stored ? this.fromRecord(stored) : undefined;
+    }
+
+    /**
+     * Releases the query runner before it returns, so that a caller does not hold a connection
+     * while `update()` takes another one from the pool.
+     */
+    private async findRecordOnPrimary(id: ID): Promise<JobRecord | null> {
         if (!this.connectionAvailable(this.rawConnection)) {
             throw new Error('Connection not available');
         }
         const queryRunner = this.rawConnection.createQueryRunner('master');
         try {
-            const record = await queryRunner.manager
-                .getRepository(JobRecord)
-                .findOne({ where: { id: jobId } });
-            return record ? this.fromRecord(record) : undefined;
+            return await queryRunner.manager.getRepository(JobRecord).findOne({ where: { id } });
         } finally {
             await queryRunner.release();
         }
