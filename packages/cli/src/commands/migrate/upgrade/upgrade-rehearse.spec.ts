@@ -568,13 +568,31 @@ describe('vendure migrate upgrade rehearse', () => {
         expect(new Set(databasesUsed)).toEqual(new Set([copyFile]));
     });
 
-    it('warns when the counts of the copy differ from the preview of the copy', async () => {
+    it('warns when the counts of the copy are higher than the preview of the copy', async () => {
+        project.previews.counts = { ...PREDICTED_COUNTS, 'channels.after.stores': 1 };
+
+        const { envelope, exitCode } = await rehearse();
+
+        // A higher count is a warning of verify, as it is there: the rehearsal still succeeds
+        expect(exitCode).toBe(0);
+        const output = envelope.output as UpgradeRehearseOutput;
+        expect(output.verify?.comparison).toMatchObject({
+            file: 'the copy, before the upgrade',
+            matches: false,
+            differences: [{ count: 'channels.after.stores', saved: 1, current: 2 }],
+        });
+        expect(output.findings).toContainEqual(
+            expect.objectContaining({ code: VERIFY_CODES.countsDiffer, severity: 'warning' }),
+        );
+    });
+
+    it('fails when the counts of the copy are lower than the preview of the copy', async () => {
         project.previews.counts = { ...PREDICTED_COUNTS, 'channels.after.stores': 5 };
 
         const { envelope, exitCode } = await rehearse();
 
-        // A difference is a warning of verify, as it is there: the rehearsal still succeeds
-        expect(exitCode).toBe(0);
+        // A lower count is a blocker of verify, as it is there: the upgrade lost rows of the copy
+        expect(exitCode).toBe(1);
         const output = envelope.output as UpgradeRehearseOutput;
         expect(output.verify?.comparison).toMatchObject({
             file: 'the copy, before the upgrade',
@@ -582,7 +600,7 @@ describe('vendure migrate upgrade rehearse', () => {
             differences: [{ count: 'channels.after.stores', saved: 5, current: 2 }],
         });
         expect(output.findings).toContainEqual(
-            expect.objectContaining({ code: VERIFY_CODES.countsDiffer, severity: 'warning' }),
+            expect.objectContaining({ code: VERIFY_CODES.countsLost, severity: 'blocker' }),
         );
     });
 

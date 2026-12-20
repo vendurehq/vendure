@@ -157,7 +157,7 @@ npx vendure migrate upgrade verify --compare preview.json
 - the SKUs that more than one ProductVariant of the same owner uses;
 - what is left to do: the removal of the v3 tables, and the search index.
 
-It exits with 1 when a finding is a blocker. A difference found by `--compare` is the warning `counts-differ`, which does not change the exit code, so read the output when you use `--compare`. See [Findings](#findings).
+It exits with 1 when a finding is a blocker. With `--compare`, a count that is lower than the preview predicted is the blocker `counts-lost`: the upgrade may not have kept every row, and the message lists each count with its two values. A v3 server that kept running after the preview can also lower a count, for example when it deletes a draft Order or a Channel. When that explains the difference, run `verify` without `--compare`. `finish` has no comparison, so run `verify --compare` before it. A count that is higher is the warning `counts-differ`, which does not change the exit code: Channels and Orders that v3 servers created since the preview add to the counts. See [Findings](#findings).
 
 Rebuild the search index once v4 runs. v4 searches an index of its own shape.
 
@@ -257,7 +257,8 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `timestamptz-pending` | blocker | PostgreSQL date columns are still `timestamp`. |
 | `data-migration-refusal` | blocker | A data migration has not run, so Vendure v4 refuses to start. |
 | `data-migration-warning` | warning | A check that Vendure v4 logs as a warning on startup. |
-| `counts-differ` | warning | The counts differ from the preview of `--compare`. Channels and Orders that v3 servers created since the preview add to them. |
+| `counts-lost` | blocker | A count is lower than the preview of `--compare` predicted. A count that the database does not have is 0. The upgrade may not have kept every row, or a v3 server deleted rows after the preview. The message lists each count with its value in the preview and now. |
+| `counts-differ` | warning | A count is higher than the preview of `--compare` predicted. Channels and Orders that v3 servers created since the preview add to the counts. |
 | `sku-conflicts` | warning | ProductVariants of the same owner share a SKU. |
 | `finish-pending` | info | The v3 tables are kept until `finish`. |
 | `rebuild-search-index` | info | Rebuild the search index once v4 runs. |
@@ -482,7 +483,7 @@ Every command ends with one of these statuses, as [JSON Output for Scripts and A
 | Status | Exit code | When |
 | --- | --- | --- |
 | `ok` | 0 | The command finished. |
-| `failed` | 1 | The command finished, and a check did not pass. A finding is a blocker. `preview --compare` also fails when a count differs. `verify --compare` does not: it reports a difference as the warning `counts-differ`. `finish` also fails when the phase after the run is not `migrated`. |
+| `failed` | 1 | The command finished, and a check did not pass. A finding is a blocker. `preview --compare` also fails when a count differs. `verify --compare` and `rehearse` fail when a count is lower than the preview predicted (`counts-lost`), and report a higher count as the warning `counts-differ`. `finish` also fails when the phase after the run is not `migrated`. |
 | `incomplete` | 3 | The command needs something first: an answer in the decisions file (`preview`, `generate`, `run`), or a consent (`run`, `finish`). |
 | `error` | 1 | The command could not run. The `error` holds one of the codes below. |
 

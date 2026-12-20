@@ -402,7 +402,7 @@ npx vendure migrate upgrade finish
 
 Before the removal drops each table, it applies or lists what v3 servers changed since the first migration. Until then, don't change Roles, Administrators, API keys or Channels, and avoid catalog and price changes on v3 servers. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment) and [Removing the legacy tables](/developer-guide/migrating-from-v3/database-migration#removing-the-legacy-tables).
 
-**Done when:** `run` has logged the Stores, Markets and SalesChannels it migrated, with no "Differs from the prediction" warning, `verify --compare` reports no `counts-differ` warning that you cannot explain, you have handled the conflicts of the plugin entities, the v3 tables are removed (by `4-deferred-schema`, or by `finish`), and Vendure v4 starts.
+**Done when:** `run` has logged the Stores, Markets and SalesChannels it migrated, with no "Differs from the prediction" warning, `verify --compare` reports no blocker and no `counts-differ` warning that you cannot explain, you have handled the conflicts of the plugin entities, the v3 tables are removed (by `4-deferred-schema`, or by `finish`), and Vendure v4 starts.
 
 ## Update your storefront
 

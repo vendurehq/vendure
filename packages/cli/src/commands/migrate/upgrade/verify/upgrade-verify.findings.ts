@@ -24,8 +24,10 @@ export const VERIFY_CODES = {
     dataMigrationRefusal: 'data-migration-refusal',
     /** A data migration check that Vendure v4 logs as a warning on startup. */
     dataMigrationWarning: 'data-migration-warning',
-    /** The counts differ from those of the saved preview of `--compare`. */
+    /** The counts differ from those of the saved preview of `--compare`, and are higher or not comparable. */
     countsDiffer: 'counts-differ',
+    /** A count is lower than the saved preview of `--compare` predicted, so rows are missing. */
+    countsLost: 'counts-lost',
     /** ProductVariants of the same owner share a SKU, which v4 requires to be unique. */
     skuConflicts: 'sku-conflicts',
     /** The v3 tables are kept for a rolling deployment, until `vendure migrate upgrade finish`. */
@@ -115,18 +117,7 @@ export function verifyFindings(input: VerifyFindingsInput): Finding[] {
         }
     }
     if (input.comparison && !input.comparison.matches) {
-        const { differences, compared } = input.comparison;
-        findings.push({
-            code: VERIFY_CODES.countsDiffer,
-            severity: 'warning',
-            message: compared
-                ? `The counts differ from the saved preview: ${differences
-                      .map(d => `${d.count} ${d.saved ?? 'none'} in the preview, ${d.current ?? 'none'} now`)
-                      .join(
-                          '; ',
-                      )}. Channels and Orders that v3 servers created since the preview add to them.`
-                : 'The saved preview has none of the counts of the Channels migration to compare with.',
-        });
+        findings.push(...comparisonFindings(input.comparison));
     }
     if (state.phase === 'finish-pending') {
         findings.push({
@@ -151,6 +142,65 @@ export function verifyFindings(input: VerifyFindingsInput): Finding[] {
             fix: {
                 description: 'Run the reindex job, for example with the reindex mutation of the Admin API',
             },
+        });
+    }
+    return findings;
+}
+
+type Comparison = NonNullable<UpgradeVerifyOutput['comparison']>;
+
+/** Describes the differences as `name saved in the preview, current now`. */
+function describeDifferences(differences: Comparison['differences']): string {
+    return differences
+        .map(d => `${d.count} ${d.saved ?? 'none'} in the preview, ${d.current ?? 'none'} now`)
+        .join('; ');
+}
+
+/**
+ * The findings of the counts that differ from the saved preview. A count that is lower than the
+ * preview predicted is a blocker, because the upgrade may not have kept every Store, Market,
+ * SalesChannel, Seller Listing or Order. Only `verify --compare` and `rehearse` find it: `finish`
+ * has no comparison. A v3 server that kept running after the preview can also have lowered a
+ * count, for example by deleting a draft Order or a Channel, and a higher count may come from
+ * Channels and Orders it created, which is why a higher count is only a warning.
+ */
+function comparisonFindings(comparison: Comparison): Finding[] {
+    if (!comparison.compared) {
+        return [
+            {
+                code: VERIFY_CODES.countsDiffer,
+                severity: 'warning',
+                message:
+                    'The saved preview has none of the counts of the Channels migration to compare with.',
+            },
+        ];
+    }
+    const lost = comparison.differences.filter(d => d.saved !== null && (d.current ?? 0) < d.saved);
+    const added = comparison.differences.filter(d => !lost.includes(d));
+    const findings: Finding[] = [];
+    if (lost.length) {
+        findings.push({
+            code: VERIFY_CODES.countsLost,
+            severity: 'blocker',
+            message:
+                `${lost.length === 1 ? 'A count is' : 'Counts are'} lower than the saved preview predicted: ` +
+                `${describeDifferences(lost)}. The upgrade may not have kept every row.`,
+            fix: {
+                description:
+                    'Find the missing rows, or restore the database from the backup and run the upgrade again. ' +
+                    'If v3 servers that kept running after the preview deleted them, for example draft Orders ' +
+                    'or Channels, run verify without --compare',
+            },
+            docs: DOCS_DATABASE_MIGRATION,
+        });
+    }
+    if (added.length) {
+        findings.push({
+            code: VERIFY_CODES.countsDiffer,
+            severity: 'warning',
+            message:
+                `The counts differ from the saved preview: ${describeDifferences(added)}. ` +
+                'Channels and Orders that v3 servers created since the preview add to them.',
         });
     }
     return findings;
