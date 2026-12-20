@@ -2,7 +2,7 @@ import { CommandContext, CommandPlan, ErrorResult, fail, isErrorResult } from '@
 import path from 'node:path';
 
 import { upgradeOutputDir, upgradeRolling } from '../generate/generate-upgrade.js';
-import { detectUpgradeState } from '../phase.js';
+import { detectUpgradeState, isBeforeSchema } from '../phase.js';
 import { databaseIdentity } from '../upgrade-database.js';
 import { findUpgradeFiles } from '../upgrade-files.js';
 import { databaseUnreadable } from '../upgrade.errors.js';
@@ -37,7 +37,7 @@ export async function plan(
         if (isErrorResult(rolling)) {
             return rolling;
         }
-        const generate = phase === 'v3' && !pending.length;
+        const generate = isBeforeSchema(phase) && !pending.length;
         const work = generate || pending.length > 0 || phase === 'finish-pending';
         return {
             preview: {

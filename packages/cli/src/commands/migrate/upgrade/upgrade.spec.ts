@@ -73,8 +73,36 @@ describe('detectUpgradeState()', () => {
     it('finds a v3 database, and names the preview as the next step', async () => {
         const state = await detectUpgradeState(fakeSchema(v3Tables(), { type: 'postgres' }));
         expect(state.phase).toBe('v3');
-        expect(state.steps.every(s => s.state === 'pending')).toBe(true);
+        expect(state.steps.every(s => s.state === 'pending' || s.step === 'plugin-steps-before-schema')).toBe(
+            true,
+        );
         expect(state.next?.path).toEqual(['migrate', 'upgrade', 'preview']);
+    });
+
+    it('lists the before-schema steps of the plugins as pending on a v3 database that has them', async () => {
+        const state = await detectUpgradeState(fakeSchema(v3Tables()), { beforeSchemaSteps: true });
+        expect(state.phase).toBe('v3');
+        expect(statesOf(state.steps)['plugin-steps-before-schema']).toBe('pending');
+        const without = await detectUpgradeState(fakeSchema(v3Tables()));
+        expect(statesOf(without.steps)['plugin-steps-before-schema']).toBe('not-applicable');
+    });
+
+    it('finds a v3 database on which only the 0-prepare migration ran, and names generate', async () => {
+        const state = await detectUpgradeState(
+            fakeSchema(v3Tables(), { type: 'postgres', executed: ['V4Upgrade0Prepare1700000000000'] }),
+            { beforeSchemaSteps: true },
+        );
+        expect(state.phase).toBe('prepared');
+        expect(statesOf(state.steps)['plugin-steps-before-schema']).toBe('done');
+        expect(state.next?.path).toEqual(['migrate', 'upgrade', 'generate']);
+    });
+
+    it('counts the 0-prepare migration as done after the upgrade', async () => {
+        const state = await detectUpgradeState(
+            fakeSchema(v4Tables(), { type: 'postgres', executed: ['V4Upgrade0Prepare1700000000000'] }),
+        );
+        expect(state.phase).toBe('migrated');
+        expect(statesOf(state.steps)['plugin-steps-before-schema']).toBe('done');
     });
 
     it('leaves out the timestamptz step on a database other than Postgres', async () => {
@@ -93,6 +121,7 @@ describe('detectUpgradeState()', () => {
         );
         expect(state.phase).toBe('in-progress');
         expect(statesOf(state.steps)).toEqual({
+            'plugin-steps-before-schema': 'not-applicable',
             timestamptz: 'not-applicable',
             'channels-schema': 'done',
             'channels-data': 'pending',

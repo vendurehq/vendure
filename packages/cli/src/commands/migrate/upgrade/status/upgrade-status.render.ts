@@ -7,6 +7,9 @@ import type { UpgradeStatusOutput } from './upgrade-status.schema.js';
 const PHASES: Record<UpgradeStatusOutput['phase'], string> = {
     empty: 'The database has no Vendure tables. There is nothing to upgrade.',
     v3: 'The database is on v3. The upgrade has not started.',
+    prepared:
+        'The database is on v3. The upgrade steps of the plugins that come before the schema have run. ' +
+        'The other upgrade migrations are generated next.',
     'in-progress': 'The upgrade has started. Part of it has not run yet.',
     'finish-pending': 'The upgrade has run. The v3 tables are left until every v3 server has stopped.',
     migrated: 'The database is on v4. Nothing to do.',
@@ -23,6 +26,14 @@ export function formatUpgradeStatus(output: UpgradeStatusOutput): string[] {
     ];
     if (output.steps.length) {
         lines.push('Steps:', ...output.steps.map(s => `  ${s.step}: ${STATES[s.state]}`));
+    }
+    if (output.upgradeSteps.length) {
+        lines.push(
+            'Upgrade steps of the plugins:',
+            ...output.upgradeSteps.map(
+                s => `  ${s.phase}: ${s.package} ${s.export}${s.description ? ` (${s.description})` : ''}`,
+            ),
+        );
     }
     if (output.pendingMigrations?.length) {
         lines.push('Migrations not run yet:', ...output.pendingMigrations.map(m => `  ${m}`));

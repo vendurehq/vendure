@@ -1,10 +1,10 @@
 import { CommandContext, fail, failed, incomplete, isErrorResult } from '@vendure/common/lib/command';
 
-import { detectUpgradeState, UpgradeState } from '../phase.js';
+import { detectUpgradeState, isBeforeSchema, UpgradeState } from '../phase.js';
 import type { Finding } from '../preflight.js';
 import { loadV4ProjectCore } from '../upgrade-core.js';
-import { findUpgradeFiles, UpgradeFile } from '../upgrade-files.js';
-import { openUpgradeTarget } from '../upgrade-target.js';
+import { BEFORE_SCHEMA_PART, findUpgradeFiles, UpgradeFile } from '../upgrade-files.js';
+import { hasBeforeSchemaSteps, openUpgradeTarget } from '../upgrade-target.js';
 import { databaseUnreadable } from '../upgrade.errors.js';
 
 import {
@@ -20,6 +20,15 @@ import type { UpgradeGenerateInput, UpgradeGenerateOutput } from './upgrade-gene
 
 const RUN_NEXT = {
     description: 'Run the upgrade migrations, after consent that the database has a backup',
+    path: ['migrate', 'upgrade', 'run'],
+    input: {},
+};
+
+const RUN_BEFORE_SCHEMA_NEXT = {
+    description:
+        'Run the 0-prepare migration of the upgrade steps of the plugins, after consent that the database ' +
+        'has a backup. The other upgrade migrations are generated once it has run: "run" generates and ' +
+        'runs them too, or run "generate" again to review them first',
     path: ['migrate', 'upgrade', 'run'],
     input: {},
 };
@@ -48,11 +57,13 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
     let findings: Finding[] = [];
     try {
         ctx.progress('Reading the database');
-        state = await detectUpgradeState(target.connection.reader);
+        state = await detectUpgradeState(target.connection.reader, {
+            beforeSchemaSteps: hasBeforeSchemaSteps(target),
+        });
         executed = await target.connection.reader.executedMigrations();
         files = findUpgradeFiles(outputDir, executed);
         pending = files.filter(file => !file.applied);
-        if (state.phase === 'v3' && !pending.length) {
+        if (isBeforeSchema(state.phase) && !pending.length) {
             const checked = await checkBeforeGenerate(target, ctx);
             if (isErrorResult(checked)) {
                 return checked;
@@ -78,7 +89,11 @@ export async function run(input: UpgradeGenerateInput, ctx: CommandContext) {
         files: listed.map(f => f.file),
         rolling,
         findings: [...findings, ...markedStatementFindings(listed)],
-        next: listed.length ? RUN_NEXT : null,
+        next: !listed.length
+            ? null
+            : listed.every(f => f.part === BEFORE_SCHEMA_PART)
+              ? RUN_BEFORE_SCHEMA_NEXT
+              : RUN_NEXT,
     });
     if (state.phase === 'empty') {
         return fail(upgradeDatabaseEmpty, {});

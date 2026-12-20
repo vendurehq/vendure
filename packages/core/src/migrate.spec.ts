@@ -1,4 +1,5 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { UpgradeStep } from '@vendure/common/lib/upgrade-steps';
 import BetterSqlite3 from 'better-sqlite3';
 import fs from 'fs-extra';
 import os from 'os';
@@ -38,6 +39,7 @@ import {
     getTemplate,
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    getUpgradeStepsPrepareTemplate,
     logSchemaChanges,
     makeMetadataQueryPortable,
     readChannelsEntityMapping,
@@ -936,6 +938,174 @@ describe('the migration of a v3 database with Channels', () => {
         }
     }, 60_000);
 
+    it('writes the upgrade steps of the plugins: before-schema alone first, the others into their migrations', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-migrate-plugin-steps-'));
+        const dbPath = path.join(tmpDir, 'test.sqlite');
+        const outputDir = path.join(tmpDir, 'migrations');
+        const cfg = {
+            dbConnectionOptions: {
+                type: 'better-sqlite3' as const,
+                database: dbPath,
+                logging: false as const,
+            },
+        };
+        const step = (phase: UpgradeStep['phase'], name: string, extra: Partial<UpgradeStep> = {}) => ({
+            package: '@acme/quotes-plugin',
+            version: '1.2.0',
+            phase,
+            import: '@acme/quotes-plugin/upgrade',
+            export: name,
+            ...extra,
+        });
+        const v4UpgradeSteps: UpgradeStep[] = [
+            step('before-schema', 'snapshotQuoteTaxes', { description: 'Copies the tax of each Quote' }),
+            step('after-channels', 'moveQuotes', { options: { batchSize: 500, currency: 'USD' } }),
+            // The name of a core helper of the same migration is imported under another name
+            { ...step('finish', 'removeLegacyChannelTables'), package: '@acme/other', import: '@acme/other' },
+            step('finish', 'dropQuoteChannels'),
+        ];
+        const v4Upgrade = { pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { currency: 'EUR' } } } };
+        try {
+            const seed = await generateMigration(cfg, { name: 'seed', outputDir, fromEmpty: true });
+            const db = new BetterSqlite3(dbPath);
+            db.pragma('foreign_keys = OFF');
+            runUpStatements(db, seed as string);
+            db.exec('DROP TABLE "store"');
+            db.exec('CREATE TABLE "channel" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL)');
+            db.close();
+            fs.removeSync(outputDir);
+
+            const prepareFile = await generateMigration(cfg, {
+                name: 'v4-upgrade',
+                outputDir,
+                v4Upgrade,
+                v4UpgradeSteps,
+            });
+            expect(fs.readdirSync(outputDir).map(file => file.replace(/^\d+-/, ''))).toEqual([
+                'v4-upgrade-0-prepare.ts',
+            ]);
+            const prepare = fs.readFileSync(prepareFile as string, 'utf-8');
+            expect(prepare).toContain('import { snapshotQuoteTaxes } from "@acme/quotes-plugin/upgrade";');
+            expect(prepare).toContain(
+                [
+                    '        // @acme/quotes-plugin 1.2.0: Copies the tax of each Quote',
+                    '        await snapshotQuoteTaxes(queryRunner);',
+                ].join('\n'),
+            );
+            expect(prepare).not.toContain('moveQuotes');
+            expect(prepare).toContain('Restore the backup of the database taken before the upgrade.');
+
+            // Until it has run, generating again writes it again
+            const className = /export class (V4Upgrade0Prepare\d+)/.exec(prepare)?.[1] ?? '';
+            const recorded = new BetterSqlite3(dbPath);
+            recorded.exec(
+                'CREATE TABLE "migrations" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "timestamp" bigint NOT NULL, "name" varchar NOT NULL)',
+            );
+            recorded
+                .prepare('INSERT INTO "migrations" ("timestamp", "name") VALUES (?, ?)')
+                .run(Number(/\d+$/.exec(className)?.[0]), className);
+            recorded.close();
+
+            await generateMigration(cfg, { name: 'v4-upgrade', outputDir, v4Upgrade, v4UpgradeSteps });
+            const files = fs.readdirSync(outputDir);
+            expect(files.map(file => file.replace(/^\d+-/, ''))).toEqual([
+                'v4-upgrade-0-prepare.ts',
+                'v4-upgrade-1-prepare.ts',
+                'v4-upgrade-2-schema.ts',
+                'v4-upgrade-3-data.ts',
+                'v4-upgrade-4-deferred-schema.ts',
+            ]);
+            const read = (i: number) => fs.readFileSync(path.join(outputDir, files[i]), 'utf-8');
+            const data = read(3);
+            expect(data).toContain('import { moveQuotes } from "@acme/quotes-plugin/upgrade";');
+            const calls = [
+                'await migrateChannelsFromV3(queryRunner',
+                '// With the options of "pluginSteps" in vendure-v4-upgrade.json, when this migration was generated',
+                [
+                    'await moveQuotes(queryRunner, {',
+                    '            "batchSize": 500,',
+                    '            "currency": "EUR"',
+                    '        });',
+                ].join('\n'),
+            ].map(text => data.indexOf(text));
+            expect(calls.every(index => index >= 0)).toBe(true);
+            expect([...calls].sort((a, b) => a - b)).toEqual(calls);
+            expect(data).not.toContain('dropQuoteChannels');
+
+            const deferred = read(4);
+            expect(deferred).toContain(
+                'import { removeLegacyChannelTables as removeLegacyChannelTables2 } from "@acme/other";',
+            );
+            expect(deferred).toContain('import { dropQuoteChannels } from "@acme/quotes-plugin/upgrade";');
+            const order = [
+                'await removeLegacyChannelTables2(queryRunner);',
+                'await dropQuoteChannels(queryRunner);',
+                'await removeLegacyChannelTables(queryRunner);',
+            ].map(text => deferred.indexOf(text));
+            expect(order.every(index => index >= 0)).toBe(true);
+            expect([...order].sort((a, b) => a - b)).toEqual(order);
+            for (const i of [1, 2]) {
+                expect(read(i)).not.toContain('@acme');
+            }
+
+            // A rolling deployment writes the finish steps into the comment of the later migration
+            for (const file of files.slice(1)) {
+                fs.removeSync(path.join(outputDir, file));
+            }
+            await generateMigration(cfg, {
+                name: 'v4-upgrade',
+                outputDir,
+                v4Upgrade: { ...v4Upgrade, rolling: true },
+                v4UpgradeSteps: v4UpgradeSteps.map(s =>
+                    s.export === 'dropQuoteChannels' ? { ...s, options: { batchSize: 50 } } : s,
+                ),
+            });
+            const rollingData = fs.readdirSync(outputDir).find(file => file.endsWith('-3-data.ts')) ?? '';
+            const rolling = fs.readFileSync(path.join(outputDir, rollingData), 'utf-8');
+            expect(rolling).toMatch(/^ {8}\/\/ await dropQuoteChannels\(queryRunner, \{$/m);
+            expect(rolling).toMatch(/^ {8}\/\/ {5}"batchSize": 50$/m);
+            expect(rolling).not.toContain('import { dropQuoteChannels');
+            // Each line of the lines of finish, also each line of a call with options, is a comment
+            const up = rolling.slice(rolling.indexOf('// A rolling deployment'), rolling.indexOf('\n   }'));
+            for (const line of up.split('\n')) {
+                expect(line).toMatch(/^( {8})?\/\//);
+            }
+        } finally {
+            fs.removeSync(tmpDir);
+        }
+    }, 60_000);
+
+    it('writes no plugin upgrade step on a database which is not a v3 database', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-migrate-plugin-steps-v4-'));
+        const outputDir = path.join(tmpDir, 'migrations');
+        try {
+            const file = await generateMigration(
+                {
+                    dbConnectionOptions: {
+                        type: 'better-sqlite3',
+                        database: path.join(tmpDir, 'test.sqlite'),
+                    },
+                },
+                {
+                    name: 'initial',
+                    outputDir,
+                    v4UpgradeSteps: [
+                        {
+                            package: '@acme/quotes-plugin',
+                            phase: 'before-schema',
+                            import: '@acme/quotes-plugin',
+                            export: 'snapshotQuoteTaxes',
+                        },
+                    ],
+                },
+            );
+            expect(path.basename(file as string)).toMatch(/^\d+-initial\.ts$/);
+            expect(fs.readFileSync(file as string, 'utf-8')).not.toContain('@acme');
+        } finally {
+            fs.removeSync(tmpDir);
+        }
+    }, 60_000);
+
     it('runs prepareChannelsMigration in a file of its own, and its down() refuses', () => {
         const template = getChannelsPrepareTemplate('v4-upgrade-1-prepare', 1700000000000);
         expect(template).toContain('export class V4Upgrade1Prepare1700000000000');
@@ -1032,6 +1202,38 @@ describe('the migration of a v3 database with Channels', () => {
         expect(template).not.toContain(formatted[1]);
     });
 
+    it('imports a step named like an import of the migration under another name', () => {
+        const step = (phase: UpgradeStep['phase'], name: string): UpgradeStep => ({
+            package: '@acme/quotes-plugin',
+            phase,
+            import: '@acme/quotes-plugin/upgrade',
+            export: name,
+        });
+        const prepare = getUpgradeStepsPrepareTemplate('v4-upgrade-0-prepare', 1699999999999, {
+            steps: [
+                step('before-schema', 'QueryRunner'),
+                step('before-schema', 'MigrationInterface'),
+                step('before-schema', 'queryRunner'),
+            ],
+        });
+        expect(prepare).toContain(
+            'import { QueryRunner as QueryRunner2, MigrationInterface as MigrationInterface2, queryRunner as queryRunner2 } from "@acme/quotes-plugin/upgrade";',
+        );
+        expect(prepare).toContain('import { MigrationInterface, QueryRunner } from "typeorm";');
+        expect(prepare).toContain('await QueryRunner2(queryRunner);');
+        expect(prepare).toContain('await MigrationInterface2(queryRunner);');
+        expect(prepare).toContain('await queryRunner2(queryRunner);');
+
+        const deferred = getChannelsDeferredSchemaTemplate('v4-upgrade-4-deferred-schema', 1700000000003, {
+            statements: [],
+            upgradeSteps: [step('finish', 'QueryRunner')],
+        });
+        expect(deferred).toContain(
+            'import { QueryRunner as QueryRunner2 } from "@acme/quotes-plugin/upgrade";',
+        );
+        expect(deferred).toContain('await QueryRunner2(queryRunner);');
+    });
+
     it('passes the entity mapping to migrateChannelsFromV3 and removeLegacyChannelTables as an object literal', () => {
         const entityMapping = {
             mapping: { Review: 'PoolScoped', Banner: null },
@@ -1071,6 +1273,13 @@ describe('the migration of a v3 database with Channels', () => {
     // A generated migration must compile in a project with the default tsconfig, which has no
     // resolveJsonModule. @vendure/core resolves to the source of the functions it imports.
     it('generates migrations which type-check', () => {
+        const pluginStep = (phase: UpgradeStep['phase'], name: string): UpgradeStep => ({
+            package: '@acme/quotes-plugin',
+            phase,
+            import: '@acme/quotes-plugin/upgrade',
+            export: name,
+            options: { batchSize: 100 },
+        });
         const entityMapping = {
             mapping: { Review: 'PoolScoped', Banner: null },
             source: 'vendure-v4-upgrade.json',
@@ -1087,12 +1296,22 @@ describe('the migration of a v3 database with Channels', () => {
                 [],
                 ['product_translation'],
             ),
+            '1700000000000-v4-upgrade-0-prepare.ts': getUpgradeStepsPrepareTemplate(
+                'v4-upgrade-0-prepare',
+                1699999999999,
+                { steps: [pluginStep('before-schema', 'snapshotQuoteTaxes')] },
+            ),
             '1700000000002-v4-upgrade-3-data.ts': getChannelsDataTemplate(
                 'v4-upgrade-3-data',
                 1700000000002,
                 {
-                    decisions: { customerPools: 'per-seller', sellerChannels: { brand: 'seller' } },
+                    decisions: {
+                        customerPools: 'per-seller',
+                        sellerChannels: { brand: 'seller' },
+                        pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { batchSize: 10 } } },
+                    },
                     entityMapping,
+                    upgradeSteps: [pluginStep('after-channels', 'moveQuotes')],
                 },
             ),
             '1700000000003-v4-upgrade-4-deferred-schema.ts': getChannelsDeferredSchemaTemplate(
@@ -1101,6 +1320,7 @@ describe('the migration of a v3 database with Channels', () => {
                 {
                     statements: ['        await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);'],
                     entityMapping,
+                    upgradeSteps: [pluginStep('finish', 'removeLegacyChannelTables')],
                 },
             ),
             '1700000000004-v4-upgrade-order-pricing-backfill.ts': getOrderPricingBackfillTemplate(
@@ -1127,6 +1347,18 @@ describe('the migration of a v3 database with Channels', () => {
                     `export { customerPoolPreset } from '${source('v4_0_upgrade_decisions')}';\n` +
                     `export { backfillOrderPricingSnapshot } from '${source('v4_0_order_pricing_backfill')}';\n`,
             );
+            // The module of the upgrade steps of a plugin
+            const steps = path.join(dir, 'quotes-upgrade.ts');
+            fs.writeFileSync(
+                steps,
+                `import type { QueryRunner } from 'typeorm';\n` +
+                    ['snapshotQuoteTaxes', 'moveQuotes', 'removeLegacyChannelTables']
+                        .map(
+                            name =>
+                                `export async function ${name}(queryRunner: QueryRunner, options?: { batchSize?: number }): Promise<void> {}\n`,
+                        )
+                        .join(''),
+            );
             const api = new API({ cwd: dir });
             try {
                 const program = api.createProgram(files, {
@@ -1139,7 +1371,7 @@ describe('the migration of a v3 database with Channels', () => {
                     module: ModuleKind.NodeNext,
                     moduleResolution: ModuleResolutionKind.NodeNext,
                     esModuleInterop: true,
-                    paths: { '@vendure/core': [stub] },
+                    paths: { '@vendure/core': [stub], '@acme/quotes-plugin/upgrade': [steps] },
                 });
                 const diagnostics = files.flatMap(file => [
                     ...program.getSyntacticDiagnostics(file),
@@ -1233,6 +1465,23 @@ describe('readUpgradeDecisions()', () => {
         write({ $schema: './schema.json', customerPool: 'per-seller', rollling: true });
         expect(() => readUpgradeDecisions()).toThrow(
             'vendure-v4-upgrade.json has unknown keys: "customerPool", "rollling".',
+        );
+    });
+
+    it('checks the options of the plugin upgrade steps', () => {
+        expect(
+            validateUpgradeDecisions(
+                { pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { batchSize: 10 } } } },
+                'the v4Upgrade option',
+            ),
+        ).toEqual({ pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { batchSize: 10 } } } });
+        expect(() =>
+            validateUpgradeDecisions(
+                { pluginSteps: { '@acme/quotes-plugin': { moveQuotes: 10 } } },
+                'the v4Upgrade option',
+            ),
+        ).toThrow(
+            '"pluginSteps" in the v4Upgrade option: "@acme/quotes-plugin"."moveQuotes" must be an object',
         );
     });
 

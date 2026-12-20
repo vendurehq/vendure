@@ -83,13 +83,14 @@ The phase is one of:
 | --- | --- | --- |
 | `empty` | The database has no Vendure tables. There is nothing to upgrade. A new v4 database is set up with `vendure migrate generate` and `vendure migrate run`. | None |
 | `v3` | The upgrade has not started. | `preview` |
+| `prepared` | Only the `0-prepare` migration has run, which holds the [upgrade steps of plugins](#upgrade-steps-of-plugins) that come before the schema. The other upgrade migrations are written next. | `generate` or `run` |
 | `in-progress` | Part of the upgrade has run. | `run` |
 | `finish-pending` | Everything has run, except the removal of the v3 tables, which a [rolling deployment](#rolling-deployments) defers. | `finish` |
 | `migrated` | The database is on v4. Nothing to do. | None |
 
-The steps, in the order they run, are `timestamptz` (PostgreSQL only, `not needed` elsewhere), `channels-schema`, `channels-data`, `order-pricing-schema`, `order-pricing-backfill`, `order-pricing-constraints` and `legacy-tables`. Each is `done`, `not run` or `not needed`. The command derives them from the database, not from a record of earlier runs.
+The steps, in the order they run, are `plugin-steps-before-schema` (only when a plugin declares steps that come before the schema, `not needed` otherwise), `timestamptz` (PostgreSQL only, `not needed` elsewhere), `channels-schema`, `channels-data`, `order-pricing-schema`, `order-pricing-backfill`, `order-pricing-constraints` and `legacy-tables`. Each is `done`, `not run` or `not needed`. The command derives them from the database, not from a record of earlier runs.
 
-`status` also runs the preflight checks, and exits with 1 when one finds a blocker. See [Findings](#findings) for the codes.
+`status` also runs the preflight checks, and exits with 1 when one finds a blocker. See [Findings](#findings) for the codes. It lists the [upgrade steps of plugins](#upgrade-steps-of-plugins) in `upgradeSteps`.
 
 **Done when:** `status` reports no blocker, and the phase is `v3`.
 
@@ -119,6 +120,7 @@ npx vendure migrate upgrade run
 
 1. When the migrations folder has no upgrade migration that has not run, it runs the checks of `preview`, and stops on a blocker or an open decision. Then it writes the migrations. See [The migrations the command writes](#the-migrations-the-command-writes).
 2. It runs the upgrade migrations that have not run, and reports each one.
+3. When a plugin declares steps that come before the schema, steps 1 and 2 first write and run only the `0-prepare` migration. Then `run` does steps 1 and 2 again, for the other migrations. See [Upgrade steps of plugins](#upgrade-steps-of-plugins).
 
 In a terminal, `run` shows what it will do and asks you to confirm. Without a terminal, it returns `incomplete` with a consent for each confirmation, and you run it again with their digests. See [Consents](#consents):
 
@@ -185,6 +187,7 @@ npx vendure migrate upgrade finish
 | `timestamptz` | On PostgreSQL, the date columns to convert, and the offset between the process timezone and the database timezone for each month. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in). |
 | `order-pricing` | The number of Orders to convert, the Orders that 3.8 rescaled, the 3.9 quote columns and the state of the v4 upgrade plugin. It does not time the backfill. To time it, [rehearse on a copy](#rehearsing-on-a-copy). |
 | `stock-settings` | The Channels whose stock settings the migration overwrites with the global ones. |
+| `plugin-steps` | The [upgrade steps of plugins](#upgrade-steps-of-plugins), and what the preview of each step reports. |
 
 `preview` takes these flags beside the shared ones:
 
@@ -196,7 +199,7 @@ npx vendure migrate upgrade finish
 | `--default-channel-assignments <value>` | Where the role grants on the default Channel go: `global` or `store`. Overrides the decisions file. |
 | `--seller <code...>`, `--seller-and-store <code...>`, `--store <code...>` | The kind of a Channel by its code, whatever detection finds. The flags replace `sellerChannels` of the decisions file. See [Seller channels](#seller-channels). |
 
-A database that is not on v3 is refused with the error `migrate.upgrade-preview-not-v3`.
+A database that is neither on v3 nor in the phase `prepared` is refused with the error `migrate.upgrade-preview-not-v3`.
 
 **Done when:** you have read each section, and the preview has no blocker and no open decision.
 
@@ -241,6 +244,14 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `upgrade-plugin-layout-incomplete` | blocker | The staging columns of the v4 upgrade plugin are only partly there. |
 | `stock-settings-overwritten` | warning | The migration overwrites stock settings that Channels have. |
 
+**Plugin step findings**, from `preview`, `generate` and `run`. A finding that the preview of a step returns has the code `<package>:<code>`, such as `@acme/quotes-plugin:quotes-without-owner`, and the severity the step gives it.
+
+| Code | Severity | Meaning |
+| --- | --- | --- |
+| `plugin-step-missing` | blocker | A package declares a step, but its module cannot be loaded or does not export the step or its preview. The migration that calls it would fail. |
+| `plugin-step-preview-failed` | warning | The preview of a step threw, or did not return a preview. |
+| `plugin-step-decisions-unknown` | warning | `pluginSteps` of the decisions file names a step that no installed package declares. |
+
 **Generate findings**, from `generate`:
 
 | Code | Severity | Meaning |
@@ -276,7 +287,8 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
     "entities": { "Brand": "StoreAware" },
     "importedOrders": "none",
     "v38RescaleRan": true,
-    "rolling": false
+    "rolling": false,
+    "pluginSteps": { "@acme/quotes-plugin": { "moveQuotes": { "batchSize": 100 } } }
 }
 ```
 
@@ -290,6 +302,7 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `importedOrders` | `"none"` | Not set | `none`: no Order was imported from another platform. It writes `isImportedOrder: () => false` into the order pricing backfill. For a rule, such as a custom field, edit `isImportedOrder` in that migration. See [Imported orders](/developer-guide/migrating-from-v3/order-pricing#imported-orders). |
 | `v38RescaleRan` | boolean | Not set | Whether the 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran. The backfill stops until it is set, when the database has lines that 3.8 rescaled. On a database from before 3.8, the migration sets it to `false`, and `true` is an error. See [The 3.8 rescale check](/developer-guide/migrating-from-v3/order-pricing#the-38-rescale-check). |
 | `rolling` | boolean | `false` | Keep the v3 tables until `finish`. The `--rolling` flag of `generate` and `run` overrides it. See [Rolling deployments](#rolling-deployments). |
+| `pluginSteps` | object of package name to an object of step export to options | Not set | Options of the [upgrade steps of plugins](#upgrade-steps-of-plugins), which override the options the package declares, key by key. A step whose preview asks for a decision names the option to set here. |
 
 A key `$schema` is accepted, so that an editor can validate the file. The CLI ships no schema file. Any other unknown key, such as a typo, and a value of the wrong type are an error that names the key: `migrate.upgrade-decisions-invalid`.
 
@@ -316,18 +329,19 @@ A digest covers the database (without credentials), and the migrations the comma
 
 | File | Written | What it does |
 | --- | --- | --- |
+| `<ts>-v4-upgrade-0-prepare.ts` | v3 database, when a plugin declares `before-schema` steps | Calls the [upgrade steps of plugins](#upgrade-steps-of-plugins) that come before the schema. It is written alone: the other files are written once it has run, so that the schema diff sees what the steps changed. |
 | `<ts>-v4-upgrade-timestamptz.ts` | PostgreSQL, when date columns are still `timestamp` | Converts the date columns to `timestamptz` with [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz). Its `down()` reverts them. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns). |
 | `<ts>-v4-upgrade-1-prepare.ts` | v3 database | Calls `prepareChannelsMigration`, which must run before the generated statements. It converts id columns, removes references to deleted rows, and copies the seller Channel of each order line. Data only. |
 | `<ts>-v4-upgrade-2-schema.ts` | Always | The generated statements. |
-| `<ts>-v4-upgrade-3-data.ts` | v3 database | Calls [`migrateChannelsFromV3`](/reference/typescript-api/migration/migrate-channels-from-v3) with the decisions as literal options. It runs every data-migration helper of the Channel redesign in order, and keeps the v3 tables. |
-| `<ts>-v4-upgrade-4-deferred-schema.ts` | v3 database, not `rolling` | The generated statements that drop `api_key_channels_channel`, which `migrateChannelsFromV3` reads, and the call of `removeLegacyChannelTables`, which drops the v3 tables. |
+| `<ts>-v4-upgrade-3-data.ts` | v3 database | Calls [`migrateChannelsFromV3`](/reference/typescript-api/migration/migrate-channels-from-v3) with the decisions as literal options. It runs every data-migration helper of the Channel redesign in order, and keeps the v3 tables. Then it calls the `after-channels` [upgrade steps of plugins](#upgrade-steps-of-plugins). |
+| `<ts>-v4-upgrade-4-deferred-schema.ts` | v3 database, not `rolling` | The generated statements that drop `api_key_channels_channel`, which `migrateChannelsFromV3` reads, the `finish` upgrade steps of plugins, and the call of `removeLegacyChannelTables`, which drops the v3 tables. |
 | `<ts>-v4-upgrade-upgrade-plugin-layout.ts` | The database was prepared with `@vendure/v4-upgrade-plugin` | Calls [`applyV4UpgradeLayout`](/reference/typescript-api/migration/apply-v4upgrade-layout), which gives the plugin's columns their v4 names and keeps the prices it filled in. If the database has only some of the plugin's columns, the command stops and lists the missing ones. |
 | `<ts>-v4-upgrade-order-pricing-backfill.ts` | v3 Orders | Calls [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot). It runs outside a transaction, on parallel connections, and resumes where it stopped. See [Migrating the order data](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data). |
 | `<ts>-v4-upgrade-order-pricing-constraints.ts` | v3 Orders | Sets the constraints of the price columns, and drops the tables of the upgrade plugin. |
 
-`finish` writes `<ts>-v4-upgrade-finish.ts` later. See [Rolling deployments](#rolling-deployments).
+`finish` writes `<ts>-v4-upgrade-finish.ts` later, with the `finish` upgrade steps of plugins. See [Rolling deployments](#rolling-deployments).
 
-The `down()` of `1-prepare`, `2-schema`, `3-data`, `4-deferred-schema` and the finish migration throws: restore the backup to go back to v3. The `down()` of the timestamptz migration and of the order pricing constraints migration reverts them. The order pricing backfill cannot be undone.
+The `down()` of `0-prepare`, `1-prepare`, `2-schema`, `3-data`, `4-deferred-schema` and the finish migration throws: restore the backup to go back to v3. The `down()` of the timestamptz migration and of the order pricing constraints migration reverts them. The order pricing backfill cannot be undone.
 
 The `3-data` migration looks like this:
 
@@ -379,7 +393,7 @@ npx vendure migrate upgrade run
 On MySQL and MariaDB, by migration:
 
 - **`2-schema`:** the next `run` generates the schema migration again from the database, and compares it with the file. When statements of the file have run, `run` asks for the `regenerateSchema` consent, keeps the old file as `<file>.orig`, and replaces the file with the statements that are left. Then it continues. Pass the digest with `--regenerate-schema`.
-- **`1-prepare`, `3-data`, the layout migration and the backfill:** these change data. They skip what is done, so a rerun continues. The backfill keeps the Orders it converted.
+- **`0-prepare`, `1-prepare`, `3-data`, the layout migration and the backfill:** these change data, or, for the upgrade steps of plugins, check what they changed. They skip what is done, so a rerun continues. The backfill keeps the Orders it converted.
 - **`4-deferred-schema`, the order pricing constraints and the finish migration:** the statements that ran are committed, and running them again can fail. Check which of its statements ran and remove them from the file, or restore the backup.
 
 The order pricing backfill runs outside a transaction on every database. It keeps the Orders it converted, and a rerun continues with the Orders that are left.
@@ -445,6 +459,18 @@ It refuses to drop the tables while rows of a Channel without a Store are left, 
 
 **Done when:** `finish` succeeds, you have acted on any "Not applied" grants, assignments and prices, and v4 starts without the warning.
 
+## Upgrade steps of plugins
+
+A plugin package can declare steps of its own for the upgrade, in the `vendure.upgrade` entry of its package.json. The command reads the entry of each package in the `dependencies` of your project, and writes a call of each step into the upgrade migrations:
+
+| Phase | Migration | When it runs |
+| --- | --- | --- |
+| `before-schema` | `0-prepare` | Before the schema of the upgrade is generated. `generate` writes this migration alone. Run it, then generate again. `run` does both. |
+| `after-channels` | `3-data` | After `migrateChannelsFromV3`, while the v3 tables still exist. |
+| `finish` | `4-deferred-schema`, or the finish migration of a rolling deployment | Before `removeLegacyChannelTables`. |
+
+Within a phase, the steps run by the name of the package, then in the order the package declares them. `preview` runs the preview of each step that has one, and `status` lists the steps. To pass a step other options, set them in `pluginSteps` of the decisions file. Nothing of this runs when Vendure starts. For how to declare steps in a plugin, see [Upgrade steps for plugin authors](/developer-guide/migrating-from-v3/plugin-upgrade-steps).
+
 ## Rehearsing on a copy
 
 `rehearse` runs the whole upgrade on a copy of your production database, so that you find a blocker, a failing migration and the duration of the order pricing backfill before the real upgrade. It needs the v4 packages.
@@ -494,6 +520,7 @@ The error codes of the upgrade:
 | `migrate.config-unreadable`, `config.resolver-failed` | The Vendure config could not be loaded. |
 | `migrate.upgrade-db-url-invalid` | `--db-url` is not a URL of a supported database. |
 | `migrate.upgrade-decisions-invalid` | The decisions file, or `vendure-v4-entities.json`, is not valid JSON, has an unknown key, or has a wrong value. |
+| `migrate.upgrade-steps-invalid` | A dependency of the project declares upgrade steps in its package.json that are not valid, or a package.json is not valid JSON. The message names the package or the file, and each problem. |
 | `migrate.upgrade-database-unreadable` | The database could not be opened or read. |
 | `migrate.upgrade-needs-v4-packages` | The command needs the v4 packages in the project. |
 | `migrate.upgrade-preview-not-v3` | The database is not on v3, so there is nothing to preview. |

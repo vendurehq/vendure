@@ -16,6 +16,7 @@ import { PREFLIGHT_CODES, runPreflight } from './preflight.js';
 import { upgradeRunDefinition } from './run/upgrade-run.command.js';
 import { resumeHint, resumeSchemaMigration } from './run/upgrade-run.run.js';
 import type { UpgradeRunOutput } from './run/upgrade-run.schema.js';
+import { upgradeStatusDefinition } from './status/upgrade-status.command.js';
 import {
     findUpgradeFiles,
     isUpgradeMigrationClass,
@@ -118,9 +119,26 @@ function executedMigrations(): string[] {
 /** The generator: one file per part, with one statement each, as `generateMigration()` writes them. */
 function generateMigration(
     _config: unknown,
-    options: { outputDir: string; v4Upgrade?: { rolling?: boolean } },
+    options: {
+        outputDir: string;
+        v4Upgrade?: { rolling?: boolean };
+        v4UpgradeSteps?: Array<{ phase: string }>;
+    },
 ) {
     fs.mkdirSync(options.outputDir, { recursive: true });
+    // As core does: the before-schema steps of the plugins are written alone, until they have run
+    if (
+        options.v4UpgradeSteps?.some(step => step.phase === 'before-schema') &&
+        !executedMigrations().some(name => name.startsWith('V4Upgrade0Prepare'))
+    ) {
+        const file = path.join(options.outputDir, '1700000000000-v4-upgrade-0-prepare.ts');
+        fs.writeFileSync(
+            file,
+            `export class ${className('0-prepare', 1700000000000)} {\n   public async up(queryRunner) {\n` +
+                '        await queryRunner.query(`-- 0-prepare`);\n   }\n\n   public async down(queryRunner) {\n   }\n}\n',
+        );
+        return Promise.resolve(file);
+    }
     PARTS.filter(part => !(options.v4Upgrade?.rolling && part === '4-deferred-schema')).forEach((part, i) => {
         const timestamp = 1700000000001 + i;
         fs.writeFileSync(
@@ -154,7 +172,8 @@ function runMigrations(state: { failIn?: string; rolling?: boolean } = {}) {
                 options?.onMigration?.({ migration: name, state: 'done' });
                 ran.push(name);
             }
-            if (ran.length) {
+            // The 0-prepare migration of the plugins does not change the schema of the upgrade
+            if (ran.some(name => !name.startsWith('V4Upgrade0Prepare'))) {
                 upgradeDatabase({ rolling: !!state.rolling });
             }
             return Promise.resolve(ran);
@@ -512,6 +531,127 @@ describe('vendure migrate upgrade run', () => {
 
         expect(envelope.error?.code).toBe('migrate.upgrade-run-not-loaded');
         expect(envelope.error?.message).toContain('1700000000001-v4-upgrade-1-prepare.ts');
+    });
+});
+
+describe('the upgrade steps of the plugins that come before the schema', () => {
+    /** A project whose plugin package declares a step of each phase. */
+    function installPlugin() {
+        fs.writeFileSync(
+            path.join(dir, 'package.json'),
+            JSON.stringify({
+                name: 'shop',
+                dependencies: { '@vendure/core': '4.0.0', '@acme/quotes': '1.0.0' },
+            }),
+        );
+        const pluginDir = path.join(dir, 'node_modules/@acme/quotes');
+        fs.mkdirSync(pluginDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(pluginDir, 'package.json'),
+            JSON.stringify({
+                name: '@acme/quotes',
+                vendure: {
+                    upgrade: {
+                        steps: [
+                            { phase: 'before-schema', import: '@acme/quotes', export: 'snapshotQuotes' },
+                            { phase: 'after-channels', import: '@acme/quotes', export: 'moveQuotes' },
+                        ],
+                    },
+                },
+            }),
+        );
+    }
+
+    beforeEach(() => {
+        installPlugin();
+        vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('generate writes the 0-prepare migration alone, and the others once it has run', async () => {
+        createV3Database();
+
+        const first = await generate();
+
+        expect(first.exitCode).toBe(0);
+        const output = first.envelope.output as UpgradeGenerateOutput;
+        expect(fileNames(output.files)).toEqual(['1700000000000-v4-upgrade-0-prepare.ts']);
+        expect(output.next?.path).toEqual(['migrate', 'upgrade', 'run']);
+        expect(output.next?.description).toContain('0-prepare');
+        expect(project.core.generateMigration).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                v4UpgradeSteps: [
+                    expect.objectContaining({ package: '@acme/quotes', export: 'snapshotQuotes' }),
+                    expect.objectContaining({ package: '@acme/quotes', export: 'moveQuotes' }),
+                ],
+            }),
+        );
+        const status = await runCommandInHarness(upgradeStatusDefinition, baseInput());
+        expect(status.envelope.output).toMatchObject({
+            phase: 'v3',
+            steps: expect.arrayContaining([{ step: 'plugin-steps-before-schema', state: 'pending' }]),
+            upgradeSteps: [
+                expect.objectContaining({ phase: 'before-schema', export: 'snapshotQuotes' }),
+                expect.objectContaining({ phase: 'after-channels', export: 'moveQuotes' }),
+            ],
+        });
+
+        recordMigration(className('0-prepare', 1700000000000));
+        const prepared = await runCommandInHarness(upgradeStatusDefinition, baseInput());
+        expect(prepared.envelope.output).toMatchObject({
+            phase: 'prepared',
+            next: { path: ['migrate', 'upgrade', 'generate'] },
+        });
+
+        const second = await generate();
+
+        expect(second.envelope.output).toMatchObject({ phase: 'prepared', written: true });
+        expect(fileNames((second.envelope.output as UpgradeGenerateOutput).files)).toEqual([
+            '1700000000001-v4-upgrade-1-prepare.ts',
+            '1700000000002-v4-upgrade-2-schema.ts',
+            '1700000000003-v4-upgrade-3-data.ts',
+            '1700000000004-v4-upgrade-4-deferred-schema.ts',
+            '1700000000005-v4-upgrade-order-pricing-backfill.ts',
+        ]);
+    });
+
+    it('run runs the 0-prepare migration, then generates and runs the others', async () => {
+        createV3Database();
+
+        const { envelope, exitCode } = await runUpgrade();
+
+        expect(exitCode, JSON.stringify(envelope.error)).toBe(0);
+        const output = envelope.output as UpgradeRunOutput;
+        expect(output.migrationsRan).toEqual([
+            className('0-prepare', 1700000000000),
+            ...PARTS.map((part, i) => className(part, 1700000000001 + i)),
+        ]);
+        expect(fileNames(output.generated)).toHaveLength(6);
+        expect(output.phase).toBe('migrated');
+        expect(project.core.generateMigration).toHaveBeenCalledTimes(2);
+    });
+
+    it('run continues after a failure in the 0-prepare migration', async () => {
+        createV3Database();
+        project.core.runMigrations = runMigrations({ failIn: '0-prepare' });
+
+        const failed = await runUpgrade();
+
+        expect(failed.envelope.error).toMatchObject({ code: 'migrate.upgrade-run-failed' });
+        expect(failed.envelope.error?.message).toContain('The upgrade steps of the plugins skip the work');
+        expect(executedMigrations()).toEqual([]);
+
+        project.core.runMigrations = runMigrations();
+        const resumed = await runUpgrade();
+
+        expect(resumed.exitCode, JSON.stringify(resumed.envelope)).toBe(0);
+        const output = resumed.envelope.output as UpgradeRunOutput;
+        expect(output.migrationsRan[0]).toBe(className('0-prepare', 1700000000000));
+        expect(output.phase).toBe('migrated');
     });
 });
 

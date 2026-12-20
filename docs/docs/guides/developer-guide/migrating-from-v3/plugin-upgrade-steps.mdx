@@ -1,0 +1,198 @@
+---
+title: "Upgrade Steps for Plugin Authors"
+metaTitle: "Vendure v4 Upgrade Steps for Plugin Authors"
+metaDescription: "How a Vendure plugin package declares its own steps for the v3 to v4 database upgrade: the package.json entry, the phases, the preview, and the rules for idempotent steps."
+order: 14
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+When the data of your plugin must change in the upgrade from v3 to v4, the plugin package can declare upgrade steps. [`vendure migrate upgrade`](/developer-guide/migrating-from-v3/database-migration) writes a call of each step into the upgrade migrations of every project that has the package in its `dependencies`, in the place of its phase. The users of the plugin do not write a migration or call a helper.
+
+A step is a function that takes the `QueryRunner` of the migration. Vendure never loads it when it starts: only the generated migrations import it, and the CLI loads it to run its preview.
+
+## Declaring the steps
+
+List the steps in `vendure.upgrade.steps` of the package.json:
+
+```json
+{
+    "name": "@acme/quotes-plugin",
+    "version": "2.0.0",
+    "exports": {
+        ".": "./dist/index.js",
+        "./upgrade": "./dist/upgrade.js"
+    },
+    "vendure": {
+        "upgrade": {
+            "steps": [
+                {
+                    "phase": "before-schema",
+                    "import": "@acme/quotes-plugin/upgrade",
+                    "export": "snapshotQuoteTaxes",
+                    "description": "Copies the tax rate of each Quote line before v4 drops its column"
+                },
+                {
+                    "phase": "after-channels",
+                    "import": "@acme/quotes-plugin/upgrade",
+                    "export": "moveQuotesToStores",
+                    "options": { "batchSize": 500 },
+                    "preview": "previewMoveQuotesToStores",
+                    "description": "Moves the owner of each Quote from its Channel to its Store"
+                },
+                {
+                    "phase": "finish",
+                    "import": "@acme/quotes-plugin/upgrade",
+                    "export": "dropQuoteChannels"
+                }
+            ]
+        }
+    }
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `phase` | Yes | Where the step runs: `before-schema`, `after-channels` or `finish`. See [Phases](#phases). |
+| `import` | Yes | The module that exports the step: the package itself, or a subpath of it. |
+| `export` | Yes | The name of the exported function. Unique within the package. |
+| `options` | No | The options of the call, as a JSON object. |
+| `preview` | No | The name of an exported function of the same module that previews the step. See [The preview](#the-preview). |
+| `description` | No | What the step does, in one sentence. The preview and the generated migration show it. |
+
+Keys the CLI does not know are ignored. An invalid entry stops every `vendure migrate upgrade` command with the error `migrate.upgrade-steps-invalid`, which names the package and each problem.
+
+Put the steps in a module of their own, such as `@acme/quotes-plugin/upgrade`, which does not import the plugin itself. The CLI loads it to run the preview, and the plugin's module would start more than the step needs.
+
+The generated migration calls the step with the options of its declaration, and the user can override them key by key in `pluginSteps` of the decisions file:
+
+```json
+{
+    "pluginSteps": {
+        "@acme/quotes-plugin": { "moveQuotesToStores": { "batchSize": 100 } }
+    }
+}
+```
+
+`generate` writes the options into the call as a literal, so the migration does not read the package.json or the decisions file when it runs:
+
+```ts
+import { migrateChannelsFromV3 } from "@vendure/core";
+import { moveQuotesToStores } from "@acme/quotes-plugin/upgrade";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+export class V4Upgrade3Data1700000000003 implements MigrationInterface {
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        await migrateChannelsFromV3(queryRunner, {
+            // ...
+        });
+
+        // The upgrade steps of the plugins, which run once the Stores, Markets, SalesChannels and
+        // Sellers exist. Each one skips the work which is done.
+        // @acme/quotes-plugin 2.0.0: Moves the owner of each Quote from its Channel to its Store
+        // With the options of "pluginSteps" in vendure-v4-upgrade.json, when this migration was generated
+        await moveQuotesToStores(queryRunner, {
+            "batchSize": 100
+        });
+   }
+   // ...
+}
+```
+
+## Writing a step
+
+A step has this signature. The types are in `@vendure/common/lib/upgrade-steps`.
+
+```ts
+import type { QueryRunner } from 'typeorm';
+
+export async function moveQuotesToStores(
+    queryRunner: QueryRunner,
+    options: { batchSize?: number } = {},
+): Promise<void> {
+    // ...
+}
+```
+
+A step may:
+
+- read and write the database with `queryRunner.query()` and the schema methods of the `QueryRunner`, such as `hasTable()`, `hasColumn()` and `addColumn()`;
+- call the data-migration helpers that `@vendure/core` exports;
+- log with `Logger` of `@vendure/core`.
+
+A step must not:
+
+- use the entities or repositories of the plugin or of core. Their metadata is the v4 schema, and the database is between v3 and v4 while the upgrade runs;
+- use services, the injector or a `RequestContext`. No Vendure server runs;
+- start, commit or roll back a transaction. The migration owns it;
+- read the package.json, the decisions file or the environment for its options. Take them as the `options` argument.
+
+Use the `entityPrefix` of the config in table names, from `queryRunner.connection.options.entityPrefix`, and quote names with `queryRunner.connection.driver.escape()`, so that the step runs on PostgreSQL, MySQL, MariaDB and SQLite.
+
+To stop the upgrade, throw an `Error`. `run` exits with the error `migrate.upgrade-run-failed`, which gives your message and names the migration.
+
+## Phases
+
+| Phase | Migration | The database then | Use it to |
+| --- | --- | --- | --- |
+| `before-schema` | `0-prepare` | Still the v3 schema. No other upgrade migration has run. | Keep data that the schema of the upgrade drops or changes, for example by copying a column that v4 removes. The schema of the upgrade is generated after this migration has run, so the diff sees what the step changed: a column the step adds for a v4 entity is not added again. |
+| `after-channels` | `3-data` | The v4 schema, filled by `migrateChannelsFromV3`: the Stores, Markets, SalesChannels, CustomerPools and Sellers exist. The v3 tables, such as `channel` and the `*_channels_channel` tables, still exist. | Move data from Channels to Stores, Sellers or CustomerPools, and fill columns that v4 adds to the plugin's entities. |
+| `finish` | `4-deferred-schema`, or the finish migration of a rolling deployment | The upgrade has run. The v3 tables still exist, and are removed right after the step. With a rolling deployment, v3 servers have written to them until now. | Remove data of the plugin that refers to the v3 tables, or copy what v3 servers wrote during a rolling deployment. |
+
+The `before-schema` steps make the upgrade one more run: `generate` writes the `0-prepare` migration alone, and the other migrations once it has run. `run` does both in one command. While only `0-prepare` has run, `status` reports the phase `prepared`.
+
+Within a phase, the steps of all packages run by the name of the package, then in the order the package lists them. A step cannot ask to run after the step of another package. If yours depends on another plugin, check in the step that its work is done, and throw if it is not.
+
+## Idempotency and resuming
+
+The upgrade can stop part way, and the user runs it again. Each step must therefore skip the work it has done, and give the same result however often it runs:
+
+- **On PostgreSQL and SQLite** each migration runs in a transaction. A failure rolls back the whole migration, with the work of your step and of every call before it in that migration, such as `migrateChannelsFromV3` in `3-data`. The next run starts the migration again.
+- **On MySQL and MariaDB** each schema statement commits on its own. A `before-schema` step that adds a table and then fails leaves the table, and the migration is not recorded as run. Check before each schema change, for example with `hasTable()` and `hasColumn()`.
+- **Data** changes should find the rows that are not done yet, for example with `WHERE "storeId" IS NULL`, rather than rely on a record of their own. Write large tables in batches.
+
+The `down()` of the upgrade migrations throws: the way back to v3 is the backup. Your step needs no reverse.
+
+<Callout type="tip">
+Test the step on a copy of a real v3 database with `npx vendure migrate upgrade rehearse --db-url <copy>`, and stop it part way, for example by throwing on purpose, then run it again. See [Rehearsing on a copy](/developer-guide/migrating-from-v3/database-migration#rehearsing-on-a-copy).
+</Callout>
+
+## The preview
+
+`vendure migrate upgrade preview` runs the `preview` export of each step, before any upgrade migration has run, on a read-only connection to the v3 database. `generate` and `run` run it too, before they write the migrations. The preview gets the same options as the step. When the step has no options, neither is given any, so `options` is `undefined` in both. Give it a default value, as in the example. The preview returns what the step will change:
+
+```ts
+import type { UpgradeStepPreview } from '@vendure/common/lib/upgrade-steps';
+import type { QueryRunner } from 'typeorm';
+
+export async function previewMoveQuotesToStores(
+    queryRunner: QueryRunner,
+    options: { batchSize?: number; currency?: string } = {},
+): Promise<UpgradeStepPreview> {
+    const [{ n }] = await queryRunner.query(`SELECT COUNT(*) AS n FROM quote`);
+    return {
+        summary: `Moves ${Number(n)} Quotes to the Store of their Channel`,
+        findings: options.currency
+            ? []
+            : [
+                  {
+                      code: 'quote-currency',
+                      severity: 'decision',
+                      message: 'Quotes in several currencies: set the currency to convert them to.',
+                  },
+              ],
+    };
+}
+```
+
+| Severity | Effect |
+| --- | --- |
+| `info`, `warning` | Reported. |
+| `decision` | `preview`, `generate` and `run` stop with exit code 3 until the user sets the option in `pluginSteps` of the decisions file. |
+| `blocker` | `generate` and `run` write and run nothing. |
+
+The code of a finding is shown as `<package>:<code>`, such as `@acme/quotes-plugin:quote-currency`. Keep your codes stable, so that scripts can match on them.
+
+Every preview runs against the v3 schema, also the preview of an `after-channels` or a `finish` step. It must only read the database. A preview that throws is reported as the warning `plugin-step-preview-failed`. When the module does not export the step or its preview, the finding is the blocker `plugin-step-missing`.
+
+The preview runs only when the project has the version of the plugin that declares it installed. A project that has not upgraded its packages yet still has the v3 version of the plugin.

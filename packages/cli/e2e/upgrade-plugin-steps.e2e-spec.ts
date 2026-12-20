@@ -1,0 +1,549 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+/**
+ * E2E tests of the upgrade steps that plugin packages declare in `vendure.upgrade.steps` of their
+ * package.json, on databases that a real Vendure 3.8 release wrote (tools/e2e/v3-fixtures), of the
+ * database type of `DB`. The project has a test plugin package with a step of each phase and a
+ * preview. The built CLI runs in a process of its own, as a user runs it.
+ */
+import {
+    dropV3Fixture,
+    fixtureDbOf,
+    LoadedV3Fixture,
+    loadV3Fixture,
+    V3_FIXTURE_BUILD_TIMEOUT_MS,
+    V3_FIXTURE_CUSTOM_FIELDS,
+} from '@tools/e2e/v3-fixtures';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const CLI_DIR = path.join(__dirname, '..');
+const PACKAGES_DIR = path.join(CLI_DIR, '..');
+const requireHere = createRequire(__filename);
+const DB = fixtureDbOf();
+const MINOR = '3.8';
+const RUN_TIMEOUT_MS = 5 * 60_000;
+const PLUGIN = 'upgrade-steps-test-plugin';
+/** The environment variable that makes the after-channels step fail, after it has written its row. */
+const FAIL_ENV = 'UPGRADE_STEPS_TEST_FAIL';
+
+/**
+ * The module of the test plugin's upgrade steps. Each step records that it ran in a table of its
+ * own, once, whatever how often it runs: a run that stops part way runs it again. It reads a v3
+ * column before the schema, the Stores after the Channels and the v3 Channels before they are
+ * removed, so a step in the wrong place fails.
+ */
+const PLUGIN_MODULE = `
+const TABLE = 'test_upgrade_step';
+
+async function record(queryRunner, id, value) {
+    await queryRunner.query(
+        'CREATE TABLE IF NOT EXISTS ' + TABLE + ' (id varchar(64) PRIMARY KEY, value varchar(255) NOT NULL)',
+    );
+    const [{ n }] = await queryRunner.query("SELECT COUNT(*) AS n FROM " + TABLE + " WHERE id = '" + id + "'");
+    if (Number(n) === 0) {
+        await queryRunner.query("INSERT INTO " + TABLE + " (id, value) VALUES ('" + id + "', '" + value + "')");
+    }
+}
+
+async function count(queryRunner, sql) {
+    const [{ n }] = await queryRunner.query(sql);
+    return Number(n);
+}
+
+const q = (queryRunner, name) => queryRunner.connection.driver.escape(name);
+
+exports.copySellerLines = async function (queryRunner, options) {
+    // The v3 column that the schema of the upgrade drops
+    const lines = await count(
+        queryRunner,
+        'SELECT COUNT(*) AS n FROM ' + q(queryRunner, 'order_line') + ' WHERE ' + q(queryRunner, 'sellerChannelId') + ' IS NOT NULL',
+    );
+    await record(queryRunner, 'before-schema', options.label + ':' + lines);
+};
+
+exports.recordStores = async function (queryRunner, options) {
+    const stores = await count(queryRunner, 'SELECT COUNT(*) AS n FROM ' + q(queryRunner, 'store'));
+    await record(queryRunner, 'after-channels', String(stores));
+    if (process.env.${FAIL_ENV} === 'after-channels') {
+        throw new Error('The after-channels step of the test plugin failed on purpose');
+    }
+};
+
+exports.previewRecordStores = async function (queryRunner, options = {}) {
+    const channels = await count(queryRunner, 'SELECT COUNT(*) AS n FROM ' + q(queryRunner, 'channel'));
+    return {
+        summary: 'Records the Stores of ' + channels + ' Channels',
+        findings: options.confirmed
+            ? []
+            : [{ code: 'confirm', severity: 'decision', message: 'Confirm the test step' }],
+    };
+};
+
+exports.recordLegacyChannels = async function (queryRunner) {
+    const channels = await count(queryRunner, 'SELECT COUNT(*) AS n FROM ' + q(queryRunner, 'channel'));
+    await record(queryRunner, 'finish', String(channels));
+};
+`;
+
+const PLUGIN_TYPES = `import type { QueryRunner } from 'typeorm';
+export declare function copySellerLines(queryRunner: QueryRunner, options: { label: string }): Promise<void>;
+export declare function recordStores(queryRunner: QueryRunner, options: { confirmed?: boolean }): Promise<void>;
+export declare function recordLegacyChannels(queryRunner: QueryRunner): Promise<void>;
+`;
+
+/** The folder of an installed package, whose `exports` may not include its package.json. */
+function packageDir(name: string): string {
+    let dir = path.dirname(requireHere.resolve(name));
+    while (
+        !fs.existsSync(path.join(dir, 'package.json')) ||
+        JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8')).name !== name
+    ) {
+        dir = path.dirname(dir);
+    }
+    return dir;
+}
+
+interface CliRun {
+    exitCode: number | null;
+    signal: NodeJS.Signals | null;
+    envelope: {
+        status?: string;
+        output?: any;
+        error?: { code: string; message: string };
+        needs?: Array<{ kind: string; consent?: string; digest?: string; code?: string }>;
+    };
+    stderr: string;
+}
+
+/** A v4 project around a copy of the fixture, with the test plugin package installed. */
+class PluginStepsProject {
+    private constructor(
+        readonly dir: string,
+        readonly fixture: LoadedV3Fixture,
+    ) {}
+
+    static async create(name: string): Promise<PluginStepsProject> {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vendure-upgrade-steps-${name}-`));
+        const fixture = await loadV3Fixture(MINOR, DB, {
+            name: `upgrade_steps_${name}`.replace(/-/g, '_'),
+            sqliteDir: dir,
+            sqliteDriver: 'better-sqlite3',
+        });
+        const project = new PluginStepsProject(dir, fixture);
+        project.writeFiles();
+        // The fixture's Supplier plugin is not part of this project
+        await project.query(async dataSource => {
+            const queryRunner = dataSource.createQueryRunner();
+            try {
+                await queryRunner.dropTable('supplier_channels_channel');
+            } finally {
+                await queryRunner.release();
+            }
+        });
+        return project;
+    }
+
+    private writeFiles() {
+        const modules = path.join(this.dir, 'node_modules');
+        fs.mkdirSync(path.join(modules, '@vendure'), { recursive: true });
+        fs.symlinkSync(path.join(PACKAGES_DIR, 'core'), path.join(modules, '@vendure/core'), 'dir');
+        fs.symlinkSync(path.join(PACKAGES_DIR, 'common'), path.join(modules, '@vendure/common'), 'dir');
+        fs.symlinkSync(packageDir('typeorm'), path.join(modules, 'typeorm'), 'dir');
+        const plugin = path.join(modules, PLUGIN);
+        fs.mkdirSync(plugin);
+        this.write(`node_modules/${PLUGIN}/package.json`, {
+            name: PLUGIN,
+            version: '1.0.0',
+            main: 'index.js',
+            types: 'index.d.ts',
+            vendure: {
+                upgrade: {
+                    steps: [
+                        {
+                            phase: 'before-schema',
+                            import: PLUGIN,
+                            export: 'copySellerLines',
+                            options: { label: 'lines' },
+                            description: 'Counts the order lines of the seller Channels',
+                        },
+                        {
+                            phase: 'after-channels',
+                            import: PLUGIN,
+                            export: 'recordStores',
+                            preview: 'previewRecordStores',
+                        },
+                        { phase: 'finish', import: PLUGIN, export: 'recordLegacyChannels' },
+                    ],
+                },
+            },
+        });
+        fs.writeFileSync(path.join(plugin, 'index.js'), PLUGIN_MODULE);
+        fs.writeFileSync(path.join(plugin, 'index.d.ts'), PLUGIN_TYPES);
+        this.write('package.json', {
+            name: 'v4-shop',
+            private: true,
+            dependencies: { '@vendure/core': '4.0.0', [PLUGIN]: '1.0.0' },
+        });
+        this.write('tsconfig.json', {
+            compilerOptions: {
+                module: 'commonjs',
+                target: 'es2022',
+                strict: true,
+                esModuleInterop: true,
+                skipLibCheck: true,
+                experimentalDecorators: true,
+            },
+        });
+        fs.mkdirSync(path.join(this.dir, 'src'));
+        fs.writeFileSync(
+            path.join(this.dir, 'src/vendure-config.ts'),
+            `import { NoopLogger, VendureConfig } from '@vendure/core';
+import path from 'node:path';
+
+const upgrade = JSON.parse(process.env.UPGRADE_E2E_CONFIG ?? '{}');
+
+export const config: VendureConfig = {
+    apiOptions: { port: 3000 },
+    authOptions: { tokenMethod: 'bearer' },
+    logger: new NoopLogger(),
+    dbConnectionOptions: {
+        ...upgrade.dbConnectionOptions,
+        synchronize: false,
+        logging: false,
+        migrations: [path.join(__dirname, '../migrations/*.ts')],
+    },
+    paymentOptions: { paymentMethodHandlers: [] },
+    customFields: upgrade.customFields,
+    plugins: [],
+};
+`,
+        );
+        const migrations = path.join(this.dir, 'migrations');
+        fs.mkdirSync(migrations);
+        for (const name of this.fixture.manifest.migrations) {
+            const timestamp = /(\d+)$/.exec(name)![1];
+            fs.writeFileSync(
+                path.join(migrations, `${timestamp}-v3.ts`),
+                `export class ${name} { async up() {} async down() {} }\n`,
+            );
+        }
+        this.writeDecisions({});
+    }
+
+    writeDecisions(extra: object) {
+        this.write('vendure-v4-upgrade.json', {
+            defaultChannelAssignments: 'global',
+            sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store' },
+            customerPools: 'shared',
+            ...extra,
+        });
+    }
+
+    private write(file: string, content: object) {
+        fs.writeFileSync(path.join(this.dir, file), `${JSON.stringify(content, null, 2)}\n`);
+    }
+
+    cli(args: string[], env: Record<string, string> = {}): CliRun {
+        const child = spawnSync(process.execPath, [path.join(CLI_DIR, 'dist/cli.js'), ...args, '--json'], {
+            cwd: this.dir,
+            encoding: 'utf-8',
+            env: {
+                ...process.env,
+                UPGRADE_E2E_CONFIG: JSON.stringify({
+                    dbConnectionOptions: this.fixture.dbConnectionOptions,
+                    customFields: V3_FIXTURE_CUSTOM_FIELDS,
+                }),
+                ...env,
+            },
+            maxBuffer: 64 * 1024 * 1024,
+        });
+        const last = child.stdout.trim().split('\n').at(-1);
+        return {
+            exitCode: child.status,
+            signal: child.signal,
+            envelope: last ? JSON.parse(last) : {},
+            stderr: child.stderr,
+        };
+    }
+
+    /** Runs a command, and gives each consent it asks for, as a caller that agreed would. */
+    cliWithConsents(args: string[], env: Record<string, string> = {}): CliRun {
+        const consents: string[] = [];
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const result = this.cli([...args, ...consents], env);
+            const needs = (result.envelope.needs ?? []).filter(need => need.kind === 'consent');
+            if (result.envelope.status !== 'incomplete' || !needs.length) {
+                return result;
+            }
+            for (const need of needs) {
+                consents.push(
+                    `--${need.consent!.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`,
+                    need.digest!,
+                );
+            }
+        }
+        throw new Error(`${args.join(' ')} kept asking for consents`);
+    }
+
+    files(): string[] {
+        return fs.readdirSync(path.join(this.dir, 'migrations')).sort();
+    }
+
+    async query<T>(work: (dataSource: DataSource) => Promise<T>): Promise<T> {
+        const dataSource = new DataSource({
+            ...this.fixture.dbConnectionOptions,
+            entities: [],
+            synchronize: false,
+            logging: false,
+        });
+        await dataSource.initialize();
+        try {
+            return await work(dataSource);
+        } finally {
+            await dataSource.destroy();
+        }
+    }
+
+    async upgradeMigrationsRan(): Promise<string[]> {
+        return this.query(async dataSource => {
+            const name = dataSource.driver.escape('name');
+            const rows: Array<{ name: string }> = await dataSource.query(
+                `SELECT ${name} AS ${name} FROM ${dataSource.driver.escape('migrations')} ORDER BY ${dataSource.driver.escape('id')}`,
+            );
+            return rows.map(row => row.name).filter(n => n.startsWith('V4Upgrade'));
+        });
+    }
+
+    /** The rows that the steps of the test plugin wrote, by step. */
+    async stepRows(): Promise<Record<string, string>> {
+        return this.query(async dataSource => {
+            const queryRunner = dataSource.createQueryRunner();
+            try {
+                if (!(await queryRunner.hasTable('test_upgrade_step'))) {
+                    return {};
+                }
+                const rows: Array<{ id: string; value: string }> = await dataSource.query(
+                    'SELECT id, value FROM test_upgrade_step',
+                );
+                return Object.fromEntries(rows.map(row => [row.id, row.value]));
+            } finally {
+                await queryRunner.release();
+            }
+        });
+    }
+
+    async close() {
+        try {
+            await dropV3Fixture(this.fixture);
+        } finally {
+            fs.rmSync(this.dir, { recursive: true, force: true });
+        }
+    }
+}
+
+/** The part of each upgrade migration, such as `2-schema`. */
+function partsOf(migrations: string[]): string[] {
+    return migrations.map(name =>
+        /^V4Upgrade(\w+?)\d+$/
+            .exec(name)![1]
+            .replace(/([a-z])([A-Z])/g, '$1-$2')
+            .replace(/^(\d)/, '$1-')
+            .toLowerCase(),
+    );
+}
+
+const expectedParts = [
+    '0-prepare',
+    ...(DB === 'postgres' ? ['timestamptz'] : []),
+    '1-prepare',
+    '2-schema',
+    '3-data',
+    '4-deferred-schema',
+    'order-pricing-backfill',
+    'order-pricing-constraints',
+];
+
+function expectVerified(project: PluginStepsProject, phase: 'migrated' | 'finish-pending') {
+    const verified = project.cli(['migrate', 'upgrade', 'verify']);
+    expect(verified.exitCode, JSON.stringify(verified.envelope.output?.findings)).toBe(0);
+    expect(verified.envelope.output).toMatchObject({ phase, schemaChanges: [], dataMigrations: [] });
+}
+
+describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`, () => {
+    describe('an upgrade that fails inside the steps, and continues', () => {
+        let project: PluginStepsProject;
+
+        beforeAll(async () => {
+            project = await PluginStepsProject.create('resume');
+        }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+        afterAll(async () => {
+            await project?.close();
+        });
+
+        it(
+            'preview runs the preview of a step, and needs the decision it asks for',
+            () => {
+                const open = project.cli(['migrate', 'upgrade', 'preview']);
+
+                expect(open.envelope.status, open.envelope.error?.message).toBe('incomplete');
+                expect(open.envelope.needs?.map(need => need.code)).toEqual([`${PLUGIN}:confirm`]);
+                const steps = open.envelope.output.previews.pluginSteps;
+                expect(steps.map((s: { export: string; phase: string }) => [s.phase, s.export])).toEqual([
+                    ['before-schema', 'copySellerLines'],
+                    ['after-channels', 'recordStores'],
+                    ['finish', 'recordLegacyChannels'],
+                ]);
+                expect(steps[1].summary).toMatch(/^Records the Stores of \d+ Channels$/);
+
+                project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+                const answered = project.cli(['migrate', 'upgrade', 'preview']);
+
+                expect(answered.exitCode, JSON.stringify(answered.envelope.output?.findings)).toBe(0);
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'status lists the steps, and generate writes the 0-prepare migration alone',
+            () => {
+                const status = project.cli(['migrate', 'upgrade', 'status']);
+                expect(status.envelope.output.phase).toBe('v3');
+                expect(status.envelope.output.steps[0]).toEqual({
+                    step: 'plugin-steps-before-schema',
+                    state: 'pending',
+                });
+                expect(status.envelope.output.upgradeSteps).toHaveLength(3);
+
+                const generated = project.cli(['migrate', 'upgrade', 'generate']);
+
+                expect(generated.exitCode, generated.envelope.error?.message).toBe(0);
+                const files = generated.envelope.output.files.map((f: string) => path.basename(f));
+                expect(files).toEqual([expect.stringMatching(/^\d+-v4-upgrade-0-prepare\.ts$/)]);
+                const content = fs.readFileSync(generated.envelope.output.files[0], 'utf-8');
+                expect(content).toContain(`import { copySellerLines } from "${PLUGIN}";`);
+                expect(content).toContain('await copySellerLines(queryRunner, {');
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'a run killed inside the 0-prepare migration leaves it unrecorded',
+            async () => {
+                const killed = project.cliWithConsents(['migrate', 'upgrade', 'run'], {
+                    VENDURE_UPGRADE_FAULT: '0-prepare:2',
+                });
+
+                expect(killed.signal, killed.envelope.error?.message ?? killed.stderr.slice(-2000)).toBe(
+                    'SIGKILL',
+                );
+                expect(await project.upgradeMigrationsRan()).toEqual([]);
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'the next run continues, and stops where the after-channels step fails',
+            async () => {
+                const failed = project.cliWithConsents(['migrate', 'upgrade', 'run'], {
+                    [FAIL_ENV]: 'after-channels',
+                });
+
+                expect(failed.envelope.error?.code, failed.stderr.slice(-2000)).toBe(
+                    'migrate.upgrade-run-failed',
+                );
+                expect(failed.envelope.error?.message).toContain('failed on purpose');
+                const ran = partsOf(await project.upgradeMigrationsRan());
+                expect(ran).toEqual(expectedParts.slice(0, expectedParts.indexOf('3-data')));
+                const rows = await project.stepRows();
+                expect(rows['before-schema']).toMatch(/^lines:\d+$/);
+                // The 3-data migration rolled back, with the row of the step. MySQL and MariaDB may
+                // have committed part of it, which the step skips when it runs again.
+                if (DB === 'sqlite' || DB === 'postgres') {
+                    expect(rows['after-channels']).toBeUndefined();
+                } else if (rows['after-channels'] !== undefined) {
+                    // What MySQL and MariaDB committed holds the real count of Stores, not a partial row
+                    expect(Number(rows['after-channels'])).toBeGreaterThan(0);
+                }
+                // The steps after it, and the migrations that record them, did not run on any database
+                expect(Object.keys(rows).filter(id => id !== 'after-channels')).toEqual(['before-schema']);
+
+                const status = project.cli(['migrate', 'upgrade', 'status']);
+                expect(status.envelope.output.phase).toBe('in-progress');
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'the next run finishes the upgrade, and each step ran once in its place',
+            async () => {
+                const resumed = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+
+                expect(resumed.exitCode, resumed.envelope.error?.message).toBe(0);
+                expect(resumed.envelope.output.generated).toEqual([]);
+                expect(partsOf(resumed.envelope.output.migrationsRan)).toEqual(
+                    expectedParts.slice(expectedParts.indexOf('3-data')),
+                );
+                expect(resumed.envelope.output.phase).toBe('migrated');
+                const rows = await project.stepRows();
+                expect(Object.keys(rows).sort()).toEqual(['after-channels', 'before-schema', 'finish']);
+                expect(Number(rows['after-channels'])).toBeGreaterThan(0);
+                expect(Number(rows.finish)).toBeGreaterThan(0);
+                const data = fs.readFileSync(
+                    path.join(
+                        project.dir,
+                        'migrations',
+                        project.files().find(f => f.endsWith('-3-data.ts'))!,
+                    ),
+                    'utf-8',
+                );
+                expect(data).toContain('"confirmed": true');
+                expectVerified(project, 'migrated');
+            },
+            RUN_TIMEOUT_MS,
+        );
+    });
+
+    describe('a rolling deployment', () => {
+        let project: PluginStepsProject;
+
+        beforeAll(async () => {
+            project = await PluginStepsProject.create('rolling');
+            project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+        }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+        afterAll(async () => {
+            await project?.close();
+        });
+
+        it(
+            'run --rolling runs the steps up to the Channels in one run, and finish runs the finish step',
+            async () => {
+                const ran = project.cliWithConsents(['migrate', 'upgrade', 'run', '--rolling']);
+
+                expect(ran.exitCode, ran.envelope.error?.message).toBe(0);
+                expect(ran.envelope.output.phase).toBe('finish-pending');
+                expect(partsOf(ran.envelope.output.migrationsRan)).toEqual(
+                    expectedParts.filter(part => part !== '4-deferred-schema'),
+                );
+                expect(Object.keys(await project.stepRows()).sort()).toEqual([
+                    'after-channels',
+                    'before-schema',
+                ]);
+
+                const finished = project.cliWithConsents(['migrate', 'upgrade', 'finish']);
+
+                expect(finished.exitCode, finished.envelope.error?.message).toBe(0);
+                expect(finished.envelope.output).toMatchObject({ phase: 'migrated', legacyTables: [] });
+                expect(Number((await project.stepRows()).finish)).toBeGreaterThan(0);
+                expectVerified(project, 'migrated');
+            },
+            RUN_TIMEOUT_MS,
+        );
+    });
+});

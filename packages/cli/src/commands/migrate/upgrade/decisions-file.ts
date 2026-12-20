@@ -72,6 +72,13 @@ export const upgradeDecisionsSchema = z
                 'Keep the v3 tables until "vendure migrate upgrade finish", for a deployment in which v3 ' +
                     'servers keep running. The --rolling flag overrides it',
             ),
+        pluginSteps: z
+            .record(z.string(), z.record(z.string(), z.record(z.string(), z.unknown())))
+            .optional()
+            .describe(
+                'Options of the upgrade steps that plugin packages declare in their package.json, by package ' +
+                    'name and step export. They override the options of the declaration, key by key',
+            ),
     })
     .strict();
 

@@ -19,7 +19,9 @@ const V3_SCHEMA = path.join(
 
 const project = vi.hoisted(() => {
     const config: { dbConnectionOptions: Record<string, unknown> } = { dbConnectionOptions: {} };
-    return { dir: '', config };
+    // The modules of the upgrade steps of the plugins, by import path
+    const modules: Record<string, Record<string, unknown>> = {};
+    return { dir: '', config, modules };
 });
 const bundle = vi.hoisted(() => ({
     runUpgradePreviews: vi.fn(),
@@ -35,6 +37,9 @@ vi.mock('../../../../shared/project-core.js', () => ({
     requireFromProject: (name: string) => {
         if (name === '@vendure/core/package.json') {
             return { version: '3.7.4' };
+        }
+        if (project.modules[name]) {
+            return project.modules[name];
         }
         throw new Error(`Cannot find module '${name}'`);
     },
@@ -117,7 +122,9 @@ describe('vendure migrate upgrade preview', () => {
             'timestamptz',
             'order-pricing',
             'stock-settings',
+            'plugin-steps',
         ]);
+        expect(result.previews.pluginSteps).toEqual([]);
         expect(result.previews.channels?.after.stores).toBe(2);
         expect(result.previews.roleAssignments?.defaultChannelGrants.assignmentCount).toBe(1);
         expect(result.previews.orderPricing?.orders).toBe(0);
@@ -168,6 +175,164 @@ describe('vendure migrate upgrade preview', () => {
         });
         const result = envelope.output as UpgradePreviewOutput;
         expect(result.previews.roleAssignments?.defaultChannelGrants.defaultChannelAssignments).toBe('store');
+    });
+
+    describe('the upgrade steps of the plugins', () => {
+        /** A project with an installed plugin package that declares the steps. */
+        function installPlugin(steps: unknown[]) {
+            writeJson('package.json', {
+                name: 'shop',
+                dependencies: { '@vendure/core': '4.0.0', '@acme/quotes-plugin': '1.0.0' },
+            });
+            const dir = path.join(project.dir, 'node_modules/@acme/quotes-plugin');
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(
+                path.join(dir, 'package.json'),
+                JSON.stringify({
+                    name: '@acme/quotes-plugin',
+                    version: '1.2.0',
+                    vendure: { upgrade: { steps } },
+                }),
+            );
+        }
+
+        afterEach(() => {
+            for (const name of Object.keys(project.modules)) {
+                delete project.modules[name];
+            }
+        });
+
+        it('runs the preview of each step read-only, with the options of the decisions file', async () => {
+            await createV3Database(file);
+            installPlugin([
+                {
+                    phase: 'before-schema',
+                    import: '@acme/quotes-plugin/upgrade',
+                    export: 'snapshotQuotes',
+                    description: 'Copies the tax of each Quote',
+                },
+                {
+                    phase: 'after-channels',
+                    import: '@acme/quotes-plugin/upgrade',
+                    export: 'moveQuotes',
+                    options: { batchSize: 500, currency: 'USD' },
+                    preview: 'previewMoveQuotes',
+                },
+            ]);
+            writeJson('vendure-v4-upgrade.json', {
+                defaultChannelAssignments: 'global',
+                customerPools: 'shared',
+                pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { currency: 'EUR' } } },
+            });
+            const previewMoveQuotes = vi.fn(async (queryRunner: typeorm.QueryRunner, options: unknown) => {
+                const [{ n }] = await queryRunner.query('SELECT COUNT(*) AS n FROM "channel"');
+                // The connection is read-only
+                await expect(queryRunner.query('DELETE FROM "channel"')).rejects.toThrow();
+                return {
+                    summary: `Moves the Quotes of ${String(n)} Channels`,
+                    findings: [{ code: 'quotes-without-owner', severity: 'warning', message: '2 Quotes' }],
+                };
+            });
+            project.modules['@acme/quotes-plugin/upgrade'] = {
+                snapshotQuotes: () => Promise.resolve(),
+                moveQuotes: () => Promise.resolve(),
+                previewMoveQuotes,
+            };
+
+            const { envelope } = await preview();
+
+            expect(envelope.status, JSON.stringify(envelope.error)).toBe('ok');
+            expect(previewMoveQuotes.mock.calls[0][1]).toEqual({ batchSize: 500, currency: 'EUR' });
+            const result = envelope.output as UpgradePreviewOutput;
+            expect(result.previews.pluginSteps).toEqual([
+                expect.objectContaining({
+                    package: '@acme/quotes-plugin',
+                    export: 'snapshotQuotes',
+                    phase: 'before-schema',
+                    summary: null,
+                }),
+                expect.objectContaining({
+                    export: 'moveQuotes',
+                    phase: 'after-channels',
+                    summary: 'Moves the Quotes of 2 Channels',
+                }),
+            ]);
+            expect(result.findings).toContainEqual(
+                expect.objectContaining({
+                    code: '@acme/quotes-plugin:quotes-without-owner',
+                    severity: 'warning',
+                }),
+            );
+        });
+
+        it('needs a decision a step asks for, and blocks on a step its module does not export', async () => {
+            await createV3Database(file);
+            installPlugin([
+                {
+                    phase: 'after-channels',
+                    import: '@acme/quotes-plugin/upgrade',
+                    export: 'moveQuotes',
+                    preview: 'previewMoveQuotes',
+                },
+                { phase: 'finish', import: '@acme/quotes-plugin/upgrade', export: 'dropLegacyQuotes' },
+            ]);
+            writeJson('vendure-v4-upgrade.json', {
+                defaultChannelAssignments: 'global',
+                customerPools: 'shared',
+                pluginSteps: { '@acme/quotes-plugin': { moveQuote: {} } },
+            });
+            const previewMoveQuotes = vi.fn((_queryRunner: typeorm.QueryRunner, _options?: unknown) =>
+                Promise.resolve({
+                    summary: 'Moves 3 Quotes',
+                    findings: [{ code: 'currency', severity: 'decision', message: 'Which currency?' }],
+                }),
+            );
+            project.modules['@acme/quotes-plugin/upgrade'] = {
+                moveQuotes: () => Promise.resolve(),
+                previewMoveQuotes,
+            };
+
+            const { envelope } = await preview({ only: ['plugin-steps'] });
+
+            // A step without options is called without them, and so is its preview
+            expect(previewMoveQuotes.mock.calls[0][1]).toBeUndefined();
+            expect(bundle.runUpgradePreviews).not.toHaveBeenCalled();
+            expect(envelope.status).toBe('failed');
+            const result = envelope.output as UpgradePreviewOutput;
+            expect(result.sections).toEqual(['plugin-steps']);
+            const codes = result.findings.map(f => [f.code, f.severity]);
+            expect(codes).toEqual(
+                expect.arrayContaining([
+                    ['plugin-step-decisions-unknown', 'warning'],
+                    ['@acme/quotes-plugin:currency', 'decision'],
+                    ['plugin-step-missing', 'blocker'],
+                ]),
+            );
+            const decision = result.findings.find(f => f.code === '@acme/quotes-plugin:currency');
+            expect(decision?.fix?.description).toContain('"pluginSteps"');
+        });
+
+        it('refuses an invalid declaration with a coded error', async () => {
+            await createV3Database(file);
+            installPlugin([{ phase: 'after-schema', import: 'other-package', export: 'moveQuotes' }]);
+
+            const { envelope } = await preview();
+
+            expect(envelope.status).toBe('error');
+            expect(envelope.error?.code, envelope.error?.message).toBe('migrate.upgrade-steps-invalid');
+        });
+
+        it('says that the package.json of the project is not valid JSON', async () => {
+            await createV3Database(file);
+            fs.writeFileSync(path.join(project.dir, 'package.json'), '{ "name": ');
+
+            const { envelope } = await preview();
+
+            expect(envelope.status).toBe('error');
+            expect(envelope.error?.code).toBe('migrate.upgrade-steps-invalid');
+            expect(envelope.error?.message).toContain('package.json is not valid JSON');
+            expect(envelope.error?.message).not.toContain('declares in "vendure.upgrade"');
+        });
     });
 
     it('lets the flags override the decisions file', async () => {

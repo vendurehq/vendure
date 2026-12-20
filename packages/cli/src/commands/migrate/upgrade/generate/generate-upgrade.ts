@@ -9,6 +9,7 @@ import { decisionNeed } from '../preview/upgrade-preview.findings.js';
 import { readPreviews } from '../preview/upgrade-preview.run.js';
 import { configOfTarget, V4ProjectCore } from '../upgrade-core.js';
 import {
+    BEFORE_SCHEMA_PART,
     DEFERRED_SCHEMA_PART,
     markedStatements,
     pendingUpgradeFiles,
@@ -64,7 +65,9 @@ export function upgradeRolling(
     outputDir: string,
 ): boolean | ErrorResult {
     const requested = isRolling(target, input);
-    if (!files.some(file => !file.applied)) {
+    // Ignore the 0-prepare migration here. It is written before the other migrations, so it cannot
+    // disagree with the rolling setting of the files written later.
+    if (!files.some(file => !file.applied && file.part !== BEFORE_SCHEMA_PART)) {
         return requested;
     }
     const written = !files.some(file => file.part === DEFERRED_SCHEMA_PART);
@@ -113,7 +116,9 @@ export function generateRefusal(findings: Finding[]): { blocked: true } | { need
 
 /**
  * Writes the upgrade migrations with the project's v4 core, and returns the ones the database has
- * not applied, which are those just written.
+ * not applied, which are those just written. When the plugins declare `before-schema` upgrade
+ * steps that have not run, that is only the `0-prepare` migration: the others are written once it
+ * has run.
  */
 export async function writeUpgradeMigrations(
     core: V4ProjectCore,
@@ -131,6 +136,7 @@ export async function writeUpgradeMigrations(
                 name: UPGRADE_MIGRATION_NAME,
                 outputDir,
                 v4Upgrade: upgradeDecisions(target, input),
+                v4UpgradeSteps: target.upgradeSteps,
             }),
         );
     } catch (e) {

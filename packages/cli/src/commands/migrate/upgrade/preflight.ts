@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
 
 import { DECISIONS_FILE_NAME, LoadedUpgradeDecisions } from './decisions-file.js';
-import type { UpgradePhase } from './phase.js';
+import { isBeforeSchema, UpgradePhase } from './phase.js';
 import type { DatabaseIdentity, SchemaReader } from './upgrade-database.js';
 import { isUpgradeMigrationClass } from './upgrade-files.js';
 
@@ -136,7 +136,7 @@ export async function runPreflight(input: PreflightInput): Promise<PreflightResu
     if (phase === 'empty' || phase === 'migrated') {
         return { findings, pendingMigrations: null };
     }
-    if (phase === 'v3') {
+    if (isBeforeSchema(phase)) {
         findings.push(...versionFindings(input.coreVersion));
     }
     let pendingMigrations: string[] | null = null;
@@ -164,7 +164,7 @@ export async function runPreflight(input: PreflightInput): Promise<PreflightResu
                 'setting and its migrations were not checked.',
         });
     }
-    if (phase === 'v3' || phase === 'in-progress') {
+    if (isBeforeSchema(phase) || phase === 'in-progress') {
         const unmapped = await unmappedPluginJoinTables(input.db, input.decisions);
         if (unmapped.length) {
             findings.push({
@@ -271,7 +271,7 @@ async function migrationFindings(
     // Before the upgrade, a pending migration is a v3 one, unless the upgrade generated it. Once it
     // has started, they are the upgrade's.
     const v3Pending = pending.filter(name => !isUpgradeMigrationClass(name));
-    if (phase === 'v3' && v3Pending.length) {
+    if (isBeforeSchema(phase) && v3Pending.length) {
         return {
             findings: [
                 {

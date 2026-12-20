@@ -2,7 +2,7 @@ import { ErrorResult, fail } from '@vendure/common/lib/command';
 import type { V4UpgradeVerification } from '@vendure/core';
 
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
-import { detectUpgradeState, UpgradeState } from '../phase.js';
+import { detectUpgradeState, isBeforeSchema, UpgradeState } from '../phase.js';
 import { Finding, PREFLIGHT_CODES, runPreflight } from '../preflight.js';
 import { configOfTarget, V4ProjectCore } from '../upgrade-core.js';
 import type { UpgradeTarget } from '../upgrade-target.js';
@@ -32,7 +32,7 @@ export interface UpgradedDatabase {
 export async function readUpgradedDatabase(target: UpgradeTarget): Promise<UpgradedDatabase | ErrorResult> {
     const { reader } = target.connection;
     const state = await detectUpgradeState(reader);
-    if (state.phase === 'v3' || state.phase === 'empty') {
+    if (isBeforeSchema(state.phase) || state.phase === 'empty') {
         return fail(verifyNotUpgraded, { phase: state.phase });
     }
     const preflight = await runPreflight({

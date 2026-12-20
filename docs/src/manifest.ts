@@ -334,6 +334,11 @@ const manifestInput: DocsPackageManifestInput = {
                             slug: 'channels',
                             file: file('docs/guides/developer-guide/migrating-from-v3/channels.mdx'),
                         },
+                        {
+                            title: 'Upgrade Steps for Plugin Authors',
+                            slug: 'plugin-upgrade-steps',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/plugin-upgrade-steps.mdx'),
+                        },
                     ],
                 },
                 {

@@ -181,6 +181,7 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 - `config.resolver-failed` (exit code 1)
 - `migrate.upgrade-db-url-invalid` (exit code 1)
 - `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-steps-invalid` (exit code 1)
 - `migrate.upgrade-database-unreadable` (exit code 1)
 - `migrate.upgrade-needs-v4-packages` (exit code 1)
 - `migrate.upgrade-verify-not-upgraded` (exit code 1)
@@ -224,7 +225,7 @@ vendure migrate upgrade generate [options]
 | Field | Type | Description |
 | ----- | ---- | ----------- |
 | `database` | object | The database that was read, without credentials. |
-| `phase` | `"empty"` or `"v3"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | empty: no Vendure tables. v3: the upgrade has not started. in-progress: part of it has run. finish-pending: only the removal of the v3 tables is left. migrated: nothing to do. |
+| `phase` | `"empty"` or `"v3"` or `"prepared"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | empty: no Vendure tables. v3: the upgrade has not started. prepared: only the upgrade steps of the plugins that come before the schema have run. in-progress: part of it has run. finish-pending: only the removal of the v3 tables is left. migrated: nothing to do. |
 | `nothingToDo` | boolean | True when the database has been upgraded already, so no migration was written. |
 | `written` | boolean | True when this run wrote the migrations. False when they were in the folder already. |
 | `outputDir` | string or null | The folder of the upgrade migrations. |
@@ -239,6 +240,7 @@ vendure migrate upgrade generate [options]
 - `config.resolver-failed` (exit code 1)
 - `migrate.upgrade-db-url-invalid` (exit code 1)
 - `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-steps-invalid` (exit code 1)
 - `migrate.upgrade-database-unreadable` (exit code 1)
 - `migrate.upgrade-needs-v4-packages` (exit code 1)
 - `migrate.upgrade-preview-not-v3` (exit code 1)
@@ -276,7 +278,7 @@ vendure migrate upgrade preview [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
-| `--only <only...>` | array of `"channels"` or `"role-assignments"` or `"slug-conflicts"` or `"timestamptz"` or `"order-pricing"` or `"stock-settings"` | Run only this section of the preview. Repeat the flag for more sections. Default: every section. |
+| `--only <only...>` | array of `"plugin-steps"` or `"channels"` or `"role-assignments"` or `"slug-conflicts"` or `"timestamptz"` or `"order-pricing"` or `"stock-settings"` | Run only this section of the preview. Repeat the flag for more sections. Default: every section. |
 | `--output <output>` | string | Also write the preview as JSON to this file, to compare a later preview with it (--compare). It is the only file the command writes. |
 | `--compare <compare>` | string | A preview saved with --output (or the --json output of the command). The command fails when a count of a section that both previews ran differs. |
 | `--default-channel-assignments <default-channel-assignments>` | `"global"` or `"store"` | Where the role grants on the default Channel go, as you will pass it to migrateChannelsFromV3(): global (the default) or the default Store. Overrides the decisions file. |
@@ -289,8 +291,8 @@ vendure migrate upgrade preview [options]
 | Field | Type | Description |
 | ----- | ---- | ----------- |
 | `database` | object | The database that was read, without credentials. |
-| `sections` | array of `"channels"` or `"role-assignments"` or `"slug-conflicts"` or `"timestamptz"` or `"order-pricing"` or `"stock-settings"` | The sections that ran. |
-| `previews` | object | The result of each section that ran, as runUpgradePreviews() of @vendure/core returns it. |
+| `sections` | array of `"plugin-steps"` or `"channels"` or `"role-assignments"` or `"slug-conflicts"` or `"timestamptz"` or `"order-pricing"` or `"stock-settings"` | The sections that ran. |
+| `previews` | object | The result of each section that ran, as runUpgradePreviews() of @vendure/core returns it, and the previews of the upgrade steps of the plugins. |
 | `findings` | array of object | The preflight findings and those of the preview. A decision that the decisions file does not answer is also a person need. |
 | `counts` | object | The counts of the sections that ran, by name, which --compare compares. |
 | `comparison` (optional) | object | The comparison with the preview of --compare. |
@@ -303,6 +305,7 @@ vendure migrate upgrade preview [options]
 - `config.resolver-failed` (exit code 1)
 - `migrate.upgrade-db-url-invalid` (exit code 1)
 - `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-steps-invalid` (exit code 1)
 - `migrate.upgrade-database-unreadable` (exit code 1)
 - `migrate.upgrade-preview-not-v3` (exit code 1)
 - `migrate.upgrade-preview-failed` (exit code 1)
@@ -375,6 +378,7 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 - `config.resolver-failed` (exit code 1)
 - `migrate.upgrade-db-url-invalid` (exit code 1)
 - `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-steps-invalid` (exit code 1)
 - `migrate.upgrade-database-unreadable` (exit code 1)
 - `migrate.upgrade-needs-v4-packages` (exit code 1)
 - `migrate.upgrade-rehearse-same-database` (exit code 1)
@@ -443,7 +447,7 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 | `regenerated` | object or null | The schema migration written again from the database, after an earlier run of it stopped part way on MySQL or MariaDB. Null when it was not. |
 | `migrationsRan` | array of string | The migrations that ran, in order. |
 | `log` | array of object | What the data migrations of the upgrade logged. |
-| `phase` | `"empty"` or `"v3"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | The phase after the run. |
+| `phase` | `"empty"` or `"v3"` or `"prepared"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | The phase after the run. |
 | `steps` | array of object | The parts of the upgrade, in the order they run, as the database shows them. |
 | `findings` | array of object | The findings of the checks before the run. A blocker stops it before anything runs. |
 | `next` | array of object | What to run next: verify, and finish once every v3 server has stopped after a rolling deployment. |
@@ -454,6 +458,7 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 - `config.resolver-failed` (exit code 1)
 - `migrate.upgrade-db-url-invalid` (exit code 1)
 - `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-steps-invalid` (exit code 1)
 - `migrate.upgrade-database-unreadable` (exit code 1)
 - `migrate.upgrade-needs-v4-packages` (exit code 1)
 - `migrate.upgrade-preview-not-v3` (exit code 1)
@@ -499,10 +504,11 @@ vendure migrate upgrade status [options]
 | Field | Type | Description |
 | ----- | ---- | ----------- |
 | `database` | object | The database that was read, without credentials. |
-| `phase` | `"empty"` or `"v3"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | empty: no Vendure tables. v3: the upgrade has not started. in-progress: part of it has run. finish-pending: only the removal of the v3 tables is left. migrated: nothing to do. |
+| `phase` | `"empty"` or `"v3"` or `"prepared"` or `"in-progress"` or `"finish-pending"` or `"migrated"` | empty: no Vendure tables. v3: the upgrade has not started. prepared: only the upgrade steps of the plugins that come before the schema have run. in-progress: part of it has run. finish-pending: only the removal of the v3 tables is left. migrated: nothing to do. |
 | `steps` | array of object | The parts of the upgrade, in the order they run, as the database shows them. |
 | `next` | object or null | The command to run next. Null when there is nothing to do. |
 | `findings` | array of object | The preflight findings. |
+| `upgradeSteps` | array of object | The upgrade steps that the dependencies of the project declare in "vendure.upgrade" of their package.json, in the order they run within a phase. |
 | `pendingMigrations` | array of string or null | The project's migrations that the database has not applied. Null when they were not read. |
 | `decisions` | object |  |
 
@@ -512,6 +518,7 @@ vendure migrate upgrade status [options]
 - `config.resolver-failed` (exit code 1)
 - `migrate.upgrade-db-url-invalid` (exit code 1)
 - `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-steps-invalid` (exit code 1)
 - `migrate.upgrade-database-unreadable` (exit code 1)
 
 ### Examples
@@ -567,6 +574,7 @@ vendure migrate upgrade verify [options]
 - `config.resolver-failed` (exit code 1)
 - `migrate.upgrade-db-url-invalid` (exit code 1)
 - `migrate.upgrade-decisions-invalid` (exit code 1)
+- `migrate.upgrade-steps-invalid` (exit code 1)
 - `migrate.upgrade-database-unreadable` (exit code 1)
 - `migrate.upgrade-preview-compare-invalid` (exit code 1)
 - `migrate.upgrade-needs-v4-packages` (exit code 1)

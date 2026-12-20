@@ -14,11 +14,12 @@ import {
     loadUpgradePreviews,
     UpgradePreviewModule,
 } from '../../../../shared/upgrade-previews/upgrade-previews.js';
-import { detectUpgradeState } from '../phase.js';
+import { detectUpgradeState, isBeforeSchema } from '../phase.js';
 import { runPreflight } from '../preflight.js';
-import { openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
+import { hasBeforeSchemaSteps, openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
 import { errorMessage } from '../upgrade.errors.js';
 
+import { PLUGIN_STEPS_SECTION, previewPluginSteps } from './plugin-step-previews.js';
 import { compareInvalid, outputUnwritable, previewFailed, previewNotV3 } from './upgrade-preview.errors.js';
 import {
     compareCounts,
@@ -104,8 +105,8 @@ export async function readPreviews(
 ): Promise<UpgradePreviewOutput | ErrorResult> {
     ctx.progress('Reading the database');
     const { reader, queryRunner } = target.connection;
-    const state = await detectUpgradeState(reader);
-    if (state.phase !== 'v3') {
+    const state = await detectUpgradeState(reader, { beforeSchemaSteps: hasBeforeSchemaSteps(target) });
+    if (!isBeforeSchema(state.phase)) {
         return fail(previewNotV3, { phase: state.phase });
     }
     const preflight = await runPreflight({
@@ -116,18 +117,36 @@ export async function readPreviews(
         config: target.config,
         coreVersion: target.coreVersion,
     });
-    const sections = only?.length ? [...new Set(only)] : (Object.keys(PREVIEW_SECTIONS) as PreviewSection[]);
-    const module = await loadUpgradePreviews();
-    ctx.progress('Running the previews');
-    const previews = (await module.runUpgradePreviews(
-        queryRunner,
-        previewOptions(sections, answered, module),
-    )) as UpgradePreviewOutput['previews'];
+    const sections = only?.length
+        ? [...new Set(only)]
+        : ([...Object.keys(PREVIEW_SECTIONS), PLUGIN_STEPS_SECTION] as PreviewSection[]);
+    const coreSections = sections.filter(
+        (section): section is keyof typeof PREVIEW_SECTIONS => section !== PLUGIN_STEPS_SECTION,
+    );
+    let previews: UpgradePreviewOutput['previews'] = {};
+    if (coreSections.length) {
+        const module = await loadUpgradePreviews();
+        ctx.progress('Running the previews');
+        previews = await module.runUpgradePreviews(
+            queryRunner,
+            previewOptions(coreSections, answered, module),
+        );
+    }
+    const pluginSteps = sections.includes(PLUGIN_STEPS_SECTION)
+        ? await previewPluginSteps(target.upgradeSteps, queryRunner, answered.decisions.pluginSteps, ctx.cwd)
+        : undefined;
+    if (pluginSteps) {
+        previews.pluginSteps = pluginSteps.previews;
+    }
     return {
         database: target.database,
         sections,
         previews,
-        findings: [...preflight.findings, ...previewFindings(previews, answered)],
+        findings: [
+            ...preflight.findings,
+            ...previewFindings(previews, answered),
+            ...(pluginSteps?.findings ?? []),
+        ],
         counts: previewCounts(previews),
         decisions: {
             file: target.decisions.file,
@@ -139,7 +158,7 @@ export async function readPreviews(
 
 /** The options of `runUpgradePreviews()`: the sections, and the decisions the migration gets. */
 function previewOptions(
-    sections: PreviewSection[],
+    sections: Array<keyof typeof PREVIEW_SECTIONS>,
     answered: PreviewDecisions,
     module: UpgradePreviewModule,
 ): UpgradePreviewOptions {

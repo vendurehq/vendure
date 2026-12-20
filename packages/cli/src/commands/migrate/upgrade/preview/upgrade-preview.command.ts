@@ -2,7 +2,12 @@ import { defineCommand } from '@vendure/common/lib/command';
 
 import { configResolverFailed } from '../../../../shared/config-resolver.errors.js';
 import { configUnreadable } from '../../migrate.errors.js';
-import { databaseUnreadable, dbUrlInvalid, decisionsInvalid } from '../upgrade.errors.js';
+import {
+    databaseUnreadable,
+    dbUrlInvalid,
+    decisionsInvalid,
+    upgradeStepsInvalid,
+} from '../upgrade.errors.js';
 
 import { compareInvalid, outputUnwritable, previewFailed, previewNotV3 } from './upgrade-preview.errors.js';
 
@@ -23,6 +28,7 @@ export const upgradePreviewDefinition = defineCommand({
         configResolverFailed,
         dbUrlInvalid,
         decisionsInvalid,
+        upgradeStepsInvalid,
         databaseUnreadable,
         previewNotV3,
         previewFailed,

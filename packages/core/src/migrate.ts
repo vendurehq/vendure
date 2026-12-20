@@ -1,4 +1,12 @@
 /* eslint-disable no-console */
+import {
+    BEFORE_SCHEMA_MIGRATION_PART,
+    findUpgradeSteps,
+    UpgradeStep,
+    upgradeStepDecisionsProblems,
+    upgradeStepOptions,
+    upgradeStepsOfPhase,
+} from '@vendure/common/lib/upgrade-steps';
 import { randomBytes } from 'crypto';
 import fs from 'fs-extra';
 import path from 'path';
@@ -112,6 +120,20 @@ export interface MigrationOptions {
      * @since 4.0.0
      */
     v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * @description
+     * The upgrade steps that plugin packages declare in the `vendure.upgrade.steps` entry of their
+     * package.json, which the generated migrations of a v3 database import and call. Without it,
+     * they are read from the `dependencies` of the package.json in the current directory. On a
+     * database that is not a v3 database, they are not used.
+     *
+     * When there are `before-schema` steps, the first run on a v3 database writes only the
+     * `0-prepare` migration, which calls them: the schema of the upgrade is generated once it has
+     * run, so that the diff sees what they changed. Run it, then generate again.
+     *
+     * @since 4.0.0
+     */
+    v4UpgradeSteps?: UpgradeStep[];
 }
 
 /**
@@ -732,6 +754,12 @@ export interface V4UpgradeFinishMigrationOptions {
      * entity mapping from them, as the migration that `migrateChannelsFromV3()` ran in did.
      */
     v4Upgrade?: V4UpgradeDecisions;
+    /**
+     * The upgrade steps of the plugins, as in {@link MigrationOptions}. The finish migration calls
+     * those of the `finish` phase. Default: the steps that the `dependencies` of the package.json
+     * in the current working directory declare.
+     */
+    v4UpgradeSteps?: UpgradeStep[];
 }
 
 /**
@@ -791,6 +819,7 @@ export async function writeV4UpgradeFinishMigration(
             entityMapping,
             decisions,
             finish: true,
+            upgradeSteps: options.v4UpgradeSteps ?? findUpgradeSteps(process.cwd()),
         }),
     );
     log(pc.green(`Migration ${pc.blue(file)} has been generated successfully.`));
@@ -1041,6 +1070,16 @@ export async function writeMigrationFiles(
     }
     const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
     const channelsUpgrade = options.fromEmpty ? false : await hasV3ChannelSchema(connection);
+    // The plugins' upgrade steps belong to the upgrade from v3, so only a v3 database gets them
+    const upgradeSteps = channelsUpgrade ? (options.v4UpgradeSteps ?? findUpgradeSteps(process.cwd())) : [];
+    const beforeSchemaSteps = upgradeStepsOfPhase(upgradeSteps, 'before-schema');
+    if (
+        beforeSchemaSteps.length &&
+        options.name &&
+        !(await hasRunBeforeSchemaMigration(connection, options.name))
+    ) {
+        return writeBeforeSchemaMigration(options, beforeSchemaSteps);
+    }
     const { sqlInMemory, timestampColumns, poolUpgrade, storeRecordUpgrade, orderStoreUpgrade } =
         options.fromEmpty
             ? {
@@ -1098,12 +1137,7 @@ export async function writeMigrationFiles(
     }
     let schemaFile: string | undefined;
     if (upSqls.length) {
-        const decisions =
-            channelsUpgrade || pricingUpgrade
-                ? options.v4Upgrade
-                    ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
-                    : readUpgradeDecisions()
-                : undefined;
+        const decisions = channelsUpgrade || pricingUpgrade ? upgradeDecisionsOf(options) : undefined;
         const entityMapping = channelsUpgrade ? readChannelsEntityMapping(decisions) : undefined;
         const channelStatements = channelsUpgrade
             ? splitChannelsMigrationStatements(
@@ -1135,6 +1169,7 @@ export async function writeMigrationFiles(
                         decisions,
                         entityMapping,
                         deferredStatements: channelStatements.afterComposer,
+                        upgradeSteps,
                     }),
                 ),
             );
@@ -1145,6 +1180,7 @@ export async function writeMigrationFiles(
                             statements: channelStatements.afterComposer,
                             entityMapping,
                             decisions,
+                            upgradeSteps,
                         }),
                     ),
                 );
@@ -1218,6 +1254,49 @@ export async function writeMigrationFiles(
         log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
     }
     return outputPath(schemaFile ?? files[0].file);
+}
+
+/** The decisions of the upgrade: the `v4Upgrade` option, or else `vendure-v4-upgrade.json`. */
+function upgradeDecisionsOf(options: Pick<MigrationOptions, 'v4Upgrade'>): V4UpgradeDecisions | undefined {
+    return options.v4Upgrade
+        ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
+        : readUpgradeDecisions();
+}
+
+/**
+ * The class name of the migration of the `before-schema` upgrade steps, without its timestamp,
+ * as TypeORM records it: `V4Upgrade0Prepare` for the name `v4-upgrade`.
+ */
+function beforeSchemaMigrationClass(name: string): string {
+    return camelCase(`${name}-${BEFORE_SCHEMA_MIGRATION_PART}`, true);
+}
+
+/** Whether the database has run the migration of the `before-schema` upgrade steps. */
+async function hasRunBeforeSchemaMigration(connection: DataSource, name: string): Promise<boolean> {
+    const pattern = new RegExp(`^${escapeRegExp(beforeSchemaMigrationClass(name))}\\d+$`);
+    const executed = await new MigrationExecutor(connection).getExecutedMigrations();
+    return executed.some(migration => pattern.test(migration.name));
+}
+
+/**
+ * Writes the migration of the `before-schema` upgrade steps of the plugins, alone: the schema of
+ * the upgrade is generated after it has run. Returns its path.
+ */
+async function writeBeforeSchemaMigration(options: MigrationOptions, steps: UpgradeStep[]): Promise<string> {
+    const decisions = upgradeDecisionsOf(options);
+    const timestamp = new Date().getTime();
+    const name = `${options.name}-${BEFORE_SCHEMA_MIGRATION_PART}`;
+    const file = path.join(options.outputDir ?? process.cwd(), `${timestamp}-${name}.ts`);
+    await fs.ensureFile(file);
+    fs.writeFileSync(file, getUpgradeStepsPrepareTemplate(name, timestamp, { steps, decisions }));
+    log(pc.green(`Migration ${pc.blue(file)} has been generated successfully.`));
+    log(
+        pc.yellow(
+            `It runs the upgrade steps of the plugins that come before the schema of the upgrade. Run it, ` +
+                `then generate the migrations again: the schema of the upgrade is generated after it has run.`,
+        ),
+    );
+    return file;
 }
 
 /**
@@ -1898,6 +1977,7 @@ const UPGRADE_DECISION_KEYS = [
     'importedOrders',
     'v38RescaleRan',
     'rolling',
+    'pluginSteps',
 ];
 
 /**
@@ -1946,6 +2026,12 @@ export function validateUpgradeDecisions(decisions: object, source: string): V4U
         const value = values[key];
         if (value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value))) {
             throw fail(key, 'an object');
+        }
+    }
+    if (values.pluginSteps !== undefined) {
+        const problems = upgradeStepDecisionsProblems(values.pluginSteps);
+        if (problems.length) {
+            throw new Error(`"pluginSteps" in ${source}: ${problems.join('; ')}`);
         }
     }
     for (const [code, kind] of Object.entries((values.sellerChannels ?? {}) as Record<string, unknown>)) {
@@ -2005,6 +2091,67 @@ function formatCall(call: string, optionLines: string[]): string {
         : `        await ${call}(queryRunner);`;
 }
 
+/** An options object as a literal of a generated call, indented like the call. */
+function formatOptionsLiteral(options: Record<string, unknown>): string {
+    return JSON.stringify(options, null, 4)
+        .split('\n')
+        .map((line, i) => (i ? `        ${line}` : line))
+        .join('\n');
+}
+
+/** The import lines and the call lines of the upgrade steps of the plugins in one migration. */
+interface UpgradeStepCalls {
+    imports: string[];
+    calls: string[];
+}
+
+/**
+ * The imports and the calls of the upgrade steps of the plugins, in their order, with the options
+ * of each step and of `pluginSteps` of the decisions. A step whose export has the name of another
+ * import of the migration, in `taken`, is imported under another name.
+ */
+function formatUpgradeSteps(
+    steps: UpgradeStep[],
+    decisions: V4UpgradeDecisions | undefined,
+    taken: string[],
+): UpgradeStepCalls {
+    // The migration imports `MigrationInterface` and `QueryRunner`, and its calls pass `queryRunner`
+    const used = new Set([...taken, 'MigrationInterface', 'QueryRunner', 'queryRunner']);
+    const byModule = new Map<string, string[]>();
+    const calls: string[] = [];
+    for (const step of steps) {
+        let local = step.export;
+        for (let i = 2; used.has(local); i++) {
+            local = `${step.export}${i}`;
+        }
+        used.add(local);
+        byModule.set(step.import, [
+            ...(byModule.get(step.import) ?? []),
+            local === step.export ? local : `${step.export} as ${local}`,
+        ]);
+        const options = upgradeStepOptions(step, decisions?.pluginSteps);
+        const decided = decisions?.pluginSteps?.[step.package]?.[step.export];
+        // One line for each element, so that a rolling deployment can comment out each line
+        calls.push(
+            `        // ${step.package}${step.version ? ` ${step.version}` : ''}` +
+                (step.description ? `: ${step.description.replace(/\s+/g, ' ')}` : ''),
+            ...(decided
+                ? [
+                      `        // With the options of "pluginSteps" in ${UPGRADE_DECISIONS_FILE}, when this migration was generated`,
+                  ]
+                : []),
+            ...(options
+                ? `        await ${local}(queryRunner, ${formatOptionsLiteral(options)});`
+                : `        await ${local}(queryRunner);`
+            ).split('\n'),
+        );
+    }
+    const imports = [...byModule].map(
+        ([module, names]) => `import { ${names.join(', ')} } from ${JSON.stringify(module)};`,
+    );
+    return { imports, calls };
+}
+
 /**
  * Gets contents of the migration file.
  *
@@ -2042,6 +2189,39 @@ ${deduplicateCall}${upSqls.join(`
    public async down(queryRunner: QueryRunner): Promise<any> {
 ${downSqls.join(`
 `)}
+   }
+
+}
+`;
+}
+
+/**
+ * The migration of the `before-schema` upgrade steps of the plugins, on a v3 database: the schema
+ * of the upgrade is generated once it has run, so that the diff sees what the steps changed.
+ *
+ * @internal
+ */
+export function getUpgradeStepsPrepareTemplate(
+    name: string,
+    timestamp: number,
+    { steps, decisions }: { steps: UpgradeStep[]; decisions?: V4UpgradeDecisions },
+): string {
+    const { imports, calls } = formatUpgradeSteps(steps, decisions, []);
+    return `${imports.join('\n')}
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+// The upgrade steps of the plugins which run before the schema of the v4 upgrade. The migrations of
+// the schema and the data are generated once this one has run, so that the schema diff sees what
+// the steps changed: run it, then generate the migrations again. Each step skips the work which is
+// done, so if this migration stops, running the migrations again continues it.
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+${calls.join('\n')}
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+${RESTORE_BACKUP_DOWN}
    }
 
 }
@@ -2088,11 +2268,14 @@ export function getChannelsDataTemplate(
         decisions = {},
         entityMapping,
         deferredStatements = [],
+        upgradeSteps = [],
     }: {
         decisions?: V4UpgradeDecisions;
         entityMapping?: EntityMappingOfUpgrade;
         /** With a rolling deployment, written as a comment, for the migration which runs later. */
         deferredStatements?: string[];
+        /** The upgrade steps of the plugins. Those of `after-channels` run after the Channels. */
+        upgradeSteps?: UpgradeStep[];
     } = {},
 ): string {
     const fromDecisions = `            // From ${UPGRADE_DECISIONS_FILE}, when this migration was generated`;
@@ -2132,6 +2315,23 @@ export function getChannelsDataTemplate(
         ...(entityMapping ? formatEntityMappingOption(entityMapping) : []),
     ];
     const imports = [...(preset === 'shared' ? [] : ['customerPoolPreset']), 'migrateChannelsFromV3'];
+    const afterChannels = formatUpgradeSteps(
+        upgradeStepsOfPhase(upgradeSteps, 'after-channels'),
+        decisions,
+        imports,
+    );
+    const stepCalls = afterChannels.calls.length
+        ? [
+              '',
+              `        // The upgrade steps of the plugins, which run once the Stores, Markets, SalesChannels and`,
+              `        // Sellers exist. Each one skips the work which is done.`,
+              ...afterChannels.calls,
+          ].join('\n')
+        : '';
+    // In the comment of a rolling deployment, the finish steps are written with their own names
+    const finishSteps = formatUpgradeSteps(upgradeStepsOfPhase(upgradeSteps, 'finish'), decisions, [
+        'removeLegacyChannelTables',
+    ]);
     const rolling = decisions.rolling
         ? [
               '',
@@ -2139,13 +2339,13 @@ export function getChannelsDataTemplate(
               `        // that the v3 servers keep working. Once the last one has stopped, run`,
               `        // "npx vendure migrate upgrade finish", which writes the lines below into a new migration and`,
               `        // runs it. They show what it runs: do not move them by hand.`,
-              ...getDeferredSchemaLines(deferredStatements, entityMapping, decisions).map(line =>
-                  line.replace(/^ {8}/, '        // '),
+              ...getDeferredSchemaLines(deferredStatements, entityMapping, decisions, finishSteps.calls).map(
+                  line => line.replace(/^ {8}/, '        // '),
               ),
           ].join('\n')
         : '';
     return `import { ${imports.join(', ')} } from "@vendure/core";
-import { MigrationInterface, QueryRunner } from "typeorm";
+${afterChannels.imports.map(line => `${line}\n`).join('')}import { MigrationInterface, QueryRunner } from "typeorm";
 
 // The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with their
 // role assignments, catalog, prices and Orders. It checks the result against the counts that the
@@ -2154,7 +2354,7 @@ import { MigrationInterface, QueryRunner } from "typeorm";
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
-${formatCall('migrateChannelsFromV3', optionLines)}${rolling}
+${formatCall('migrateChannelsFromV3', optionLines)}${stepCalls}${rolling}
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
@@ -2174,6 +2374,7 @@ function getDeferredSchemaLines(
     statements: string[],
     entityMapping: EntityMappingOfUpgrade | undefined,
     decisions: V4UpgradeDecisions,
+    finishStepCalls: string[] = [],
 ): string[] {
     const options = [
         ...(decisions.defaultChannelIsStorefront !== undefined
@@ -2189,6 +2390,12 @@ function getDeferredSchemaLines(
             ? [
                   `        // Generated with the schema: these drop the v3 join tables which migrateChannelsFromV3() read`,
                   ...statements,
+              ]
+            : []),
+        ...(finishStepCalls.length
+            ? [
+                  `        // The upgrade steps of the plugins, which run before the v3 tables are removed`,
+                  ...finishStepCalls,
               ]
             : []),
         ...formatCall('removeLegacyChannelTables', options).split('\n'),
@@ -2210,14 +2417,20 @@ export function getChannelsDeferredSchemaTemplate(
         entityMapping,
         decisions = {},
         finish = false,
+        upgradeSteps = [],
     }: {
         statements: string[];
         entityMapping?: EntityMappingOfUpgrade;
         decisions?: V4UpgradeDecisions;
         /** Written by `vendure migrate upgrade finish`, at the end of a rolling deployment. */
         finish?: boolean;
+        /** The upgrade steps of the plugins. Those of `finish` run before the v3 tables are removed. */
+        upgradeSteps?: UpgradeStep[];
     },
 ): string {
+    const finishSteps = formatUpgradeSteps(upgradeStepsOfPhase(upgradeSteps, 'finish'), decisions, [
+        'removeLegacyChannelTables',
+    ]);
     const comment = finish
         ? `// Drops the v3 tables of the Channels, at the end of a rolling deployment. v3 servers stop working\n` +
           `// once this has run, so run it once the last one has stopped.`
@@ -2225,13 +2438,13 @@ export function getChannelsDeferredSchemaTemplate(
           `// deployment, in which v3 servers keep running, set "rolling": true in ${UPGRADE_DECISIONS_FILE} and\n` +
           `// generate the migrations again.`;
     return `import { removeLegacyChannelTables } from "@vendure/core";
-import { MigrationInterface, QueryRunner } from "typeorm";
+${finishSteps.imports.map(line => `${line}\n`).join('')}import { MigrationInterface, QueryRunner } from "typeorm";
 
 ${comment}
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
-${getDeferredSchemaLines(statements, entityMapping, decisions).join('\n')}
+${getDeferredSchemaLines(statements, entityMapping, decisions, finishSteps.calls).join('\n')}
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
