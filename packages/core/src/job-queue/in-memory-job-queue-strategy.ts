@@ -289,8 +289,23 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
         if (operand === undefined || (operand === null && operator !== 'eq')) {
             return;
         }
-        const isEqual = (job: Job, value: unknown) =>
-            key === 'id' ? idsAreEqual(job.id, value as ID) : job[key] === value;
+        const isEqual = (job: Job, value: unknown) => {
+            const jobValue = job[key];
+            if (key === 'id') {
+                return idsAreEqual(jobValue as ID, value as ID);
+            }
+            if (jobValue instanceof Date && value instanceof Date) {
+                return jobValue.getTime() === value.getTime();
+            }
+            return jobValue === value;
+        };
+        // SQL uses `LIKE` (`ILIKE` on Postgres) with the trimmed operand. This match also trims
+        // the operand and ignores case. It is not identical to SQL:
+        // - `%` and `_` are literal characters here, but wildcards in SQL.
+        // - On MySQL and MariaDB, the column collation decides whether `LIKE` ignores case.
+        //   SQLite `LIKE` ignores case only for ASCII characters.
+        const includesOperand = (job: Job) =>
+            (job[key] as string).toLowerCase().includes(String(operand).trim().toLowerCase());
         switch (operator) {
             case 'eq':
                 return job => isEqual(job, operand);
@@ -301,9 +316,9 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
             case 'notIn':
                 return job => !(operand as unknown[]).some(value => isEqual(job, value));
             case 'contains':
-                return job => (job[key] as string).includes(operand);
+                return job => includesOperand(job);
             case 'notContains':
-                return job => !(job[key] as string).includes(operand);
+                return job => !includesOperand(job);
             case 'gt':
             case 'after':
                 return job => (job[key] as number) > operand;
@@ -332,11 +347,13 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
     }
 
     /**
-     * Like the `ListQueryBuilder`, a `take` of 0 means "no limit".
+     * Like the `ListQueryBuilder`, a negative `skip` or `take` counts as 0, and a `take`
+     * of 0 means "no limit".
      */
     private applyPagination(items: Job[], skip?: number | null, take?: number | null): Job[] {
-        const start = skip || 0;
-        const end = take ? start + take : undefined;
+        const start = Math.max(skip ?? 0, 0);
+        const limit = Math.max(take ?? 0, 0);
+        const end = limit ? start + limit : undefined;
         return items.slice(start, end);
     }
 

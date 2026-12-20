@@ -309,10 +309,76 @@ describe('InMemoryJobQueueStrategy', () => {
         });
 
         it('ignores a take of zero', async () => {
-            expect(await strategy.findMany({ take: 0 })).toMatchObject({ totalItems: 3 });
             expect(await getIdResultsFor({ take: 0 })).toEqual(['job-0', 'job-1', 'job-2']);
-            expect(await getIdResultsFor({ skip: 1, take: 0 })).toEqual(['job-1', 'job-2']);
+            const skipped = await strategy.findMany({ skip: 1, take: 0 });
+            expect(skipped.items.map(j => j.id)).toEqual(['job-1', 'job-2']);
+            expect(skipped.totalItems).toBe(3);
             expect(await getIdResultsFor({ skip: 1, take: 1 })).toEqual(['job-1']);
+        });
+
+        it('treats a negative skip or take as 0', async () => {
+            const negativeSkip = await strategy.findMany({ skip: -1 });
+            expect(negativeSkip.items.map(j => j.id)).toEqual(['job-0', 'job-1', 'job-2']);
+            expect(negativeSkip.totalItems).toBe(3);
+            expect(await getIdResultsFor({ take: -1 })).toEqual(['job-0', 'job-1', 'job-2']);
+            expect(await getIdResultsFor({ skip: -1, take: 1 })).toEqual(['job-0']);
+            expect(await getIdResultsFor({ skip: 1, take: -1 })).toEqual(['job-1', 'job-2']);
+        });
+
+        it('contains and notContains ignore case and surrounding whitespace', async () => {
+            expect(await getIdResultsFor({ filter: { queueName: { contains: 'A' } } })).toEqual(['job-0']);
+            expect(await getIdResultsFor({ filter: { queueName: { contains: ' a ' } } })).toEqual(['job-0']);
+            expect(await getIdResultsFor({ filter: { queueName: { notContains: 'B' } } })).toEqual(['job-0']);
+            expect(await getIdResultsFor({ filter: { queueName: { notContains: ' b' } } })).toEqual([
+                'job-0',
+            ]);
+        });
+
+        it('eq compares dates by value', async () => {
+            expect(await getIdResultsFor({ filter: { createdAt: { eq: new Date(1001) } } })).toEqual([
+                'job-1',
+            ]);
+            expect(
+                await getIdResultsFor({
+                    filter: {
+                        _or: [{ createdAt: { eq: new Date(1000) } }, { queueName: { eq: 'missing' } }],
+                    },
+                }),
+            ).toEqual(['job-0']);
+            // As in SQL, where `= NULL` matches no rows.
+            expect(await getIdResultsFor({ filter: { settledAt: { eq: null } } })).toEqual([]);
+        });
+
+        it('id and state operators', async () => {
+            const job1 = await strategy.findOne('job-1');
+            job1!.complete();
+            await strategy.update(job1!);
+
+            expect(await getIdResultsFor({ filter: { id: { notEq: 'job-1' } } })).toEqual(['job-0', 'job-2']);
+            expect(await getIdResultsFor({ filter: { id: { in: ['job-0', 'job-2'] } } })).toEqual([
+                'job-0',
+                'job-2',
+            ]);
+            expect(await getIdResultsFor({ filter: { id: { notIn: ['job-0', 'job-2'] } } })).toEqual([
+                'job-1',
+            ]);
+            expect(await getIdResultsFor({ filter: { state: { eq: JobState.COMPLETED } } })).toEqual([
+                'job-1',
+            ]);
+            expect(await getIdResultsFor({ filter: { state: { notEq: JobState.PENDING } } })).toEqual([
+                'job-1',
+            ]);
+            expect(await getIdResultsFor({ filter: { state: { in: [JobState.COMPLETED] } } })).toEqual([
+                'job-1',
+            ]);
+            expect(await getIdResultsFor({ filter: { state: { notIn: [JobState.COMPLETED] } } })).toEqual([
+                'job-0',
+                'job-2',
+            ]);
+            expect(await getIdResultsFor({ filter: { state: { contains: 'pend' } } })).toEqual([
+                'job-0',
+                'job-2',
+            ]);
         });
     });
 
@@ -526,6 +592,18 @@ describe('InMemoryJobQueueStrategy', () => {
                 filter: { id: { eq: numericId as unknown as string } },
             });
             expect(result.items.map(j => j.id)).toEqual([jobId]);
+        });
+
+        it('findMany filtered by id with notEq, in and notIn', async () => {
+            await strategy.add(new Job({ id: '42', queueName: 'test', data: {} }));
+            const idsFor = async (id: object) =>
+                (await strategy.findMany({ filter: { id } })).items.map(j => j.id);
+
+            expect(await idsFor({ notEq: numericId })).toEqual(['42']);
+            expect(await idsFor({ in: [numericId] })).toEqual([jobId]);
+            expect(await idsFor({ notIn: [numericId] })).toEqual(['42']);
+            expect(await idsFor({ in: [42, jobId] })).toEqual([jobId, '42']);
+            expect(await idsFor({ notIn: [42, jobId] })).toEqual([]);
         });
 
         it('cancelJob', async () => {
