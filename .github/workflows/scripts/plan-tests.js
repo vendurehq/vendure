@@ -29,6 +29,7 @@ const { planDashboardE2e } = require('./dashboard-e2e-plan');
 const root = path.join(__dirname, '../../..');
 
 const CORE = '@vendure/core';
+const CLI = '@vendure/cli';
 const DASHBOARD = '@vendure/dashboard';
 
 /** The number of core shards for each database. The core e2e specs take longer on MySQL and Postgres. */
@@ -166,6 +167,25 @@ const ROOT_INPUTS = new RegExp(
 );
 /** The packages that core builds on. A change to them runs the core smoke test. */
 const CORE_INPUTS = /^(?:packages\/(?:common|testing)\/|tools\/e2e\/)/;
+/**
+ * The code of the upgrade of a v3 database to v4: the migration generator and its helpers in core,
+ * the `vendure migrate` commands and the v3 fixture databases.
+ */
+const UPGRADE_INPUTS =
+    /^(?:packages\/core\/src\/(?:migrate\.ts$|migration-utils\/)|packages\/cli\/src\/commands\/migrate\/|tools\/e2e\/v3-fixtures\/)/;
+/**
+ * The e2e specs that upgrade the databases that real v3 releases wrote (tools/e2e/v3-fixtures),
+ * for each project, from the package folder. A change to `UPGRADE_INPUTS` runs them.
+ */
+const UPGRADE_SPECS = {
+    [CORE]: ['e2e/order-pricing-upgrade.e2e-spec.ts', 'e2e/v3-upgrade-verify-finish.e2e-spec.ts'],
+    [CLI]: [
+        'e2e/upgrade-generate-run.e2e-spec.ts',
+        'e2e/upgrade-plugin-steps.e2e-spec.ts',
+        'e2e/upgrade-previews.e2e-spec.ts',
+        'e2e/upgrade-rehearse.e2e-spec.ts',
+    ],
+};
 /** A Dashboard Playwright spec, from the package folder. */
 const PLAYWRIGHT_SPEC = /^e2e\/(?:tests|layout-stability)\/.+\.spec\.ts$/;
 /** The key of the Dashboard Playwright specs in the selections of `planFocused`. */
@@ -269,7 +289,30 @@ function packageRule(name, inPackage, status) {
  * @param {string[]} e2eProjects
  * @returns {E2eRule[]}
  */
-function e2eRules({ status, file }, { name, inPackage }, e2eProjects) {
+function e2eRules(change, owner, e2eProjects) {
+    const rules = baseE2eRules(change, owner, e2eProjects);
+    if (!UPGRADE_INPUTS.test(change.file)) {
+        return rules;
+    }
+    const upgradeRules = Object.entries(UPGRADE_SPECS)
+        .filter(([project]) => e2eProjects.includes(project))
+        .map(([project, specs]) => ({ key: project, specs: existingSpecs(packageDirOf(project), specs) }));
+    // A file of tools/e2e/v3-fixtures is also an input of core: the upgrade specs replace the smoke spec
+    return [...rules.filter(rule => !('unmapped' in rule)), ...upgradeRules];
+}
+
+/** @param {string} project A project of `UPGRADE_SPECS`. */
+function packageDirOf(project) {
+    return `packages/${project.replace('@vendure/', '')}`;
+}
+
+/**
+ * @param {{ status: string, file: string }} change
+ * @param {{ name?: string, inPackage: string }} owner
+ * @param {string[]} e2eProjects
+ * @returns {E2eRule[]}
+ */
+function baseE2eRules({ status, file }, { name, inPackage }, e2eProjects) {
     if (ROOT_INPUTS.test(file)) {
         return [{ key: CORE }, { key: PLAYWRIGHT }];
     }
@@ -349,7 +392,10 @@ function planE2e(projects) {
  * - e2e on sqljs: a changed e2e spec runs that spec. Another change in a package with an e2e
  *   target runs the whole target of the package, except core: its target has more than 250 specs.
  *   A change to a core area of `CORE_AREAS` runs the spec of that area. Another change to core, to
- *   the packages that core builds on or to the root files runs the core smoke spec.
+ *   the packages that core builds on or to the root files runs the core smoke spec. A change to
+ *   the upgrade of a v3 database (`UPGRADE_INPUTS`) also runs the upgrade specs of core and the
+ *   CLI (`UPGRADE_SPECS`), which upgrade real v3 databases on SQLite. Their MariaDB, MySQL and
+ *   Postgres runs are in the full tests of the push to major.
  * - Dashboard Playwright: a changed spec runs that spec. A change to a route folder of
  *   `DASHBOARD_AREAS` runs the specs of that area. Another change to the Dashboard app, its other
  *   e2e files or the root files runs the Dashboard smoke spec. A change to the Dashboard plugin
@@ -643,4 +689,5 @@ module.exports = {
     DASHBOARD_AREAS,
     SMOKE,
     TEST_ACTIONS,
+    UPGRADE_SPECS,
 };

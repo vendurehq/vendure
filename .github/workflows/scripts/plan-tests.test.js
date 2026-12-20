@@ -19,6 +19,7 @@ const {
     planUnit,
     SMOKE,
     TEST_ACTIONS,
+    UPGRADE_SPECS,
 } = require('./plan-tests');
 
 const root = path.join(__dirname, '../../..');
@@ -429,6 +430,41 @@ test('a mixed change joins the specs of each project in one entry', () => {
         { project: '@vendure/harden-plugin', files: '' },
     ]);
     assert.deepEqual(plan.playwright, ['e2e/tests/sales/orders.spec.ts']);
+});
+
+test('a change to the upgrade of a v3 database runs the upgrade specs of core and the CLI', () => {
+    const upgrade = [
+        { project: '@vendure/core', files: UPGRADE_SPECS['@vendure/core'].join(' ') },
+        { project: '@vendure/cli', files: UPGRADE_SPECS['@vendure/cli'].join(' ') },
+    ];
+    for (const file of [
+        'packages/core/src/migrate.ts',
+        'packages/core/src/migration-utils/v4_0_channels.ts',
+        'tools/e2e/v3-fixtures/seed/seed-shop.mjs',
+    ]) {
+        assert.deepEqual(planFocused(changed(file), nx).e2e, upgrade, file);
+    }
+    // The CLI runs its whole e2e target, with the upgrade specs of core
+    assert.deepEqual(
+        planFocused(changed('packages/cli/src/commands/migrate/upgrade/run/upgrade-run.run.ts'), nx).e2e,
+        [
+            { project: '@vendure/cli', files: '' },
+            { project: '@vendure/core', files: UPGRADE_SPECS['@vendure/core'].join(' ') },
+        ],
+    );
+    // Other files of core and the CLI do not run them
+    assert.deepEqual(planFocused(changed('packages/core/src/migrate-helpers.ts'), nx).e2e, [
+        { project: '@vendure/core', files: SMOKE.core },
+    ]);
+});
+
+test('the upgrade specs exist', () => {
+    for (const [project, specs] of Object.entries(UPGRADE_SPECS)) {
+        for (const spec of specs) {
+            const file = path.join(root, 'packages', project.replace('@vendure/', ''), spec);
+            assert.ok(fs.existsSync(file), file);
+        }
+    }
 });
 
 test('a change to a core area runs the e2e spec of that area', () => {

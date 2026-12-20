@@ -1,0 +1,214 @@
+name: v3 upgrade e2e
+
+# The e2e specs that upgrade databases which real Vendure 3 releases wrote (tools/e2e/v3-fixtures)
+# to v4, with the generator in core and the `vendure migrate upgrade` commands, on every database:
+# SQLite, Postgres, MySQL 8, and MariaDB 10.11 and 11.8. The specs are `UPGRADE_SPECS` in
+# scripts/plan-tests.js.
+#
+# A pull request to major runs them on SQLite only, in the focused e2e job of Build & Test, when it
+# changes the upgrade code (`UPGRADE_INPUTS` in scripts/plan-tests.js). This workflow is the full
+# run on every database. It runs on each push to major that changes core, the CLI or the fixtures:
+# a change to an entity changes the upgrade as much as a change to the generator. It has its own
+# paths, so the push of an unrelated commit right after does not cancel it, as it cancels the
+# push run of Build & Test.
+#
+# There is no `schedule` trigger: the fixtures pin the v3 releases and their dependencies, so a
+# run with no repository change can only repeat the previous result. A pull request runs this
+# workflow when it changes the workflow itself.
+
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - major
+        paths:
+            - 'packages/common/src/**'
+            - 'packages/core/src/**'
+            - 'packages/core/e2e/order-pricing-upgrade.e2e-spec.ts'
+            - 'packages/core/e2e/v3-upgrade-verify-finish.e2e-spec.ts'
+            - 'packages/core/e2e/utils/v3-fixture-database.ts'
+            - 'packages/cli/src/**'
+            - 'packages/cli/e2e/upgrade-*'
+            - 'tools/e2e/**'
+            - 'bun.lock'
+            - '.github/actions/setup/**'
+            - '.github/workflows/upgrade_e2e.yml'
+            - '.github/workflows/scripts/plan-tests.js'
+    pull_request:
+        branches:
+            - major
+        paths:
+            - '.github/workflows/upgrade_e2e.yml'
+
+env:
+    CI: true
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# NOTE: As in build_and_test.yml, the Redis service definition is duplicated across the jobs
+# because GitHub Actions supports neither YAML anchors nor service reuse. Update all four copies
+# together. Each job runs the same two steps at its end: keep them in sync too.
+jobs:
+    sqlite:
+        name: upgrade e2e (sqlite)
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        permissions:
+            contents: read
+        services:
+            redis:
+                image: redis:7.4.1
+                ports:
+                    - 6379
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            # The key hashes the files of getHarnessHash() (tools/e2e/v3-fixtures).
+            - name: Cache the v3 fixture databases
+              uses: actions/cache@v6.1.0
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: v3-fixtures-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            - name: Upgrade e2e tests of core
+              env:
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: sqljs
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/core
+            - name: Upgrade e2e tests of the CLI
+              if: ${{ !cancelled() }}
+              env:
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: sqljs
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli
+    postgres:
+        name: upgrade e2e (postgres)
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        permissions:
+            contents: read
+        services:
+            postgres:
+                image: postgres:16
+                env:
+                    POSTGRES_USER: vendure
+                    POSTGRES_PASSWORD: password
+                ports:
+                    - 5432
+                options: --health-cmd=pg_isready --health-interval=10s --health-timeout=5s --health-retries=3
+            redis:
+                image: redis:7.4.1
+                ports:
+                    - 6379
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            - name: Cache the v3 fixture databases
+              uses: actions/cache@v6.1.0
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: v3-fixtures-postgres-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            - name: Upgrade e2e tests of core
+              env:
+                  E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: postgres
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/core
+            - name: Upgrade e2e tests of the CLI
+              if: ${{ !cancelled() }}
+              env:
+                  E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: postgres
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli
+    mysql:
+        name: upgrade e2e (mysql)
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        permissions:
+            contents: read
+        services:
+            # The same server as the mysql job of build_and_test.yml, which explains the options.
+            mysql:
+                image: vendure/mysql-8-native-auth:latest
+                command: --skip-log-bin --performance-schema=OFF
+                env:
+                    MYSQL_ROOT_PASSWORD: password
+                ports:
+                    - 3306
+                options: >-
+                    --tmpfs /var/lib/mysql:rw,size=4g
+                    --health-cmd="mysqladmin ping --silent"
+                    --health-interval=10s --health-timeout=20s --health-retries=10
+            redis:
+                image: redis:7.4.1
+                ports:
+                    - 6379
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            - name: Cache the v3 fixture databases
+              uses: actions/cache@v6.1.0
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: v3-fixtures-mysql-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            - name: Upgrade e2e tests of core
+              env:
+                  E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: mysql
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/core
+            - name: Upgrade e2e tests of the CLI
+              if: ${{ !cancelled() }}
+              env:
+                  E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: mysql
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli
+    mariadb:
+        name: upgrade e2e (mariadb ${{ matrix.version }})
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        permissions:
+            contents: read
+        strategy:
+            fail-fast: false
+            matrix:
+                # 11.8 is the server of Build & Test. 10.11 is the oldest LTS that Vendure supports.
+                version: ['10.11', '11.8']
+        services:
+            # The same server as the mariadb job of build_and_test.yml, which explains the options.
+            mariadb:
+                image: mariadb:${{ matrix.version }}
+                env:
+                    MARIADB_ROOT_PASSWORD: password
+                ports:
+                    - 3306
+                options: --tmpfs /var/lib/mysql:rw --health-cmd="mariadb-admin ping -h localhost -u vendure -ppassword" --health-interval=10s --health-timeout=5s --health-retries=3
+            redis:
+                image: redis:7.4.1
+                ports:
+                    - 6379
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: $/.github/actions/setup
+            # The dump of a fixture is plain SQL, so the servers of both versions load the same one.
+            - name: Cache the v3 fixture databases
+              uses: actions/cache@v6.1.0
+              with:
+                  path: tools/e2e/v3-fixtures/__cache__
+                  key: v3-fixtures-mariadb-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+            - name: Upgrade e2e tests of core
+              env:
+                  E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: mariadb
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/core
+            - name: Upgrade e2e tests of the CLI
+              if: ${{ !cancelled() }}
+              env:
+                  E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
+                  E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+                  DB: mariadb
+              run: bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli
