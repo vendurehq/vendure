@@ -522,7 +522,7 @@ jobs:
                   CLI_VERSION=$(npm view @vendure/cli@ci version)
                   echo "Resolved @vendure/cli@ci -> $CLI_VERSION"
                   # npx must run the published CLI, not the v3 CLI that is in the project
-                  test "$(cd $HOME/v3/shop && npx --yes @vendure/cli@$CLI_VERSION --version)" = "$CLI_VERSION"
+                  test "$(cd $HOME/v3/shop && npx --yes --ignore-scripts @vendure/cli@$CLI_VERSION --version)" = "$CLI_VERSION"
                   node .github/workflows/scripts/upgrade-preview-smoke.js \
                     --project $HOME/v3/shop \
-                    --cli "npx --yes @vendure/cli@$CLI_VERSION"
+                    --cli "npx --yes --ignore-scripts @vendure/cli@$CLI_VERSION"

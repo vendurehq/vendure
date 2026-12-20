@@ -17,10 +17,10 @@ const path = require('path');
  *
  * `--project` is the folder of the v3 project, which has its own `node_modules`. `--database` is
  * its SQLite file (default: `<project>/vendure.sqlite`). `--cli` is the command that starts the
- * CLI under test, split on spaces (default: `npx --yes @vendure/cli@ci`). To try a CLI that you
+ * CLI under test, split on spaces (default: `npx --yes --ignore-scripts @vendure/cli@ci`). To try a CLI that you
  * built, pack `packages/common` and `packages/cli` with `npm pack`, and pass:
  *
- *   --cli "npx --yes --package=<cli.tgz> --package=<common.tgz> -- vendure"
+ *   --cli "npx --yes --ignore-scripts --package=<cli.tgz> --package=<common.tgz> -- vendure"
  */
 
 /** The sections of the preview, in the order that the CLI runs them, by the names of `--only`. */
@@ -251,7 +251,9 @@ function main() {
     }
     const project = path.resolve(args.project);
     const database = path.resolve(args.database ?? path.join(project, 'vendure.sqlite'));
-    const [command, ...commandArgs] = (args.cli ?? 'npx --yes @vendure/cli@ci').split(/\s+/).filter(Boolean);
+    const [command, ...commandArgs] = (args.cli ?? 'npx --yes --ignore-scripts @vendure/cli@ci')
+        .split(/\s+/)
+        .filter(Boolean);
     if (!fs.existsSync(database)) {
         return fail(`The database ${database} does not exist`);
     }
