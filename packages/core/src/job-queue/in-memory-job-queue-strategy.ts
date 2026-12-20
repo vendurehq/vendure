@@ -334,6 +334,9 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
                     const value = job[key] as number;
                     return value >= operand.start && value <= operand.end;
                 };
+            case 'isNull':
+                // As in SQL, `true` gives `IS NULL` and any other value gives `IS NOT NULL`.
+                return job => (job[key] == null) === (operand === true);
         }
     }
 

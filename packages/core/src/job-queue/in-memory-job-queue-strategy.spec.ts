@@ -382,6 +382,92 @@ describe('InMemoryJobQueueStrategy', () => {
         });
     });
 
+    // As in SQL, `isNull: true` matches a missing value and `isNull: false` matches a present one.
+    describe('findMany isNull', () => {
+        beforeEach(async () => {
+            const jobs = [
+                { id: 'job-0', queueName: 'a', state: JobState.PENDING, progress: 0 },
+                {
+                    id: 'job-1',
+                    queueName: 'b',
+                    state: JobState.COMPLETED,
+                    progress: 100,
+                    settledAt: new Date(2000),
+                },
+                {
+                    id: 'job-2',
+                    queueName: 'a',
+                    state: JobState.COMPLETED,
+                    progress: 100,
+                    settledAt: new Date(2001),
+                },
+            ];
+            for (const job of jobs) {
+                await strategy.add(new Job({ ...job, data: {} }));
+            }
+        });
+
+        async function getResultsFor(options: JobListOptions) {
+            const result = await strategy.findMany(options);
+            return { ids: result.items.map(j => j.id), totalItems: result.totalItems };
+        }
+
+        it('top-level isNull true and false', async () => {
+            expect(await getResultsFor({ filter: { settledAt: { isNull: true } } })).toEqual({
+                ids: ['job-0'],
+                totalItems: 1,
+            });
+            expect(await getResultsFor({ filter: { settledAt: { isNull: false } } })).toEqual({
+                ids: ['job-1', 'job-2'],
+                totalItems: 2,
+            });
+        });
+
+        it('isNull inside _or and nested groups', async () => {
+            expect(
+                await getResultsFor({
+                    filter: { _or: [{ settledAt: { isNull: true } }, { queueName: { eq: 'b' } }] },
+                }),
+            ).toEqual({ ids: ['job-0', 'job-1'], totalItems: 2 });
+            expect(
+                await getResultsFor({
+                    filter: {
+                        queueName: { eq: 'a' },
+                        _and: [{ _or: [{ settledAt: { isNull: false } }, { progress: { eq: 0 } }] }],
+                    },
+                }),
+            ).toEqual({ ids: ['job-0', 'job-2'], totalItems: 2 });
+        });
+
+        it('counts totalItems before paging', async () => {
+            expect(await getResultsFor({ filter: { settledAt: { isNull: false } }, take: 1 })).toEqual({
+                ids: ['job-1'],
+                totalItems: 2,
+            });
+            expect(
+                await getResultsFor({ filter: { settledAt: { isNull: false } }, skip: 1, take: 1 }),
+            ).toEqual({ ids: ['job-2'], totalItems: 2 });
+        });
+
+        it('treats false and 0 as present values', async () => {
+            expect(await getResultsFor({ filter: { progress: { isNull: true } } })).toEqual({
+                ids: [],
+                totalItems: 0,
+            });
+            expect(await getResultsFor({ filter: { progress: { isNull: false } } })).toEqual({
+                ids: ['job-0', 'job-1', 'job-2'],
+                totalItems: 3,
+            });
+            expect(await getResultsFor({ filter: { isSettled: { isNull: true } } })).toEqual({
+                ids: [],
+                totalItems: 0,
+            });
+            expect(
+                await getResultsFor({ filter: { isSettled: { isNull: false }, progress: { eq: 0 } } }),
+            ).toEqual({ ids: ['job-0'], totalItems: 1 });
+        });
+    });
+
     describe('returns snapshots rather than the stored Job instances', () => {
         beforeEach(async () => {
             await strategy.add(new Job({ id: 'job-1', queueName: 'test', data: { foo: 'bar' } }));
