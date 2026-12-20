@@ -39,7 +39,7 @@ export class PaymentStateMachine {
     async transition(ctx: RequestContext, order: Order, payment: Payment, state: PaymentState) {
         const fsm = new FSM(this.config, payment.state);
         const result = await fsm.transitionTo(state, { ctx, order, payment });
-        payment.state = state;
+        payment.state = fsm.currentState;
         return result;
     }
 

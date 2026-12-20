@@ -184,6 +184,10 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
+            if (payment.state !== result.state) {
+                // A PaymentProcess or PaymentMethodHandler cancelled the transition by returning `false`.
+                return payment;
+            }
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
             );
@@ -293,6 +297,10 @@ export class PaymentService {
                 return new PaymentStateTransitionError({ transitionError, fromState, toState });
             }
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
+            if (payment.state !== toState) {
+                // A PaymentProcess or PaymentMethodHandler cancelled the transition by returning `false`.
+                return payment;
+            }
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(fromState, toState, txCtx, payment, payment.order),
             );
@@ -339,6 +347,10 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
+            if (payment.state !== endState) {
+                // A PaymentProcess or PaymentMethodHandler cancelled the transition by returning `false`.
+                return payment;
+            }
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
             );
@@ -719,6 +731,10 @@ export class PaymentService {
                 });
             }
             await this.connection.getRepository(txCtx, Refund).save(refund, { reload: false });
+            if (refund.state !== toState) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return undefined;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, order),

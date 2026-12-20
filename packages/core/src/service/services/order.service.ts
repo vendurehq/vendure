@@ -1413,6 +1413,10 @@ export class OrderService implements OnApplicationBootstrap {
                 toState,
             );
             await this.connection.getRepository(txCtx, Refund).save(refund);
+            if (refund.state !== toState) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return refund;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
@@ -2314,6 +2318,10 @@ export class OrderService implements OnApplicationBootstrap {
                 toState,
             );
             await this.connection.getRepository(txCtx, Refund).save(refund);
+            if (refund.state !== toState) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return refund;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
