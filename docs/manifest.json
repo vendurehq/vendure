@@ -3078,7 +3078,7 @@
                   "title": "MigrateChannelsFromV3",
                   "slug": "migrate-channels-from-v3",
                   "file": "docs/reference/typescript-api/migration/migrate-channels-from-v3.mdx",
-                  "lastModified": "2026-12-20T16:14:41Z"
+                  "lastModified": "2026-12-20T17:59:42Z"
                 },
                 {
                   "title": "MigrateChannelsToStores",
@@ -3150,7 +3150,7 @@
                   "title": "MigrateRoleAssignmentData",
                   "slug": "migrate-role-assignment-data",
                   "file": "docs/reference/typescript-api/migration/migrate-role-assignment-data.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-20T17:59:42Z"
                 },
                 {
                   "title": "MigrateSessionActiveScope",
@@ -3402,7 +3402,7 @@
                   "title": "RemoveLegacyRoleData",
                   "slug": "remove-legacy-role-data",
                   "file": "docs/reference/typescript-api/migration/remove-legacy-role-data.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-20T17:59:42Z"
                 },
                 {
                   "title": "RescaleOrderLinePromotionAdjustments",
@@ -3576,7 +3576,7 @@
                   "title": "V4UpgradeDecisions",
                   "slug": "v4upgrade-decisions",
                   "file": "docs/reference/typescript-api/migration/v4upgrade-decisions.mdx",
-                  "lastModified": "2026-12-20T13:33:39Z"
+                  "lastModified": "2026-12-20T17:59:42Z"
                 },
                 {
                   "title": "V4UpgradeLayoutResult",
@@ -5992,7 +5992,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-20T16:14:41Z"
+              "lastModified": "2026-12-20T17:59:42Z"
             },
             {
               "title": "vendure seed",
