@@ -1,3 +1,4 @@
+import { defaultChannelJoinTable } from '@vendure/common/lib/upgrade-steps';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -263,6 +264,66 @@ describe('runPreflight()', () => {
         expect(mapped.findings.map(f => f.code)).not.toContain(PREFLIGHT_CODES.entitiesMappingMissing);
     });
 
+    it('takes the entities that plugin packages declare, under the mapping of the project', async () => {
+        const db = fakeSchema({ ...v3Tables(), quote_channels_channel: {}, template_channels: {} });
+        const quotes = (shape: 'StoreRecord' | 'Owned', pkg = '@acme/quotes-plugin') => ({
+            package: pkg,
+            entity: 'Quote',
+            shape,
+        });
+        const declared = {
+            ...decisions,
+            packageEntities: [
+                quotes('StoreRecord'),
+                {
+                    package: '@acme/quotes-plugin',
+                    entity: 'QuoteTemplate',
+                    shape: 'Owned' as const,
+                    channelJoinTable: 'template_channels',
+                },
+            ],
+        };
+        expect(await codes({ db, decisions: declared })).toEqual(['info backup-consent']);
+
+        const overridden = await runPreflight(
+            input({ db, decisions: { ...declared, decisions: { entities: { Quote: 'Owned' } } } }),
+        );
+        expect(overridden.findings[0]).toMatchObject({
+            code: PREFLIGHT_CODES.entitiesPackageOverridden,
+            severity: 'info',
+        });
+        expect(overridden.findings[0].message).toContain('Quote (@acme/quotes-plugin: StoreRecord)');
+
+        const conflicting = await runPreflight(
+            input({
+                db,
+                decisions: {
+                    ...declared,
+                    packageEntities: [...declared.packageEntities, quotes('Owned', '@other/quotes-plugin')],
+                },
+            }),
+        );
+        expect(conflicting.findings.map(f => `${f.severity} ${f.code}`)).toEqual([
+            'blocker entities-package-conflict',
+            'blocker entities-mapping-missing',
+            'info backup-consent',
+        ]);
+        expect(conflicting.findings[0].message).toContain(
+            'The packages @acme/quotes-plugin, @other/quotes-plugin declare the v3 Channels entities Quote',
+        );
+        expect(conflicting.findings[1].message).toContain('quote_channels_channel');
+    });
+
+    it('names the default join table of an entity as the naming strategy of TypeORM does', () => {
+        const naming = new typeorm.DefaultNamingStrategy();
+        for (const entity of ['Quote', 'QuoteTemplate', 'B2BAccount', 'HTMLPage', 'Item2Go', 'ABTest']) {
+            const table = naming.tableName(entity, undefined);
+            expect(defaultChannelJoinTable(entity)).toBe(
+                naming.joinTableName(table, 'channel', 'channels', ''),
+            );
+        }
+    });
+
     it('checks nothing on a migrated database', async () => {
         expect(
             await codes({
@@ -340,6 +401,15 @@ describe('readUpgradeDecisions()', () => {
                 rolling: false,
                 entities: { Brand: { shape: 'StoreAware', channelJoinTable: 'brands' } },
             },
+            entitiesSource: 'entities-file',
+        });
+    });
+
+    it('takes vendure-v4-entities.json when the decisions have an empty entity mapping, as core does', () => {
+        write('vendure-v4-upgrade.json', { entities: {} });
+        write('vendure-v4-entities.json', { Brand: 'StoreAware' });
+        expect(readUpgradeDecisions(dir)).toMatchObject({
+            decisions: { entities: { Brand: 'StoreAware' } },
             entitiesSource: 'entities-file',
         });
     });

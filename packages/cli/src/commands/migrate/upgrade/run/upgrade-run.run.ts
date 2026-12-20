@@ -338,6 +338,7 @@ export async function resumeSchemaMigration(
             core.generateV4UpgradeSchemaMigration(configOfTarget(target.project), {
                 file: first.file,
                 v4Upgrade: upgradeDecisions(target, input),
+                v4UpgradeEntities: target.decisions.packageEntities,
             }),
         );
     } catch (e) {

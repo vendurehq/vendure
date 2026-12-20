@@ -28,6 +28,7 @@ import { setEntityIdStrategy } from './entity/set-entity-id-strategy';
 import { StoreRecordColumns } from './entity/store-record/store-record-columns.decorator';
 import { Store } from './entity/store/store.entity';
 import {
+    assertMappedEntitiesExist,
     flattenReplication,
     generateMigration,
     getChannelsDataTemplate,
@@ -1238,6 +1239,7 @@ describe('the migration of a v3 database with Channels', () => {
         const entityMapping = {
             mapping: { Review: 'PoolScoped', Banner: null },
             source: 'vendure-v4-entities.json',
+            packages: {},
         };
         const data = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002, { entityMapping });
         const deferred = getChannelsDeferredSchemaTemplate('v4-upgrade-4-deferred-schema', 1700000000003, {
@@ -1256,6 +1258,25 @@ describe('the migration of a v3 database with Channels', () => {
         expect(data).toContain(mapping);
         // It drops only the join tables of the plugin entities which the mapping migrated
         expect(deferred).toContain(['await removeLegacyChannelTables(queryRunner, {', mapping].join('\n'));
+    });
+
+    it('names the package of each entity that a plugin package declares', () => {
+        const data = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002, {
+            entityMapping: {
+                mapping: { Brand: 'StoreAware', Quote: 'StoreRecord' },
+                source: 'vendure-v4-upgrade.json',
+                packages: { Quote: '@acme/quotes-plugin' },
+            },
+        });
+        expect(data).toContain(
+            [
+                '            // From vendure-v4-upgrade.json and the package.json of the plugins, when this migration was generated',
+                '            entities: {',
+                '                "Brand": "StoreAware",',
+                '                "Quote": "StoreRecord", // @acme/quotes-plugin',
+                '            },',
+            ].join('\n'),
+        );
     });
 
     it('keeps deduplicateTranslations in the schema migration of the upgrade', () => {
@@ -1281,8 +1302,9 @@ describe('the migration of a v3 database with Channels', () => {
             options: { batchSize: 100 },
         });
         const entityMapping = {
-            mapping: { Review: 'PoolScoped', Banner: null },
+            mapping: { Review: 'PoolScoped', Banner: null, Quote: 'StoreRecord' },
             source: 'vendure-v4-upgrade.json',
+            packages: { Quote: '@acme/quotes-plugin' },
         };
         const templates = {
             '1700000000000-v4-upgrade-1-prepare.ts': getChannelsPrepareTemplate(
@@ -1497,17 +1519,74 @@ describe('readUpgradeDecisions()', () => {
             JSON.stringify({ Review: 'PoolScoped' }),
         );
         try {
-            expect(readChannelsEntityMapping({ entities: {} })).toEqual({
+            expect(readChannelsEntityMapping({ entities: {} }, [])).toEqual({
                 mapping: { Review: 'PoolScoped' },
                 source: 'vendure-v4-entities.json',
+                packages: {},
             });
-            expect(readChannelsEntityMapping({ entities: { Brand: 'StoreAware' } })).toEqual({
+            expect(readChannelsEntityMapping({ entities: { Brand: 'StoreAware' } }, [])).toEqual({
                 mapping: { Brand: 'StoreAware' },
                 source: 'vendure-v4-upgrade.json',
+                packages: {},
             });
         } finally {
             fs.removeSync(path.join(dir, 'vendure-v4-entities.json'));
         }
+    });
+
+    it('adds the entities that plugin packages declare, under those of the project', () => {
+        const quote = { package: '@acme/quotes-plugin', entity: 'Quote', shape: 'StoreRecord' as const };
+        const template = { package: '@acme/quotes-plugin', entity: 'QuoteTemplate', shape: 'Owned' as const };
+
+        expect(readChannelsEntityMapping({}, [quote, template])).toEqual({
+            mapping: { Quote: 'StoreRecord', QuoteTemplate: 'Owned' },
+            source: undefined,
+            packages: { Quote: '@acme/quotes-plugin', QuoteTemplate: '@acme/quotes-plugin' },
+        });
+        expect(readChannelsEntityMapping({ entities: { Quote: 'Owned' } }, [quote, template])).toEqual({
+            mapping: { Quote: 'Owned', QuoteTemplate: 'Owned' },
+            source: 'vendure-v4-upgrade.json',
+            packages: { QuoteTemplate: '@acme/quotes-plugin' },
+        });
+        expect(readChannelsEntityMapping({}, [])).toBeUndefined();
+    });
+
+    it('refuses an entity of the mapping which is not an entity of the connection, naming its source', () => {
+        class Quote {}
+        const connection = { entityMetadatas: [{ target: Quote }, { target: 'quote_line' }] } as any;
+        const entityMapping = {
+            mapping: { Quote: 'StoreRecord', Offer: 'Owned', Brand: 'StoreAware', Note: null },
+            source: 'vendure-v4-upgrade.json',
+            packages: { Offer: '@acme/offers-plugin' },
+        };
+
+        expect(() => assertMappedEntitiesExist(connection, entityMapping)).toThrow(
+            'The entity mapping of the upgrade names entities which are not entities of the Vendure config: ' +
+                'Brand (vendure-v4-upgrade.json), ' +
+                'Offer (declared by @acme/offers-plugin in "vendure.upgrade.entities" of its package.json).',
+        );
+        // An entry which is not decided yet is reported by migrateChannelsFromV3(), not here
+        expect(() =>
+            assertMappedEntitiesExist(connection, {
+                ...entityMapping,
+                mapping: { Quote: 'StoreRecord', Note: null },
+            }),
+        ).not.toThrow();
+        expect(() => assertMappedEntitiesExist(connection, undefined)).not.toThrow();
+    });
+
+    it('refuses packages that declare an entity differently, until the decisions name it', () => {
+        const declared = [
+            { package: 'a-plugin', entity: 'Quote', shape: 'StoreRecord' as const },
+            { package: 'b-plugin', entity: 'Quote', shape: 'Owned' as const },
+        ];
+        expect(() => readChannelsEntityMapping({}, declared)).toThrow(
+            'Plugin packages declare the same v3 Channels entities differently in "vendure.upgrade.entities": ' +
+                'Quote (quote_channels_channel) by a-plugin, b-plugin',
+        );
+        expect(readChannelsEntityMapping({ entities: { Quote: 'StoreRecord' } }, declared)?.mapping).toEqual({
+            Quote: 'StoreRecord',
+        });
     });
 
     it('refuses an unknown kind of a seller Channel', () => {

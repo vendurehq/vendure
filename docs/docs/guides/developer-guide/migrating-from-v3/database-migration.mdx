@@ -90,7 +90,7 @@ The phase is one of:
 
 The steps, in the order they run, are `plugin-steps-before-schema` (only when a plugin declares steps that come before the schema, `not needed` otherwise), `timestamptz` (PostgreSQL only, `not needed` elsewhere), `channels-schema`, `channels-data`, `order-pricing-schema`, `order-pricing-backfill`, `order-pricing-constraints` and `legacy-tables`. Each is `done`, `not run` or `not needed`. The command derives them from the database, not from a record of earlier runs.
 
-`status` also runs the preflight checks, and exits with 1 when one finds a blocker. See [Findings](#findings) for the codes. It lists the [upgrade steps of plugins](#upgrade-steps-of-plugins) in `upgradeSteps`.
+`status` also runs the preflight checks, and exits with 1 when one finds a blocker. See [Findings](#findings) for the codes. It lists the [upgrade steps of plugins](#upgrade-steps-of-plugins) in `upgradeSteps`, and the plugin entities that the upgrade migrates in `pluginEntities`, with the shape of each and whether it comes from your entity mapping (`project`) or from a plugin package (`package`).
 
 **Done when:** `status` reports no blocker, and the phase is `v3`.
 
@@ -224,7 +224,9 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `pending-v3-migrations` | blocker | Some migrations of the v3 project have not run. Run them with the v3 project. |
 | `migrations-unmatched` | blocker | The `migrations` patterns match no file, but the database has applied migrations. If the patterns point at compiled output, build the project. |
 | `migrations-unreadable` | warning | The migration files could not be loaded. |
-| `entities-mapping-missing` | blocker | A plugin entity has a v3 `*_channels_channel` table, but no v4 shape in the entity mapping. Run `npx vendure codemod channels`, or give the shape under `entities` in the decisions file. |
+| `entities-mapping-missing` | blocker | A plugin entity has a v3 `*_channels_channel` table, but no v4 shape in the entity mapping, and no plugin package declares one. Run `npx vendure codemod channels`, or give the shape under `entities` in the decisions file. |
+| `entities-package-conflict` | blocker | Two plugin packages declare the same entity, or the same join table, differently in `vendure.upgrade.entities`. Give the entity its shape under `entities` in the decisions file. |
+| `entities-package-overridden` | info | Your entity mapping overrides the shape that a plugin package declares for an entity. |
 | `backup-consent` | info | Back up the database before you run the upgrade migrations. |
 | `config-skipped` | info | `--db-url` was given to `status`, so the checks of the config did not run. |
 
@@ -298,7 +300,7 @@ Every finding has a stable `code`, a `severity`, a `message`, and sometimes a `f
 | `defaultChannelAssignments` | `"global"` or `"store"` | `"global"` | Where the role grants on the default Channel go: to global assignments, or to the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). |
 | `defaultChannelIsStorefront` | boolean | `true` | Whether Customers shop in the default Channel. See [Customer pools](#separate-customer-bases). |
 | `sellerChannels` | object of Channel code to `"store"`, `"seller"` or `"seller-and-store"` | Detection | The kind of a Channel by its code, instead of the detected one. See [Seller channels](#seller-channels). |
-| `entities` | object | The content of `vendure-v4-entities.json` | The v4 shape of each plugin entity that was `ChannelAware` in v3. When the key is missing, the command reads `vendure-v4-entities.json`, which `npx vendure codemod channels` writes. |
+| `entities` | object | The content of `vendure-v4-entities.json` | The v4 shape of each plugin entity that was `ChannelAware` in v3. When the key is missing, the command reads `vendure-v4-entities.json`, which `npx vendure codemod channels` writes. The shapes that [plugin packages declare](#upgrade-steps-of-plugins) are added, and an entry here wins over them. |
 | `importedOrders` | `"none"` | Not set | `none`: no Order was imported from another platform. It writes `isImportedOrder: () => false` into the order pricing backfill. For a rule, such as a custom field, edit `isImportedOrder` in that migration. See [Imported orders](/developer-guide/migrating-from-v3/order-pricing#imported-orders). |
 | `v38RescaleRan` | boolean | Not set | Whether the 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran. The backfill stops until it is set, when the database has lines that 3.8 rescaled. On a database from before 3.8, the migration sets it to `false`, and `true` is an error. See [The 3.8 rescale check](/developer-guide/migrating-from-v3/order-pricing#the-38-rescale-check). |
 | `rolling` | boolean | `false` | Keep the v3 tables until `finish`. The `--rolling` flag of `generate` and `run` overrides it. See [Rolling deployments](#rolling-deployments). |
@@ -470,6 +472,8 @@ A plugin package can declare steps of its own for the upgrade, in the `vendure.u
 | `finish` | `4-deferred-schema`, or the finish migration of a rolling deployment | Before `removeLegacyChannelTables`. |
 
 Within a phase, the steps run by the name of the package, then in the order the package declares them. `preview` runs the preview of each step that has one, and `status` lists the steps. To pass a step other options, set them in `pluginSteps` of the decisions file. Nothing of this runs when Vendure starts. For how to declare steps in a plugin, see [Upgrade steps for plugin authors](/developer-guide/migrating-from-v3/plugin-upgrade-steps).
+
+A plugin package can also declare the v4 shape of each of its entities that was `ChannelAware` in v3, in `vendure.upgrade.entities`. The upgrade then migrates the `*_channels_channel` table of each such entity as if your entity mapping named it, so you do not repeat the plugin's entities in `vendure-v4-entities.json` or the decisions file. Your entity mapping wins: an entry with a shape for the same entity, or for the same join table, overrides the package, and the preflight reports it as `entities-package-overridden`. An entry that is `null`, which the codemod writes for an entity whose shape is not decided yet, takes the shape of the package. `status` and `preview` list every entity in `pluginEntities`, and the generated migrations name the package of each entity that a package declared.
 
 ## Rehearsing on a copy
 

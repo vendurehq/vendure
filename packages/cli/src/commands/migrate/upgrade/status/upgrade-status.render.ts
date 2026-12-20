@@ -1,5 +1,6 @@
 import { log } from '@clack/prompts';
 
+import { formatPluginEntities } from '../plugin-entities.js';
 import type { Finding } from '../preflight.js';
 
 import type { UpgradeStatusOutput } from './upgrade-status.schema.js';
@@ -35,6 +36,7 @@ export function formatUpgradeStatus(output: UpgradeStatusOutput): string[] {
             ),
         );
     }
+    lines.push(...formatPluginEntities(output.pluginEntities));
     if (output.pendingMigrations?.length) {
         lines.push('Migrations not run yet:', ...output.pendingMigrations.map(m => `  ${m}`));
     }
