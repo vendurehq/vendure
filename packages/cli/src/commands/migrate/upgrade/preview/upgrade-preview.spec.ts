@@ -10,7 +10,7 @@ import { runCommandInHarness } from '../../../../command-host/__tests__/command-
 import { upgradePreviewDefinition } from './upgrade-preview.command.js';
 import { compareCounts, PREVIEW_CODES, previewCounts } from './upgrade-preview.findings.js';
 import { formatRoleAssignments } from './upgrade-preview.render.js';
-import { output, UpgradePreviewOutput } from './upgrade-preview.schema.js';
+import { output, PREVIEW_SECTIONS, UpgradePreviewOutput } from './upgrade-preview.schema.js';
 
 const V3_SCHEMA = path.join(
     __dirname,
@@ -421,5 +421,23 @@ describe('the role assignment section', () => {
             'Roles of several Channels, which become global Roles:',
             '  ops: uk, de',
         ]);
+    });
+});
+
+describe('the output that the publish smoke test checks', () => {
+    // The "publish & install" workflow runs the preview of the published CLI on a v3 project, and
+    // checks the shape of its output with .github/workflows/scripts/upgrade-preview-smoke.js. This
+    // is a real output of the command: if the schema changes, update the fixture and the script.
+    it('has the shape of the output schema', () => {
+        const file = path.join(
+            __dirname,
+            '../../../../../../../.github/workflows/fixtures/upgrade-preview/envelope.json',
+        );
+        const envelope = JSON.parse(fs.readFileSync(file, 'utf-8'));
+
+        expect(envelope.status).toBe('ok');
+        expect(output.parse(envelope.output)).toEqual(envelope.output);
+        // The schema accepts a fixture without a section that was added later
+        expect(envelope.output.sections).toEqual(Object.keys(PREVIEW_SECTIONS));
     });
 });
