@@ -316,6 +316,60 @@ describe('InMemoryJobQueueStrategy', () => {
             expect(await getIdResultsFor({ skip: 1, take: 1 })).toEqual(['job-1']);
         });
 
+        // In SQL, a comparison with NULL matches no rows. `in: null` and `notIn: null` become
+        // `1 = 0` and `1 = 1`, and `isNull: null` becomes `IS NOT NULL`.
+        it('explicit null operands', async () => {
+            const none = { ids: [], totalItems: 0 };
+            const all = { ids: ['job-0', 'job-1', 'job-2'], totalItems: 3 };
+            const resultsFor = async (options: JobListOptions) => {
+                const result = await strategy.findMany(options);
+                return { ids: result.items.map(j => j.id), totalItems: result.totalItems };
+            };
+
+            expect(await resultsFor({ filter: { _or: [{ queueName: { notEq: null } }] } })).toEqual(none);
+            expect(
+                await resultsFor({
+                    filter: { _and: [{ queueName: { notEq: null } }, { queueName: { eq: 'a' } }] },
+                }),
+            ).toEqual(none);
+            expect(await resultsFor({ filter: { _or: [{ progress: { gte: null } }] } })).toEqual(none);
+            for (const operator of ['eq', 'notEq', 'gt', 'gte', 'lt', 'lte']) {
+                expect(await resultsFor({ filter: { progress: { [operator]: null } } })).toEqual(none);
+            }
+            for (const operator of ['eq', 'before', 'after']) {
+                expect(await resultsFor({ filter: { createdAt: { [operator]: null } } })).toEqual(none);
+            }
+            expect(await resultsFor({ filter: { queueName: { in: null } } })).toEqual(none);
+            expect(await resultsFor({ filter: { queueName: { notIn: null } } })).toEqual(all);
+            expect(await resultsFor({ filter: { progress: { isNull: null } } })).toEqual(all);
+            expect(await resultsFor({ filter: { settledAt: { isNull: null } } })).toEqual(none);
+
+            // A matching sibling in an OR still matches.
+            expect(
+                await resultsFor({
+                    filter: { _or: [{ queueName: { notEq: null } }, { queueName: { eq: 'a' } }] },
+                }),
+            ).toEqual({ ids: ['job-0'], totalItems: 1 });
+            expect(
+                await resultsFor({
+                    filter: { progress: { gt: null }, queueName: { eq: 'b' } },
+                    filterOperator: LogicalOperator.OR,
+                    take: 1,
+                }),
+            ).toEqual({ ids: ['job-1'], totalItems: 2 });
+
+            // The strategy still ignores a null operand for these operators, and an undefined one.
+            for (const operators of [
+                { contains: null },
+                { notContains: null },
+                { regex: null },
+                { notEq: undefined },
+            ]) {
+                expect(await resultsFor({ filter: { queueName: operators } })).toEqual(all);
+            }
+            expect(await resultsFor({ filter: { progress: { between: null } } })).toEqual(all);
+        });
+
         it('treats a negative skip or take as 0', async () => {
             const negativeSkip = await strategy.findMany({ skip: -1 });
             expect(negativeSkip.items.map(j => j.id)).toEqual(['job-0', 'job-1', 'job-2']);
@@ -447,6 +501,36 @@ describe('InMemoryJobQueueStrategy', () => {
             expect(
                 await getResultsFor({ filter: { settledAt: { isNull: false } }, skip: 1, take: 1 }),
             ).toEqual({ ids: ['job-2'], totalItems: 2 });
+        });
+
+        // In SQL, a comparison with a NULL column value matches no rows, also for `!=`.
+        it('comparisons do not match a missing value', async () => {
+            expect(await getResultsFor({ filter: { settledAt: { eq: new Date(2000) } } })).toEqual({
+                ids: ['job-1'],
+                totalItems: 1,
+            });
+            expect(await getResultsFor({ filter: { settledAt: { notEq: new Date(2000) } } })).toEqual({
+                ids: ['job-2'],
+                totalItems: 1,
+            });
+            expect(await getResultsFor({ filter: { settledAt: { before: new Date(3000) } } })).toEqual({
+                ids: ['job-1', 'job-2'],
+                totalItems: 2,
+            });
+            expect(await getResultsFor({ filter: { settledAt: { after: new Date(0) } } })).toEqual({
+                ids: ['job-1', 'job-2'],
+                totalItems: 2,
+            });
+            expect(
+                await getResultsFor({
+                    filter: { settledAt: { between: { start: new Date(0), end: new Date(3000) } } },
+                }),
+            ).toEqual({ ids: ['job-1', 'job-2'], totalItems: 2 });
+            expect(
+                await getResultsFor({
+                    filter: { _or: [{ settledAt: { notEq: new Date(2000) } }, { queueName: { eq: 'b' } }] },
+                }),
+            ).toEqual({ ids: ['job-1', 'job-2'], totalItems: 2 });
         });
 
         it('treats false and 0 as present values', async () => {

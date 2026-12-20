@@ -286,8 +286,31 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
         operator: string,
         operand: any,
     ): ((job: Job) => boolean) | undefined {
-        if (operand === undefined || (operand === null && operator !== 'eq')) {
+        if (operand === undefined) {
             return;
+        }
+        if (operand === null) {
+            // `buildWhereCondition()` compares the column with NULL, which matches no rows.
+            // `in` and `notIn` become `1 = 0` and `1 = 1`, and `isNull` becomes `IS NOT NULL`.
+            // The other operators stay ignored.
+            switch (operator) {
+                case 'eq':
+                case 'notEq':
+                case 'in':
+                case 'gt':
+                case 'gte':
+                case 'lt':
+                case 'lte':
+                case 'before':
+                case 'after':
+                    return () => false;
+                case 'notIn':
+                    return () => true;
+                case 'isNull':
+                    break;
+                default:
+                    return;
+            }
         }
         const isEqual = (job: Job, value: unknown) => {
             const jobValue = job[key];
@@ -304,21 +327,30 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
         // - `%` and `_` are literal characters here, but wildcards in SQL.
         // - On MySQL and MariaDB, the column collation decides whether `LIKE` ignores case.
         //   SQLite `LIKE` ignores case only for ASCII characters.
-        const includesOperand = (job: Job) =>
-            (job[key] as string).toLowerCase().includes(String(operand).trim().toLowerCase());
+        const includesOperand = (job: Job, needle: string) =>
+            (job[key] as string).toLowerCase().includes(needle);
+        // In SQL, a comparison with a NULL column value matches no rows, also for `!=` and `NOT IN`.
+        const isPresent = (job: Job) => job[key] != null;
         switch (operator) {
             case 'eq':
                 return job => isEqual(job, operand);
             case 'notEq':
-                return job => !isEqual(job, operand);
+                return job => isPresent(job) && !isEqual(job, operand);
             case 'in':
                 return job => (operand as unknown[]).some(value => isEqual(job, value));
             case 'notIn':
-                return job => !(operand as unknown[]).some(value => isEqual(job, value));
-            case 'contains':
-                return job => includesOperand(job);
-            case 'notContains':
-                return job => !includesOperand(job);
+                // An empty list becomes `1 = 1`, which also matches a NULL column value.
+                return job =>
+                    !(operand as unknown[]).length ||
+                    (isPresent(job) && !(operand as unknown[]).some(value => isEqual(job, value)));
+            case 'contains': {
+                const needle = String(operand).trim().toLowerCase();
+                return job => includesOperand(job, needle);
+            }
+            case 'notContains': {
+                const needle = String(operand).trim().toLowerCase();
+                return job => !includesOperand(job, needle);
+            }
             case 'gt':
             case 'after':
                 return job => (job[key] as number) > operand;
@@ -336,7 +368,7 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
                 };
             case 'isNull':
                 // As in SQL, `true` gives `IS NULL` and any other value gives `IS NOT NULL`.
-                return job => (job[key] == null) === (operand === true);
+                return job => isPresent(job) !== (operand === true);
         }
     }
 
