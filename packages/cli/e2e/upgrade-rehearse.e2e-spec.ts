@@ -270,7 +270,9 @@ export const config: VendureConfig = {
                         `SELECT COUNT(*) AS n FROM ${dataSource.driver.escape(name)}`,
                     );
                     const table = await queryRunner.getTable(name);
-                    parts.push([name, table?.columns.map(c => `${c.name}:${c.type}`), Number(n)]);
+                    // Sorted: on MySQL, the order of the columns that TypeORM reads can change between reads
+                    const columns = table?.columns.map(c => `${c.name}:${c.type}`).sort();
+                    parts.push([name, columns, Number(n)]);
                 }
                 const migrations = await queryRunner.query(
                     `SELECT ${dataSource.driver.escape('name')} AS name FROM ${dataSource.driver.escape('migrations')} ORDER BY name`,
