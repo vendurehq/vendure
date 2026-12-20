@@ -17,6 +17,8 @@ import { Job } from './job';
 import { PollingJobQueueStrategy } from './polling-job-queue-strategy';
 import { JobData } from './types';
 
+type JobFilterKey = keyof Required<Omit<JobFilterParameter, '_and' | '_or'>>;
+
 /**
  * @description
  * An in-memory {@link JobQueueStrategy}. This is the default strategy if not using a dedicated
@@ -254,35 +256,36 @@ export class InMemoryJobQueueStrategy extends PollingJobQueueStrategy implements
     }
 
     private getFilterConditions(filters: JobFilterParameter): Array<(job: Job) => boolean> {
-        const conditions: Array<(job: Job) => boolean> = [];
-        for (const [prop, operators] of Object.entries(filters)) {
+        return Object.entries(filters).flatMap(([prop, operators]) => {
             if (!operators) {
-                continue;
+                return [];
             }
             if (prop === '_and' || prop === '_or') {
-                const nested = (operators as JobFilterParameter[]).flatMap(f => this.getFilterConditions(f));
-                if (nested.length) {
-                    const operator = prop === '_and' ? LogicalOperator.AND : LogicalOperator.OR;
-                    conditions.push(this.combineConditions(nested, operator));
-                }
-                continue;
+                return this.getGroupConditions(prop, operators as JobFilterParameter[]);
             }
-            if (Array.isArray(operators)) {
-                continue;
-            }
-            const key = prop as keyof Required<Omit<JobFilterParameter, '_and' | '_or'>>;
-            for (const [operator, operand] of Object.entries(operators)) {
-                const condition = this.getFilterCondition(key, operator, operand);
-                if (condition) {
-                    conditions.push(condition);
-                }
-            }
+            return Array.isArray(operators) ? [] : this.getFieldConditions(prop as JobFilterKey, operators);
+        });
+    }
+
+    private getGroupConditions(
+        prop: '_and' | '_or',
+        filters: JobFilterParameter[],
+    ): Array<(job: Job) => boolean> {
+        const nested = filters.flatMap(f => this.getFilterConditions(f));
+        if (!nested.length) {
+            return [];
         }
-        return conditions;
+        return [this.combineConditions(nested, prop === '_and' ? LogicalOperator.AND : LogicalOperator.OR)];
+    }
+
+    private getFieldConditions(key: JobFilterKey, operators: object): Array<(job: Job) => boolean> {
+        return Object.entries(operators)
+            .map(([operator, operand]) => this.getFilterCondition(key, operator, operand))
+            .filter(notNullOrUndefined);
     }
 
     private getFilterCondition(
-        key: keyof Required<Omit<JobFilterParameter, '_and' | '_or'>>,
+        key: JobFilterKey,
         operator: string,
         operand: any,
     ): ((job: Job) => boolean) | undefined {
