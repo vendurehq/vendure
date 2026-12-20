@@ -6,6 +6,24 @@ import { upgradeInputFields } from '../upgrade-input.js';
 
 export const input = z.object({ ...upgradeInputFields });
 
+/** The upgrade steps that the plugins of the project declare. */
+export const upgradeStepsSchema = z
+    .array(
+        z.object({
+            package: z.string(),
+            version: z.string().optional(),
+            phase: z.enum(['before-schema', 'after-channels', 'finish']),
+            import: z.string(),
+            export: z.string(),
+            description: z.string().optional(),
+            preview: z.string().optional(),
+        }),
+    )
+    .describe(
+        'The upgrade steps that the dependencies of the project declare in "vendure.upgrade" of their ' +
+            'package.json, in the order they run within a phase',
+    );
+
 export const output = z.object({
     database: z
         .object({
@@ -17,9 +35,10 @@ export const output = z.object({
         })
         .describe('The database that was read, without credentials'),
     phase: z
-        .enum(['empty', 'v3', 'in-progress', 'finish-pending', 'migrated'])
+        .enum(['empty', 'v3', 'prepared', 'in-progress', 'finish-pending', 'migrated'])
         .describe(
-            'empty: no Vendure tables. v3: the upgrade has not started. in-progress: part of it has run. ' +
+            'empty: no Vendure tables. v3: the upgrade has not started. prepared: only the upgrade steps of the ' +
+                'plugins that come before the schema have run. in-progress: part of it has run. ' +
                 'finish-pending: only the removal of the v3 tables is left. migrated: nothing to do',
         ),
     steps: z
@@ -39,6 +58,7 @@ export const output = z.object({
         .nullable()
         .describe('The command to run next. Null when there is nothing to do'),
     findings: z.array(findingSchema).describe('The preflight findings'),
+    upgradeSteps: upgradeStepsSchema,
     pendingMigrations: z
         .array(z.string())
         .nullable()

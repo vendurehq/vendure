@@ -2,7 +2,7 @@ import { CommandContext, CommandPlan, ErrorResult, fail, isErrorResult } from '@
 import path from 'node:path';
 
 import { upgradeOutputDir, upgradeRolling } from '../generate/generate-upgrade.js';
-import { detectUpgradeState } from '../phase.js';
+import { detectUpgradeState, isBeforeSchema } from '../phase.js';
 import { BACKUP_CONSENT, backupConsentPreview } from '../preflight.js';
 import { findUpgradeFiles } from '../upgrade-files.js';
 import { openUpgradeTarget } from '../upgrade-target.js';
@@ -39,7 +39,7 @@ export async function plan(input: UpgradeRunInput, ctx: CommandContext): Promise
         if (isErrorResult(rolling)) {
             return rolling;
         }
-        const generate = phase === 'v3' && !pending.length;
+        const generate = isBeforeSchema(phase) && !pending.length;
         const work = generate || pending.length > 0;
         return {
             preview: {

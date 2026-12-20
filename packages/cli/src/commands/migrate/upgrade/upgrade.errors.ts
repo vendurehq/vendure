@@ -19,6 +19,15 @@ export const decisionsInvalid = defineError<{ file: string; problems: string[] }
     message: ({ file, problems }) => `${file} is not valid:\n${problems.map(p => `  - ${p}`).join('\n')}`,
 });
 
+/** A dependency of the project declares upgrade steps in its package.json that are not valid. */
+export const upgradeStepsInvalid = defineError<{ packageName: string; problems: string[] }>({
+    code: 'migrate.upgrade-steps-invalid',
+    exit: 1,
+    message: ({ packageName, problems }) =>
+        `The upgrade steps that ${packageName} declares in "vendure.upgrade" of its package.json are not ` +
+        `valid:\n${problems.map(p => `  - ${p}`).join('\n')}`,
+});
+
 /** The database could not be opened or read. */
 export const databaseUnreadable = defineError<{ message: string }>({
     code: 'migrate.upgrade-database-unreadable',

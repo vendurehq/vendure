@@ -3,7 +3,13 @@ import { defineCommand } from '@vendure/common/lib/command';
 import { configResolverFailed } from '../../../../shared/config-resolver.errors.js';
 import { configUnreadable } from '../../migrate.errors.js';
 import { BACKUP_CONSENT } from '../preflight.js';
-import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, needsV4Packages } from '../upgrade.errors.js';
+import {
+    databaseUnreadable,
+    dbUrlInvalid,
+    decisionsInvalid,
+    needsV4Packages,
+    upgradeStepsInvalid,
+} from '../upgrade.errors.js';
 import { verifyFailed, verifyNotUpgraded } from '../verify/upgrade-verify.errors.js';
 
 import { finishFailed, finishMigrationNotLoaded, finishNotReady } from './upgrade-finish.errors.js';
@@ -28,6 +34,7 @@ export const upgradeFinishDefinition = defineCommand({
         configResolverFailed,
         dbUrlInvalid,
         decisionsInvalid,
+        upgradeStepsInvalid,
         databaseUnreadable,
         needsV4Packages,
         verifyNotUpgraded,

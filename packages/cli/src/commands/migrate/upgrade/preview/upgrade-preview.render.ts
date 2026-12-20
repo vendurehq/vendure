@@ -210,6 +210,16 @@ export function formatOtherPreviews(previews: Previews): string[] {
         ...(previews.timestamptz ? formatTimestamptz(previews.timestamptz) : []),
         ...(previews.orderPricing ? formatOrderPricing(previews.orderPricing) : []),
         ...(previews.stockSettings ? formatStockSettings(previews.stockSettings) : []),
+        ...(previews.pluginSteps?.length ? formatPluginSteps(previews.pluginSteps) : []),
+    ];
+}
+
+function formatPluginSteps(steps: NonNullable<Previews['pluginSteps']>): string[] {
+    return [
+        'Upgrade steps of the plugins:',
+        ...steps.map(
+            s => `  ${s.phase}: ${s.package} ${s.export}: ` + (s.summary ?? s.description ?? 'no preview'),
+        ),
     ];
 }
 

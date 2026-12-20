@@ -88,6 +88,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
                         name: FINISH_MIGRATION_NAME,
                         outputDir,
                         v4Upgrade: target.decisions.decisions,
+                        v4UpgradeSteps: target.upgradeSteps,
                     }),
                 )) ?? null;
         }

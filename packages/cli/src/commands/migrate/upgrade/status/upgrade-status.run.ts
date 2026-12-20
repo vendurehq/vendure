@@ -3,7 +3,7 @@ import { CommandContext, fail, failed, isErrorResult } from '@vendure/common/lib
 import { detectUpgradeState } from '../phase.js';
 import { runPreflight } from '../preflight.js';
 import type { UpgradeInput } from '../upgrade-input.js';
-import { openUpgradeTarget } from '../upgrade-target.js';
+import { hasBeforeSchemaSteps, openUpgradeTarget } from '../upgrade-target.js';
 import { databaseUnreadable } from '../upgrade.errors.js';
 
 import type { UpgradeStatusOutput } from './upgrade-status.schema.js';
@@ -20,7 +20,9 @@ export async function run(input: UpgradeInput, ctx: CommandContext) {
     let output: UpgradeStatusOutput;
     try {
         ctx.progress('Reading the database');
-        const state = await detectUpgradeState(target.connection.reader);
+        const state = await detectUpgradeState(target.connection.reader, {
+            beforeSchemaSteps: hasBeforeSchemaSteps(target),
+        });
         const preflight = await runPreflight({
             db: target.connection.reader,
             phase: state.phase,
@@ -33,6 +35,7 @@ export async function run(input: UpgradeInput, ctx: CommandContext) {
             database: target.database,
             ...state,
             ...preflight,
+            upgradeSteps: target.upgradeSteps.map(({ options: _options, ...step }) => step),
             decisions: {
                 file: target.decisions.file,
                 exists: target.decisions.exists,

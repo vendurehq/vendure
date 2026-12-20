@@ -16,9 +16,16 @@ export const PREVIEW_SECTIONS = {
     'stock-settings': 'stockSettings',
 } as const;
 
-export type PreviewSection = keyof typeof PREVIEW_SECTIONS;
+/**
+ * A section of the preview: one of {@link PREVIEW_SECTIONS}, or `plugin-steps`, the previews of the
+ * upgrade steps that the plugins declare.
+ */
+export type PreviewSection = keyof typeof PREVIEW_SECTIONS | 'plugin-steps';
 
-const sectionNames = Object.keys(PREVIEW_SECTIONS) as [PreviewSection, ...PreviewSection[]];
+const sectionNames: [PreviewSection, ...PreviewSection[]] = [
+    'plugin-steps',
+    ...(Object.keys(PREVIEW_SECTIONS) as Array<keyof typeof PREVIEW_SECTIONS>),
+];
 
 export const input = z.object({
     ...upgradeInputFields,
@@ -330,8 +337,27 @@ export const output = z.object({
                     outOfStockThreshold: stockSetting(z.number()),
                 })
                 .optional(),
+            pluginSteps: z
+                .array(
+                    z.object({
+                        package: z.string(),
+                        export: z.string(),
+                        phase: z.enum(['before-schema', 'after-channels', 'finish']),
+                        description: z.string().optional(),
+                        summary: z
+                            .string()
+                            .nullable()
+                            .describe('What the step will change, from its preview. Null without a preview'),
+                        findings: z.array(findingSchema),
+                    }),
+                )
+                .optional()
+                .describe('The upgrade steps that the plugins declare, with the result of their previews'),
         })
-        .describe('The result of each section that ran, as runUpgradePreviews() of @vendure/core returns it'),
+        .describe(
+            'The result of each section that ran, as runUpgradePreviews() of @vendure/core returns it, and ' +
+                'the previews of the upgrade steps of the plugins',
+        ),
     findings: z
         .array(findingSchema)
         .describe(

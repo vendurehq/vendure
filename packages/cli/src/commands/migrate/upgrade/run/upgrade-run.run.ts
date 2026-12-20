@@ -4,7 +4,9 @@ import {
     ErrorResult,
     fail,
     failed,
+    FailedResult,
     incomplete,
+    IncompleteResult,
     isErrorResult,
 } from '@vendure/common/lib/command';
 import type { VendureLogger } from '@vendure/core';
@@ -22,10 +24,11 @@ import {
     writeUpgradeMigrations,
 } from '../generate/generate-upgrade.js';
 import { upgradeDatabaseEmpty, upgradeFilesMissing } from '../generate/upgrade-generate.errors.js';
-import { detectUpgradeState, UpgradeState } from '../phase.js';
+import { detectUpgradeState, isBeforeSchema, UpgradeState } from '../phase.js';
 import { Finding, PREFLIGHT_CODES, runPreflight } from '../preflight.js';
 import { configOfTarget, loadV4ProjectCore, V4ProjectCore } from '../upgrade-core.js';
 import {
+    BEFORE_SCHEMA_PART,
     findUpgradeFiles,
     isClassOfFile,
     isDataPart,
@@ -36,7 +39,7 @@ import {
     upStatements,
 } from '../upgrade-files.js';
 import type { UpgradeInput } from '../upgrade-input.js';
-import { openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
+import { hasBeforeSchemaSteps, openUpgradeTarget, UpgradeTarget } from '../upgrade-target.js';
 import { databaseUnreadable } from '../upgrade.errors.js';
 
 import { runFailed, runIdColumnRecreated, runMigrationsNotLoaded } from './upgrade-run.errors.js';
@@ -82,6 +85,13 @@ export interface RunUpgradeHooks {
 /** The result of a run that a hook paused: the output, and the migration it stopped before. */
 export type RunUpgradeOutput = UpgradeRunOutput & { pausedBefore?: string };
 
+/** What {@link runUpgrade} returns. */
+export type RunUpgradeResult =
+    | RunUpgradeOutput
+    | ErrorResult
+    | IncompleteResult
+    | FailedResult<RunUpgradeOutput>;
+
 /**
  * Takes a v3 database to v4: it writes the upgrade migrations when the folder has none that have
  * not run, as `generate` does, and then runs the migrations that have not run, reporting each one.
@@ -98,7 +108,11 @@ export function run(input: UpgradeRunInput, ctx: CommandContext) {
 }
 
 /** {@link run}, which a caller that drives the run itself can pause and watch with `hooks`. */
-export async function runUpgrade(input: UpgradeRunInput, ctx: CommandContext, hooks: RunUpgradeHooks = {}) {
+export async function runUpgrade(
+    input: UpgradeRunInput,
+    ctx: CommandContext,
+    hooks: RunUpgradeHooks = {},
+): Promise<RunUpgradeResult> {
     const read = await readTarget(input, ctx);
     if (isErrorResult(read)) {
         return read;
@@ -168,6 +182,14 @@ export async function runUpgrade(input: UpgradeRunInput, ctx: CommandContext, ho
     if (isErrorResult(after)) {
         return after;
     }
+    if (after.phase === 'prepared' && !ran.pausedBefore) {
+        // The 0-prepare migration of the plugins ran, so the schema of the upgrade can be generated
+        // now: the rest of the upgrade is generated and run as a run of its own
+        return continueAfterBeforeSchemaSteps(
+            await runUpgrade(input, ctx, hooks),
+            output({ generated, migrationsRan: ran.migrationsRan, log: ran.log }),
+        );
+    }
     return output({
         generated,
         regenerated,
@@ -178,6 +200,31 @@ export async function runUpgrade(input: UpgradeRunInput, ctx: CommandContext, ho
         next: nextSteps(after),
         ...(ran.pausedBefore ? { pausedBefore: ran.pausedBefore } : {}),
     });
+}
+
+/**
+ * The result of the run that continued the upgrade after the `0-prepare` migration, with what the
+ * run of the `0-prepare` migration did before it.
+ */
+function continueAfterBeforeSchemaSteps(
+    result: RunUpgradeResult,
+    before: RunUpgradeOutput,
+): RunUpgradeResult {
+    if (isErrorResult(result)) {
+        return result;
+    }
+    const merge = (output: RunUpgradeOutput): RunUpgradeOutput => ({
+        ...output,
+        nothingToDo: false,
+        generated: [...before.generated, ...output.generated],
+        migrationsRan: [...before.migrationsRan, ...output.migrationsRan],
+        log: [...before.log, ...output.log],
+    });
+    if ('vendureResult' in result) {
+        const partial = result.output as RunUpgradeOutput | null | undefined;
+        return partial ? { ...result, output: merge(partial) } : result;
+    }
+    return merge(result);
 }
 
 /**
@@ -196,7 +243,7 @@ async function readTarget(input: UpgradeRunInput, ctx: CommandContext): Promise<
         }
         ctx.progress('Reading the database');
         const { reader } = target.connection;
-        const state = await detectUpgradeState(reader);
+        const state = await detectUpgradeState(reader, { beforeSchemaSteps: hasBeforeSchemaSteps(target) });
         const executed = await reader.executedMigrations();
         const outputDir = upgradeOutputDir(input, ctx.cwd, project);
         const files = findUpgradeFiles(outputDir, executed);
@@ -206,7 +253,7 @@ async function readTarget(input: UpgradeRunInput, ctx: CommandContext): Promise<
             return rolling;
         }
         let findings: Finding[];
-        if (state.phase === 'v3' && !pending.length) {
+        if (isBeforeSchema(state.phase) && !pending.length) {
             const checked = await checkBeforeGenerate(target, ctx);
             if (isErrorResult(checked)) {
                 return checked;
@@ -248,7 +295,9 @@ async function readState(input: UpgradeInput, ctx: CommandContext): Promise<Upgr
         return target;
     }
     try {
-        return await detectUpgradeState(target.connection.reader);
+        return await detectUpgradeState(target.connection.reader, {
+            beforeSchemaSteps: hasBeforeSchemaSteps(target),
+        });
     } catch (e) {
         return fail(databaseUnreadable, { message: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -414,6 +463,12 @@ export function resumeHint(databaseType: string, file: UpgradeFile | undefined):
             `${again}. On ${databaseType === 'mysql' ? 'MySQL' : 'MariaDB'} the statements of ` +
             `${path.basename(file.file)} which ran have been committed, and running them again can fail. ` +
             'Check which of its statements ran and remove them from the file, or restore the backup.'
+        );
+    }
+    if (file.part === BEFORE_SCHEMA_PART) {
+        return (
+            `${again}. The upgrade steps of the plugins skip the work they did, and continue with the rest. ` +
+            'Once the migration has run, the other upgrade migrations are generated and run.'
         );
     }
     if (file.part === 'order-pricing-backfill') {

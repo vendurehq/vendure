@@ -3,6 +3,9 @@ import { defineError } from '@vendure/common/lib/command';
 const PHASE_DESCRIPTIONS: Record<string, string> = {
     empty: 'has no Vendure tables',
     v3: 'is on v3, and the upgrade has not started',
+    prepared:
+        'is on v3: only the upgrade steps of the plugins that come before the schema have run, and the ' +
+        'other upgrade migrations have not been generated',
 };
 
 /** The database has not been upgraded, so there is nothing to verify. */

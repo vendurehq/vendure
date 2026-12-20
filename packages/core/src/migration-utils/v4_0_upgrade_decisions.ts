@@ -1,3 +1,5 @@
+import type { UpgradeStepDecisions } from '@vendure/common/lib/upgrade-steps';
+
 import type { V3Channel } from './v3-channels';
 import type { PluginEntityMapping } from './v4_0_channels';
 import type { DefaultChannelAssignments } from './v4_0_role_assignments';
@@ -85,6 +87,14 @@ export interface V4UpgradeDecisions {
      * @default false
      */
     rolling?: boolean;
+    /**
+     * @description
+     * Options of the upgrade steps that plugin packages declare in their package.json, by the
+     * name of the package and the export of the step, such as
+     * `{ "@acme/quotes-plugin": { "migrateQuoteOwners": { "batchSize": 100 } } }`. They override
+     * the options of the declaration, key by key.
+     */
+    pluginSteps?: UpgradeStepDecisions;
 }
 
 /**

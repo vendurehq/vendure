@@ -9,10 +9,12 @@ export const UPGRADE_MIGRATION_NAME = 'v4-upgrade';
 
 /**
  * The files of the upgrade, in the order the generator writes them. The ones a database does not
- * need are not written: `timestamptz` only on Postgres, `4-deferred-schema` not with `rolling`,
- * the order pricing files only on a database with v3 orders.
+ * need are not written: `0-prepare` only when plugins declare `before-schema` upgrade steps (it is
+ * written alone, and the others once it has run), `timestamptz` only on Postgres,
+ * `4-deferred-schema` not with `rolling`, the order pricing files only on a database with v3 orders.
  */
 export const UPGRADE_PARTS = [
+    '0-prepare',
     'timestamptz',
     '1-prepare',
     '2-schema',
@@ -31,8 +33,24 @@ export const SCHEMA_PART: UpgradePart = '2-schema';
 /** The migration that removes the v3 tables. A rolling upgrade has none, and `finish` removes them. */
 export const DEFERRED_SCHEMA_PART: UpgradePart = '4-deferred-schema';
 
-/** The parts that change only data, so a failed one rolls back or continues where it stopped. */
-const DATA_PARTS: UpgradePart[] = ['1-prepare', '3-data', 'upgrade-plugin-layout', 'order-pricing-backfill'];
+/**
+ * The migration of the `before-schema` upgrade steps of the plugins. The schema of the upgrade is
+ * generated once it has run.
+ */
+export const BEFORE_SCHEMA_PART: UpgradePart = '0-prepare';
+
+/**
+ * The parts that change only data, or whose steps check what they have done, so a failed one rolls
+ * back or continues where it stopped. The upgrade steps of the plugins must skip the work which is
+ * done, also on MySQL and MariaDB, where their schema changes commit one by one.
+ */
+const DATA_PARTS: UpgradePart[] = [
+    '0-prepare',
+    '1-prepare',
+    '3-data',
+    'upgrade-plugin-layout',
+    'order-pricing-backfill',
+];
 
 const FILE = new RegExp(`^(\\d+)-${UPGRADE_MIGRATION_NAME}-(${UPGRADE_PARTS.join('|')})\\.[cm]?[jt]s$`);
 

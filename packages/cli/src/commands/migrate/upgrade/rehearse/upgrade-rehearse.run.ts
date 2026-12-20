@@ -13,7 +13,7 @@ import type { OrderPricingBackfillPreview } from '@vendure/core';
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import { run as runFinish } from '../finish/upgrade-finish.run.js';
 import type { UpgradeFinishOutput } from '../finish/upgrade-finish.schema.js';
-import { detectUpgradeState } from '../phase.js';
+import { detectUpgradeState, isBeforeSchema } from '../phase.js';
 import type { Finding } from '../preflight.js';
 import { previewFailed } from '../preview/upgrade-preview.errors.js';
 import { readPreviews } from '../preview/upgrade-preview.run.js';
@@ -176,7 +176,7 @@ async function readCopy(
     try {
         ctx.progress('Reading the copy');
         const state = await detectUpgradeState(target.connection.reader);
-        if (state.phase !== 'v3') {
+        if (!isBeforeSchema(state.phase)) {
             return { previews: undefined };
         }
         const { decisions } = target.decisions;

@@ -1,8 +1,14 @@
 import { CommandContext, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
+import {
+    findUpgradeSteps,
+    UpgradeStep,
+    UpgradeStepDeclarationError,
+} from '@vendure/common/lib/upgrade-steps';
 import type { DataSourceOptions } from 'typeorm';
 
 import type { ProjectConfig } from '../../../shared/load-project-config.js';
 import { requireFromProject } from '../../../shared/project-core.js';
+import { findVendureProjectRoot } from '../../../shared/project-validation.js';
 import { openMigrationProject } from '../migration-project.js';
 
 import { InvalidDecisionsFileError, LoadedUpgradeDecisions, readUpgradeDecisions } from './decisions-file.js';
@@ -15,7 +21,7 @@ import {
     UpgradeConnection,
 } from './upgrade-database.js';
 import type { UpgradeInput } from './upgrade-input.js';
-import { databaseUnreadable, dbUrlInvalid, decisionsInvalid } from './upgrade.errors.js';
+import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, upgradeStepsInvalid } from './upgrade.errors.js';
 
 /** The database of an upgrade command, open and read-only, with what the preflight needs. */
 export interface UpgradeTarget {
@@ -30,6 +36,16 @@ export interface UpgradeTarget {
      */
     project?: { config: ProjectConfig; connectionOptions: DataSourceOptions };
     coreVersion: string | undefined;
+    /**
+     * The upgrade steps that the dependencies of the project declare in `vendure.upgrade` of their
+     * package.json, in the order they run within a phase.
+     */
+    upgradeSteps: UpgradeStep[];
+}
+
+/** Whether the project's plugins declare upgrade steps that run before the schema of the upgrade. */
+export function hasBeforeSchemaSteps(target: Pick<UpgradeTarget, 'upgradeSteps'>): boolean {
+    return target.upgradeSteps.some(step => step.phase === 'before-schema');
 }
 
 /** The options of {@link openUpgradeTarget}. */
@@ -72,6 +88,15 @@ export async function openUpgradeTarget(
         }
         throw e;
     }
+    let upgradeSteps: UpgradeStep[];
+    try {
+        upgradeSteps = findUpgradeSteps(findVendureProjectRoot(ctx.cwd) ?? ctx.cwd);
+    } catch (e) {
+        if (e instanceof UpgradeStepDeclarationError) {
+            return fail(upgradeStepsInvalid, { packageName: e.packageName, problems: e.problems });
+        }
+        throw e;
+    }
     const resolved = await resolveConnectionOptions(input, ctx, configWithDbUrl);
     if (isErrorResult(resolved)) {
         return resolved;
@@ -103,6 +128,7 @@ export async function openUpgradeTarget(
               }),
         ...(project ? { project: { config: project, connectionOptions: options } } : {}),
         coreVersion: projectCoreVersion(ctx.cwd),
+        upgradeSteps,
     };
 }
 

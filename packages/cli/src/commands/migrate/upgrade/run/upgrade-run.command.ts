@@ -10,7 +10,13 @@ import {
 } from '../generate/upgrade-generate.errors.js';
 import { BACKUP_CONSENT } from '../preflight.js';
 import { previewFailed, previewNotV3 } from '../preview/upgrade-preview.errors.js';
-import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, needsV4Packages } from '../upgrade.errors.js';
+import {
+    databaseUnreadable,
+    dbUrlInvalid,
+    decisionsInvalid,
+    needsV4Packages,
+    upgradeStepsInvalid,
+} from '../upgrade.errors.js';
 
 import { runFailed, runIdColumnRecreated, runMigrationsNotLoaded } from './upgrade-run.errors.js';
 import { REGENERATE_CONSENT, RUN_CONSENT } from './upgrade-run.plan.js';
@@ -42,6 +48,7 @@ export const upgradeRunDefinition = defineCommand({
         configResolverFailed,
         dbUrlInvalid,
         decisionsInvalid,
+        upgradeStepsInvalid,
         databaseUnreadable,
         needsV4Packages,
         previewNotV3,

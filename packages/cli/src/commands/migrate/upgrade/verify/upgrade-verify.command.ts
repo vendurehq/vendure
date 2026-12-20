@@ -3,7 +3,13 @@ import { defineCommand } from '@vendure/common/lib/command';
 import { configResolverFailed } from '../../../../shared/config-resolver.errors.js';
 import { configUnreadable } from '../../migrate.errors.js';
 import { compareInvalid } from '../preview/upgrade-preview.errors.js';
-import { databaseUnreadable, dbUrlInvalid, decisionsInvalid, needsV4Packages } from '../upgrade.errors.js';
+import {
+    databaseUnreadable,
+    dbUrlInvalid,
+    decisionsInvalid,
+    needsV4Packages,
+    upgradeStepsInvalid,
+} from '../upgrade.errors.js';
 
 import { verifyFailed, verifyNotUpgraded } from './upgrade-verify.errors.js';
 
@@ -23,6 +29,7 @@ export const upgradeVerifyDefinition = defineCommand({
         configResolverFailed,
         dbUrlInvalid,
         decisionsInvalid,
+        upgradeStepsInvalid,
         databaseUnreadable,
         compareInvalid,
         needsV4Packages,

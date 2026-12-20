@@ -2,7 +2,12 @@ import { defineCommand } from '@vendure/common/lib/command';
 
 import { configResolverFailed } from '../../../../shared/config-resolver.errors.js';
 import { configUnreadable } from '../../migrate.errors.js';
-import { databaseUnreadable, dbUrlInvalid, decisionsInvalid } from '../upgrade.errors.js';
+import {
+    databaseUnreadable,
+    dbUrlInvalid,
+    decisionsInvalid,
+    upgradeStepsInvalid,
+} from '../upgrade.errors.js';
 
 export const upgradeStatusDefinition = defineCommand({
     path: ['migrate', 'upgrade', 'status'],
@@ -13,7 +18,14 @@ export const upgradeStatusDefinition = defineCommand({
     behavior: 'readonly',
     requires: { project: true },
     schemas: () => import('./upgrade-status.schema.js'),
-    errors: [configUnreadable, configResolverFailed, dbUrlInvalid, decisionsInvalid, databaseUnreadable],
+    errors: [
+        configUnreadable,
+        configResolverFailed,
+        dbUrlInvalid,
+        decisionsInvalid,
+        upgradeStepsInvalid,
+        databaseUnreadable,
+    ],
     examples: [
         'vendure migrate upgrade status',
         'vendure migrate upgrade status --json',
