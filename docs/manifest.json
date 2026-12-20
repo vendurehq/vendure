@@ -327,7 +327,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-20T09:26:25+01:00"
+              "lastModified": "2026-12-20T14:31:56+01:00"
             },
             {
               "title": "Breaking API Changes",
@@ -358,6 +358,12 @@
               "slug": "channels",
               "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
               "lastModified": "2026-12-20T09:26:25+01:00"
+            },
+            {
+              "title": "Upgrade Steps for Plugin Authors",
+              "slug": "plugin-upgrade-steps",
+              "file": "docs/guides/developer-guide/migrating-from-v3/plugin-upgrade-steps.mdx",
+              "lastModified": "2026-12-20T14:31:56+01:00"
             }
           ],
           "lastModified": "2026-12-20T09:26:25+01:00"
@@ -5986,7 +5992,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-20T09:26:25+01:00"
+              "lastModified": "2026-12-20T14:31:56+01:00"
             },
             {
               "title": "vendure seed",
