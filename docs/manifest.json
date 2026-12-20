@@ -3078,7 +3078,7 @@
                   "title": "MigrateChannelsFromV3",
                   "slug": "migrate-channels-from-v3",
                   "file": "docs/reference/typescript-api/migration/migrate-channels-from-v3.mdx",
-                  "lastModified": "2026-12-20T17:59:42Z"
+                  "lastModified": "2026-12-20T20:23:16Z"
                 },
                 {
                   "title": "MigrateChannelsToStores",
@@ -3294,7 +3294,7 @@
                   "title": "Plugin Entity Migrations",
                   "slug": "plugin-entity-migrations",
                   "file": "docs/reference/typescript-api/migration/plugin-entity-migrations.mdx",
-                  "lastModified": "2026-12-18T21:58:19Z"
+                  "lastModified": "2026-12-20T20:23:16Z"
                 },
                 {
                   "title": "PrepareEntityIdForeignKeys",
