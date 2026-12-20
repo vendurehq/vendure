@@ -17,7 +17,7 @@ const path = require('path');
  *
  * `--project` is the folder of the v3 project, which has its own `node_modules`. `--database` is
  * its SQLite file (default: `<project>/vendure.sqlite`). `--cli` is the command that starts the
- * CLI under test, split on spaces (default: `npx --yes --ignore-scripts @vendure/cli@ci`). To try a CLI that you
+ * CLI under test, split on spaces, so a path in it must not contain a space (default: `npx --yes --ignore-scripts @vendure/cli@ci`). To try a CLI that you
  * built, pack `packages/common` and `packages/cli` with `npm pack`, and pass:
  *
  *   --cli "npx --yes --ignore-scripts --package=<cli.tgz> --package=<common.tgz> -- vendure"
@@ -68,10 +68,10 @@ function checkEnvelope(envelope) {
     expect(envelope.status === 'ok', `status is ${JSON.stringify(envelope.status)}, not "ok"`);
     expect(Array.isArray(envelope.notices), 'notices is not an array');
     if (envelope.status !== 'ok') {
-        expect(
-            false,
+        problems.push(
             `The envelope has the error or needs ${JSON.stringify(envelope.error ?? envelope.needs)}`,
         );
+        return problems;
     }
     const output = envelope.output;
     if (!isObject(output)) {
@@ -201,7 +201,7 @@ function sha256(file) {
     return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
-/** The files of the project, without `node_modules`, with their sizes. A preview must not change it. */
+/** The files of the project, without `node_modules`, with their hashes. A preview must not change it. */
 function snapshotProject(dir) {
     const files = {};
     const walk = current => {
@@ -213,7 +213,7 @@ function snapshotProject(dir) {
             if (entry.isDirectory()) {
                 walk(file);
             } else {
-                files[path.relative(dir, file)] = fs.statSync(file).size;
+                files[path.relative(dir, file)] = sha256(file);
             }
         }
     };

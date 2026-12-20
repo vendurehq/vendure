@@ -476,6 +476,8 @@ jobs:
     # not proxied by Verdaccio, so the registry is set only for the step that runs the CLI.
     test_upgrade_preview:
         needs: build_and_publish
+        # `master` and `minor` have a CLI without this command. A manual run on a branch is allowed.
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/major'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
