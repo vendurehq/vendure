@@ -24,8 +24,30 @@
  *
  * The generator of `@vendure/core` writes an import of each step and a call of it into the upgrade
  * migrations, and `vendure migrate upgrade preview` runs the preview exports. The runtime of
- * Vendure never loads them. This module reads the declarations of the project's dependencies, so
- * that the CLI and the generator find the same steps. It uses `node:fs`, so it runs only in Node.
+ * Vendure never loads them.
+ *
+ * A package also declares the v4 shape of each of its entities that was `ChannelAware` in v3, in
+ * `vendure.upgrade.entities`, with the same values as `vendure-v4-entities.json`:
+ *
+ * ```json
+ * {
+ *     "name": "@acme/quotes-plugin",
+ *     "vendure": {
+ *         "upgrade": {
+ *             "entities": {
+ *                 "Quote": "StoreRecord",
+ *                 "QuoteTemplate": { "shape": "Owned", "channelJoinTable": "quote_template_channels_channel" }
+ *             }
+ *         }
+ *     }
+ * }
+ * ```
+ *
+ * The upgrade then migrates the v3 Channels join table of each such entity, as if the project's
+ * own entity mapping named it. The project's mapping wins over a package, entity by entity.
+ *
+ * This module reads the declarations of the project's dependencies, so that the CLI and the
+ * generator find the same steps and entities. It uses `node:fs`, so it runs only in Node.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -114,6 +136,48 @@ export interface UpgradeStepPreview {
 export type UpgradeStepDecisions = Record<string, Record<string, Record<string, unknown>>>;
 
 /**
+ * The v4 shapes of an entity which was `ChannelAware` in v3, as `migrateChannelsFromV3()` of
+ * `@vendure/core` migrates them:
+ *
+ * - `StoreAware`: assigned to any number of Stores.
+ * - `StoreRecord`: belongs to exactly one Store.
+ * - `Owned`: owned by a Store, a Seller, or nobody (global).
+ * - `PoolScoped`: the root of a CustomerPool, such as a buyer account, linked to Stores.
+ * - `Child`: belongs to another entity, and is scoped through it. Nothing to migrate.
+ */
+export const UPGRADE_ENTITY_SHAPES = ['StoreAware', 'StoreRecord', 'Owned', 'PoolScoped', 'Child'] as const;
+
+export type UpgradeEntityShape = (typeof UPGRADE_ENTITY_SHAPES)[number];
+
+/**
+ * The v4 shape of an entity, or the shape with the name of the v3 join table of the entity's
+ * `channels` relation, for a relation which had `@JoinTable({ name })` or an entity whose table
+ * has another name than its class.
+ */
+export type UpgradeEntityDeclaration =
+    | UpgradeEntityShape
+    | { shape: UpgradeEntityShape; channelJoinTable?: string };
+
+/** One entry of `vendure.upgrade.entities` in the package.json of a plugin package. */
+export interface UpgradeEntity {
+    /** The name of the package that declares the entity. */
+    package: string;
+    /** The version of that package, when its package.json has one. */
+    version?: string;
+    /** The class name of the entity. */
+    entity: string;
+    shape: UpgradeEntityShape;
+    /** The name of the v3 join table, when it is not the default one. */
+    channelJoinTable?: string;
+}
+
+/** What a package.json declares in `vendure.upgrade`. */
+export interface UpgradeDeclarations {
+    steps: UpgradeStep[];
+    entities: UpgradeEntity[];
+}
+
+/**
  * Thrown for a package whose `vendure.upgrade` entry is not valid, or, with `file`, for a
  * package.json that is not valid JSON, so that its upgrade steps cannot be read.
  */
@@ -157,28 +221,121 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * lists every problem. Keys a step does not know are ignored, so a newer package still loads.
  */
 export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[] {
+    return readUpgradeDeclarations(packageJson).steps;
+}
+
+/**
+ * The steps and the entities that the package.json declares in `vendure.upgrade`, checked. The
+ * entry has `steps`, `entities` or both. A package without the entry declares nothing. An invalid
+ * entry throws an {@link UpgradeStepDeclarationError}, which lists every problem.
+ */
+export function readUpgradeDeclarations(packageJson: unknown): UpgradeDeclarations {
     if (!isPlainObject(packageJson)) {
-        return [];
+        return { steps: [], entities: [] };
     }
     const name = typeof packageJson.name === 'string' ? packageJson.name : '';
     const vendure = packageJson.vendure;
     const upgrade = isPlainObject(vendure) ? vendure.upgrade : undefined;
     if (upgrade === undefined) {
-        return [];
+        return { steps: [], entities: [] };
     }
     const problems: string[] = [];
     if (!name) {
         problems.push('the package.json has no name');
     }
-    if (!isPlainObject(upgrade) || !Array.isArray(upgrade.steps)) {
+    if (
+        !isPlainObject(upgrade) ||
+        (upgrade.steps === undefined && upgrade.entities === undefined) ||
+        (upgrade.steps !== undefined && !Array.isArray(upgrade.steps))
+    ) {
         throw new UpgradeStepDeclarationError(name || 'a package', [
             ...problems,
-            '"vendure.upgrade" must be an object with a "steps" array',
+            '"vendure.upgrade" must be an object with a "steps" array, an "entities" object, or both',
         ]);
     }
+    const version = typeof packageJson.version === 'string' ? packageJson.version : undefined;
+    const steps = readSteps(name, version, (upgrade.steps ?? []) as unknown[], problems);
+    const entities = readEntities(name, version, upgrade.entities, problems);
+    if (problems.length) {
+        throw new UpgradeStepDeclarationError(name || 'a package', problems);
+    }
+    return { steps, entities };
+}
+
+/** A class name, which TypeORM gives the entity, and the key of the entity mapping. */
+const ENTITY_NAME = /^[A-Za-z_$][\w$]*$/;
+
+/** A table name, without quotes or a schema. */
+const TABLE_NAME = /^\w+$/;
+
+function isEntityShape(value: unknown): value is UpgradeEntityShape {
+    return typeof value === 'string' && (UPGRADE_ENTITY_SHAPES as readonly string[]).includes(value);
+}
+
+/** The entities of `vendure.upgrade.entities`, with the problems added to `problems`. */
+function readEntities(
+    name: string,
+    version: string | undefined,
+    value: unknown,
+    problems: string[],
+): UpgradeEntity[] {
+    if (value === undefined) {
+        return [];
+    }
+    if (!isPlainObject(value)) {
+        problems.push('vendure.upgrade.entities must be an object of entity names and their v4 shapes');
+        return [];
+    }
+    const shapes = UPGRADE_ENTITY_SHAPES.map(s => JSON.stringify(s)).join(', ');
+    const entities: UpgradeEntity[] = [];
+    for (const [entity, declaration] of Object.entries(value)) {
+        const at = `vendure.upgrade.entities.${entity}`;
+        if (!ENTITY_NAME.test(entity)) {
+            problems.push(
+                `vendure.upgrade.entities has the key ${JSON.stringify(entity)}, which is not a class name`,
+            );
+            continue;
+        }
+        const entry = isPlainObject(declaration) ? declaration : undefined;
+        const shape = entry ? entry.shape : declaration;
+        if (!isEntityShape(shape)) {
+            problems.push(
+                `${entry ? `${at}.shape` : at} must be one of ${shapes}` +
+                    `${entry ? '' : ', or an object with a "shape"'}, but is ${JSON.stringify(shape)}`,
+            );
+            continue;
+        }
+        const channelJoinTable = entry?.channelJoinTable;
+        if (
+            channelJoinTable !== undefined &&
+            (typeof channelJoinTable !== 'string' || !TABLE_NAME.test(channelJoinTable))
+        ) {
+            problems.push(
+                `${at}.channelJoinTable must be the name of a table, but is ${JSON.stringify(channelJoinTable)}`,
+            );
+            continue;
+        }
+        entities.push({
+            package: name,
+            ...(version !== undefined ? { version } : {}),
+            entity,
+            shape,
+            ...(channelJoinTable !== undefined ? { channelJoinTable } : {}),
+        });
+    }
+    return entities;
+}
+
+/** The steps of `vendure.upgrade.steps`, with the problems added to `problems`. */
+function readSteps(
+    name: string,
+    version: string | undefined,
+    entries: unknown[],
+    problems: string[],
+): UpgradeStep[] {
     const steps: UpgradeStep[] = [];
     const declaredExports = new Set<string>();
-    upgrade.steps.forEach((entry: unknown, i: number) => {
+    entries.forEach((entry: unknown, i: number) => {
         const at = `vendure.upgrade.steps[${i}]`;
         if (!isPlainObject(entry)) {
             problems.push(`${at} must be an object`);
@@ -220,7 +377,7 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
         }
         steps.push({
             package: name,
-            ...(typeof packageJson.version === 'string' ? { version: packageJson.version } : {}),
+            ...(version !== undefined ? { version } : {}),
             phase: phase as UpgradeStepPhase,
             import: importPath as string,
             export: exportName as string,
@@ -229,9 +386,6 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
             ...(description !== undefined ? { description: description as string } : {}),
         });
     });
-    if (problems.length) {
-        throw new UpgradeStepDeclarationError(name || 'a package', problems);
-    }
     return steps;
 }
 
@@ -243,17 +397,195 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
  * migrations import the steps, so a step must be installed where the migrations run.
  */
 export function findUpgradeSteps(projectDir: string): UpgradeStep[] {
+    return findUpgradeDeclarations(projectDir).steps;
+}
+
+/**
+ * The upgrade steps and entities that the `dependencies` of the project's package.json declare,
+ * read as {@link findUpgradeSteps} reads the steps. The entities are in the same order: by the
+ * name of the package, then in the order the package lists them.
+ */
+export function findUpgradeDeclarations(projectDir: string): UpgradeDeclarations {
     const projectPackageJson = readJson(path.join(projectDir, 'package.json'), 'the project');
     const dependencies = isPlainObject(projectPackageJson) ? projectPackageJson.dependencies : undefined;
     if (!isPlainObject(dependencies)) {
-        return [];
+        return { steps: [], entities: [] };
     }
-    return Object.keys(dependencies)
+    const declarations = Object.keys(dependencies)
         .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-        .flatMap(name => {
+        .map(name => {
             const file = installedPackageJson(projectDir, name);
-            return file ? readUpgradeStepDeclarations(readJson(file, name)) : [];
+            return file ? readUpgradeDeclarations(readJson(file, name)) : { steps: [], entities: [] };
         });
+    return {
+        steps: declarations.flatMap(d => d.steps),
+        entities: declarations.flatMap(d => d.entities),
+    };
+}
+
+/**
+ * The name TypeORM gives the v3 join table of the `channels` relation of an entity, with its
+ * default naming strategy and table name: `QuoteTemplate` has `quote_template_channels_channel`.
+ */
+export function defaultChannelJoinTable(entity: string): string {
+    // The snakeCase() of TypeORM's DefaultNamingStrategy
+    const table = entity
+        .replace(/([A-Z])([A-Z])([a-z])/g, '$1_$2$3')
+        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+        .toLowerCase();
+    return `${table}_channels_channel`;
+}
+
+/**
+ * The entity mapping of a project, as in `vendure-v4-entities.json` or the `entities` of
+ * `vendure-v4-upgrade.json`: the v4 shape of each entity by its class name. `null` means not
+ * decided yet.
+ */
+export type UpgradeEntityMapping = Record<string, UpgradeEntityDeclaration | null>;
+
+/** An entity of the merged entity mapping, and who declared its shape. */
+export interface MergedUpgradeEntity {
+    entity: string;
+    shape: UpgradeEntityShape;
+    /** The v3 join table: the one declared, or {@link defaultChannelJoinTable}. */
+    channelJoinTable: string;
+    /** `project`: the project's own entity mapping. `package`: the package.json of a dependency. */
+    source: 'project' | 'package';
+    /** The package that declared it, for `package`. */
+    package?: string;
+    version?: string;
+}
+
+/** Two or more packages that declare one entity, or one join table, differently. */
+export interface UpgradeEntityConflict {
+    /** The entities that the packages declare. */
+    entities: string[];
+    /** Their v3 join tables. */
+    channelJoinTables: string[];
+    packages: string[];
+}
+
+/** The result of {@link mergeUpgradeEntityMapping}. */
+export interface MergedUpgradeEntityMapping {
+    /**
+     * The mapping that the upgrade migrates: that of the project, with the declarations of the
+     * packages that it does not override, and without the ones that conflict.
+     */
+    mapping: UpgradeEntityMapping;
+    /** Each entity of the mapping with a shape, by name. */
+    entities: MergedUpgradeEntity[];
+    /** The declarations of packages that the project's mapping overrides. */
+    overridden: UpgradeEntity[];
+    /** The declarations of packages that conflict, which are left out of `mapping`. */
+    conflicts: UpgradeEntityConflict[];
+}
+
+function entityShapeOf(value: unknown): UpgradeEntityShape | undefined {
+    const shape = isPlainObject(value) ? value.shape : value;
+    return isEntityShape(shape) ? shape : undefined;
+}
+
+function joinTableOf(entity: string, value: unknown): string {
+    const table = isPlainObject(value) ? value.channelJoinTable : undefined;
+    return typeof table === 'string' && table.length ? table : defaultChannelJoinTable(entity);
+}
+
+function declarationOf(entity: UpgradeEntity): UpgradeEntityDeclaration {
+    return entity.channelJoinTable === undefined
+        ? entity.shape
+        : { shape: entity.shape, channelJoinTable: entity.channelJoinTable };
+}
+
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The entity mapping of the upgrade: the project's own `mapping`, with the entities that the
+ * `packages` declare. The project's mapping wins, entity by entity: an entry with a shape
+ * overrides the declaration of a package for the same entity, or for the same join table. An
+ * entry `null`, which is not decided yet, takes the shape of a package.
+ *
+ * Packages that declare the same entity with different shapes or join tables, or the same join
+ * table for different entities, conflict: their declarations are left out, and listed in
+ * `conflicts`, until the project's mapping names the entity. Packages that declare an entity the
+ * same way do not conflict.
+ */
+export function mergeUpgradeEntityMapping(
+    mapping: Record<string, unknown> | undefined,
+    packages: readonly UpgradeEntity[],
+): MergedUpgradeEntityMapping {
+    const project = Object.entries(mapping ?? {});
+    const decided = project.filter(([, value]) => entityShapeOf(value) !== undefined);
+    const projectNames = new Set(decided.map(([entity]) => entity));
+    const projectTables = new Set(decided.map(([entity, value]) => joinTableOf(entity, value)));
+    const overridden: UpgradeEntity[] = [];
+    const remaining: UpgradeEntity[] = [];
+    for (const entity of packages) {
+        const table = joinTableOf(entity.entity, entity);
+        if (projectNames.has(entity.entity) || projectTables.has(table)) {
+            overridden.push(entity);
+        } else {
+            remaining.push(entity);
+        }
+    }
+    // The declarations which share an entity name or a join table, directly or through others,
+    // form a group. A group whose declarations are not all the same conflicts as a whole.
+    const groups: UpgradeEntity[][] = [];
+    for (const entity of remaining) {
+        const table = joinTableOf(entity.entity, entity);
+        const linked = groups.filter(group =>
+            group.some(e => e.entity === entity.entity || joinTableOf(e.entity, e) === table),
+        );
+        groups.splice(0, groups.length, ...groups.filter(group => !linked.includes(group)));
+        groups.push([...linked.flat(), entity]);
+    }
+    const conflicting = new Set<UpgradeEntity>();
+    const conflicts: UpgradeEntityConflict[] = [];
+    for (const group of groups) {
+        const declarations = new Set(
+            group.map(e => JSON.stringify([e.entity, e.shape, joinTableOf(e.entity, e)])),
+        );
+        if (declarations.size < 2) {
+            continue;
+        }
+        group.forEach(e => conflicting.add(e));
+        conflicts.push({
+            entities: [...new Set(group.map(e => e.entity))].sort(byCodeUnit),
+            channelJoinTables: [...new Set(group.map(e => joinTableOf(e.entity, e)))].sort(byCodeUnit),
+            packages: [...new Set(group.map(e => e.package))].sort(byCodeUnit),
+        });
+    }
+    const merged: UpgradeEntityMapping = {};
+    const entities: MergedUpgradeEntity[] = [];
+    for (const entity of remaining) {
+        if (conflicting.has(entity) || entity.entity in merged) {
+            continue;
+        }
+        merged[entity.entity] = declarationOf(entity);
+        entities.push({
+            entity: entity.entity,
+            shape: entity.shape,
+            channelJoinTable: joinTableOf(entity.entity, entity),
+            source: 'package',
+            package: entity.package,
+            ...(entity.version !== undefined ? { version: entity.version } : {}),
+        });
+    }
+    for (const [entity, value] of project) {
+        const shape = entityShapeOf(value);
+        if (shape) {
+            merged[entity] = value as UpgradeEntityDeclaration;
+            entities.push({ entity, shape, channelJoinTable: joinTableOf(entity, value), source: 'project' });
+        } else if (!(entity in merged)) {
+            // Not decided yet, and no package declares it: the preflight and the helper report it
+            merged[entity] = value as UpgradeEntityDeclaration | null;
+        }
+    }
+    return {
+        mapping: merged,
+        entities: entities.sort((a, b) => byCodeUnit(a.entity, b.entity)),
+        overridden,
+        conflicts,
+    };
 }
 
 /** The package.json of an installed package, as the `node_modules` walk of Node finds it. */

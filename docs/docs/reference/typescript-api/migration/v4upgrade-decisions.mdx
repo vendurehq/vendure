@@ -4,7 +4,7 @@ generated: true
 ---
 ## V4UpgradeDecisions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
 
 The decisions of a v3 to v4 upgrade, from `vendure-v4-upgrade.json` in the project root. The
 generated migrations of a v3 database pass them to the data migration helpers as literal
@@ -20,6 +20,7 @@ interface V4UpgradeDecisions {
     importedOrders?: 'none';
     v38RescaleRan?: boolean;
     rolling?: boolean;
+    pluginSteps?: UpgradeStepDecisions;
 }
 ```
 
@@ -73,12 +74,20 @@ database. See [backfillOrderPricingSnapshot](/reference/typescript-api/migration
 A rolling deployment, in which v3 servers keep running while the database is migrated.
 The generated migrations then keep the v3 tables, and a later migration removes them once
 the last v3 server has stopped.
+### pluginSteps
+
+<MemberInfo kind="property" type={`UpgradeStepDecisions`}   />
+
+Options of the upgrade steps that plugin packages declare in their package.json, by the
+name of the package and the export of the step, such as
+`{ "@acme/quotes-plugin": { "migrateQuoteOwners": { "batchSize": 100 } } }`. They override
+the options of the declaration, key by key.
 
 
 </div>
 ## CustomerPoolPreset
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="24" packageName="@vendure/core" since="4.0.0" />
 
 How the Customers of a v3 database are split into CustomerPools, as a preset of the
 `poolForChannel` option of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3):
@@ -95,7 +104,7 @@ type CustomerPoolPreset = 'shared' | 'per-channel' | 'per-seller'
 ```
 ## customerPoolPreset
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="100" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_upgrade_decisions.ts" sourceLine="110" packageName="@vendure/core" since="4.0.0" />
 
 The `poolForChannel` function of a [CustomerPoolPreset](/reference/typescript-api/migration/v4upgrade-decisions#customerpoolpreset), or `undefined` for `shared`.
 The migration which `vendure migrate generate` writes calls it, and so does the preview, so

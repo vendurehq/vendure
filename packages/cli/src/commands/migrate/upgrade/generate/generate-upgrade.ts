@@ -137,6 +137,7 @@ export async function writeUpgradeMigrations(
                 outputDir,
                 v4Upgrade: upgradeDecisions(target, input),
                 v4UpgradeSteps: target.upgradeSteps,
+                v4UpgradeEntities: target.decisions.packageEntities,
             }),
         );
     } catch (e) {

@@ -1,4 +1,5 @@
 import { Type } from '@vendure/common/lib/shared-types';
+import { UPGRADE_ENTITY_SHAPES, UpgradeEntityShape } from '@vendure/common/lib/upgrade-steps';
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
@@ -112,7 +113,7 @@ import { migrateTrackInventoryToChannels, TrackInventoryMigrationResult } from '
  * @docsPage migrateChannelsFromV3
  * @since 4.0.0
  */
-export type PluginEntityShape = 'PoolScoped' | 'Child' | 'StoreAware' | 'StoreRecord' | 'Owned';
+export type PluginEntityShape = UpgradeEntityShape;
 
 /**
  * @description
@@ -148,13 +149,7 @@ export interface PluginEntityMappingEntry {
  */
 export type PluginEntityMapping = Record<string, PluginEntityShape | PluginEntityMappingEntry | null>;
 
-const PLUGIN_ENTITY_SHAPES: readonly PluginEntityShape[] = [
-    'PoolScoped',
-    'Child',
-    'StoreAware',
-    'StoreRecord',
-    'Owned',
-];
+const PLUGIN_ENTITY_SHAPES: readonly PluginEntityShape[] = UPGRADE_ENTITY_SHAPES;
 
 /**
  * @description

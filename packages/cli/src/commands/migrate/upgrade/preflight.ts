@@ -1,8 +1,9 @@
+import { MergedUpgradeEntityMapping } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
 import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
 
-import { DECISIONS_FILE_NAME, LoadedUpgradeDecisions } from './decisions-file.js';
+import { DECISIONS_FILE_NAME, LoadedUpgradeDecisions, upgradeEntityMapping } from './decisions-file.js';
 import { isBeforeSchema, UpgradePhase } from './phase.js';
 import type { DatabaseIdentity, SchemaReader } from './upgrade-database.js';
 import { isUpgradeMigrationClass } from './upgrade-files.js';
@@ -26,6 +27,13 @@ export const PREFLIGHT_CODES = {
     migrationsUnreadable: 'migrations-unreadable',
     /** A plugin entity has a v3 Channels join table, and no v4 shape in the entity mapping. */
     entitiesMappingMissing: 'entities-mapping-missing',
+    /**
+     * Plugin packages declare the same entity, or the same join table, differently in
+     * `vendure.upgrade.entities`, and the project's entity mapping does not settle it.
+     */
+    entitiesPackageConflict: 'entities-package-conflict',
+    /** The project's entity mapping overrides the shape that a plugin package declares. */
+    entitiesPackageOverridden: 'entities-package-overridden',
     /** The migration asks for consent that the database has a backup. */
     backupConsent: 'backup-consent',
     /** `--db-url` was given, so the checks that read the Vendure config did not run. */
@@ -60,6 +68,9 @@ export const MIN_V3_VERSION = { major: 3, minor: 7 } as const;
 
 const DOCS_DATABASE_MIGRATION =
     'https://docs.vendure.io/guides/developer-guide/migrating-from-v3/database-migration';
+
+const DOCS_PLUGIN_UPGRADE_STEPS =
+    'https://docs.vendure.io/guides/developer-guide/migrating-from-v3/plugin-upgrade-steps';
 
 /** The consent `vendure migrate upgrade run` asks for before it changes the database. */
 export const BACKUP_CONSENT = 'backup';
@@ -165,7 +176,9 @@ export async function runPreflight(input: PreflightInput): Promise<PreflightResu
         });
     }
     if (isBeforeSchema(phase) || phase === 'in-progress') {
-        const unmapped = await unmappedPluginJoinTables(input.db, input.decisions);
+        const mapping = upgradeEntityMapping(input.decisions);
+        findings.push(...packageEntityFindings(mapping));
+        const unmapped = await unmappedPluginJoinTables(input.db, mapping);
         if (unmapped.length) {
             findings.push({
                 code: PREFLIGHT_CODES.entitiesMappingMissing,
@@ -177,7 +190,8 @@ export async function runPreflight(input: PreflightInput): Promise<PreflightResu
                 fix: {
                     description:
                         `Run "vendure codemod channels", which writes ${MAPPING_FILE_NAME}, or give each entity its ` +
-                        `shape under "entities" in ${DECISIONS_FILE_NAME}`,
+                        `shape under "entities" in ${DECISIONS_FILE_NAME}. A plugin package can declare the shapes ` +
+                        'of its entities in "vendure.upgrade.entities" of its package.json',
                 },
                 docs: DOCS_DATABASE_MIGRATION,
             });
@@ -293,33 +307,47 @@ async function migrationFindings(
     return { findings: [], pending };
 }
 
-/** TypeORM's default snake case, which names the table and the join table of an entity class. */
-function snakeCase(value: string): string {
-    return value.replace(/(?:([a-z])([A-Z]))|(?:((?!^)[A-Z])([a-z]))/g, '$1_$3$2$4').toLowerCase();
+/**
+ * The findings of the entities that plugin packages declare: the conflicts between packages, and
+ * the declarations that the project's entity mapping overrides.
+ */
+function packageEntityFindings(mapping: MergedUpgradeEntityMapping): Finding[] {
+    const findings: Finding[] = mapping.conflicts.map(conflict => ({
+        code: PREFLIGHT_CODES.entitiesPackageConflict,
+        severity: 'blocker',
+        message:
+            `The packages ${conflict.packages.join(', ')} declare the v3 Channels entities ` +
+            `${conflict.entities.join(', ')} (${conflict.channelJoinTables.join(', ')}) differently in ` +
+            '"vendure.upgrade.entities" of their package.json.',
+        fix: {
+            description: `Give ${conflict.entities.join(', ')} the v4 shape under "entities" in ${DECISIONS_FILE_NAME}`,
+        },
+        docs: DOCS_PLUGIN_UPGRADE_STEPS,
+    }));
+    if (mapping.overridden.length) {
+        findings.push({
+            code: PREFLIGHT_CODES.entitiesPackageOverridden,
+            severity: 'info',
+            message:
+                'The entity mapping of the project overrides the v4 shape that plugin packages declare for ' +
+                `${mapping.overridden.map(e => `${e.entity} (${e.package}: ${e.shape})`).join(', ')}.`,
+        });
+    }
+    return findings;
 }
 
 /**
- * The `*_channels_channel` tables that are not those of a core entity, and that no entry of the
- * entity mapping names with a shape: by its `channelJoinTable`, or by the default name of the
- * entity's join table.
+ * The `*_channels_channel` tables that are not those of a core entity, and that no entity of the
+ * entity mapping, with a shape, has as its join table: its `channelJoinTable`, or the default name
+ * of the entity's join table.
  */
 export async function unmappedPluginJoinTables(
     db: SchemaReader,
-    decisions: LoadedUpgradeDecisions,
+    mapping: MergedUpgradeEntityMapping,
 ): Promise<string[]> {
     const core = new Set(CORE_CHANNEL_JOIN_TABLES);
     const plugin = (await db.tables()).filter(t => isChannelsJoinTable(t) && !core.has(t));
-    if (!plugin.length) {
-        return [];
-    }
-    const mapped = new Set<string>();
-    for (const [entity, value] of Object.entries(decisions.decisions.entities ?? {})) {
-        if (value === null) {
-            continue;
-        }
-        const joinTable = typeof value === 'object' ? value.channelJoinTable : undefined;
-        mapped.add(joinTable ?? `${snakeCase(entity)}${CHANNELS_JOIN_TABLE_SUFFIX}`);
-    }
+    const mapped = new Set(mapping.entities.map(entity => entity.channelJoinTable));
     return plugin.filter(t => !mapped.has(t));
 }
 

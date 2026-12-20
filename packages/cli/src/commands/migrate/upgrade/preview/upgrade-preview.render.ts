@@ -1,6 +1,7 @@
 import { log } from '@clack/prompts';
 import type { ChannelsMigrationPreview, ChannelsMigrationReport } from '@vendure/core';
 
+import { formatPluginEntities } from '../plugin-entities.js';
 import type { Finding } from '../preflight.js';
 
 import type { UpgradePreviewOutput } from './upgrade-preview.schema.js';
@@ -295,7 +296,7 @@ function formatFinding(finding: Finding): string[] {
 
 /** The findings, the comparison and the files, as lines. */
 export function formatSummary(output: UpgradePreviewOutput): string[] {
-    const lines: string[] = [];
+    const lines: string[] = [...formatPluginEntities(output.pluginEntities)];
     if (output.findings.length) {
         lines.push('Findings:', ...output.findings.flatMap(formatFinding));
     }

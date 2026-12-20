@@ -155,6 +155,21 @@ describe('vendure migrate upgrade preview', () => {
             sellerChannels: { uk: 'store' },
             entities: { BuyerAccount: 'PoolScoped' },
         });
+        // A plugin package declares the shape of its entity
+        writeJson('package.json', {
+            name: 'shop',
+            dependencies: { '@vendure/core': '4.0.0', '@acme/quotes-plugin': '1.0.0' },
+        });
+        const pluginDir = path.join(project.dir, 'node_modules/@acme/quotes-plugin');
+        fs.mkdirSync(pluginDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(pluginDir, 'package.json'),
+            JSON.stringify({
+                name: '@acme/quotes-plugin',
+                version: '1.2.0',
+                vendure: { upgrade: { entities: { Quote: 'StoreRecord' } } },
+            }),
+        );
 
         const { envelope, exitCode } = await preview();
 
@@ -171,9 +186,29 @@ describe('vendure migrate upgrade preview', () => {
             ],
             defaultChannelAssignments: 'store',
             sellerChannels: { uk: 'store' },
-            entities: { BuyerAccount: 'PoolScoped' },
+            // With the join table of each entity, which the preview cannot read from the v4 entities
+            entities: {
+                BuyerAccount: { shape: 'PoolScoped', channelJoinTable: 'buyer_account_channels_channel' },
+                Quote: { shape: 'StoreRecord', channelJoinTable: 'quote_channels_channel' },
+            },
         });
         const result = envelope.output as UpgradePreviewOutput;
+        expect(result.pluginEntities).toEqual([
+            {
+                entity: 'BuyerAccount',
+                shape: 'PoolScoped',
+                channelJoinTable: 'buyer_account_channels_channel',
+                source: 'project',
+            },
+            {
+                entity: 'Quote',
+                shape: 'StoreRecord',
+                channelJoinTable: 'quote_channels_channel',
+                source: 'package',
+                package: '@acme/quotes-plugin',
+                version: '1.2.0',
+            },
+        ]);
         expect(result.previews.roleAssignments?.defaultChannelGrants.defaultChannelAssignments).toBe('store');
     });
 

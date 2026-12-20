@@ -2,6 +2,7 @@ import { UPGRADE_STEP_PHASES } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
 import { UPGRADE_STEPS } from '../phase.js';
+import { pluginEntitiesSchema } from '../plugin-entities.js';
 import { findingSchema } from '../preflight.js';
 import { upgradeInputFields } from '../upgrade-input.js';
 
@@ -60,6 +61,7 @@ export const output = z.object({
         .describe('The command to run next. Null when there is nothing to do'),
     findings: z.array(findingSchema).describe('The preflight findings'),
     upgradeSteps: upgradeStepsSchema,
+    pluginEntities: pluginEntitiesSchema,
     pendingMigrations: z
         .array(z.string())
         .nullable()

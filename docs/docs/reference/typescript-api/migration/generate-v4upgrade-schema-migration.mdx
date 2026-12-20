@@ -4,7 +4,7 @@ generated: true
 ---
 ## generateV4UpgradeSchemaMigration
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="853" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="915" packageName="@vendure/core" since="4.0.0" />
 
 Generates the schema migration of the upgrade from v3 (`…-2-schema.ts`) again, from the schema
 the database has now, and returns its content without writing it. On MySQL and MariaDB each
@@ -29,7 +29,7 @@ Parameters
 
 ## V4UpgradeSchemaMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="808" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="865" packageName="@vendure/core" since="4.0.0" />
 
 Options for [generateV4UpgradeSchemaMigration](/reference/typescript-api/migration/generate-v4upgrade-schema-migration#generatev4upgradeschemamigration).
 
@@ -37,6 +37,7 @@ Options for [generateV4UpgradeSchemaMigration](/reference/typescript-api/migrati
 interface V4UpgradeSchemaMigrationOptions {
     file: string;
     v4Upgrade?: V4UpgradeDecisions;
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 ```
 
@@ -52,12 +53,17 @@ interface V4UpgradeSchemaMigrationOptions {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/v4upgrade-decisions#v4upgradedecisions'>V4UpgradeDecisions</a>`}   />
 
 
+### v4UpgradeEntities
+
+<MemberInfo kind="property" type={`UpgradeEntity[]`}   />
+
+
 
 
 </div>
 ## V4UpgradeSchemaMigration
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="831" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="893" packageName="@vendure/core" since="4.0.0" />
 
 The schema migration of the upgrade from v3, generated again by
 [generateV4UpgradeSchemaMigration](/reference/typescript-api/migration/generate-v4upgrade-schema-migration#generatev4upgradeschemamigration).

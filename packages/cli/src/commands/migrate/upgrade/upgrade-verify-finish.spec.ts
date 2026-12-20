@@ -156,7 +156,7 @@ describe('vendure migrate upgrade verify', () => {
             expect.objectContaining({
                 dbConnectionOptions: expect.objectContaining({ type: 'better-sqlite3', database: dbFile }),
             }),
-            { v4Upgrade: {} },
+            { v4Upgrade: {}, v4UpgradeEntities: [] },
         );
     });
 

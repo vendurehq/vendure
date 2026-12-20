@@ -1,6 +1,6 @@
 import { CommandContext, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import {
-    findUpgradeSteps,
+    findUpgradeDeclarations,
     UpgradeStep,
     UpgradeStepDeclarationError,
 } from '@vendure/common/lib/upgrade-steps';
@@ -90,7 +90,9 @@ export async function openUpgradeTarget(
     }
     let upgradeSteps: UpgradeStep[];
     try {
-        upgradeSteps = findUpgradeSteps(findVendureProjectRoot(ctx.cwd) ?? ctx.cwd);
+        const declared = findUpgradeDeclarations(findVendureProjectRoot(ctx.cwd) ?? ctx.cwd);
+        upgradeSteps = declared.steps;
+        decisions = { ...decisions, packageEntities: declared.entities };
     } catch (e) {
         if (e instanceof UpgradeStepDeclarationError) {
             return fail(upgradeStepsInvalid, {
