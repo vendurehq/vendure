@@ -1359,6 +1359,10 @@ export class OrderService implements OnApplicationBootstrap {
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new OrderStateTransitionError({ transitionError, fromState, toState: state });
             }
+            if (order.state !== state) {
+                // An OrderProcess returned `false` from onTransitionStart.
+                return order;
+            }
             await this.connection.getRepository(txCtx, Order).save(order, { reload: false });
             await this.eventBus.publish(new OrderStateTransitionEvent(fromState, state, txCtx, order));
             await finalize();

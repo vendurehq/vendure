@@ -223,6 +223,10 @@ export class FulfillmentService {
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new FulfillmentStateTransitionError({ transitionError, fromState, toState: state });
             }
+            if (fulfillment.state !== state) {
+                // A FulfillmentProcess or FulfillmentHandler cancelled the transition by returning `false`.
+                return { fulfillment, orders, fromState, toState: fulfillment.state };
+            }
             await this.connection.getRepository(txCtx, Fulfillment).save(fulfillment, { reload: false });
             await this.eventBus.publish(
                 new FulfillmentStateTransitionEvent(fromState, state, txCtx, fulfillment),

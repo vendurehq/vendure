@@ -1,10 +1,19 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
+    defaultFulfillmentProcess,
+    defaultOrderProcess,
     defaultRefundProcess,
     EventBus,
+    type FulfillmentProcess,
+    type FulfillmentState,
+    FulfillmentStateTransitionEvent,
     LanguageCode,
+    manualFulfillmentHandler,
     mergeConfig,
+    type OrderProcess,
     OrderService,
+    type OrderState,
+    OrderStateTransitionEvent,
     PaymentMethodHandler,
     type PaymentProcess,
     type PaymentState,
@@ -22,15 +31,24 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { type paymentFragment, type refundFragment } from './graphql/fragments-admin';
+import {
+    type fulfillmentFragment,
+    type orderFragment,
+    type paymentFragment,
+    type refundFragment,
+} from './graphql/fragments-admin';
 import { type FragmentOf } from './graphql/graphql-admin';
 import {
     addManualPaymentDocument,
+    adminTransitionToStateDocument,
+    createFulfillmentDocument,
     getCustomerListDocument,
     getOrderDocument,
+    getOrderFulfillmentsDocument,
     refundOrderDocument,
     settlePaymentDocument,
     settleRefundDocument,
+    transitFulfillmentDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, addPaymentDocument } from './graphql/shop-definitions';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
@@ -43,6 +61,10 @@ const paymentTransitionEndSpy = vi.fn();
 const refundTransitionEndSpy = vi.fn();
 const paymentEventSpy = vi.fn();
 const refundEventSpy = vi.fn();
+const orderTransitionEndSpy = vi.fn();
+const fulfillmentTransitionEndSpy = vi.fn();
+const orderEventSpy = vi.fn();
+const fulfillmentEventSpy = vi.fn();
 
 function vetoResult(fromState: string, toState: string): false | Promise<false> | undefined {
     if (veto && veto.from === fromState && veto.to === toState) {
@@ -60,6 +82,16 @@ const vetoRefundProcess: typeof defaultRefundProcess = {
     onTransitionEnd: (fromState, toState) => refundTransitionEndSpy(fromState, toState),
 };
 
+const vetoOrderProcess: OrderProcess<OrderState> = {
+    onTransitionStart: (fromState, toState) => vetoResult(fromState, toState),
+    onTransitionEnd: (fromState, toState) => orderTransitionEndSpy(fromState, toState),
+};
+
+const vetoFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
+    onTransitionStart: (fromState, toState) => vetoResult(fromState, toState),
+    onTransitionEnd: (fromState, toState) => fulfillmentTransitionEndSpy(fromState, toState),
+};
+
 const testPaymentHandler = new PaymentMethodHandler({
     code: 'veto-test-handler',
     description: [{ languageCode: LanguageCode.en, value: 'Veto test handler' }],
@@ -69,9 +101,15 @@ const testPaymentHandler = new PaymentMethodHandler({
     createRefund: () => ({ state: refundResultState, transactionId: 'refund-1' }),
 });
 
-describe('Payment and Refund transitions cancelled by onTransitionStart', () => {
+describe('Transitions cancelled by onTransitionStart', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
+            orderOptions: {
+                process: [defaultOrderProcess, vetoOrderProcess],
+            },
+            shippingOptions: {
+                process: [defaultFulfillmentProcess, vetoFulfillmentProcess],
+            },
             paymentOptions: {
                 paymentMethodHandlers: [testPaymentHandler],
                 customPaymentProcess: [vetoPaymentProcess],
@@ -84,6 +122,12 @@ describe('Payment and Refund transitions cancelled by onTransitionStart', () => 
         input => !!input.id,
     );
     const refundGuard: ErrorResultGuard<FragmentOf<typeof refundFragment>> = createErrorResultGuard(
+        input => !!input.id,
+    );
+    const orderGuard: ErrorResultGuard<FragmentOf<typeof orderFragment>> = createErrorResultGuard(
+        input => !!input.id,
+    );
+    const fulfillmentGuard: ErrorResultGuard<FragmentOf<typeof fulfillmentFragment>> = createErrorResultGuard(
         input => !!input.id,
     );
 
@@ -101,7 +145,7 @@ describe('Payment and Refund transitions cancelled by onTransitionStart', () => 
                 ],
             },
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
-            customerCount: 4,
+            customerCount: 5,
         });
         await adminClient.asSuperAdmin();
         const { customers } = await adminClient.query(getCustomerListDocument, {});
@@ -112,6 +156,16 @@ describe('Payment and Refund transitions cancelled by onTransitionStart', () => 
             id: 'veto-test-payment-event',
             event: PaymentStateTransitionEvent,
             handler: event => paymentEventSpy(event.fromState, event.toState),
+        });
+        eventBus.registerBlockingEventHandler({
+            id: 'veto-test-order-event',
+            event: OrderStateTransitionEvent,
+            handler: event => orderEventSpy(event.fromState, event.toState),
+        });
+        eventBus.registerBlockingEventHandler({
+            id: 'veto-test-fulfillment-event',
+            event: FulfillmentStateTransitionEvent,
+            handler: event => fulfillmentEventSpy(event.fromState, event.toState),
         });
         eventBus.registerBlockingEventHandler({
             id: 'veto-test-refund-event',
@@ -130,6 +184,10 @@ describe('Payment and Refund transitions cancelled by onTransitionStart', () => 
         refundTransitionEndSpy.mockClear();
         paymentEventSpy.mockClear();
         refundEventSpy.mockClear();
+        orderTransitionEndSpy.mockClear();
+        fulfillmentTransitionEndSpy.mockClear();
+        orderEventSpy.mockClear();
+        fulfillmentEventSpy.mockClear();
     });
 
     async function createOrderInArrangingPayment(customerIndex: number) {
@@ -184,6 +242,44 @@ describe('Payment and Refund transitions cancelled by onTransitionStart', () => 
         expect(order.state).toBe('ArrangingPayment');
         expect(paymentEventSpy).not.toHaveBeenCalled();
         expect(paymentTransitionEndSpy).not.toHaveBeenCalled();
+    });
+
+    describe('Order transition', () => {
+        let orderId: string;
+
+        beforeAll(async () => {
+            orderId = await createOrderInArrangingPayment(4);
+        });
+
+        it('keeps the Order in ArrangingPayment when ArrangingPayment -> AddingItems is cancelled (async)', async () => {
+            veto = { from: 'ArrangingPayment', to: 'AddingItems', mode: 'async' };
+
+            const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+                id: orderId,
+                state: 'AddingItems',
+            });
+
+            const result = transitionOrderToState as FragmentOf<typeof orderFragment>;
+            orderGuard.assertSuccess(result);
+            expect(result.state).toBe('ArrangingPayment');
+            expect((await getOrder(orderId)).state).toBe('ArrangingPayment');
+            expect(orderEventSpy).not.toHaveBeenCalled();
+            expect(orderTransitionEndSpy).not.toHaveBeenCalled();
+        });
+
+        it('transitions the Order when the transition is allowed', async () => {
+            const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+                id: orderId,
+                state: 'AddingItems',
+            });
+
+            const result = transitionOrderToState as FragmentOf<typeof orderFragment>;
+            orderGuard.assertSuccess(result);
+            expect(result.state).toBe('AddingItems');
+            expect((await getOrder(orderId)).state).toBe('AddingItems');
+            expect(orderEventSpy).toHaveBeenCalledWith('ArrangingPayment', 'AddingItems');
+            expect(orderTransitionEndSpy).toHaveBeenCalledWith('ArrangingPayment', 'AddingItems');
+        });
     });
 
     describe('Payment and Refund of one Order', () => {
@@ -284,6 +380,78 @@ describe('Payment and Refund transitions cancelled by onTransitionStart', () => 
             expect(await getPersistedRefundState(refundId)).toBe('Settled');
             expect(refundEventSpy).toHaveBeenCalledWith('Pending', 'Settled');
             expect(refundTransitionEndSpy).toHaveBeenCalledWith('Pending', 'Settled');
+        });
+
+        async function getFulfillments() {
+            const { order } = await adminClient.query(getOrderFulfillmentsDocument, { id: orderId });
+            return order!;
+        }
+
+        let fulfillmentId: string;
+
+        it('keeps a new Fulfillment in Created when Created -> Pending is cancelled', async () => {
+            veto = { from: 'Created', to: 'Pending', mode: 'boolean' };
+            const order = await getOrder(orderId);
+
+            const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
+                input: {
+                    lines: order.lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
+                    handler: {
+                        code: manualFulfillmentHandler.code,
+                        arguments: [{ name: 'method', value: 'Test' }],
+                    },
+                },
+            });
+
+            fulfillmentGuard.assertSuccess(addFulfillmentToOrder);
+            fulfillmentId = addFulfillmentToOrder.id;
+            expect(addFulfillmentToOrder.state).toBe('Created');
+            expect((await getFulfillments()).fulfillments?.map(f => f.state)).toEqual(['Created']);
+            expect(fulfillmentEventSpy).not.toHaveBeenCalled();
+            expect(fulfillmentTransitionEndSpy).not.toHaveBeenCalled();
+        });
+
+        it('moves the Fulfillment to Pending when the transition is allowed', async () => {
+            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
+                id: fulfillmentId,
+                state: 'Pending',
+            });
+
+            fulfillmentGuard.assertSuccess(transitionFulfillmentToState);
+            expect(transitionFulfillmentToState.state).toBe('Pending');
+            expect(fulfillmentEventSpy).toHaveBeenCalledWith('Created', 'Pending');
+            expect(fulfillmentTransitionEndSpy).toHaveBeenCalledWith('Created', 'Pending');
+        });
+
+        it('keeps the Fulfillment in Pending when Pending -> Shipped is cancelled (async)', async () => {
+            veto = { from: 'Pending', to: 'Shipped', mode: 'async' };
+
+            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
+                id: fulfillmentId,
+                state: 'Shipped',
+            });
+
+            fulfillmentGuard.assertSuccess(transitionFulfillmentToState);
+            expect(transitionFulfillmentToState.state).toBe('Pending');
+            const { state, fulfillments } = await getFulfillments();
+            expect(fulfillments?.map(f => f.state)).toEqual(['Pending']);
+            expect(state).toBe('PaymentSettled');
+            expect(fulfillmentEventSpy).not.toHaveBeenCalled();
+            expect(fulfillmentTransitionEndSpy).not.toHaveBeenCalled();
+            expect(orderEventSpy).not.toHaveBeenCalled();
+        });
+
+        it('ships the Fulfillment and the Order when the transition is allowed', async () => {
+            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
+                id: fulfillmentId,
+                state: 'Shipped',
+            });
+
+            fulfillmentGuard.assertSuccess(transitionFulfillmentToState);
+            expect(transitionFulfillmentToState.state).toBe('Shipped');
+            expect((await getFulfillments()).state).toBe('Shipped');
+            expect(fulfillmentEventSpy).toHaveBeenCalledWith('Pending', 'Shipped');
+            expect(orderEventSpy).toHaveBeenCalledWith('PaymentSettled', 'Shipped');
         });
     });
 });
