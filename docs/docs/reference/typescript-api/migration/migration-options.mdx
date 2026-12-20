@@ -2,7 +2,7 @@
 title: "MigrationOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="86" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="89" packageName="@vendure/core" />
 
 Configuration for generating a new migration script via [generateMigration](/reference/typescript-api/migration/generate-migration#generatemigration).
 
@@ -13,6 +13,7 @@ interface MigrationOptions {
     fromEmpty?: boolean;
     v4Upgrade?: V4UpgradeDecisions;
     v4UpgradeSteps?: UpgradeStep[];
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 ```
 
@@ -62,6 +63,15 @@ database that is not a v3 database, they are not used.
 When there are `before-schema` steps, the first run on a v3 database writes only the
 `0-prepare` migration, which calls them: the schema of the upgrade is generated once it has
 run, so that the diff sees what they changed. Run it, then generate again.
+### v4UpgradeEntities
+
+<MemberInfo kind="property" type={`UpgradeEntity[]`}  since="4.0.0"  />
+
+The v4 shapes of the entities that plugin packages declare in the `vendure.upgrade.entities`
+entry of their package.json. They are added to the entity mapping of the upgrade, and the
+project's own mapping (`entities` of the decisions, or `vendure-v4-entities.json`) wins over
+them, entity by entity. Without it, they are read from the `dependencies` of the
+package.json in the current directory.
 
 
 </div>

@@ -4,7 +4,7 @@ generated: true
 ---
 ## generateV4UpgradeFinishMigration
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="779" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="805" packageName="@vendure/core" since="4.0.0" />
 
 Writes the last migration of an upgrade from v3 with a rolling deployment, once no v3 server is
 left: the statements which drop the v3 join tables that the generated schema migration left,
@@ -28,7 +28,7 @@ Parameters
 
 ## V4UpgradeFinishMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="746" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="767" packageName="@vendure/core" since="4.0.0" />
 
 Options for [generateV4UpgradeFinishMigration](/reference/typescript-api/migration/generate-v4upgrade-finish-migration#generatev4upgradefinishmigration).
 
@@ -38,6 +38,7 @@ interface V4UpgradeFinishMigrationOptions {
     outputDir?: string;
     v4Upgrade?: V4UpgradeDecisions;
     v4UpgradeSteps?: UpgradeStep[];
+    v4UpgradeEntities?: UpgradeEntity[];
 }
 ```
 
@@ -61,6 +62,11 @@ interface V4UpgradeFinishMigrationOptions {
 ### v4UpgradeSteps
 
 <MemberInfo kind="property" type={`UpgradeStep[]`}   />
+
+
+### v4UpgradeEntities
+
+<MemberInfo kind="property" type={`UpgradeEntity[]`}   />
 
 
 

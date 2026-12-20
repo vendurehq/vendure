@@ -297,6 +297,7 @@ vendure migrate upgrade preview [options]
 | `counts` | object | The counts of the sections that ran, by name, which --compare compares. |
 | `comparison` (optional) | object | The comparison with the preview of --compare. |
 | `outputFile` (optional) | string | The file that --output wrote. |
+| `pluginEntities` | array of object | The plugin entities that the upgrade migrates from their v3 Channels join table, with their v4 shape and who declared it. The entity mapping of the project wins over the packages. |
 | `decisions` | object | The decisions file the preview read, and where the plugin entity mapping came from: the decisions file, vendure-v4-entities.json or nowhere. |
 
 ### Errors
@@ -509,6 +510,7 @@ vendure migrate upgrade status [options]
 | `next` | object or null | The command to run next. Null when there is nothing to do. |
 | `findings` | array of object | The preflight findings. |
 | `upgradeSteps` | array of object | The upgrade steps that the dependencies of the project declare in "vendure.upgrade" of their package.json, in the order they run within a phase. |
+| `pluginEntities` | array of object | The plugin entities that the upgrade migrates from their v3 Channels join table, with their v4 shape and who declared it. The entity mapping of the project wins over the packages. |
 | `pendingMigrations` | array of string or null | The project's migrations that the database has not applied. Null when they were not read. |
 | `decisions` | object |  |
 
