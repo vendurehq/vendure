@@ -660,6 +660,29 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
         );
 
         it(
+            'generate refuses an entity that a package declares and the config does not have, and writes nothing',
+            () => {
+                const file = path.join(project.dir, 'node_modules', ENTITIES_PLUGIN, 'package.json');
+                const original = fs.readFileSync(file, 'utf-8');
+                const declared = JSON.parse(original);
+                declared.vendure.upgrade.entities.Warehouse = 'StoreRecord';
+                fs.writeFileSync(file, JSON.stringify(declared));
+                try {
+                    const generated = project.cli(['migrate', 'upgrade', 'generate']);
+
+                    expect(generated.envelope.error?.code).toBe('migrate.upgrade-generate-failed');
+                    expect(generated.envelope.error?.message).toContain(
+                        `Warehouse (declared by ${ENTITIES_PLUGIN} in "vendure.upgrade.entities"`,
+                    );
+                    expect(project.files().filter(f => /v4-upgrade/.test(f))).toEqual([]);
+                } finally {
+                    fs.writeFileSync(file, original);
+                }
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
             'run migrates the rows of the entity from its v3 join table, and drops the table',
             async () => {
                 const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);

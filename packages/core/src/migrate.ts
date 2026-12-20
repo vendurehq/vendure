@@ -836,6 +836,7 @@ export async function writeV4UpgradeFinishMigration(
         options.v4Upgrade,
         options.v4UpgradeEntities,
     );
+    assertMappedEntitiesExist(connection, entityMapping);
     const timestamp = new Date().getTime();
     const file = path.join(options.outputDir ?? process.cwd(), `${timestamp}-${options.name}.ts`);
     await fs.ensureFile(file);
@@ -1104,6 +1105,14 @@ export async function writeMigrationFiles(
     const channelsUpgrade = options.fromEmpty ? false : await hasV3ChannelSchema(connection);
     // The plugins' upgrade steps belong to the upgrade from v3, so only a v3 database gets them
     const upgradeSteps = channelsUpgrade ? (options.v4UpgradeSteps ?? findUpgradeSteps(process.cwd())) : [];
+    if (channelsUpgrade) {
+        // Before any file is written: migrateChannelsFromV3() would only fail on it at run time,
+        // after the schema of the upgrade has run
+        assertMappedEntitiesExist(
+            connection,
+            readChannelsEntityMapping(upgradeDecisionsOf(options), options.v4UpgradeEntities),
+        );
+    }
     const beforeSchemaSteps = upgradeStepsOfPhase(upgradeSteps, 'before-schema');
     if (
         beforeSchemaSteps.length &&
@@ -2138,6 +2147,41 @@ export function readChannelsEntityMapping(
         return;
     }
     return { mapping: merged.mapping, source: project?.source, packages };
+}
+
+/**
+ * Throws when an entity of the entity mapping, with a shape, is not an entity of the connection:
+ * `migrateChannelsFromV3()` and `removeLegacyChannelTables()` find each entity by its class name,
+ * and would refuse to run. The error names where each entity was declared.
+ *
+ * @internal
+ */
+export function assertMappedEntitiesExist(
+    connection: DataSource,
+    entityMapping: EntityMappingOfUpgrade | undefined,
+): void {
+    const names = new Set(
+        connection.entityMetadatas.map(m => (typeof m.target === 'function' ? m.target.name : undefined)),
+    );
+    const missing = Object.entries(entityMapping?.mapping ?? {})
+        .filter(([name, value]) => value != null && !names.has(name))
+        .map(([name]) => name)
+        .sort((a, b) => a.localeCompare(b));
+    if (!missing.length) {
+        return;
+    }
+    const declared = (name: string) => {
+        const pkg = entityMapping?.packages[name];
+        return pkg
+            ? `${name} (declared by ${pkg} in "vendure.upgrade.entities" of its package.json)`
+            : `${name} (${entityMapping?.source ?? 'the entity mapping'})`;
+    };
+    throw new Error(
+        `The entity mapping of the upgrade names entities which are not entities of the Vendure config: ` +
+            `${missing.map(declared).join(', ')}. The upgrade migrates the v3 Channels of each entity by its ` +
+            `class name. Add the plugin of each entity to the config. For an entity of your own mapping, fix ` +
+            `or remove its entry.`,
+    );
 }
 
 /** The `entities` option of a generated call, one entity per line. */

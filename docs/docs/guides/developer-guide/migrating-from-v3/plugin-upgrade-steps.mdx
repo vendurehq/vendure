@@ -127,7 +127,7 @@ The keys are the class names of the entities, and the values are the same as in 
 | `PoolScoped` | A row goes to the CustomerPool of the Stores of its Channels, and is linked to each of those Stores through the entity's `StoreLink`. A row whose Channels are on several pools is reported and left as it is. |
 | `Child` | Nothing to migrate: the row is scoped through its parent. The join table is dropped. |
 
-`migrateChannelsFromV3` migrates the rows in the `3-data` migration, and `removeLegacyChannelTables` drops the join tables. The entity must be in the project's config, as the migration finds it by its class name.
+`migrateChannelsFromV3` migrates the rows in the `3-data` migration, and `removeLegacyChannelTables` drops the join tables. The entity must be in the project's config, as the migration finds it by its class name. When it is not, `generate` writes no migration and fails with the error `migrate.upgrade-generate-failed`, which names the entity and your package.
 
 The project's own entity mapping wins over your declaration, entity by entity, so a user can give an entity another shape. When two packages declare the same entity, or the same join table, differently, the preflight stops with the blocker `entities-package-conflict` until the user names the entity in the decisions file. An invalid entry stops every command with the error `migrate.upgrade-steps-invalid`, as an invalid step does. A package can declare `entities` without `steps`.
 

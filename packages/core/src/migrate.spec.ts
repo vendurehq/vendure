@@ -28,6 +28,7 @@ import { setEntityIdStrategy } from './entity/set-entity-id-strategy';
 import { StoreRecordColumns } from './entity/store-record/store-record-columns.decorator';
 import { Store } from './entity/store/store.entity';
 import {
+    assertMappedEntitiesExist,
     flattenReplication,
     generateMigration,
     getChannelsDataTemplate,
@@ -1548,6 +1549,30 @@ describe('readUpgradeDecisions()', () => {
             packages: { QuoteTemplate: '@acme/quotes-plugin' },
         });
         expect(readChannelsEntityMapping({}, [])).toBeUndefined();
+    });
+
+    it('refuses an entity of the mapping which is not an entity of the connection, naming its source', () => {
+        class Quote {}
+        const connection = { entityMetadatas: [{ target: Quote }, { target: 'quote_line' }] } as any;
+        const entityMapping = {
+            mapping: { Quote: 'StoreRecord', Offer: 'Owned', Brand: 'StoreAware', Note: null },
+            source: 'vendure-v4-upgrade.json',
+            packages: { Offer: '@acme/offers-plugin' },
+        };
+
+        expect(() => assertMappedEntitiesExist(connection, entityMapping)).toThrow(
+            'The entity mapping of the upgrade names entities which are not entities of the Vendure config: ' +
+                'Brand (vendure-v4-upgrade.json), ' +
+                'Offer (declared by @acme/offers-plugin in "vendure.upgrade.entities" of its package.json).',
+        );
+        // An entry which is not decided yet is reported by migrateChannelsFromV3(), not here
+        expect(() =>
+            assertMappedEntitiesExist(connection, {
+                ...entityMapping,
+                mapping: { Quote: 'StoreRecord', Note: null },
+            }),
+        ).not.toThrow();
+        expect(() => assertMappedEntitiesExist(connection, undefined)).not.toThrow();
     });
 
     it('refuses packages that declare an entity differently, until the decisions name it', () => {
