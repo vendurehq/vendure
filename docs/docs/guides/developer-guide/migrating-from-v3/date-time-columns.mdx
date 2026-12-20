@@ -121,6 +121,8 @@ Time the migration on a copy of your production database. Use `lockTimeout` so t
 
 ### During a rolling deployment
 
+With `vendure migrate upgrade --rolling`, v3 servers serve anonymous catalog reads only, and writes by v3 servers are not supported. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment). The notes below describe what the database keeps for v3 servers.
+
 v3 servers keep working once the columns are converted. They write and read dates correctly, and `createdAt` and `updatedAt` become correct for them too. Two exceptions:
 
 - Date filters in v3 list queries (`DateOperators`) are off by the session's UTC offset when the PostgreSQL session timezone is not UTC.

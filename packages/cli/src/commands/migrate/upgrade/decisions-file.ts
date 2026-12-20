@@ -76,7 +76,8 @@ export const upgradeDecisionsSchema = z
             .optional()
             .describe(
                 'Keep the v3 tables until "vendure migrate upgrade finish", for a deployment in which v3 ' +
-                    'servers keep running. The --rolling flag overrides it',
+                    'servers keep serving anonymous catalog reads and search (no writes, no workers). ' +
+                    'The --rolling flag overrides it',
             ),
         pluginSteps: z
             .record(z.string(), z.record(z.string(), z.record(z.string(), z.unknown())))

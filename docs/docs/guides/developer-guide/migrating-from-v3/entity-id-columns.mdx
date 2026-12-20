@@ -84,6 +84,8 @@ Vendure v4 refuses to synchronize a v3 database. On a database whose schema is a
 
 ### During a rolling deployment
 
+With `vendure migrate upgrade --rolling`, v3 servers serve anonymous catalog reads only, and writes by v3 servers are not supported. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment). The notes below describe what the database keeps for v3 servers.
+
 A v3 server can still delete a Zone after the helper has run, but the foreign key then applies to it as well: the database sets `taxZoneId` to `NULL`. The search index keeps its column types, so search on v3 servers is not affected.
 
 With UUID ids on PostgreSQL, v3 code which runs `MIN()` or `MAX()` on a plugin column the helper converts fails until that server runs v4. See [Updating your code](#updating-your-code).

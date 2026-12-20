@@ -467,7 +467,8 @@ export async function prepareChannelsMigration(
  * 10. `migrateSessionActiveScope`: the active Store, Market and SalesChannel of each session
  * 11. the plugin entities of the `entities` mapping
  *
- * It keeps the v3 tables, so that v3 servers keep working during a rolling deployment. Drop them
+ * It keeps the v3 tables, so that v3 servers can serve anonymous catalog reads during a rolling
+ * deployment (writes by v3 servers are not supported). Drop them
  * with {@link removeLegacyChannelTables}: in the same migration once every v3 server has stopped,
  * or in a later one.
  *

@@ -170,6 +170,8 @@ After copying, `migrateRoleAssignmentData` checks that `role_assignment` holds e
 
 ### During a rolling deployment
 
+With `vendure migrate upgrade --rolling`, v3 servers serve anonymous catalog reads only, and writes by v3 servers are not supported. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment). The notes below describe what the database keeps for v3 servers.
+
 Between `migrateRoleAssignmentData` and `removeLegacyRoleData`, v3 and v4 servers can serve the same shop. v4 works fully, but the two do not see each other's role changes:
 
 - A change made on a v4 server does not reach the v3 servers.

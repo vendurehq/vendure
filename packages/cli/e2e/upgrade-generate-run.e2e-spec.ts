@@ -12,6 +12,7 @@ import {
     fixtureDbOf,
     LoadedV3Fixture,
     loadV3Fixture,
+    startV3Server,
     V3_FIXTURE_BUILD_TIMEOUT_MS,
     V3_FIXTURE_CUSTOM_FIELDS,
 } from '@tools/e2e/v3-fixtures';
@@ -556,6 +557,41 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
                 ]);
             },
             RUN_TIMEOUT_MS,
+        );
+
+        // What a rolling deployment promises: until finish, a v3 server serves anonymous catalog
+        // reads and search. Writes by v3 servers are not supported, so they are not tested
+        it(
+            'a v3 server on the database serves anonymous catalog reads and search',
+            async () => {
+                const server = await startV3Server(MINOR, project.fixture.dbConnectionOptions);
+                try {
+                    const shop = async (query: string) => {
+                        const response = await fetch(`${server.url}/shop-api`, {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ query }),
+                        });
+                        const body = (await response.json()) as { data?: any; errors?: unknown[] };
+                        expect(body.errors, JSON.stringify(body.errors)).toBeUndefined();
+                        return body.data;
+                    };
+                    const { products } = await shop(
+                        '{ products(options: { take: 100 }) { totalItems items { slug variants { sku priceWithTax } } } }',
+                    );
+                    expect(products.items.length).toBeGreaterThan(0);
+                    const { slug } = products.items[0];
+                    const { product } = await shop(`{ product(slug: "${slug}") { slug name } }`);
+                    expect(product.slug).toBe(slug);
+                    const { search } = await shop(
+                        '{ search(input: { term: "mug", groupByProduct: true }) { totalItems items { slug } } }',
+                    );
+                    expect(search.totalItems).toBeGreaterThan(0);
+                } finally {
+                    await server.stop();
+                }
+            },
+            V3_FIXTURE_BUILD_TIMEOUT_MS,
         );
 
         it(

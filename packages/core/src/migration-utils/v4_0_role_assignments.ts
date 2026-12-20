@@ -120,8 +120,9 @@ export interface RoleAssignmentMigrationOptions {
  * Finally the helper records when the copy ran, and the `defaultChannelAssignments` option it
  * ran with, in the `role_assignment_migration` table, which {@link removeLegacyRoleData} reads.
  *
- * The legacy tables are left as they are, so v3 servers keep working during a rolling
- * deployment, and v4 servers can change role assignments straight away. Once no
+ * The legacy tables are left as they are, so v3 servers can serve anonymous catalog reads during
+ * a rolling deployment (writes by v3 servers are not supported), and v4 servers can change role
+ * assignments straight away. Once no
  * v3 server or worker is running, call {@link removeLegacyRoleData}, in the same migration
  * if you stop v3 before migrating, or in a later deployment otherwise.
  *
