@@ -191,7 +191,7 @@ If the config object grows too large, you can split it across several files. For
 
 ```ts title="src/vendure-config-plugins.ts"
 import { AssetServerPlugin, DefaultJobQueuePlugin, DefaultSearchPlugin, VendureConfig } from '@vendure/core';
-import { EmailPlugin } from '@vendure/email-plugin';
+import { defaultEmails, EmailPlugin } from '@vendure/email';
 import { CustomPlugin } from './plugins/custom-plugin';
 
 export const plugins: VendureConfig['plugins'] = [
@@ -204,6 +204,7 @@ export const plugins: VendureConfig['plugins'] = [
   DefaultJobQueuePlugin,
   DefaultSearchPlugin,
   EmailPlugin.init({
+    emails: defaultEmails,
     // ...lots of lines of config
   }),
 ];
