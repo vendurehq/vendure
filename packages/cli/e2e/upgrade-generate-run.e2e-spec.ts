@@ -257,7 +257,8 @@ export const config: VendureConfig = {
 
     /**
      * The tables of the database, with their columns and their number of rows: what a command
-     * that has nothing to do must leave unchanged.
+     * that has nothing to do must leave unchanged. TypeORM's own `typeorm_metadata` table is left
+     * out: a migration run creates it, empty, on Postgres.
      */
     async snapshot(): Promise<Record<string, { columns: string[]; rows: number }>> {
         return this.query(async dataSource => {
@@ -294,6 +295,9 @@ export const config: VendureConfig = {
             }
             const snapshot: Record<string, { columns: string[]; rows: number }> = {};
             for (const { tableName, columnName, type, nullable } of columns) {
+                if (tableName === 'typeorm_metadata') {
+                    continue;
+                }
                 snapshot[tableName] ??= { columns: [], rows: 0 };
                 const isNullable = nullable === true || nullable === 'YES';
                 snapshot[tableName].columns.push(`${columnName} ${type}${isNullable ? ' null' : ''}`);
