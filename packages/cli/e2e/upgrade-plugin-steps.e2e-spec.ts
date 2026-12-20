@@ -74,7 +74,7 @@ exports.recordStores = async function (queryRunner, options) {
     }
 };
 
-exports.previewRecordStores = async function (queryRunner, options) {
+exports.previewRecordStores = async function (queryRunner, options = {}) {
     const channels = await count(queryRunner, 'SELECT COUNT(*) AS n FROM ' + q(queryRunner, 'channel'));
     return {
         summary: 'Records the Stores of ' + channels + ' Channels',
@@ -466,9 +466,12 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                 // have committed part of it, which the step skips when it runs again.
                 if (DB === 'sqlite' || DB === 'postgres') {
                     expect(rows['after-channels']).toBeUndefined();
-                } else {
-                    expect(rows['after-channels'] ?? 'none').toMatch(/^(none|\d+)$/);
+                } else if (rows['after-channels'] !== undefined) {
+                    // What MySQL and MariaDB committed holds the real count of Stores, not a partial row
+                    expect(Number(rows['after-channels'])).toBeGreaterThan(0);
                 }
+                // The steps after it, and the migrations that record them, did not run on any database
+                expect(Object.keys(rows).filter(id => id !== 'after-channels')).toEqual(['before-schema']);
 
                 const status = project.cli(['migrate', 'upgrade', 'status']);
                 expect(status.envelope.output.phase).toBe('in-progress');

@@ -281,17 +281,21 @@ describe('vendure migrate upgrade preview', () => {
                 customerPools: 'shared',
                 pluginSteps: { '@acme/quotes-plugin': { moveQuote: {} } },
             });
+            const previewMoveQuotes = vi.fn((_queryRunner: typeorm.QueryRunner, _options?: unknown) =>
+                Promise.resolve({
+                    summary: 'Moves 3 Quotes',
+                    findings: [{ code: 'currency', severity: 'decision', message: 'Which currency?' }],
+                }),
+            );
             project.modules['@acme/quotes-plugin/upgrade'] = {
                 moveQuotes: () => Promise.resolve(),
-                previewMoveQuotes: () =>
-                    Promise.resolve({
-                        summary: 'Moves 3 Quotes',
-                        findings: [{ code: 'currency', severity: 'decision', message: 'Which currency?' }],
-                    }),
+                previewMoveQuotes,
             };
 
             const { envelope } = await preview({ only: ['plugin-steps'] });
 
+            // A step without options is called without them, and so is its preview
+            expect(previewMoveQuotes.mock.calls[0][1]).toBeUndefined();
             expect(bundle.runUpgradePreviews).not.toHaveBeenCalled();
             expect(envelope.status).toBe('failed');
             const result = envelope.output as UpgradePreviewOutput;
@@ -316,6 +320,18 @@ describe('vendure migrate upgrade preview', () => {
 
             expect(envelope.status).toBe('error');
             expect(envelope.error?.code, envelope.error?.message).toBe('migrate.upgrade-steps-invalid');
+        });
+
+        it('says that the package.json of the project is not valid JSON', async () => {
+            await createV3Database(file);
+            fs.writeFileSync(path.join(project.dir, 'package.json'), '{ "name": ');
+
+            const { envelope } = await preview();
+
+            expect(envelope.status).toBe('error');
+            expect(envelope.error?.code).toBe('migrate.upgrade-steps-invalid');
+            expect(envelope.error?.message).toContain('package.json is not valid JSON');
+            expect(envelope.error?.message).not.toContain('declares in "vendure.upgrade"');
         });
     });
 

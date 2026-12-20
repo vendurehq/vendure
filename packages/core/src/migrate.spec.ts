@@ -1202,6 +1202,38 @@ describe('the migration of a v3 database with Channels', () => {
         expect(template).not.toContain(formatted[1]);
     });
 
+    it('imports a step named like an import of the migration under another name', () => {
+        const step = (phase: UpgradeStep['phase'], name: string): UpgradeStep => ({
+            package: '@acme/quotes-plugin',
+            phase,
+            import: '@acme/quotes-plugin/upgrade',
+            export: name,
+        });
+        const prepare = getUpgradeStepsPrepareTemplate('v4-upgrade-0-prepare', 1699999999999, {
+            steps: [
+                step('before-schema', 'QueryRunner'),
+                step('before-schema', 'MigrationInterface'),
+                step('before-schema', 'queryRunner'),
+            ],
+        });
+        expect(prepare).toContain(
+            'import { QueryRunner as QueryRunner2, MigrationInterface as MigrationInterface2, queryRunner as queryRunner2 } from "@acme/quotes-plugin/upgrade";',
+        );
+        expect(prepare).toContain('import { MigrationInterface, QueryRunner } from "typeorm";');
+        expect(prepare).toContain('await QueryRunner2(queryRunner);');
+        expect(prepare).toContain('await MigrationInterface2(queryRunner);');
+        expect(prepare).toContain('await queryRunner2(queryRunner);');
+
+        const deferred = getChannelsDeferredSchemaTemplate('v4-upgrade-4-deferred-schema', 1700000000003, {
+            statements: [],
+            upgradeSteps: [step('finish', 'QueryRunner')],
+        });
+        expect(deferred).toContain(
+            'import { QueryRunner as QueryRunner2 } from "@acme/quotes-plugin/upgrade";',
+        );
+        expect(deferred).toContain('await QueryRunner2(queryRunner);');
+    });
+
     it('passes the entity mapping to migrateChannelsFromV3 and removeLegacyChannelTables as an object literal', () => {
         const entityMapping = {
             mapping: { Review: 'PoolScoped', Banner: null },

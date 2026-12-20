@@ -89,6 +89,26 @@ describe('readUpgradeStepDeclarations()', () => {
         ]);
     });
 
+    it('refuses a reserved word as the name of an export or a preview', () => {
+        let error: unknown;
+        try {
+            readUpgradeStepDeclarations(
+                declaring([
+                    { phase: 'finish', import: '@acme/quotes-plugin', export: 'default' },
+                    { phase: 'finish', import: '@acme/quotes-plugin', export: 'class', preview: 'await' },
+                    { phase: 'finish', import: '@acme/quotes-plugin', export: 'QueryRunner' },
+                ]),
+            );
+        } catch (e) {
+            error = e;
+        }
+        expect((error as UpgradeStepDeclarationError).problems).toEqual([
+            'vendure.upgrade.steps[0].export must be the name of an export, but is "default"',
+            'vendure.upgrade.steps[1].export must be the name of an export, but is "class"',
+            'vendure.upgrade.steps[1].preview must be the name of an export, but is "await"',
+        ]);
+    });
+
     it('refuses an entry without a steps array', () => {
         expect(() => readUpgradeStepDeclarations({ name: 'x', vendure: { upgrade: [] } })).toThrow(
             '"vendure.upgrade" must be an object with a "steps" array',
@@ -159,6 +179,22 @@ describe('findUpgradeSteps()', () => {
         }
         expect(error).toBeInstanceOf(UpgradeStepDeclarationError);
         expect((error as UpgradeStepDeclarationError).packageName).toBe('broken-plugin');
+        expect((error as UpgradeStepDeclarationError).file).toBe(
+            path.join(dir, 'node_modules/broken-plugin/package.json'),
+        );
+    });
+
+    it('reports a project package.json that is not valid JSON by its file', () => {
+        fs.writeFileSync(path.join(dir, 'package.json'), '{ "name": ');
+
+        let error: unknown;
+        try {
+            findUpgradeSteps(dir);
+        } catch (e) {
+            error = e;
+        }
+        expect(error).toBeInstanceOf(UpgradeStepDeclarationError);
+        expect((error as UpgradeStepDeclarationError).file).toBe(path.join(dir, 'package.json'));
     });
 
     it('orders the packages by code unit, whatever the locale', () => {

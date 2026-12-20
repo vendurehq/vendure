@@ -2115,7 +2115,8 @@ function formatUpgradeSteps(
     decisions: V4UpgradeDecisions | undefined,
     taken: string[],
 ): UpgradeStepCalls {
-    const used = new Set(taken);
+    // The migration imports `MigrationInterface` and `QueryRunner`, and its calls pass `queryRunner`
+    const used = new Set([...taken, 'MigrationInterface', 'QueryRunner', 'queryRunner']);
     const byModule = new Map<string, string[]>();
     const calls: string[] = [];
     for (const step of steps) {

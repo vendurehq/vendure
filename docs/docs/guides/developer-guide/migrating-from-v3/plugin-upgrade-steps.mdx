@@ -159,7 +159,7 @@ Test the step on a copy of a real v3 database with `npx vendure migrate upgrade 
 
 ## The preview
 
-`vendure migrate upgrade preview` runs the `preview` export of each step, before any upgrade migration has run, on a read-only connection to the v3 database. `generate` and `run` run it too, before they write the migrations. The preview gets the same options as the step, and returns what the step will change:
+`vendure migrate upgrade preview` runs the `preview` export of each step, before any upgrade migration has run, on a read-only connection to the v3 database. `generate` and `run` run it too, before they write the migrations. The preview gets the same options as the step. When the step has no options, neither is given any, so `options` is `undefined` in both. Give it a default value, as in the example. The preview returns what the step will change:
 
 ```ts
 import type { UpgradeStepPreview } from '@vendure/common/lib/upgrade-steps';

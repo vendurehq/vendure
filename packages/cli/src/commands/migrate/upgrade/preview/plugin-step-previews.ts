@@ -96,7 +96,7 @@ export async function previewPluginSteps(
         }
         let result: unknown;
         try {
-            result = await preview(queryRunner, upgradeStepOptions(step, decisions) ?? {});
+            result = await preview(queryRunner, upgradeStepOptions(step, decisions));
         } catch (e) {
             findings.push(previewFailed(step, `The preview of ${name} failed: ${errorMessage(e)}`));
             continue;

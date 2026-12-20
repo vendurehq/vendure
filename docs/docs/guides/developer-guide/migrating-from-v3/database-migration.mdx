@@ -520,7 +520,7 @@ The error codes of the upgrade:
 | `migrate.config-unreadable`, `config.resolver-failed` | The Vendure config could not be loaded. |
 | `migrate.upgrade-db-url-invalid` | `--db-url` is not a URL of a supported database. |
 | `migrate.upgrade-decisions-invalid` | The decisions file, or `vendure-v4-entities.json`, is not valid JSON, has an unknown key, or has a wrong value. |
-| `migrate.upgrade-steps-invalid` | A dependency of the project declares upgrade steps in its package.json that are not valid. The message names the package and each problem. |
+| `migrate.upgrade-steps-invalid` | A dependency of the project declares upgrade steps in its package.json that are not valid, or a package.json is not valid JSON. The message names the package or the file, and each problem. |
 | `migrate.upgrade-database-unreadable` | The database could not be opened or read. |
 | `migrate.upgrade-needs-v4-packages` | The command needs the v4 packages in the project. |
 | `migrate.upgrade-preview-not-v3` | The database is not on v3, so there is nothing to preview. |

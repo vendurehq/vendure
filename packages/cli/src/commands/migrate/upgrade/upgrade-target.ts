@@ -93,7 +93,11 @@ export async function openUpgradeTarget(
         upgradeSteps = findUpgradeSteps(findVendureProjectRoot(ctx.cwd) ?? ctx.cwd);
     } catch (e) {
         if (e instanceof UpgradeStepDeclarationError) {
-            return fail(upgradeStepsInvalid, { packageName: e.packageName, problems: e.problems });
+            return fail(upgradeStepsInvalid, {
+                packageName: e.packageName,
+                problems: e.problems,
+                file: e.file,
+            });
         }
         throw e;
     }

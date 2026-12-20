@@ -65,7 +65,8 @@ export function upgradeRolling(
     outputDir: string,
 ): boolean | ErrorResult {
     const requested = isRolling(target, input);
-    // The 0-prepare migration of the plugins is written before the others, so it says nothing of it
+    // Ignore the 0-prepare migration here. It is written before the other migrations, so it cannot
+    // disagree with the rolling setting of the files written later.
     if (!files.some(file => !file.applied && file.part !== BEFORE_SCHEMA_PART)) {
         return requested;
     }

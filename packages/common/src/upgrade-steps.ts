@@ -113,17 +113,39 @@ export interface UpgradeStepPreview {
  */
 export type UpgradeStepDecisions = Record<string, Record<string, Record<string, unknown>>>;
 
-/** Thrown for a package whose `vendure.upgrade` entry is not valid. */
+/**
+ * Thrown for a package whose `vendure.upgrade` entry is not valid, or, with `file`, for a
+ * package.json that is not valid JSON, so that its upgrade steps cannot be read.
+ */
 export class UpgradeStepDeclarationError extends Error {
     constructor(
         readonly packageName: string,
         readonly problems: string[],
+        readonly file?: string,
     ) {
         super(`The upgrade steps of ${packageName} are not valid: ${problems.join('; ')}`);
     }
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
+/**
+ * The words that cannot be the name of an import in a module, which is strict mode code. The
+ * generated migration imports each step by its name, so `import { default } from "..."` would not
+ * load.
+ */
+const RESERVED_WORDS = new Set(
+    (
+        'await break case catch class const continue debugger default delete do else enum export extends ' +
+        'false finally for function if implements import in instanceof interface let new null package ' +
+        'private protected public return static super switch this throw true try typeof var void while ' +
+        'with yield'
+    ).split(' '),
+);
+
+function isExportName(value: unknown): value is string {
+    return typeof value === 'string' && IDENTIFIER.test(value) && !RESERVED_WORDS.has(value);
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -175,7 +197,7 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
                 `${at}.import must be the package "${name}" or a subpath of it, but is ${JSON.stringify(importPath)}`,
             );
         }
-        if (typeof exportName !== 'string' || !IDENTIFIER.test(exportName)) {
+        if (!isExportName(exportName)) {
             problems.push(`${at}.export must be the name of an export, but is ${JSON.stringify(exportName)}`);
         } else if (declaredExports.has(exportName)) {
             problems.push(`${at}.export "${exportName}" is declared twice`);
@@ -185,7 +207,7 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
         if (options !== undefined && !isPlainObject(options)) {
             problems.push(`${at}.options must be an object`);
         }
-        if (preview !== undefined && (typeof preview !== 'string' || !IDENTIFIER.test(preview))) {
+        if (preview !== undefined && !isExportName(preview)) {
             problems.push(`${at}.preview must be the name of an export, but is ${JSON.stringify(preview)}`);
         }
         if (description !== undefined && typeof description !== 'string') {
@@ -264,9 +286,11 @@ function readJson(file: string, packageName: string): unknown {
     try {
         return JSON.parse(content);
     } catch (e) {
-        throw new UpgradeStepDeclarationError(packageName, [
-            `${file} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`,
-        ]);
+        throw new UpgradeStepDeclarationError(
+            packageName,
+            [`${file} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`],
+            file,
+        );
     }
 }
 
