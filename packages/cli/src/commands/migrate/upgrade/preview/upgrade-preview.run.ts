@@ -177,7 +177,7 @@ function previewOptions(
             ? { defaultChannelAssignments: answered.defaultChannelAssignments }
             : {}),
         ...(answered.sellerChannels ? { sellerChannels: answered.sellerChannels } : {}),
-        // With the join table of each entity, which the preview cannot name without the v4 entities
+        // The preview connection has no entity metadata, so pass the join table of each entity
         ...(entities.length
             ? {
                   entities: Object.fromEntries(

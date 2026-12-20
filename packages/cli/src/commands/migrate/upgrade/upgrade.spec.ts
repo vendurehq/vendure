@@ -1,3 +1,4 @@
+import { defaultChannelJoinTable } from '@vendure/common/lib/upgrade-steps';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -313,6 +314,16 @@ describe('runPreflight()', () => {
         expect(conflicting.findings[1].message).toContain('quote_channels_channel');
     });
 
+    it('names the default join table of an entity as the naming strategy of TypeORM does', () => {
+        const naming = new typeorm.DefaultNamingStrategy();
+        for (const entity of ['Quote', 'QuoteTemplate', 'B2BAccount', 'HTMLPage', 'Item2Go', 'ABTest']) {
+            const table = naming.tableName(entity, undefined);
+            expect(defaultChannelJoinTable(entity)).toBe(
+                naming.joinTableName(table, 'channel', 'channels', ''),
+            );
+        }
+    });
+
     it('checks nothing on a migrated database', async () => {
         expect(
             await codes({
@@ -390,6 +401,15 @@ describe('readUpgradeDecisions()', () => {
                 rolling: false,
                 entities: { Brand: { shape: 'StoreAware', channelJoinTable: 'brands' } },
             },
+            entitiesSource: 'entities-file',
+        });
+    });
+
+    it('takes vendure-v4-entities.json when the decisions have an empty entity mapping, as core does', () => {
+        write('vendure-v4-upgrade.json', { entities: {} });
+        write('vendure-v4-entities.json', { Brand: 'StoreAware' });
+        expect(readUpgradeDecisions(dir)).toMatchObject({
+            decisions: { entities: { Brand: 'StoreAware' } },
             entitiesSource: 'entities-file',
         });
     });

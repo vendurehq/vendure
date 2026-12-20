@@ -1,19 +1,9 @@
-import { UPGRADE_ENTITY_SHAPES } from '@vendure/common/lib/upgrade-steps';
+import { UPGRADE_ENTITY_SHAPES, UpgradeEntityShape } from '@vendure/common/lib/upgrade-steps';
 import fs from 'fs-extra';
 import path from 'node:path';
 
-/**
- * The v4 shapes a `ChannelAware` plugin entity can take. The names follow the interfaces in
- * `@vendure/core`:
- * - `StoreAware`: assigned to any number of Stores, with a `stores` relation;
- * - `StoreRecord`: belongs to exactly one Store, with `@StoreRecordColumns()`;
- * - `Owned`: owned by a Store, a Seller or globally, with `@OwnerColumns()`;
- * - `PoolScoped`: a buyer-side root in one CustomerPool, with `@PoolScopedColumn()`;
- * - `Child`: hangs off a parent and is visible wherever the parent is, so it has no scope.
- */
-export const ENTITY_SHAPES = UPGRADE_ENTITY_SHAPES;
-
-export type EntityShape = (typeof ENTITY_SHAPES)[number];
+/** A v4 shape of a `ChannelAware` plugin entity. See `UPGRADE_ENTITY_SHAPES` in `@vendure/common`. */
+export type EntityShape = UpgradeEntityShape;
 
 /**
  * The file in the project root that names the shape of each `ChannelAware` entity. The codemod
@@ -44,7 +34,7 @@ export interface LoadedMapping {
 }
 
 export function isEntityShape(value: unknown): value is EntityShape {
-    return typeof value === 'string' && (ENTITY_SHAPES as readonly string[]).includes(value);
+    return typeof value === 'string' && (UPGRADE_ENTITY_SHAPES as readonly string[]).includes(value);
 }
 
 /** The shape of a mapping value: a shape, or an entry with a shape and a join table name. */
@@ -81,7 +71,7 @@ export function readMappingFile(projectDir: string): LoadedMapping {
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error(
-            `${filePath} must be a JSON object of entity names and shapes (${ENTITY_SHAPES.join(', ')})`,
+            `${filePath} must be a JSON object of entity names and shapes (${UPGRADE_ENTITY_SHAPES.join(', ')})`,
         );
     }
     const raw = parsed as EntityMapping;

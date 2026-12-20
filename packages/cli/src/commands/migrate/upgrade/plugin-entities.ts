@@ -1,6 +1,7 @@
+import { UPGRADE_ENTITY_SHAPES } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
-import { ENTITY_SHAPES, MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
+import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
 
 import { DECISIONS_FILE_NAME } from './decisions-file.js';
 
@@ -9,7 +10,7 @@ export const pluginEntitiesSchema = z
     .array(
         z.object({
             entity: z.string().describe('The class name of the entity'),
-            shape: z.enum(ENTITY_SHAPES),
+            shape: z.enum(UPGRADE_ENTITY_SHAPES),
             channelJoinTable: z.string().describe('The v3 join table that the upgrade migrates'),
             source: z
                 .enum(['project', 'package'])

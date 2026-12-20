@@ -1,13 +1,14 @@
 import {
     MergedUpgradeEntityMapping,
     mergeUpgradeEntityMapping,
+    UPGRADE_ENTITY_SHAPES,
     UpgradeEntity,
 } from '@vendure/common/lib/upgrade-steps';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 
-import { ENTITY_SHAPES, MAPPING_FILE_NAME, readMappingFile } from '../../codemod/channels/mapping-file.js';
+import { MAPPING_FILE_NAME, readMappingFile } from '../../codemod/channels/mapping-file.js';
 
 /**
  * The file that holds the decisions of a v3 to v4 upgrade, in the directory the command runs in.
@@ -15,7 +16,7 @@ import { ENTITY_SHAPES, MAPPING_FILE_NAME, readMappingFile } from '../../codemod
  */
 export const DECISIONS_FILE_NAME = 'vendure-v4-upgrade.json';
 
-const entityShape = z.enum(ENTITY_SHAPES);
+const entityShape = z.enum(UPGRADE_ENTITY_SHAPES);
 
 /** The v4 shape of each `ChannelAware` plugin entity, as in `vendure-v4-entities.json`. */
 const entityMapping = z.record(
@@ -157,7 +158,8 @@ export function readUpgradeDecisions(cwd: string, file?: string): LoadedUpgradeD
         // A file the caller named must exist
         throw new InvalidDecisionsFileError(filePath, ['the file does not exist']);
     }
-    if (decisions.entities) {
+    // An empty mapping says nothing, so the file is read, as the generator of @vendure/core does
+    if (decisions.entities && Object.keys(decisions.entities).length) {
         return { file: filePath, exists, decisions, entitiesSource: 'decisions' };
     }
     // Where the codemod writes it and the generator reads it: the directory the command runs in
