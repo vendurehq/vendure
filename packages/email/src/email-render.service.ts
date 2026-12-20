@@ -167,12 +167,12 @@ export class EmailRenderService {
             text,
             templateOrigin: origin,
             contentOrigins: content.origins,
-            warnings: (extensionRows?.unrenderedPoints() ?? []).map(
+            warnings: (extensionRows?.unrenderedExtensionPoints() ?? []).map(
                 ({ extensionPoint, label, extensions }) =>
                     `The template of the "${input.type}" email does not render the extension point "${extensionPoint}" ` +
                     `(${label}), so the rows of the email extensions ${extensions.map(n => `"${n}"`).join(', ')} ` +
-                    'are missing. Render it with <EmailExtensionRows /> (a point about the email), ' +
-                    '<EmailExtensionItemRows /> for each item (a per-item point), useEmailExtensionRows(), or a ' +
+                    'are missing. Render it with <EmailExtensionRows /> (an extension point about the email), ' +
+                    '<EmailExtensionItemRows /> for each item (a per-item extension point), useEmailExtensionRows(), or a ' +
                     'component that does, such as OrderSummary.',
             ),
         };

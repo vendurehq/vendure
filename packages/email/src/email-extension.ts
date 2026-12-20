@@ -90,7 +90,7 @@ export type NoEmailExtensionPoints = Record<never, never>;
  * });
  * ```
  *
- * The template then renders the rows of the point for each item with {@link EmailExtensionItemRows},
+ * The template then renders the rows of the extension point for each item with {@link EmailExtensionItemRows},
  * for example `<EmailExtensionItemRows extensionPoint={quoteLineDetails} item={line} />` in the cell of each
  * quote line, or reads them with {@link useEmailExtensionRows} for a layout of its own.
  *
@@ -170,7 +170,7 @@ export const orderEmailExtensionPoints = { details: emailDetails, lineDetails: o
  * @description
  * An email an {@link EmailExtension} applies to: its definition, which types the extension's
  * functions and offers the definition's extension points in `rows`, or its type string, which
- * leaves them untyped and offers no points.
+ * leaves them untyped and offers no extension points.
  *
  * @docsCategory core plugins/Email
  * @docsPage defineEmailExtension
@@ -195,7 +195,7 @@ type ItemOf<P> = P extends EmailExtensionPoint<infer Item> ? Item : never;
 /**
  * @description
  * The arguments of a row's `value()` after the data: `(data, context)` for a row about the email,
- * `(data, item, context)` for a row about an item of a per-item point.
+ * `(data, item, context)` for a row about an item of a per-item extension point.
  *
  * @docsCategory core plugins/Email
  * @docsPage defineEmailExtension
@@ -252,7 +252,7 @@ type RequirePoints<Points> = [keyof Points] extends [never] ? never : unknown;
 export type EmailExtensionRowsConfig<Extra, Points> = {
     // Typing note: the conditional types of `rows` must not mention the data type (`Extra`). One
     // that does makes TypeScript fix `Extra` before it reads `data()`, and the rows then get `object`.
-    // `& string` keeps this mapped type from distributing over a union of point maps
+    // `& string` keeps this mapped type from distributing over a union of extension point maps
     [K in keyof Points & string]?: Record<string, EmailExtensionRow<Extra, ItemOf<Points[K]>>>;
 } & RequirePoints<Points>;
 
@@ -296,7 +296,7 @@ export interface EmailExtensionInput<Event, Data> {
  * `rows` fills the extension points that the targeted emails declare in `extensionPoints`, such
  * as `details` (rows about the email) and `lineDetails` (rows for each order line) of the default
  * order emails. The label of each row is a content slot named `<key>Label`, so admins can change
- * and translate it in the Dashboard. A row of a point that is not per item is also a variable.
+ * and translate it in the Dashboard. A row of an extension point that is not per item is also a variable.
  *
  * @docsCategory core plugins/Email
  * @docsPage defineEmailExtension
@@ -367,10 +367,10 @@ export interface EmailExtension<
     /**
      * Label and value rows, by extension point: `{ details: { ... }, lineDetails: { ... } }`.
      * Only the points that EVERY email in `emails` declares in its `extensionPoints` are offered,
-     * and only when `emails` lists definitions (a type string carries no points). When the
-     * targets share no point, the compiler reports `rows` as "not assignable to type 'undefined'":
-     * split the extension, or target only the emails that declare the point. The plugin also
-     * refuses to start when a configured email does not declare a point that the rows fill.
+     * and only when `emails` lists definitions (a type string carries no extension points). When the
+     * targets share no extension point, the compiler reports `rows` as "not assignable to type 'undefined'":
+     * split the extension, or target only the emails that declare the extension point. The plugin also
+     * refuses to start when a configured email does not declare an extension point that the rows fill.
      */
     rows?: EmailExtensionRowsConfig<Extra, TargetPoints<Target>>;
 }
@@ -439,13 +439,13 @@ export function emailExtensionData<Extra extends object>(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Run time: everything is derived per email from the points its definition declares
+// Run time: everything is derived per email from the extension points its definition declares
 // ---------------------------------------------------------------------------------------------
 
 /** An extension as the plugin holds it: the types of its functions are no longer known. */
 type RegisteredExtension = EmailExtension<any, any>;
 type RegisteredRows = Record<string, Record<string, { label: string; value: (...args: any[]) => RowValue }>>;
-/** What the run time needs of a definition. A template rendered without a definition has no points. */
+/** What the run time needs of a definition. A template rendered without a definition has no extension points. */
 type ExtendedEmail = Pick<AnyEmailDefinition, 'type' | 'extensionPoints'>;
 
 function targetType(target: EmailExtensionTarget): string {
@@ -627,7 +627,7 @@ export function validateEmailExtensions(
                     `The email extension "${extension.name}" adds rows to the extension point "${missing}", ` +
                         `which the "${email.type}" email does not declare. It declares: ` +
                         `${Object.keys(declared).join(', ') || 'none'}. Remove the email from the ` +
-                        "extension's `emails`, or move these rows to an extension for the emails that declare the point.",
+                        "extension's `emails`, or move these rows to an extension for the emails that declare the extension point.",
                 );
             }
         }
@@ -733,7 +733,7 @@ export class EmailExtensionError extends Error {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Rendering: templates read the rows of a point through one hook
+// Rendering: templates read the rows of an extension point through one hook
 // ---------------------------------------------------------------------------------------------
 
 /**
@@ -764,13 +764,13 @@ export interface EmailExtensionRowSource {
         extensionPoint: EmailExtensionPoint<any>,
         item?: unknown,
     ): Array<Omit<RenderedEmailExtensionRow, 'label'>>;
-    /** Marks a point as rendered without reading rows, for a per-item point with no items. */
+    /** Marks an extension point as rendered without reading rows, for a per-item extension point with no items. */
     markRendered(extensionPoint: EmailExtensionPoint<any>): void;
     /**
      * The extension points that extensions fill with rows, but that the template did not read
      * while it rendered, so that the rows are missing from the email. Call after rendering.
      */
-    unrenderedPoints(): Array<{ extensionPoint: string; label: string; extensions: string[] }>;
+    unrenderedExtensionPoints(): Array<{ extensionPoint: string; label: string; extensions: string[] }>;
 }
 
 /** @internal */
@@ -779,14 +779,14 @@ export const EmailExtensionReactContext = createContext<EmailExtensionRowSource 
 /**
  * @description
  * The rows that the {@link EmailExtension}s add to an extension point of the email being
- * rendered. Pass the item for a per-item point, e.g. `useEmailExtensionRows(orderLineDetails, line)`.
+ * rendered. Pass the item for a per-item extension point, e.g. `useEmailExtensionRows(orderLineDetails, line)`.
  * Each row has its `key`, its `label` (the editable content slot {@link rowLabelSlot}(key)) and
  * the text of its value. {@link EmailExtensionRows} and {@link EmailExtensionItemRows} render
- * them. Empty outside an email that the plugin renders, and for a point that the email's
+ * them. Empty outside an email that the plugin renders, and for an extension point that the email's
  * definition does not declare.
  *
  * A template must render every extension point that its definition declares: `vendure email
- * check` and the preview report a point that has rows but was not read. A per-item point is read
+ * check` and the preview report an extension point that has rows but was not read. A per-item extension point is read
  * once per item, so when the list can be empty, also call {@link useEmailExtensionPointRendered}.
  *
  * @docsCategory core plugins/Email
@@ -810,8 +810,8 @@ export function useEmailExtensionRows(
 /**
  * @description
  * Tells the plugin that the template renders an extension point, without reading its rows. Use it
- * for a per-item point whose list can be empty (such as the lines of a quote with no lines):
- * the rows are read once per item, so with no items the point would be reported as not rendered.
+ * for a per-item extension point whose list can be empty (such as the lines of a quote with no lines):
+ * the rows are read once per item, so with no items the extension point would be reported as not rendered.
  * Call it once in the component that renders the list, e.g.
  * `useEmailExtensionPointRendered(quoteLineDetails)`.
  *
@@ -883,7 +883,7 @@ export function buildEmailExtensionRows(
                 }),
             );
         },
-        unrenderedPoints() {
+        unrenderedExtensionPoints() {
             return Object.keys(declared)
                 .filter(key => !read.has(key))
                 .map(key => ({

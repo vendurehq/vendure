@@ -454,7 +454,7 @@ EmailPlugin.init({
 ```
 
 The top-level keys work for every email: `name`, `emails`, `filter`, `data`, `sample` and `variables`. Rows need a
-place in the template, so they go in `rows`, by **extension point**. An email definition declares its points in
+place in the template, so they go in `rows`, by **extension point**. An email definition declares its extension points in
 `extensionPoints`, and its template renders them:
 
 | Point | Rows | Declared by | Rendered by |
@@ -462,11 +462,11 @@ place in the template, so they go in `rows`, by **extension point**. An email de
 | `details` (`emailDetails`) | about the email | the six default order emails | `<EmailExtensionRows extensionPoint={emailDetails} />` |
 | `lineDetails` (`orderLineDetails`) | for each order line | the default order emails that show order lines (not `order-refunded`) | `OrderSummary`, `FulfillmentSummary` |
 
-The account emails, such as `email-verification`, declare no points, so an extension can only add `data`,
+The account emails, such as `email-verification`, declare no extension points, so an extension can only add `data`,
 `variables` and a `filter` to them.
 
 - With definitions in `emails`, the event and data of the extension's functions are typed, and `rows` offers only the
-  points that every listed email declares. A point that one of them lacks does not compile. `emails` also takes type
+  extension points that every listed email declares. An extension point that one of them lacks does not compile. `emails` also takes type
   strings, such as `['order-delivered']`, for an extension that must not import the package of the email. The
   functions are then untyped, and there are no rows.
 - An extension applies to the configured email with the same type, so it also extends your own version of a default
@@ -488,14 +488,14 @@ export const collectedOrdersEmailExtension = defineEmailExtension({
 });
 ```
 
-The plugin refuses to start when an extension names an email that is not configured, adds rows to a point that one of
+The plugin refuses to start when an extension names an email that is not configured, adds rows to an extension point that one of
 its emails does not declare, has rows but names no emails, or adds a slot or variable that a built-in variable, the
 email's template or another extension already has. An error in an extension's functions names the extension.
 
 An extension that a plugin ships for several emails, such as all the default order emails, may run in a project that
 configures only some of them. Set `skipUnconfiguredEmails: true` on it: the plugin then skips the listed emails that
 the project does not configure, and the project can add the extension as it is. The rows are still typed by every
-listed email, and each configured email must still declare the points that the rows fill:
+listed email, and each configured email must still declare the extension points that the rows fill:
 
 ```ts
 export const giftMessageEmailExtension = defineEmailExtension({
@@ -508,7 +508,7 @@ export const giftMessageEmailExtension = defineEmailExtension({
 
 #### Extension points of your own emails
 
-An email of your own, or of a plugin, declares the points its template renders. It can reuse `emailDetails` and
+An email of your own, or of a plugin, declares the extension points its template renders. It can reuse `emailDetails` and
 `orderLineDetails`, so that the extensions of the order emails can target it too, and add its own with
 `defineEmailExtensionPoint()`:
 
@@ -541,12 +541,12 @@ export const quoteSentEmail = defineEmail({
 of your own, `useEmailExtensionRows(quoteLineDetails, line)` returns the rows of the line, each with its `key`, its
 `label` (in the language of the email, as edited in the Dashboard) and its `value`.
 
-An extension with `emails: [orderConfirmationEmail, quoteSentEmail]` can then fill `details`, the point both declare.
-In the Dashboard, each email only gets the label fields of the points it declares.
+An extension with `emails: [orderConfirmationEmail, quoteSentEmail]` can then fill `details`, the extension point both declare.
+In the Dashboard, each email only gets the label fields of the extension points it declares.
 
-A template must render every point its definition declares. If a project replaces the template and leaves a point
-out, `vendure email check`, `vendure email render` and the preview on the Emails page report the point and the
-extensions whose rows are missing. A per-item point is read once for each item, so when its list can be empty (a quote
+A template must render every extension point its definition declares. If a project replaces the template and leaves an
+extension point out, `vendure email check`, `vendure email render` and the preview on the Emails page report the
+extension point and the extensions whose rows are missing. A per-item extension point is read once for each item, so when its list can be empty (a quote
 with no lines), also call `useEmailExtensionPointRendered(quoteLineDetails)` once where the list is rendered.
 
 ### Emails shipped by a plugin
