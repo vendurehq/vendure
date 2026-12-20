@@ -764,13 +764,13 @@ export interface EmailExtensionRowSource {
         extensionPoint: EmailExtensionPoint<any>,
         item?: unknown,
     ): Array<Omit<RenderedEmailExtensionRow, 'label'>>;
-    /** Marks a point as rendered without reading rows, for a per-item point with no items. */
+    /** Marks an extension point as rendered without reading rows, for a per-item extension point with no items. */
     markRendered(extensionPoint: EmailExtensionPoint<any>): void;
     /**
      * The extension points that extensions fill with rows, but that the template did not read
      * while it rendered, so that the rows are missing from the email. Call after rendering.
      */
-    unrenderedPoints(): Array<{ extensionPoint: string; label: string; extensions: string[] }>;
+    unrenderedExtensionPoints(): Array<{ extensionPoint: string; label: string; extensions: string[] }>;
 }
 
 /** @internal */
@@ -779,14 +779,14 @@ export const EmailExtensionReactContext = createContext<EmailExtensionRowSource 
 /**
  * @description
  * The rows that the {@link EmailExtension}s add to an extension point of the email being
- * rendered. Pass the item for a per-item point, e.g. `useEmailExtensionRows(orderLineDetails, line)`.
+ * rendered. Pass the item for a per-item extension point, e.g. `useEmailExtensionRows(orderLineDetails, line)`.
  * Each row has its `key`, its `label` (the editable content slot {@link rowLabelSlot}(key)) and
  * the text of its value. {@link EmailExtensionRows} and {@link EmailExtensionItemRows} render
- * them. Empty outside an email that the plugin renders, and for a point that the email's
+ * them. Empty outside an email that the plugin renders, and for an extension point that the email's
  * definition does not declare.
  *
  * A template must render every extension point that its definition declares: `vendure email
- * check` and the preview report a point that has rows but was not read. A per-item point is read
+ * check` and the preview report an extension point that has rows but was not read. A per-item extension point is read
  * once per item, so when the list can be empty, also call {@link useEmailExtensionPointRendered}.
  *
  * @docsCategory core plugins/Email
@@ -883,7 +883,7 @@ export function buildEmailExtensionRows(
                 }),
             );
         },
-        unrenderedPoints() {
+        unrenderedExtensionPoints() {
             return Object.keys(declared)
                 .filter(key => !read.has(key))
                 .map(key => ({

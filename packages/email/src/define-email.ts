@@ -169,8 +169,8 @@ export interface EmailDefinition<
      * The places in this email where {@link EmailExtension}s can add label and value rows, by key,
      * e.g. `{ details: emailDetails, quoteLineDetails }`. The template (or a component it uses,
      * such as {@link OrderSummary}) must render each of them with {@link useEmailExtensionRows};
-     * `vendure email check` and the preview report a point with rows that was not rendered (for a
-     * per-item point that can have no items, also call {@link useEmailExtensionPointRendered}). The
+     * `vendure email check` and the preview report an extension point with rows that was not rendered (for a
+     * per-item extension point that can have no items, also call {@link useEmailExtensionPointRendered}). The
      * default order emails declare {@link orderEmailExtensionPoints}; the other default emails
      * declare none. See {@link defineEmailExtensionPoint}.
      */
