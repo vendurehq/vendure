@@ -12,7 +12,7 @@ class FSM<T extends string, Data = any> {
     constructor(config: StateMachineConfig<T, Data>, initialState: T)
     initialState: T
     currentState: T
-    transitionTo(state: T, data: Data) => Promise<{ finalize: () => Promise<any> }>;
+    transitionTo(state: T, data: Data) => Promise<{ finalize: () => Promise<any>; cancelled?: true }>;
     jumpTo(state: T) => ;
     getNextStates() => readonly T[];
     canTransitionTo(state: T) => boolean;
@@ -33,7 +33,7 @@ class FSM<T extends string, Data = any> {
 
 ### transitionTo
 
-<MemberInfo kind="method" type={`(state: T, data: Data) => Promise<{ finalize: () => Promise<any> }>`}   />
+<MemberInfo kind="method" type={`(state: T, data: Data) => Promise<{ finalize: () => Promise<any>; cancelled?: true }>`}   />
 
 
 ### jumpTo

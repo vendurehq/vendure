@@ -5,14 +5,12 @@ import {
     defaultRefundProcess,
     EventBus,
     type FulfillmentProcess,
-    type FulfillmentState,
     FulfillmentStateTransitionEvent,
     LanguageCode,
     manualFulfillmentHandler,
     mergeConfig,
     type OrderProcess,
     OrderService,
-    type OrderState,
     OrderStateTransitionEvent,
     PaymentMethodHandler,
     type PaymentProcess,
@@ -82,12 +80,18 @@ const vetoRefundProcess: typeof defaultRefundProcess = {
     onTransitionEnd: (fromState, toState) => refundTransitionEndSpy(fromState, toState),
 };
 
-const vetoOrderProcess: OrderProcess<OrderState> = {
+const vetoOrderProcess: OrderProcess<'ArrangingPayment'> = {
+    transitions: {
+        ArrangingPayment: { to: ['ArrangingPayment'], mergeStrategy: 'merge' },
+    },
     onTransitionStart: (fromState, toState) => vetoResult(fromState, toState),
     onTransitionEnd: (fromState, toState) => orderTransitionEndSpy(fromState, toState),
 };
 
-const vetoFulfillmentProcess: FulfillmentProcess<FulfillmentState> = {
+const vetoFulfillmentProcess: FulfillmentProcess<'Pending'> = {
+    transitions: {
+        Pending: { to: ['Pending'], mergeStrategy: 'merge' },
+    },
     onTransitionStart: (fromState, toState) => vetoResult(fromState, toState),
     onTransitionEnd: (fromState, toState) => fulfillmentTransitionEndSpy(fromState, toState),
 };
@@ -267,6 +271,34 @@ describe('Transitions cancelled by onTransitionStart', () => {
             expect(orderTransitionEndSpy).not.toHaveBeenCalled();
         });
 
+        it('keeps the Order unchanged when the ArrangingPayment -> ArrangingPayment self-transition is cancelled', async () => {
+            veto = { from: 'ArrangingPayment', to: 'ArrangingPayment', mode: 'boolean' };
+
+            const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+                id: orderId,
+                state: 'ArrangingPayment',
+            });
+
+            const result = transitionOrderToState as FragmentOf<typeof orderFragment>;
+            orderGuard.assertSuccess(result);
+            expect(result.state).toBe('ArrangingPayment');
+            expect(orderEventSpy).not.toHaveBeenCalled();
+            expect(orderTransitionEndSpy).not.toHaveBeenCalled();
+        });
+
+        it('runs an allowed ArrangingPayment -> ArrangingPayment self-transition', async () => {
+            const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+                id: orderId,
+                state: 'ArrangingPayment',
+            });
+
+            const result = transitionOrderToState as FragmentOf<typeof orderFragment>;
+            orderGuard.assertSuccess(result);
+            expect(result.state).toBe('ArrangingPayment');
+            expect(orderEventSpy).toHaveBeenCalledWith('ArrangingPayment', 'ArrangingPayment');
+            expect(orderTransitionEndSpy).toHaveBeenCalledWith('ArrangingPayment', 'ArrangingPayment');
+        });
+
         it('transitions the Order when the transition is allowed', async () => {
             const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
                 id: orderId,
@@ -421,6 +453,32 @@ describe('Transitions cancelled by onTransitionStart', () => {
             expect(transitionFulfillmentToState.state).toBe('Pending');
             expect(fulfillmentEventSpy).toHaveBeenCalledWith('Created', 'Pending');
             expect(fulfillmentTransitionEndSpy).toHaveBeenCalledWith('Created', 'Pending');
+        });
+
+        it('keeps the Fulfillment unchanged when the Pending -> Pending self-transition is cancelled', async () => {
+            veto = { from: 'Pending', to: 'Pending', mode: 'boolean' };
+
+            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
+                id: fulfillmentId,
+                state: 'Pending',
+            });
+
+            fulfillmentGuard.assertSuccess(transitionFulfillmentToState);
+            expect(transitionFulfillmentToState.state).toBe('Pending');
+            expect(fulfillmentEventSpy).not.toHaveBeenCalled();
+            expect(fulfillmentTransitionEndSpy).not.toHaveBeenCalled();
+        });
+
+        it('runs an allowed Pending -> Pending self-transition', async () => {
+            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
+                id: fulfillmentId,
+                state: 'Pending',
+            });
+
+            fulfillmentGuard.assertSuccess(transitionFulfillmentToState);
+            expect(transitionFulfillmentToState.state).toBe('Pending');
+            expect(fulfillmentEventSpy).toHaveBeenCalledWith('Pending', 'Pending');
+            expect(fulfillmentTransitionEndSpy).toHaveBeenCalledWith('Pending', 'Pending');
         });
 
         it('keeps the Fulfillment in Pending when Pending -> Shipped is cancelled (async)', async () => {
