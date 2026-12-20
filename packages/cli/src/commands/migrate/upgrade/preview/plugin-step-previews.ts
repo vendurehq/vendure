@@ -1,5 +1,6 @@
 import {
     unknownUpgradeStepDecisions,
+    UPGRADE_STEP_PREVIEW_SEVERITIES,
     UpgradeStep,
     UpgradeStepDecisions,
     upgradeStepOptions,
@@ -125,7 +126,7 @@ function isStepPreview(value: unknown): value is UpgradeStepPreview {
                     f =>
                         typeof f?.code === 'string' &&
                         typeof f.message === 'string' &&
-                        ['info', 'warning', 'decision', 'blocker'].includes(f.severity),
+                        UPGRADE_STEP_PREVIEW_SEVERITIES.includes(f.severity),
                 )))
     );
 }

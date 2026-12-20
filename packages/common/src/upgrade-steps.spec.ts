@@ -70,6 +70,7 @@ describe('readUpgradeStepDeclarations()', () => {
                     { phase: 'after-schema', import: 'other-package/upgrade', export: 'move-quotes' },
                     { phase: 'finish', import: '@acme/quotes-plugin', export: 'a', options: [] },
                     { phase: 'finish', import: '@acme/quotes-plugin', export: 'a', preview: 1 },
+                    { phase: 'finish', import: '@acme/quotes-plugin', export: 'b', description: 'a\nb' },
                 ]),
             );
         } catch (e) {
@@ -84,6 +85,7 @@ describe('readUpgradeStepDeclarations()', () => {
             'vendure.upgrade.steps[1].options must be an object',
             'vendure.upgrade.steps[2].export "a" is declared twice',
             'vendure.upgrade.steps[2].preview must be the name of an export, but is 1',
+            'vendure.upgrade.steps[3].description must be one line',
         ]);
     });
 
@@ -142,6 +144,32 @@ describe('findUpgradeSteps()', () => {
             'z-plugin z',
         ]);
         expect(upgradeStepsOfPhase(steps, 'before-schema').map(s => s.export)).toEqual(['a', 'z']);
+    });
+
+    it('reports a dependency whose package.json is not valid JSON as a declaration error', () => {
+        write('package.json', { name: 'server', dependencies: { 'broken-plugin': '1' } });
+        fs.mkdirSync(path.join(dir, 'node_modules/broken-plugin'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'node_modules/broken-plugin/package.json'), '{ "name": ');
+
+        let error: unknown;
+        try {
+            findUpgradeSteps(dir);
+        } catch (e) {
+            error = e;
+        }
+        expect(error).toBeInstanceOf(UpgradeStepDeclarationError);
+        expect((error as UpgradeStepDeclarationError).packageName).toBe('broken-plugin');
+    });
+
+    it('orders the packages by code unit, whatever the locale', () => {
+        write('package.json', { name: 'server', dependencies: { 'a-plugin': '1', 'Z-plugin': '1' } });
+        for (const name of ['a-plugin', 'Z-plugin']) {
+            write(
+                `node_modules/${name}/package.json`,
+                declaring([{ phase: 'finish', import: name, export: 'step' }], name),
+            );
+        }
+        expect(findUpgradeSteps(dir).map(s => s.package)).toEqual(['Z-plugin', 'a-plugin']);
     });
 
     it('finds nothing without a package.json', () => {

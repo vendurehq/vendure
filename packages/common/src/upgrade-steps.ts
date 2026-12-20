@@ -40,10 +40,10 @@ import path from 'node:path';
  * - `finish`: in the migration that removes the v3 tables, just before `removeLegacyChannelTables()`.
  *   With a rolling deployment that is the migration of `vendure migrate upgrade finish`.
  */
-export type UpgradeStepPhase = 'before-schema' | 'after-channels' | 'finish';
+export type UpgradeStepPhase = (typeof UPGRADE_STEP_PHASES)[number];
 
 /** Every {@link UpgradeStepPhase}, in the order they run. */
-export const UPGRADE_STEP_PHASES: readonly UpgradeStepPhase[] = ['before-schema', 'after-channels', 'finish'];
+export const UPGRADE_STEP_PHASES = ['before-schema', 'after-channels', 'finish'] as const;
 
 /** One entry of `vendure.upgrade.steps` in the package.json of a plugin package. */
 export interface UpgradeStepDeclaration {
@@ -91,9 +91,14 @@ export interface UpgradeStepPreviewFinding {
      * - `decision`: the upgrade waits until the decisions file answers it, in `pluginSteps`.
      * - `blocker`: the upgrade migrations are not written until it is fixed.
      */
-    severity: 'info' | 'warning' | 'decision' | 'blocker';
+    severity: UpgradeStepPreviewSeverity;
     message: string;
 }
+
+/** Every severity of an {@link UpgradeStepPreviewFinding}. */
+export const UPGRADE_STEP_PREVIEW_SEVERITIES = ['info', 'warning', 'decision', 'blocker'] as const;
+
+export type UpgradeStepPreviewSeverity = (typeof UPGRADE_STEP_PREVIEW_SEVERITIES)[number];
 
 /** What the preview export of a step returns. */
 export interface UpgradeStepPreview {
@@ -185,6 +190,8 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
         }
         if (description !== undefined && typeof description !== 'string') {
             problems.push(`${at}.description must be a string`);
+        } else if (typeof description === 'string' && /[\r\n\u2028\u2029]/.test(description)) {
+            problems.push(`${at}.description must be one line`);
         }
         if (problems.length > before) {
             return;
@@ -214,16 +221,16 @@ export function readUpgradeStepDeclarations(packageJson: unknown): UpgradeStep[]
  * migrations import the steps, so a step must be installed where the migrations run.
  */
 export function findUpgradeSteps(projectDir: string): UpgradeStep[] {
-    const projectPackageJson = readJson(path.join(projectDir, 'package.json'));
+    const projectPackageJson = readJson(path.join(projectDir, 'package.json'), 'the project');
     const dependencies = isPlainObject(projectPackageJson) ? projectPackageJson.dependencies : undefined;
     if (!isPlainObject(dependencies)) {
         return [];
     }
     return Object.keys(dependencies)
-        .sort((a, b) => a.localeCompare(b))
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
         .flatMap(name => {
             const file = installedPackageJson(projectDir, name);
-            return file ? readUpgradeStepDeclarations(readJson(file)) : [];
+            return file ? readUpgradeStepDeclarations(readJson(file, name)) : [];
         });
 }
 
@@ -243,7 +250,11 @@ function installedPackageJson(projectDir: string, name: string): string | undefi
     }
 }
 
-function readJson(file: string): unknown {
+/**
+ * The parsed content of a package.json, or `undefined` when it cannot be read. Invalid JSON throws
+ * an {@link UpgradeStepDeclarationError}, so that the CLI reports it with its error code.
+ */
+function readJson(file: string, packageName: string): unknown {
     let content: string;
     try {
         content = fs.readFileSync(file, 'utf-8');
@@ -253,7 +264,9 @@ function readJson(file: string): unknown {
     try {
         return JSON.parse(content);
     } catch (e) {
-        throw new Error(`${file} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
+        throw new UpgradeStepDeclarationError(packageName, [
+            `${file} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`,
+        ]);
     }
 }
 

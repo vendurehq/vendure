@@ -2130,17 +2130,19 @@ function formatUpgradeSteps(
         ]);
         const options = upgradeStepOptions(step, decisions?.pluginSteps);
         const decided = decisions?.pluginSteps?.[step.package]?.[step.export];
+        // One line for each element, so that a rolling deployment can comment out each line
         calls.push(
             `        // ${step.package}${step.version ? ` ${step.version}` : ''}` +
-                (step.description ? `: ${step.description}` : ''),
+                (step.description ? `: ${step.description.replace(/\s+/g, ' ')}` : ''),
             ...(decided
                 ? [
                       `        // With the options of "pluginSteps" in ${UPGRADE_DECISIONS_FILE}, when this migration was generated`,
                   ]
                 : []),
-            options
+            ...(options
                 ? `        await ${local}(queryRunner, ${formatOptionsLiteral(options)});`
-                : `        await ${local}(queryRunner);`,
+                : `        await ${local}(queryRunner);`
+            ).split('\n'),
         );
     }
     const imports = [...byModule].map(

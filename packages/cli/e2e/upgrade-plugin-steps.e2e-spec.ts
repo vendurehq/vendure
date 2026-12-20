@@ -466,6 +466,8 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
                 // have committed part of it, which the step skips when it runs again.
                 if (DB === 'sqlite' || DB === 'postgres') {
                     expect(rows['after-channels']).toBeUndefined();
+                } else {
+                    expect(rows['after-channels'] ?? 'none').toMatch(/^(none|\d+)$/);
                 }
 
                 const status = project.cli(['migrate', 'upgrade', 'status']);

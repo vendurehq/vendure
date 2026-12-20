@@ -1056,12 +1056,20 @@ describe('the migration of a v3 database with Channels', () => {
                 name: 'v4-upgrade',
                 outputDir,
                 v4Upgrade: { ...v4Upgrade, rolling: true },
-                v4UpgradeSteps,
+                v4UpgradeSteps: v4UpgradeSteps.map(s =>
+                    s.export === 'dropQuoteChannels' ? { ...s, options: { batchSize: 50 } } : s,
+                ),
             });
             const rollingData = fs.readdirSync(outputDir).find(file => file.endsWith('-3-data.ts')) ?? '';
             const rolling = fs.readFileSync(path.join(outputDir, rollingData), 'utf-8');
-            expect(rolling).toMatch(/^ {8}\/\/ await dropQuoteChannels\(queryRunner\);$/m);
+            expect(rolling).toMatch(/^ {8}\/\/ await dropQuoteChannels\(queryRunner, \{$/m);
+            expect(rolling).toMatch(/^ {8}\/\/ {5}"batchSize": 50$/m);
             expect(rolling).not.toContain('import { dropQuoteChannels');
+            // Each line of the lines of finish, also each line of a call with options, is a comment
+            const up = rolling.slice(rolling.indexOf('// A rolling deployment'), rolling.indexOf('\n   }'));
+            for (const line of up.split('\n')) {
+                expect(line).toMatch(/^( {8})?\/\//);
+            }
         } finally {
             fs.removeSync(tmpDir);
         }

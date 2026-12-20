@@ -199,7 +199,7 @@ npx vendure migrate upgrade finish
 | `--default-channel-assignments <value>` | Where the role grants on the default Channel go: `global` or `store`. Overrides the decisions file. |
 | `--seller <code...>`, `--seller-and-store <code...>`, `--store <code...>` | The kind of a Channel by its code, whatever detection finds. The flags replace `sellerChannels` of the decisions file. See [Seller channels](#seller-channels). |
 
-A database that is not on v3, or in the phase `prepared`, is refused with the error `migrate.upgrade-preview-not-v3`.
+A database that is neither on v3 nor in the phase `prepared` is refused with the error `migrate.upgrade-preview-not-v3`.
 
 **Done when:** you have read each section, and the preview has no blocker and no open decision.
 

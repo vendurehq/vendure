@@ -1,3 +1,4 @@
+import { UPGRADE_STEP_PHASES } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
 import { UPGRADE_STEPS } from '../phase.js';
@@ -12,7 +13,7 @@ export const upgradeStepsSchema = z
         z.object({
             package: z.string(),
             version: z.string().optional(),
-            phase: z.enum(['before-schema', 'after-channels', 'finish']),
+            phase: z.enum(UPGRADE_STEP_PHASES),
             import: z.string(),
             export: z.string(),
             description: z.string().optional(),

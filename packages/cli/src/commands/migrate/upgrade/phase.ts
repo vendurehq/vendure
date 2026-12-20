@@ -1,6 +1,7 @@
 import type { CommandFix } from '@vendure/common/lib/command';
 
 import type { SchemaReader } from './upgrade-database.js';
+import { BEFORE_SCHEMA_PART } from './upgrade-files.js';
 
 /**
  * The parts of the v3 to v4 upgrade that the database shows as done or not, in the order they
@@ -44,7 +45,11 @@ export function isBeforeSchema(phase: UpgradePhase): boolean {
 }
 
 /** The class of the `0-prepare` migration as the database records it: `V4Upgrade0Prepare<timestamp>`. */
-const BEFORE_SCHEMA_CLASS = /^V4Upgrade0Prepare\d+$/;
+const BEFORE_SCHEMA_CLASS = new RegExp(
+    `^V4Upgrade${BEFORE_SCHEMA_PART.split('-')
+        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .join('')}\\d+$`,
+);
 
 /** The options of {@link detectUpgradeState}. */
 export interface DetectUpgradeStateOptions {

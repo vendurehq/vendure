@@ -1,3 +1,4 @@
+import { BEFORE_SCHEMA_MIGRATION_PART } from '@vendure/common/lib/upgrade-steps';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -37,7 +38,7 @@ export const DEFERRED_SCHEMA_PART: UpgradePart = '4-deferred-schema';
  * The migration of the `before-schema` upgrade steps of the plugins. The schema of the upgrade is
  * generated once it has run.
  */
-export const BEFORE_SCHEMA_PART: UpgradePart = '0-prepare';
+export const BEFORE_SCHEMA_PART: UpgradePart = BEFORE_SCHEMA_MIGRATION_PART;
 
 /**
  * The parts that change only data, or whose steps check what they have done, so a failed one rolls

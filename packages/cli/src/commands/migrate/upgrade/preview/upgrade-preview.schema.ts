@@ -1,3 +1,4 @@
+import { UPGRADE_STEP_PHASES } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
 import { findingSchema } from '../preflight.js';
@@ -342,7 +343,7 @@ export const output = z.object({
                     z.object({
                         package: z.string(),
                         export: z.string(),
-                        phase: z.enum(['before-schema', 'after-channels', 'finish']),
+                        phase: z.enum(UPGRADE_STEP_PHASES),
                         description: z.string().optional(),
                         summary: z
                             .string()
