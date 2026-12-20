@@ -265,7 +265,7 @@ function LineName({
  * {@link OrderSummary} and {@link FulfillmentSummary} use it for {@link orderLineDetails}. Renders
  * nothing when the item has no rows.
  *
- * A template that lists the items of its own per-item point renders it once per item. When the
+ * A template that lists the items of its own per-item extension point renders it once per item. When the
  * list can be empty, also call {@link useEmailExtensionPointRendered} once in the component that
  * renders the list.
  *
@@ -298,10 +298,10 @@ export function EmailExtensionItemRows<Item>({
  * @description
  * The label and value rows that the {@link EmailExtension}s add to an extension point about the
  * email as a whole, such as a PO number, in a box. `extensionPoint` defaults to {@link emailDetails}, the
- * `details` point of the default order emails. Place it directly in {@link EmailLayout}. Renders
+ * `details` extension point of the default order emails. Place it directly in {@link EmailLayout}. Renders
  * nothing when there are no rows.
  *
- * A template must render each extension point that its definition declares. For a per-item point
+ * A template must render each extension point that its definition declares. For a per-item extension point
  * (such as the lines of a quote), render the rows of each item with {@link EmailExtensionItemRows}.
  *
  * @example
