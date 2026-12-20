@@ -32,9 +32,8 @@ export function validateTransitionDefinition<T extends string>(
     function walkGraph(state: T) {
         const candidates = transitions[state].to;
         result[state].reachable = true;
-        if (allStatesReached()) {
-            return true;
-        }
+        // Do not stop once every state is reached. The outgoing transitions of
+        // every reachable state must still be checked for unknown target states.
         for (const candidate of candidates) {
             if (result[candidate] === undefined) {
                 throw new Error(`The state "${state}" has a transition to an unknown state "${candidate}"`);
