@@ -56,7 +56,7 @@ export async function tableSnapshot(dataSource: DataSource, db: string): Promise
         snapshot[tableName].columns.push(`${columnName} ${type}${isNullable ? ' null' : ''}`);
     }
     for (const [table, entry] of Object.entries(snapshot)) {
-        entry.columns.sort();
+        entry.columns.sort((a, b) => a.localeCompare(b));
         const [{ n }] = await dataSource.query(`SELECT COUNT(*) AS ${escape('n')} FROM ${escape(table)}`);
         entry.rows = Number(n);
     }
