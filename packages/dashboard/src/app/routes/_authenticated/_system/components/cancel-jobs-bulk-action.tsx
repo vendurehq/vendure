@@ -8,11 +8,14 @@ import { useMutation } from '@tanstack/react-query';
 import { Ban } from 'lucide-react';
 import { toast } from 'sonner';
 import { cancelJobDocument } from '../job-queue.graphql.js';
+import { countCancelJobResults } from '../utils/cancel-job-results.js';
 
 export const CancelJobsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
     const { refetchPaginatedList } = usePaginatedList();
 
-    const cancellableJobs = selection.filter(job => job.state === 'RUNNING' || job.state === 'PENDING');
+    const cancellableJobs: Array<{ id: string }> = selection.filter(
+        job => job.state === 'RUNNING' || job.state === 'PENDING',
+    );
     const cancellableCount = cancellableJobs.length;
 
     const { mutate, isPending } = useMutation({
@@ -20,29 +23,33 @@ export const CancelJobsBulkAction: BulkActionComponent<any> = ({ selection, tabl
             const results = await Promise.allSettled(
                 cancellableJobs.map(job => api.mutate(cancelJobDocument, { jobId: job.id })),
             );
-
-            const fulfilled = results.filter(r => r.status === 'fulfilled').length;
-            const rejected = results.filter(r => r.status === 'rejected').length;
-
-            return { fulfilled, rejected };
+            return countCancelJobResults(results);
         },
-        onSuccess: ({ fulfilled, rejected }) => {
+        onSuccess: ({ cancelled, settled, unconfirmed }) => {
             // `plural` from @lingui/core/macro is used (not useLingui's `t`) because this is a
             // non-JSX message: it compiles to an i18n._() call against the same global instance
             // the I18nProvider activates. Do NOT nest t`...` inside the arms — that breaks extraction.
-            if (fulfilled > 0) {
+            if (cancelled > 0) {
                 toast.success(
-                    plural(fulfilled, {
-                        one: `Successfully cancelled ${fulfilled} job`,
-                        other: `Successfully cancelled ${fulfilled} jobs`,
+                    plural(cancelled, {
+                        one: `Successfully cancelled ${cancelled} job`,
+                        other: `Successfully cancelled ${cancelled} jobs`,
                     }),
                 );
             }
-            if (rejected > 0) {
+            if (settled > 0) {
+                toast.info(
+                    plural(settled, {
+                        one: `${settled} job had already finished, so it was not cancelled`,
+                        other: `${settled} jobs had already finished, so they were not cancelled`,
+                    }),
+                );
+            }
+            if (unconfirmed > 0) {
                 toast.error(
-                    plural(rejected, {
-                        one: `Failed to cancel ${rejected} job`,
-                        other: `Failed to cancel ${rejected} jobs`,
+                    plural(unconfirmed, {
+                        one: `Could not confirm whether ${unconfirmed} job was cancelled`,
+                        other: `Could not confirm whether ${unconfirmed} jobs were cancelled`,
                     }),
                 );
             }
