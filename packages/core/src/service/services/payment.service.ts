@@ -184,14 +184,13 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
-            if (cancelled) {
-                // A PaymentProcess or PaymentMethodHandler cancelled the transition by returning `false`.
-                return payment;
+            // A PaymentProcess or PaymentMethodHandler cancels the transition by returning `false`.
+            if (!cancelled) {
+                await this.eventBus.publish(
+                    new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
+                );
+                await finalize();
             }
-            await this.eventBus.publish(
-                new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
-            );
-            await finalize();
             return payment;
         });
     }
@@ -349,14 +348,13 @@ export class PaymentService {
                 .relation('payments')
                 .of(order)
                 .add(payment);
-            if (cancelled) {
-                // A PaymentProcess or PaymentMethodHandler cancelled the transition by returning `false`.
-                return payment;
+            // A PaymentProcess or PaymentMethodHandler cancels the transition by returning `false`.
+            if (!cancelled) {
+                await this.eventBus.publish(
+                    new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
+                );
+                await finalize();
             }
-            await this.eventBus.publish(
-                new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
-            );
-            await finalize();
             return payment;
         });
     }
