@@ -327,7 +327,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-19T22:30:42+01:00"
+              "lastModified": "2026-12-20T09:26:25+01:00"
             },
             {
               "title": "Breaking API Changes",
@@ -357,10 +357,10 @@
               "title": "Channels",
               "slug": "channels",
               "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
-              "lastModified": "2026-12-19T11:00:26+01:00"
+              "lastModified": "2026-12-20T09:26:25+01:00"
             }
           ],
-          "lastModified": "2026-12-19T22:30:42+01:00"
+          "lastModified": "2026-12-20T09:26:25+01:00"
         },
         {
           "title": "Worker & Job Queue",
@@ -5986,7 +5986,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-19T11:00:26+01:00"
+              "lastModified": "2026-12-20T09:26:25+01:00"
             },
             {
               "title": "vendure seed",
