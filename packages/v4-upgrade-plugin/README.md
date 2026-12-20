@@ -8,7 +8,7 @@ For documentation, see [docs.vendure.io/reference/core-plugins/v4-upgrade-plugin
 
 ## Previewing the upgrade
 
-The plugin prepares the order prices only. To see everything the upgrade to v4 will do to the database, run the preview of the Vendure 4 CLI in the project folder, on Vendure 3.7 or later:
+The plugin prepares the order prices only: it adds the staging columns, and `preBackfillOrderPricingSnapshot()` fills them. To see everything the upgrade to v4 will do to the database, run the preview of the Vendure 4 CLI in the project folder, on Vendure 3.7 or later:
 
 ```bash
 npx @vendure/cli@4 migrate upgrade preview
@@ -18,6 +18,4 @@ The preview only reads the database. It reports what each Channel becomes, the r
 
 Name the version in the command. The `migrate upgrade` commands exist only in the CLI of Vendure 4, and no 3.x version has them, so the `vendure` command of a 3.x project cannot run them. The project keeps its v3 packages: the CLI uses the TypeORM and the database driver of the project.
 
-The preview stops when `synchronize` is on or when a migration of the v3 project has not run. It does not time the order pricing backfill. See [Database Migration](https://docs.vendure.io/guides/developer-guide/migrating-from-v3/database-migration/) for the other commands and for rehearsing the upgrade on a copy of the database.
-
-This plugin works as before: it adds the staging columns and fills them with `preBackfillOrderPricingSnapshot()`.
+The preview stops when `synchronize` is on or when a migration of the v3 project has not run. It does not time the order pricing backfill. The Database Migration guide of the Vendure 4 documentation describes the other commands, and how to rehearse the upgrade on a copy of the database.
