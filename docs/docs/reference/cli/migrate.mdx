@@ -542,7 +542,7 @@ vendure migrate upgrade verify [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
-| `--compare <compare>` | string | A preview saved with "vendure migrate upgrade preview --output", whose predicted Stores, Markets, SalesChannels, Seller Listings and Orders of each Store are compared with the database. |
+| `--compare <compare>` | string | A preview saved with "vendure migrate upgrade preview --output", whose predicted Stores, Markets, SalesChannels, Seller Listings and Orders of each Store are compared with the database. A count that is lower than predicted fails the run, and a higher one is a warning. |
 
 ### Output
 

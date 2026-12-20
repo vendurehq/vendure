@@ -99,11 +99,11 @@ npx vendure migrate upgrade run
 npx vendure migrate upgrade verify --compare preview.json
 ```
 
-`run` writes the migrations, asks you to confirm the backup, and runs them. To read or change the migrations first, run `npx vendure migrate upgrade generate`, edit the files, then run `run`. `verify` checks the result against the preview, and reports a difference in the counts as a warning. If `run` fails, fix the cause and see [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) before you run it again: how a failed migration continues depends on the database.
+`run` writes the migrations, asks you to confirm the backup, and runs them. To read or change the migrations first, run `npx vendure migrate upgrade generate`, edit the files, then run `run`. `verify` checks the result against the preview. It fails when a count is lower than the preview predicted, and reports a higher count as a warning. If `run` fails, fix the cause and see [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) before you run it again: how a failed migration continues depends on the database.
 
 For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, and run `npx vendure migrate upgrade finish` once the last v3 server has stopped. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration), [Resuming after a failure](/developer-guide/migrating-from-v3/database-migration#resuming-after-a-failure) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
 
-**Done when:** `run` succeeded, `verify` reports no blocker and no `counts-differ` warning that you cannot explain, and Vendure v4 starts. For a rolling deployment, also once `finish` has run.
+**Done when:** `run` succeeded, `verify` reports no blocker (including `counts-lost`) and no `counts-differ` warning that you cannot explain, and Vendure v4 starts. For a rolling deployment, also once `finish` has run.
 
 ### 7. Update your storefront
 

@@ -219,6 +219,35 @@ export const config: VendureConfig = {
         }
     }
 
+    /**
+     * Deletes every Order of the database, as a loss of rows in the upgrade would. Returns the
+     * number of Orders deleted.
+     */
+    async deleteOrders(): Promise<number> {
+        return this.query(async dataSource => {
+            const table = dataSource.driver.escape('order');
+            const [{ n }] = await dataSource.query(
+                `SELECT COUNT(*) AS ${dataSource.driver.escape('n')} FROM ${table}`,
+            );
+            const queryRunner = dataSource.createQueryRunner();
+            try {
+                if (DB === 'postgres') {
+                    await queryRunner.query(`TRUNCATE TABLE ${table} CASCADE`);
+                } else if (DB === 'sqlite') {
+                    await queryRunner.query('PRAGMA foreign_keys = OFF');
+                    await queryRunner.query(`DELETE FROM ${table}`);
+                } else {
+                    await queryRunner.query('SET FOREIGN_KEY_CHECKS = 0');
+                    await queryRunner.query(`DELETE FROM ${table}`);
+                    await queryRunner.query('SET FOREIGN_KEY_CHECKS = 1');
+                }
+            } finally {
+                await queryRunner.release();
+            }
+            return Number(n);
+        });
+    }
+
     async executedMigrations(): Promise<string[]> {
         return this.query(async dataSource => {
             const rows: Array<{ name: string }> = await dataSource.query(
@@ -324,6 +353,17 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
         );
 
         it(
+            'preview saves the counts that the upgrade is expected to produce',
+            () => {
+                const previewed = project.cli(['migrate', 'upgrade', 'preview', '--output', 'preview.json']);
+
+                expect(previewed.exitCode, previewed.envelope.error?.message).toBe(0);
+                expect(fs.existsSync(path.join(project.dir, 'preview.json'))).toBe(true);
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
             'run takes the database to v4, and reports each migration',
             () => {
                 const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
@@ -347,6 +387,37 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
             'verify finds the upgrade complete',
             () => {
                 expectVerified(project, 'migrated');
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'verify --compare passes on a correct upgrade, and fails when rows are missing',
+            async () => {
+                const verified = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
+
+                expect(verified.exitCode, JSON.stringify(verified.envelope.output?.findings)).toBe(0);
+                expect(verified.envelope.output.comparison).toMatchObject({
+                    matches: true,
+                    differences: [],
+                });
+                const codes = verified.envelope.output.findings.map((f: { code: string }) => f.code);
+                expect(codes).not.toContain('counts-differ');
+                expect(codes).not.toContain('counts-lost');
+
+                // Takes the Orders away from the upgraded database
+                const orders = await project.deleteOrders();
+                expect(orders).toBeGreaterThan(0);
+                const lost = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
+
+                expect(lost.exitCode).toBe(1);
+                const finding = lost.envelope.output.findings.find(
+                    (f: { code: string }) => f.code === 'counts-lost',
+                );
+                expect(finding).toMatchObject({ severity: 'blocker' });
+                expect(finding.message).toMatch(
+                    /channels\.after\.ordersByStore\.\S+ \d+ in the preview, none now/,
+                );
             },
             RUN_TIMEOUT_MS,
         );

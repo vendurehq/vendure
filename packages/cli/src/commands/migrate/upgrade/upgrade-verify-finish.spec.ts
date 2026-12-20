@@ -238,22 +238,25 @@ describe('vendure migrate upgrade verify', () => {
         expect(envelope.error?.code).toBe('migrate.upgrade-needs-v4-packages');
     });
 
-    it('compares the counts with a saved preview, and warns of a difference', async () => {
-        createDatabase({ legacy: false });
+    /** Saves the counts of a preview, as `preview --output` does. */
+    function savePreview(counts: Record<string, number>) {
         const saved = path.join(dir, 'preview.json');
-        fs.writeFileSync(
-            saved,
-            JSON.stringify({
-                counts: {
-                    'channels.before.channels': 3,
-                    'channels.after.stores': 2,
-                    'channels.after.markets': 3,
-                    'channels.after.salesChannels': 2,
-                    'channels.after.ordersByStore.de': 3,
-                    'roleAssignments.users': 4,
-                },
-            }),
-        );
+        fs.writeFileSync(saved, JSON.stringify({ counts }));
+        return saved;
+    }
+
+    const savedCounts = {
+        'channels.before.channels': 3,
+        'channels.after.stores': 2,
+        'channels.after.markets': 3,
+        'channels.after.salesChannels': 2,
+        'channels.after.ordersByStore.de': 3,
+        'roleAssignments.users': 4,
+    };
+
+    it('compares the counts with a saved preview, and warns of a higher count', async () => {
+        createDatabase({ legacy: false });
+        const saved = savePreview(savedCounts);
 
         const { envelope, exitCode } = await verify({ compare: saved });
 
@@ -266,6 +269,61 @@ describe('vendure migrate upgrade verify', () => {
             differences: [{ count: 'channels.after.ordersByStore.de', saved: 3, current: 4 }],
         });
         expect(output.findings.find(f => f.code === VERIFY_CODES.countsDiffer)?.severity).toBe('warning');
+        expect(output.findings.find(f => f.code === VERIFY_CODES.countsLost)).toBeUndefined();
+    });
+
+    it('fails when a count is lower than the saved preview predicted, and lists the counts', async () => {
+        createDatabase({ legacy: false });
+        const saved = savePreview({
+            ...savedCounts,
+            'channels.after.markets': 5,
+            'channels.after.ordersByStore.de': 4,
+            'channels.after.ordersByStore.fr': 2,
+        });
+
+        const { envelope, exitCode } = await verify({ compare: saved });
+
+        expect(exitCode).toBe(1);
+        expect(envelope.status).toBe('failed');
+        const output = envelope.output as UpgradeVerifyOutput;
+        const lost = output.findings.find(f => f.code === VERIFY_CODES.countsLost);
+        expect(lost?.severity).toBe('blocker');
+        expect(lost?.message).toContain('channels.after.markets 5 in the preview, 3 now');
+        expect(lost?.message).toContain('channels.after.ordersByStore.fr 2 in the preview, none now');
+        expect(lost?.message).not.toContain('ordersByStore.de');
+        expect(output.findings.find(f => f.code === VERIFY_CODES.countsDiffer)).toBeUndefined();
+    });
+
+    it('reports a lower and a higher count each with its own finding', async () => {
+        createDatabase({ legacy: false });
+        const saved = savePreview({
+            ...savedCounts,
+            'channels.after.markets': 5,
+        });
+
+        const { envelope, exitCode } = await verify({ compare: saved });
+
+        expect(exitCode).toBe(1);
+        const output = envelope.output as UpgradeVerifyOutput;
+        expect(output.findings.find(f => f.code === VERIFY_CODES.countsLost)?.message).toContain(
+            'channels.after.markets',
+        );
+        expect(output.findings.find(f => f.code === VERIFY_CODES.countsDiffer)?.message).toContain(
+            'channels.after.ordersByStore.de 3 in the preview, 4 now',
+        );
+    });
+
+    it('passes when the counts match the saved preview', async () => {
+        createDatabase({ legacy: false });
+        const saved = savePreview({ ...savedCounts, 'channels.after.ordersByStore.de': 4 });
+
+        const { envelope, exitCode } = await verify({ compare: saved });
+
+        expect(exitCode).toBe(0);
+        const output = envelope.output as UpgradeVerifyOutput;
+        expect(output.comparison).toMatchObject({ matches: true, differences: [] });
+        expect(output.findings.map(f => f.code)).not.toContain(VERIFY_CODES.countsDiffer);
+        expect(output.findings.map(f => f.code)).not.toContain(VERIFY_CODES.countsLost);
     });
 });
 
