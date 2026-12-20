@@ -338,8 +338,8 @@ export interface LegacyChannelTablesRemovalResult {
     channelTables: LegacyChannelTableDropResult;
     /**
      * The StoreRecord plugin entities of `entities` whose `storeId` column was not made NOT NULL,
-     * as rows have no Store, with the number of such rows. Give each row its Store, then generate
-     * a migration, which makes the column NOT NULL.
+     * as rows have no Store, with the number of such rows. Their v3 join tables are kept, see
+     * `channelTables`. Give each row its Store, then call {@link removeLegacyChannelTables} again.
      */
     storeRecordsWithoutStore: Array<{ entity: string; rows: number }>;
 }
@@ -591,7 +591,8 @@ export async function migrateChannelsFromV3(
  *
  * It makes the `storeId` column of each `StoreRecord` entity of `entities` NOT NULL, unless rows
  * have no Store, such as the conflicts of {@link migrateStoreRecordEntity}. It lists those in the
- * result's `storeRecordsWithoutStore`, and logs them as a warning.
+ * result's `storeRecordsWithoutStore`, logs them as a warning, and keeps their v3 join tables, which
+ * say which Channels the rows were in.
  *
  * Last, it drops the other v3 `channels` join tables: those of the core entities, and those of the
  * plugin entities of `entities`, the mapping which `migrateChannelsFromV3` migrated. Then it drops
@@ -657,23 +658,27 @@ export async function removeLegacyChannelTables(
     }
     // The schema migration added the storeId column of the StoreRecord plugin entities nullable
     const storeRecordsWithoutStore: LegacyChannelTablesRemovalResult['storeRecordsWithoutStore'] = [];
+    const withoutStoreJoinTables: string[] = [];
     for (const entity of pluginEntities.filter(e => e.shape === 'StoreRecord')) {
         const rows = await requireStoreRecordStores(queryRunner, entity.target);
         if (rows) {
             storeRecordsWithoutStore.push({ entity: entity.name, rows });
+            withoutStoreJoinTables.push(entity.channelJoinTable);
         }
     }
     if (storeRecordsWithoutStore.length) {
         log.warn(
             'Not applied: the storeId column of these StoreRecord entities stays nullable, as rows have no ' +
                 `Store: ${storeRecordsWithoutStore.map(e => `${e.entity} (${e.rows} row(s))`).join(', ')}. ` +
-                'Give each row its Store, then generate a migration, which makes the column NOT NULL.',
+                'Their v3 join tables are kept. Give each row its Store, then call removeLegacyChannelTables() ' +
+                'again, which makes the column NOT NULL.',
         );
     }
     // Last: the steps above read the channel table
     const channelTables = await dropLegacyChannelTables(queryRunner, {
         log,
         pluginJoinTables: pluginEntities.map(e => e.channelJoinTable),
+        withoutStoreJoinTables,
     });
     return {
         catalogAssignments,

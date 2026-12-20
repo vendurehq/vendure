@@ -754,61 +754,100 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
         );
     });
     describe('a plugin package that declares its ChannelAware entity a StoreRecord', () => {
-        let project: PluginStepsProject;
-
-        beforeAll(async () => {
-            project = await PluginStepsProject.create('store-record', { entitiesPlugin: 'StoreRecord' });
-            project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
-            // A StoreRecord row has one Store: global-goods keeps only its first Channel
-            await project.query(async dataSource => {
-                const q = (name: string) => dataSource.driver.escape(name);
-                const [{ id }]: Array<{ id: unknown }> = await dataSource.query(
-                    `SELECT ${q('id')} AS ${q('id')} FROM ${q('supplier')} WHERE ${q('code')} = 'global-goods'`,
-                );
-                const kept = project.fixture.manifest.channels.find(c => c.code === 'de')!;
-                await dataSource.query(
-                    `DELETE FROM ${q('supplier_channels_channel')} WHERE ${q('supplierId')} = ${Number(id)} ` +
-                        `AND ${q('channelId')} <> ${Number(kept.id)}`,
-                );
+        /** The Store of each Supplier, whether `supplier.storeId` is nullable, and whether the v3 join table is left. */
+        async function readSuppliers(project: PluginStepsProject) {
+            return project.query(async dataSource => {
+                const queryRunner = dataSource.createQueryRunner();
+                try {
+                    const q = (name: string) => dataSource.driver.escape(name);
+                    const rows: Array<{ code: string; storeId: unknown }> = await dataSource.query(
+                        `SELECT ${q('code')} AS ${q('code')}, ${q('storeId')} AS ${q('storeId')} FROM ${q('supplier')}`,
+                    );
+                    const table = await queryRunner.getTable('supplier');
+                    return {
+                        stores: Object.fromEntries(rows.map(row => [row.code, row.storeId])),
+                        nullable: table?.findColumnByName('storeId')?.isNullable,
+                        joinTableLeft: await queryRunner.hasTable('supplier_channels_channel'),
+                    };
+                } finally {
+                    await queryRunner.release();
+                }
             });
-        }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+        }
 
-        afterAll(async () => {
-            await project?.close();
+        describe('each row in one Channel', () => {
+            let project: PluginStepsProject;
+
+            beforeAll(async () => {
+                project = await PluginStepsProject.create('store-record', { entitiesPlugin: 'StoreRecord' });
+                project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+                // A StoreRecord row has one Store: global-goods keeps only its first Channel
+                await project.query(async dataSource => {
+                    const q = (name: string) => dataSource.driver.escape(name);
+                    const [{ id }]: Array<{ id: unknown }> = await dataSource.query(
+                        `SELECT ${q('id')} AS ${q('id')} FROM ${q('supplier')} WHERE ${q('code')} = 'global-goods'`,
+                    );
+                    const kept = project.fixture.manifest.channels.find(c => c.code === 'de')!;
+                    await dataSource.query(
+                        `DELETE FROM ${q('supplier_channels_channel')} WHERE ${q('supplierId')} = ${Number(id)} ` +
+                            `AND ${q('channelId')} <> ${Number(kept.id)}`,
+                    );
+                });
+            }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+            afterAll(async () => {
+                await project?.close();
+            });
+
+            it(
+                'run gives each row its Store and makes storeId NOT NULL, so verify finds the schema in sync',
+                async () => {
+                    const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+
+                    expect(ran.exitCode, ran.envelope.error?.message ?? ran.stderr.slice(-2000)).toBe(0);
+                    expect(ran.envelope.output.phase).toBe('migrated');
+                    const { stores, nullable, joinTableLeft } = await readSuppliers(project);
+                    const acme = project.fixture.manifest.channels.find(c => c.code === 'acme')!;
+                    expect(String(stores['acme-supplies'])).toBe(String(acme.id));
+                    expect(Object.values(stores).every(storeId => storeId != null)).toBe(true);
+                    expect(nullable).toBe(false);
+                    expect(joinTableLeft).toBe(false);
+                    // Without the NOT NULL, verify finds supplier.storeId out of sync
+                    expectVerified(project, 'migrated');
+                },
+                RUN_TIMEOUT_MS,
+            );
         });
 
-        it(
-            'run gives each row its Store and makes storeId NOT NULL, so verify finds the schema in sync',
-            async () => {
-                const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+        describe('a row in several Channels', () => {
+            let project: PluginStepsProject;
 
-                expect(ran.exitCode, ran.envelope.error?.message ?? ran.stderr.slice(-2000)).toBe(0);
-                expect(ran.envelope.output.phase).toBe('migrated');
-
-                const { stores, nullable } = await project.query(async dataSource => {
-                    const queryRunner = dataSource.createQueryRunner();
-                    try {
-                        const q = (name: string) => dataSource.driver.escape(name);
-                        const rows: Array<{ code: string; storeId: unknown }> = await dataSource.query(
-                            `SELECT ${q('code')} AS ${q('code')}, ${q('storeId')} AS ${q('storeId')} FROM ${q('supplier')}`,
-                        );
-                        const table = await queryRunner.getTable('supplier');
-                        return {
-                            stores: Object.fromEntries(rows.map(row => [row.code, row.storeId])),
-                            nullable: table!.findColumnByName('storeId')!.isNullable,
-                        };
-                    } finally {
-                        await queryRunner.release();
-                    }
+            beforeAll(async () => {
+                project = await PluginStepsProject.create('store-record-conflict', {
+                    entitiesPlugin: 'StoreRecord',
                 });
-                const acme = project.fixture.manifest.channels.find(c => c.code === 'acme')!;
-                expect(String(stores['acme-supplies'])).toBe(String(acme.id));
-                expect(Object.values(stores).every(storeId => storeId != null)).toBe(true);
-                expect(nullable).toBe(false);
-                // Without the NOT NULL, verify finds supplier.storeId out of sync
-                expectVerified(project, 'migrated');
-            },
-            RUN_TIMEOUT_MS,
-        );
+                project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+            }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+            afterAll(async () => {
+                await project?.close();
+            });
+
+            it(
+                'run leaves storeId nullable, and keeps the v3 join table that says where the row was',
+                async () => {
+                    const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+
+                    expect(ran.exitCode, ran.envelope.error?.message ?? ran.stderr.slice(-2000)).toBe(0);
+                    const { stores, nullable, joinTableLeft } = await readSuppliers(project);
+                    // global-goods is in three Channels, so migrateStoreRecordEntity() gives it no Store
+                    expect(stores['global-goods']).toBeNull();
+                    expect(stores['acme-supplies']).not.toBeNull();
+                    expect(nullable).toBe(true);
+                    expect(joinTableLeft).toBe(true);
+                },
+                RUN_TIMEOUT_MS,
+            );
+        });
     });
 });
