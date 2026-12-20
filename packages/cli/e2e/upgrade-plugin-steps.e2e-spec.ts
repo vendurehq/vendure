@@ -99,11 +99,21 @@ export declare function recordStores(queryRunner: QueryRunner, options: { confir
 export declare function recordLegacyChannels(queryRunner: QueryRunner): Promise<void>;
 `;
 
+/** The v4 shapes of the fixture's `Supplier` entity that the entities test plugin can declare. */
+type SupplierShape = 'Owned' | 'StoreRecord';
+
+/** The decorator of `@vendure/core` that adds the columns of each shape. */
+const SUPPLIER_COLUMNS: Record<SupplierShape, string> = {
+    Owned: 'OwnerColumns',
+    StoreRecord: 'StoreRecordColumns',
+};
+
 /**
- * The v4 `Supplier` entity of the entities test plugin: `Owned`, where the v3 one was in Channels.
- * It takes TypeORM from `@vendure/core`, so that its decorators reach the metadata that core reads.
+ * The v4 `Supplier` entity of the entities test plugin, of the given shape, where the v3 one was
+ * in Channels. It takes TypeORM from `@vendure/core`, so that its decorators reach the metadata
+ * that core reads.
  */
-const ENTITIES_PLUGIN_MODULE = `
+const entitiesPluginModule = (shape: SupplierShape) => `
 const core = require('@vendure/core');
 const typeorm = require(require.resolve('typeorm', { paths: [require.resolve('@vendure/core')] }));
 
@@ -115,7 +125,7 @@ class Supplier extends core.VendureEntity {
 typeorm.Column({ type: 'varchar' })(Supplier.prototype, 'name');
 typeorm.Column({ type: 'varchar' })(Supplier.prototype, 'code');
 typeorm.Entity()(Supplier);
-core.OwnerColumns()(Supplier);
+core.${SUPPLIER_COLUMNS[shape]}()(Supplier);
 
 class SupplierPlugin {}
 core.VendurePlugin({ imports: [core.PluginCommonModule], entities: [Supplier] })(SupplierPlugin);
@@ -153,14 +163,22 @@ class PluginStepsProject {
     private constructor(
         readonly dir: string,
         readonly fixture: LoadedV3Fixture,
-        readonly withEntitiesPlugin: boolean,
+        readonly supplierShape: SupplierShape | undefined,
     ) {}
+
+    get withEntitiesPlugin(): boolean {
+        return this.supplierShape !== undefined;
+    }
 
     /**
      * With `entitiesPlugin`, the project has the test plugin package that owns the fixture's
-     * Supplier entity. Without it, the fixture's Supplier join table is dropped.
+     * Supplier entity, and declares it of that shape. Without it, the fixture's Supplier join
+     * table is dropped.
      */
-    static async create(name: string, { entitiesPlugin = false } = {}): Promise<PluginStepsProject> {
+    static async create(
+        name: string,
+        { entitiesPlugin }: { entitiesPlugin?: SupplierShape } = {},
+    ): Promise<PluginStepsProject> {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vendure-upgrade-steps-${name}-`));
         const fixture = await loadV3Fixture(MINOR, DB, {
             name: `upgrade_steps_${name}`.replace(/-/g, '_'),
@@ -227,9 +245,12 @@ class PluginStepsProject {
                 version: '2.0.0',
                 main: 'index.js',
                 types: 'index.d.ts',
-                vendure: { upgrade: { entities: { Supplier: 'Owned' } } },
+                vendure: { upgrade: { entities: { Supplier: this.supplierShape } } },
             });
-            fs.writeFileSync(path.join(modules, ENTITIES_PLUGIN, 'index.js'), ENTITIES_PLUGIN_MODULE);
+            fs.writeFileSync(
+                path.join(modules, ENTITIES_PLUGIN, 'index.js'),
+                entitiesPluginModule(this.supplierShape!),
+            );
             fs.writeFileSync(
                 path.join(modules, ENTITIES_PLUGIN, 'index.d.ts'),
                 'export declare class Supplier {}\nexport declare class SupplierPlugin {}\n',
@@ -606,7 +627,7 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
         let project: PluginStepsProject;
 
         beforeAll(async () => {
-            project = await PluginStepsProject.create('entities', { entitiesPlugin: true });
+            project = await PluginStepsProject.create('entities', { entitiesPlugin: 'Owned' });
             project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
@@ -731,5 +752,102 @@ describe(`the upgrade steps of a plugin, on a Vendure ${MINOR} database (${DB})`
             },
             RUN_TIMEOUT_MS,
         );
+    });
+    describe('a plugin package that declares its ChannelAware entity a StoreRecord', () => {
+        /** The Store of each Supplier, whether `supplier.storeId` is nullable, and whether the v3 join table is left. */
+        async function readSuppliers(project: PluginStepsProject) {
+            return project.query(async dataSource => {
+                const queryRunner = dataSource.createQueryRunner();
+                try {
+                    const q = (name: string) => dataSource.driver.escape(name);
+                    const rows: Array<{ code: string; storeId: unknown }> = await dataSource.query(
+                        `SELECT ${q('code')} AS ${q('code')}, ${q('storeId')} AS ${q('storeId')} FROM ${q('supplier')}`,
+                    );
+                    const table = await queryRunner.getTable('supplier');
+                    return {
+                        stores: Object.fromEntries(rows.map(row => [row.code, row.storeId])),
+                        nullable: table?.findColumnByName('storeId')?.isNullable,
+                        joinTableLeft: await queryRunner.hasTable('supplier_channels_channel'),
+                    };
+                } finally {
+                    await queryRunner.release();
+                }
+            });
+        }
+
+        describe('each row in one Channel', () => {
+            let project: PluginStepsProject;
+
+            beforeAll(async () => {
+                project = await PluginStepsProject.create('store-record', { entitiesPlugin: 'StoreRecord' });
+                project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+                // A StoreRecord row has one Store: global-goods keeps only its first Channel
+                await project.query(async dataSource => {
+                    const q = (name: string) => dataSource.driver.escape(name);
+                    const [{ id }]: Array<{ id: unknown }> = await dataSource.query(
+                        `SELECT ${q('id')} AS ${q('id')} FROM ${q('supplier')} WHERE ${q('code')} = 'global-goods'`,
+                    );
+                    const kept = project.fixture.manifest.channels.find(c => c.code === 'de')!;
+                    await dataSource.query(
+                        `DELETE FROM ${q('supplier_channels_channel')} WHERE ${q('supplierId')} = ${Number(id)} ` +
+                            `AND ${q('channelId')} <> ${Number(kept.id)}`,
+                    );
+                });
+            }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+            afterAll(async () => {
+                await project?.close();
+            });
+
+            it(
+                'run gives each row its Store and makes storeId NOT NULL, so verify finds the schema in sync',
+                async () => {
+                    const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+
+                    expect(ran.exitCode, ran.envelope.error?.message ?? ran.stderr.slice(-2000)).toBe(0);
+                    expect(ran.envelope.output.phase).toBe('migrated');
+                    const { stores, nullable, joinTableLeft } = await readSuppliers(project);
+                    const acme = project.fixture.manifest.channels.find(c => c.code === 'acme')!;
+                    expect(String(stores['acme-supplies'])).toBe(String(acme.id));
+                    expect(Object.values(stores).every(storeId => storeId != null)).toBe(true);
+                    expect(nullable).toBe(false);
+                    expect(joinTableLeft).toBe(false);
+                    // Without the NOT NULL, verify finds supplier.storeId out of sync
+                    expectVerified(project, 'migrated');
+                },
+                RUN_TIMEOUT_MS,
+            );
+        });
+
+        describe('a row in several Channels', () => {
+            let project: PluginStepsProject;
+
+            beforeAll(async () => {
+                project = await PluginStepsProject.create('store-record-conflict', {
+                    entitiesPlugin: 'StoreRecord',
+                });
+                project.writeDecisions({ pluginSteps: { [PLUGIN]: { recordStores: { confirmed: true } } } });
+            }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+            afterAll(async () => {
+                await project?.close();
+            });
+
+            it(
+                'run leaves storeId nullable, and keeps the v3 join table that says where the row was',
+                async () => {
+                    const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+
+                    expect(ran.exitCode, ran.envelope.error?.message ?? ran.stderr.slice(-2000)).toBe(0);
+                    const { stores, nullable, joinTableLeft } = await readSuppliers(project);
+                    // global-goods is in three Channels, so migrateStoreRecordEntity() gives it no Store
+                    expect(stores['global-goods']).toBeNull();
+                    expect(stores['acme-supplies']).not.toBeNull();
+                    expect(nullable).toBe(true);
+                    expect(joinTableLeft).toBe(true);
+                },
+                RUN_TIMEOUT_MS,
+            );
+        });
     });
 });

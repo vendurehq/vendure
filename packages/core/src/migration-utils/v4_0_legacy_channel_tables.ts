@@ -1,9 +1,8 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
-
 import { MigrationSql } from './migration-sql';
+import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import { findTableReferences, lastSegment } from './table-references';
 
 /**
@@ -21,8 +20,10 @@ export interface KeptLegacyChannelTable {
      * - `unmigrated`: the join table of a plugin entity which the `entities` mapping does not name,
      *   so `migrateChannelsFromV3` may not have migrated its rows.
      * - `referenced`: other tables, listed in `referencedBy`, still have foreign keys to it.
+     * - `withoutStore`: the join table of a StoreRecord plugin entity whose rows do not all have a
+     *   Store. It says which Channels those rows were in.
      */
-    reason: 'mapped' | 'unmigrated' | 'referenced';
+    reason: 'mapped' | 'unmigrated' | 'referenced' | 'withoutStore';
     referencedBy?: string[];
 }
 
@@ -48,6 +49,11 @@ export interface LegacyChannelTableDropOptions {
      * `migrateChannelsFromV3` migrated. They are dropped with those of the core entities.
      */
     pluginJoinTables?: string[];
+    /**
+     * The join tables of `pluginJoinTables` to keep, as rows of their StoreRecord entity have no
+     * Store yet.
+     */
+    withoutStoreJoinTables?: string[];
     /**
      * Whether an entity of the connection maps the table, which is then kept. By default from the
      * metadata of the connection.
@@ -122,6 +128,8 @@ export async function dropLegacyChannelTables(
     for (const table of referencing.filter(name => name.endsWith(JOIN_TABLE_SUFFIX) || migrated.has(name))) {
         if (isMapped(table)) {
             result.kept.push({ table, reason: 'mapped' });
+        } else if (options.withoutStoreJoinTables?.includes(table)) {
+            result.kept.push({ table, reason: 'withoutStore' });
         } else if (!migrated.has(table)) {
             result.kept.push({ table, reason: 'unmigrated' });
         } else {
@@ -163,8 +171,12 @@ export async function dropLegacyChannelTables(
                     '(vendure-v4-entities.json) has it as its join table, so its rows may not have been migrated. ' +
                     'Add the entity to the mapping and run migrateChannelsFromV3() again, or drop the table, ' +
                     'then call removeLegacyChannelTables() again.'
-                  : `Kept the v3 table ${kept.table}: ${(kept.referencedBy ?? []).join(', ')} still ` +
-                    'refer to it. Migrate or drop those, then call removeLegacyChannelTables() again.',
+                  : kept.reason === 'withoutStore'
+                    ? `Kept the v3 table ${kept.table}: rows of its StoreRecord entity have no Store, and it ` +
+                      'says which Channels they were in. Give each row its Store, then call ' +
+                      'removeLegacyChannelTables() again.'
+                    : `Kept the v3 table ${kept.table}: ${(kept.referencedBy ?? []).join(', ')} still ` +
+                      'refer to it. Migrate or drop those, then call removeLegacyChannelTables() again.',
         );
     }
     return result;

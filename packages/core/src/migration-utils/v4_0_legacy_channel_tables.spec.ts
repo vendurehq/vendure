@@ -121,6 +121,32 @@ describe('dropLegacyChannelTables()', () => {
         expect(await queryRunner.hasTable('facet_channels_channel')).toBe(true);
     });
 
+    it('keeps the join table of a StoreRecord plugin entity whose rows do not all have a Store', async () => {
+        await migrate();
+        await createJoinTable('shelf_channels_channel', 'shelfId');
+        const warnings: string[] = [];
+
+        const result = await dropLegacyChannelTables(queryRunner, {
+            log: { info: () => undefined, warn: message => warnings.push(message) },
+            pluginJoinTables: ['shelf_channels_channel'],
+            withoutStoreJoinTables: ['shelf_channels_channel'],
+        });
+
+        expect(result).toEqual({
+            dropped: ['facet_channels_channel'],
+            kept: [
+                { table: 'shelf_channels_channel', reason: 'withoutStore' },
+                { table: 'channel', reason: 'referenced', referencedBy: ['shelf_channels_channel'] },
+            ],
+        });
+        expect(await queryRunner.hasTable('shelf_channels_channel')).toBe(true);
+        expect(warnings[0]).toBe(
+            'Kept the v3 table shelf_channels_channel: rows of its StoreRecord entity have no Store, and it ' +
+                'says which Channels they were in. Give each row its Store, then call ' +
+                'removeLegacyChannelTables() again.',
+        );
+    });
+
     it('keeps the join table of a plugin entity which the entity mapping does not name', async () => {
         await migrate();
         await createJoinTable('brand_channels_channel', 'brandId');

@@ -1,11 +1,12 @@
 import { Type } from '@vendure/common/lib/shared-types';
-import { DataSource, EntityMetadata, QueryRunner } from 'typeorm';
+import { DataSource, EntityMetadata, QueryRunner, TableColumn } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
+import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { Logger } from '../config/logger/vendure-logger';
 import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
 
-import { escTable, MigrationSql } from './migration-sql';
+import { escTable, MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import {
     chunks,
     defaultChannelJoinTableName,
@@ -354,6 +355,38 @@ export async function migrateStoreRecordEntity(
     }
     const migrated = await idsByStore.update(sql, table, storeColumn, `${storeColumn} IS NULL`);
     return report(helper, entity, 'rows given their Store', { migrated, conflicts }, options);
+}
+
+/**
+ * Makes the `storeId` column of a StoreRecord plugin entity NOT NULL, as its entity declares it,
+ * once every row has a Store. The v4 schema migration adds the column nullable, and
+ * {@link migrateStoreRecordEntity} fills it. While a row has no Store, such as a conflict of that
+ * helper, the column stays nullable and this returns the number of such rows.
+ *
+ * @internal
+ */
+export async function requireStoreRecordStores(queryRunner: QueryRunner, entity: Type<any>): Promise<number> {
+    const metadata = queryRunner.connection.getMetadata(entity);
+    const column = metadata.findColumnWithPropertyName('storeId');
+    const table = await queryRunner.getTable(metadata.tablePath);
+    const oldColumn = column && table?.findColumnByName(column.databaseName);
+    if (!column || !table || !oldColumn?.isNullable || column.isNullable) {
+        return 0;
+    }
+    const sql = new MigrationSql(queryRunner);
+    const [{ n }] = await sql.rows<{ n: unknown }>(
+        `SELECT COUNT(*) AS ${sql.esc('n')} FROM ${escTable(queryRunner, metadata.tablePath)}
+         WHERE ${sql.esc(column.databaseName)} IS NULL`,
+    );
+    if (Number(n) > 0) {
+        return Number(n);
+    }
+    // On MySQL and MariaDB this re-declares the column with its type; on SQLite it rebuilds the table
+    const newColumn = new TableColumn(
+        TableUtils.createTableColumnOptions(column, queryRunner.connection.driver),
+    );
+    await withSqliteForeignKeysOff(queryRunner, () => queryRunner.changeColumn(table, oldColumn, newColumn));
+    return 0;
 }
 
 /**
