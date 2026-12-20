@@ -1,5 +1,12 @@
 import { JobState } from '@vendure/common/lib/generated-types';
-import { describe, expect, it, vi } from 'vitest';
+import { ID } from '@vendure/common/lib/shared-types';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { ensureConfigLoaded } from '../../config/config-helpers';
+import { AutoIncrementIdStrategy } from '../../config/entity/auto-increment-id-strategy';
+import { setEntityIdStrategy } from '../../entity/set-entity-id-strategy';
+import { Job } from '../../job-queue/job';
 
 import { JobRecord } from './job-record.entity';
 import { serverSupportsSkipLocked, SqlJobQueueStrategy } from './sql-job-queue-strategy';
@@ -245,6 +252,80 @@ describe('SqlJobQueueStrategy', () => {
             expect(queries.every(q => q.lockMode === undefined)).toBe(true);
             expect(rawConnection.query).not.toHaveBeenCalled();
             expect(queryRunner.manager.transaction).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('cancelJob()', () => {
+        let dataSource: DataSource;
+        let strategy: SqlJobQueueStrategy;
+
+        beforeAll(async () => {
+            await ensureConfigLoaded();
+            setEntityIdStrategy(new AutoIncrementIdStrategy(), [JobRecord]);
+            dataSource = new DataSource({ type: 'sqljs', entities: [JobRecord], synchronize: true });
+            await dataSource.initialize();
+            strategy = new SqlJobQueueStrategy();
+            strategy.init({ get: () => ({ rawConnection: dataSource }) } as any);
+        });
+
+        afterAll(async () => {
+            await dataSource.destroy();
+        });
+
+        /** Adds a job and claims it, as a worker does. Returns the id and the claimed job. */
+        async function addRunningJob(): Promise<{ id: ID; running: Job }> {
+            const added = await strategy.add(new Job({ queueName: 'cancel-test', data: {} }));
+            const running = await strategy.next('cancel-test');
+            if (!added.id || running?.id !== added.id) {
+                throw new Error('The added job was not claimed');
+            }
+            return { id: added.id, running };
+        }
+
+        it('cancels a job which has not settled', async () => {
+            const { id } = await addRunningJob();
+
+            const cancelled = await strategy.cancelJob(id);
+
+            expect(cancelled?.state).toBe(JobState.CANCELLED);
+            expect((await strategy.findOne(id))?.state).toBe(JobState.CANCELLED);
+        });
+
+        it('returns the stored job when the job completed before it was cancelled', async () => {
+            const { id, running } = await addRunningJob();
+            running.complete('done');
+            await strategy.update(running);
+
+            const result = await strategy.cancelJob(id);
+
+            expect(result?.state).toBe(JobState.COMPLETED);
+            expect(result?.result).toBe('done');
+            expect((await strategy.findOne(id))?.state).toBe(JobState.COMPLETED);
+        });
+
+        it('returns the stored job when the job completes between the read and the write', async () => {
+            const { id, running } = await addRunningJob();
+            const originalFindOne = strategy.findOne.bind(strategy);
+            const findOne = vi.spyOn(strategy, 'findOne').mockImplementationOnce(async jobId => {
+                const unsettled = await originalFindOne(jobId);
+                // The worker settles the job after cancelJob() has read it.
+                running.complete('done');
+                await strategy.update(running);
+                return unsettled;
+            });
+
+            try {
+                const result = await strategy.cancelJob(id);
+
+                expect(result?.state).toBe(JobState.COMPLETED);
+                expect((await strategy.findOne(id))?.state).toBe(JobState.COMPLETED);
+            } finally {
+                findOne.mockRestore();
+            }
+        });
+
+        it('returns undefined for an unknown job', async () => {
+            expect(await strategy.cancelJob(99999)).toBeUndefined();
         });
     });
 

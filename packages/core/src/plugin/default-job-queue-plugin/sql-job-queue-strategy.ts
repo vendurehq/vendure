@@ -269,6 +269,29 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
             .execute();
     }
 
+    /**
+     * `update()` writes nothing to a settled job, for example one that completed after
+     * `super.cancelJob()` read it. So the job is read again, and the stored state is returned.
+     * The read uses the primary, because a replica may not have the update yet.
+     */
+    async cancelJob(jobId: ID): Promise<Job | undefined> {
+        if (!(await super.cancelJob(jobId))) {
+            return;
+        }
+        if (!this.connectionAvailable(this.rawConnection)) {
+            throw new Error('Connection not available');
+        }
+        const queryRunner = this.rawConnection.createQueryRunner('master');
+        try {
+            const record = await queryRunner.manager
+                .getRepository(JobRecord)
+                .findOne({ where: { id: jobId } });
+            return record ? this.fromRecord(record) : undefined;
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
     async findMany(options?: JobListOptions): Promise<PaginatedList<Job>> {
         if (!this.connectionAvailable(this.rawConnection)) {
             throw new Error('Connection not available');

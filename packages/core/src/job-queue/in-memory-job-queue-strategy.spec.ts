@@ -330,6 +330,21 @@ describe('InMemoryJobQueueStrategy', () => {
             expect((await strategy.findOne('job-1'))?.state).toBe(JobState.CANCELLED);
         });
 
+        it('is not run again when the cancelled job then fails with retries left', async () => {
+            await strategy.add(new Job({ id: 'job-2', queueName: 'retry', data: {}, retries: 1 }));
+            const running = await strategy.next('retry');
+            await strategy.update(running!);
+
+            await strategy.cancelJob('job-2');
+            // The process function of the cancelled job rejects, and `ActiveQueue` settles it.
+            running!.fail(new Error('boom'));
+            await strategy.update(running!);
+
+            expect(await strategy.next('retry')).toBeUndefined();
+            expect(running!.attempts).toBe(1);
+            expect((await strategy.findOne('job-2'))?.state).toBe(JobState.CANCELLED);
+        });
+
         it('returns undefined for an unknown job', async () => {
             expect(await strategy.cancelJob('no-such-job')).toBeUndefined();
         });
