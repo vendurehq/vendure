@@ -46,7 +46,7 @@ The specs that upgrade a fixture are `UPGRADE_SPECS` in `.github/workflows/scrip
 DB=mariadb bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli
 ```
 
-The CLI spec `upgrade-generate-run.e2e-spec.ts` upgrades each release (3.8 and 3.9 on MySQL and MariaDB, whose runs take longest), checks that a second run changes nothing, reverts the order pricing migrations and refuses to revert the Channels (`migrate revert`), and resumes runs that the fault hook (`VENDURE_UPGRADE_FAULT`) killed inside and between the migrations of a 3.8 database.
+The CLI spec `upgrade-generate-run.e2e-spec.ts` upgrades each release (3.8 and 3.9 on MySQL and MariaDB, whose runs take longest), checks that a second run changes nothing, reverts the constraints of the order pricing columns with `migrate revert` (the backfill is not undone: its `down()` only removes its record), refuses to revert the Channels, and resumes runs that the fault hook (`VENDURE_UPGRADE_FAULT`) killed inside and between the migrations of a 3.8 database.
 
 ## Adding a release
 

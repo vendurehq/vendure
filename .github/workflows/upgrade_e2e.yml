@@ -14,7 +14,7 @@ name: v3 upgrade e2e
 #
 # There is no `schedule` trigger: the fixtures pin the v3 releases and their dependencies, so a
 # run with no repository change can only repeat the previous result. A pull request runs this
-# workflow when it changes the workflow itself.
+# workflow when it changes the workflow or its script.
 
 on:
     workflow_dispatch:
@@ -26,19 +26,22 @@ on:
             - 'packages/core/src/**'
             - 'packages/core/e2e/order-pricing-upgrade.e2e-spec.ts'
             - 'packages/core/e2e/v3-upgrade-verify-finish.e2e-spec.ts'
-            - 'packages/core/e2e/utils/v3-fixture-database.ts'
+            - 'packages/core/e2e/utils/**'
             - 'packages/cli/src/**'
             - 'packages/cli/e2e/upgrade-*'
+            - 'packages/testing/src/**'
             - 'tools/e2e/**'
             - 'bun.lock'
             - '.github/actions/setup/**'
             - '.github/workflows/upgrade_e2e.yml'
             - '.github/workflows/scripts/plan-tests.js'
+            - '.github/workflows/scripts/upgrade-e2e.sh'
     pull_request:
         branches:
             - major
         paths:
             - '.github/workflows/upgrade_e2e.yml'
+            - '.github/workflows/scripts/upgrade-e2e.sh'
 
 env:
     CI: true

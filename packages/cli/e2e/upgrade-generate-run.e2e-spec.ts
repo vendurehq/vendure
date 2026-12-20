@@ -23,6 +23,8 @@ import path from 'node:path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { tableSnapshot, TableSnapshot } from './upgrade-test-utils.js';
+
 const CLI_DIR = path.join(__dirname, '..');
 const PACKAGES_DIR = path.join(CLI_DIR, '..');
 const requireHere = createRequire(__filename);
@@ -255,62 +257,9 @@ export const config: VendureConfig = {
         });
     }
 
-    /**
-     * The tables of the database, with their columns and their number of rows: what a command
-     * that has nothing to do must leave unchanged. TypeORM's own `typeorm_metadata` table is left
-     * out: a migration run creates it, empty, on Postgres.
-     */
-    async snapshot(): Promise<Record<string, { columns: string[]; rows: number }>> {
-        return this.query(async dataSource => {
-            const escape = (name: string) => dataSource.driver.escape(name);
-            let columns: Array<{ tableName: string; columnName: string; type: string; nullable: unknown }>;
-            if (DB === 'sqlite') {
-                const tables: Array<{ name: string }> = await dataSource.query(
-                    `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
-                );
-                columns = [];
-                for (const { name } of tables) {
-                    const info: Array<{ name: string; type: string; notnull: number }> =
-                        await dataSource.query(`PRAGMA table_info(${escape(name)})`);
-                    columns.push(
-                        ...info.map(c => ({
-                            tableName: name,
-                            columnName: c.name,
-                            type: c.type,
-                            nullable: !c.notnull,
-                        })),
-                    );
-                }
-            } else {
-                const schema = DB === 'postgres' ? 'current_schema()' : 'DATABASE()';
-                const type = DB === 'postgres' ? 'c.data_type' : 'c.column_type';
-                columns = await dataSource.query(
-                    `SELECT c.table_name AS ${escape('tableName')}, c.column_name AS ${escape('columnName')},
-                            ${type} AS ${escape('type')}, c.is_nullable AS ${escape('nullable')}
-                       FROM information_schema.columns c
-                       JOIN information_schema.tables t
-                         ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-                      WHERE c.table_schema = ${schema} AND t.table_type = 'BASE TABLE'`,
-                );
-            }
-            const snapshot: Record<string, { columns: string[]; rows: number }> = {};
-            for (const { tableName, columnName, type, nullable } of columns) {
-                if (tableName === 'typeorm_metadata') {
-                    continue;
-                }
-                snapshot[tableName] ??= { columns: [], rows: 0 };
-                const isNullable = nullable === true || nullable === 'YES';
-                snapshot[tableName].columns.push(`${columnName} ${type}${isNullable ? ' null' : ''}`);
-            }
-            for (const [table, entry] of Object.entries(snapshot)) {
-                entry.columns.sort();
-                const [{ n }] = await dataSource.query(
-                    `SELECT COUNT(*) AS ${escape('n')} FROM ${escape(table)}`,
-                );
-                entry.rows = Number(n);
-            }
-            return snapshot;
-        });
+    /** The tables of the database. See {@link tableSnapshot}. */
+    snapshot(): Promise<TableSnapshot> {
+        return this.query(dataSource => tableSnapshot(dataSource, DB));
     }
 
     async executedMigrations(): Promise<string[]> {
@@ -370,7 +319,7 @@ function expectVerified(project: UpgradeProject, phase: 'migrated' | 'finish-pen
 describe(`vendure migrate upgrade generate and run (${DB})`, () => {
     describe.each(FULL_UPGRADE_MINORS)('a full upgrade of a Vendure %s database', minor => {
         let project: UpgradeProject;
-        let upgraded: Awaited<ReturnType<UpgradeProject['snapshot']>>;
+        let upgraded: TableSnapshot;
 
         beforeAll(async () => {
             project = await UpgradeProject.create(`full-${minor}`, minor);
@@ -495,10 +444,11 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
             RUN_TIMEOUT_MS,
         );
 
-        // The down() of each upgrade migration: the order pricing files revert, and the files of the
-        // Channels refuse, as their data cannot be migrated back
+        // The down() of each upgrade migration: the constraints of the order pricing columns are
+        // reverted, the backfill only loses its record (it overwrote v3 values, so its down() does
+        // nothing), and the files of the Channels refuse, as their data cannot be migrated back
         it(
-            'migrate revert undoes the order pricing constraints and the backfill',
+            'migrate revert makes the order pricing columns nullable again, and removes the record of the backfill',
             async () => {
                 for (const part of ['order-pricing-constraints', 'order-pricing-backfill']) {
                     const reverted = project.cliWithConsents(['migrate', 'revert']);
@@ -507,8 +457,21 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
                     expect(reverted.envelope.output.reverted).toBe(true);
                     expect(partsOf([reverted.envelope.output.migration])).toEqual([part]);
                 }
-                // The snapshot columns of the order lines are nullable again
-                expect((await project.snapshot()).order_line).not.toEqual(upgraded.order_line);
+                // The order line columns that the constraints made NOT NULL are nullable again, and
+                // on 3.9 the quote columns that they dropped come back, empty
+                const before = upgraded.order_line.columns;
+                const after = (await project.snapshot()).order_line.columns;
+                const changed = after.filter(column => !before.includes(column));
+                expect(changed.every(column => column.endsWith(' null'))).toBe(true);
+                const madeNullable = changed.filter(column => before.includes(column.replace(/ null$/, '')));
+                expect(madeNullable.length).toBeGreaterThan(0);
+                expect(madeNullable.map(column => column.replace(/ null$/, ''))).toEqual(
+                    before.filter(column => !after.includes(column)),
+                );
+                const restored = changed.filter(column => !madeNullable.includes(column));
+                expect(restored.map(column => column.split(' ')[0])).toEqual(
+                    minor === '3.9' ? ['quotedLinePrice', 'quotedQuantity'] : [],
+                );
             },
             RUN_TIMEOUT_MS,
         );
@@ -537,6 +500,10 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
                 expect(partsOf(ran.envelope.output.migrationsRan)).toEqual(expectedParts.slice(-2));
                 expect(await project.snapshot()).toEqual(upgraded);
                 expectVerified(project, 'migrated');
+                // The second backfill changed no count of the preview
+                const compared = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
+                expect(compared.exitCode, JSON.stringify(compared.envelope.output?.findings)).toBe(0);
+                expect(compared.envelope.output.comparison).toMatchObject({ matches: true, differences: [] });
             },
             RUN_TIMEOUT_MS,
         );
@@ -699,7 +666,7 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
     // a run stopped after it can be reverted
     describe.runIf(DB === 'postgres')('the timestamptz conversion reverted', () => {
         let project: UpgradeProject;
-        let v3: Awaited<ReturnType<UpgradeProject['snapshot']>>;
+        let v3: TableSnapshot;
 
         beforeAll(async () => {
             project = await UpgradeProject.create('revert-timestamptz');

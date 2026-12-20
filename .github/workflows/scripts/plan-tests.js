@@ -297,8 +297,7 @@ function e2eRules(change, owner, e2eProjects) {
     const upgradeRules = Object.entries(UPGRADE_SPECS)
         .filter(([project]) => e2eProjects.includes(project))
         .map(([project, specs]) => ({ key: project, specs: existingSpecs(packageDirOf(project), specs) }));
-    // A file of tools/e2e/v3-fixtures is also an input of core: the upgrade specs replace the smoke spec
-    return [...rules.filter(rule => !('unmapped' in rule)), ...upgradeRules];
+    return [...rules, ...upgradeRules];
 }
 
 /** @param {string} project A project of `UPGRADE_SPECS`. */
