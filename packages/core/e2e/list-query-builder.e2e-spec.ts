@@ -1042,6 +1042,45 @@ describe('ListQueryBuilder', () => {
             });
             expect(getItemLabels(testEntities.items)).toEqual(['A', 'C', 'F']);
         });
+
+        it('null top-level _and and _or are ignored', async () => {
+            const { testEntities } = await adminClient.query(GET_LIST, {
+                options: {
+                    filter: {
+                        _and: null,
+                        _or: null,
+                        label: { eq: 'A' },
+                    },
+                },
+            });
+            expect(getItemLabels(testEntities.items)).toEqual(['A']);
+        });
+
+        it('null nested _and and _or are ignored', async () => {
+            const { testEntities } = await adminClient.query(GET_LIST, {
+                options: {
+                    filter: {
+                        _or: [
+                            { label: { eq: 'A' }, _and: null },
+                            { _or: null, label: { eq: 'B' } },
+                        ],
+                    },
+                },
+            });
+            expect(getItemLabels(testEntities.items)).toEqual(['A', 'B']);
+        });
+
+        it('null _and with a translatable field', async () => {
+            const { testEntities } = await adminClient.query(GET_LIST_WITH_TRANSLATIONS, {
+                options: {
+                    filter: {
+                        _and: null,
+                        name: { contains: 'g' },
+                    },
+                },
+            });
+            expect(getItemLabels(testEntities.items)).toEqual(['D', 'E']);
+        });
     });
 
     describe('sorting', () => {
