@@ -213,14 +213,28 @@ describe('Job class', () => {
             const job = new Job({ queueName: 'test', data: {}, retries: 1 });
 
             job.start();
+            job.setProgress(50);
             job.cancel();
             job.fail(new Error('boom'));
             expect(job.state).toBe('CANCELLED');
             expect(job.isSettled).toBe(true);
+            expect(job.error).toBe('boom');
+            expect(job.progress).toBe(0);
 
             job.start();
             expect(job.state).toBe('CANCELLED');
             expect(job.attempts).toBe(1);
+        });
+
+        it('keeps a job which was cancelled while running CANCELLED on its last attempt', () => {
+            const job = new Job({ queueName: 'test', data: {} });
+
+            job.start();
+            job.cancel();
+            job.fail(new Error('boom'));
+            expect(job.state).toBe('CANCELLED');
+            expect(job.isSettled).toBe(true);
+            expect(job.error).toBe('boom');
         });
     });
 });
