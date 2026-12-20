@@ -151,3 +151,16 @@ export function loadV3Fixture(
 
 /** Drops the database of {@link loadV3Fixture}, or deletes the SQLite copy. */
 export function dropV3Fixture(loaded: LoadedV3Fixture): Promise<void>;
+
+/** A v3 server of the fixture shop, started by {@link startV3Server}. */
+export interface V3Server {
+    /** The base URL, such as `http://127.0.0.1:41234`. The APIs are `/shop-api` and `/admin-api`. */
+    url: string;
+    stop(): Promise<void>;
+}
+
+/**
+ * Starts the v3 server of the fixture shop of a release on a database, in a child process, with
+ * no worker. Resolves once it listens.
+ */
+export function startV3Server(minor: string, dbConnectionOptions: DataSourceOptions): Promise<V3Server>;

@@ -68,6 +68,8 @@ Until the values have been copied, Vendure v4 refuses to start. Otherwise each C
 
 ### During a rolling deployment
 
+With `vendure migrate upgrade --rolling`, v3 servers serve anonymous catalog reads only, and writes by v3 servers are not supported. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment). The notes below describe what the database keeps for v3 servers.
+
 <Callout type="warning">
 Stop every v3 server and worker before the migration runs, if your shop depends on either setting. Once the helpers have copied a setting, they clear its v3 column, and the v3 servers which are still running read it as empty: `trackInventory` as `false`, and `outOfStockThreshold` as `0`. Until the last v3 server stops, those servers stop tracking inventory for variants set to `INHERIT`, sell a variant's reserve, or refuse backorders allowed by a negative threshold. The Global Settings page of v3 also fails to load, because v3 requires both fields.
 </Callout>

@@ -408,12 +408,14 @@ Restore the backup when you cannot fix the cause.
 
 By default, you stop every v3 server and worker before you migrate, and the same run removes the v3 tables. v3 servers stop working once it has.
 
-For a rolling deployment, in which v3 and v4 servers serve the same shop for a while, keep the v3 tables:
+For a rolling deployment, in which v3 servers keep serving the storefront's catalog while v4 servers start, keep the v3 tables. Read [what v3 servers can do meanwhile](#during-a-rolling-deployment) first: only anonymous catalog reads work.
 
-1. Set `"rolling": true` in the decisions file, or pass `--rolling` to `generate` or `run`. The migrations in the folder must agree. When they were written with the other choice, the error is `migrate.upgrade-rolling-mismatch`.
-2. Run the upgrade. `generate` writes no `4-deferred-schema` migration. Instead, the lines it would hold are a comment at the end of the `3-data` migration: the generated statements that drop `api_key_channels_channel`, and the call of `removeLegacyChannelTables`. The comment shows what `finish` runs later. Do not move the lines by hand.
-3. Deploy the v4 servers, and stop the v3 servers one by one. `status` and `verify` report the phase `finish-pending`.
-4. Once the last v3 server and worker has stopped, run `finish`:
+1. Stop every v3 worker before `run`. Only v3 servers that serve the storefront may keep running.
+
+2. Set `"rolling": true` in the decisions file, or pass `--rolling` to `generate` or `run`. The migrations in the folder must agree. When they were written with the other choice, the error is `migrate.upgrade-rolling-mismatch`.
+3. Run the upgrade. `generate` writes no `4-deferred-schema` migration. Instead, the lines it would hold are a comment at the end of the `3-data` migration: the generated statements that drop `api_key_channels_channel`, and the call of `removeLegacyChannelTables`. The comment shows what `finish` runs later. Do not move the lines by hand.
+4. Deploy the v4 servers, and stop the v3 servers one by one. `status` and `verify` report the phase `finish-pending`.
+5. Once the last v3 server has stopped, run `finish`:
 
    ```bash
    npx vendure migrate upgrade finish
@@ -423,21 +425,15 @@ For a rolling deployment, in which v3 and v4 servers serve the same shop for a w
 
 ### During a rolling deployment
 
-Between the two steps, v3 and v4 servers can serve the same shop. v4 logs a warning on startup until the v3 tables are removed.
+Between `run --rolling` and `finish`, a v3 server on the database serves anonymous catalog reads only: product and collection pages, and search. Nothing else works on v3:
 
-<Callout type="warning">
-While v3 and v4 servers both run, do not change Roles, Administrators, API keys or Channels. A change made on a v4 server does not reach the v3 servers. Of the changes made on a v3 server, the removal applies only revoked grants. It lists every other change so that you can make it again on v4.
-</Callout>
+- Logins, carts, checkout and the customer account fail, because the v4 schema has changed the `session`, `order`, `order_line` and `customer` tables.
+- The whole Admin API of v3 fails, because it needs a login.
+- v3 workers must not run. Stop them before `run`.
 
-A Customer who registers on a v4 server meanwhile sees errors on the remaining v3 servers. See [the role assignments guide](/developer-guide/migrating-from-v3/role-assignments#during-a-rolling-deployment).
+Writes by v3 servers during this window are not supported. Send logins, carts, checkout and the Admin to v4 servers, or put them in maintenance until the v4 servers serve them. The v3 storefront also does not see what v4 servers change: prices, assortment and new Channels.
 
-A Channel that a v3 server creates has no Store, Market or SalesChannel until the next v4 server starts, which writes them and logs a warning. A change that a v3 server makes to an existing Channel does not reach its Store. See [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels).
-
-v3 and v4 servers keep Product and Collection assignments in different tables, so an assignment made or removed on one does not reach the other. The exception is a Channel that a v3 server creates: when Vendure writes its Store, on startup or when the Channel is saved, it copies the Channel's assignments from the v3 tables. No v4 server can have changed them before then. When you [remove the legacy tables](#removing-the-legacy-tables), `removeLegacyCatalogAssignmentTables` does the same for any Channel that still has no Store. It lists every other assignment that only the v3 tables hold as "not applied", without copying it: it cannot tell an assignment that a v3 server made from one that a v4 server removed. Until the last v3 server has stopped, avoid creating Products or Collections, or changing their Channels, on v3 servers. See [Product and Collection assignments](#product-and-collection-assignments). The same holds for ProductVariants: an assignment that a v3 server makes after `migrateStoreCatalog` has run gets no Listing, including those of a Channel that a v3 server creates, and `removeLegacyCatalogAssignmentTables` lists it as "not applied".
-
-Orders that v3 servers place meanwhile have no Store, Market or SalesChannel, so `order.storeId` stays nullable until the removal. Until then, v4 servers don't list them in a Store, and don't find them as a customer's active order. `removeLegacyChannelTables` gives them their Store with `migrateOrdersToStores`, before it drops the v3 tables, and then makes `order.storeId` `NOT NULL`. If an Order still has no Store, it refuses before it drops anything, because MySQL and MariaDB cannot undo a dropped table.
-
-The inventory tracking and out-of-stock threshold helpers clear the v3 Global Settings columns, so the remaining v3 servers stop applying those settings. If your shop depends on either one, stop every v3 server first. See [the inventory tracking guide](/developer-guide/migrating-from-v3/inventory-tracking#during-a-rolling-deployment).
+Rolling back means restoring the backup taken before `run`. v3 cannot run on the upgraded database, with or without `rolling`. `finish` runs once the last v3 server has stopped. v4 logs a warning on startup until then.
 
 ### Removing the legacy tables
 

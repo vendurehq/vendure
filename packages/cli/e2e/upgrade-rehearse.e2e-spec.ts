@@ -25,6 +25,8 @@ import path from 'node:path';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { tableSnapshot } from './upgrade-test-utils.js';
+
 const CLI_DIR = path.join(__dirname, '..');
 const PACKAGES_DIR = path.join(CLI_DIR, '..');
 const requireHere = createRequire(__filename);
@@ -249,37 +251,18 @@ export const config: VendureConfig = {
     }
 
     /**
-     * A hash of what a database holds: each table with its columns and its row count, and the
-     * migrations it has recorded. Two reads of a database nothing changed give the same hash.
+     * A hash of what a database holds: its tables (see {@link tableSnapshot}) and the migrations it
+     * has recorded. Two reads of a database nothing changed give the same hash.
      */
     fingerprint(fixture: LoadedV3Fixture): Promise<string> {
         return this.query(fixture, async dataSource => {
-            const queryRunner = dataSource.createQueryRunner();
-            try {
-                const listing =
-                    DB === 'sqlite'
-                        ? `SELECT name AS name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`
-                        : `SELECT table_name AS name FROM information_schema.tables
-                           WHERE table_type = 'BASE TABLE' AND table_schema = ${DB === 'postgres' ? 'current_schema()' : 'DATABASE()'}`;
-                const names: string[] = (await queryRunner.query(listing))
-                    .map((row: { name?: string; NAME?: string }) => row.name ?? row.NAME!)
-                    .sort((x: string, y: string) => x.localeCompare(y));
-                const parts: unknown[] = [];
-                for (const name of names) {
-                    const [{ n }] = await queryRunner.query(
-                        `SELECT COUNT(*) AS n FROM ${dataSource.driver.escape(name)}`,
-                    );
-                    const table = await queryRunner.getTable(name);
-                    parts.push([name, table?.columns.map(c => `${c.name}:${c.type}`), Number(n)]);
-                }
-                const migrations = await queryRunner.query(
-                    `SELECT ${dataSource.driver.escape('name')} AS name FROM ${dataSource.driver.escape('migrations')} ORDER BY name`,
-                );
-                parts.push(migrations);
-                return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
-            } finally {
-                await queryRunner.release();
-            }
+            const tables = await tableSnapshot(dataSource, DB);
+            const migrations: Array<{ name: string }> = await dataSource.query(
+                `SELECT ${dataSource.driver.escape('name')} AS name FROM ${dataSource.driver.escape('migrations')} ORDER BY name`,
+            );
+            return createHash('sha256')
+                .update(JSON.stringify([tables, migrations]))
+                .digest('hex');
         });
     }
 

@@ -392,7 +392,7 @@ The grants on the default Channel become global assignments by default. Those Ad
 
 ### During a rolling deployment
 
-`migrateChannelsFromV3` keeps the v3 tables, so v3 servers keep working while v4 servers start. If you stop every v3 server and worker before you migrate, the `4-deferred-schema` migration drops them in the same run. For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, or pass `--rolling`, before you generate the migrations. The command then writes no `4-deferred-schema` migration. Its lines, the generated statements which drop `api_key_channels_channel` and the `removeLegacyChannelTables` call, are a comment at the end of the `3-data` migration. Once the last v3 server has stopped, run:
+`migrateChannelsFromV3` keeps the v3 tables, so v3 servers can serve anonymous catalog reads while v4 servers start. Nothing else works on v3 meanwhile, and v3 writes are not supported: see [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment). If you stop every v3 server and worker before you migrate, the `4-deferred-schema` migration drops them in the same run. For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json`, or pass `--rolling`, before you generate the migrations. The command then writes no `4-deferred-schema` migration. Its lines, the generated statements which drop `api_key_channels_channel` and the `removeLegacyChannelTables` call, are a comment at the end of the `3-data` migration. Once the last v3 server has stopped, run:
 
 ```bash
 npx vendure migrate upgrade finish

@@ -579,6 +579,65 @@ async function dropV3Fixture(loaded) {
 
 // --- Command -------------------------------------------------------------------------------
 
+/**
+ * Starts the v3 server of the fixture shop (`v3-server.mjs`) of a release on a database, for
+ * example one that the v4 upgrade has changed. It runs in a child process, with no worker, and
+ * the job queue processes no jobs. Resolves once it listens.
+ *
+ * @param {string} minor - a key of `releases` in versions.json, such as `'3.8'`
+ * @param {object} dbConnectionOptions - TypeORM connection options of the database
+ * @returns {Promise<{ url: string, stop: () => Promise<void> }>}
+ */
+async function startV3Server(minor, dbConnectionOptions) {
+    const installDir = await ensureInstall(releaseOf(minor));
+    const child = childProcess.spawn(process.execPath, [path.join(FIXTURE_DIR, 'v3-server.mjs')], {
+        cwd: installDir,
+        env: {
+            ...process.env,
+            TZ: 'UTC',
+            NODE_OPTIONS: '',
+            V3_SERVER_REQUEST: JSON.stringify({ installDir, dbConnectionOptions }),
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    const port = await new Promise((resolve, reject) => {
+        const onData = chunk => {
+            output += chunk;
+            const match = /V3_SERVER_LISTENING (\d+)/.exec(output);
+            if (match) {
+                resolve(Number(match[1]));
+            }
+        };
+        child.stdout.on('data', onData);
+        child.stderr.on('data', onData);
+        child.on('exit', code =>
+            reject(
+                new Error(
+                    `The v3 server exited with code ${code} before it listened:\n${output.slice(-4000)}`,
+                ),
+            ),
+        );
+    });
+    child.stdout.removeAllListeners('data');
+    child.stderr.removeAllListeners('data');
+    child.stdout.resume();
+    child.stderr.resume();
+    return {
+        url: `http://127.0.0.1:${port}`,
+        stop: () =>
+            new Promise(resolve => {
+                if (child.exitCode !== null) {
+                    resolve();
+                    return;
+                }
+                child.removeAllListeners('exit');
+                child.on('exit', () => resolve());
+                child.kill('SIGTERM');
+            }),
+    };
+}
+
 async function main(argv) {
     const arg = (name, fallback) => {
         const i = argv.indexOf(`--${name}`);
@@ -626,4 +685,5 @@ module.exports = {
     buildV3Fixture,
     loadV3Fixture,
     dropV3Fixture,
+    startV3Server,
 };

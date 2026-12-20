@@ -2457,7 +2457,9 @@ export function getChannelsDataTemplate(
         ? [
               '',
               `        // A rolling deployment ("rolling": true in ${UPGRADE_DECISIONS_FILE}): the v3 tables stay, so`,
-              `        // that the v3 servers keep working. Once the last one has stopped, run`,
+              `        // that v3 servers can serve anonymous catalog reads and search meanwhile. Nothing else works on`,
+              `        // v3: writes by v3 servers are not supported, v3 workers must be stopped, and rolling back`,
+              `        // means restoring the backup. Once the last v3 server has stopped, run`,
               `        // "npx vendure migrate upgrade finish", which writes the lines below into a new migration and`,
               `        // runs it. They show what it runs: do not move them by hand.`,
               ...getDeferredSchemaLines(deferredStatements, entityMapping, decisions, finishSteps.calls).map(
@@ -2553,10 +2555,11 @@ export function getChannelsDeferredSchemaTemplate(
         'removeLegacyChannelTables',
     ]);
     const comment = finish
-        ? `// Drops the v3 tables of the Channels, at the end of a rolling deployment. v3 servers stop working\n` +
-          `// once this has run, so run it once the last one has stopped.`
+        ? `// Drops the v3 tables of the Channels, at the end of a rolling deployment, in which v3 servers\n` +
+          `// served anonymous catalog reads and search only. Run it once the last v3 server has stopped.`
         : `// Drops the v3 tables of the Channels. v3 servers stop working once this has run. For a rolling\n` +
-          `// deployment, in which v3 servers keep running, set "rolling": true in ${UPGRADE_DECISIONS_FILE} and\n` +
+          `// deployment, in which v3 servers keep serving anonymous catalog reads and search (v3 writes are\n` +
+          `// not supported, v3 workers must be stopped), set "rolling": true in ${UPGRADE_DECISIONS_FILE} and\n` +
           `// generate the migrations again.`;
     return `import { removeLegacyChannelTables } from "@vendure/core";
 ${finishSteps.imports.map(line => `${line}\n`).join('')}import { MigrationInterface, QueryRunner } from "typeorm";

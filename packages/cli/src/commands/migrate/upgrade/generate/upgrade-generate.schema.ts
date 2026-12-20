@@ -16,8 +16,9 @@ export const generateInputFields = {
         .boolean()
         .optional()
         .describe(
-            'Keep the v3 tables, so that v3 servers keep running during a rolling deployment. ' +
-                '"vendure migrate upgrade finish" removes them once every v3 server has stopped. ' +
+            'Keep the v3 tables for a rolling deployment: until "vendure migrate upgrade finish", v3 ' +
+                'servers serve anonymous catalog reads and search only, and writes by v3 servers are not ' +
+                'supported. Stop every v3 worker before run. Rolling back means restoring the backup. ' +
                 'Overrides "rolling" of the decisions file',
         ),
 };

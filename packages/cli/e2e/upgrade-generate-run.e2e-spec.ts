@@ -1,16 +1,18 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
- * E2E tests of `vendure migrate upgrade generate` and `run`, on databases that a real Vendure 3.8
- * release wrote (tools/e2e/v3-fixtures), of the database type of `DB`. The built CLI runs in a
+ * E2E tests of `vendure migrate upgrade generate` and `run`, on databases that real Vendure 3
+ * releases wrote (tools/e2e/v3-fixtures), of the database type of `DB`. The built CLI runs in a
  * process of its own, in a v4 project whose `@vendure/core` is the repository's, as a user runs
- * it. The resume tests kill that process inside each kind of upgrade migration with the fault
- * hook of `runMigrations()` (`VENDURE_UPGRADE_FAULT`), and run it again.
+ * it. The full upgrade runs on each release of `FULL_UPGRADE_MINORS`. The resume tests kill that
+ * process inside and between the upgrade migrations of a 3.8 database with the fault hook of
+ * `runMigrations()` (`VENDURE_UPGRADE_FAULT`), and run it again.
  */
 import {
     dropV3Fixture,
     fixtureDbOf,
     LoadedV3Fixture,
     loadV3Fixture,
+    startV3Server,
     V3_FIXTURE_BUILD_TIMEOUT_MS,
     V3_FIXTURE_CUSTOM_FIELDS,
 } from '@tools/e2e/v3-fixtures';
@@ -22,11 +24,19 @@ import path from 'node:path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { tableSnapshot, TableSnapshot } from './upgrade-test-utils.js';
+
 const CLI_DIR = path.join(__dirname, '..');
 const PACKAGES_DIR = path.join(CLI_DIR, '..');
 const requireHere = createRequire(__filename);
 const DB = fixtureDbOf();
+/** The release of the rolling deployment and the resume tests. */
 const MINOR = '3.8';
+/**
+ * The releases of the full upgrade: each one on SQLite and Postgres, and the releases with the
+ * newest schema on MySQL and MariaDB, whose runs take longest.
+ */
+const FULL_UPGRADE_MINORS = DB === 'sqlite' || DB === 'postgres' ? ['3.7', '3.8', '3.9'] : ['3.8', '3.9'];
 /** A full upgrade of the fixture takes a few seconds on SQLite, and up to a minute on a server. */
 const RUN_TIMEOUT_MS = 5 * 60_000;
 
@@ -66,10 +76,10 @@ class UpgradeProject {
         readonly fixture: LoadedV3Fixture,
     ) {}
 
-    static async create(name: string): Promise<UpgradeProject> {
+    static async create(name: string, minor = MINOR): Promise<UpgradeProject> {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vendure-upgrade-${name}-`));
-        const fixture = await loadV3Fixture(MINOR, DB, {
-            name: `upgrade_run_${name}`.replace(/-/g, '_'),
+        const fixture = await loadV3Fixture(minor, DB, {
+            name: `upgrade_run_${name}`.replace(/[-.]/g, '_'),
             sqliteDir: dir,
             sqliteDriver: 'better-sqlite3',
         });
@@ -248,6 +258,11 @@ export const config: VendureConfig = {
         });
     }
 
+    /** The tables of the database. See {@link tableSnapshot}. */
+    snapshot(): Promise<TableSnapshot> {
+        return this.query(dataSource => tableSnapshot(dataSource, DB));
+    }
+
     async executedMigrations(): Promise<string[]> {
         return this.query(async dataSource => {
             const rows: Array<{ name: string }> = await dataSource.query(
@@ -302,12 +317,13 @@ function expectVerified(project: UpgradeProject, phase: 'migrated' | 'finish-pen
     ).toEqual([]);
 }
 
-describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} database (${DB})`, () => {
-    describe('a full upgrade', () => {
+describe(`vendure migrate upgrade generate and run (${DB})`, () => {
+    describe.each(FULL_UPGRADE_MINORS)('a full upgrade of a Vendure %s database', minor => {
         let project: UpgradeProject;
+        let upgraded: TableSnapshot;
 
         beforeAll(async () => {
-            project = await UpgradeProject.create('full');
+            project = await UpgradeProject.create(`full-${minor}`, minor);
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -353,12 +369,14 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
         );
 
         it(
-            'preview saves the counts that the upgrade is expected to produce',
-            () => {
+            'preview saves the counts that the upgrade is expected to produce, and changes nothing',
+            async () => {
+                const before = await project.snapshot();
                 const previewed = project.cli(['migrate', 'upgrade', 'preview', '--output', 'preview.json']);
 
                 expect(previewed.exitCode, previewed.envelope.error?.message).toBe(0);
                 expect(fs.existsSync(path.join(project.dir, 'preview.json'))).toBe(true);
+                expect(await project.snapshot()).toEqual(before);
             },
             RUN_TIMEOUT_MS,
         );
@@ -410,8 +428,9 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
 
         it(
             'run and generate do nothing on the upgraded database',
-            () => {
+            async () => {
                 const files = project.files();
+                upgraded = await project.snapshot();
 
                 const ran = project.cli(['migrate', 'upgrade', 'run']);
                 expect(ran.exitCode).toBe(0);
@@ -421,6 +440,71 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
                 const generated = project.cli(['migrate', 'upgrade', 'generate']);
                 expect(generated.envelope.output).toMatchObject({ nothingToDo: true, files: [] });
                 expect(project.files()).toEqual(files);
+                expect(await project.snapshot()).toEqual(upgraded);
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        // The down() of each upgrade migration: the constraints of the order pricing columns are
+        // reverted, the backfill only loses its record (it overwrote v3 values, so its down() does
+        // nothing), and the files of the Channels refuse, as their data cannot be migrated back
+        it(
+            'migrate revert makes the order pricing columns nullable again, and removes the record of the backfill',
+            async () => {
+                for (const part of ['order-pricing-constraints', 'order-pricing-backfill']) {
+                    const reverted = project.cliWithConsents(['migrate', 'revert']);
+
+                    expect(reverted.exitCode, reverted.envelope.error?.message).toBe(0);
+                    expect(reverted.envelope.output.reverted).toBe(true);
+                    expect(partsOf([reverted.envelope.output.migration])).toEqual([part]);
+                }
+                // The order line columns that the constraints made NOT NULL are nullable again, and
+                // on 3.9 the quote columns that they dropped come back, empty
+                const before = upgraded.order_line.columns;
+                const after = (await project.snapshot()).order_line.columns;
+                const changed = after.filter(column => !before.includes(column));
+                expect(changed.every(column => column.endsWith(' null'))).toBe(true);
+                const madeNullable = changed.filter(column => before.includes(column.replace(/ null$/, '')));
+                expect(madeNullable.length).toBeGreaterThan(0);
+                expect(madeNullable.map(column => column.replace(/ null$/, ''))).toEqual(
+                    before.filter(column => !after.includes(column)),
+                );
+                const restored = changed.filter(column => !madeNullable.includes(column));
+                expect(restored.map(column => column.split(' ')[0])).toEqual(
+                    minor === '3.9' ? ['quotedLinePrice', 'quotedQuantity'] : [],
+                );
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'migrate revert refuses to revert the upgrade of the Channels',
+            async () => {
+                const refused = project.cliWithConsents(['migrate', 'revert']);
+
+                expect(refused.exitCode).toBe(1);
+                expect(refused.envelope.error).toMatchObject({ code: 'migrate.revert-failed' });
+                expect(refused.envelope.error!.message).toContain('Restore the backup');
+                expect(partsOf((await project.executedMigrations()).filter(n => n.startsWith('V4')))).toEqual(
+                    expectedParts.slice(0, -2),
+                );
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'run applies the reverted migrations again',
+            async () => {
+                const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+
+                expect(ran.exitCode, ran.envelope.error?.message).toBe(0);
+                expect(partsOf(ran.envelope.output.migrationsRan)).toEqual(expectedParts.slice(-2));
+                expect(await project.snapshot()).toEqual(upgraded);
+                expectVerified(project, 'migrated');
+                // The second backfill changed no count of the preview
+                const compared = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
+                expect(compared.exitCode, JSON.stringify(compared.envelope.output?.findings)).toBe(0);
+                expect(compared.envelope.output.comparison).toMatchObject({ matches: true, differences: [] });
             },
             RUN_TIMEOUT_MS,
         );
@@ -475,6 +559,41 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
             RUN_TIMEOUT_MS,
         );
 
+        // What a rolling deployment promises: until finish, a v3 server serves anonymous catalog
+        // reads and search. Writes by v3 servers are not supported, so they are not tested
+        it(
+            'a v3 server on the database serves anonymous catalog reads and search',
+            async () => {
+                const server = await startV3Server(MINOR, project.fixture.dbConnectionOptions);
+                try {
+                    const shop = async (query: string) => {
+                        const response = await fetch(`${server.url}/shop-api`, {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ query }),
+                        });
+                        const body = (await response.json()) as { data?: any; errors?: unknown[] };
+                        expect(body.errors, JSON.stringify(body.errors)).toBeUndefined();
+                        return body.data;
+                    };
+                    const { products } = await shop(
+                        '{ products(options: { take: 100 }) { totalItems items { slug variants { sku priceWithTax } } } }',
+                    );
+                    expect(products.items.length).toBeGreaterThan(0);
+                    const { slug } = products.items[0];
+                    const { product } = await shop(`{ product(slug: "${slug}") { slug name } }`);
+                    expect(product.slug).toBe(slug);
+                    const { search } = await shop(
+                        '{ search(input: { term: "mug", groupByProduct: true }) { totalItems items { slug } } }',
+                    );
+                    expect(search.totalItems).toBeGreaterThan(0);
+                } finally {
+                    await server.stop();
+                }
+            },
+            V3_FIXTURE_BUILD_TIMEOUT_MS,
+        );
+
         it(
             'verify finds nothing missing while the v3 tables are kept',
             () => {
@@ -499,19 +618,26 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
     /**
      * A kill inside each kind of upgrade migration, after some of its statements: the schema
      * migrations, the data migrations and the order pricing backfill, which runs without a
-     * transaction. Running the upgrade again finishes it.
+     * transaction. A kill after 0 statements stops the run between two migrations, and the
+     * schema migration is also killed after its first statement. Running the upgrade again
+     * finishes it, with the counts that the preview gave before the first run.
      */
     describe.each([
         ...(DB === 'postgres' ? [{ part: 'timestamptz', statements: 3 }] : []),
         { part: '1-prepare', statements: 5 },
+        { part: '2-schema', statements: 1 },
         { part: '2-schema', statements: 10 },
         { part: '3-data', statements: 40 },
+        { part: '4-deferred-schema', statements: 0 },
         { part: 'order-pricing-backfill', statements: 5 },
-    ])('a run killed inside $part', ({ part, statements }) => {
+        { part: 'order-pricing-constraints', statements: 1 },
+    ])('a run killed inside $part after $statements statements', ({ part, statements }) => {
         let project: UpgradeProject;
 
         beforeAll(async () => {
-            project = await UpgradeProject.create(`fault-${part}`);
+            project = await UpgradeProject.create(`fault-${part}-${statements}`);
+            const previewed = project.cli(['migrate', 'upgrade', 'preview', '--output', 'preview.json']);
+            expect(previewed.exitCode, previewed.envelope.error?.message).toBe(0);
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -561,9 +687,46 @@ describe(`vendure migrate upgrade generate and run, on a Vendure ${MINOR} databa
         );
 
         it(
-            'verify finds the upgrade complete',
+            'verify finds the upgrade complete, with the counts of the preview',
             () => {
                 expectVerified(project, 'migrated');
+                const compared = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
+                expect(compared.exitCode, JSON.stringify(compared.envelope.output?.findings)).toBe(0);
+                expect(compared.envelope.output.comparison).toMatchObject({ matches: true, differences: [] });
+            },
+            RUN_TIMEOUT_MS,
+        );
+    });
+
+    // The down() of the timestamptz conversion, which runs before the migrations of the Channels:
+    // a run stopped after it can be reverted
+    describe.runIf(DB === 'postgres')('the timestamptz conversion reverted', () => {
+        let project: UpgradeProject;
+        let v3: TableSnapshot;
+
+        beforeAll(async () => {
+            project = await UpgradeProject.create('revert-timestamptz');
+            v3 = await project.snapshot();
+        }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+        afterAll(async () => {
+            await project?.close();
+        });
+
+        it(
+            'migrate revert gives the date columns back their v3 type',
+            async () => {
+                const killed = project.cliWithConsents(['migrate', 'upgrade', 'run'], {
+                    VENDURE_UPGRADE_FAULT: '1-prepare:0',
+                });
+                expect(killed.signal).toBe('SIGKILL');
+                expect((await project.snapshot()).order).not.toEqual(v3.order);
+
+                const reverted = project.cliWithConsents(['migrate', 'revert']);
+
+                expect(reverted.exitCode, reverted.envelope.error?.message).toBe(0);
+                expect(partsOf([reverted.envelope.output.migration])).toEqual(['timestamptz']);
+                expect(await project.snapshot()).toEqual(v3);
             },
             RUN_TIMEOUT_MS,
         );

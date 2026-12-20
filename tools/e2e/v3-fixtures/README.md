@@ -38,6 +38,18 @@ A build takes about a minute per release and database: 10 s for the npm install 
 
 `loadV3Fixture()` and `dropV3Fixture()` in `v3-fixtures.js` load and drop a fixture without opening it, for example to start a test server on it.
 
+`startV3Server(minor, dbConnectionOptions)` starts the v3 server of the fixture shop (`v3-server.mjs`) of a release on any database, in a child process with no worker. The rolling test of `upgrade-generate-run.e2e-spec.ts` uses it to check what a v3 server still serves after `migrate upgrade run --rolling`: anonymous catalog reads and search.
+
+## Where the upgrade specs run
+
+The specs that upgrade a fixture are `UPGRADE_SPECS` in `.github/workflows/scripts/plan-tests.js`. A pull request to `major` that changes the upgrade code runs them on SQLite. The `v3 upgrade e2e` workflow (`.github/workflows/upgrade_e2e.yml`) runs them on every database after the push to `major`. To run them locally on one database:
+
+```bash
+DB=mariadb bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli
+```
+
+The CLI spec `upgrade-generate-run.e2e-spec.ts` upgrades each release (3.8 and 3.9 on MySQL and MariaDB, whose runs take longest), checks that a second run changes nothing, reverts the constraints of the order pricing columns with `migrate revert` (the backfill is not undone: its `down()` only removes its record), refuses to revert the Channels, and resumes runs that the fault hook (`VENDURE_UPGRADE_FAULT`) killed inside and between the migrations of a 3.8 database.
+
 ## Adding a release
 
 Add it to `releases` in `versions.json`. The seed uses only the Admin and Shop APIs of 3.7 and later.

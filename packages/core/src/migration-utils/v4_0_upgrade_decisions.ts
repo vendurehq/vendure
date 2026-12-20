@@ -80,9 +80,11 @@ export interface V4UpgradeDecisions {
     v38RescaleRan?: boolean;
     /**
      * @description
-     * A rolling deployment, in which v3 servers keep running while the database is migrated.
-     * The generated migrations then keep the v3 tables, and a later migration removes them once
-     * the last v3 server has stopped.
+     * A rolling deployment, in which v3 servers keep serving anonymous catalog reads and search
+     * while the database is migrated. Writes by v3 servers are not supported, v3 workers must be
+     * stopped before the migrations run, and rolling back means restoring the backup. The
+     * generated migrations keep the v3 tables, and a later migration removes them once the last v3
+     * server has stopped.
      *
      * @default false
      */
