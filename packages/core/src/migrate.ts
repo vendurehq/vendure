@@ -1284,7 +1284,9 @@ export async function writeMigrationFiles(
                     : '') +
                 (storeRecordUpgrade
                     ? `// The storeId columns of StoreRecord plugin entities are added nullable here.\n` +
-                      `// migrateStoreRecordEntity() fills them; make them NOT NULL once there are no conflicts.\n`
+                      (channelsUpgrade
+                          ? `// migrateChannelsFromV3() fills them, and removeLegacyChannelTables() sets NOT NULL once every row has a Store.\n`
+                          : `// migrateStoreRecordEntity() fills them; make them NOT NULL once there are no conflicts.\n`)
                     : ''),
         );
         const schema = { file: schemaFile, content: schemaContent };

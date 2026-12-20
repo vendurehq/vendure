@@ -52,6 +52,7 @@ import {
     migrateStoreAwareEntity,
     migrateStoreRecordEntity,
     PluginEntityMigrationResult,
+    requireStoreRecordStores,
 } from './v4_0_plugin_entities';
 import { migratePoolScopedEntity, PoolScopedEntityMigrationResult } from './v4_0_pool_scoped_entity';
 import {
@@ -335,6 +336,12 @@ export interface LegacyChannelTablesRemovalResult {
     stockLocationChannelsDropped: boolean;
     /** The v3 `channel` table and the other v3 `channels` join tables. */
     channelTables: LegacyChannelTableDropResult;
+    /**
+     * The StoreRecord plugin entities of `entities` whose `storeId` column was not made NOT NULL,
+     * as rows have no Store, with the number of such rows. Give each row its Store, then generate
+     * a migration, which makes the column NOT NULL.
+     */
+    storeRecordsWithoutStore: Array<{ entity: string; rows: number }>;
 }
 
 type Log = Required<ChannelsMigrationOptions>['log'];
@@ -582,6 +589,10 @@ export async function migrateChannelsFromV3(
  * `api_key_channels_channel`, and runs {@link migrateStockLocationsToStores} again, for the
  * StockLocation assignments which v3 servers made since.
  *
+ * It makes the `storeId` column of each `StoreRecord` entity of `entities` NOT NULL, unless rows
+ * have no Store, such as the conflicts of {@link migrateStoreRecordEntity}. It lists those in the
+ * result's `storeRecordsWithoutStore`, and logs them as a warning.
+ *
  * Last, it drops the other v3 `channels` join tables: those of the core entities, and those of the
  * plugin entities of `entities`, the mapping which `migrateChannelsFromV3` migrated. Then it drops
  * the `v4_seller_channel` record of the Seller detection and the `channel` table. It keeps a table
@@ -644,6 +655,21 @@ export async function removeLegacyChannelTables(
                     .join('\n'),
         );
     }
+    // The schema migration added the storeId column of the StoreRecord plugin entities nullable
+    const storeRecordsWithoutStore: LegacyChannelTablesRemovalResult['storeRecordsWithoutStore'] = [];
+    for (const entity of pluginEntities.filter(e => e.shape === 'StoreRecord')) {
+        const rows = await requireStoreRecordStores(queryRunner, entity.target);
+        if (rows) {
+            storeRecordsWithoutStore.push({ entity: entity.name, rows });
+        }
+    }
+    if (storeRecordsWithoutStore.length) {
+        log.warn(
+            'Not applied: the storeId column of these StoreRecord entities stays nullable, as rows have no ' +
+                `Store: ${storeRecordsWithoutStore.map(e => `${e.entity} (${e.rows} row(s))`).join(', ')}. ` +
+                'Give each row its Store, then generate a migration, which makes the column NOT NULL.',
+        );
+    }
     // Last: the steps above read the channel table
     const channelTables = await dropLegacyChannelTables(queryRunner, {
         log,
@@ -660,6 +686,7 @@ export async function removeLegacyChannelTables(
         stockLocationStores,
         stockLocationChannelsDropped: channelTables.dropped.includes('stock_location_channels_channel'),
         channelTables,
+        storeRecordsWithoutStore,
     };
 }
 
