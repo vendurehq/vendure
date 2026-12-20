@@ -191,5 +191,195 @@ describe('Job class', () => {
                 },
             });
         });
+
+        describe('shared references', () => {
+            it('keeps an object that is referenced from two places', () => {
+                const item = { sku: 'A' };
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { item, box: { item } },
+                });
+
+                expect(job.data).toEqual({ item: { sku: 'A' }, box: { item: { sku: 'A' } } });
+            });
+
+            it('keeps a shared object regardless of key order', () => {
+                const item = { sku: 'A' };
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { box: { item }, item },
+                });
+
+                expect(job.data).toEqual({ box: { item: { sku: 'A' } }, item: { sku: 'A' } });
+            });
+
+            it('keeps a shared object at the same depth', () => {
+                const item = { sku: 'A' };
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { first: { item }, second: { item } },
+                });
+
+                expect(job.data).toEqual({ first: { item: { sku: 'A' } }, second: { item: { sku: 'A' } } });
+            });
+
+            it('keeps a shared object at mixed depths', () => {
+                const item = { sku: 'A' };
+
+                const expected = {
+                    a: { b: { c: { item: { sku: 'A' } } } },
+                    b: { item: { sku: 'A' } },
+                    item: { sku: 'A' },
+                };
+
+                const shallowFirst = new Job({
+                    queueName: 'test',
+                    data: { item, b: { item }, a: { b: { c: { item } } } },
+                });
+                const deepFirst = new Job({
+                    queueName: 'test',
+                    data: { a: { b: { c: { item } } }, b: { item }, item },
+                });
+
+                expect(shallowFirst.data).toEqual(expected);
+                expect(deepFirst.data).toEqual(expected);
+            });
+
+            it('keeps a shared object inside arrays', () => {
+                const item = { sku: 'A' };
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { items: [item, item], nested: [[item], { item }], item },
+                });
+
+                expect(job.data).toEqual({
+                    items: [{ sku: 'A' }, { sku: 'A' }],
+                    nested: [[{ sku: 'A' }], { item: { sku: 'A' } }],
+                    item: { sku: 'A' },
+                });
+            });
+
+            it('keeps a shared class instance with getters', () => {
+                class Item {
+                    get sku() {
+                        return 'A';
+                    }
+                }
+                const item = new Item();
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { item, box: { item } } as any,
+                });
+
+                expect(job.data).toEqual({ item: { sku: 'A' }, box: { item: { sku: 'A' } } });
+            });
+
+            it('can be stringified as JSON', () => {
+                const item = { sku: 'A' };
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { item, box: { item } },
+                });
+
+                expect(JSON.parse(JSON.stringify(job.data))).toEqual({
+                    item: { sku: 'A' },
+                    box: { item: { sku: 'A' } },
+                });
+            });
+
+            it('marks a real cycle in each place a shared object is reached', () => {
+                const shared: any = { name: 'shared' };
+                shared.self = shared;
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { a: shared, b: { shared } },
+                });
+
+                expect(job.data).toEqual({
+                    a: { name: 'shared', self: '[circular *a.self]' },
+                    b: { shared: { name: 'shared', self: '[circular *b.shared.self]' } },
+                });
+            });
+
+            it('marks a cycle that points to an ancestor of a shared object', () => {
+                const item: any = { sku: 'A' };
+                const box: any = { item };
+                item.box = box;
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: { item, box },
+                });
+
+                expect(job.data).toEqual({
+                    item: { sku: 'A', box: { item: '[circular *item.box.item]' } },
+                    box: { item: { sku: 'A', box: '[circular *box.item.box]' } },
+                });
+            });
+
+            it('marks a cycle back to the root while keeping shared siblings', () => {
+                const item = { sku: 'A' };
+                const root: any = { item, box: { item } };
+                root.box.root = root;
+
+                const job = new Job({
+                    queueName: 'test',
+                    data: root,
+                });
+
+                expect(job.data).toEqual({
+                    item: { sku: 'A' },
+                    box: { item: { sku: 'A' }, root: '[circular *box.root]' },
+                });
+            });
+
+            describe('depth limit', () => {
+                const wrap = (value: any, levels: number) => {
+                    let node = value;
+                    for (let i = 0; i < levels; i++) {
+                        node = { next: node };
+                    }
+                    return node;
+                };
+                const unwrap = (value: any, levels: number) => {
+                    let node = value;
+                    for (let i = 0; i < levels; i++) {
+                        node = node.next;
+                    }
+                    return node;
+                };
+
+                it('keeps a shared object that is within the depth limit', () => {
+                    const item = { sku: 'A' };
+
+                    const job = new Job({
+                        queueName: 'test',
+                        data: { item, deep: wrap(item, 8) },
+                    });
+
+                    expect(job.data.item).toEqual({ sku: 'A' });
+                    expect(unwrap(job.data.deep, 8)).toEqual({ sku: 'A' });
+                });
+
+                it('stops at the depth limit without dropping the shallow copy', () => {
+                    const item = { sku: 'A' };
+
+                    const job = new Job({
+                        queueName: 'test',
+                        data: { item, deep: wrap(item, 10) },
+                    });
+
+                    expect(job.data.item).toEqual({ sku: 'A' });
+                    expect(unwrap(job.data.deep, 10)).toBe('[max depth reached]');
+                });
+            });
+        });
     });
 });
