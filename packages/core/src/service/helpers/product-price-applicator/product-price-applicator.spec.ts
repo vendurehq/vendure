@@ -1,9 +1,10 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
+import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
@@ -14,6 +15,7 @@ import {
     zoneDefault,
     zoneOther,
 } from '../../../testing/order-test-utils';
+import { OrderTaxTargetResolver } from '../order-pricing/order-tax-target-resolver';
 import { translateEntity } from '../utils/translate-entity';
 
 import { ProductPriceApplicator } from './product-price-applicator';
@@ -93,7 +95,12 @@ describe('ProductPriceApplicator', () => {
         const applicator = new (ProductPriceApplicator as any)(
             mockConfigService,
             mockTaxRateService,
-            mockZoneService,
+            new (OrderTaxTargetResolver as any)(
+                mockConfigService,
+                mockZoneService,
+                mockTaxRateService,
+                requestCache,
+            ),
             requestCache,
             withCatalogOffers(resolver as CatalogPricesResolver),
         ) as ProductPriceApplicator;
@@ -140,6 +147,31 @@ describe('ProductPriceApplicator', () => {
         const variantA2 = createVariant();
         await applicator.applyStorePriceAndTax(variantA2, ctx);
         expect(variantA2.taxRateApplied.value).toBe(20);
+    });
+
+    // The variants of an Order and the lines of the Order are taxed in the same Zone
+    it('resolves the tax Zone of an Order once for the Order and its variants', async () => {
+        const applicator = createApplicator();
+        const resolver: OrderTaxTargetResolver = (applicator as any).taxTargetResolver;
+        const { taxZoneStrategy } = (resolver as any).configService.taxOptions;
+        const determineTaxZone = vi.spyOn(taxZoneStrategy, 'determineTaxZone');
+        const ctx = new RequestContext({
+            apiType: 'shop',
+            ...storeScopeOf({ id: 'store-a', defaultTaxZone: zoneDefault }),
+            authorizedAsOwnerOnly: false,
+            isAuthorized: true,
+        });
+        const order = new Order({ id: 'order-1' });
+
+        const { zone } = await resolver.determineTaxTarget(ctx, order);
+        const variant = await applicator.applyStorePriceAndTax(
+            new ProductVariant({ id: 'variant-1', taxCategory: taxCategoryStandard }),
+            ctx,
+            order,
+        );
+
+        expect(determineTaxZone).toHaveBeenCalledTimes(1);
+        expect(variant.taxRateApplied.zone.id).toBe(zone.id);
     });
 
     // Only a Seller context and a global context may have no Store, and so no Market

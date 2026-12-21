@@ -54,8 +54,7 @@ describe('countTaxLines()', () => {
 });
 
 describe('applyRoundingPartLimit()', () => {
-    const defaultLimit = (c: RequestContext, o: Order, d: number) => d;
-    const options = { moneyPrecision: () => 2, limit: defaultLimit };
+    const options = { moneyPrecision: () => 2 };
 
     it('keeps a run without rounding parts final', async () => {
         const s = snapshot([]);
@@ -119,24 +118,36 @@ describe('applyRoundingPartLimit()', () => {
         );
     });
 
-    it('takes a configured number, or a function of the context, the order and the default', async () => {
+    it('takes a configured number in place of the default', async () => {
         expect(
             await applyRoundingPartLimit(ctx, order, snapshot([10]), { ...options, limit: 10 }),
         ).toBeUndefined();
+        expect(await applyRoundingPartLimit(ctx, order, snapshot([11]), { ...options, limit: 10 })).toBe(
+            'The rounding parts total 11, over the limit of 10',
+        );
+    });
+
+    it("takes the strategy's limit, which gets the configured or the default limit", async () => {
         const seen: Array<[RequestContext, Order, number]> = [];
-        const limit = (c: RequestContext, o: Order, d: number) => {
-            seen.push([c, o, d]);
-            return Promise.resolve(d * 5);
+        const strategy = {
+            roundingPartLimit: (c: RequestContext, o: Order, limit: number) => {
+                seen.push([c, o, limit]);
+                return Promise.resolve(limit * 5);
+            },
         };
         expect(
-            await applyRoundingPartLimit(ctx, order, snapshot([5]), { ...options, limit }),
+            await applyRoundingPartLimit(ctx, order, snapshot([5]), { ...options, strategy }),
         ).toBeUndefined();
-        expect(await applyRoundingPartLimit(ctx, order, snapshot([6]), { ...options, limit })).toBe(
+        expect(await applyRoundingPartLimit(ctx, order, snapshot([6]), { ...options, strategy })).toBe(
             'The rounding parts total 6, over the limit of 5',
         );
+        expect(
+            await applyRoundingPartLimit(ctx, order, snapshot([10]), { ...options, limit: 2, strategy }),
+        ).toBeUndefined();
         expect(seen).toEqual([
             [ctx, order, 1],
             [ctx, order, 1],
+            [ctx, order, 2],
         ]);
     });
 });

@@ -16,12 +16,10 @@ export * from './helpers/locale-string-hydrator/locale-string-hydrator';
 export * from './helpers/order-merger/order-merger';
 export * from './helpers/order-modifier/order-modifier';
 export * from './helpers/order-pricing/order-price-snapshot';
-export * from './helpers/order-pricing/order-pricing-runner';
 export {
     createPricingWorkingCopy,
     isPricingWorkingCopy,
 } from './helpers/order-pricing/order-pricing-working-copy';
-export * from './helpers/order-pricing/prorate';
 export * from './helpers/order-splitter/order-splitter';
 export * from './helpers/order-state-machine/order-state';
 export * from './helpers/order-state-machine/order-state-machine';
@@ -29,7 +27,7 @@ export * from './helpers/owner-access-checker/owner-access-checker';
 export * from './helpers/password-cipher/password-cipher';
 export * from './helpers/payment-state-machine/payment-state';
 export * from './helpers/price-resolver/price-resolver';
-export * from './helpers/price-list/base-price.service';
+export type { BasePrice } from './helpers/price-list/base-price.service';
 export * from './helpers/price-list/global-default-price-list';
 export * from './helpers/product-price-applicator/product-price-applicator';
 export * from './helpers/refund-state-machine/refund-state';
@@ -48,6 +46,8 @@ export * from './helpers/translatable-saver/translatable-saver';
 export * from './helpers/translator/translator.service';
 export * from './helpers/utils/order-utils';
 export * from './helpers/utils/patch-entity';
+export * from './helpers/utils/out-of-stock-threshold';
+export * from './helpers/utils/track-inventory';
 export { getActivePoolId, getReadPoolId, isInReadPool } from './helpers/utils/pool-scope';
 export type { RoleAssignmentPair, RoleAssignmentScope } from './helpers/utils/role-assignment-scope';
 export * from './helpers/utils/save-surcharge-prices';

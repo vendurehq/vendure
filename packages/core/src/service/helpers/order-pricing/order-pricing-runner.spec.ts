@@ -53,7 +53,6 @@ describe('OrderPricingRunner', () => {
         {
             orderOptions: {
                 orderPricingStrategy: strategy,
-                roundingPartLimit: (ctx: RequestContext, order: Order, defaultLimit: number) => defaultLimit,
             },
             entityOptions: { moneyStrategy: {} },
         } as unknown as ConfigService,

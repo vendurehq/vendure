@@ -2,7 +2,6 @@ import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TaxRateService, ZoneTaxRateOverlap } from '../../services/tax-rate.service';
 
@@ -36,8 +35,9 @@ export const ambiguousZoneRates = defineError<ZoneTaxRateOverlap>({
 
 /**
  * No country matches two zone rates of one tax category without a country rate of its own. It only
- * matters when the tax zone depends on the address: the {@link DefaultTaxZoneStrategy} always uses
- * the default tax zone of the Market, so the check reports nothing with it.
+ * matters when the tax zone depends on the address: a TaxZoneStrategy whose `taxZoneSource` is
+ * `'market'`, such as the {@link DefaultTaxZoneStrategy}, always uses the default tax zone of the
+ * Market, so the check reports nothing with it.
  *
  * Without a `store`, only the global rates are checked. With one, only the overlaps which involve
  * a rate of that Store are reported.
@@ -48,7 +48,7 @@ export async function checkTaxRateOverlaps(
     taxZoneStrategy: TaxZoneStrategy,
     store?: { storeId: ID },
 ): Promise<StoreReadinessFinding[]> {
-    if (taxZoneStrategy instanceof DefaultTaxZoneStrategy) {
+    if (taxZoneStrategy.taxZoneSource === 'market') {
         return [];
     }
     const found = await taxRateService.findOverlappingZoneRates(ctx, store?.storeId ?? null);

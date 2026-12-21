@@ -14,7 +14,6 @@ import {
     markStrategyParts,
     OwnedParts,
     ownedParts,
-    quotedParts,
     strategyPartViolations,
     withoutStrategyParts,
 } from '../../../common/order-pricing/strategy-parts';
@@ -69,10 +68,6 @@ export interface OrderPricingRun {
     workingCopy?: Order;
     changedLineIds: ID[];
     shippingSelectionChanged?: boolean;
-    /**
-     * `false` when the caller has set the list prices of the lines already.
-     */
-    priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     promotions: Promotion[];
@@ -111,6 +106,8 @@ export interface OrderPricingRunResult {
  *
  * `priceOrder()` doesn't change the Order. `priceAndStore()` writes the result to it, for the
  * caller to save.
+ *
+ * @internal
  */
 @Injectable()
 export class OrderPricingRunner {
@@ -184,7 +181,6 @@ export class OrderPricingRunner {
             order: workingCopy,
             changedLineIds: run.changedLineIds,
             shippingSelectionChanged: run.shippingSelectionChanged,
-            priceLines: run.priceLines,
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
@@ -196,12 +192,9 @@ export class OrderPricingRunner {
             ...orderScope(ctx, order),
             ...(order.sellerId != null ? { seller: await this.findSeller(ctx, order.sellerId) } : {}),
         });
-        result.lines = markStrategyParts(result.lines, orderLineId => {
-            const line = workingCopy.lines?.find(l => idsAreEqual(l.id, orderLineId));
-            const quote = line && quotedParts(line);
-            const before = ownedBefore.lines.get(String(orderLineId));
-            return [...(before ? [before] : []), ...(quote ? [quote] : [])];
-        });
+        result.lines = markStrategyParts(result.lines, orderLineId =>
+            ownedBefore.lines.get(String(orderLineId)),
+        );
         // The prorated unit prices include the strategy's parts, by their per-unit value
         result.lines = addStrategyPartsToUnitPrices(
             result.lines,
@@ -218,7 +211,7 @@ export class OrderPricingRunner {
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
-        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot);
+        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot, strategy);
         const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
         return {
             runResult,
@@ -228,7 +221,7 @@ export class OrderPricingRunner {
     }
 
     /**
-     * Over `orderOptions.roundingPartLimit`, the snapshot becomes an estimate with a
+     * Over the rounding part limit, the snapshot becomes an estimate with a
      * `ROUNDING_LIMIT_EXCEEDED` problem, so the Order can't be paid until the difference is
      * explained.
      */
@@ -236,11 +229,13 @@ export class OrderPricingRunner {
         ctx: RequestContext,
         pricedOrder: Order,
         snapshot: OrderPriceSnapshot,
+        strategy: OrderPricingStrategy,
     ) {
         // The priced working copy: its currency is the snapshot's, including a change in this run.
         const exceeded = await applyRoundingPartLimit(ctx, pricedOrder, snapshot, {
             moneyPrecision: () => getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
             limit: this.configService.orderOptions.roundingPartLimit,
+            strategy,
         });
         if (exceeded) {
             Logger.error(`Order ${String(pricedOrder.id)}: ${exceeded}`, 'OrderPricing');
@@ -546,7 +541,6 @@ export function orderPricingFingerprint(
         | 'options'
         | 'changedLineIds'
         | 'shippingSelectionChanged'
-        | 'priceLines'
         | 'promotions'
         | 'keptLines'
         | 'previous'
@@ -631,7 +625,6 @@ export function orderPricingFingerprint(
         keptLineIds: (run.keptLines ?? []).map(l => String(l.orderLineId)),
         previousLines: run.previous ? run.previous.lines : null,
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
-        priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
     };
     return createHash('sha256').update(JSON.stringify(intent)).digest('hex');

@@ -1,11 +1,15 @@
 import {
-    LinePriceCalculationInput,
+    ExternalLinePrice,
     Order,
     OrderItemPriceCalculationStrategy,
+    OrderPriceResult,
+    OrderPricingInput,
+    OrderPricingStrategy,
     PriceCalculationResult,
     ProductVariant,
     RequestContext,
     roundMoney,
+    StrategyLayer,
 } from '@vendure/core';
 
 /**
@@ -33,24 +37,26 @@ export class TestOrderItemPriceCalculationStrategy implements OrderItemPriceCalc
     }
 }
 
-export class TestQuotedLinePriceStrategy extends TestOrderItemPriceCalculationStrategy {
-    /** The number of lines in each call, so tests can check that the lines are priced together. */
-    static calls: number[] = [];
+/**
+ * Quotes gift-wrapped lines of 10 or more units as a whole line total, as an external system
+ * would, through `OrderPricingInput.linePrices`. The other lines keep the unit prices of the
+ * OrderItemPriceCalculationStrategy.
+ */
+export class TestQuotedLinePriceLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+    static priority = 100;
 
-    calculateLinePrices(
-        ctx: RequestContext,
-        order: Order,
-        lines: LinePriceCalculationInput[],
-    ): Array<PriceCalculationResult | undefined> {
-        TestQuotedLinePriceStrategy.calls.push(lines.length);
-        return lines.map(({ orderLineCustomFields, quantity }) => {
-            if (orderLineCustomFields.giftWrap && quantity >= 10) {
-                // Lines below 20 units pay a fixed fee, so a new quote differs from a scaled one.
-                const fee = quantity < 20 ? 100 : 0;
-                return { price: Math.round((1010 * 95 * quantity) / 100) + fee, priceIncludesTax: true };
+    async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
+        const linePrices = input.order.lines.flatMap((line): ExternalLinePrice[] => {
+            const { quantity } = line;
+            if (!(line.customFields as any)?.giftWrap || quantity < 10) {
+                return [];
             }
-            return undefined;
+            // Lines below 20 units pay a fixed fee, so a new quote differs from a scaled one.
+            const fee = quantity < 20 ? 100 : 0;
+            const price = Math.round((1010 * 95 * quantity) / 100) + fee;
+            return [{ orderLineId: line.id, price, priceIncludesTax: true }];
         });
+        return await this.inner.priceOrder(ctx, { ...input, linePrices });
     }
 }
 
