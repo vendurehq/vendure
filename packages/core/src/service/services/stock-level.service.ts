@@ -51,7 +51,7 @@ export interface StockLevelReadOptions {
      * The lock covers every StockLevel row of the ProductVariant, whatever its
      * {@link StockLocation} or Store, because that is the set the figures are derived from.
      * Two checkouts of the same variant therefore wait for each other even when they draw on
-     * different stock locations, which {@link MultiChannelStockLocationStrategy} otherwise
+     * different stock locations, which {@link MultiStoreStockLocationStrategy} otherwise
      * treats as independent.
      *
      * @default false

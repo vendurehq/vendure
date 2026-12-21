@@ -337,7 +337,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
 /**
  * @description
  * The DefaultStockLocationStrategy was the default implementation of the {@link StockLocationStrategy}
- * prior to the introduction of the {@link MultiChannelStockLocationStrategy}.
+ * prior to the introduction of the {@link MultiStoreStockLocationStrategy}.
  * It assumes only a single StockLocation and that all stock is allocated from that location. When
  * more than one StockLocation or Store is used, it will not behave as expected.
  *

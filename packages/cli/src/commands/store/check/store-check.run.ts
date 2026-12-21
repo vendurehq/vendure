@@ -7,7 +7,7 @@ import { projectResolutionFailure, resolveDevServerStateProject } from '../../de
 import { storeCheckErrors } from './store-check.errors.js';
 import { StoreCheckFinding, StoreCheckOutput } from './store-check.schema.js';
 
-const STORE_READINESS_QUERY = /* GraphQL */ `
+export const STORE_READINESS_QUERY = /* GraphQL */ `
     query StoreReadiness {
         storeReadiness {
             ready
@@ -15,7 +15,7 @@ const STORE_READINESS_QUERY = /* GraphQL */ `
                 code
                 severity
                 message
-                channelId
+                storeId
                 zoneId
                 countryCode
                 taxCategoryId

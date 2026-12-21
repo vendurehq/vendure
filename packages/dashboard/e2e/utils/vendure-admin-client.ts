@@ -37,7 +37,7 @@ export class VendureAdminClient {
 
     /**
      * @param salesChannelToken - runs the operation in the Store of that SalesChannel (the
-     * `vendure-token` header); without it, in the global scope.
+     * `vendure-sales-channel-token` header); without it, in the global scope.
      * @param headers - more request headers, such as the Seller header (`vendure-seller`).
      */
     async gql(
@@ -51,7 +51,7 @@ export class VendureAdminClient {
             headers: {
                 Authorization: `Bearer ${this.authToken}`,
                 ...((salesChannelToken ?? this.options.salesChannelToken)
-                    ? { 'vendure-token': salesChannelToken ?? this.options.salesChannelToken }
+                    ? { 'vendure-sales-channel-token': salesChannelToken ?? this.options.salesChannelToken }
                     : {}),
                 ...headers,
             },

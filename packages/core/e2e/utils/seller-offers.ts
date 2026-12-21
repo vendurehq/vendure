@@ -105,7 +105,7 @@ async function copyShopPricesToSellerBaseList(
     const currencyCode = ctx.requireCurrencyCode();
     const shopPrices = [];
     for (const variant of variants) {
-        const priced = await productVariantService.applyChannelPriceAndTax(variant, ctx);
+        const priced = await productVariantService.applyStorePriceAndTax(variant, ctx);
         if (priced.listPrice != null) {
             shopPrices.push({
                 variantId: variant.id,

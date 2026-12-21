@@ -19,8 +19,8 @@ vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOr
     ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
-vi.mock('../helpers/channel-enabled-checker/catalog-gates', async importOriginal => ({
-    ...(await importOriginal<typeof import('../helpers/channel-enabled-checker/catalog-gates')>()),
+vi.mock('../helpers/store-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/store-enabled-checker/catalog-gates')>()),
     catalogGateFailsCondition: vi.fn(() => '1 = 0'),
 }));
 
@@ -91,7 +91,7 @@ function build(overrides: Record<string, unknown> = {}) {
         requestContextService: { create: vi.fn(() => Promise.resolve({ storeId: 1 })) },
         roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
-        priceListResolver: {},
+        priceResolver: {},
         productVariantService: {},
         ...overrides,
     };
@@ -107,7 +107,7 @@ function build(overrides: Record<string, unknown> = {}) {
         deps.requestContextService,
         deps.roleService,
         deps.passwordCipher,
-        deps.priceListResolver,
+        deps.priceResolver,
         deps.productVariantService,
     );
     return { service, deps };

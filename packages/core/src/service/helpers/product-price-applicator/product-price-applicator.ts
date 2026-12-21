@@ -17,16 +17,16 @@ import { Zone } from '../../../entity/zone/zone.entity';
 import { SellerService } from '../../services/seller.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
-import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
+import { previewOverlayOf } from '../price-preview/preview-context';
+import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-resolver/carried-catalog-prices';
 import {
     appliedPriceListOf,
     PriceListCatalogOffers,
     PriceListResolutionScope,
     PriceListResolvedPrice,
-    PriceListResolver,
-} from '../price-list-resolver/price-list-resolver';
-import { priceScopeOf } from '../price-list-resolver/price-scope';
-import { previewOverlayOf } from '../price-preview/preview-context';
+    PriceResolver,
+} from '../price-resolver/price-resolver';
+import { priceScopeOf } from '../price-resolver/price-scope';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**
@@ -34,7 +34,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  * This helper is used to apply the correct price to a ProductVariant based on the current context
  * including active Store, any current Order, etc. If you use the {@link TransactionalConnection} to
  * directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
- * always be `null` until you use the `applyChannelPriceAndTax()` method:
+ * always be `null` until you use the `applyStorePriceAndTax()` method:
  *
  * @example
  * ```ts
@@ -48,7 +48,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  *       .findOne(id, { relations: ['taxCategory'] });
  *
  *     await this.productPriceApplicator
- *       .applyChannelPriceAndTax(productVariant, ctx);
+ *       .applyStorePriceAndTax(productVariant, ctx);
  *
  *     return productVariant;
  *   }
@@ -64,7 +64,7 @@ export class ProductPriceApplicator {
         private taxRateService: TaxRateService,
         private zoneService: ZoneService,
         private requestCache: RequestContextCacheService,
-        private priceListResolver: PriceListResolver,
+        private priceResolver: PriceResolver,
         private sellerService: SellerService,
     ) {}
 
@@ -85,7 +85,7 @@ export class ProductPriceApplicator {
      * called. The tax rate and the currency are still applied. Such a variant cannot be bought: the
      * cart gives a `PRICE_MISSING` {@link UnpurchasableVariantError}.
      */
-    async applyChannelPriceAndTax(
+    async applyStorePriceAndTax(
         variant: ProductVariant,
         ctx: RequestContext,
         order?: Order,
@@ -97,7 +97,7 @@ export class ProductPriceApplicator {
     /**
      * @description
      * Returns a copy of the variant with the price and tax of an offer in the Store of the context
-     * applied, as `applyChannelPriceAndTax()` applies the shop's: for a Seller, the catalog price
+     * applied, as `applyStorePriceAndTax()` applies the shop's: for a Seller, the catalog price
      * comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
      * is the shop's own offer. A Seller without an `APPROVED` Listing of the variant in the Store has
      * no price. The offers are read from those which the given variant carries, so the variants of a
@@ -161,7 +161,7 @@ export class ProductPriceApplicator {
     /**
      * @description
      * Applies the {@link ProductVariantPriceCalculationStrategy} to a price that the {@link PriceList}s
-     * resolved, for example a buyer price, with the tax zone and rate that `applyChannelPriceAndTax()`
+     * resolved, for example a buyer price, with the tax zone and rate that `applyStorePriceAndTax()`
      * uses for the variant. The variant must have its `taxCategory` joined. For a price of a
      * Seller's offer, pass the `sellerId`, so that the tax zone and rate are those of the Seller's
      * tax origin, as `copyWithOfferPrice()` uses them.
@@ -194,7 +194,7 @@ export class ProductPriceApplicator {
     /**
      * @description
      * Resolves the catalog prices of the given variants in the scope of `ctx`, in one query, unless
-     * a variant already carries its price there. `applyChannelPriceAndTax()` resolves them itself,
+     * a variant already carries its price there. `applyStorePriceAndTax()` resolves them itself,
      * batched with the variants priced in the same tick, so call this first only when pricing
      * variants one after the other, for example in a loop which awaits each one. A variant carries
      * its prices on the object and on its translated copies, so a price written afterwards is seen
@@ -202,7 +202,7 @@ export class ProductPriceApplicator {
      *
      * @since 4.0.0
      */
-    async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
+    async preloadStorePrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
         await Promise.all(variants.map(variant => this.getCatalogOffers(ctx, variant)));
     }
 
@@ -325,7 +325,7 @@ export class ProductPriceApplicator {
             () =>
                 new DataLoader<ID, PriceListCatalogOffers | undefined>(
                     async variantIds => {
-                        const offers = await this.priceListResolver.resolveCatalogOffers(
+                        const offers = await this.priceResolver.resolveCatalogOffers(
                             ctx,
                             variantIds as ID[],
                             scope,

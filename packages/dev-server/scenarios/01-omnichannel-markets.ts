@@ -515,7 +515,7 @@ export const omnichannelMarketsScenario: DevScenario = {
                 },
             ],
             shopHeadersExample: {
-                'vendure-token': posChannel.token,
+                'vendure-sales-channel-token': posChannel.token,
                 'vendure-market': euMarket.code,
             },
             highlights: [

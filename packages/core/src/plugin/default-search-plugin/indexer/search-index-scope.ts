@@ -149,7 +149,7 @@ const VARIANT_PRICE_FIELDS = [
     'taxCategoryId',
     'trackInventory',
     'outOfStockThreshold',
-    'useGlobalOutOfStockThreshold',
+    'useStoreOutOfStockThreshold',
     'stockOnHand',
     'stockLevels',
 ] as const;

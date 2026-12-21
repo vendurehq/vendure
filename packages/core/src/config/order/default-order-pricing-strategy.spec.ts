@@ -410,11 +410,11 @@ describe('DefaultOrderPricingStrategy', () => {
         beforeEach(() => {
             ErpLayer.down = true;
             variants = injector.get(ProductVariantService);
-            variants.applyChannelPriceAndTax = (v: any) => v;
+            variants.applyStorePriceAndTax = (v: any) => v;
             variants.calculateBuyerPriceForOrder = () => ({ price: 1240, priceIncludesTax: false });
         });
         afterEach(() => {
-            delete variants.applyChannelPriceAndTax;
+            delete variants.applyStorePriceAndTax;
             delete variants.calculateBuyerPriceForOrder;
         });
 
@@ -1348,7 +1348,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 const previousLinePrices = config.orderOptions.orderItemPriceCalculationStrategy;
                 const previousChangedPrice = config.orderOptions.changedPriceHandlingStrategy;
                 const calls = { unit: [] as number[], changedPrice: 0 };
-                strategy.productVariantService = { applyChannelPriceAndTax: (v: any) => v };
+                strategy.productVariantService = { applyStorePriceAndTax: (v: any) => v };
                 config.orderOptions.orderItemPriceCalculationStrategy = {
                     calculateUnitPrice: (c, variant, fields, o, quantity) => {
                         calls.unit.push(quantity);
@@ -1606,7 +1606,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const strategy = config.orderOptions.orderPricingStrategy as any;
             const previousVariants = strategy.productVariantService;
             const previousLinePrices = config.orderOptions.orderItemPriceCalculationStrategy;
-            strategy.productVariantService = { applyChannelPriceAndTax: (v: any) => v };
+            strategy.productVariantService = { applyStorePriceAndTax: (v: any) => v };
             config.orderOptions.orderItemPriceCalculationStrategy = {
                 calculateUnitPrice: () => ({ price: 1000, priceIncludesTax: false }),
             };
@@ -1645,7 +1645,7 @@ describe('DefaultOrderPricingStrategy', () => {
                     const strategy = config.orderOptions.orderPricingStrategy as any;
                     const previousVariants = strategy.productVariantService;
                     const previousLinePrices = config.orderOptions.orderItemPriceCalculationStrategy;
-                    strategy.productVariantService = { applyChannelPriceAndTax: (v: any) => v };
+                    strategy.productVariantService = { applyStorePriceAndTax: (v: any) => v };
                     config.orderOptions.orderItemPriceCalculationStrategy = {
                         calculateUnitPrice: () => ({ price: 1000, priceIncludesTax: false }),
                     };

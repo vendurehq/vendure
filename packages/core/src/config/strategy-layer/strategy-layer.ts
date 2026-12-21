@@ -51,7 +51,9 @@ export type StrategyLayerType<S extends InjectableStrategy> =
  * The base class of a strategy layer. A layer holds the next strategy in the chain (`inner`) and has
  * the same interface as that strategy. A layer changes the result of a configured strategy, and the
  * plugin that supplies the layer does not replace the strategy. Use {@link composeStrategy} to add a
- * layer to a strategy option.
+ * layer to a strategy option. A layer is how a plugin changes a configured strategy; a plugin adds
+ * an entry to a list option with a new array. See
+ * [Adding to a configured option from a plugin](/developer-guide/strategies-configurable-operations/#adding-to-a-configured-option-from-a-plugin).
  *
  * Rules:
  *

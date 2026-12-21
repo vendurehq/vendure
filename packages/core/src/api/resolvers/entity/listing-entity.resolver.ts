@@ -100,7 +100,7 @@ export class ListingEntityResolver {
                         const translated = await Promise.all(
                             raws.map(async raw =>
                                 this.translator.translate(
-                                    await this.productVariantService.applyChannelPriceAndTax(raw, ctx),
+                                    await this.productVariantService.applyStorePriceAndTax(raw, ctx),
                                     ctx,
                                     ['product'],
                                 ),

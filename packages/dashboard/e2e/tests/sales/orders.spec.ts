@@ -3653,7 +3653,7 @@ async function createAuthorizedOrder(
             // Other tests add Stores, so the request names the default SalesChannel (the default
             // Channel token of the e2e config)
             headers: {
-                'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+                'vendure-sales-channel-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
                 ...(shopToken ? { Authorization: `Bearer ${shopToken}` } : {}),
             },
             data: { query, variables },

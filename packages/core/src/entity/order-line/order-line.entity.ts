@@ -503,31 +503,6 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     }
 
     /**
-     * @description
-     * Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
-     * the gross `amountWithTax`) to match: each stored adjustment is a total for the current
-     * quantity. Used where an order modification lowers a line's quantity, before the Order is
-     * priced again with its promotions frozen.
-     *
-     * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
-     * record of the discount that had applied is kept for plugins and accounting exports.
-     */
-    // OSS-1839: only the v3 price arithmetic specs call this. It goes with that code.
-    setQuantityRescalingAdjustments(newQuantity: number) {
-        if (0 < newQuantity && 0 < this.quantity) {
-            const scaleFactor = newQuantity / this.quantity;
-            this.adjustments = (this.adjustments ?? []).map((adjustment: StoredAdjustment) => ({
-                ...adjustment,
-                amount: roundMoney(adjustment.amount * scaleFactor),
-                ...(adjustment.amountWithTax != null
-                    ? { amountWithTax: roundMoney(adjustment.amountWithTax * scaleFactor) }
-                    : {}),
-            }));
-        }
-        this.quantity = newQuantity;
-    }
-
-    /**
      * Clears Adjustments from all OrderItems of the given type. If no type
      * is specified, then all adjustments are removed.
      */

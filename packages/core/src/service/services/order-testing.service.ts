@@ -116,7 +116,7 @@ export class OrderTestingService {
                 line.productVariantId,
                 { relations: ['taxCategory'] },
             );
-            await this.productPriceApplicator.applyChannelPriceAndTax(productVariant, ctx, mockOrder);
+            await this.productPriceApplicator.applyStorePriceAndTax(productVariant, ctx, mockOrder);
             mockOrder.lines.push(
                 new OrderLine({
                     // A temporary ID, so that the pricing run can be told to price the line

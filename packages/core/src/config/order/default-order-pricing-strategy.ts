@@ -683,7 +683,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         sellerId: ID | null | undefined,
     ) {
         return sellerId == null
-            ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
+            ? this.productVariantService.applyStorePriceAndTax(variant, ctx, order)
             : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order);
     }
 

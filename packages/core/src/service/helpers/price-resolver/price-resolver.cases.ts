@@ -7,7 +7,7 @@
  * `other`. Variants `S*` are owned by `store`, `G*` are global. `g1` is a customer group and `c1`
  * a customer.
  */
-import { ReferenceData, ReferenceList } from './price-list-resolver.reference';
+import { ReferenceData, ReferenceList } from './price-resolver.reference';
 
 export const RESOLUTION_NOW = new Date('2027-06-01T00:00:00.000Z');
 export const RESOLUTION_PAST = new Date('2025-06-01T00:00:00.000Z');

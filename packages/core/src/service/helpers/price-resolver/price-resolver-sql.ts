@@ -4,7 +4,7 @@
  *
  * @internal
  */
-export type PriceListResolverDialect = 'postgres' | 'sqlite' | 'mysql';
+export type PriceResolverDialect = 'postgres' | 'sqlite' | 'mysql';
 
 /**
  * The tables and columns the query reads. `table` and `column` return escaped identifiers, so that
@@ -12,15 +12,15 @@ export type PriceListResolverDialect = 'postgres' | 'sqlite' | 'mysql';
  *
  * @internal
  */
-export interface PriceListResolverNames {
-    table(name: PriceListResolverTable): string;
-    column(table: PriceListResolverTable, column: string): string;
+export interface PriceResolverNames {
+    table(name: PriceResolverTable): string;
+    column(table: PriceResolverTable, column: string): string;
 }
 
 /**
  * @internal
  */
-export type PriceListResolverTable =
+export type PriceResolverTable =
     | 'priceList'
     | 'priceListMarket'
     | 'priceListTarget'
@@ -33,8 +33,8 @@ export type PriceListResolverTable =
  * @internal
  */
 export interface PriceListResolutionSqlInput {
-    dialect: PriceListResolverDialect;
-    names: PriceListResolverNames;
+    dialect: PriceResolverDialect;
+    names: PriceResolverNames;
     /** The distinct quantities to resolve at. Each gets the parameter `variantIds<index>`. */
     quantities: number[];
     /** The number of target keys. Each gets the parameters `targetType<n>` and `targetId<n>`. */
@@ -90,8 +90,8 @@ export function buildPriceListResolutionSql(input: PriceListResolutionSqlInput):
     if (targetCount < 1) {
         throw new Error('At least one target key is needed');
     }
-    const t = (table: PriceListResolverTable) => names.table(table);
-    const c = (table: PriceListResolverTable, column: string) => names.column(table, column);
+    const t = (table: PriceResolverTable) => names.table(table);
+    const c = (table: PriceResolverTable, column: string) => names.column(table, column);
     // PG and SQLite inline a CTE that is used more than once unless it is materialised, and SQLite
     // then re-evaluates it per use. MySQL and MariaDB have no such hint.
     const mat = dialect === 'mysql' ? '' : 'MATERIALIZED ';
@@ -231,8 +231,8 @@ SELECT qty, variant_id, price, list_id, list_code, pit AS prices_include_tax, mi
  * @internal
  */
 export interface MultiSellerPriceListResolutionSqlInput {
-    dialect: PriceListResolverDialect;
-    names: PriceListResolverNames;
+    dialect: PriceResolverDialect;
+    names: PriceResolverNames;
     /** The number of target keys. Each gets the parameters `targetType<n>` and `targetId<n>`. */
     targetCount: number;
 }
@@ -251,8 +251,8 @@ export function buildMultiSellerCatalogPriceListResolutionSql(
     if (targetCount < 1) {
         throw new Error('At least one target key is needed');
     }
-    const t = (table: PriceListResolverTable) => names.table(table);
-    const c = (table: PriceListResolverTable, column: string) => names.column(table, column);
+    const t = (table: PriceResolverTable) => names.table(table);
+    const c = (table: PriceResolverTable, column: string) => names.column(table, column);
     const mat = dialect === 'mysql' ? '' : 'MATERIALIZED ';
     const int = dialect === 'mysql' ? 'SIGNED' : 'BIGINT';
     const idiv = (a: string, b: string) => (dialect === 'mysql' ? `(${a}) DIV ${b}` : `(${a}) / ${b}`);
@@ -374,8 +374,8 @@ function candidates(
  * in `list_id` and the Seller in `seller_id`, after the price rows.
  */
 function sellerListingRows(
-    c: (table: PriceListResolverTable, column: string) => string,
-    t: (table: PriceListResolverTable) => string,
+    c: (table: PriceResolverTable, column: string) => string,
+    t: (table: PriceResolverTable) => string,
 ): string {
     const ls = (column: string) => `ls.${c('listing', column)}`;
     return `

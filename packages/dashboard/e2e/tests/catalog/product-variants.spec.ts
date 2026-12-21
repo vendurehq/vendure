@@ -1167,7 +1167,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
                         // shows the Store's value while the switch is on and the variant's own
                         // value reappears when it is off.
                         outOfStockThreshold: 7,
-                        useGlobalOutOfStockThreshold: true,
+                        useStoreOutOfStockThreshold: true,
                         trackInventory: 'INHERIT',
                         translations: [{ languageCode: 'en', name: 'E2E Variant Options Product Small' }],
                     },
@@ -2505,7 +2505,7 @@ test.describe('the Store whose prices the variants show', () => {
                 purchasablePrompt: true,
                 trackInventory: false,
                 outOfStockThreshold: false,
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
             });
             await expectStoreColumns(
                 page,

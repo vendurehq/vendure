@@ -449,7 +449,7 @@ describe('Kits as order line groups', () => {
                     id: variantId,
                     stockOnHand: stockAllocated + free,
                     trackInventory: GlobalFlag.TRUE,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                     outOfStockThreshold: 0,
                 },
             ],

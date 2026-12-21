@@ -50,10 +50,7 @@ export class ActiveOrderService {
         let ownerLocked = false;
         if (!order) {
             const { activeOrderStrategy } = this.configService.orderOptions;
-            const strategyArray = Array.isArray(activeOrderStrategy)
-                ? activeOrderStrategy
-                : [activeOrderStrategy];
-            for (const strategy of strategyArray) {
+            for (const strategy of activeOrderStrategy) {
                 const strategyInput = input?.[strategy.name] ?? {};
                 order = await strategy.determineActiveOrder(ctx, strategyInput);
                 if (order) {
@@ -96,7 +93,7 @@ export class ActiveOrderService {
         }
         if (order) {
             order = await this.orderService.followRequestSalesChannel(ctx, order);
-            order = await this.orderService.applyPriceAdjustmentsIfStale(ctx, order);
+            order = await this.orderService.repriceOrderIfStale(ctx, order);
         }
         return order || undefined;
     }

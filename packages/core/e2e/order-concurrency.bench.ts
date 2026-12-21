@@ -264,7 +264,7 @@ describe(`Order concurrency load [${VARIANT} / ${DB}]`, () => {
                 trackInventory: 'TRUE',
                 stockOnHand: onHand,
                 outOfStockThreshold: 0,
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
             })),
         });
     }
