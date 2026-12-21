@@ -465,15 +465,14 @@ export class MarketService {
         }
         await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
         await this.storeService.syncStoreWithMarkets(ctx, market.storeId);
-        const result = await assertFound(this.findOne(ctx, market.id));
-        await this.eventBus.publish(new MarketEvent(ctx, result, 'updated', rawInput));
-        const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(result));
+        await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', rawInput));
+        const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(updated));
         if (changed.length) {
             await this.eventBus.publish(
-                new MarketTaxSettingsEvent(ctx, result, changed, originalTaxSettings),
+                new MarketTaxSettingsEvent(ctx, updated, changed, originalTaxSettings),
             );
         }
-        return result;
+        return assertFound(this.findOne(ctx, market.id));
     }
 
     /**

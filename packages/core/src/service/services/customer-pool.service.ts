@@ -13,6 +13,7 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
+import { assertFound } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -111,7 +112,7 @@ export class CustomerPoolService {
         const pool = await this.save(ctx, new CustomerPool({ code }));
         await this.cacheService.delete(POOL_COUNT_CACHE_KEY);
         await this.eventBus.publish(new CustomerPoolEvent(ctx, pool, 'created', input));
-        return pool;
+        return assertFound(this.findOne(ctx, pool.id));
     }
 
     /**
@@ -131,7 +132,7 @@ export class CustomerPoolService {
             await this.save(ctx, pool);
         }
         await this.eventBus.publish(new CustomerPoolEvent(ctx, pool, 'updated', input));
-        return pool;
+        return assertFound(this.findOne(ctx, pool.id));
     }
 
     /**

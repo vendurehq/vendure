@@ -421,6 +421,8 @@ export class StoreService {
                 .getRepository(ctx, SalesChannel)
                 .save(new SalesChannel({ storeId: store.id, code: input.code, token })),
         );
+        store.defaultMarketId = market.id;
+        store.defaultSalesChannelId = salesChannel.id;
         await storeRepository.update(store.id, {
             defaultMarketId: market.id,
             defaultSalesChannelId: salesChannel.id,
@@ -430,11 +432,10 @@ export class StoreService {
         // No assignment rows are written for the new Store: global assignments, such as
         // SuperAdmin, cover it at check time (see RoleAssignment).
         this.clearCache(ctx);
-        const result = await assertFound(this.findOne(ctx, store.id));
-        await this.eventBus.publish(new StoreEvent(ctx, result, 'created', input));
+        await this.eventBus.publish(new StoreEvent(ctx, store, 'created', input));
         await this.eventBus.publish(new MarketEvent(ctx, market, 'created'));
         await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'created'));
-        return result;
+        return assertFound(this.findOne(ctx, store.id));
     }
 
     /**
@@ -479,8 +480,7 @@ export class StoreService {
             updatedSalesChannel = await this.setDefaultSalesChannelToken(ctx, store, token);
         }
         this.clearCache(ctx);
-        const result = await assertFound(this.findOne(ctx, store.id));
-        await this.eventBus.publish(new StoreEvent(ctx, result, 'updated', input));
+        await this.eventBus.publish(new StoreEvent(ctx, store, 'updated', input));
         if (updatedSalesChannel) {
             await this.eventBus.publish(
                 new SalesChannelEvent(ctx, updatedSalesChannel, 'updated', {
@@ -489,16 +489,16 @@ export class StoreService {
                 }),
             );
         }
-        if (original.globalCatalog !== result.globalCatalog) {
-            await this.eventBus.publish(new StoreGlobalCatalogEvent(ctx, result, original.globalCatalog));
+        if (original.globalCatalog !== store.globalCatalog) {
+            await this.eventBus.publish(new StoreGlobalCatalogEvent(ctx, store, original.globalCatalog));
         }
         const changedStockSettings: StoreStockSetting[] = (
             ['trackInventory', 'outOfStockThreshold'] as const
-        ).filter(field => original[field] !== result[field]);
+        ).filter(field => original[field] !== store[field]);
         if (changedStockSettings.length) {
-            await this.eventBus.publish(new StoreStockSettingsEvent(ctx, result, changedStockSettings));
+            await this.eventBus.publish(new StoreStockSettingsEvent(ctx, store, changedStockSettings));
         }
-        return result;
+        return assertFound(this.findOne(ctx, store.id));
     }
 
     private async setDefaultSalesChannelToken(
