@@ -160,7 +160,10 @@ function VariantsOfProductTable({
                 currencyCode: hasNoStore
                     ? disabledColumn
                     : {
-                          cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
+                          cell: ({ row: { original } }) =>
+                              original.currencyCode
+                                  ? formatCurrencyName(original.currencyCode, 'full')
+                                  : null,
                       },
                 price: hasNoStore
                     ? disabledColumn
@@ -169,7 +172,7 @@ function VariantsOfProductTable({
                               dependencies: ['currencyCode'],
                           },
                           cell: ({ row: { original } }) => (
-                              <Money value={original.price} currency={original.currencyCode} />
+                              <Money value={original.price} currency={original.currencyCode ?? undefined} />
                           ),
                       },
                 priceWithTax: hasNoStore
@@ -179,7 +182,10 @@ function VariantsOfProductTable({
                               dependencies: ['currencyCode'],
                           },
                           cell: ({ row: { original } }) => (
-                              <Money value={original.priceWithTax} currency={original.currencyCode} />
+                              <Money
+                                  value={original.priceWithTax}
+                                  currency={original.currencyCode ?? undefined}
+                              />
                           ),
                       },
                 stockLevels: hasNoStore
