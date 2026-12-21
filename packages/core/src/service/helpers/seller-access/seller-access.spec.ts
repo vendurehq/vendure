@@ -8,6 +8,7 @@ import type { EntityOwner } from '../../../connection/types';
 import {
     canActForSeller,
     canCreateSellerListing,
+    canDeleteListing,
     canSetListingStatus,
     getListingStatusPermission,
     getReadableListingFilter,
@@ -54,6 +55,35 @@ describe('canCreateSellerListing()', () => {
         expect(canCreateSellerListing(ctx(), { storeId: 2, sellerId: 7 }, global)).toBe(true);
         expect(canCreateSellerListing(ctx(), { storeId: 2, sellerId: 7 }, seller7)).toBe(true);
         expect(canCreateSellerListing(ctx(), { storeId: 2, sellerId: 8 }, seller7)).toBe(false);
+    });
+});
+
+describe('canDeleteListing()', () => {
+    const deleter = ctx({ permissions: [Permission.DeleteListing] });
+    const listing = { storeId: 1, sellerId: 7 };
+
+    it('allows a global context with DeleteListing', () => {
+        expect(canDeleteListing(deleter, listing, global)).toBe(true);
+        expect(canDeleteListing(ctx({ permissions: [Permission.UpdateListing] }), listing, global)).toBe(
+            false,
+        );
+    });
+
+    it('allows a context of the Listing Store only', () => {
+        expect(canDeleteListing(deleter, listing, store1)).toBe(true);
+        expect(canDeleteListing(deleter, { storeId: 2, sellerId: 7 }, store1)).toBe(false);
+        expect(canDeleteListing(ctx(), listing, store1)).toBe(false);
+    });
+
+    it("allows a context of the Listing's Seller only", () => {
+        expect(canDeleteListing(deleter, listing, seller7)).toBe(true);
+        expect(canDeleteListing(deleter, { storeId: 1, sellerId: 8 }, seller7)).toBe(false);
+        expect(canDeleteListing(deleter, { storeId: 1, sellerId: null }, seller7)).toBe(false);
+        expect(canDeleteListing(ctx(), listing, seller7)).toBe(false);
+    });
+
+    it('allows trusted code without an active user', () => {
+        expect(canDeleteListing(ctx({ activeUserId: null }), listing, seller7)).toBe(true);
     });
 });
 
