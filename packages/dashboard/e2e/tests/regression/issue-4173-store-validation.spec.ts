@@ -12,7 +12,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 
 test.describe('Issue #4173: Store form validation', () => {
     const detailPage = (page: Page) =>
-        new BaseDetailPage(page, { newPath: '/stores/new', pathPrefix: '/stores/', newTitle: 'New store' });
+        new BaseDetailPage(page, { newPath: '/stores/new', pathPrefix: '/stores/', newTitle: 'New Store' });
 
     test('should show inline errors instead of a raw GraphQL toast when required fields are missing', async ({
         page,

@@ -1,10 +1,10 @@
 import type { ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 
-import { expectation } from '../../_product-variants/components/market-price/market-price.js';
+import { expectation } from '../../../../common/prices/market-price/market-price.js';
+import { MAX_ENTRY_CHANGES } from '../../../../common/prices/price-list-input.js';
 import type { savePriceListEntryChangesDocument } from '../price-lists.graphql.js';
 
 import { parseValue, type Draft } from './price-editor-drafts.js';
-import { MAX_ENTRY_CHANGES } from './price-list-input.js';
 
 export type SaveInput = VariablesOf<typeof savePriceListEntryChangesDocument>['input'];
 export type SaveFailure = ResultOf<

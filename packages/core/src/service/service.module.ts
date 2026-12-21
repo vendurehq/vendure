@@ -14,6 +14,7 @@ import { CustomerStoreLinkService } from './helpers/customer-store-link/customer
 import { EncryptionKeyVerifierService } from './helpers/encryption-key-verifier/encryption-key-verifier.service';
 import { EntityDuplicatorService } from './helpers/entity-duplicator/entity-duplicator.service';
 import { EntityHydrator } from './helpers/entity-hydrator/entity-hydrator.service';
+import { EntityLoaderService } from './helpers/entity-loader/entity-loader.service';
 import { EntitySlugService } from './helpers/entity-slug.service';
 import { ExternalAuthenticationService } from './helpers/external-authentication/external-authentication.service';
 import { FacetValueChecker } from './helpers/facet-value-checker/facet-value-checker';
@@ -194,6 +195,7 @@ const helpers = [
     StoreCustomFieldService,
     StoreEnabledChecker,
     OwnerAccessChecker,
+    EntityLoaderService,
     StoreAssignmentService,
     TranslatorService,
     EntityDuplicatorService,

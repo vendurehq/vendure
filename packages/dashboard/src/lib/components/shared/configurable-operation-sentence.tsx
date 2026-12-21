@@ -1,9 +1,9 @@
-import { Fragment } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { getInputComponent } from '@/vdb/framework/extension-api/input-component-extensions.js';
 import { ConfigurableOperationDefFragment } from '@/vdb/graphql/fragments.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
+import { Fragment } from 'react';
 import { useState } from 'react';
 
 import { Field, FieldLabel } from '../ui/field.js';

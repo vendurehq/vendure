@@ -1,5 +1,5 @@
 import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
-import type { RoleScope } from '@/vdb/utils/role-grants.js';
+import type { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { writePageStore } from '@/vdb/utils/scope.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
@@ -70,7 +70,7 @@ describe('useScopeLabels', () => {
 
         await renderLabels([storeScope('30'), storeScope('1')]);
 
-        expect(renders[0]).toEqual(['berlin', 'Default store']);
+        expect(renders[0]).toEqual(['berlin', 'Default Store']);
         expect(mocks.query).not.toHaveBeenCalled();
     });
 

@@ -1,6 +1,6 @@
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_PAGE_STORE } from '../storage-keys.js';
 
-import type { UserScopes } from './permissions-in-store.js';
+import type { UserScopes } from './scope-permissions.js';
 
 /**
  * @description

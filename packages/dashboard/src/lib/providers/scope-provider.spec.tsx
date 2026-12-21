@@ -12,6 +12,9 @@ const useUserSettingsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: apiQueryMock }, WITHOUT_SCOPE_HEADERS: {} }));
 vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: useAuthMock }));
+vi.mock('@/vdb/components/shared/store-code-label.js', () => ({
+    useStoreCodeLabel: () => (code: string) => code,
+}));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: useUserSettingsMock }));
 
 import { useScope } from '../hooks/use-scope.js';

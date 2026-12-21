@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 
 import type { GridPosition } from './grid-navigation.js';
 import type { Draft, DraftChange } from './price-editor-drafts.js';

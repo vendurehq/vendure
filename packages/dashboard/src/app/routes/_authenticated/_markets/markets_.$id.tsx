@@ -1,3 +1,4 @@
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
@@ -18,27 +19,23 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
-import {
-    CountryMultiSelector,
-    StockLocationMultiSelector,
-} from '../../../common/relation-multi-selectors.js';
-import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
-import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
+import { ReturnToVariant, StorefrontCheck } from '../../../common/market-setup/store-market-setup.js';
+import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
+import { validateSettingsPageSearch } from '../../../common/store-search.js';
+import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
+import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
+import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,
-    SettingsStore,
-    validateStoreIdSearch,
-} from '../../../common/settings-store/settings-store.js';
-import { StorePicker } from '../../../common/settings-store/store-picker.js';
-import { TaxCountrySelect } from '../../../common/tax-country-select.js';
-import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
-import { validateSetupSearch } from '../_stores/utils/market-setup.js';
+    SettingsPageStore,
+} from '../../../common/store-settings-page/settings-page-store.js';
 
 import { MARKET_DETAIL_PAGE_ID, useMarketDetail } from './hooks/use-market-detail.js';
 import { marketDetailDocument } from './markets.graphql.js';
@@ -55,28 +52,28 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
             pageId,
             blocks: [
                 { column: 'main', blockId: 'main-form', rows: 2 },
-                { column: 'main', blockId: 'market-tax', rows: 2, title: true },
-                { column: 'main', blockId: 'market-reach', title: true },
+                { column: 'main', blockId: 'tax', rows: 2, title: true },
+                { column: 'main', blockId: 'reach', title: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Market' },
-                { column: 'main', blockId: 'market-assortment', content: 'list', rows: 2, title: true },
-                { column: 'side', blockId: 'market-store', content: 'list', rows: 1, title: true },
+                { column: 'main', blockId: 'assortment', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'store', content: 'list', rows: 1, title: true },
             ],
         },
     },
     loader: detailPageRouteLoader({
         pageId,
-        // The scope of the page's SettingsStoreScope
+        // The scope of the page's SettingsPageStoreScope
         localScope: (location, scopes) =>
             getSettingsPageScope({
                 scopes,
                 record: 'Market',
-                storeId: validateStoreIdSearch(location.search).storeId,
+                storeId: validateSettingsPageSearch(location.search).store,
             }),
         queryDocument: marketDetailDocument,
         breadcrumb(isNew, entity) {
             return [
                 { path: '/markets', label: <Trans>Markets</Trans> },
-                isNew ? <Trans>New market</Trans> : entity?.code,
+                isNew ? <Trans>New Market</Trans> : entity?.code,
             ];
         },
     }),
@@ -86,25 +83,25 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
 function MarketDetailPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope record="Market" pickedStoreId={search.storeId}>
-            {settingsStore => <MarketDetail settingsStore={settingsStore} />}
-        </SettingsStoreScope>
+        <SettingsPageStoreScope record="Market" pickedStoreId={search.store}>
+            {settingsPageStore => <MarketDetail settingsPageStore={settingsPageStore} />}
+        </SettingsPageStoreScope>
     );
 }
 
-function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
+function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: SettingsPageStore }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
-    const navigate = Route.useNavigate();
     const { variantId } = search;
     const { hasPermissions } = usePermissions();
+    const { t } = useLingui();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, assortment } =
-        useMarketDetail(params.id, settingsStore.storeId, variantId);
+        useMarketDetail(params.id, settingsPageStore.storeId, variantId);
     const availableLanguageCodes = form.watch('availableLanguageCodes');
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
-            <PageTitle>{creatingNewEntity ? <Trans>New market</Trans> : (entity?.code ?? '')}</PageTitle>
+            <PageTitle>{creatingNewEntity ? <Trans>New Market</Trans> : (entity?.code ?? '')}</PageTitle>
             <PageActionBar>
                 <ActionBarItem
                     itemId="save-button"
@@ -128,7 +125,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                             label={<Trans>Code</Trans>}
                             description={
                                 entity?.isDefault ? (
-                                    <Trans>The code of a Store's default market is the Store's code.</Trans>
+                                    <Trans>The code of a Store's default Market is the Store's code.</Trans>
                                 ) : undefined
                             }
                             render={({ field }) => <Input {...field} disabled={entity?.isDefault} />}
@@ -182,7 +179,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <PageBlock column="main" blockId="market-tax" title={<Trans>Tax and zones</Trans>}>
+                <PageBlock column="main" blockId="tax" title={<Trans>Tax and zones</Trans>}>
                     <DetailFormGrid>
                         <FormFieldWrapper
                             control={form.control}
@@ -203,7 +200,12 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                                 </Trans>
                             }
                             render={({ field }) => (
-                                <TaxCountrySelect value={field.value} onChange={field.onChange} />
+                                <CountrySelect
+                                    clearable
+                                    aria-label={t`Tax country`}
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                />
                             )}
                         />
                         <FormFieldWrapper
@@ -224,7 +226,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <PageBlock column="main" blockId="market-reach" title={<Trans>Countries and stock</Trans>}>
+                <PageBlock column="main" blockId="reach" title={<Trans>Countries and stock</Trans>}>
                     <DetailFormGrid>
                         <FormFieldWrapper
                             control={form.control}
@@ -237,7 +239,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                                 </Trans>
                             }
                             render={({ field }) => (
-                                <CountryMultiSelector value={field.value} onChange={field.onChange} />
+                                <CountrySelect multiple value={field.value} onChange={field.onChange} />
                             )}
                         />
                         <FormFieldWrapper
@@ -247,7 +249,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                             description={<Trans>None means all of the Store's stock locations.</Trans>}
                             render={({ field }) => (
                                 <StockLocationMultiSelector
-                                    storeId={entity?.storeId ?? settingsStore.storeId}
+                                    storeId={entity?.storeId ?? settingsPageStore.storeId}
                                     value={field.value}
                                     onChange={field.onChange}
                                 />
@@ -257,11 +259,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Market" control={form.control} />
                 {entity ? (
-                    <PageBlock
-                        column="main"
-                        blockId="market-assortment"
-                        title={<Trans>Assortment list</Trans>}
-                    >
+                    <PageBlock column="main" blockId="assortment" title={<Trans>Assortment list</Trans>}>
                         <CatalogItemLists
                             {...assortment}
                             canUpdate={canUpdate}
@@ -274,21 +272,19 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity && (settingsStore.needsStore || settingsStore.storeId || variantId) ? (
-                    <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
-                        {settingsStore.needsStore ? (
-                            <StorePicker
-                                value={settingsStore.storeId}
-                                onChange={storeId => navigate({ to: '.', search: { storeId, variantId } })}
-                            />
-                        ) : settingsStore.storeId ? (
-                            <SettingsStoreLabel storeId={settingsStore.storeId} />
+                {creatingNewEntity &&
+                (settingsPageStore.needsStore || settingsPageStore.storeId || variantId) ? (
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
+                        {settingsPageStore.needsStore ? (
+                            <SettingsPageStorePicker value={settingsPageStore.storeId} />
+                        ) : settingsPageStore.storeId ? (
+                            <SettingsPageStoreLabel storeId={settingsPageStore.storeId} />
                         ) : null}
                         <ReturnToVariant variantId={variantId} />
                     </PageBlock>
                 ) : null}
                 {entity ? (
-                    <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
                             {hasPermissions(['ReadStore']) ? (
                                 <p className="text-foreground-secondary">
@@ -304,13 +300,13 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                                         >
                                             Open the Store
                                         </TextLink>{' '}
-                                        to check which sales channels allow this Market and which use it by
+                                        to check which Sales Channels allow this Market and which use it by
                                         default.
                                     </Trans>
                                 </p>
                             ) : (
                                 <Trans>
-                                    Ask a Store administrator to check the sales channels for this Market.
+                                    Ask a Store administrator to check the Sales Channels for this Market.
                                 </Trans>
                             )}
                             <StorefrontCheck />

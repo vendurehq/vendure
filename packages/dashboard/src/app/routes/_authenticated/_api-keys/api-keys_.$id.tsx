@@ -25,11 +25,11 @@ import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { RolesPageBlock } from '../_administrators/components/roles-page-block.js';
 import {
     RoleAssignmentValue,
     toRoleAssignmentInputs,
-} from '../_administrators/utils/role-assignment-scopes.js';
+} from '../../../common/role-assignment/role-assignment-scopes.js';
+import { RolesPageBlock } from '../../../common/role-assignment/roles-page-block.js';
 
 import { apiKeyDetailDocument, createApiKeyDocument, updateApiKeyDocument } from './api-keys.graphql.js';
 import { ApiKeySecretDialog } from './components/api-key-secret-dialog.js';

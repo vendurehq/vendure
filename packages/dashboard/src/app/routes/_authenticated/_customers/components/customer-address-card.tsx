@@ -108,15 +108,27 @@ export function CustomerAddressCard({
             <div className="flex flex-col gap-1">
                 <div className="font-medium">{address.fullName}</div>
                 {address.company && <div>{address.company}</div>}
-                <div><bdi>{address.streetLine1}</bdi></div>
-                {address.streetLine2 && <div><bdi>{address.streetLine2}</bdi></div>}
+                <div>
+                    <bdi>{address.streetLine1}</bdi>
+                </div>
+                {address.streetLine2 && (
+                    <div>
+                        <bdi>{address.streetLine2}</bdi>
+                    </div>
+                )}
                 <div>
                     {address.city}
                     {address.province && `, ${address.province}`}
                 </div>
-                <div><bdi>{address.postalCode}</bdi></div>
+                <div>
+                    <bdi>{address.postalCode}</bdi>
+                </div>
                 <div>{address.country.name}</div>
-                {address.phoneNumber && <div><bdi dir="ltr">{address.phoneNumber}</bdi></div>}
+                {address.phoneNumber && (
+                    <div>
+                        <bdi dir="ltr">{address.phoneNumber}</bdi>
+                    </div>
+                )}
             </div>
 
             {(editable || deletable) && (

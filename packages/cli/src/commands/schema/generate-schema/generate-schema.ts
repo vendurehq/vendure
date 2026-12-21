@@ -3,7 +3,11 @@ import type { VendureConfig } from '@vendure/core';
 import fs from 'fs-extra';
 import path from 'node:path';
 
-import { requireFromProjectCore, requireProjectCore } from '../../../shared/project-core.js';
+import {
+    requireFromProjectCore,
+    requireProjectCore,
+    withCoreRunningInCli,
+} from '../../../shared/project-core.js';
 
 export interface WriteSchemaOptions {
     api: 'admin' | 'shop';
@@ -33,8 +37,15 @@ export function resetProjectConfig(): void {
     requireProjectCore().resetConfig();
 }
 
-/** Writes the schema of one API of the project, and returns the absolute path of the file. */
-export async function writeSchema(config: VendureConfig, options: WriteSchemaOptions): Promise<string> {
+/**
+ * Writes the schema of one API of the project, and returns the absolute path of the file. Core runs
+ * in CLI mode while it builds the schema, so that it does not start the services of an app.
+ */
+export function writeSchema(config: VendureConfig, options: WriteSchemaOptions): Promise<string> {
+    return withCoreRunningInCli(() => writeSchemaInCliMode(config, options));
+}
+
+async function writeSchemaInCliMode(config: VendureConfig, options: WriteSchemaOptions): Promise<string> {
     // The project's own Vendure. `setConfig` and `getConfig` read and write a
     // singleton held inside the package, and the project's `vendure-config.ts`
     // is compiled against the copy installed in the project. Loading a

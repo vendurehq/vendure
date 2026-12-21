@@ -13,7 +13,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Trash2 } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
 
-import type { VariantPriceList } from '../../hooks/use-variant-price-lists.js';
+import type { VariantPriceList } from '../../../../../common/prices/use-variant-price-lists.js';
 import type { PriceCell } from '../../utils/price-editor-cells.js';
 import type { Draft, EntryType, ValueError } from '../../utils/price-editor-drafts.js';
 
@@ -225,6 +225,8 @@ export function useValueErrorMessage() {
         switch (error) {
             case 'notANumber':
                 return t`Not a price. Type an amount such as 12.50, or a discount such as 10%.`;
+            case 'ambiguous':
+                return t`Ambiguous: a comma followed by three digits could be a decimal point or a thousands separator. Use a dot for decimals.`;
             case 'decimals':
                 return t`Too many decimals`;
             case 'percentRange':

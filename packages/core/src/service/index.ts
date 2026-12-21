@@ -28,6 +28,7 @@ export {
 export * from './helpers/order-splitter/order-splitter';
 export * from './helpers/order-state-machine/order-state';
 export * from './helpers/order-state-machine/order-state-machine';
+export * from './helpers/entity-loader/entity-loader.service';
 export * from './helpers/owner-access-checker/owner-access-checker';
 export * from './helpers/password-cipher/password-cipher';
 export * from './helpers/payment-state-machine/payment-state';
@@ -53,6 +54,8 @@ export * from './helpers/utils/order-utils';
 export * from './helpers/utils/patch-entity';
 export * from './helpers/utils/out-of-stock-threshold';
 export * from './helpers/utils/track-inventory';
+export { getStockSettings } from './helpers/utils/stock-settings';
+export { getOwnerOf, isSameOwner } from './helpers/scope/owner-scope';
 export { getActivePoolId, getReadPoolId, isInReadPool } from '../connection/scope/pool-scope';
 export type { RoleAssignmentPair } from './helpers/scope/role-assignment-scope';
 export * from './helpers/utils/save-surcharge-prices';

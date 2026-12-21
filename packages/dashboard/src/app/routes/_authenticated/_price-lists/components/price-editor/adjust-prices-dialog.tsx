@@ -10,13 +10,13 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/vdb/components/ui/field.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
+import { EnumSelect } from '../../../../../common/enum-select.js';
 import {
     adjustPrice,
     readAdjustment,
@@ -149,24 +149,19 @@ function AdjustPricesForm({
                             <FieldLabel htmlFor="adjust-prices-mode">
                                 <Trans>Change</Trans>
                             </FieldLabel>
-                            <NativeSelect
+                            <EnumSelect
                                 id="adjust-prices-mode"
+                                ariaLabel={t`Change`}
                                 value={mode}
-                                onChange={event => setMode(event.target.value as AdjustMode)}
-                            >
-                                <NativeSelectOption value="increasePercent">
-                                    {t`Increase by a percentage`}
-                                </NativeSelectOption>
-                                <NativeSelectOption value="decreasePercent">
-                                    {t`Decrease by a percentage`}
-                                </NativeSelectOption>
-                                <NativeSelectOption value="increaseAmount" disabled={mixed}>
-                                    {t`Increase by an amount`}
-                                </NativeSelectOption>
-                                <NativeSelectOption value="decreaseAmount" disabled={mixed}>
-                                    {t`Decrease by an amount`}
-                                </NativeSelectOption>
-                            </NativeSelect>
+                                onChange={setMode}
+                                disabledOptions={mixed ? ['increaseAmount', 'decreaseAmount'] : []}
+                                options={{
+                                    increasePercent: t`Increase by a percentage`,
+                                    decreasePercent: t`Decrease by a percentage`,
+                                    increaseAmount: t`Increase by an amount`,
+                                    decreaseAmount: t`Decrease by an amount`,
+                                }}
+                            />
                             {mixed && (
                                 <FieldDescription>
                                     <Trans>

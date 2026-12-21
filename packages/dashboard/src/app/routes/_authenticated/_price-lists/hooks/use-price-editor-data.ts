@@ -10,9 +10,19 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
+import { marketPriceListCodes } from '../../../../common/prices/market-price/dedicated-list.js';
+import {
+    canOpenPriceEditor,
+    canSearch,
+    PRICE_EDITOR_PAGE_SIZE,
+    sourceParam,
+    type PriceEditorFilter,
+    type PriceEditorSource,
+} from '../../../../common/prices/price-editor-search.js';
+import { sharedDefaultCode } from '../../../../common/prices/price-list-input.js';
+import { noPreviousData, type VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
+import { isSharedDefault } from '../../../../common/prices/variant-prices.js';
 import { missingPricesDocument } from '../../_markets/markets.graphql.js';
-import { marketPriceListCodes } from '../../_product-variants/components/market-price/dedicated-list.js';
-import { isSharedDefault } from '../../_product-variants/utils/variant-prices.js';
 import {
     priceEditorListVariantsDocument,
     priceEditorStoresDocument,
@@ -36,17 +46,6 @@ import {
     storedMatch,
     type StoredFilter,
 } from '../utils/price-editor-filters.js';
-import {
-    canOpenPriceEditor,
-    canSearch,
-    PRICE_EDITOR_PAGE_SIZE,
-    sourceParam,
-    type PriceEditorFilter,
-    type PriceEditorSource,
-} from '../utils/price-editor-search.js';
-import { sharedDefaultCode } from '../utils/price-list-input.js';
-
-import { noPreviousData, type VariantPriceList } from './use-variant-price-lists.js';
 
 /** The entries read per variant. A variant with more shows an error instead of a partial row. */
 export const ENTRIES_PER_VARIANT = 200;

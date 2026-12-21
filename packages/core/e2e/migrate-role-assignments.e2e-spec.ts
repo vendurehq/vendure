@@ -8,6 +8,7 @@ import {
     ROLE_EDITOR_ROLE_CODE,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
+import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import { ConfigService, TransactionalConnection } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
@@ -24,7 +25,6 @@ import { narrowApiKeyRoleAssignments } from '../src/migration-utils/v4_0_api_key
 import { checkV4DataMigrations } from '../src/migration-utils/v4_0_data_migration_checks';
 import {
     assertRoleAssignmentDataMigrated,
-    DefaultChannelAssignments,
     migrateRoleAssignmentData,
     removeLegacyRoleData,
 } from '../src/migration-utils/v4_0_role_assignments';

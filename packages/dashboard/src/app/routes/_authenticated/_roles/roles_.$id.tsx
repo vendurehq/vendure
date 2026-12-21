@@ -16,17 +16,18 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
+import { RoleOwnerLabel } from '../../../common/owner/role-owner-label.js';
+import { RoleOwnerPicker } from '../../../common/owner/role-owner-picker.js';
+import { permissionsForOwner } from '../../../common/owner/role-owner.js';
+
 import { PermissionsTableGrid } from './components/permissions-table-grid.js';
-import { RoleOwnerLabel } from './components/role-owner-label.js';
-import { RoleOwnerPicker } from './components/role-owner-picker.js';
 import { useNewRoleOwner } from './hooks/use-new-role-owner.js';
 import { createRoleDocument, roleDetailDocument, updateRoleDocument } from './roles.graphql.js';
-import { permissionsForOwner } from './utils/role-owner.js';
 
 const pageId = 'role-detail';
 

@@ -128,6 +128,15 @@ Stop only the current worktree's agent-managed supervisor with:
 bun run dev:stop
 ```
 
+`dev:status` and `dev:stop` belong to this launcher and not to `vendure devserver status|wait|stop`.
+`vendure dev` supervises the processes of one project and restarts them when the project's own source
+changes. This monorepo needs more than that: Portless URLs for each worktree, `tsc --watch` of
+`@vendure/common`, `@vendure/core` and the Dashboard, with a server or Dashboard restart after each
+rebuild, and a worker lock that is shared by all worktrees on one database. The launcher starts
+`vendure dev server` and `vendure dev dashboard` for the project itself, so it keeps its own status
+file for the whole set of processes. `vendure devserver` reads the state file of `vendure dev all`,
+which this launcher does not write.
+
 The supervisor removes its status file on shutdown. Status and startup commands automatically remove
 stale files whose PID is no longer alive, and a second `dev:agent` invocation in the same worktree
 fails with the active supervisor PID.
@@ -187,7 +196,7 @@ Specify the database as above to populate that database:
 
 ### Multi-Store / Market / Seller / SalesChannel Scenarios
 
-Named v4 scenarios can be populated and run independently to exercise specific Store, Market, SalesChannel, Seller, Listing, CustomerPool, PriceList, and RBAC setups:
+Named v4 scenarios can be populated and run independently to exercise specific Store, Market, SalesChannel, Seller, Listing, CustomerPool, PriceList, and RBAC setups. Each one is a `ScenarioPack`, the same kind of package that `vendure seed` applies, built on the `single-country` preset (US, USD). `populate:scenario` empties the database, applies the preset and seeds the pack, as `vendure seed` does:
 
 ```bash
 # List available scenarios

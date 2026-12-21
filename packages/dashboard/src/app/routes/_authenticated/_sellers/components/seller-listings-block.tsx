@@ -5,8 +5,8 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { Store } from 'lucide-react';
 
-import { ListingStatusActions } from '../../_listings/components/listing-status-actions.js';
-import { ListingStatusBadge } from '../../_listings/components/listing-status-badge.js';
+import { ListingStatusActions } from '../../../../common/listings/listing-status-actions.js';
+import { ListingStatusBadge } from '../../../../common/listings/listing-status-badge.js';
 import { useSellerListings } from '../hooks/use-seller-listings.js';
 
 export interface SellerListingsBlockProps {

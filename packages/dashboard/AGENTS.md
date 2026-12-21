@@ -38,7 +38,7 @@ Only semantic design tokens from `@vendure-io/design-tokens` are allowed. Use Ta
 
 ## Shared Route Code
 
-Code that two routes use goes in `src/app/common/<topic>/`, never in another route's folder and never in `routes/_authenticated/components/`. A route folder does not import another route folder, except for a GraphQL document or fragment. If a second route needs something from the first, move it to `app/common/<topic>/` in the same change. `.oxlintrc.boundaries.json` warns about an import between route folders, and about an import of a route folder from `app/common` (`bun run lint:boundaries`); the existing ones are warnings until they move. Keeping shared code out of `routes/_authenticated/components/` is a manual rule: the lint does not check it.
+Code that two routes use goes in `src/app/common/<topic>/`, never in another route's folder and never in `routes/_authenticated/components/`. A route folder does not import another route folder, except for a GraphQL document or fragment. If a second route needs something from the first, move it to `app/common/<topic>/` in the same change. `.oxlintrc.boundaries.json` fails on an import between route folders, and on an import of a route folder from `app/common` (`bun run lint:boundaries`). An import of a `*.graphql.ts` file is allowed. Keeping shared code out of `routes/_authenticated/components/` is a manual rule: the lint does not check it.
 
 ## Page and Block IDs
 

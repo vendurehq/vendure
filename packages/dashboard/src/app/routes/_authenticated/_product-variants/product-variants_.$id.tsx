@@ -52,6 +52,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { AssetsBlockAnchor, MainFormAssetsField } from '../../../common/main-form-assets.js';
+import { useVariantPriceEditor } from '../../../common/prices/use-variant-price-editor.js';
+import { useVariantPricesSettled } from '../../../common/prices/use-variant-price-lists.js';
 import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import {
@@ -59,13 +62,10 @@ import {
     getLocationStoreSearch,
     storeSearchRouteOptions,
 } from '../../../common/store-search.js';
-import { useVariantPricesSettled } from '../_price-lists/hooks/use-variant-price-lists.js';
-import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { usePricesRevision } from './components/use-prices-revision.js';
-import { useVariantPriceEditor } from './components/use-variant-price-editor.js';
 import {
     VARIANT_PRICES_ANCHOR,
     VARIANT_STOCK_ANCHOR,
@@ -104,8 +104,8 @@ const pendingSkeleton: DetailPageSkeletonLayout = {
         },
         { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
         { column: 'main', blockId: 'stock', rows: 4, title: true },
-        { column: 'main', blockId: 'variant-stores', content: 'list', rows: 2, title: true },
-        { column: 'main', blockId: 'variant-availability', content: 'list', rows: 2, title: true },
+        { column: 'main', blockId: 'stores', content: 'list', rows: 2, title: true },
+        { column: 'main', blockId: 'availability', content: 'list', rows: 2, title: true },
         { column: 'side', blockId: 'facet-values', content: 'field', title: true },
     ],
 };
@@ -953,7 +953,7 @@ function ProductVariantForm() {
                 {entity && (
                     <VariantPriceListsAnchor
                         column="main"
-                        blockId="variant-price-lists"
+                        blockId="price-lists"
                         onVisibilityChange={setShowPriceLists}
                     />
                 )}
@@ -1247,7 +1247,7 @@ function ProductVariantForm() {
                     </DetailFormGrid>
                 </PageBlock>
                 {entity && (
-                    <PageBlock column="main" blockId="variant-stores" title={<Trans>Stores</Trans>}>
+                    <PageBlock column="main" blockId="stores" title={<Trans>Stores</Trans>}>
                         <PageAnchor id={VARIANT_STORES_ANCHOR} />
                         <ProductVariantStoreListingsBlock
                             productVariantId={entity.id}
@@ -1259,7 +1259,7 @@ function ProductVariantForm() {
                 {entity && (
                     <PageBlock
                         column="main"
-                        blockId="variant-availability"
+                        blockId="availability"
                         title={<Trans>Availability</Trans>}
                         description={
                             <Trans>

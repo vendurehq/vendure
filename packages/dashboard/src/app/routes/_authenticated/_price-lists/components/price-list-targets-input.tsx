@@ -1,10 +1,10 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { PlusIcon, Trash } from 'lucide-react';
 
+import { EnumSelect } from '../../../../common/enum-select.js';
+import { PriceListTargetValue } from '../../../../common/prices/price-list-input.js';
 import { usePriceListTargetTypes } from '../hooks/use-price-list-targets.js';
-import { PriceListTargetValue } from '../utils/price-list-input.js';
 
 import { PriceListTargetIdInput } from './price-list-target-id-input.js';
 
@@ -28,17 +28,12 @@ export function PriceListTargetsInput({ value, onChange }: Readonly<PriceListTar
         <div className="flex flex-col gap-2" data-testid="price-list-targets">
             {targets.map((target, index) => (
                 <div key={index} className="flex items-center gap-2" data-testid="price-list-target-row">
-                    <NativeSelect
-                        aria-label={t`Target type`}
+                    <EnumSelect
+                        ariaLabel={t`Target type`}
                         value={target.type}
-                        onChange={event => update(index, { type: event.target.value, targetId: null })}
-                    >
-                        {types.map(option => (
-                            <NativeSelectOption key={option.type} value={option.type}>
-                                {option.label}
-                            </NativeSelectOption>
-                        ))}
-                    </NativeSelect>
+                        onChange={type => update(index, { type, targetId: null })}
+                        options={Object.fromEntries(types.map(option => [option.type, option.label]))}
+                    />
                     <PriceListTargetIdInput
                         type={target.type}
                         value={target.targetId ?? undefined}

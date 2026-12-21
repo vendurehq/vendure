@@ -1,8 +1,6 @@
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { setListingStatusDocument } from '@/vdb/graphql/listing.graphql.js';
-import { scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import {
     pendingListingsForVariantsInStoreDocument,
     productStoreListingsDocument,
@@ -12,20 +10,15 @@ import {
     setProductVariantsStoreListingDocument,
 } from '@/vdb/graphql/store-listings.graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/use-paged-list.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
-import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
-import {
-    hasAllowedPermissionInScope,
-    hasAllowedPermissionInStore,
-} from '@/vdb/utils/permissions-in-store.js';
+import { hasAllowedPermissionInScope, hasAllowedPermissionInStore } from '@/vdb/utils/scope-permissions.js';
 import { getScopeKey } from '@/vdb/utils/scope.js';
 import {
     filterRowsForActiveScope,
-    SellerListingStatus,
+    ListingStatus,
     STORE_LISTINGS_PAGE_SIZE,
     StoreListingAction,
     StoreListingStatus,
@@ -37,7 +30,7 @@ import { useDebounce } from '@uidotdev/usehooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-export type { SellerListingStatus, StoreListingAction, StoreListingStatus };
+export type { ListingStatus, StoreListingAction, StoreListingStatus };
 
 const SEARCH_DEBOUNCE_MS = 250;
 const PENDING_APPROVAL_PAGE_SIZE = 50;
@@ -69,16 +62,6 @@ export type ProductVariantStoreListingRow = ResultOf<
 
 /**
  * @description
- * Lightweight Store option (`id` and `code`) used by {@link StorePickerDialog}.
- *
- * @docsCategory hooks
- * @docsPage useStoreListings
- * @since 4.0.0
- */
-export type StorePickerOption = ResultOf<typeof scopeStoreOptionsDocument>['stores']['items'][number];
-
-/**
- * @description
  * Common return shape shared by {@link useProductStoreListings} and {@link useProductVariantStoreListings}.
  *
  * @docsCategory hooks
@@ -104,7 +87,7 @@ export interface StoreListingsState<TRow> {
     canApproveListingInStore: (storeId: string) => boolean;
     canUpdateListingInStore: (storeId: string) => boolean;
     setStoreStatus: (storeId: string, status: StoreListingStatus) => void;
-    setSellerListingStatus: (listingId: string, status: SellerListingStatus) => void;
+    setSellerListingStatus: (listingId: string, status: ListingStatus) => void;
     approvePendingForStore?: (storeId: string) => void;
 }
 
@@ -148,6 +131,35 @@ const PRODUCT_UPDATE_PERMISSIONS = ['UpdateCatalog', 'UpdateProduct'] as const;
 const VARIANT_UPDATE_PERMISSIONS = ['UpdateCatalog'] as const;
 
 /**
+ * The search term and the page of a listings table. A new `resetKey` (the owner of the listings)
+ * or scope starts again with no search on the first page. The reset also runs on mount, which
+ * changes nothing there.
+ */
+function useListingSearchPaging(resetKey: string, scopeKey: string) {
+    const [searchTerm, setSearchTerm] = useState('');
+    const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
+    const [pageState, setPageState] = useState({ page: 0, search: '' });
+
+    // Derive the effective page synchronously with debouncedSearch to avoid an intermediate fetch
+    // for page 0 with the old search term while typing from page > 0.
+    const page = pageState.search === debouncedSearch ? pageState.page : 0;
+
+    const setPage = useCallback(
+        (nextPage: number) => {
+            setPageState({ page: nextPage, search: debouncedSearch });
+        },
+        [debouncedSearch],
+    );
+
+    useEffect(() => {
+        setSearchTerm('');
+        setPageState({ page: 0, search: '' });
+    }, [resetKey, scopeKey]);
+
+    return { searchTerm, setSearchTerm, debouncedSearch, page, setPage };
+}
+
+/**
  * @description
  * Loads paged per-Store listing status for a Product via `productStoreListings`, and provides
  * mutations to list, pause, resume, unlist, and approve pending Seller Listings in each Store.
@@ -170,29 +182,10 @@ export function useProductStoreListings(
     const activeStoreId = isStoreScoped ? (scope?.storeId ?? store?.id) : undefined;
     const scopeKey = getScopeKey(scope);
 
-    const [searchTerm, setSearchTermState] = useState('');
-    const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
-    const [pageState, setPageState] = useState({ page: 0, search: '' });
-
-    // Derive effective page synchronously with debouncedSearch to avoid an intermediate fetch
-    // for page 0 with the old search term while typing from page > 0.
-    const page = pageState.search === debouncedSearch ? pageState.page : 0;
-
-    const setPage = useCallback(
-        (nextPage: number) => {
-            setPageState({ page: nextPage, search: debouncedSearch });
-        },
-        [debouncedSearch],
+    const { searchTerm, setSearchTerm, debouncedSearch, page, setPage } = useListingSearchPaging(
+        productId,
+        scopeKey,
     );
-
-    const setSearchTerm = useCallback((term: string) => {
-        setSearchTermState(term);
-    }, []);
-
-    useEffect(() => {
-        setSearchTermState('');
-        setPageState({ page: 0, search: '' });
-    }, [productId, scopeKey]);
 
     const storeCodeFilter = isStoreScoped ? store?.code : debouncedSearch || undefined;
     const queryKey = useMemo(
@@ -253,7 +246,7 @@ export function useProductStoreListings(
     });
 
     const sellerListingMutation = useMutation({
-        mutationFn: ({ listingId, status }: { listingId: string; status: SellerListingStatus }) =>
+        mutationFn: ({ listingId, status }: { listingId: string; status: ListingStatus }) =>
             scopedApi.mutate(setListingStatusDocument, { id: listingId, status }),
         onSuccess: () => {
             toast.success(t`Seller listing status updated`);
@@ -355,7 +348,7 @@ export function useProductStoreListings(
     );
 
     const setSellerListingStatus = useCallback(
-        (listingId: string, status: SellerListingStatus) => {
+        (listingId: string, status: ListingStatus) => {
             sellerListingMutation.mutate({ listingId, status });
         },
         [sellerListingMutation.mutate],
@@ -414,27 +407,10 @@ export function useProductVariantStoreListings(
     const activeStoreId = isStoreScoped ? (scope?.storeId ?? store?.id) : undefined;
     const scopeKey = getScopeKey(scope);
 
-    const [searchTerm, setSearchTermState] = useState('');
-    const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
-    const [pageState, setPageState] = useState({ page: 0, search: '' });
-
-    const page = pageState.search === debouncedSearch ? pageState.page : 0;
-
-    const setPage = useCallback(
-        (nextPage: number) => {
-            setPageState({ page: nextPage, search: debouncedSearch });
-        },
-        [debouncedSearch],
+    const { searchTerm, setSearchTerm, debouncedSearch, page, setPage } = useListingSearchPaging(
+        productVariantId,
+        scopeKey,
     );
-
-    const setSearchTerm = useCallback((term: string) => {
-        setSearchTermState(term);
-    }, []);
-
-    useEffect(() => {
-        setSearchTermState('');
-        setPageState({ page: 0, search: '' });
-    }, [productVariantId, scopeKey]);
 
     const storeCodeFilter = isStoreScoped ? store?.code : debouncedSearch || undefined;
     const queryKey = useMemo(
@@ -502,7 +478,7 @@ export function useProductVariantStoreListings(
     });
 
     const sellerListingMutation = useMutation({
-        mutationFn: ({ listingId, status }: { listingId: string; status: SellerListingStatus }) =>
+        mutationFn: ({ listingId, status }: { listingId: string; status: ListingStatus }) =>
             scopedApi.mutate(setListingStatusDocument, { id: listingId, status }),
         onSuccess: () => {
             toast.success(t`Seller listing status updated`);
@@ -532,7 +508,7 @@ export function useProductVariantStoreListings(
     );
 
     const setSellerListingStatus = useCallback(
-        (listingId: string, status: SellerListingStatus) => {
+        (listingId: string, status: ListingStatus) => {
             sellerListingMutation.mutate({ listingId, status });
         },
         [sellerListingMutation.mutate],
@@ -561,51 +537,21 @@ export function useProductVariantStoreListings(
 
 /**
  * @description
- * Paged lightweight Store options (`id` and `code`) for {@link StorePickerDialog}, together with
- * a helper indicating whether the active administrator can run `requiredPermissions` on a Store.
+ * Returns a function that tells whether the active administrator can run `requiredPermissions` on
+ * a Store. Without `requiredPermissions`, every Store passes. {@link StorePickerDialog} uses it
+ * to disable the Stores that fail.
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export function useStorePickerOptions(
-    enabled: boolean,
-    searchTerm: string,
-    defaultStoreLabel: string,
-    requiredPermissions?: readonly string[],
-): PagedListState<StorePickerOption> & { canSelectStore: (storeId: string) => boolean } {
+export function useCanSelectStore(requiredPermissions?: readonly string[]): (storeId: string) => boolean {
     const { scopes } = useAuth();
     const { scope } = useScope();
     const scopesByName = usePermissionScopesByName();
     const isGlobalScope = scope?.kind === 'GLOBAL';
-    const storeHeaders = useStoreListHeaders();
 
-    const fetchPage = useCallback(
-        async (skip: number, term: string) => {
-            const matchesDefault = !!term && defaultStoreLabel.toLowerCase().includes(term.toLowerCase());
-            const filter = term
-                ? matchesDefault
-                    ? { _or: [{ code: { contains: term } }, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }] }
-                    : { code: { contains: term } }
-                : undefined;
-            const result = await api.query(
-                scopeStoreOptionsDocument,
-                { options: { skip, take: SCOPE_LIST_PAGE_SIZE, sort: { id: 'ASC' }, filter } },
-                storeHeaders,
-            );
-            return result.stores;
-        },
-        [defaultStoreLabel, storeHeaders],
-    );
-
-    const list = usePagedList<StorePickerOption>(
-        ['storePickerOptions', enabled, storeHeaders],
-        fetchPage,
-        enabled,
-        searchTerm,
-    );
-
-    const canSelectStore = useCallback(
+    return useCallback(
         (storeId: string) => {
             if (!requiredPermissions || requiredPermissions.length === 0) {
                 return true;
@@ -617,8 +563,6 @@ export function useStorePickerOptions(
         },
         [isGlobalScope, requiredPermissions, scope, scopes, scopesByName],
     );
-
-    return { ...list, canSelectStore };
 }
 
 /**

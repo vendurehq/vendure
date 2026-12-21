@@ -22,12 +22,12 @@ export interface RedirectToListOnNotFoundOptions {
 /**
  * @description
  * Redirects to the entity list page when a detail entity is not found in the
- * active channel.
+ * active scope.
  *
- * This handles the case where a user switches to a channel in which the
+ * This handles the case where a user switches to a scope in which the
  * currently-viewed entity does not exist: the detail query refetches, resolves
  * to no entity, and we navigate to the list rather than leaving the user on a
- * broken, empty detail view. When the entity _does_ exist in the target channel,
+ * broken, empty detail view. When the entity _does_ exist in the target scope,
  * `entity` stays populated and no redirect occurs.
  *
  * The list route is assumed to live at the first path segment (e.g. `/products`),

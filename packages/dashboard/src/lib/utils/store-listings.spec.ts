@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
     filterRowsForActiveScope,
-    formatStoreLabel,
+    labelMatches,
+    storeSearchFilter,
     getStoreListingActions,
     getTargetStatusForAction,
 } from './store-listings.js';
@@ -35,10 +36,20 @@ describe('store-listings helpers', () => {
         });
     });
 
-    describe('formatStoreLabel', () => {
-        it('substitutes defaultStoreLabel for the default channel code', () => {
-            expect(formatStoreLabel(V3_DEFAULT_CHANNEL_CODE, 'Default store')).toBe('Default store');
-            expect(formatStoreLabel('e2e-second-store', 'Default store')).toBe('e2e-second-store');
+    describe('storeSearchFilter', () => {
+        const label = (code: string) => (code === V3_DEFAULT_CHANNEL_CODE ? 'Default Store' : code);
+
+        it('searches by code, and finds the default Store by its label', () => {
+            expect(storeSearchFilter('', label)).toBeUndefined();
+            expect(storeSearchFilter('shop', label)).toEqual({ code: { contains: 'shop' } });
+            expect(storeSearchFilter(' Default ', label)).toEqual({
+                _or: [{ code: { contains: 'Default' } }, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }],
+            });
+        });
+
+        it('matches labels ignoring case', () => {
+            expect(labelMatches('Store 12', 'store 1')).toBe(true);
+            expect(labelMatches('Store 12', 'seller')).toBe(false);
         });
     });
 

@@ -138,7 +138,7 @@ function WithoutPermissions({
 }: Readonly<{ purchasable: VariantAvailabilityProps['purchasable'] }>) {
     const { store } = useScope();
     const needsPermission = (
-        <Trans>The check needs permission to read Stores, Markets, sales channels and price lists.</Trans>
+        <Trans>The check needs permission to read Stores, Markets, Sales Channels and price lists.</Trans>
     );
     if (store && purchasable) {
         return (
@@ -306,7 +306,7 @@ function MorePages({ store, variantId }: Readonly<{ store: AvailabilityStore; va
                 {moreSalesChannels && (
                     <p className="text-sm text-muted-foreground">
                         <Trans>
-                            Checked {shownSalesChannels} of {totalSalesChannels} sales channels.{' '}
+                            Checked {shownSalesChannels} of {totalSalesChannels} Sales Channels.{' '}
                             <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
                                 Open the Store
                             </TextLink>{' '}
@@ -379,7 +379,7 @@ function OutcomeBadge({ outcome }: Readonly<{ outcome: AvailabilityOutcome }>) {
             case 'paused':
                 return t`Paused`;
             case 'no-sales-channel':
-                return t`No sales channel`;
+                return t`No Sales Channel`;
             case 'no-market':
                 return t`No Market`;
             case 'reason':
@@ -415,7 +415,7 @@ function Explanation({
                                 <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
                                     Open the Store
                                 </TextLink>{' '}
-                                to check which sales channels allow this Market and which use it by default.
+                                to check which Sales Channels allow this Market and which use it by default.
                             </Trans>
                         );
                     case 'price-calculation':
@@ -442,7 +442,7 @@ function Explanation({
                                 <Link
                                     to="/markets/$id"
                                     params={{ id: 'new' }}
-                                    search={{ storeId: store.id, variantId }}
+                                    search={{ store: store.id, variantId }}
                                 />
                             }
                         >
@@ -454,11 +454,11 @@ function Explanation({
             case 'no-sales-channel':
                 return (
                     <Trans>
-                        No sales channel of the Store sells into this Market.{' '}
+                        No Sales Channel of the Store sells into this Market.{' '}
                         <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
                             Open the Store
                         </TextLink>{' '}
-                        to allow the Market in a sales channel.
+                        to allow the Market in a Sales Channel.
                     </Trans>
                 );
             case 'reason':
@@ -525,7 +525,7 @@ function ReasonFix({
                             />
                         }
                     >
-                        Open the sales channel
+                        Open the Sales Channel
                     </TextLink>{' '}
                     to offer it there.
                 </Trans>

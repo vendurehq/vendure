@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    validateSettingsPageSearch,
     getLocationStoreSearch,
     getStoreSearch,
     getStoreSearchScope,
@@ -87,5 +88,19 @@ describe('validateStoreListSearch', () => {
 
     it('drops an empty Store', () => {
         expect(validateStoreListSearch({ store: '', page: 3 })).toEqual({ page: 3 });
+    });
+});
+
+describe('validateSettingsPageSearch', () => {
+    it('reads the Store id as a string and keeps the other parameters', () => {
+        expect(validateSettingsPageSearch({ store: 2, page: 3 })).toEqual({ store: '2', page: 3 });
+        expect(validateSettingsPageSearch({ sort: 'code' })).toEqual({ sort: 'code', store: undefined });
+    });
+
+    it('refuses the All Stores value', () => {
+        expect(validateSettingsPageSearch({ store: 'all', page: 1 })).toEqual({
+            store: undefined,
+            page: 1,
+        });
     });
 });

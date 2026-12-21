@@ -1,7 +1,6 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
@@ -16,7 +15,6 @@ export class SalesChannelEntityResolver {
     constructor(
         private salesChannelService: SalesChannelService,
         private storeService: StoreService,
-        private connection: TransactionalConnection,
     ) {}
 
     @ResolveField()
@@ -37,16 +35,7 @@ export class SalesChannelEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() salesChannel: SalesChannel,
     ): Promise<Market | undefined> {
-        if (salesChannel.defaultMarket) {
-            return salesChannel.defaultMarket;
-        }
-        if (!salesChannel.defaultMarketId) {
-            return undefined;
-        }
-        const market = await this.connection
-            .getRepository(ctx, Market)
-            .findOne({ where: { id: salesChannel.defaultMarketId } });
-        return market ?? undefined;
+        return this.salesChannelService.getDefaultMarket(ctx, salesChannel);
     }
 
     @ResolveField()

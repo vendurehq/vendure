@@ -1,4 +1,5 @@
 import { RelationSelector } from '@/vdb/components/data-input/relation-selector.js';
+import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -17,7 +18,6 @@ import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { catalogVariantOptionsDocument } from '../../../../common/catalog-item-lists/catalog-item-lists.graphql.js';
-import { StorePicker } from '../../../../common/settings-store/store-picker.js';
 
 export interface NewListingDialogProps {
     open: boolean;
@@ -124,12 +124,12 @@ export function NewListingDialog({
                                     <Skeleton className="h-8.5 w-full" />
                                 ) : hasCoveredStores ? (
                                     <div>
-                                        <StorePicker value={storeId || undefined} onChange={setStoreId} />
+                                        <StoreSelector value={storeId || undefined} onChange={setStoreId} />
                                     </div>
                                 ) : (
                                     <Input
                                         id="listing-store-id"
-                                        placeholder={t`Enter store ID`}
+                                        placeholder={t`Enter Store ID`}
                                         value={storeId}
                                         onChange={e => setStoreId(e.target.value)}
                                         disabled={isCreating}
