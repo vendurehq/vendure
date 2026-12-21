@@ -166,3 +166,47 @@ describe('MoneyInput blur', () => {
         unmount();
     });
 });
+
+describe('MoneyInput percentage validation', () => {
+    it('accepts a fractional percentage without a step mismatch', async () => {
+        const { input, unmount } = await renderMoneyInput(12.5, { type: 'percentage', allowEmpty: true });
+        expect(input.step).toBe('any');
+        expect(input.validity.stepMismatch).toBe(false);
+        unmount();
+    });
+
+    it('reports 0 and above 100 as no value, and marks the input invalid', async () => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(12.5, {
+            type: 'percentage',
+            allowEmpty: true,
+        });
+        await focus();
+        for (const text of ['0', '101']) {
+            await type(text);
+            expect(onChange).toHaveBeenLastCalledWith(undefined);
+            expect(input.getAttribute('aria-invalid')).toBe('true');
+        }
+        await blur();
+        expect(input.value).toBe('101');
+        await focus();
+        await type('100');
+        expect(onChange).toHaveBeenLastCalledWith(100);
+        expect(input.getAttribute('aria-invalid')).toBeNull();
+        unmount();
+    });
+});
+
+describe('MoneyInput blur order', () => {
+    it('calls the onBlur of the form field after the value is committed', async () => {
+        const calls: string[] = [];
+        const onBlur = vi.fn(() => calls.push('blur'));
+        const { onChange, focus, type, blur, unmount } = await renderMoneyInput(100, { onBlur });
+        onChange.mockImplementation(() => calls.push('change'));
+        await focus();
+        await type('5');
+        calls.length = 0;
+        await blur();
+        expect(calls).toEqual(['change', 'blur']);
+        unmount();
+    });
+});

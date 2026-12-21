@@ -1,5 +1,5 @@
 /** Why a typed text is not a price. */
-export type PriceTextError = 'notANumber' | 'decimals' | 'percentRange';
+export type PriceTextError = 'notANumber' | 'ambiguous' | 'decimals' | 'percentRange';
 
 export type ParsedPriceText = { ok: true; amount: number } | { ok: false; error: PriceTextError };
 
@@ -20,7 +20,11 @@ const THOUSANDS = { ',': /^\d{1,3}(?:,\d{3})+$/, '.': /^\d{1,3}(?:\.\d{3})+$/ };
  *   more, could be either, so neither is read. A discount has no `decimals`: its comma is decimal.
  * Thousands groups must have three digits each, so a mistyped group is not read as an amount.
  */
-export function decimalText(value: string, decimals: number | undefined): string | undefined {
+function readDecimal(
+    value: string,
+    decimals: number | undefined,
+): { text: string } | { error: 'notANumber' | 'ambiguous' } {
+    const invalid = { error: 'notANumber' } as const;
     const commas = value.split(',').length - 1;
     const dots = value.split('.').length - 1;
     const grouped = (integer: string, separator: ',' | '.') =>
@@ -29,19 +33,29 @@ export function decimalText(value: string, decimals: number | undefined): string
         const point = value.lastIndexOf(',') > value.lastIndexOf('.') ? ',' : '.';
         const at = value.lastIndexOf(point);
         const integer = grouped(value.slice(0, at), point === ',' ? '.' : ',');
-        return integer === undefined ? undefined : `${integer}.${value.slice(at + 1)}`;
+        return integer === undefined ? invalid : { text: `${integer}.${value.slice(at + 1)}` };
     }
     if (commas > 1 || dots > 1) {
-        return grouped(value, commas ? ',' : '.');
+        const integer = grouped(value, commas ? ',' : '.');
+        return integer === undefined ? invalid : { text: integer };
     }
     if (commas === 1) {
         const digits = value.length - value.indexOf(',') - 1;
-        if (decimals !== undefined && (digits > decimals || (digits === 3 && decimals >= 3))) {
-            return undefined;
+        if (decimals !== undefined && digits === 3 && decimals >= 3) {
+            return { error: 'ambiguous' };
         }
-        return value.replace(',', '.');
+        if (decimals !== undefined && digits > decimals) {
+            return invalid;
+        }
+        return { text: value.replace(',', '.') };
     }
-    return value;
+    return { text: value };
+}
+
+/** The text with `.` as its decimal point, or undefined when it cannot be read without a guess. */
+export function decimalText(value: string, decimals: number | undefined): string | undefined {
+    const read = readDecimal(value, decimals);
+    return 'text' in read ? read.text : undefined;
 }
 
 /**
@@ -56,8 +70,12 @@ export function parsePriceText(
     precision: number,
 ): ParsedPriceText {
     const percentage = kind === 'percentage';
-    const value = decimalText(text.trim(), percentage ? undefined : precision);
-    if (value === undefined || !DECIMAL_NUMBER.test(value)) {
+    const read = readDecimal(text.trim(), percentage ? undefined : precision);
+    if ('error' in read) {
+        return { ok: false, error: read.error };
+    }
+    const value = read.text;
+    if (!DECIMAL_NUMBER.test(value)) {
         return { ok: false, error: 'notANumber' };
     }
     const amount = Number(value);

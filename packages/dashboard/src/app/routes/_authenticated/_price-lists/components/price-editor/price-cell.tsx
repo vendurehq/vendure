@@ -225,6 +225,8 @@ export function useValueErrorMessage() {
         switch (error) {
             case 'notANumber':
                 return t`Not a price. Type an amount such as 12.50, or a discount such as 10%.`;
+            case 'ambiguous':
+                return t`Ambiguous: a comma followed by three digits could be a decimal point or a thousands separator. Use a dot for decimals.`;
             case 'decimals':
                 return t`Too many decimals`;
             case 'percentRange':

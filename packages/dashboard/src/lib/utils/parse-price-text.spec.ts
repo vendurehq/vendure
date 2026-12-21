@@ -26,7 +26,12 @@ describe('parsePriceText', () => {
         for (const text of ['', '.', '1.2.3', '-1', '5e2', 'abc', '1,23,456', '1,234', '1.2,3.4']) {
             expect(price(text)).toEqual({ ok: false, error: 'notANumber' });
         }
-        expect(price('1,234', 3)).toEqual({ ok: false, error: 'notANumber' });
+    });
+
+    it('names a comma and three digits at a precision of three or more as ambiguous', () => {
+        expect(price('1,234', 3)).toEqual({ ok: false, error: 'ambiguous' });
+        expect(price('1,23', 3)).toEqual({ ok: true, amount: 1230 });
+        expect(percentage('1,234')).toEqual({ ok: true, amount: 1.234 });
     });
 
     it('refuses more decimals than the precision', () => {
