@@ -12,6 +12,10 @@ name: v3 upgrade e2e
 # paths, so the push of an unrelated commit right after does not cancel it, as it cancels the
 # push run of Build & Test.
 #
+# It also runs the full upgrade of the variants of the fixture shop (`UPGRADE_E2E_VARIANTS`): UUID
+# ids and an `entityPrefix` on every database, and a schema other than `public` on Postgres. The
+# pull request run of Build & Test leaves them out.
+#
 # There is no `schedule` trigger: the fixtures pin the v3 releases and their dependencies, so a
 # run with no repository change can only repeat the previous result. A pull request runs this
 # workflow when it changes the workflow or its script.
@@ -45,6 +49,7 @@ on:
 
 env:
     CI: true
+    UPGRADE_E2E_VARIANTS: true
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -68,12 +73,13 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
             - uses: $/.github/actions/setup
-            # The key hashes the files of getHarnessHash() (tools/e2e/v3-fixtures).
+            # The key hashes the files of getHarnessHash() (tools/e2e/v3-fixtures). It is not the key
+            # of Build & Test, whose cache has no variants.
             - name: Cache the v3 fixture databases
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+                  key: v3-fixtures-variants-sqlite-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
               env:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
@@ -111,7 +117,7 @@ jobs:
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-postgres-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+                  key: v3-fixtures-variants-postgres-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
               env:
                   E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -155,7 +161,7 @@ jobs:
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-mysql-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+                  key: v3-fixtures-variants-mysql-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
               env:
                   E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
@@ -201,7 +207,7 @@ jobs:
               uses: actions/cache@v6.1.0
               with:
                   path: tools/e2e/v3-fixtures/__cache__
-                  key: v3-fixtures-mariadb-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
+                  key: v3-fixtures-variants-mariadb-${{ hashFiles('tools/e2e/v3-fixtures/v3-fixtures.js', 'tools/e2e/v3-fixtures/versions.json', 'tools/e2e/v3-fixtures/seed/**') }}
             - name: Upgrade e2e tests of core
               env:
                   E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}

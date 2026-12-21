@@ -1,5 +1,19 @@
 import { DataSource } from 'typeorm';
 
+/**
+ * The escaped name of a table for raw SQL, in the `schema` of the connection on Postgres. With
+ * `prefixed`, the `entityPrefix` of the connection is added, as for the tables of entities.
+ * TypeORM's migrations table has none.
+ */
+export function tablePath(dataSource: DataSource, table: string, { prefixed = true } = {}): string {
+    const options = dataSource.options as { schema?: string; entityPrefix?: string };
+    const name = prefixed ? `${options.entityPrefix ?? ''}${table}` : table;
+    return [options.schema, name]
+        .filter((part): part is string => !!part)
+        .map(part => dataSource.driver.escape(part))
+        .join('.');
+}
+
 /** The columns and the number of rows of each table of a database. See {@link tableSnapshot}. */
 export type TableSnapshot = Record<string, { columns: string[]; rows: number }>;
 
@@ -7,6 +21,9 @@ export type TableSnapshot = Record<string, { columns: string[]; rows: number }>;
  * The tables of a database, with their columns (name, type and nullability, sorted) and their
  * number of rows: what a command that has nothing to do must leave unchanged. TypeORM's own
  * `typeorm_metadata` table is left out: a migration run creates it, empty, on Postgres.
+ *
+ * The tables are those of the `schema` of the connection on Postgres, and keep their
+ * `entityPrefix`.
  *
  * It reads the catalog of each database type with SQL, not with `QueryRunner.getTables()`, which
  * fails on MariaDB without table names, and whose order of columns changes between reads on MySQL.
@@ -35,7 +52,13 @@ export async function tableSnapshot(dataSource: DataSource, db: string): Promise
             );
         }
     } else {
-        const schema = db === 'postgres' ? 'current_schema()' : 'DATABASE()';
+        const connectionSchema = (dataSource.options as { schema?: string }).schema;
+        const schema =
+            db !== 'postgres'
+                ? 'DATABASE()'
+                : connectionSchema
+                  ? `'${connectionSchema}'`
+                  : 'current_schema()';
         const type = db === 'postgres' ? 'c.data_type' : 'c.column_type';
         columns = await dataSource.query(
             `SELECT c.table_name AS ${escape('tableName')}, c.column_name AS ${escape('columnName')},
@@ -57,7 +80,9 @@ export async function tableSnapshot(dataSource: DataSource, db: string): Promise
     }
     for (const [table, entry] of Object.entries(snapshot)) {
         entry.columns.sort((a, b) => a.localeCompare(b));
-        const [{ n }] = await dataSource.query(`SELECT COUNT(*) AS ${escape('n')} FROM ${escape(table)}`);
+        const [{ n }] = await dataSource.query(
+            `SELECT COUNT(*) AS ${escape('n')} FROM ${tablePath(dataSource, table, { prefixed: false })}`,
+        );
         entry.rows = Number(n);
     }
     return Object.fromEntries(Object.entries(snapshot).sort(([a], [b]) => a.localeCompare(b)));

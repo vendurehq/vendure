@@ -7,6 +7,27 @@ export type V3FixtureDatabase = 'sqlite' | 'postgres' | 'mysql' | 'mariadb';
 /** The Vendure 3 release of each minor, from `versions.json`, such as `{ '3.8': '3.8.3' }`. */
 export const V3_FIXTURE_RELEASES: Record<string, string>;
 export const V3_FIXTURE_DATABASES: V3FixtureDatabase[];
+
+/**
+ * A variant of the fixture shop: the same shop, written by a v3 server with another setup.
+ * `uuid`: UUID primary keys (`UuidIdStrategy`). `schema`: the tables in the Postgres schema
+ * `v3shop`. `prefix`: the `entityPrefix` `v3fx_`.
+ */
+export type V3FixtureVariant = 'uuid' | 'schema' | 'prefix';
+
+export interface V3FixtureVariantSetup {
+    /** The database types that the variant applies to. */
+    dbs: V3FixtureDatabase[];
+    /** Merged into the connection options of the v3 server and of a loaded fixture. */
+    connection?: { schema?: string; entityPrefix?: string };
+    /** The id strategy of the v3 server. A v4 config that upgrades the fixture uses the same. */
+    entityIdStrategy?: 'uuid';
+}
+
+export const V3_FIXTURE_VARIANTS: Record<V3FixtureVariant, V3FixtureVariantSetup>;
+
+/** The variants that apply to a database type. */
+export function v3FixtureVariantsOf(db: V3FixtureDatabase): V3FixtureVariant[];
 /** The timeout of a spec's setup which may build a fixture first (10 minutes). */
 export const V3_FIXTURE_BUILD_TIMEOUT_MS: number;
 /**
@@ -71,6 +92,10 @@ export interface V3FixtureManifest {
     key: string;
     harness: string;
     minor: string;
+    /** The variant of the fixture shop, `null` for the base fixture. */
+    variant: V3FixtureVariant | null;
+    /** The connection options of the variant, which the loaded fixture's options include. */
+    connection: { schema?: string; entityPrefix?: string };
     /** The @vendure/core release that wrote the database. */
     release: string;
     vendureVersion: string;
@@ -80,7 +105,10 @@ export interface V3FixtureManifest {
     timezone: string | null;
     /** The names of the v3 migrations in the `migrations` table. */
     migrations: string[];
-    /** The row count of every table of the v3 entities, and of `migrations`. */
+    /**
+     * The row count of every table of the v3 entities, and of `migrations`, by table name without
+     * the `entityPrefix`.
+     */
     tables: Record<string, number>;
     /**
      * The Channels. `sellerKind` is the kind that `detectSellerChannels()` of the v4 migration gives
@@ -119,19 +147,20 @@ export function fixtureDbOf(dbEnv?: string): V3FixtureDatabase;
 export function fixtureFiles(
     minor: string,
     db: V3FixtureDatabase,
+    variant?: V3FixtureVariant,
 ): { key: string; dump: string; manifest: string; lock: string };
 
 /** The manifest of the fixture, which is built first when the cache has none (about a minute). */
 export function ensureV3Fixture(
     minor: string,
     db: V3FixtureDatabase,
-    options?: { force?: boolean; log?: (message: string) => void },
+    options?: { force?: boolean; log?: (message: string) => void; variant?: V3FixtureVariant },
 ): Promise<V3FixtureManifest>;
 
 export function buildV3Fixture(
     minor: string,
     db: V3FixtureDatabase,
-    options?: { log?: (message: string) => void },
+    options?: { log?: (message: string) => void; variant?: V3FixtureVariant },
 ): Promise<V3FixtureManifest>;
 
 /**
@@ -146,6 +175,8 @@ export function loadV3Fixture(
         sqliteDir?: string;
         sqliteDriver?: 'sqljs' | 'better-sqlite3';
         log?: (message: string) => void;
+        /** A variant of the fixture shop. Its connection options are part of the returned ones. */
+        variant?: V3FixtureVariant;
     },
 ): Promise<LoadedV3Fixture>;
 

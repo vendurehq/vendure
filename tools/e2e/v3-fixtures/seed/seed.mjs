@@ -13,11 +13,11 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { GraphQLClient } from './graphql-client.mjs';
-import { seedShop } from './seed-shop.mjs';
+import { seedShop, tableOf } from './seed-shop.mjs';
 import { createV3Config } from './v3-config.mjs';
 
 const request = JSON.parse(process.env.V3_FIXTURE_SEED_REQUEST ?? '{}');
-const { installDir, workDir, dbConnectionOptions, manifestFile } = request;
+const { installDir, workDir, dbConnectionOptions, manifestFile, entityIdStrategy } = request;
 const v3Require = createRequire(path.join(installDir, 'package.json'));
 const core = v3Require('@vendure/core');
 const cli = v3Require('@vendure/core/cli');
@@ -34,10 +34,13 @@ const phases = {
     // The schema: the release generates its migration, as `vendure migrate generate` would
     async generate() {
         fs.rmSync(workDir, { recursive: true, force: true });
-        const generated = await core.generateMigration(createV3Config(v3, dbConnectionOptions), {
-            name: 'v3-initial',
-            outputDir: path.join(workDir, 'migrations'),
-        });
+        const generated = await core.generateMigration(
+            createV3Config(v3, dbConnectionOptions, { entityIdStrategy }),
+            {
+                name: 'v3-initial',
+                outputDir: path.join(workDir, 'migrations'),
+            },
+        );
         if (!generated) {
             throw new Error('The v3 release generated no migration');
         }
@@ -48,11 +51,15 @@ const phases = {
         const dir = path.join(workDir, 'migrations');
         const files = fs.readdirSync(dir).filter(f => f.endsWith('.js'));
         await core.runMigrations(
-            createV3Config(v3, {
-                ...dbConnectionOptions,
-                synchronize: false,
-                migrations: files.map(f => path.join(dir, f)),
-            }),
+            createV3Config(
+                v3,
+                {
+                    ...dbConnectionOptions,
+                    synchronize: false,
+                    migrations: files.map(f => path.join(dir, f)),
+                },
+                { entityIdStrategy },
+            ),
         );
     },
     // The initial data and the products, as `@vendure/create` populates a new project, and then the
@@ -61,7 +68,10 @@ const phases = {
         const started = Date.now();
         const initialData = JSON.parse(fs.readFileSync(path.join(seedDir, 'initial-data.json'), 'utf8'));
         const app = await cli.populate(
-            () => core.bootstrap(createV3Config(v3, { ...dbConnectionOptions, synchronize: false })),
+            () =>
+                core.bootstrap(
+                    createV3Config(v3, { ...dbConnectionOptions, synchronize: false }, { entityIdStrategy }),
+                ),
             initialData,
             path.join(seedDir, 'products.csv'),
         );
@@ -76,12 +86,14 @@ const phases = {
             const seeded = await seedShop({ admin, shop, connection, core });
             await waitForJobs(connection);
             // As the cleanup task of the job queue does: completed jobs are most of the size
-            await connection.query(`DELETE FROM job_record WHERE state = 'COMPLETED'`);
+            await connection.query(
+                `DELETE FROM ${tableOf(connection, 'JobRecord')} WHERE state = 'COMPLETED'`,
+            );
 
             // What the database holds, for the tests to compare against
             const esc = name => connection.driver.escape(name);
             const migrations = await connection.query(
-                `SELECT ${esc('name')} FROM ${esc('migrations')} ORDER BY ${esc('id')}`,
+                `SELECT ${esc('name')} FROM ${migrationsTable(connection)} ORDER BY ${esc('id')}`,
             );
             const manifest = {
                 vendureVersion: request.version,
@@ -134,7 +146,8 @@ async function waitForJobs(connection) {
     const deadline = Date.now() + 120_000;
     while (Date.now() < deadline) {
         const [{ count }] = await connection.query(
-            `SELECT COUNT(*) AS count FROM job_record WHERE state IN ('PENDING', 'RUNNING', 'RETRYING')`,
+            `SELECT COUNT(*) AS count FROM ${tableOf(connection, 'JobRecord')}
+             WHERE state IN ('PENDING', 'RUNNING', 'RETRYING')`,
         );
         if (Number(count) === 0) {
             return;
@@ -144,17 +157,36 @@ async function waitForJobs(connection) {
     throw new Error('The jobs of the v3 server did not finish within 2 minutes');
 }
 
+/**
+ * The escaped name of TypeORM's migrations table, which has no `entityPrefix`, in the `schema` of
+ * the connection on Postgres.
+ */
+function migrationsTable(connection) {
+    const name = connection.options.migrationsTableName ?? 'migrations';
+    return [connection.options.schema, name]
+        .filter(Boolean)
+        .map(part => connection.driver.escape(part))
+        .join('.');
+}
+
+/** The row counts by table name, without the `entityPrefix` of a fixture variant. */
 async function countRows(connection) {
-    const tables = [
-        ...new Set([
-            ...connection.entityMetadatas.map(m => m.tableName),
-            connection.options.migrationsTableName ?? 'migrations',
-        ]),
-    ].sort((a, b) => a.localeCompare(b, 'en'));
-    const counts = {};
     const esc = name => connection.driver.escape(name);
-    for (const table of tables) {
-        const [{ count }] = await connection.query(`SELECT COUNT(*) AS ${esc('count')} FROM ${esc(table)}`);
+    const tables = new Map(
+        connection.entityMetadatas.map(m => [
+            m.tableNameWithoutPrefix,
+            m.tablePath
+                .split('.')
+                .map(part => esc(part))
+                .join('.'),
+        ]),
+    );
+    tables.set(connection.options.migrationsTableName ?? 'migrations', migrationsTable(connection));
+    const counts = {};
+    for (const table of [...tables.keys()].sort((a, b) => a.localeCompare(b, 'en'))) {
+        const [{ count }] = await connection.query(
+            `SELECT COUNT(*) AS ${esc('count')} FROM ${tables.get(table)}`,
+        );
         counts[table] = Number(count);
     }
     return counts;

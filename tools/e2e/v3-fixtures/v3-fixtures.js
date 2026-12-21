@@ -20,6 +20,20 @@ const POSTGRES_TIMEZONE = 'America/New_York';
  * minute or two to write the database.
  */
 const V3_FIXTURE_BUILD_TIMEOUT_MS = 10 * 60_000;
+/**
+ * The variants of the fixture shop: the same shop, written by a v3 server with another setup that
+ * the upgrade must handle. `dbs` are the database types that a variant applies to. `connection`
+ * is merged into the TypeORM connection options of the v3 server, and of a loaded fixture.
+ * `entityIdStrategy` is the id strategy of the v3 server.
+ */
+const VARIANTS = {
+    // UUID primary keys (`UuidIdStrategy`): every id and foreign key column is a uuid
+    uuid: { dbs: DB_TYPES, entityIdStrategy: 'uuid' },
+    // The tables in a Postgres schema other than `public` (`dbConnectionOptions.schema`)
+    schema: { dbs: ['postgres'], connection: { schema: 'v3shop' } },
+    // A prefix on every table name (`dbConnectionOptions.entityPrefix`)
+    prefix: { dbs: DB_TYPES, connection: { entityPrefix: 'v3fx_' } },
+};
 
 /**
  * The folder of the dumps and their manifests. Git ignores it. CI caches it by the files that
@@ -78,13 +92,32 @@ function assertDbType(db) {
 }
 
 /** The fixture database type for the `DB` env var of the e2e tests. */
+function assertVariant(variant, db) {
+    if (variant === undefined) {
+        return;
+    }
+    const known = VARIANTS[variant];
+    if (!known) {
+        throw new Error(`Unknown fixture variant "${variant}". Known: ${Object.keys(VARIANTS).join(', ')}`);
+    }
+    if (!known.dbs.includes(db)) {
+        throw new Error(`The fixture variant "${variant}" is for ${known.dbs.join(', ')}, not ${db}`);
+    }
+}
+
+/** The variants of {@link VARIANTS} that apply to a database type. */
+function variantsOf(db) {
+    return Object.keys(VARIANTS).filter(variant => VARIANTS[variant].dbs.includes(db));
+}
+
 function fixtureDbOf(dbEnv = process.env.DB) {
     return !dbEnv || dbEnv === 'sqljs' || dbEnv === 'sqlite' ? 'sqlite' : dbEnv;
 }
 
-function fixtureFiles(minor, db) {
+function fixtureFiles(minor, db, variant) {
     assertDbType(db);
-    const key = `v3-${releaseOf(minor)}-${db}-${getHarnessHash()}`;
+    assertVariant(variant, db);
+    const key = `v3-${releaseOf(minor)}-${db}${variant ? `-${variant}` : ''}-${getHarnessHash()}`;
     return {
         key,
         dump: path.join(cacheDir(), `${key}.${db === 'sqlite' ? 'sqlite' : 'sql'}`),
@@ -154,7 +187,7 @@ async function withAdminConnection(db, fn) {
     }
 }
 
-async function recreateDatabase(db, name, { timezone } = {}) {
+async function recreateDatabase(db, name, { timezone, schema } = {}) {
     await withAdminConnection(db, async query => {
         if (db === 'postgres') {
             await query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
@@ -167,6 +200,17 @@ async function recreateDatabase(db, name, { timezone } = {}) {
             await query(`CREATE DATABASE \`${name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
         }
     });
+    // The v3 server writes its tables into the schema, which it does not create
+    if (schema) {
+        const { Client } = require('pg');
+        const client = new Client({ ...clientOptions(serverConnection(db)), database: name });
+        await client.connect();
+        try {
+            await client.query(`CREATE SCHEMA "${schema}"`);
+        } finally {
+            await client.end();
+        }
+    }
 }
 
 async function dropDatabase(db, name) {
@@ -330,8 +374,9 @@ async function dumpMysql(connection, database, file) {
  * Builds the fixture of one release and database: installs the release, writes the database with
  * it (../seed/seed.mjs), and dumps it into the cache folder, next to its manifest.
  */
-async function buildV3Fixture(minor, db, { log = console.log } = {}) {
-    const files = fixtureFiles(minor, db);
+async function buildV3Fixture(minor, db, { log = console.log, variant } = {}) {
+    const files = fixtureFiles(minor, db, variant);
+    const { connection = {}, entityIdStrategy } = variant ? VARIANTS[variant] : {};
     const version = releaseOf(minor);
     const started = Date.now();
     log(`v3 fixture ${files.key}: installing @vendure/core@${version}`);
@@ -346,11 +391,14 @@ async function buildV3Fixture(minor, db, { log = console.log } = {}) {
     const sqliteFile = path.join(workRoot, 'fixture.sqlite');
     if (db === 'sqlite') {
         fs.rmSync(sqliteFile, { force: true });
-        dbConnectionOptions = { type: 'better-sqlite3', database: sqliteFile };
+        dbConnectionOptions = { type: 'better-sqlite3', database: sqliteFile, ...connection };
     } else {
-        database = `${await databasePrefix()}v3fx_${minor.replace('.', '_')}`;
-        await recreateDatabase(db, database, { timezone: db === 'postgres' ? POSTGRES_TIMEZONE : undefined });
-        dbConnectionOptions = { ...serverConnection(db), database };
+        database = `${await databasePrefix()}v3fx_${minor.replace('.', '_')}${variant ? `_${variant}` : ''}`;
+        await recreateDatabase(db, database, {
+            timezone: db === 'postgres' ? POSTGRES_TIMEZONE : undefined,
+            schema: connection.schema,
+        });
+        dbConnectionOptions = { ...serverConnection(db), database, ...connection };
     }
     const manifestFile = path.join(workRoot, `${db}-manifest.json`);
     const request = JSON.stringify({
@@ -361,6 +409,7 @@ async function buildV3Fixture(minor, db, { log = console.log } = {}) {
         dbConnectionOptions,
         manifestFile,
         timezone: db === 'postgres' ? POSTGRES_TIMEZONE : undefined,
+        entityIdStrategy,
     });
     try {
         for (const phase of ['generate', 'migrate', 'seed']) {
@@ -385,6 +434,8 @@ async function buildV3Fixture(minor, db, { log = console.log } = {}) {
             harness: getHarnessHash(),
             minor,
             release: version,
+            variant: variant ?? null,
+            connection,
             dumpBytes: fs.statSync(tmp).size,
             buildMs: {
                 install: installMs,
@@ -404,8 +455,8 @@ async function buildV3Fixture(minor, db, { log = console.log } = {}) {
     }
 }
 
-function readManifest(minor, db) {
-    const files = fixtureFiles(minor, db);
+function readManifest(minor, db, variant) {
+    const files = fixtureFiles(minor, db, variant);
     return fs.existsSync(files.manifest) && fs.existsSync(files.dump)
         ? JSON.parse(fs.readFileSync(files.manifest, 'utf8'))
         : undefined;
@@ -415,17 +466,20 @@ function readManifest(minor, db) {
  * The manifest of the fixture, built first when the cache has none. Several processes may ask at
  * once (Vitest workers, Nx tasks): one builds, the others wait for it.
  */
-async function ensureV3Fixture(minor, db, { force = false, log } = {}) {
-    const files = fixtureFiles(minor, db);
+async function ensureV3Fixture(minor, db, { force = false, log, variant } = {}) {
+    const files = fixtureFiles(minor, db, variant);
     fs.mkdirSync(cacheDir(), { recursive: true });
-    const cached = !force && readManifest(minor, db);
+    const cached = !force && readManifest(minor, db, variant);
     if (cached) {
         return cached;
     }
     const release = await acquireLock(files.lock);
     try {
         // Another process may have built it while this one waited
-        return (!force && readManifest(minor, db)) || (await buildV3Fixture(minor, db, { log }));
+        return (
+            (!force && readManifest(minor, db, variant)) ||
+            (await buildV3Fixture(minor, db, { log, variant }))
+        );
     } finally {
         release();
     }
@@ -512,14 +566,16 @@ const PG_DUMP_SKIP = /^(\\(restrict|unrestrict) |SET transaction_timeout )/;
 /**
  * Loads the fixture into a new database and returns the TypeORM connection options for it, with
  * the fixture's manifest. A server database is named `<slot prefix><name>` and is created again on
- * each call. A SQLite fixture is copied to `<dir>/<name>.sqlite`.
+ * each call. A SQLite fixture is copied to `<dir>/<name>.sqlite`. The connection options of a
+ * variant (`entityPrefix`, `schema`) are part of the returned options.
  *
  * @param {string} minor - the v3 minor, such as `'3.8'`
  * @param {string} db - `'sqlite'`, `'postgres'`, `'mysql'` or `'mariadb'`
  */
-async function loadV3Fixture(minor, db, { name, sqliteDir, sqliteDriver = 'sqljs', log } = {}) {
-    const manifest = await ensureV3Fixture(minor, db, { log });
-    const files = fixtureFiles(minor, db);
+async function loadV3Fixture(minor, db, { name, sqliteDir, sqliteDriver = 'sqljs', log, variant } = {}) {
+    const manifest = await ensureV3Fixture(minor, db, { log, variant });
+    const files = fixtureFiles(minor, db, variant);
+    const connection = manifest.connection ?? {};
     const databaseName = name ?? `v3_${minor.replace('.', '_')}`;
     const started = Date.now();
     let dbConnectionOptions;
@@ -530,16 +586,17 @@ async function loadV3Fixture(minor, db, { name, sqliteDir, sqliteDriver = 'sqljs
         fs.copyFileSync(files.dump, location);
         dbConnectionOptions =
             sqliteDriver === 'sqljs'
-                ? { type: 'sqljs', location, autoSave: false }
-                : { type: 'better-sqlite3', database: location };
+                ? { type: 'sqljs', location, autoSave: false, ...connection }
+                : { type: 'better-sqlite3', database: location, ...connection };
     } else {
         const database = `${await databasePrefix()}${databaseName}`;
         await recreateDatabase(db, database, { timezone: manifest.timezone ?? undefined });
-        dbConnectionOptions = { ...serverConnection(db), database };
+        dbConnectionOptions = { ...serverConnection(db), database, ...connection };
         const sql = fs.readFileSync(files.dump, 'utf8');
         if (db === 'postgres') {
             const { Client } = require('pg');
-            const client = new Client(clientOptions(dbConnectionOptions));
+            const { schema, entityPrefix, ...options } = dbConnectionOptions;
+            const client = new Client(clientOptions(options));
             await client.connect();
             try {
                 await client.query(
@@ -553,8 +610,9 @@ async function loadV3Fixture(minor, db, { name, sqliteDir, sqliteDriver = 'sqljs
             }
         } else {
             const mysql = require('mysql2/promise');
+            const { entityPrefix, ...options } = dbConnectionOptions;
             const conn = await mysql.createConnection({
-                ...clientOptions(dbConnectionOptions),
+                ...clientOptions(options),
                 multipleStatements: true,
             });
             try {
@@ -645,6 +703,8 @@ async function main(argv) {
     };
     const minors = arg('versions', Object.keys(VERSIONS.releases).join(',')).split(',');
     const dbs = arg('db', 'sqlite').split(',');
+    // `--variants all` builds every variant of each database type, `--variants uuid,prefix` those
+    const variantArg = arg('variants');
     const force = argv.includes('--force');
     if (argv.includes('--hash')) {
         console.log(getHarnessHash());
@@ -652,12 +712,19 @@ async function main(argv) {
     }
     for (const minor of minors) {
         for (const db of dbs) {
-            const manifest = await ensureV3Fixture(minor, db, { force });
-            const files = fixtureFiles(minor, db);
-            console.log(
-                `${files.key}: ${(manifest.dumpBytes / 1024).toFixed(0)} KiB, ` +
-                    `${manifest.orders.length} orders, ${manifest.channels.length} channels -> ${files.dump}`,
-            );
+            const variants = !variantArg
+                ? [undefined]
+                : variantArg === 'all'
+                  ? variantsOf(db)
+                  : variantArg.split(',').filter(v => VARIANTS[v]?.dbs.includes(db));
+            for (const variant of variants) {
+                const manifest = await ensureV3Fixture(minor, db, { force, variant });
+                const files = fixtureFiles(minor, db, variant);
+                console.log(
+                    `${files.key}: ${(manifest.dumpBytes / 1024).toFixed(0)} KiB, ` +
+                        `${manifest.orders.length} orders, ${manifest.channels.length} channels -> ${files.dump}`,
+                );
+            }
         }
     }
 }
@@ -677,6 +744,8 @@ module.exports = {
     V3_FIXTURE_CUSTOM_FIELDS: JSON.parse(fs.readFileSync(path.join(SEED_DIR, 'custom-fields.json'), 'utf8'))
         .v4,
     V3_FIXTURE_DATABASES: DB_TYPES,
+    V3_FIXTURE_VARIANTS: VARIANTS,
+    v3FixtureVariantsOf: variantsOf,
     V3_FIXTURE_BUILD_TIMEOUT_MS,
     getHarnessHash,
     fixtureDbOf,

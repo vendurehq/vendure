@@ -1,6 +1,7 @@
 // The data of the fixture shop, written through the Admin and Shop APIs of the v3 server. Every
 // step runs in a fixed order, so the ids, order codes and tokens are the same on every build.
 import {
+    compareIds,
     PAYMENT_HANDLER_CODE,
     SELLER_PAYMENT_METHOD_CODE,
     SELLER_SHIPPING_CHECKER_CODE,
@@ -296,11 +297,15 @@ export async function seedShop({ admin, shop, connection }) {
         }
     }
     // A custom field on the prices of the default Channel (the recommended retail price)
-    const rrpRows = await connection.query(
-        `SELECT p.id AS id, p.price AS price FROM product_variant_price p
-         INNER JOIN channel c ON c.id = p.${connection.driver.escape('channelId')}
-         WHERE c.code = '${DEFAULT_CODE}' ORDER BY p.id`,
-    );
+    // Through the repositories: with the UUID ids of the `uuid` variant, the v3 `channelId` column of
+    // the prices is a varchar, which Postgres does not compare with the uuid of the Channel
+    const defaultChannelRow = await connection.getRepository('Channel').findOneOrFail({
+        where: { code: DEFAULT_CODE },
+    });
+    const rrpRows = await connection.getRepository('ProductVariantPrice').find({
+        where: { channelId: defaultChannelRow.id },
+        order: { id: 'ASC' },
+    });
     for (const row of rrpRows) {
         await connection.getRepository('ProductVariantPrice').update(row.id, {
             customFields: { rrp: Math.round(Number(row.price) * 1.25) },
@@ -761,7 +766,7 @@ const ORDER_LINES = `{ order(id: $id) { id state lines { id quantity productVari
 async function afterSettled(admin, orderId, step) {
     const { order } = await admin.query(`query ($id: ID!) ${ORDER_LINES}`, { id: orderId });
     // The API lists the lines in the order the database returns them
-    order.lines.sort((a, b) => Number(a.id) - Number(b.id));
+    order.lines.sort((a, b) => compareIds(a.id, b.id));
     switch (step) {
         case 'fulfil': {
             const { addFulfillmentToOrder } = await admin.mutate(
@@ -870,9 +875,9 @@ async function describeOrders(admin, connection, placed) {
     const esc = name => connection.driver.escape(name);
     const channelRows = await connection.query(
         `SELECT o.${esc('code')} AS ${esc('order')}, c.${esc('code')} AS ${esc('channel')}
-         FROM ${esc('order_channels_channel')} oc
-         INNER JOIN ${esc('order')} o ON o.${esc('id')} = oc.${esc('orderId')}
-         INNER JOIN ${esc('channel')} c ON c.${esc('id')} = oc.${esc('channelId')}
+         FROM ${tableOf(connection, 'Order', 'channels')} oc
+         INNER JOIN ${tableOf(connection, 'Order')} o ON o.${esc('id')} = oc.${esc('orderId')}
+         INNER JOIN ${tableOf(connection, 'Channel')} c ON c.${esc('id')} = oc.${esc('channelId')}
          ORDER BY c.${esc('id')}`,
     );
     const describe = o => ({
@@ -896,7 +901,7 @@ async function describeOrders(admin, connection, placed) {
         },
         // In the order of their ids: the API lists them in the order the database returns them
         lines: [...o.lines]
-            .sort((a, b) => Number(a.id) - Number(b.id))
+            .sort((a, b) => compareIds(a.id, b.id))
             .map(l => ({
                 id: l.id,
                 sku: l.productVariant.sku,
@@ -921,5 +926,20 @@ async function describeOrders(admin, connection, placed) {
         );
         listed.push(describe(order));
     }
-    return listed.sort((a, b) => Number(a.id) - Number(b.id));
+    return listed.sort((a, b) => compareIds(a.id, b.id));
+}
+
+/**
+ * The escaped name of an entity's table, or of the join table of one of its relations, for raw
+ * SQL: with the `entityPrefix` and, on Postgres, the `schema` of a fixture variant.
+ */
+export function tableOf(connection, entity, relation) {
+    const metadata = connection.getMetadata(entity);
+    const table = relation
+        ? metadata.findRelationWithPropertyPath(relation).junctionEntityMetadata
+        : metadata;
+    return table.tablePath
+        .split('.')
+        .map(part => connection.driver.escape(part))
+        .join('.');
 }
