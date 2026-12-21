@@ -269,7 +269,7 @@ export class ApiKeyService {
      * Soft-Deletes an API-Key and removes its session.
      *
      * When the API-Key's User exists solely to hold its permissions, that User is soft-deleted
-     * too and all of its RoleAssignments are removed, publishing a `removed`
+     * too and all of its RoleAssignments are removed, publishing a `deleted`
      * {@link RoleAssignmentEvent}. The rows go because a deleted User holds nothing.
      *
      * @throws {EntityNotFoundError} If API-Key cannot be found

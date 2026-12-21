@@ -10,7 +10,7 @@ import { Buyer } from './product-variant-buyer-price-strategy';
 /**
  * @description
  * An offer of a ProductVariant in the Store of the request: the shop's own, or a Seller's through
- * an `APPROVED` {@link Listing}, with its catalog price, stock and buyer price in the active Market.
+ * a `LISTED` {@link Listing}, with its catalog price, stock and buyer price in the active Market.
  *
  * @docsCategory products & stock
  * @docsPage OfferSelectionStrategy
@@ -68,7 +68,7 @@ export interface ProductVariantOffer {
  * `purchasable`, and `stockLevel` fields on ProductVariant remain those of the shop's own offer,
  * which the cart charges.
  *
- * The strategy runs only when a Seller has an `APPROVED` Listing of the variant in the Store, so a
+ * The strategy runs only when a Seller has a `LISTED` Listing of the variant in the Store, so a
  * Store without Seller offers uses the shop's price without it.
  *
  * :::info

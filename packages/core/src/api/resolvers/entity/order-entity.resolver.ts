@@ -209,7 +209,7 @@ export class OrderAdminEntityResolver {
         // only, with ReadOrder for that Seller, and any other context those of a Store or Seller
         // where the user holds ReadOrder
         if (ctx.isSellerContext) {
-            if (!ctx.userHasPermissions([Permission.ReadOrder], { sellerId: ctx.sellerId })) {
+            if (!ctx.userHasPermissions([Permission.ReadOrder], { kind: 'seller', sellerId: ctx.sellerId })) {
                 return [];
             }
             return sellerOrders.filter(
@@ -238,9 +238,9 @@ export class OrderAdminEntityResolver {
     private canReadOrder(ctx: RequestContext, order: Order): boolean {
         return (
             (order.storeId != null &&
-                ctx.userHasPermissions([Permission.ReadOrder], { storeId: order.storeId })) ||
+                ctx.userHasPermissions([Permission.ReadOrder], { kind: 'store', storeId: order.storeId })) ||
             (order.sellerId != null &&
-                ctx.userHasPermissions([Permission.ReadOrder], { sellerId: order.sellerId }))
+                ctx.userHasPermissions([Permission.ReadOrder], { kind: 'seller', sellerId: order.sellerId }))
         );
     }
 }

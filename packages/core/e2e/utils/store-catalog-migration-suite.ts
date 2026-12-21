@@ -11,7 +11,7 @@ import {
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
-import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/channel-assignment/store-catalog-membership';
+import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/store-assignment/store-catalog-membership';
 import {
     findSkuConflicts,
     migrateCatalogAssignmentsToStores,
@@ -96,18 +96,18 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
 
         it('a Store whose Channel had every global product is ALL, with exception rows only', async () => {
             const rows = await readRows(queryRunner);
-            for (const code of result.allStores) {
+            for (const code of result.allExceptStores) {
                 const ofStore = (list: string[]) => list.filter(row => row.startsWith(`${code} `));
                 // Rows remain only for products and collections of other owners, or off sale
                 for (const row of [...ofStore(rows.productStore), ...ofStore(rows.collectionStore)]) {
                     expect(row.endsWith(' enabled') && row.includes('global')).toBe(false);
                 }
                 for (const row of ofStore(rows.listings)) {
-                    expect(row.endsWith(' APPROVED') && row.includes('global')).toBe(false);
+                    expect(row.endsWith(' LISTED') && row.includes('global')).toBe(false);
                 }
             }
-            expect(result.allStores).toEqual(expectedStores[fixture.name].all);
-            expect(result.selectedStores).toEqual(expectedStores[fixture.name].selected);
+            expect(result.allExceptStores).toEqual(expectedStores[fixture.name].all);
+            expect(result.onlyStores).toEqual(expectedStores[fixture.name].selected);
         });
 
         if (!fixture.channels?.length && !fixture.productAssignments?.length) {
@@ -115,11 +115,11 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                 const rows = await readRows(queryRunner);
                 expect(rows.listings).toEqual([]);
                 expect(rows.productStore).toEqual([]);
-                expect(result.selectedStores).toEqual([]);
+                expect(result.onlyStores).toEqual([]);
             });
         }
 
-        it('a second run changes nothing, also after an admin makes every Store SELECTED', async () => {
+        it('a second run changes nothing, also after an admin makes every Store ONLY', async () => {
             const rows = await readRows(queryRunner);
             expect((await migrateStoreCatalog(queryRunner, { log: silent })).migrated).toBe(false);
             expect(await readRows(queryRunner)).toEqual(rows);
@@ -131,16 +131,16 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
             expect(await readRows(queryRunner)).toEqual(rows);
 
             const allIds = (await readStores(queryRunner))
-                .filter(s => result.allStores.includes(s.code))
+                .filter(s => result.allExceptStores.includes(s.code))
                 .map(s => s.id);
             const stores = esc('store');
-            await queryRunner.query(`UPDATE ${stores} SET ${esc('globalCatalog')} = 'SELECTED'`);
+            await queryRunner.query(`UPDATE ${stores} SET ${esc('globalCatalog')} = 'ONLY'`);
             try {
                 expect(await assertCatalogAssignmentsMigrated(queryRunner)).toBeUndefined();
                 expect((await migrateStoreCatalog(queryRunner, { log: silent })).migrated).toBe(false);
             } finally {
                 await queryRunner.query(
-                    `UPDATE ${stores} SET ${esc('globalCatalog')} = 'ALL' WHERE ${esc('id')} IN (${allIds.join(', ')})`,
+                    `UPDATE ${stores} SET ${esc('globalCatalog')} = 'ALL_EXCEPT' WHERE ${esc('id')} IN (${allIds.join(', ')})`,
                 );
             }
             expect(await readRows(queryRunner)).toEqual(rows);
@@ -401,7 +401,7 @@ export async function readRows(queryRunner: QueryRunner) {
 /**
  * Rebuilds the v3 `product_channels_channel`, `collection_channels_channel` and
  * `product_variant_channels_channel` tables from what each Store lists, then deletes the v4 rows,
- * makes every catalog row global again and every Store `SELECTED`.
+ * makes every catalog row global again and every Store `ONLY`.
  */
 export async function rewindStoreCatalogToV3(queryRunner: QueryRunner): Promise<void> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
@@ -425,7 +425,7 @@ export async function rewindStoreCatalogToV3(queryRunner: QueryRunner): Promise<
     await queryRunner.query(`DELETE FROM ${esc('product_store')}`);
     await queryRunner.query(`DELETE FROM ${esc('collection_store')}`);
     await queryRunner.query(`DELETE FROM ${esc('listing')} WHERE ${esc('sellerId')} IS NULL`);
-    await queryRunner.query(`UPDATE ${esc('store')} SET ${esc('globalCatalog')} = 'SELECTED'`);
+    await queryRunner.query(`UPDATE ${esc('store')} SET ${esc('globalCatalog')} = 'ONLY'`);
     for (const table of ['product', 'collection', 'facet', 'facet_value', 'asset', 'product_option_group']) {
         await queryRunner.query(`UPDATE ${esc(table)} SET ${esc('ownerStoreId')} = NULL`);
     }

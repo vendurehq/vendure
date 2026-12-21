@@ -107,7 +107,7 @@ export class MultivendorService {
      * marketplace would let the Seller set its prices instead.
      */
     async copyShopPriceToSellerOffer(event: ListingEvent): Promise<void> {
-        if (!event.seller || event.status.after !== ListingStatus.APPROVED) {
+        if (!event.seller || event.status.after !== ListingStatus.LISTED) {
             return;
         }
         const sellerId = event.seller.id;

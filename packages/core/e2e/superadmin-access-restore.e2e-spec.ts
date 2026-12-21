@@ -96,7 +96,7 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
             await server.app
                 .get(RoleAssignmentService)
                 .createAssignments(ctx, await storedUserId(createAdministrator.id), [
-                    { roleId: superAdminRole.id, scope: { storeId: null, sellerId: null } },
+                    { roleId: superAdminRole.id, scope: { kind: 'global' } },
                 ]);
         }
         return createAdministrator;

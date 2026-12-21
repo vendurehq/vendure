@@ -20,7 +20,7 @@ against every entity.
 
 ```ts title="Signature"
 class SlugValidator {
-    constructor(connection: TransactionalConnection, configService: ConfigService, channelAssignmentService: ChannelAssignmentService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, storeAssignmentService: StoreAssignmentService)
     validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: ValidateSlugsOptions = {}) => Promise<T>;
     assertNoConflictsInStore(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], storeId: ID) => Promise<void>;
     resolveSlug(ctx: RequestContext, translationEntity: Type<E>, slug: string) => Promise<ID | undefined>;

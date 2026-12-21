@@ -111,10 +111,10 @@ export async function listCollectionsInStores(
     client: SimpleGraphQLClient,
     collectionIds: string[],
     storeIds: string[],
-    listed = true,
+    status: StoreListingStatus = StoreListingStatus.LISTED,
 ) {
     const { setCollectionsStoreListing } = await client.query(setCollectionsStoreListingDocument, {
-        input: { collectionIds, storeIds, listed },
+        input: { collectionIds, storeIds, status },
     });
     return setCollectionsStoreListing;
 }

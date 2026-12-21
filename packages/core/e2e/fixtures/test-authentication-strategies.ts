@@ -475,7 +475,9 @@ export class TestSSOStrategyScopedAdmin implements AuthenticationStrategy<{
             firstName: 'Scoped SSO Admin First Name',
             lastName: 'Scoped SSO Admin Last Name',
             identifier: email,
-            roleAssignments: [{ role, scope: { storeId: storeId ?? null, sellerId: null } }],
+            roleAssignments: [
+                { role, scope: storeId != null ? { kind: 'store', storeId } : { kind: 'global' } },
+            ],
         });
     }
 }

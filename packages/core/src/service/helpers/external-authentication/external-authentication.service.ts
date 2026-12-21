@@ -4,13 +4,10 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import {
-    EntityNotFoundError,
-    UnverifiedExternalEmailError,
-    UserInputError,
-} from '../../../common/error/errors';
+import { EntityNotFoundError, UnverifiedExternalEmailError } from '../../../common/error/errors';
 import { isEmailAddressLike, normalizeEmailAddress } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { EntityOwner } from '../../../connection/types';
 import { Administrator } from '../../../entity/administrator/administrator.entity';
 import { ExternalAuthenticationMethod } from '../../../entity/authentication-method/external-authentication-method.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
@@ -24,8 +21,9 @@ import { RoleService } from '../../services/role.service';
 import { CustomerStoreLinkService } from '../customer-store-link/customer-store-link.service';
 import { joinLinkedToStore } from '../customer-store-link/customer-visibility';
 import { StoredMediaUpload } from '../stored-media/stored-media.service';
+import { getOwnerOf } from '../utils/owner-scope';
 import { getActivePoolId } from '../utils/pool-scope';
-import { getRoleOwnerScope, RoleAssignmentPair, RoleAssignmentScope } from '../utils/role-assignment-scope';
+import { RoleAssignmentPair } from '../utils/role-assignment-scope';
 
 /**
  * @description
@@ -240,23 +238,17 @@ export class ExternalAuthenticationService {
              */
             roles?: Role[];
             /**
-             * The Roles to grant, each at an explicit scope: globally (both ids null), in a Store
-             * (storeId) or for a Seller (sellerId). The Role must be assignable at that scope,
+             * The Roles to grant, each at an explicit scope: globally, in a Store or for a Seller.
+             * The Role must be assignable at that scope,
              * or the call throws: a global Role at any scope, an owned Role at its owner only.
              *
              * @since 4.0.0
              */
-            roleAssignments?: Array<{ role: Role; scope: RoleAssignmentScope }>;
+            roleAssignments?: Array<{ role: Role; scope: EntityOwner }>;
             /** An optional provider profile image to use as the Administrator avatar. */
             avatar?: Promise<StoredMediaUpload> | StoredMediaUpload;
         },
     ) {
-        // Checked before anything is written, so that a bad scope leaves no User behind
-        for (const { scope } of config.roleAssignments ?? []) {
-            if (scope.storeId != null && scope.sellerId != null) {
-                throw new UserInputError('error.role-assignment-scope-invalid', { kind: 'store and seller' });
-            }
-        }
         const newUser = new User({
             identifier: config.identifier,
             verified: true,
@@ -276,7 +268,7 @@ export class ExternalAuthenticationService {
         // primitive, which still enforces Role ownership.
         const pairs: RoleAssignmentPair[] = (config.roleAssignments ?? []).map(({ role, scope }) => ({
             roleId: role.id,
-            scope: { storeId: scope.storeId ?? null, sellerId: scope.sellerId ?? null },
+            scope,
         }));
         // A global Role in `roles` is assigned at the request's scope, and the SuperAdmin Role
         // globally. A Role owned by a Store or Seller
@@ -289,7 +281,7 @@ export class ExternalAuthenticationService {
             )),
             ...roles
                 .filter(role => !this.roleService.isGlobalRole(role))
-                .map(role => ({ roleId: role.id, scope: getRoleOwnerScope(role) })),
+                .map(role => ({ roleId: role.id, scope: getOwnerOf(role) })),
         );
         await this.roleAssignmentService.createAssignments(ctx, savedUser.id, pairs);
 

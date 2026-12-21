@@ -5,7 +5,7 @@ import { VendureEntity } from '../base/base.entity';
 import { EntityId } from '../entity-id.decorator';
 import { Store } from '../store/store.entity';
 
-import { getChannelAssignmentEntities, RegisteredAssignmentEntityOptions } from './channel-assignment-registry';
+import { getStoreAssignmentEntities, RegisteredAssignmentEntityOptions } from './store-assignment-registry';
 
 /**
  * @description
@@ -64,7 +64,7 @@ export function StoreAssignmentEntity(options: StoreAssignmentEntityOptions) {
     return (target: Type<StoreAssignment> | Type<VendureEntity>) => {
         if (options.storage === 'entity') {
             // The entity declares its own table, key columns and relations, as Listing does
-            getChannelAssignmentEntities().set(target, options);
+            getStoreAssignmentEntities().set(target, options);
             return;
         }
         declareAssignmentEntity(target as Type<StoreAssignment>, options);
@@ -80,17 +80,11 @@ export function StoreAssignmentEntity(options: StoreAssignmentEntityOptions) {
  * @since 4.0.0
  */
 export type StoreAssignmentEntityOptions =
-    | (Omit<
-          RegisteredAssignmentEntityOptions,
-          'storage' | 'tableName' | 'valuesOnly'
-      > & {
+    | (Omit<RegisteredAssignmentEntityOptions, 'storage' | 'tableName' | 'valuesOnly'> & {
           storage?: 'junction';
           tableName: string;
       })
-    | (Omit<
-          RegisteredAssignmentEntityOptions,
-          'storage' | 'tableName' | 'valuesOnly'
-      > & {
+    | (Omit<RegisteredAssignmentEntityOptions, 'storage' | 'tableName' | 'valuesOnly'> & {
           storage: 'entity';
       });
 
@@ -130,7 +124,7 @@ function declareAssignmentEntity(
     Index()(proto, 'store');
 
     Entity(options.tableName)(target);
-    getChannelAssignmentEntities().set(target, options);
+    getStoreAssignmentEntities().set(target, options);
 }
 
-export { getChannelAssignmentEntities } from './channel-assignment-registry';
+export { getStoreAssignmentEntities } from './store-assignment-registry';

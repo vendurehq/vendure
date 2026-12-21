@@ -77,7 +77,7 @@ mutation {
     }
 }
 mutation {
-    setListingStatus(id: "1", status: APPROVED) {
+    setListingStatus(id: "1", status: LISTED) {
         id
     }
 }

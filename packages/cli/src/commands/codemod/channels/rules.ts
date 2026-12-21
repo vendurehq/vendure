@@ -132,7 +132,6 @@ const CHANNEL_QUERY_METHODS = new Set([
     'findByIdsInChannel',
     'findInChannel',
     'getEntityOrThrow',
-    'restrictToChannel',
     'restrictToStoreMembers',
 ]);
 /** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
@@ -163,14 +162,53 @@ const ROLE_SCOPE = new RegExp(
     ].join('|'),
     'i',
 );
-/** The v3 permission checks which take a Channel id: v4 takes `{ storeId }`, the same id. */
+/**
+ * The v3 permission checks of the RoleService which take a Channel id. v4 has
+ * `userHasPermissionsFresh(ctx, permissions, target)` and `userHasAllPermissionsFresh()`, whose
+ * target is `{ kind: 'store', storeId }`, the same id.
+ */
 export const CHANNEL_PERMISSION_CHECKS =
     /^userHas(?:Any|All)?PermissionsOnChannel$|^userHasPermissionOnChannel$/;
+
+/**
+ * The edits which turn a v3 RoleService check, `userHas*OnChannel(ctx, channelId, permissions)`,
+ * into its v4 form: the permissions come second, a single permission becomes a list, and the
+ * target, the Store with the given id, comes last.
+ */
+export function rewriteRoleServiceCheck(
+    call: CallExpression,
+    method: string,
+    storeIdText: string,
+): TextEdit[] {
+    const callee = call.getExpression();
+    const [, channelArg, permissionsArg] = call.getArguments();
+    if (!Node.isPropertyAccessExpression(callee) || !channelArg || !permissionsArg) {
+        return [];
+    }
+    const permissions =
+        method === 'userHasPermissionOnChannel' ? `[${permissionsArg.getText()}]` : permissionsArg.getText();
+    return [
+        rename(
+            callee.getNameNode(),
+            method.startsWith('userHasAll') ? 'userHasAllPermissionsFresh' : 'userHasPermissionsFresh',
+        ),
+        {
+            start: channelArg.getStart(),
+            end: permissionsArg.getEnd(),
+            text: `${permissions}, ${storeTarget(storeIdText)}`,
+        },
+    ];
+}
+
+/** The permission target of the Store with the given id */
+export function storeTarget(storeIdText: string): string {
+    return `{ kind: 'store', storeId: ${storeIdText} }`;
+}
 /** The flag of a query on a project entity, which the entity shape rewrites remove once they apply. */
 export const UNINFERRED_SCOPE =
     'whether it belongs to a Store, the CustomerPool or a Seller cannot be inferred';
 
-/** The checks of a RequestContext, whose plain id target is deprecated and read as a Store id. */
+/** The checks of a RequestContext, whose target is an EntityOwner in v4, not a Channel id. */
 export const CONTEXT_PERMISSION_CHECKS = new Set(['userHasPermissions', 'userHasAllPermissions']);
 const CONFIG_LANGUAGE_DEFAULT = /configService\.defaultLanguageCode|DEFAULT_LANGUAGE_CODE/;
 const GLOBAL_CHECK = /\bisGlobal\b|DEFAULT_CHANNEL_CODE/;
@@ -330,12 +368,12 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
 }
 
 /**
- * `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, ...)` and its Any and All variants
- * become `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`, and
- * `ctx.userHasPermissions(permissions, ctx.channelId)` becomes
- * `ctx.userHasPermissions(permissions, { storeId: ctx.storeId })`: the Store of a Channel has the
- * Channel's id, so the mapping is one to one. Undefined when the read is not the second argument
- * of such a call, so the other rules apply.
+ * `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, permission)` and its Any and All
+ * variants become `userHasPermissionsFresh(ctx, [permission], { kind: 'store', storeId: ctx.storeId })`
+ * (see {@link rewriteRoleServiceCheck}), and `ctx.userHasPermissions(permissions, ctx.channelId)`
+ * becomes `ctx.userHasPermissions(permissions, { kind: 'store', storeId: ctx.storeId })`: the Store
+ * of a Channel has the Channel's id, so the mapping is one to one. Undefined when the read is not
+ * the second argument of such a call, so the other rules apply.
  */
 function decidePermissionCheck(
     read: ReadContext,
@@ -363,13 +401,13 @@ function decidePermissionCheck(
     if ((!isChannelId && !isChannelDotId) || (isChannelDotId && read.fieldAccess?.hasQuestionDotToken())) {
         return undefined;
     }
+    const storeIdText = `${baseText}.storeId`;
     return {
         action: 'rewrite',
         intent: 'store',
-        edits: [
-            ...(isRoleServiceCheck ? [rename(callee.getNameNode(), method.replace(/Channel$/, ''))] : []),
-            { start: read.use.getStart(), end: read.use.getEnd(), text: `{ storeId: ${baseText}.storeId }` },
-        ],
+        edits: isRoleServiceCheck
+            ? rewriteRoleServiceCheck(call, method, storeIdText)
+            : [{ start: read.use.getStart(), end: read.use.getEnd(), text: storeTarget(storeIdText) }],
         reason: 'the permission check takes the Store, which has the id of the Channel',
     };
 }
@@ -618,7 +656,6 @@ const CATALOG_READ_METHODS = new Set([
     'findOneInChannel',
     'findInChannel',
     'findByIdsInChannel',
-    'restrictToChannel',
     'restrictToStoreMembers',
 ]);
 /** Entities that `ListQueryBuilder.build()` lists by Store row when given `storeId`. */
@@ -748,7 +785,6 @@ function valueNode(access: PropertyAccessExpression): Node {
  * read filters that entity itself:
  * - `findOneInChannel(ctx, Product, id, ctx.channelId)` and `getEntityOrThrow(..., { channelId })`
  * - `ListQueryBuilder.build(Product, options, { channelId: ctx.channelId })`
- * - `ChannelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId)`
  * - `getRepository(ctx, Product).find({ where: { channels: { id: ctx.channelId } } })`
  * - `getRepository(ctx, Product).createQueryBuilder('product').leftJoin('product.channels', 'channel')
  *   .where('channel.id = :channelId', { channelId: ctx.channelId })`

@@ -1,4 +1,4 @@
-import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, ListingStatus, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { SelectQueryBuilder } from 'typeorm';
 
@@ -12,7 +12,7 @@ import {
     StoreReadinessSeverity,
 } from '../../../config/store-readiness/store-readiness-check';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
@@ -35,7 +35,7 @@ export const RISING_PRICE_SAMPLE = 500;
 /**
  * Every variant which the Store lists has a catalog price in each of its Markets, in the Market's
  * currency, and no price rises with quantity: an error for a missing price, as the shop's own
- * offer can't be bought. And every `APPROVED` Listing of a Seller in the Store has a price in each
+ * offer can't be bought. And every `LISTED` Listing of a Seller in the Store has a price in each
  * currency of the Store's Markets in the Seller's lists: a warning for each Seller, as the shop's
  * offer, or another Seller's, may still sell the variant. The Markets, validity and buyer targets
  * of the Seller's lists are not checked.
@@ -155,7 +155,7 @@ async function checkSellerListingPrices(
             .innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
             .innerJoin(Seller, 'seller', 'seller.id = listing.sellerId')
             .where('listing.storeId = :storeId', { storeId })
-            .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED })
+            .andWhere('listing.status = :listed', { listed: ListingStatus.LISTED })
             .andWhere('variant.deletedAt IS NULL')
             .andWhere(`NOT EXISTS ${priced}`, { priceCurrencyCode: currencyCode })
             .select('seller.id', 'sellerId')

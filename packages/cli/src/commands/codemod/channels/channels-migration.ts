@@ -14,7 +14,6 @@ import {
     planApiBreaks,
     planApiOptionsRenames,
     planPriceApiRenames,
-    planRestrictToChannelRenames,
     renameOutOfStockField,
 } from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
@@ -380,7 +379,6 @@ export function transformSourceFile(
     }
 
     edits.push(
-        ...planRestrictToChannelRenames(sourceFile),
         ...planPriceApiRenames(sourceFile, () =>
             report.info(
                 `${sourceFile.getFilePath()}: renamed useGlobalOutOfStockThreshold by its name only, ` +

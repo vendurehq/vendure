@@ -47,7 +47,7 @@ import {
 } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
 import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
-import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { BuyerTargetService } from './buyer-target.service';
@@ -177,7 +177,6 @@ export class PriceListService {
             .build(PriceList, options, {
                 ctx,
                 relations: Array.from(new Set([...(relations ?? []), 'markets', 'targets'])),
-                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
@@ -283,7 +282,7 @@ export class PriceListService {
             where: { productVariantId },
         });
         qb.innerJoinAndSelect(`${qb.alias}.priceList`, 'entryPriceList');
-        const owners = getReadableOwners(ctx);
+        const owners = getReadScope(ctx).owners;
         if (owners) {
             applyOwnerFilter(qb, owners, 'entryPriceList');
         }

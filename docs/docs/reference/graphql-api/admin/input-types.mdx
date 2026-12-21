@@ -498,21 +498,20 @@ input BooleanOperators {
   typeName="BuyerPricePreviewInput"
   typeLinks={{
     BuyerPricePreviewSelectionInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewselectioninput',
-    PriceListEntryUpsertChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryupsertchangeinput',
-    PriceListEntryRemovalChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryremovalchangeinput',
+    BuyerPricePreviewUpsertInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewupsertinput',
+    BuyerPricePreviewRemovalInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewremovalinput',
     BuyerPricePreviewMarketPriceInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewmarketpriceinput',
   }}
 >
 {`"""
 One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
 distinct quantities. Up to 50 changes apply together. Each entry can change only once.
-All selections and changes must be accessible to the administrator. The preview ignores the
-\`expected\` entry of each change.
+All selections and changes must be accessible to the administrator.
 """
 input BuyerPricePreviewInput {
   selections: [BuyerPricePreviewSelectionInput!]!
-  upserts: [PriceListEntryUpsertChangeInput!]
-  removals: [PriceListEntryRemovalChangeInput!]
+  upserts: [BuyerPricePreviewUpsertInput!]
+  removals: [BuyerPricePreviewRemovalInput!]
   newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
 }`}
 </GraphQLDoc>
@@ -540,6 +539,25 @@ input BuyerPricePreviewMarketPriceInput {
   productVariantId: ID!
   price: Money!
   pricesIncludeTax: Boolean!
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewremovalinput"></a>
+
+## BuyerPricePreviewRemovalInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewRemovalInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input BuyerPricePreviewRemovalInput {
+  priceListId: ID!
+  productVariantId: ID!
+  minQuantity: Int!
 }`}
 </GraphQLDoc>
 
@@ -573,6 +591,24 @@ input BuyerPricePreviewMarketPriceInput {
   quantity: Int!
   """Shipping country for tax estimation. Omit to use the Market defaults."""
   destinationCountryCode: String
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewupsertinput"></a>
+
+## BuyerPricePreviewUpsertInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewUpsertInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
+  }}
+>
+{`input BuyerPricePreviewUpsertInput {
+  priceListId: ID!
+  entry: CreatePriceListEntryInput!
 }`}
 </GraphQLDoc>
 
@@ -894,6 +930,7 @@ input CreateAddressInput {
   typeName="CreateAdministratorInput"
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
+    ID: '/reference/graphql-api/admin/object-types#id',
     RoleAssignmentInput: '/reference/graphql-api/admin/input-types#roleassignmentinput',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
@@ -904,7 +941,9 @@ input CreateAddressInput {
   emailAddress: String!
   """Leave out to invite the Administrator instead of setting their password."""
   password: String
-  """The RoleAssignments to create for the new Administrator's User."""
+  """Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments."""
+  roleIds: [ID!]
+  """The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds."""
   roleAssignments: [RoleAssignmentInput!]
   customFields: JSON
 }`}
@@ -918,6 +957,7 @@ input CreateAddressInput {
   type="input"
   typeName="CreateApiKeyInput"
   typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
     RoleAssignmentInput: '/reference/graphql-api/admin/input-types#roleassignmentinput',
     CreateApiKeyTranslationInput: '/reference/graphql-api/admin/input-types#createapikeytranslationinput',
     JSON: '/reference/graphql-api/admin/object-types#json',
@@ -929,10 +969,18 @@ which gets determined by the User who does the request.
 """
 input CreateApiKeyInput {
   """
+  Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
+  in a global context, and in the request's Store otherwise.
+  You may only grant roles which you, yourself have.
+  Cannot be combined with roleAssignments.
+  """
+  roleIds: [ID!]
+  """
   Which roles to attach to this ApiKey, each at a scope: global, in a Store or for a Seller. The
   key belongs to no Store, so its scope comes only from these assignments. It cannot hold
   SuperAdmin.
   You may only grant roles which you, yourself have at those scopes.
+  Cannot be combined with roleIds.
   """
   roleAssignments: [RoleAssignmentInput!]
   translations: [CreateApiKeyTranslationInput!]!
@@ -1295,9 +1343,9 @@ input CreateApiKeyInput {
   }}
 >
 {`"""
-An entry of a PriceList, which a PriceListEntryUpsertChangeInput writes.
+An entry of a PriceList, for upsertPriceListEntries. Its custom fields are set on create and on update.
 
-Since 4.0.0
+@since 4.0.0
 """
 input CreatePriceListEntryInput {
   productVariantId: ID!
@@ -2970,7 +3018,9 @@ input IDOperators {
   refunds: [AdministratorRefundInput!]
   options: ModifyOrderOptions
   couponCodes: [String!]
-  """Sets the shipping methods of the Order. Each selection can name one of the options of its ShippingMethod."""
+  """Added in v2.2"""
+  shippingMethodIds: [ID!]
+  """Like \`shippingMethodIds\`, but can also choose one of each ShippingMethod's options. Cannot be combined with \`shippingMethodIds\`."""
   shippingMethods: [ShippingMethodSelectionInput!]
 }`}
 </GraphQLDoc>
@@ -3121,8 +3171,10 @@ input NumberOperators {
   customerLastName: StringOperators
   transactionId: StringOperators
   aggregateOrderId: IDOperators
+  """The Store the Order belongs to. Since 4.0.0"""
   storeId: IDOperators
   marketId: IDOperators
+  """The SalesChannel the Order was placed through. Since 4.0.0"""
   salesChannelId: IDOperators
   """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
   sellerId: IDOperators
@@ -3252,8 +3304,10 @@ input NumberOperators {
   customerLastName: SortOrder
   transactionId: SortOrder
   aggregateOrderId: SortOrder
+  """The Store the Order belongs to. Since 4.0.0"""
   storeId: SortOrder
   marketId: SortOrder
+  """The SalesChannel the Order was placed through. Since 4.0.0"""
   salesChannelId: SortOrder
   """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
   sellerId: SortOrder
@@ -3311,7 +3365,7 @@ input NumberOperators {
 The owner of an entity being created. When it is not given, the owner comes from the context:
 global in a global context, and the active Store otherwise. Any other owner needs a global admin.
 
-Since 4.0.0
+@since 4.0.0
 """
 input OwnerInput {
   kind: OwnerKind!
@@ -3461,7 +3515,7 @@ input OwnerInput {
 Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
 \`minQuantity\`, and each entry may be changed once. At most 50 changes in total.
 
-Since 4.0.0
+@since 4.0.0
 """
 input PriceListEntryChangesInput {
   upserts: [PriceListEntryUpsertChangeInput!]
@@ -3494,7 +3548,7 @@ entry: \`id\`, \`updatedAt\`, \`type\`, and \`price\` for a \`FIXED_PRICE\` entr
 The values are compared too, because some databases store \`updatedAt\` in whole seconds, so two
 writes in the same second can leave it unchanged.
 
-Since 4.0.0
+@since 4.0.0
 """
 input PriceListEntryExpectationInput {
   exists: Boolean!
@@ -3584,19 +3638,15 @@ input PriceListEntryExpectationInput {
   }}
 >
 {`"""
-Removes an existing entry. It fails with ENTRY_MISSING if the list has none.
+Removes an existing entry.
 
-Since 4.0.0
+@since 4.0.0
 """
 input PriceListEntryRemovalChangeInput {
   priceListId: ID!
   productVariantId: ID!
   minQuantity: Int!
-  """
-  The entry which the change is based on. Without it, the change removes whichever entry the list
-  has. A buyer price preview ignores it.
-  """
-  expected: PriceListEntryExpectationInput
+  expected: PriceListEntryExpectationInput!
 }`}
 </GraphQLDoc>
 
@@ -3641,16 +3691,12 @@ input PriceListEntryRemovalChangeInput {
 {`"""
 Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
 
-Since 4.0.0
+@since 4.0.0
 """
 input PriceListEntryUpsertChangeInput {
   priceListId: ID!
   entry: CreatePriceListEntryInput!
-  """
-  The entry which the change is based on. Without it, the change creates the entry or replaces
-  whichever entry the list has. A buyer price preview ignores it.
-  """
-  expected: PriceListEntryExpectationInput
+  expected: PriceListEntryExpectationInput!
 }`}
 </GraphQLDoc>
 
@@ -3764,7 +3810,7 @@ input PriceListEntryUpsertChangeInput {
 {`"""
 A target of a PriceList. \`targetId\` is required for every type but \`public\`.
 
-Since 4.0.0
+@since 4.0.0
 """
 input PriceListTargetInput {
   type: String!
@@ -5067,7 +5113,7 @@ input RoleAssignmentInput {
 Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
 Seller's own countryCode applies there.
 
-Since 4.0.0
+@since 4.0.0
 """
 input SellerTaxOriginInput {
   marketId: ID!
@@ -5558,6 +5604,45 @@ input SellerTaxOriginInput {
 }`}
 </GraphQLDoc>
 
+<a name="storelistinglistoptions"></a>
+
+## StoreListingListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreListingListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`input StoreListingListOptions {
+  skip: Int
+  take: Int
+  """Only the Stores whose code contains this text"""
+  storeCode: String
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingpricesoptions"></a>
+
+## StoreReadinessMissingPricesOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreReadinessMissingPricesOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input StoreReadinessMissingPricesOptions {
+  """Skips the first n variants."""
+  skip: Int
+  """Takes n variants, at most 100. Defaults to 25."""
+  take: Int
+}`}
+</GraphQLDoc>
+
 <a name="storesortparameter"></a>
 
 ## StoreSortParameter
@@ -6014,9 +6099,16 @@ input UpdateAddressInput {
   created are not affected. An Administrator cannot disable themselves, nor the last
   enabled SuperAdmin.
   
-  Since 4.0.0
+  @since 4.0.0
   """
   enabled: Boolean
+  """
+  Replaces the User's Roles in the active Store, or its global Roles in a global context:
+  Roles held there but absent from the list are removed, Roles in the list not yet held are
+  assigned. The active user must be permitted to make each of those changes, including the
+  removals.
+  """
+  roleIds: [ID!]
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6037,6 +6129,13 @@ input UpdateAddressInput {
 {`input UpdateApiKeyInput {
   """ID of the ApiKey"""
   id: ID!
+  """
+  Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
+  a global context, otherwise the request's Store): Roles held there but absent
+  from the list are removed, Roles in the list not yet held are assigned.
+  You may only make changes for roles which you, yourself have, including the removals.
+  """
+  roleIds: [ID!]
   translations: [UpdateApiKeyTranslationInput!]
   customFields: JSON
 }`}

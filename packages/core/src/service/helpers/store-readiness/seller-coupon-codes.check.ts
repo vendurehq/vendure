@@ -1,3 +1,5 @@
+import { ListingStatus } from '@vendure/common/lib/generated-types';
+
 import { RequestContext } from '../../../api/common/request-context';
 import { Injector } from '../../../common/injector';
 import {
@@ -7,14 +9,14 @@ import {
     StoreReadinessSeverity,
 } from '../../../config/store-readiness/store-readiness-check';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 
 import { finding } from './store-readiness-types';
 
 /**
- * A warning for each coupon code which a Promotion of a Seller with an `APPROVED` Listing in the
+ * A warning for each coupon code which a Promotion of a Seller with a `LISTED` Listing in the
  * Store shares with a Promotion of the Store. Creating either Promotion refuses the code, but
  * approving a Listing does not refuse a clash: this warning is the only response to it. While the
  * Store's Promotion is enabled, the coupon code applies it rather than the Seller's. The Promotions
@@ -39,7 +41,7 @@ export class SellerCouponCodesCheck implements StoreReadinessCheck {
             .select('listing.sellerId')
             .from(Listing, 'listing')
             .where('listing.storeId = :storeId')
-            .andWhere('listing.status = :approved')
+            .andWhere('listing.status = :listed')
             .getQuery();
         const rows = await qb
             .innerJoin(Seller, 'seller', 'seller.id = sellerPromotion.ownerSellerId')
@@ -55,7 +57,7 @@ export class SellerCouponCodesCheck implements StoreReadinessCheck {
             .andWhere('storePromotion.ownerSellerId IS NULL')
             // A Promotion applies in the Store which owns it
             .andWhere('storePromotion.ownerStoreId = :storeId')
-            .setParameters({ storeId, approved: ListingStatus.APPROVED })
+            .setParameters({ storeId, listed: ListingStatus.LISTED })
             .select('seller.name', 'sellerName')
             .addSelect('sellerPromotion.couponCode', 'couponCode')
             .distinct(true)

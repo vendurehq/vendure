@@ -2,7 +2,7 @@
 title: "Facet"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/facet/facet.entity.ts" sourceLine="33" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/facet/facet.entity.ts" sourceLine="30" packageName="@vendure/core" />
 
 A Facet is a class of properties which can be applied to a [Product](/reference/typescript-api/entities/product#product) or [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant).
 They are used to enable [faceted search](https://en.wikipedia.org/wiki/Faceted_search) whereby products
@@ -31,7 +31,7 @@ class Facet extends VendureEntity implements Translatable, HasCustomFields, Owne
     values: FacetValue[];
     @Column(type => CustomFacetFields)
     customFields: CustomFacetFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomFacetFields>) => Promise<Partial<CustomFacetFields> | undefined>;
+    getStoreCustomFields(ctx: RequestContext, options?: StoreCustomFieldsOptions<CustomFacetFields>) => Promise<Partial<CustomFacetFields> | undefined>;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -99,13 +99,13 @@ within each Store.
 <MemberInfo kind="property" type={`CustomFacetFields`}   />
 
 
-### getChannelCustomFields
+### getStoreCustomFields
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomFacetFields>) => Promise<Partial<CustomFacetFields> | undefined>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/store-custom-fields-options#storecustomfieldsoptions'>StoreCustomFieldsOptions</a><CustomFacetFields>) => Promise<Partial<CustomFacetFields> | undefined>`}  since="4.0.0"  />
 
 Returns the values of the Facet's Store-scoped custom fields in a Store, or `undefined` if
 it is not assigned to that Store. A Facet loaded with a RequestContext already has the
-values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
+values of its Store on `customFields`: see `StoreCustomFieldService.getStoreCustomFields`for when to use this method, and its options.
 
 
 </div>

@@ -56,16 +56,16 @@ const deletePriceListDocument = graphql(`
 `);
 
 const addExclusionsDocument = graphql(`
-    mutation MarketsSearchAddExclusions($input: MarketExclusionsInput!) {
-        addMarketExclusions(input: $input) {
+    mutation MarketsSearchAddExclusions($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
             id
         }
     }
 `);
 
 const removeExclusionsDocument = graphql(`
-    mutation MarketsSearchRemoveExclusions($input: MarketExclusionsInput!) {
-        removeMarketExclusions(input: $input) {
+    mutation MarketsSearchRemoveExclusions($input: MarketAssortmentInput!) {
+        removeFromMarketAssortment(input: $input) {
             id
         }
     }
@@ -292,7 +292,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         await settled();
     });
 
-    it('a Market exclusion disables the row in that Market, and removing it enables the row again', async () => {
+    it("putting a variant on a Market's assortment list disables its row in that Market, and taking it off enables the row again", async () => {
         const megaMartId = String(numericId(m.megaMart.id));
         const marketId = (await kettlePrices()).get(megaMartId)?.marketId as number;
         adminClient.setSalesChannelToken(m.megaMart.token);
@@ -318,7 +318,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         expect((await kettlePrices()).get(megaMartId)?.sellerId).toBe(numericId(m.bolt.id));
         await adminClient.query(setListingStatusDocument, {
             id: m.acme.kettleListingId,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
         await settled();
         expect((await kettlePrices()).get(megaMartId)?.sellerId).toBe(numericId(m.acme.id));
@@ -334,7 +334,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         });
         await adminClient.query(setListingStatusDocument, {
             id: createListing.id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
         await settled();
         const row = (await kettlePrices()).get(outletId);

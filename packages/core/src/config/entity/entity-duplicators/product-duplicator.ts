@@ -17,20 +17,19 @@ import { ProductOptionGroup } from '../../../entity/product-option-group/product
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checker/owner-access-checker';
 import { BasePriceService } from '../../../service/helpers/price-list/base-price.service';
-import {
-    getCatalogStoreIdOfRead,
-    isOwnedBySameOwnerOrGlobal,
-} from '../../../service/helpers/utils/owner-scope';
+import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
+import { StoreCustomFieldService } from '../../../service/helpers/store-custom-field/store-custom-field.service';
+import { getReadScope, isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
-let channelAssignmentService: ChannelAssignmentService;
+let storeAssignmentService: StoreAssignmentService;
+let storeCustomFieldService: StoreCustomFieldService;
 let connection: TransactionalConnection;
 let productService: ProductService;
 let productVariantService: ProductVariantService;
@@ -98,7 +97,8 @@ export const productDuplicator = new EntityDuplicator({
     },
     init(injector: Injector) {
         connection = injector.get(TransactionalConnection);
-        channelAssignmentService = injector.get(ChannelAssignmentService);
+        storeAssignmentService = injector.get(StoreAssignmentService);
+        storeCustomFieldService = injector.get(StoreCustomFieldService);
         productService = injector.get(ProductService);
         productVariantService = injector.get(ProductVariantService);
         basePriceService = injector.get(BasePriceService);
@@ -108,7 +108,7 @@ export const productDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: {
                 featuredAsset: true,
                 assets: true,
@@ -149,7 +149,7 @@ export const productDuplicator = new EntityDuplicator({
             assetIds: product.assets.map(value => value.assetId),
             facetValueIds: product.facetValues.map(value => value.id),
             translations,
-            customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Product, product),
+            customFields: await storeCustomFieldService.getCustomFieldsToCopy(ctx, Product, product),
         };
 
         const duplicatedProduct = await productService.create(ctx, productInput, { generatedSlugs: true });
@@ -174,7 +174,7 @@ export const productDuplicator = new EntityDuplicator({
             // A Store can list a Product without all of its variants, so only the variants which the
             // active Store lists, with or without a Listing, are copied. A variant which only a
             // Seller sells there is the Seller's offer, not the shop's, so it is not copied.
-            const inStore = await channelAssignmentService.getStoreIdsOfMembers(
+            const inStore = await storeAssignmentService.getStoreIdsOfMembers(
                 ctx,
                 ProductVariant,
                 allVariants.map(v => v.id),
@@ -202,7 +202,7 @@ export const productDuplicator = new EntityDuplicator({
                         name: t.name,
                         customFields: t.customFields,
                     })),
-                    customFields: await channelAssignmentService.getCustomFieldsToCopy(
+                    customFields: await storeCustomFieldService.getCustomFieldsToCopy(
                         ctx,
                         ProductOptionGroup,
                         optionGroup,
@@ -216,7 +216,7 @@ export const productDuplicator = new EntityDuplicator({
                             name: t.name,
                             customFields: t.customFields,
                         })),
-                        customFields: await channelAssignmentService.getCustomFieldsToCopy(
+                        customFields: await storeCustomFieldService.getCustomFieldsToCopy(
                             ctx,
                             ProductOption,
                             option,
@@ -229,7 +229,7 @@ export const productDuplicator = new EntityDuplicator({
             // Read in the same tick, so that the Store-scoped values of all variants take one query
             const variantCustomFields = await Promise.all(
                 productVariants.map(variant =>
-                    channelAssignmentService.getCustomFieldsToCopy(ctx, ProductVariant, variant),
+                    storeCustomFieldService.getCustomFieldsToCopy(ctx, ProductVariant, variant),
                 ),
             );
             const skus = await getCopySkus(

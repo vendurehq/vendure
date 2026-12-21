@@ -20,7 +20,6 @@ import {
     StockLocation,
     StockLocationService,
     Store,
-    StoreListingService,
     TaxCategoryService,
     TaxRateService,
     TaxSetting,
@@ -83,14 +82,13 @@ export async function createOwnedStockLocation(
     input: { name: string; description?: string; owner: OwnerInput; assignToStoreIds?: ID[] },
 ): Promise<StockLocation> {
     const stockLocationService = scenario.app.get(StockLocationService);
-    const storeListingService = scenario.app.get(StoreListingService);
     const location = await stockLocationService.create(scenario.globalCtx, {
         name: input.name,
         description: input.description,
         owner: input.owner,
     });
     if (input.assignToStoreIds?.length) {
-        await storeListingService.assignStockLocationsToStores(scenario.globalCtx, {
+        await stockLocationService.assignStockLocationsToStores(scenario.globalCtx, {
             stockLocationIds: [location.id],
             storeIds: input.assignToStoreIds,
         });

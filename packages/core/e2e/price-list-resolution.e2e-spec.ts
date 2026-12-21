@@ -513,37 +513,37 @@ describe('Price-list resolution', () => {
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller1.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller2.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller3.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller1.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller2.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller3.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
             ]);
 

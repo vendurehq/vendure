@@ -272,6 +272,25 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="assignroletoadministrator"></a>
+
+## assignRoleToAdministrator
+
+<GraphQLDoc
+  type="mutation"
+  typeName="assignRoleToAdministrator"
+  typeLinks={{
+    Administrator: '/reference/graphql-api/admin/object-types#administrator',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+  deprecated="Use assignRolesToUser instead. assignRoleToAdministrator assigns the Role in the active Store only."
+>
+{`"""Assign a Role to an Administrator"""
+type Mutation {
+  assignRoleToAdministrator(administratorId: ID!, roleId: ID!): Administrator!
+}`}
+</GraphQLDoc>
+
 <a name="assignrolestouser"></a>
 
 ## assignRolesToUser
@@ -288,7 +307,7 @@ type Mutation {
 Grants the User each Role at the given scope: global, a Store or a Seller. The active user
 must hold every permission of the Role at that scope, be able to grant every assignment the
 User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
-scope involved. The SuperAdmin Role can only be granted globally. Since 4.0.0
+scope involved. The SuperAdmin Role can only be granted globally.
 """
 type Mutation {
   assignRolesToUser(input: AssignRolesToUserInput!): User!
@@ -568,7 +587,7 @@ type Mutation {
 {`"""
 Creates a one-time code with which the storefront logs in as the Customer. The code is valid
 for 60 seconds and can be exchanged once, with the \`startImpersonationSession\` mutation of the
-Shop API. The Customer must have a User: a guest Customer cannot be impersonated. Since 4.0.0
+Shop API. The Customer must have a User: a guest Customer cannot be impersonated.
 """
 type Mutation {
   createCustomerImpersonationCode(customerId: ID!): CreateCustomerImpersonationCodeResult!
@@ -1447,11 +1466,12 @@ type Mutation {
   typeLinks={{
     DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
     ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
   }}
 >
 {`"""Delete a PaymentMethod"""
 type Mutation {
-  deletePaymentMethod(id: ID!): DeletionResponse!
+  deletePaymentMethod(id: ID!, force: Boolean): DeletionResponse!
 }`}
 </GraphQLDoc>
 
@@ -1465,11 +1485,12 @@ type Mutation {
   typeLinks={{
     DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
     ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
   }}
 >
 {`"""Delete multiple PaymentMethods"""
 type Mutation {
-  deletePaymentMethods(ids: [ID!]!): [DeletionResponse!]!
+  deletePaymentMethods(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
 }`}
 </GraphQLDoc>
 
@@ -1488,6 +1509,24 @@ type Mutation {
 {`"""Delete a PriceList and its entries. A base list can't be deleted. Since 4.0.0"""
 type Mutation {
   deletePriceList(id: ID!): DeletionResponse!
+}`}
+</GraphQLDoc>
+
+<a name="deletepricelistentries"></a>
+
+## deletePriceListEntries
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deletePriceListEntries"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Delete entries of a PriceList. Since 4.0.0"""
+type Mutation {
+  deletePriceListEntries(priceListId: ID!, ids: [ID!]!): DeletionResponse!
 }`}
 </GraphQLDoc>
 
@@ -2029,7 +2068,7 @@ type Mutation {
     ID: '/reference/graphql-api/admin/object-types#id',
   }}
 >
-{`"""Ends a session in which an Administrator is logged in to the storefront as a Customer. Since 4.0.0"""
+{`"""Ends a session in which an Administrator is logged in to the storefront as a Customer."""
 type Mutation {
   endCustomerImpersonationSession(id: ID!): Success!
 }`}
@@ -2349,7 +2388,7 @@ type Mutation {
 >
 {`"""
 Revokes each Role at the given scope from the User, under the same rules as
-assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role. Since 4.0.0
+assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
 """
 type Mutation {
   removeRolesFromUser(input: RemoveRolesFromUserInput!): User!
@@ -2581,13 +2620,8 @@ type Mutation {
   }}
 >
 {`"""
-Creates, updates and removes entries of one or more PriceLists together: every change, or none.
-A change may state the entry it is based on, and then nothing is saved if that entry has changed
-since.
-
-A request can fail for several changes at once, so the failures are a list in the result, with
-one item per failed change, rather than an ErrorResult. A request which may not be made at all
-(too many changes, or a list which the administrator may not edit) throws an error.
+Saves changes to the entries of one or more PriceLists together: every change, or none. Each
+change states the entry it is based on, and nothing is saved if that entry has changed since.
 Since 4.0.0
 """
 type Mutation {
@@ -2743,16 +2777,12 @@ type Mutation {
   typeLinks={{
     SetOrderShippingMethodResult: '/reference/graphql-api/admin/object-types#setordershippingmethodresult',
     ID: '/reference/graphql-api/admin/object-types#id',
-    ShippingMethodSelectionInput: '/reference/graphql-api/admin/input-types#shippingmethodselectioninput',
+    String: '/reference/graphql-api/admin/object-types#string',
   }}
 >
-{`"""
-Sets the shipping methods of the draft Order, from those the
-\`eligibleShippingMethodsForDraftOrder\` query returns. Each selection can name one of the
-options of its ShippingMethod. At least one selection must be given.
-"""
+{`"""Sets the shipping method by id, which can be obtained with the \`eligibleShippingMethodsForDraftOrder\` query"""
 type Mutation {
-  setDraftOrderShippingMethod(orderId: ID!, shippingMethods: [ShippingMethodSelectionInput!]!): SetOrderShippingMethodResult!
+  setDraftOrderShippingMethod(orderId: ID!, shippingMethodId: ID!, shippingOptionCode: String): SetOrderShippingMethodResult!
 }`}
 </GraphQLDoc>
 
@@ -3279,16 +3309,12 @@ type Mutation {
   type="mutation"
   typeName="updateGlobalSettings"
   typeLinks={{
-    GlobalSettings: '/reference/graphql-api/admin/object-types#globalsettings',
+    UpdateGlobalSettingsResult: '/reference/graphql-api/admin/object-types#updateglobalsettingsresult',
     UpdateGlobalSettingsInput: '/reference/graphql-api/admin/input-types#updateglobalsettingsinput',
   }}
 >
-{`"""
-Update the GlobalSettings. Fails if \`availableLanguages\` leaves out the default language of a
-Store or a Market.
-"""
-type Mutation {
-  updateGlobalSettings(input: UpdateGlobalSettingsInput!): GlobalSettings!
+{`type Mutation {
+  updateGlobalSettings(input: UpdateGlobalSettingsInput!): UpdateGlobalSettingsResult!
 }`}
 </GraphQLDoc>
 
@@ -3702,6 +3728,28 @@ type Mutation {
 {`"""Update an existing Zone"""
 type Mutation {
   updateZone(input: UpdateZoneInput!): Zone!
+}`}
+</GraphQLDoc>
+
+<a name="upsertpricelistentries"></a>
+
+## upsertPriceListEntries
+
+<GraphQLDoc
+  type="mutation"
+  typeName="upsertPriceListEntries"
+  typeLinks={{
+    PriceListEntry: '/reference/graphql-api/admin/object-types#pricelistentry',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
+  }}
+>
+{`"""
+Create or update entries of a PriceList. An entry is identified by its variant and \`minQuantity\`:
+an existing one is updated, and any other is created. Since 4.0.0
+"""
+type Mutation {
+  upsertPriceListEntries(priceListId: ID!, entries: [CreatePriceListEntryInput!]!): [PriceListEntry!]!
 }`}
 </GraphQLDoc>
 

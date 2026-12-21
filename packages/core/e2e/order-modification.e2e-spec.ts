@@ -150,16 +150,16 @@ const orderMarketDocument = adminGraphql(`
         }
     }
 `);
-const addMarketExclusionsDocument = adminGraphql(`
-    mutation AddOrderMarketExclusions($input: MarketExclusionsInput!) {
-        addMarketExclusions(input: $input) {
+const addToMarketAssortmentDocument = adminGraphql(`
+    mutation AddToOrderMarketAssortment($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
             id
         }
     }
 `);
-const removeMarketExclusionsDocument = adminGraphql(`
-    mutation RemoveOrderMarketExclusions($input: MarketExclusionsInput!) {
-        removeMarketExclusions(input: $input) {
+const removeFromMarketAssortmentDocument = adminGraphql(`
+    mutation RemoveFromOrderMarketAssortment($input: MarketAssortmentInput!) {
+        removeFromMarketAssortment(input: $input) {
             id
         }
     }
@@ -712,22 +712,22 @@ describe('Order modification', () => {
         });
 
         // A modification adds items in the Market of the Order, as addItemToOrder does
-        it('addItems variant that the Market of the Order excludes', async () => {
+        it("addItems variant on the assortment list of the Order's Market", async () => {
             const { order } = await adminClient.query(getOrderDocument, { id: orderId });
             const { order: withMarket } = await adminClient.query(orderMarketDocument, { id: orderId });
             const input = { marketId: withMarket!.marketId!, productVariantIds: ['T_4'] };
-            await adminClient.query(addMarketExclusionsDocument, { input });
+            await adminClient.query(addToMarketAssortmentDocument, { input });
             try {
                 const { modifyOrder } = await adminClient.query(modifyOrderWithReasonDocument, {
                     input: { dryRun: false, orderId, addItems: [{ productVariantId: 'T_4', quantity: 1 }] },
                 });
                 expect(modifyOrder).toEqual({
                     errorCode: ErrorCode.VARIANT_NOT_PURCHASABLE_ERROR,
-                    reason: 'MARKET_EXCLUDED',
+                    reason: 'NOT_IN_MARKET',
                 });
                 await assertOrderIsUnchanged(order!);
             } finally {
-                await adminClient.query(removeMarketExclusionsDocument, { input });
+                await adminClient.query(removeFromMarketAssortmentDocument, { input });
             }
         });
 

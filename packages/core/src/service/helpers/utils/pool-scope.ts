@@ -5,17 +5,17 @@ import type { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import type { TransactionalConnection } from '../../../connection/transactional-connection';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
-import { getPoolScopedEntities } from '../../../entity/pool/pool-scoped-registry';
+import { getScopedEntities } from '../../../entity/scoped-entity-registry';
 import { Store } from '../../../entity/store/store.entity';
 
 /**
  * Whether the entity of the given metadata is {@link PoolScoped}, that is, declared with
- * {@link PoolScopedColumn} (or a subclass of one which is).
+ * {@link PoolScopedColumns} (or a subclass of one which is).
  *
  * @internal
  */
 export function isPoolScoped(metadata: EntityMetadata): boolean {
-    const poolScopedEntities = getPoolScopedEntities();
+    const poolScopedEntities = getScopedEntities('poolScoped');
     return metadata.inheritanceTree.some(target => poolScopedEntities.has(target as any));
 }
 

@@ -4,7 +4,6 @@ import {
     CustomFieldConfig as GraphQLCustomFieldConfig,
     CustomFieldScope as GraphQLCustomFieldScope,
     CustomFields as GraphQLCustomFields,
-    PermissionScope as GraphQLPermissionScope,
     RelationCustomFieldConfig as GraphQLRelationCustomFieldConfig,
     StructCustomFieldConfig as GraphQLStructCustomFieldConfig,
     MutationUpdateGlobalSettingsArgs,
@@ -25,7 +24,6 @@ import {
 
 import { getAllPermissionsMetadata } from '../../../common/constants';
 import { UserInputError } from '../../../common/error/errors';
-import { PermissionScope } from '../../../common/permission-definition';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
@@ -37,6 +35,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Store } from '../../../entity/store/store.entity';
+import { toOwnerKind } from '../../../service/helpers/utils/owner-scope';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
 import { OrderService } from '../../../service/services/order.service';
@@ -44,12 +43,6 @@ import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
-
-const graphQLScopes = {
-    global: GraphQLPermissionScope.GLOBAL,
-    store: GraphQLPermissionScope.STORE,
-    seller: GraphQLPermissionScope.SELLER,
-} satisfies Record<PermissionScope, GraphQLPermissionScope>;
 
 @Resolver('GlobalSettings')
 export class GlobalSettingsResolver {
@@ -74,7 +67,7 @@ export class GlobalSettingsResolver {
     async serverConfig(@Ctx() ctx: RequestContext, @Info() info: GraphQLResolveInfo): Promise<ServerConfig> {
         const permissions = getAllPermissionsMetadata(this.configService.authOptions.customPermissions)
             .filter(p => !p.internal)
-            .map(p => ({ ...p, scopes: p.scopes.map(scope => graphQLScopes[scope]) }));
+            .map(p => ({ ...p, scopes: p.scopes.map(toOwnerKind) }));
         return {
             customFieldConfig: this.generateCustomFieldConfig(info),
             entityCustomFields: this.generateEntityCustomFieldConfig(info),

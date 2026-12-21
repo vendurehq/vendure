@@ -34,21 +34,16 @@ type Mutation {
         input: SetProductVariantsStoreListingInput!
     ): [ProductVariantStoreListing!]!
     """
-    Lists or unlists Collections in Stores, named by id. Listing needs UpdateCatalog or
-    UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection. Since 4.0.0
+    Lists, pauses or unlists Collections in Stores, named by id, as setProductsStoreListing does for
+    Products. A paused Collection stays in the Store, hidden. Listing and pausing need UpdateCatalog
+    or UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection.
+    Since 4.0.0
     """
     setCollectionsStoreListing(input: SetCollectionsStoreListingInput!): [Collection!]!
-    "Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0"
-    assignStockLocationsToStores(input: StockLocationsToStoresInput!): [StockLocation!]!
-    """
-    Removes StockLocations from Stores, named by id. Needs DeleteStockLocation in each Store. A
-    location can't be removed from the Store which owns it: that is an error. Since 4.0.0
-    """
-    removeStockLocationsFromStores(input: StockLocationsToStoresInput!): [StockLocation!]!
 }
 
 """
-Whether a Store sells a Product, or the shop's offer of a ProductVariant.
+Whether a Store sells a Product or a Collection, or the shop's offer of a ProductVariant.
 
 Since 4.0.0
 """
@@ -85,7 +80,7 @@ type ProductStoreListing {
     status: StoreListingStatus!
     """
     True if the Store lists the Product without a row: it owns the Product, or the Product is global
-    and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+    and the Store's globalCatalog is ALL_EXCEPT. Unlisting such a Product pauses it
     """
     implicit: Boolean!
     "The shop's listing of the Product's variants in the Store"
@@ -135,10 +130,6 @@ input SetProductVariantsStoreListingInput {
 input SetCollectionsStoreListingInput {
     collectionIds: [ID!]!
     storeIds: [ID!]!
-    listed: Boolean!
+    status: StoreListingStatus!
 }
 
-input StockLocationsToStoresInput {
-    stockLocationIds: [ID!]!
-    storeIds: [ID!]!
-}

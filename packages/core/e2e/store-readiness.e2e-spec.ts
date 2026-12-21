@@ -717,7 +717,7 @@ describe('storeReadiness', () => {
         }
     });
 
-    it("warns of a Seller's approved Listings without a price, until the Seller prices them", async () => {
+    it("warns of a Seller's LISTED Listings without a price, until the Seller prices them", async () => {
         const { createSeller } = await adminClient.query(
             gql`
                 mutation ($input: CreateSellerInput!) {
@@ -751,7 +751,7 @@ describe('storeReadiness', () => {
                     }
                 }
             `,
-            { id: createListing.id, status: 'APPROVED' },
+            { id: createListing.id, status: 'LISTED' },
         );
         const [finding, ...others] = await sellerFindings();
         expect(others).toEqual([]);
@@ -975,7 +975,7 @@ describe('storeReadiness', () => {
                 `,
                 { id: createListing.id, status },
             );
-        await setStatus('APPROVED');
+        await setStatus('LISTED');
         try {
             const [finding, ...others] = await clashes();
             expect(others).toEqual([]);
@@ -1608,8 +1608,8 @@ describe('storeReadiness', () => {
             // A Market which excludes a variant does not sell it, so its missing price is no gap
             await adminClient.query(
                 gql`
-                    mutation ($input: MarketExclusionsInput!) {
-                        addMarketExclusions(input: $input) {
+                    mutation ($input: MarketAssortmentInput!) {
+                        addToMarketAssortment(input: $input) {
                             id
                         }
                     }

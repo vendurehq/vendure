@@ -5,7 +5,7 @@ import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomZoneFields } from '../custom-entity-fields';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Country } from '../region/country.entity';
 import { Region } from '../region/region.entity';
 import { Seller } from '../seller/seller.entity';
@@ -22,7 +22,7 @@ import { TaxRate } from '../tax-rate/tax-rate.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class Zone extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<Zone>) {
@@ -42,7 +42,6 @@ export class Zone extends VendureEntity implements HasCustomFields, Owned {
 
     @Column(type => CustomZoneFields)
     customFields: CustomZoneFields;
-
 
     @OneToMany(type => TaxRate, taxRate => taxRate.zone)
     taxRates: TaxRate[];

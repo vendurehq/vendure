@@ -7,7 +7,7 @@ enum ListingStatus {
     "Waiting for the Store's approval. Not on sale"
     PENDING
     "On sale in the Store, if the variant is enabled too"
-    APPROVED
+    LISTED
     "Taken off sale in the Store"
     PAUSED
 }

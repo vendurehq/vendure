@@ -315,7 +315,7 @@ describe('Entity event updated state', () => {
             const secondRoleId = createRole.id;
 
             const assignedPromise = firstValueFrom(
-                eventBus.ofType(RoleAssignmentEvent).pipe(filter(e => e.type === 'assigned')),
+                eventBus.ofType(RoleAssignmentEvent).pipe(filter(e => e.type === 'created')),
             );
 
             await adminClient.query(assignRolesToUserDocument, {
@@ -328,10 +328,10 @@ describe('Entity event updated state', () => {
             const assigned = await assignedPromise;
             expect(`T_${assigned.user.id}`).toBe(administratorUserId);
             expect(
-                assigned.assignments.map(a => ({
+                assigned.entity.map(a => ({
                     roleId: `T_${a.roleId}`,
-                    storeId: a.scope.storeId == null ? null : `T_${a.scope.storeId}`,
-                    sellerId: a.scope.sellerId,
+                    storeId: a.storeId != null ? `T_${a.storeId}` : null,
+                    sellerId: a.sellerId ?? null,
                 })),
             ).toEqual([{ roleId: secondRoleId, storeId: null, sellerId: null }]);
         });

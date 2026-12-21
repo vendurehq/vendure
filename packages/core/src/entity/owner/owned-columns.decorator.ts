@@ -3,8 +3,7 @@ import { Check, Index, ManyToOne } from 'typeorm';
 
 import { Owned } from '../../common/types/common-types';
 import { EntityId } from '../entity-id.decorator';
-
-import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from './owner-registry';
+import { OWNER_CHECK_PLACEHOLDER, registerScopedEntity } from '../scoped-entity-registry';
 
 /**
  * @description
@@ -15,7 +14,7 @@ import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from './owner-registry';
  * The entity declares the properties of the {@link Owned} interface without decorators:
  *
  * ```ts
- * \@OwnerColumns()
+ * \@OwnedColumns()
  * \@Entity()
  * export class Brand extends VendureEntity implements Owned {
  *     ownerStoreId: ID | null;
@@ -39,7 +38,7 @@ import { OWNER_CHECK_PLACEHOLDER, registerOwnedEntity } from './owner-registry';
  * @docsCategory entities
  * @since 4.0.0
  */
-export function OwnerColumns() {
+export function OwnedColumns() {
     return (target: Type<Owned>) => {
         const proto = target.prototype;
         // The targets are named, not imported: Store and Seller import entities which use this
@@ -53,6 +52,6 @@ export function OwnerColumns() {
         EntityId({ nullable: true })(proto, 'ownerSellerId');
 
         Check(OWNER_CHECK_PLACEHOLDER)(target);
-        registerOwnedEntity(target);
+        registerScopedEntity('owned', target);
     };
 }

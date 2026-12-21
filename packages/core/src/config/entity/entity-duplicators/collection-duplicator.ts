@@ -8,12 +8,12 @@ import {
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Collection } from '../../../entity/collection/collection.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
-import { getCatalogStoreIdOfRead } from '../../../service/helpers/utils/owner-scope';
+import { StoreCustomFieldService } from '../../../service/helpers/store-custom-field/store-custom-field.service';
+import { getReadScope } from '../../../service/helpers/utils/owner-scope';
 import { CollectionService } from '../../../service/services/collection.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
-let channelAssignmentService: ChannelAssignmentService;
+let storeCustomFieldService: StoreCustomFieldService;
 let connection: TransactionalConnection;
 let collectionService: CollectionService;
 
@@ -34,12 +34,12 @@ export const collectionDuplicator = new EntityDuplicator({
     args: {},
     init(injector: Injector) {
         connection = injector.get(TransactionalConnection);
-        channelAssignmentService = injector.get(ChannelAssignmentService);
+        storeCustomFieldService = injector.get(StoreCustomFieldService);
         collectionService = injector.get(CollectionService);
     },
     async duplicate({ ctx, id }) {
         const collection = await connection.getEntityOrThrow(ctx, Collection, id, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: {
                 featuredAsset: true,
                 assets: true,
@@ -60,7 +60,7 @@ export const collectionDuplicator = new EntityDuplicator({
             assetIds: collection.assets.map(value => value.assetId),
             parentId: collection.parentId,
             translations,
-            customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Collection, collection),
+            customFields: await storeCustomFieldService.getCustomFieldsToCopy(ctx, Collection, collection),
             filters: collection.filters.map(filter => ({
                 code: filter.code,
                 arguments: filter.args,

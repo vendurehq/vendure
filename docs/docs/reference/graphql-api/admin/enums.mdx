@@ -81,11 +81,8 @@ generated: true
   typeLinks={{}}
 >
 {`enum BuyerPricePreviewStatus {
-  """The buyer can buy the ProductVariant at the price."""
   PRICED
-  """The ProductVariant has no price in the currency: reason is PRICE_MISSING."""
   MISSING
-  """The buyer cannot buy the ProductVariant: reason says why."""
   UNAVAILABLE
   """The configured calculation could not be simulated reliably."""
   UNKNOWN
@@ -102,9 +99,7 @@ generated: true
   typeLinks={{}}
 >
 {`enum BuyerPricePreviewTaxStatus {
-  """estimatedPriceWithTax applies the tax rate of taxCountryCode. The tax of an Order can differ."""
-  ESTIMATE
-  """The tax could not be worked out, so the result has no price with tax."""
+  ESTIMATED
   UNKNOWN
 }`}
 </GraphQLDoc>
@@ -448,8 +443,8 @@ enum CurrencyCode {
 >
 {`"""Where the value of a custom field lives: one value for the entity, or a separate value per Store."""
 enum CustomFieldScope {
-  GLOBAL
-  STORE
+  global
+  store
 }`}
 </GraphQLDoc>
 
@@ -491,6 +486,7 @@ enum CustomFieldScope {
   PASSWORD_ALREADY_SET_ERROR
   CUSTOMER_HAS_NO_USER_ERROR
   DUPLICATE_ENTITY_ERROR
+  DEFAULT_LANGUAGE_IN_USE_ERROR
   SETTLE_PAYMENT_ERROR
   CANCEL_PAYMENT_ERROR
   EMPTY_ORDER_LINE_SELECTION_ERROR
@@ -519,7 +515,6 @@ enum CustomFieldScope {
   PAYMENT_METHOD_MISSING_ERROR
   REFUND_PAYMENT_ID_MISSING_ERROR
   MANUAL_PAYMENT_STATE_ERROR
-  VARIANT_NOT_PURCHASABLE_ERROR
   PRODUCT_OPTION_IN_USE_ERROR
   MISSING_CONDITIONS_ERROR
   DUPLICATE_COUPON_CODE_ERROR
@@ -538,6 +533,7 @@ enum CustomFieldScope {
   INELIGIBLE_SHIPPING_METHOD_ERROR
   NO_ACTIVE_ORDER_ERROR
   ORDER_INTERCEPTOR_ERROR
+  VARIANT_NOT_PURCHASABLE_ERROR
   ORDER_LINES_NOT_PURCHASABLE_ERROR
   SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR
   ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR
@@ -967,7 +963,7 @@ enum LanguageCode {
 {`"""
 The status of a Listing.
 
-Since 4.0.0
+@since 4.0.0
 """
 enum ListingStatus {
   """Waiting for the Store's approval. Not on sale"""
@@ -994,21 +990,20 @@ enum ListingStatus {
 }`}
 </GraphQLDoc>
 
-<a name="notpurchasablecause"></a>
+<a name="notpurchasablereason"></a>
 
-## NotPurchasableCause
+## NotPurchasableReason
 
 <GraphQLDoc
   type="enum"
-  typeName="NotPurchasableCause"
+  typeName="NotPurchasableReason"
   typeLinks={{}}
 >
 {`"""
-Which check stops a ProductVariant from being bought. The Shop API gives a shopper a
-NotPurchasableReason instead: only whether the variant is unavailable, has its price on request, or
-is out of stock. Since 4.0.0
+Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
+variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
 """
-enum NotPurchasableCause {
+enum NotPurchasableReason {
   """The ProductVariant or its Product is not enabled in the active Store, or the ProductVariant has no price in the active Store"""
   NOT_LISTED
   """The Market of the request excludes the ProductVariant or its Product"""
@@ -1019,8 +1014,8 @@ enum NotPurchasableCause {
   NOT_VISIBLE_TO_BUYER
   """The ProductVariant has a price in the active Store, but not in the active currency"""
   PRICE_MISSING
-  """The ProductVariantBuyerPriceStrategy gives no price for the buyer"""
-  PRICE_ON_REQUEST
+  """The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"""
+  NO_BUYER_PRICE
   """The ProductVariant tracks its inventory and has no saleable stock"""
   OUT_OF_STOCK
 }`}
@@ -1067,16 +1062,17 @@ enum NotPurchasableCause {
   typeLinks={{}}
 >
 {`"""
-The kind of owner of an entity. The owner decides who may edit the entity's base data.
+Global, a Store or a Seller: the kind of an owner, a role assignment scope, or a permission scope.
+The owner of an entity decides who may edit the entity's base data.
 
-Since 4.0.0
+@since 4.0.0
 """
 enum OwnerKind {
-  """Owned globally: only a global admin may edit it"""
+  """Global. Only a global admin may edit an entity with a global owner."""
   GLOBAL
-  """Owned by a Store: an admin of that Store, or a global admin, may edit it"""
+  """A Store. An admin of the Store, or a global admin, may edit an entity which the Store owns."""
   STORE
-  """Owned by a Seller: an admin of that Seller, or a global admin, may edit it"""
+  """A Seller. An admin of the Seller, or a global admin, may edit an entity which the Seller owns."""
   SELLER
 }`}
 </GraphQLDoc>
@@ -1368,27 +1364,6 @@ enum Permission {
 }`}
 </GraphQLDoc>
 
-<a name="permissionscope"></a>
-
-## PermissionScope
-
-<GraphQLDoc
-  type="enum"
-  typeName="PermissionScope"
-  typeLinks={{}}
->
-{`"""
-The kind of scope at which a role can be assigned.
-
-Since 4.0.0
-"""
-enum PermissionScope {
-  GLOBAL
-  STORE
-  SELLER
-}`}
-</GraphQLDoc>
-
 <a name="pricelistentrychangefailurecode"></a>
 
 ## PriceListEntryChangeFailureCode
@@ -1401,7 +1376,7 @@ enum PermissionScope {
 {`"""
 Why a change to a PriceListEntry cannot be saved.
 
-Since 4.0.0
+@since 4.0.0
 """
 enum PriceListEntryChangeFailureCode {
   """Another change of the request changes the same entry"""
@@ -1412,12 +1387,9 @@ enum PriceListEntryChangeFailureCode {
   INVALID_EXPECTATION
   """The list's owner cannot price the variant"""
   VARIANT_NOT_ALLOWED
-  """
-  No entry was expected, but the list has one. A change which states no entry gets it only if
-  other saves created the entry twice while this save ran.
-  """
+  """No entry was expected, but the list has one"""
   ENTRY_EXISTS
-  """The list has no entry, but the change expected one or removes one"""
+  """An entry was expected, but the list has none"""
   ENTRY_MISSING
   """The entry was removed and created again after it was read"""
   ENTRY_REPLACED
@@ -1435,7 +1407,7 @@ enum PriceListEntryChangeFailureCode {
   typeName="PriceListEntryChangeKind"
   typeLinks={{}}
 >
-{`"""Since 4.0.0"""
+{`"""@since 4.0.0"""
 enum PriceListEntryChangeKind {
   UPSERT
   REMOVAL
@@ -1454,7 +1426,7 @@ enum PriceListEntryChangeKind {
 {`"""
 The type of a PriceListEntry.
 
-Since 4.0.0
+@since 4.0.0
 """
 enum PriceListEntryType {
   """The entry's \`price\` is the variant's price"""
@@ -1564,7 +1536,7 @@ enum StoreGlobalCatalog {
 {`"""
 Whether a Store sells a Product, or the shop's offer of a ProductVariant.
 
-Since 4.0.0
+@since 4.0.0
 """
 enum StoreListingStatus {
   """In the Store and on sale, if it is enabled too"""

@@ -9,9 +9,9 @@ import { PriceListEntry } from '../../../entity/price-list/price-list-entry.enti
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { variantOfferedInStoreCondition } from '../channel-assignment/store-catalog-membership';
 import { storePriceListCondition } from '../price-list/store-price-lists';
 import type { PriceListResolutionScope } from '../price-resolver/price-resolver';
+import { variantOfferedInStoreCondition } from '../store-assignment/store-catalog-membership';
 import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
 
 /**
@@ -175,7 +175,7 @@ export function unpricedVariants(
         .andWhere(`EXISTS ${publicTarget}`)
         .getQuery();
     // A variant the Market excludes cannot be bought there with a price either, so it is no gap
-    const excluded = catalogGateFailsCondition(qb, { marketId }, 'variant', 'MARKET_EXCLUDED');
+    const excluded = catalogGateFailsCondition(qb, { marketId }, 'variant', 'NOT_IN_MARKET');
     if (excluded) {
         qb.andWhere(`NOT ${excluded}`);
     }

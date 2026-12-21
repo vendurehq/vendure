@@ -93,7 +93,7 @@ import { MultivendorPluginOptions } from './types';
  *   createListing(input: { productVariantId: "42", storeId: "1", sellerId: "2" }) { id }
  * }
  * mutation {
- *   setListingStatus(id: "1", status: APPROVED) { id }
+ *   setListingStatus(id: "1", status: LISTED) { id }
  * }
  * ```
  *
@@ -207,7 +207,7 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
 
     async onApplicationBootstrap() {
         await this.ensureConnectedPaymentMethodExists();
-        // A Seller's offer is priced from the Seller's own lists: an approved Listing gets the
+        // A Seller's offer is priced from the Seller's own lists: a LISTED Listing gets the
         // shop's price there, so that the offer can be bought without more setup
         this.eventBus.ofType(ListingEvent).subscribe(event => {
             this.multivendorService

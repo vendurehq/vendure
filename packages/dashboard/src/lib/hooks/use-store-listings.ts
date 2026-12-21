@@ -310,7 +310,7 @@ export function useProductStoreListings(
                         break;
                     }
                     for (const item of pendingItems) {
-                        await scopedApi.mutate(setListingStatusDocument, { id: item.id, status: 'APPROVED' });
+                        await scopedApi.mutate(setListingStatusDocument, { id: item.id, status: 'LISTED' });
                         approvedCount++;
                     }
                     if (pendingItems.length < PENDING_APPROVAL_PAGE_SIZE) {

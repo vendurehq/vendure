@@ -7,7 +7,7 @@ import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomRoleFields } from '../custom-entity-fields';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
@@ -33,7 +33,7 @@ import { Store } from '../store/store.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class Role extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<Role>) {

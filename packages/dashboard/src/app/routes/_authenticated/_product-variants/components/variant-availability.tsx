@@ -501,7 +501,7 @@ function ReasonFix({
                     .
                 </Trans>
             );
-        case 'MARKET_EXCLUDED':
+        case 'NOT_IN_MARKET':
             return market ? (
                 <Trans>
                     <TextLink

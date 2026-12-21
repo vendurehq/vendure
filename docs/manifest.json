@@ -1171,12 +1171,6 @@
                   "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
-                  "title": "PermissionTarget",
-                  "slug": "permission-target",
-                  "file": "docs/reference/typescript-api/auth/permission-target.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
-                },
-                {
                   "title": "ResolvedUserPermissions",
                   "slug": "resolved-user-permissions",
                   "file": "docs/reference/typescript-api/auth/resolved-user-permissions.mdx",
@@ -1186,12 +1180,6 @@
                   "title": "RoleAssignmentPair",
                   "slug": "role-assignment-pair",
                   "file": "docs/reference/typescript-api/auth/role-assignment-pair.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
-                },
-                {
-                  "title": "RoleAssignmentScope",
-                  "slug": "role-assignment-scope",
-                  "file": "docs/reference/typescript-api/auth/role-assignment-scope.mdx",
                   "lastModified": "2026-12-07T07:58:31+01:00"
                 },
                 {
@@ -1997,18 +1985,6 @@
                   "lastModified": "2026-04-20T16:08:16+02:00"
                 },
                 {
-                  "title": "ChannelCustomFieldRelations",
-                  "slug": "channel-custom-field-relations",
-                  "file": "docs/reference/typescript-api/entities/channel-custom-field-relations.mdx",
-                  "lastModified": "2026-12-04T09:54:32Z"
-                },
-                {
-                  "title": "ChannelCustomFieldsOptions",
-                  "slug": "channel-custom-fields-options",
-                  "file": "docs/reference/typescript-api/entities/channel-custom-fields-options.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
-                },
-                {
                   "title": "Collection",
                   "slug": "collection",
                   "file": "docs/reference/typescript-api/entities/collection.mdx",
@@ -2177,10 +2153,14 @@
                   "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
-                  "title": "OwnerColumns",
-                  "slug": "owner-columns",
-                  "file": "docs/reference/typescript-api/entities/owner-columns.mdx",
-                  "lastModified": "2026-12-03T08:27:59Z"
+                  "title": "OwnedColumns",
+                  "slug": "owned-columns",
+                  "file": "docs/reference/typescript-api/entities/owned-columns.mdx"
+                },
+                {
+                  "title": "OwnedVia",
+                  "slug": "owned-via",
+                  "file": "docs/reference/typescript-api/entities/owned-via.mdx"
                 },
                 {
                   "title": "Payment",
@@ -2195,10 +2175,9 @@
                   "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
-                  "title": "PoolScopedColumn",
-                  "slug": "pool-scoped-column",
-                  "file": "docs/reference/typescript-api/entities/pool-scoped-column.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "title": "PoolScopedColumns",
+                  "slug": "pool-scoped-columns",
+                  "file": "docs/reference/typescript-api/entities/pool-scoped-columns.mdx"
                 },
                 {
                   "title": "PriceList",
@@ -2403,6 +2382,16 @@
                   "slug": "store-assignment-entity-options",
                   "file": "docs/reference/typescript-api/entities/store-assignment-entity-options.mdx",
                   "lastModified": "2026-12-12T23:46:50+01:00"
+                },
+                {
+                  "title": "StoreCustomFieldRelations",
+                  "slug": "store-custom-field-relations",
+                  "file": "docs/reference/typescript-api/entities/store-custom-field-relations.mdx"
+                },
+                {
+                  "title": "StoreCustomFieldsOptions",
+                  "slug": "store-custom-fields-options",
+                  "file": "docs/reference/typescript-api/entities/store-custom-fields-options.mdx"
                 },
                 {
                   "title": "StoreGlobalCatalog",
@@ -4467,6 +4456,11 @@
                   "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
+                  "title": "StoreCustomFieldService",
+                  "slug": "store-custom-field-service",
+                  "file": "docs/reference/typescript-api/service-helpers/store-custom-field-service.mdx"
+                },
+                {
                   "title": "StoreEnabledChecker",
                   "slug": "store-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/store-enabled-checker.mdx",
@@ -4563,12 +4557,6 @@
                   "slug": "buyer-visibility-service",
                   "file": "docs/reference/typescript-api/services/buyer-visibility-service.mdx",
                   "lastModified": "2026-12-16T23:01:24Z"
-                },
-                {
-                  "title": "ChannelAssignmentService",
-                  "slug": "channel-assignment-service",
-                  "file": "docs/reference/typescript-api/services/channel-assignment-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
                   "title": "CollectionService",

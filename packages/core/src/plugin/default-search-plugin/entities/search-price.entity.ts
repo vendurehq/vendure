@@ -84,7 +84,7 @@ export class SearchPrice {
 
     /**
      * Why the variant cannot be bought in the Market, or `null` when it can: `NOT_LISTED`,
-     * `MARKET_EXCLUDED`, or the reason of the buy box, `PRICE_MISSING` or `OUT_OF_STOCK`.
+     * `NOT_IN_MARKET`, or the reason of the buy box, `PRICE_MISSING` or `OUT_OF_STOCK`.
      */
     @Column('varchar', { length: 32, nullable: true })
     notPurchasableReason: NotPurchasableCause | null;

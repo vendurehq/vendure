@@ -1,6 +1,6 @@
 import {
     CreateMarketInput,
-    MarketExclusionsInput,
+    MarketAssortmentInput,
     UpdateMarketInput,
 } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
@@ -9,7 +9,7 @@ import { RequestContext } from '../../api/common/request-context';
 import { Market } from '../../entity/market/market.entity';
 import { VendureEntityEvent } from '../vendure-entity-event';
 
-type MarketInputTypes = CreateMarketInput | UpdateMarketInput | MarketExclusionsInput | ID;
+type MarketInputTypes = CreateMarketInput | UpdateMarketInput | MarketAssortmentInput | ID;
 
 /**
  * @description

@@ -266,7 +266,7 @@ export class OrderModifier {
      * Returns the OrderLine containing the given {@link ProductVariant}, taking into account any custom field values. If no existing
      * OrderLine is found, a new OrderLine will be created. A new line is of the offer of the given
      * Seller, or of the shop's own offer when `sellerId` is `null`: the caller checks that the
-     * Seller has an approved Listing of the variant in the Store.
+     * Seller has a LISTED Listing of the variant in the Store.
      *
      * A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
      * relations, can pass it as `productVariant`, so that it is not loaded again. Its price is still

@@ -35,8 +35,8 @@ import { TaxRateService } from './tax-rate.service';
 
 // The variant queries limit the variants to the Store and leave out those a Market excludes with SQL
 // subqueries, which the query builder stand-in below does not build. The e2e tests cover them.
-vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOriginal => ({
-    ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
+vi.mock('../helpers/store-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/store-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 vi.mock('../helpers/store-enabled-checker/catalog-gates', async importOriginal => ({
@@ -122,7 +122,7 @@ function build(overrides: Record<string, unknown> = {}, extraChecks: StoreReadin
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
         requestContextService: { create: vi.fn(() => Promise.resolve(storeCtx)) },
-        roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
+        roleService: { userHasPermissionsFresh: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
         priceResolver: {},
         productVariantService: {},
@@ -214,7 +214,7 @@ describe('StoreReadinessService', () => {
     });
 
     it('skips stores the caller may not read, and refuses them when asked for by ID', async () => {
-        const denied = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
+        const denied = build({ roleService: { userHasPermissionsFresh: () => Promise.resolve(false) } });
         expect(await denied.service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
         expect(denied.deps.requestContextService.create).not.toHaveBeenCalled();
 
@@ -302,7 +302,7 @@ describe('StoreReadinessService', () => {
         const stores = vi.fn(() => [store]);
         const { service } = build({
             stores,
-            roleService: { userHasPermissionOn: () => Promise.resolve(false) },
+            roleService: { userHasPermissionsFresh: () => Promise.resolve(false) },
         });
         const wrongStoreCtx = adminCtx({
             store: new Store({ id: 1, code: 'default' }),
@@ -321,7 +321,7 @@ describe('StoreReadinessService', () => {
         const stores = vi.fn(() => [store]);
         const { service } = build({
             stores,
-            roleService: { userHasPermissionOn: () => Promise.resolve(false) },
+            roleService: { userHasPermissionsFresh: () => Promise.resolve(false) },
         });
         const noSettingsCtx = adminCtx({
             user: {
@@ -342,7 +342,7 @@ describe('StoreReadinessService', () => {
         const { service } = build({
             zoneService: { getAllWithMembers },
             taxRateService: { findOverlappingZoneRates },
-            roleService: { userHasPermissionOn: () => Promise.resolve(true) },
+            roleService: { userHasPermissionsFresh: () => Promise.resolve(true) },
         });
         const headerlessMultiStoreAdmin = adminCtx({
             user: {

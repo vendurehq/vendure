@@ -400,7 +400,7 @@ describe('Store Admin API', () => {
                     defaultTaxZoneId: zoneId,
                     defaultShippingZoneId: zoneId,
                     poolId: createCustomerPool.id,
-                    globalCatalog: 'ALL',
+                    globalCatalog: 'ALL_EXCEPT',
                     trackInventory: false,
                     outOfStockThreshold: 5,
                 },
@@ -409,7 +409,7 @@ describe('Store Admin API', () => {
             expect(store).toMatchObject({
                 code: 'new-store',
                 defaultLanguageCode: LanguageCode.en,
-                globalCatalog: 'ALL',
+                globalCatalog: 'ALL_EXCEPT',
                 trackInventory: false,
                 outOfStockThreshold: 5,
                 pool: { code: 'b2b' },
@@ -418,7 +418,7 @@ describe('Store Admin API', () => {
             });
         });
 
-        it('defaults to the SELECTED global catalog and the default pool', async () => {
+        it('defaults to the ONLY global catalog and the default pool', async () => {
             const { createStore: store } = await adminClient.query(createStoreDocument, {
                 input: {
                     code: 'plain-store',
@@ -431,7 +431,7 @@ describe('Store Admin API', () => {
                 },
             });
             expect(store).toMatchObject({
-                globalCatalog: 'SELECTED',
+                globalCatalog: 'ONLY',
                 trackInventory: true,
                 outOfStockThreshold: 0,
                 pool: { code: 'default' },
@@ -488,14 +488,14 @@ describe('Store Admin API', () => {
                     id: createdId,
                     code: 'renamed-store',
                     token: 'renamed-store-token',
-                    globalCatalog: 'SELECTED',
+                    globalCatalog: 'ONLY',
                     trackInventory: true,
                     outOfStockThreshold: 2,
                 },
             });
             expect(updateStore).toMatchObject({
                 code: 'renamed-store',
-                globalCatalog: 'SELECTED',
+                globalCatalog: 'ONLY',
                 trackInventory: true,
                 outOfStockThreshold: 2,
                 // Renaming the Store leaves the code of its Markets alone
@@ -694,7 +694,7 @@ describe('Store Admin API', () => {
         });
 
         it('has the Seller and the Store of a Seller and a Store header', async () => {
-            // acme has an approved Listing in MegaMart
+            // acme has a LISTED Listing in MegaMart
             adminClient.setSellerHeader(marketplace.acme.id);
             adminClient.setStoreHeader(marketplace.megaMart.id);
             const { activeScope } = await adminClient.query(activeScopeDocument);
@@ -996,12 +996,12 @@ describe('Store Admin API', () => {
                     'Cannot query field "stockLocations" on type "Market"',
                 ],
                 [
-                    'query { activeScope { market { excludedProductIds } } }',
-                    'Cannot query field "excludedProductIds" on type "Market"',
+                    'query { activeScope { market { assortmentProductIds } } }',
+                    'Cannot query field "assortmentProductIds" on type "Market"',
                 ],
                 [
-                    'query { activeScope { market { excludedVariantIds } } }',
-                    'Cannot query field "excludedVariantIds" on type "Market"',
+                    'query { activeScope { market { assortmentVariantIds } } }',
+                    'Cannot query field "assortmentVariantIds" on type "Market"',
                 ],
                 [
                     'query { activeScope { salesChannel { assortment } } }',

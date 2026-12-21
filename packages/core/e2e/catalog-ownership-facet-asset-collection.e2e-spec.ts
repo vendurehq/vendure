@@ -406,7 +406,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
 
     async function listCollections(collectionIds: string[], storeId: string) {
         await adminClient.query(setCollectionsStoreListingDocument, {
-            input: { collectionIds, storeIds: [storeId], listed: true },
+            input: { collectionIds, storeIds: [storeId], status: StoreListingStatus.LISTED },
         });
     }
 

@@ -3,8 +3,7 @@ import { Index, ManyToOne } from 'typeorm';
 
 import { PoolScoped } from '../../common/types/common-types';
 import { EntityId } from '../entity-id.decorator';
-
-import { registerPoolScopedEntity } from './pool-scoped-registry';
+import { registerScopedEntity } from '../scoped-entity-registry';
 
 /**
  * @description
@@ -14,7 +13,7 @@ import { registerPoolScopedEntity } from './pool-scoped-registry';
  * The entity declares the properties of the {@link PoolScoped} interface without decorators:
  *
  * ```ts
- * \@PoolScopedColumn()
+ * \@PoolScopedColumns()
  * \@Entity()
  * export class BuyerAccount extends VendureEntity implements PoolScoped {
  *     poolId: ID;
@@ -34,7 +33,7 @@ import { registerPoolScopedEntity } from './pool-scoped-registry';
  * @docsCategory entities
  * @since 4.0.0
  */
-export function PoolScopedColumn(options: { index?: boolean } = {}) {
+export function PoolScopedColumns(options: { index?: boolean } = {}) {
     return (target: Type<PoolScoped>) => {
         const proto = target.prototype;
         // The target is named, not imported, as in StoreRecordColumns: CustomerPool imports Store,
@@ -44,6 +43,6 @@ export function PoolScopedColumn(options: { index?: boolean } = {}) {
             Index()(proto, 'pool');
         }
         EntityId({ nullable: false })(proto, 'poolId');
-        registerPoolScopedEntity(target);
+        registerScopedEntity('poolScoped', target);
     };
 }

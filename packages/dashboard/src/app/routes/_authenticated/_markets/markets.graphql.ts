@@ -51,8 +51,8 @@ export const marketDetailDocument = graphql(
                     id
                     name
                 }
-                excludedProductIds
-                excludedVariantIds
+                assortmentProductIds
+                assortmentVariantIds
                 customFields
             }
         }
@@ -85,22 +85,22 @@ export const deleteMarketDocument = graphql(`
     }
 `);
 
-export const addMarketExclusionsDocument = graphql(`
-    mutation AddMarketExclusions($input: MarketExclusionsInput!) {
-        addMarketExclusions(input: $input) {
+export const addToMarketAssortmentDocument = graphql(`
+    mutation AddToMarketAssortment($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
             id
-            excludedProductIds
-            excludedVariantIds
+            assortmentProductIds
+            assortmentVariantIds
         }
     }
 `);
 
-export const removeMarketExclusionsDocument = graphql(`
-    mutation RemoveMarketExclusions($input: MarketExclusionsInput!) {
-        removeMarketExclusions(input: $input) {
+export const removeFromMarketAssortmentDocument = graphql(`
+    mutation RemoveFromMarketAssortment($input: MarketAssortmentInput!) {
+        removeFromMarketAssortment(input: $input) {
             id
-            excludedProductIds
-            excludedVariantIds
+            assortmentProductIds
+            assortmentVariantIds
         }
     }
 `);
