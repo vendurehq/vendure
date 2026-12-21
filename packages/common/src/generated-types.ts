@@ -1979,7 +1979,7 @@ export type CustomerImpersonationCode = {
   expiresAt: Scalars['DateTime']['output'];
   /**
    * The storefront URL which exchanges the code, from `getStorefrontUrl()` of the configured
-   * `CustomerImpersonationStrategy`. Null if the strategy does not implement it.
+   * `CustomerImpersonationStrategy`. Null if the strategy returns no URL.
    */
   storefrontUrl?: Maybe<Scalars['String']['output']>;
 };

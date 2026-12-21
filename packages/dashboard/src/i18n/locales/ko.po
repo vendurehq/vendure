@@ -7369,6 +7369,10 @@ msgstr ""
 msgid "Passwords do not match"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Pass a getStorefrontUrl function to the customer impersonation strategy in the auth options."
+msgstr ""
+
 #: src/lib/components/data-input/datetime-input.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
@@ -7570,8 +7574,8 @@ msgid "Successfully created facet value"
 msgstr "속성 값이 생성되었습니다"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Implement getStorefrontUrl() in the customer impersonation strategy of the auth options."
-msgstr ""
+#~ msgid "Implement getStorefrontUrl() in the customer impersonation strategy of the auth options."
+#~ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts

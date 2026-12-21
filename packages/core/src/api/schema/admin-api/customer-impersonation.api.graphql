@@ -25,7 +25,7 @@ type CustomerImpersonationCode {
     expiresAt: DateTime!
     """
     The storefront URL which exchanges the code, from `getStorefrontUrl()` of the configured
-    `CustomerImpersonationStrategy`. Null if the strategy does not implement it.
+    `CustomerImpersonationStrategy`. Null if the strategy returns no URL.
     """
     storefrontUrl: String
 }
