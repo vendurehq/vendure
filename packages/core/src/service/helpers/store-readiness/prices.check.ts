@@ -256,7 +256,7 @@ export function unpricedVariants(
         .andWhere(`EXISTS ${publicTarget}`)
         .getQuery();
     // A variant the Market excludes cannot be bought there with a price either, so it is no gap
-    const excluded = catalogGateFailsCondition(qb, { marketId }, 'variant', 'MARKET_EXCLUDED');
+    const excluded = catalogGateFailsCondition(qb, { marketId }, 'variant', 'NOT_IN_MARKET');
     if (excluded) {
         qb.andWhere(`NOT ${excluded}`);
     }

@@ -25,11 +25,11 @@ import { StockLocation } from '../../entity/stock-location/stock-location.entity
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
+import { ASSORTMENT_LINKS } from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     addCatalogLinks,
-    CatalogLinkPair,
     clearCatalogLinks,
     getCatalogLinkIds,
     removeCatalogLinks,
@@ -43,8 +43,6 @@ import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-i
 
 import { StockLocationService } from './stock-location.service';
 import { StoreService } from './store.service';
-
-const ASSORTMENT_LIST: CatalogLinkPair = ['assortmentProducts', 'assortmentVariants'];
 
 /**
  * @description
@@ -227,7 +225,7 @@ export class SalesChannelService {
         );
         if (assortmentChanged) {
             // The list's meaning is reversed: what was excluded would become the only products
-            await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+            await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
         }
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
         this.storeService.clearStoreCaches(ctx);
@@ -246,7 +244,7 @@ export class SalesChannelService {
         ctx: RequestContext,
         salesChannel: SalesChannel,
     ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
-        return getCatalogLinkIds(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+        return getCatalogLinkIds(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
     }
 
     /**
@@ -259,7 +257,7 @@ export class SalesChannelService {
      */
     async addToAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput): Promise<SalesChannel> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
-        await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LIST, input);
+        await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LINKS, input);
         await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
         return salesChannel;
     }
@@ -276,7 +274,14 @@ export class SalesChannelService {
         input: SalesChannelAssortmentInput,
     ): Promise<SalesChannel> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
-        await removeCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST, input);
+        await removeCatalogLinks(
+            this.connection,
+            ctx,
+            SalesChannel,
+            salesChannel.id,
+            ASSORTMENT_LINKS,
+            input,
+        );
         await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
         return salesChannel;
     }

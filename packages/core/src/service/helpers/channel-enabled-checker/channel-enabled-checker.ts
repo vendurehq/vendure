@@ -318,7 +318,7 @@ export class ChannelEnabledChecker {
     /**
      * @description
      * Returns why the request's Market or SalesChannel hides the ProductVariant, or undefined if
-     * neither does: `MARKET_EXCLUDED` when the Market excludes the variant or its Product, and
+     * neither does: `NOT_IN_MARKET` when the Market excludes the variant or its Product, and
      * `NOT_IN_SALES_CHANNEL` when the SalesChannel's assortment does not offer it. The Market is
      * checked first. The checks of one tick are batched into one query for each gate.
      *
@@ -340,12 +340,12 @@ export class ChannelEnabledChecker {
                     new DataLoader<ID, CatalogGateReason | undefined, string>(
                         async ids => {
                             const [excluded, notOffered] = await Promise.all([
-                                this.getIdsFailingGate(ctx, gates, ids, 'MARKET_EXCLUDED'),
+                                this.getIdsFailingGate(ctx, gates, ids, 'NOT_IN_MARKET'),
                                 this.getIdsFailingGate(ctx, gates, ids, 'NOT_IN_SALES_CHANNEL'),
                             ]);
                             return ids.map(id =>
                                 excluded.has(String(id))
-                                    ? 'MARKET_EXCLUDED'
+                                    ? 'NOT_IN_MARKET'
                                     : notOffered.has(String(id))
                                       ? 'NOT_IN_SALES_CHANNEL'
                                       : undefined,

@@ -221,8 +221,8 @@ describe('MCP shop product visibility & catalog gates', () => {
     it('hides products excluded from the active Market in get_product and search_products', async () => {
         await adminClient.query(
             gql`
-                mutation AddMarketExclusion($input: MarketExclusionsInput!) {
-                    addMarketExclusions(input: $input) {
+                mutation AddMarketExclusion($input: MarketAssortmentInput!) {
+                    addToMarketAssortment(input: $input) {
                         id
                     }
                 }
@@ -252,8 +252,8 @@ describe('MCP shop product visibility & catalog gates', () => {
         } finally {
             await adminClient.query(
                 gql`
-                    mutation RemoveMarketExclusion($input: MarketExclusionsInput!) {
-                        removeMarketExclusions(input: $input) {
+                    mutation RemoveMarketExclusion($input: MarketAssortmentInput!) {
+                        removeFromMarketAssortment(input: $input) {
                             id
                         }
                     }

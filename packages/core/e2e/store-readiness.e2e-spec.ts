@@ -1549,8 +1549,8 @@ describe('storeReadiness', () => {
             // A Market which excludes a variant does not sell it, so its missing price is no gap
             await adminClient.query(
                 gql`
-                    mutation ($input: MarketExclusionsInput!) {
-                        addMarketExclusions(input: $input) {
+                    mutation ($input: MarketAssortmentInput!) {
+                        addToMarketAssortment(input: $input) {
                             id
                         }
                     }

@@ -813,7 +813,7 @@ export class IndexerController {
                             ? (buyBox.purchasable.reason ?? null)
                             : 'PRICE_MISSING'
                         : isExcluded
-                          ? 'MARKET_EXCLUDED'
+                          ? 'NOT_IN_MARKET'
                           : 'NOT_LISTED',
                 });
             }),
@@ -885,8 +885,8 @@ export class IndexerController {
             const qb = repository
                 .createQueryBuilder('variant')
                 .select('variant.id', 'id')
-                .where('variant.id IN (:...excludedVariantIds)', { excludedVariantIds: ids });
-            const condition = catalogGateFailsCondition(qb, gates, 'variant', 'MARKET_EXCLUDED');
+                .where('variant.id IN (:...assortmentVariantIds)', { assortmentVariantIds: ids });
+            const condition = catalogGateFailsCondition(qb, gates, 'variant', 'NOT_IN_MARKET');
             if (!condition) {
                 return excluded;
             }

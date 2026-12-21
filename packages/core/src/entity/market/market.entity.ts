@@ -108,25 +108,26 @@ export class Market extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The Products which are not sold in the Market, with all their variants. Not loaded with the
-     * Market: use `MarketService.getExclusions()`.
+     * The Products of the Market's assortment list, with all their variants: those which are not
+     * sold in the Market. A Market's assortment is always `ALL_EXCEPT`: it sells everything its
+     * Store sells except the items on the list. Not loaded with the Market: use
+     * `MarketService.getAssortment()`.
      *
      * @since 4.0.0
      */
     @ManyToMany(type => Product)
     @JoinTable()
-    excludedProducts: Product[];
+    assortmentProducts: Product[];
 
     /**
      * @description
-     * The ProductVariants which are not sold in the Market. Not loaded with the Market: use
-     * `MarketService.getExclusions()`.
+     * The ProductVariants of the Market's assortment list. See `assortmentProducts`.
      *
      * @since 4.0.0
      */
     @ManyToMany(type => ProductVariant)
     @JoinTable()
-    excludedVariants: ProductVariant[];
+    assortmentVariants: ProductVariant[];
 
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;

@@ -67,7 +67,7 @@ import {
 } from '../../event-bus/events/store-stock-settings-event';
 import {
     CatalogLinkOwner,
-    catalogLinkPropertiesOf,
+    ASSORTMENT_LINKS,
     catalogLinksExist,
 } from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -706,12 +706,11 @@ export class StoreService {
         owner: CatalogLinkOwner,
         ownerId: ID,
     ): Promise<boolean> {
-        const properties = catalogLinkPropertiesOf(owner);
         return this.cached(
             ctx,
             this.catalogLinksCache,
             `${owner.name}:${String(ownerId)}`,
-            manager => catalogLinksExist(manager, owner, ownerId, properties),
+            manager => catalogLinksExist(manager, owner, ownerId, ASSORTMENT_LINKS),
             { maxSize: TOKEN_CACHE_SIZE },
         );
     }

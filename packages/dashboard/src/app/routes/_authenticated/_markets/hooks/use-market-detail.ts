@@ -10,10 +10,10 @@ import { toast } from 'sonner';
 
 import { withDefaultLanguage } from '../../../../common/language-codes.js';
 import {
-    addMarketExclusionsDocument,
+    addToMarketAssortmentDocument,
     createMarketDocument,
     marketDetailDocument,
-    removeMarketExclusionsDocument,
+    removeFromMarketAssortmentDocument,
     updateMarketDocument,
 } from '../markets.graphql.js';
 
@@ -118,12 +118,12 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
         canUpdate: hasPermissions(['UpdateSettings', 'UpdateMarket']),
         exclusions: {
             storeId: detail.entity?.storeId ?? '',
-            productIds: detail.entity?.excludedProductIds ?? [],
-            variantIds: detail.entity?.excludedVariantIds ?? [],
+            productIds: detail.entity?.assortmentProductIds ?? [],
+            variantIds: detail.entity?.assortmentVariantIds ?? [],
             add: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                scopedApi.mutate(addMarketExclusionsDocument, { input: { marketId: marketId!, ...input } }),
+                scopedApi.mutate(addToMarketAssortmentDocument, { input: { marketId: marketId!, ...input } }),
             remove: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                scopedApi.mutate(removeMarketExclusionsDocument, {
+                scopedApi.mutate(removeFromMarketAssortmentDocument, {
                     input: { marketId: marketId!, ...input },
                 }),
             onChanged: () => void detail.refreshEntity(),

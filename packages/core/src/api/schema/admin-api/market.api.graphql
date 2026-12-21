@@ -41,19 +41,30 @@ type Mutation {
     updateMarket(input: UpdateMarketInput!): Market!
     "Delete a Market. A Store's default Market can't be deleted. Since 4.0.0"
     deleteMarket(id: ID!): DeletionResponse!
-    "Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0"
-    addMarketExclusions(input: MarketExclusionsInput!): Market!
-    "Sell excluded Products and ProductVariants in a Market again. Since 4.0.0"
-    removeMarketExclusions(input: MarketExclusionsInput!): Market!
+    """
+    Add Products and ProductVariants of the Store's catalog to the assortment list of a Market,
+    which stops selling them there. Since 4.0.0
+    """
+    addToMarketAssortment(input: MarketAssortmentInput!): Market!
+    """
+    Remove Products and ProductVariants from the assortment list of a Market, which sells them
+    there again. Since 4.0.0
+    """
+    removeFromMarketAssortment(input: MarketAssortmentInput!): Market!
 }
 
 extend type Market {
     "The stock locations the Market is narrowed to. Empty means all of the Store's"
     stockLocations: [StockLocation!]!
-    "The Products which are not sold in the Market, with all their variants"
-    excludedProductIds: [ID!]!
-    "The ProductVariants which are not sold in the Market"
-    excludedVariantIds: [ID!]!
+    """
+    Which of the Store's products the Market sells. Always ALL_EXCEPT: everything the Store sells
+    except the items of its assortment list
+    """
+    assortment: AssortmentMode!
+    "The Products of the assortment list, with all their variants: those not sold in the Market"
+    assortmentProductIds: [ID!]!
+    "The ProductVariants of the assortment list"
+    assortmentVariantIds: [ID!]!
 }
 
 type MarketList implements PaginatedList {
@@ -93,7 +104,7 @@ input UpdateMarketInput {
     stockLocationIds: [ID!]
 }
 
-input MarketExclusionsInput {
+input MarketAssortmentInput {
     marketId: ID!
     "Products of the Store's catalog, with all their variants"
     productIds: [ID!]

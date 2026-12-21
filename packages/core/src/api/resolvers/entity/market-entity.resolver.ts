@@ -1,4 +1,5 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { ForbiddenError } from '../../../common/error/errors';
@@ -84,15 +85,23 @@ export class MarketAdminEntityResolver {
         return this.marketService.getStockLocations(ctx, market);
     }
 
+    /**
+     * A Market sells everything its Store sells except the items on its assortment list.
+     */
     @ResolveField()
-    async excludedProductIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
-        assertNotSellerContext(ctx);
-        return (await this.marketService.getExclusions(ctx, market)).productIds;
+    assortment(): AssortmentMode {
+        return AssortmentMode.ALL_EXCEPT;
     }
 
     @ResolveField()
-    async excludedVariantIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+    async assortmentProductIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
         assertNotSellerContext(ctx);
-        return (await this.marketService.getExclusions(ctx, market)).productVariantIds;
+        return (await this.marketService.getAssortment(ctx, market)).productIds;
+    }
+
+    @ResolveField()
+    async assortmentVariantIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+        assertNotSellerContext(ctx);
+        return (await this.marketService.getAssortment(ctx, market)).productVariantIds;
     }
 }

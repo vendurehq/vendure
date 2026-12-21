@@ -56,16 +56,16 @@ const deletePriceListDocument = graphql(`
 `);
 
 const addExclusionsDocument = graphql(`
-    mutation MarketsSearchAddExclusions($input: MarketExclusionsInput!) {
-        addMarketExclusions(input: $input) {
+    mutation MarketsSearchAddExclusions($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
             id
         }
     }
 `);
 
 const removeExclusionsDocument = graphql(`
-    mutation MarketsSearchRemoveExclusions($input: MarketExclusionsInput!) {
-        removeMarketExclusions(input: $input) {
+    mutation MarketsSearchRemoveExclusions($input: MarketAssortmentInput!) {
+        removeFromMarketAssortment(input: $input) {
             id
         }
     }

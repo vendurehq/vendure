@@ -1249,7 +1249,7 @@ export class ProductVariantService {
      *
      * * `NOT_LISTED`: the variant or its Product is not enabled in the active Store. A variant
      *   with no price at all in the Store counts as not enabled there.
-     * * `MARKET_EXCLUDED`: the request's Market excludes the variant or its Product.
+     * * `NOT_IN_MARKET`: the request's Market excludes the variant or its Product.
      * * `NOT_IN_SALES_CHANNEL`: the assortment of the request's SalesChannel does not offer it.
      * * `NOT_VISIBLE_TO_BUYER`: a {@link BuyerVisibilityStrategy} hides the variant from the buyer.
      *   This is checked in the Shop API, and elsewhere only when the `buyer` option is given. With

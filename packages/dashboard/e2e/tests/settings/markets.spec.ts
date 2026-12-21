@@ -139,12 +139,12 @@ test.describe('Market settings', () => {
             await saveScreenshot(page, 'a4-market-detail');
 
             const { market } = await fixtures.gql(
-                `query ($id: ID!) { market(id: $id) { excludedProductIds } }`,
+                `query ($id: ID!) { market(id: $id) { assortmentProductIds } }`,
                 {
                     id: marketId,
                 },
             );
-            expect(market.excludedProductIds).toHaveLength(1);
+            expect(market.assortmentProductIds).toHaveLength(1);
 
             await page.reload();
             await expect(products.getByRole('link', { name: 'Laptop' })).toBeVisible({ timeout: 10_000 });

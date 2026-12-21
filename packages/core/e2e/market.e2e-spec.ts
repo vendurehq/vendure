@@ -1041,8 +1041,8 @@ describe('Markets', () => {
                 'defaultTaxZone { id }',
                 'defaultShippingZone { id }',
                 'stockLocations { id }',
-                'excludedProductIds',
-                'excludedVariantIds',
+                'assortmentProductIds',
+                'assortmentVariantIds',
             ]) {
                 await expectRejects(
                     () =>
@@ -1354,20 +1354,20 @@ describe('Markets', () => {
 
     describe('product exclusions', () => {
         const exclusionsDocument = graphql(`
-            mutation AddMarketExclusions($input: MarketExclusionsInput!) {
-                addMarketExclusions(input: $input) {
+            mutation AddToMarketAssortment($input: MarketAssortmentInput!) {
+                addToMarketAssortment(input: $input) {
                     id
-                    excludedProductIds
-                    excludedVariantIds
+                    assortmentProductIds
+                    assortmentVariantIds
                 }
             }
         `);
         const removeExclusionsDocument = graphql(`
-            mutation RemoveMarketExclusions($input: MarketExclusionsInput!) {
-                removeMarketExclusions(input: $input) {
+            mutation RemoveFromMarketAssortment($input: MarketAssortmentInput!) {
+                removeFromMarketAssortment(input: $input) {
                     id
-                    excludedProductIds
-                    excludedVariantIds
+                    assortmentProductIds
+                    assortmentVariantIds
                 }
             }
         `);
@@ -1413,10 +1413,10 @@ describe('Markets', () => {
         });
 
         it('hide an excluded variant in the Market only', async () => {
-            const { addMarketExclusions } = await adminClient.query(exclusionsDocument, {
+            const { addToMarketAssortment } = await adminClient.query(exclusionsDocument, {
                 input: { marketId: mxMarketId, productVariantIds: ['T_2'] },
             });
-            expect(addMarketExclusions.excludedVariantIds).toEqual(['T_2']);
+            expect(addToMarketAssortment.assortmentVariantIds).toEqual(['T_2']);
 
             shopClient.setMarketCode('mx');
             const inMx = await shopClient.query(shopProductDocument);
@@ -1431,10 +1431,10 @@ describe('Markets', () => {
             ]);
         });
 
-        it('give the Admin reason MARKET_EXCLUDED, and UNAVAILABLE to a shopper', async () => {
+        it('give the Admin reason NOT_IN_MARKET, and UNAVAILABLE to a shopper', async () => {
             adminClient.setMarketCode('mx');
             const { productVariant } = await adminClient.query(adminPurchasableDocument, { id: 'T_2' });
-            expect(productVariant?.purchasable).toEqual({ isPurchasable: false, reason: 'MARKET_EXCLUDED' });
+            expect(productVariant?.purchasable).toEqual({ isPurchasable: false, reason: 'NOT_IN_MARKET' });
 
             shopClient.setMarketCode('mx');
             await shopClient.asAnonymousUser();
@@ -1521,10 +1521,13 @@ describe('Markets', () => {
         });
 
         it('sell the variants again once the exclusions are removed', async () => {
-            const { removeMarketExclusions } = await adminClient.query(removeExclusionsDocument, {
+            const { removeFromMarketAssortment } = await adminClient.query(removeExclusionsDocument, {
                 input: { marketId: mxMarketId, productIds: ['T_1'], productVariantIds: ['T_2'] },
             });
-            expect(removeMarketExclusions).toMatchObject({ excludedProductIds: [], excludedVariantIds: [] });
+            expect(removeFromMarketAssortment).toMatchObject({
+                assortmentProductIds: [],
+                assortmentVariantIds: [],
+            });
             shopClient.setMarketCode('mx');
             const result = await shopClient.query(shopProductDocument);
             expect(result.product.variants).toHaveLength(4);

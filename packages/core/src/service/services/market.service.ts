@@ -5,7 +5,7 @@ import {
     DeletionResponse,
     DeletionResult,
     LanguageCode,
-    MarketExclusionsInput,
+    MarketAssortmentInput,
     UpdateMarketInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -32,6 +32,7 @@ import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
+import { ASSORTMENT_LINKS } from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -40,12 +41,7 @@ import {
     removeMarketsFromPriceLists,
 } from '../helpers/price-list/base-price-lists';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import {
-    addCatalogLinks,
-    CatalogLinkPair,
-    getCatalogLinkIds,
-    removeCatalogLinks,
-} from '../helpers/utils/catalog-links';
+import { addCatalogLinks, getCatalogLinkIds, removeCatalogLinks } from '../helpers/utils/catalog-links';
 import { findMarketsDeletionBlockers } from '../helpers/utils/market-deletion-guards';
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -55,8 +51,6 @@ import { GlobalSettingsService } from './global-settings.service';
 import { ListingService } from './listing.service';
 import { StockLocationService } from './stock-location.service';
 import { StoreService } from './store.service';
-
-const MARKET_EXCLUSIONS: CatalogLinkPair = ['excludedProducts', 'excludedVariants'];
 
 /** The fields of UpdateMarketInput whose columns can't be null. */
 const requiredFields = [
@@ -268,42 +262,44 @@ export class MarketService {
 
     /**
      * @description
-     * Returns the ids of the Products and ProductVariants which are not sold in the Market.
+     * Returns the ids of the Products and ProductVariants of the Market's assortment list: those
+     * which are not sold in the Market. A Market's assortment is always `ALL_EXCEPT`.
      *
      * @since 4.0.0
      */
-    getExclusions(
+    getAssortment(
         ctx: RequestContext,
         market: Market,
     ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
-        return getCatalogLinkIds(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS);
+        return getCatalogLinkIds(this.connection, ctx, Market, market.id, ASSORTMENT_LINKS);
     }
 
     /**
      * @description
-     * Stops selling Products and ProductVariants of the Store's catalog in the Market. A Product
+     * Adds Products and ProductVariants of the Store's catalog to the Market's assortment list,
+     * which stops selling them in the Market. A Product
      * stands for all its variants, including new ones. The Shop API does not return them to
-     * requests in the Market, and their purchasable status there is `MARKET_EXCLUDED`.
+     * requests in the Market, and their purchasable status there is `NOT_IN_MARKET`.
      *
      * @since 4.0.0
      */
-    async addExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
+    async addToAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
         const market = await this.getAccessibleOrThrow(ctx, input.marketId);
-        await addCatalogLinks(this.connection, ctx, Market, market, MARKET_EXCLUSIONS, input);
+        await addCatalogLinks(this.connection, ctx, Market, market, ASSORTMENT_LINKS, input);
         await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
         return market;
     }
 
     /**
      * @description
-     * Sells excluded Products and ProductVariants in the Market again. Ids which are not excluded
-     * are ignored.
+     * Removes Products and ProductVariants from the Market's assortment list, which sells them in
+     * the Market again. Ids which are not on the list are ignored.
      *
      * @since 4.0.0
      */
-    async removeExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
+    async removeFromAssortment(ctx: RequestContext, input: MarketAssortmentInput): Promise<Market> {
         const market = await this.getAccessibleOrThrow(ctx, input.marketId);
-        await removeCatalogLinks(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS, input);
+        await removeCatalogLinks(this.connection, ctx, Market, market.id, ASSORTMENT_LINKS, input);
         await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
         return market;
     }

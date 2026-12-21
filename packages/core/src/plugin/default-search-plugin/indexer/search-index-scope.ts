@@ -475,7 +475,7 @@ export class SearchIndexScopeMapper {
         }
         const input = (event.input ?? {}) as Record<string, unknown>;
         if ('marketId' in input) {
-            // addExclusions or removeExclusions
+            // addToAssortment or removeFromAssortment
             return toMarketScopes([market], {
                 productIds: (input.productIds as ID[] | undefined) ?? [],
                 variantIds: (input.productVariantIds as ID[] | undefined) ?? [],

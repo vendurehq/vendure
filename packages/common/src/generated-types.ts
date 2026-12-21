@@ -3397,6 +3397,15 @@ export type ManualPaymentStateError = ErrorResult & {
  */
 export type Market = Node & {
   __typename?: 'Market';
+  /**
+   * Which of the Store's products the Market sells. Always ALL_EXCEPT: everything the Store sells
+   * except the items of its assortment list
+   */
+  assortment: AssortmentMode;
+  /** The Products of the assortment list, with all their variants: those not sold in the Market */
+  assortmentProductIds: Array<Scalars['ID']['output']>;
+  /** The ProductVariants of the assortment list */
+  assortmentVariantIds: Array<Scalars['ID']['output']>;
   availableLanguageCodes: Array<LanguageCode>;
   /** Identifies the Market within its Store, for example in the Market header of a request */
   code: Scalars['String']['output'];
@@ -3408,10 +3417,6 @@ export type Market = Node & {
   defaultLanguageCode: LanguageCode;
   defaultShippingZone?: Maybe<Zone>;
   defaultTaxZone?: Maybe<Zone>;
-  /** The Products which are not sold in the Market, with all their variants */
-  excludedProductIds: Array<Scalars['ID']['output']>;
-  /** The ProductVariants which are not sold in the Market */
-  excludedVariantIds: Array<Scalars['ID']['output']>;
   id: Scalars['ID']['output'];
   /** True for the Store's default Market, the Market of requests which name none */
   isDefault: Scalars['Boolean']['output'];
@@ -3424,7 +3429,7 @@ export type Market = Node & {
   updatedAt: Scalars['DateTime']['output'];
 };
 
-export type MarketExclusionsInput = {
+export type MarketAssortmentInput = {
   marketId: Scalars['ID']['input'];
   /** Products of the Store's catalog, with all their variants */
   productIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -3434,6 +3439,11 @@ export type MarketExclusionsInput = {
 export type MarketFilterParameter = {
   _and?: InputMaybe<Array<MarketFilterParameter>>;
   _or?: InputMaybe<Array<MarketFilterParameter>>;
+  /**
+   * Which of the Store's products the Market sells. Always ALL_EXCEPT: everything the Store sells
+   * except the items of its assortment list
+   */
+  assortment?: InputMaybe<StringOperators>;
   /** Identifies the Market within its Store, for example in the Market header of a request */
   code?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
@@ -3585,14 +3595,17 @@ export type Mutation = {
    * Payment.
    */
   addManualPaymentToOrder: AddManualPaymentToOrderResult;
-  /** Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0 */
-  addMarketExclusions: Market;
   /** Add members to a Zone */
   addMembersToZone: Zone;
   addNoteToCustomer: Customer;
   addNoteToOrder: Order;
   /** Add an OptionGroup to a Product */
   addOptionGroupToProduct: Product;
+  /**
+   * Add Products and ProductVariants of the Store's catalog to the assortment list of a Market,
+   * which stops selling them there. Since 4.0.0
+   */
+  addToMarketAssortment: Market;
   /**
    * Add Products and ProductVariants of the Store's catalog to the assortment list of a SalesChannel:
    * under ALL_EXCEPT it stops offering them, under ONLY it starts. Since 4.0.0
@@ -3877,10 +3890,13 @@ export type Mutation = {
   removeCustomersFromGroup: CustomerGroup;
   /** Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup. */
   removeDraftOrderLine: RemoveOrderItemsResult;
+  /**
+   * Remove Products and ProductVariants from the assortment list of a Market, which sells them
+   * there again. Since 4.0.0
+   */
+  removeFromMarketAssortment: Market;
   /** Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0 */
   removeFromSalesChannelAssortment: SalesChannel;
-  /** Sell excluded Products and ProductVariants in a Market again. Since 4.0.0 */
-  removeMarketExclusions: Market;
   /** Remove members from a Zone */
   removeMembersFromZone: Zone;
   /**
@@ -4135,11 +4151,6 @@ export type MutationAddManualPaymentToOrderArgs = {
 };
 
 
-export type MutationAddMarketExclusionsArgs = {
-  input: MarketExclusionsInput;
-};
-
-
 export type MutationAddMembersToZoneArgs = {
   memberIds: Array<Scalars['ID']['input']>;
   zoneId: Scalars['ID']['input'];
@@ -4159,6 +4170,11 @@ export type MutationAddNoteToOrderArgs = {
 export type MutationAddOptionGroupToProductArgs = {
   optionGroupId: Scalars['ID']['input'];
   productId: Scalars['ID']['input'];
+};
+
+
+export type MutationAddToMarketAssortmentArgs = {
+  input: MarketAssortmentInput;
 };
 
 
@@ -4732,13 +4748,13 @@ export type MutationRemoveDraftOrderLineArgs = {
 };
 
 
-export type MutationRemoveFromSalesChannelAssortmentArgs = {
-  input: SalesChannelAssortmentInput;
+export type MutationRemoveFromMarketAssortmentArgs = {
+  input: MarketAssortmentInput;
 };
 
 
-export type MutationRemoveMarketExclusionsArgs = {
-  input: MarketExclusionsInput;
+export type MutationRemoveFromSalesChannelAssortmentArgs = {
+  input: SalesChannelAssortmentInput;
 };
 
 
@@ -5183,8 +5199,8 @@ export type Node = {
  * variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
  */
 export enum NotPurchasableReason {
-  /** The Market of the request excludes the ProductVariant or its Product */
-  MARKET_EXCLUDED = 'MARKET_EXCLUDED',
+  /** The assortment list of the request's Market names the ProductVariant or its Product */
+  NOT_IN_MARKET = 'NOT_IN_MARKET',
   /** The assortment of the request's SalesChannel does not offer the ProductVariant */
   NOT_IN_SALES_CHANNEL = 'NOT_IN_SALES_CHANNEL',
   /** The ProductVariant or its Product is not enabled in the active Store, or the ProductVariant has no price in the active Store */

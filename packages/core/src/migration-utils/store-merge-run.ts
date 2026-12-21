@@ -428,7 +428,12 @@ export class StoreMergeRun {
         const targetMarkets = this.marketsOf.get(norm(this.targetId)) ?? [];
         const sets = async (market: MarketRow) => {
             const values: Record<string, string> = {};
-            for (const property of ['countries', 'stockLocations', 'excludedProducts', 'excludedVariants']) {
+            for (const property of [
+                'countries',
+                'stockLocations',
+                'assortmentProducts',
+                'assortmentVariants',
+            ]) {
                 values[property] = (
                     await this.junctionValues(this.junction(Market, property), market.id)
                 ).join(',');

@@ -260,8 +260,8 @@ export class StoreMergeCatalog {
         const markets = this.merge.options.mode === 'markets';
         const junctions: { products: Junction; variants: Junction } = markets
             ? {
-                  products: this.merge.junction(Market, 'excludedProducts'),
-                  variants: this.merge.junction(Market, 'excludedVariants'),
+                  products: this.merge.junction(Market, 'assortmentProducts'),
+                  variants: this.merge.junction(Market, 'assortmentVariants'),
               }
             : {
                   products: this.merge.junction(SalesChannel, 'assortmentProducts'),

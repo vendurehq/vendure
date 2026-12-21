@@ -868,8 +868,8 @@ describe('Admin buyer price preview', () => {
         const pos = await createSalesChannel(adminClient, { storeId, code: 'limited', assortment: 'ONLY' });
         await adminClient.query(
             gql`
-                mutation ($input: MarketExclusionsInput!) {
-                    addMarketExclusions(input: $input) {
+                mutation ($input: MarketAssortmentInput!) {
+                    addToMarketAssortment(input: $input) {
                         id
                     }
                 }
@@ -899,7 +899,7 @@ describe('Admin buyer price preview', () => {
             { ...selection(at, 'T_4'), buyer },
             selection(at, 'T_4'),
         ]);
-        expect(market.current.reason).toBe('MARKET_EXCLUDED');
+        expect(market.current.reason).toBe('NOT_IN_MARKET');
         expect(channel.current.reason).toBe('NOT_IN_SALES_CHANNEL');
         expect(hidden.current).toMatchObject({
             reason: 'NOT_VISIBLE_TO_BUYER',

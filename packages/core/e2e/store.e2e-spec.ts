@@ -979,12 +979,12 @@ describe('Store Admin API', () => {
                     'Cannot query field "stockLocations" on type "Market"',
                 ],
                 [
-                    'query { activeMarket { excludedProductIds } }',
-                    'Cannot query field "excludedProductIds" on type "Market"',
+                    'query { activeMarket { assortmentProductIds } }',
+                    'Cannot query field "assortmentProductIds" on type "Market"',
                 ],
                 [
-                    'query { activeMarket { excludedVariantIds } }',
-                    'Cannot query field "excludedVariantIds" on type "Market"',
+                    'query { activeMarket { assortmentVariantIds } }',
+                    'Cannot query field "assortmentVariantIds" on type "Market"',
                 ],
                 [
                     'query { activeSalesChannel { assortment } }',

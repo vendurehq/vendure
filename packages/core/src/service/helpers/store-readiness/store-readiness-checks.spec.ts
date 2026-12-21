@@ -813,7 +813,7 @@ describe('checkPrices', () => {
             expect.anything(),
             { marketId: 2 },
             'variant',
-            'MARKET_EXCLUDED',
+            'NOT_IN_MARKET',
         );
     });
 

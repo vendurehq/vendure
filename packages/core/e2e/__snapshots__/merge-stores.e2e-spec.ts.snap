@@ -131,7 +131,7 @@ exports[`mergeStores > 'regions' > previews the merge without changing anything 
     "customer_store": 1,
     "listing": 3,
     "market": 3,
-    "market_excluded_products_product": 4,
+    "market_assortment_products_product": 4,
     "market_stock_locations_stock_location": 4,
     "order": 1,
     "payment_method": 1,

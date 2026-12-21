@@ -287,11 +287,11 @@ export const omnichannelMarketsScenario: DevScenario = {
         if (!euOnlyProduct) {
             throw new Error('Expected at least 1 imported product for Market exclusion');
         }
-        await marketService.addExclusions(storeCtx, {
+        await marketService.addToAssortment(storeCtx, {
             marketId: usMarket.id,
             productIds: [euOnlyProduct.id],
         });
-        await marketService.addExclusions(storeCtx, {
+        await marketService.addToAssortment(storeCtx, {
             marketId: ukMarket.id,
             productVariantIds: [variants[3].id],
         });

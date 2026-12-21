@@ -183,8 +183,8 @@ const ADD_TO_ASSORTMENT = gql`
 `;
 
 const ADD_MARKET_EXCLUSIONS = gql`
-    mutation SearchContractAddMarketExclusions($input: MarketExclusionsInput!) {
-        addMarketExclusions(input: $input) {
+    mutation SearchContractAddToMarketAssortment($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
             id
         }
     }
