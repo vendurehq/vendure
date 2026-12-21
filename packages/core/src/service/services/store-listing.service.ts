@@ -26,6 +26,7 @@ import { ProductStore } from '../../entity/store-assignment/store-assignment.ent
 import { Store } from '../../entity/store/store.entity';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
+import { getStoresOrThrow } from '../helpers/utils/store-of-input';
 
 import { CollectionService } from './collection.service';
 import { ProductVariantService } from './product-variant.service';
@@ -198,7 +199,7 @@ export class StoreListingService {
         ctx: RequestContext,
         input: SetProductsStoreListingInput,
     ): Promise<ProductStoreListing[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [
+        const stores = await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
             Permission.UpdateCatalog,
             Permission.UpdateProduct,
         ]);
@@ -232,7 +233,7 @@ export class StoreListingService {
         ctx: RequestContext,
         input: SetProductVariantsStoreListingInput,
     ): Promise<ProductVariantStoreListing[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [
+        const stores = await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
             Permission.UpdateCatalog,
             Permission.UpdateProduct,
         ]);
@@ -275,7 +276,9 @@ export class StoreListingService {
         input: SetCollectionsStoreListingInput,
     ): Promise<Array<Translated<Collection>>> {
         const { status } = input;
-        const stores = await this.getStores(
+        const stores = await getStoresOrThrow(
+            this.connection,
+            this.roleService,
             ctx,
             input.storeIds,
             status === StoreListingStatus.NOT_LISTED
@@ -460,39 +463,6 @@ export class StoreListingService {
             members: unique(ids).filter(isMember),
             others: unique(ids).filter(id => !isMember(id)),
         };
-    }
-
-    /**
-     * The Stores with the given ids. Throws an {@link EntityNotFoundError} for an id with no Store,
-     * and a {@link ForbiddenError} unless the active user has one of the permissions in every Store,
-     * before anything is written. The writes check again, but a write is skipped for items which
-     * need no change, and the result must not show a Store the user may not act on.
-     */
-    private async getStores(
-        ctx: RequestContext,
-        storeIds: ID[],
-        permissions: Permission[],
-    ): Promise<Store[]> {
-        const ids = unique(storeIds);
-        if (!ids.length) {
-            return [];
-        }
-        for (const storeId of ids) {
-            if (
-                !(await this.roleService.userHasPermissionsFresh(ctx, permissions, {
-                    kind: 'store',
-                    storeId,
-                }))
-            ) {
-                throw new ForbiddenError();
-            }
-        }
-        const stores = await this.connection.getRepository(ctx, Store).find({ where: { id: In(ids) } });
-        const missing = ids.find(id => !stores.some(s => idsAreEqual(s.id, id)));
-        if (missing != null) {
-            throw new EntityNotFoundError('Store', missing);
-        }
-        return ids.map(id => stores.find(s => idsAreEqual(s.id, id)) as Store);
     }
 
     private async getVisibleIds(

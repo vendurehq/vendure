@@ -44,6 +44,7 @@ import { StoreAssignmentService } from '../helpers/store-assignment/store-assign
 import { getReadScope } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
+import { getStoresOrThrow } from '../helpers/utils/store-of-input';
 import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
 import { RoleService } from './role.service';
@@ -449,12 +450,10 @@ export class StockLocationService {
         input: StockLocationsToStoresInput,
     ): Promise<StockLocation[]> {
         let result: StockLocation[] = [];
-        for (const storeId of await this.getStoreIdsOrThrow(
-            ctx,
-            input.storeIds,
+        for (const store of await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
             Permission.UpdateStockLocation,
-        )) {
-            result = await this.assignStockLocationsToStore(ctx, input.stockLocationIds, storeId);
+        ])) {
+            result = await this.assignStockLocationsToStore(ctx, input.stockLocationIds, store.id);
         }
         return result;
     }
@@ -472,44 +471,12 @@ export class StockLocationService {
         input: StockLocationsToStoresInput,
     ): Promise<StockLocation[]> {
         let result: StockLocation[] = [];
-        for (const storeId of await this.getStoreIdsOrThrow(
-            ctx,
-            input.storeIds,
+        for (const store of await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
             Permission.DeleteStockLocation,
-        )) {
-            result = await this.removeStockLocationsFromStore(ctx, input.stockLocationIds, storeId);
+        ])) {
+            result = await this.removeStockLocationsFromStore(ctx, input.stockLocationIds, store.id);
         }
         return result;
-    }
-
-    /**
-     * The ids of the Stores, once each, after checking that each exists and that the user has the
-     * permission in it.
-     */
-    private async getStoreIdsOrThrow(
-        ctx: RequestContext,
-        storeIds: ID[],
-        permission: Permission,
-    ): Promise<ID[]> {
-        const ids = unique(storeIds);
-        for (const storeId of ids) {
-            if (
-                !(await this.roleService.userHasPermissionsFresh(ctx, [permission], {
-                    kind: 'store',
-                    storeId,
-                }))
-            ) {
-                throw new ForbiddenError();
-            }
-        }
-        const stores = await this.connection
-            .getRepository(ctx, Store)
-            .find({ where: { id: In(ids) }, select: { id: true } });
-        const missing = ids.find(id => !stores.some(store => idsAreEqual(store.id, id)));
-        if (missing != null) {
-            throw new EntityNotFoundError('Store', missing);
-        }
-        return ids;
     }
 
     /**
