@@ -615,7 +615,7 @@ Prices the Order as a change to the cart, and saves it: the same as calling
 `OrderService.repriceOrder` with the reason `cart`.
 ### repriceOrderIfStale
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="3.8.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="4.0.0 - Named `applyPriceAdjustmentsIfStale()` in 3.8.0"  />
 
 Recalculates the given active Order's prices, promotions, taxes and shipping promotions if the
 configured [OrderRecalculationStrategy](/reference/typescript-api/orders/order-recalculation-strategy#orderrecalculationstrategy) reports it as stale. The shipping *method* and

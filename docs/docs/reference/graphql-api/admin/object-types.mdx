@@ -1682,8 +1682,8 @@ type CustomerHasNoUserError {
   code: String!
   expiresAt: DateTime!
   """
-  The storefront URL which exchanges the code, from \`authOptions.customerImpersonation.getStorefrontUrl\`.
-  Null if that function is not configured.
+  The storefront URL which exchanges the code, from \`getStorefrontUrl()\` of the configured
+  \`CustomerImpersonationStrategy\`. Null if the strategy returns no URL.
   """
   storefrontUrl: String
 }`}
@@ -5044,7 +5044,7 @@ type ProductStoreListing {
   tracksInventory: Boolean!
   """
   The total stock on hand, as reported by the configured StockLocationStrategy. By default this
-  is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
+  is the sum over all StockLevels; the MultiStoreStockLocationStrategy counts only the
   StockLocations of the active Store. Use \`stockLevels\` for the per-location values.
   """
   stockOnHand: Int!
