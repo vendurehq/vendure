@@ -3,25 +3,24 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { runCommandInHarness } from '../../command-host/__tests__/command-harness.js';
 import { getBuildTypeScriptVersion } from '../../shared/project-typescript.js';
 
+import { buildDefinition } from './build.command.js';
 import {
-    buildCommand,
     getBuildCleanPathsForTarget,
     getBuildProcessDefinitions,
     getBuildProcessGroupsForTarget,
     getBuildProcessesForTarget,
     getBuildTsConfigsForTarget,
     getTsConfigOutDir,
-    normalizeBuildTarget,
     resolveBuildTsConfigs,
-    shouldUseMultiBuildSpinner,
     shouldUseProgress,
+    shouldUseProgressRenderer,
     validateTsConfig,
 } from './build.js';
 
 const originalCwd = process.cwd();
-const stdoutIsTTYDescriptor = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
 
 function createTempDir() {
     return mkdtempSync(path.join(tmpdir(), 'vendure-cli-build-'));
@@ -44,25 +43,17 @@ function writePackageBin(projectDir: string, packageName: string, binName: strin
     writeFileSync(path.join(packageDir, `${binName}.js`), script);
 }
 
-function setStdoutIsTTY(isTTY: boolean) {
-    Object.defineProperty(process.stdout, 'isTTY', {
-        configurable: true,
-        value: isTTY,
-    });
-}
-
 afterEach(() => {
     process.chdir(originalCwd);
-    if (stdoutIsTTYDescriptor) {
-        Object.defineProperty(process.stdout, 'isTTY', stdoutIsTTYDescriptor);
-    } else {
-        delete (process.stdout as unknown as { isTTY?: boolean }).isTTY;
-    }
-    vi.unstubAllEnvs();
 });
 
+/** Runs `vendure build` through the command host, in the project at `dir`. */
+function build(dir: string, input: Record<string, unknown>) {
+    return runCommandInHarness(buildDefinition, input, { projectRoot: dir });
+}
+
 describe('build command', () => {
-    describe('buildCommand()', () => {
+    describe('vendure build through the command host', () => {
         it('preserves the first failing target exit code when stopping remaining builds', async () => {
             const dir = createTempDir();
             try {
@@ -97,7 +88,65 @@ describe('build command', () => {
 
                 process.chdir(dir);
 
-                await expect(buildCommand('all', { noProgress: true })).resolves.toBe(2);
+                const result = await build(dir, { target: 'all', progress: false });
+
+                expect(result.envelope).toMatchObject({
+                    status: 'failed',
+                    output: { target: 'all', processExitCode: 2, stopped: false },
+                });
+                expect(result.exitCode).toBe(1);
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        // A stopped run ended as it should, so it exits 0, as `vendure dev` does.
+        it('ends with exit code 0 when the run is stopped', async () => {
+            const dir = createTempDir();
+            try {
+                writeJsonFile(path.join(dir, 'package.json'), { dependencies: { '@vendure/core': '0.0.0' } });
+                writeFileSync(path.join(dir, 'index.ts'), 'export const value = 1;\n');
+                writeJsonFile(path.join(dir, 'tsconfig.json'), {
+                    compilerOptions: {},
+                    include: ['index.ts'],
+                });
+                // A watch that runs until it is stopped.
+                writePackageBin(dir, 'typescript', 'tsc', 'setInterval(() => undefined, 1000);\n');
+                process.chdir(dir);
+                const controller = new AbortController();
+                setTimeout(() => controller.abort(), 500);
+
+                const result = await runCommandInHarness(
+                    buildDefinition,
+                    { target: 'server', progress: false },
+                    { projectRoot: dir, signal: controller.signal },
+                );
+
+                expect(result.envelope).toMatchObject({
+                    status: 'ok',
+                    output: { target: 'server', stopped: true },
+                });
+                expect(result.exitCode).toBe(0);
+            } finally {
+                rmSync(dir, { recursive: true, force: true });
+            }
+        });
+
+        it('refuses to watch as a Developer MCP tool, whose call would never return', async () => {
+            const dir = createTempDir();
+            try {
+                writeJsonFile(path.join(dir, 'package.json'), { dependencies: { '@vendure/core': '0.0.0' } });
+
+                const result = await runCommandInHarness(
+                    buildDefinition,
+                    { watch: true },
+                    { projectRoot: dir, mcp: true },
+                );
+
+                expect(result.envelope.error).toMatchObject({
+                    code: 'build.watch-not-a-tool',
+                    fixes: [expect.objectContaining({ path: ['build'], input: { watch: false } })],
+                });
             } finally {
                 rmSync(dir, { recursive: true, force: true });
             }
@@ -150,7 +199,9 @@ describe('build command', () => {
 
                 process.chdir(dir);
 
-                await expect(buildCommand('all', { noProgress: true })).resolves.toBe(0);
+                const result = await build(dir, { target: 'all', progress: false });
+
+                expect(result.envelope).toMatchObject({ status: 'ok', output: { processExitCode: 0 } });
                 expect(existsSync(path.join(dir, 'dist', 'index.js'))).toBe(true);
             } finally {
                 rmSync(dir, { recursive: true, force: true });
@@ -453,58 +504,28 @@ describe('build command', () => {
         });
     });
 
-    describe('shouldUseMultiBuildSpinner()', () => {
-        it('uses multi-build spinners for quiet multi-process builds', () => {
+    describe('shouldUseProgressRenderer()', () => {
+        it('draws the progress of quiet builds', () => {
             const definitions = getBuildProcessDefinitions();
-            const processes = getBuildProcessesForTarget('all', definitions);
 
-            expect(shouldUseMultiBuildSpinner(processes)).toBe(true);
+            expect(shouldUseProgressRenderer(getBuildProcessesForTarget('all', definitions))).toBe(true);
+            expect(shouldUseProgressRenderer(getBuildProcessesForTarget('server', definitions))).toBe(true);
         });
 
-        it('does not use multi-build spinners for verbose multi-process builds', () => {
+        it('does not draw over the output of verbose builds', () => {
             const definitions = getBuildProcessDefinitions({ verbose: true });
             const processes = getBuildProcessesForTarget('all', definitions);
 
-            expect(shouldUseMultiBuildSpinner(processes)).toBe(false);
+            expect(shouldUseProgressRenderer(processes)).toBe(false);
         });
     });
 
     describe('shouldUseProgress()', () => {
-        it('honors both Commander and direct API progress-disabling options', () => {
-            setStdoutIsTTY(true);
-            vi.stubEnv('CI', 'false');
-
-            expect(shouldUseProgress({})).toBe(true);
-            expect(shouldUseProgress({ progress: false })).toBe(false);
-            expect(shouldUseProgress({ noProgress: true })).toBe(false);
-            expect(shouldUseProgress({ watch: true })).toBe(false);
-        });
-
-        it('disables progress for any non-empty CI value except false', () => {
-            setStdoutIsTTY(true);
-
-            vi.stubEnv('CI', '1');
-            expect(shouldUseProgress({})).toBe(false);
-
-            vi.stubEnv('CI', 'false');
-            expect(shouldUseProgress({})).toBe(true);
-        });
-    });
-
-    describe('normalizeBuildTarget()', () => {
-        it('defaults to all', () => {
-            expect(normalizeBuildTarget()).toBe('all');
-        });
-
-        it('accepts known targets', () => {
-            expect(normalizeBuildTarget('all')).toBe('all');
-            expect(normalizeBuildTarget('server')).toBe('server');
-            expect(normalizeBuildTarget('worker')).toBe('worker');
-            expect(normalizeBuildTarget('dashboard')).toBe('dashboard');
-        });
-
-        it('rejects unknown targets', () => {
-            expect(() => normalizeBuildTarget('api')).toThrow('Unknown build target');
+        it('draws progress only for a person at a terminal, unless it is turned off or the build watches', () => {
+            expect(shouldUseProgress({}, true)).toBe(true);
+            expect(shouldUseProgress({}, false)).toBe(false);
+            expect(shouldUseProgress({ progress: false }, true)).toBe(false);
+            expect(shouldUseProgress({ watch: true }, true)).toBe(false);
         });
     });
 

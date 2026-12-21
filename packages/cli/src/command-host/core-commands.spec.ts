@@ -30,6 +30,7 @@ describe('core command definitions', () => {
             'auth logout',
             'auth status',
             'auth wait',
+            'build',
             'codemod',
             'commands',
             'console link',

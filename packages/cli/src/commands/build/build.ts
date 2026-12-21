@@ -1,14 +1,14 @@
-import { log, spinner } from '@clack/prompts';
 import { ChildProcess, spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import pc from 'picocolors';
 
 import {
+    forEachLine,
     getProcessPrefix,
-    pipePrefixedOutput,
     resolvePackageBin,
     signalToExitCode,
+    writePrefixedLines,
 } from '../../shared/cli-process-utils.js';
 import {
     compilesWithTypeScript7,
@@ -42,7 +42,6 @@ interface RunningBuildProcess {
     processDefinition: BuildProcessDefinition;
     prefixOutput: boolean;
     startedAt: number;
-    spinner?: ReturnType<typeof spinner>;
     output?: CapturedBuildOutput;
 }
 
@@ -52,7 +51,10 @@ interface CapturedBuildOutput {
 }
 
 interface WaitForBuildProcessesOptions {
+    io: BuildIo;
     progressRenderer?: BuildProgressRenderer;
+    signal: AbortSignal;
+    onShutdownSignal: () => void;
 }
 
 interface BuildProcessGroupsForTargetOptions {
@@ -70,16 +72,29 @@ export interface BuildOptions {
     tsconfig?: string;
     workerTsconfig?: string;
     viteConfig?: string;
-    /**
-     * @deprecated Has no effect. The build runs the project's own `tsc`, which is the native
-     * compiler from TypeScript 7 onwards.
-     */
-    experimentalTsgo?: boolean;
     clean?: boolean;
     progress?: boolean;
-    noProgress?: boolean;
     verbose?: boolean;
     watch?: boolean;
+}
+
+/** Where a build run reports. `vendure build` passes the command context's output and notices. */
+export interface BuildIo {
+    /** Text from a build tool, a status line, or a frame of the progress display. */
+    write(stream: 'stdout' | 'stderr', text: string): void;
+    info(message: string): void;
+    warn(message: string): void;
+    /** A person watches the run at a terminal, so progress can be drawn in place. */
+    interactive: boolean;
+}
+
+/** How a build run ended. */
+export interface BuildRunResult {
+    exitCode: number;
+    /** The run was stopped from outside, such as a watch build stopped with Ctrl+C. */
+    stopped: boolean;
+    /** Why the run failed before a build tool started, such as an invalid tsconfig. */
+    startError?: string;
 }
 
 export interface BuildTsConfigPaths {
@@ -87,26 +102,25 @@ export interface BuildTsConfigPaths {
     workerTsconfig: string;
 }
 
-const validTargets: BuildTarget[] = ['all', 'server', 'worker', 'dashboard'];
 const serverTsConfigCandidates = ['./tsconfig.server.json', './tsconfig.build.json', './tsconfig.json'];
 const workerTsConfigCandidates = ['./tsconfig.worker.json', './tsconfig.build.json', './tsconfig.json'];
 
-export async function buildCommand(targetArg?: string, options: BuildOptions = {}): Promise<number> {
+/** Builds the targets of a project, or watches and rebuilds them until the run is stopped. */
+export async function runBuild(
+    target: BuildTarget,
+    options: BuildOptions,
+    { io, signal }: { io: BuildIo; signal: AbortSignal },
+): Promise<BuildRunResult> {
+    let processGroups: BuildProcessDefinition[][];
+    let projectDir: string;
+    let useProgress: boolean;
     try {
-        const target = normalizeBuildTarget(targetArg);
-        const projectDir = resolveVendureProjectDirectory(process.cwd());
+        projectDir = resolveVendureProjectDirectory(process.cwd());
         const tsconfigs = resolveBuildTsConfigs(projectDir, options);
-
-        if (options.experimentalTsgo) {
-            log.warn(
-                'The --experimental-tsgo option is deprecated and has no effect. ' +
-                    "The build runs your project's own tsc, which is the native compiler from TypeScript 7 onwards.",
-            );
-        }
 
         const typescriptVersion = getBuildTypeScriptVersion(projectDir);
         if (!compilesWithTypeScript7(typescriptVersion)) {
-            log.info(
+            io.info(
                 `Your project compiles with TypeScript ${String(typescriptVersion)}, so the TypeScript 7 ` +
                     `tsconfig checks are skipped. TypeScript 7 is recommended: ${TYPESCRIPT_7_UPGRADE_GUIDE_URL}`,
             );
@@ -116,7 +130,7 @@ export async function buildCommand(targetArg?: string, options: BuildOptions = {
         }
 
         if (options.clean) {
-            cleanBuildOutputs(projectDir, target, tsconfigs);
+            cleanBuildOutputs(projectDir, target, tsconfigs, io);
         }
 
         const buildProcessDefinitions = getBuildProcessDefinitions(options, tsconfigs);
@@ -125,43 +139,53 @@ export async function buildCommand(targetArg?: string, options: BuildOptions = {
             options,
             buildProcessDefinitions,
         );
-        const useProgress = shouldUseProgress(options);
-        const processGroups = getBuildProcessGroupsForTarget(target, safeBuildProcessDefinitions, {
+        useProgress = shouldUseProgress(options, io.interactive);
+        processGroups = getBuildProcessGroupsForTarget(target, safeBuildProcessDefinitions, {
             runDashboardFirst: !options.watch,
         });
-
-        for (const processes of processGroups) {
-            const prefixOutput = processes.length > 1;
-            const progressRenderer =
-                useProgress && shouldUseMultiBuildSpinner(processes)
-                    ? createBuildProgressRenderer()
-                    : undefined;
-
-            try {
-                const children = processes.map(processDefinition =>
-                    startBuildProcess(projectDir, processDefinition, {
-                        prefixOutput,
-                        disableSpinner: !useProgress,
-                        suppressStatus: progressRenderer != null,
-                    }),
-                );
-                progressRenderer?.start(children);
-                const exitCode = await waitForBuildProcesses(children, {
-                    progressRenderer,
-                });
-                if (exitCode !== 0) {
-                    return exitCode;
-                }
-            } catch (e: unknown) {
-                progressRenderer?.stop();
-                throw e;
-            }
-        }
-        return 0;
     } catch (e: unknown) {
-        log.error(e instanceof Error ? e.message : String(e));
-        return 1;
+        return { exitCode: 1, stopped: false, startError: e instanceof Error ? e.message : String(e) };
     }
+
+    let stopped = false;
+    for (const processes of processGroups) {
+        if (signal.aborted) {
+            return { exitCode: 0, stopped: true };
+        }
+        const prefixOutput = processes.length > 1;
+        const progressRenderer =
+            useProgress && shouldUseProgressRenderer(processes)
+                ? createBuildProgressRenderer({
+                      write: text => io.write('stdout', text),
+                      isTTY: io.interactive,
+                  })
+                : undefined;
+
+        let children: RunningBuildProcess[];
+        try {
+            children = processes.map(processDefinition =>
+                startBuildProcess(projectDir, processDefinition, {
+                    prefixOutput,
+                    suppressStatus: progressRenderer != null,
+                    io,
+                }),
+            );
+        } catch (e: unknown) {
+            progressRenderer?.stop();
+            return { exitCode: 1, stopped, startError: e instanceof Error ? e.message : String(e) };
+        }
+        progressRenderer?.start(children);
+        const exitCode = await waitForBuildProcesses(children, {
+            io,
+            progressRenderer,
+            signal,
+            onShutdownSignal: () => (stopped = true),
+        });
+        if (exitCode !== 0 || stopped) {
+            return { exitCode, stopped };
+        }
+    }
+    return { exitCode: 0, stopped };
 }
 
 export function getBuildProcessDefinitions(
@@ -306,8 +330,12 @@ export function getBuildTsConfigsForTarget(target: BuildTarget, tsconfigs: Build
     return [tsconfigs.serverTsconfig];
 }
 
-export function shouldUseMultiBuildSpinner(processes: BuildProcessDefinition[]): boolean {
-    return processes.length > 1 && processes.every(processDefinition => processDefinition.captureOutput);
+/**
+ * Whether the progress display can show the builds: only when the build tools' own output is held
+ * back, since anything they print would be drawn over.
+ */
+export function shouldUseProgressRenderer(processes: BuildProcessDefinition[]): boolean {
+    return processes.every(processDefinition => processDefinition.captureOutput);
 }
 
 export function getBuildCleanPathsForTarget(
@@ -328,14 +356,6 @@ export function getTsConfigOutDir(projectDir: string, tsconfig: string): string 
         return;
     }
     return path.isAbsolute(outDir) ? outDir : path.resolve(projectDir, outDir);
-}
-
-export function normalizeBuildTarget(targetArg?: string): BuildTarget {
-    const target = (targetArg ?? 'all').trim();
-    if (validTargets.includes(target as BuildTarget)) {
-        return target as BuildTarget;
-    }
-    throw new Error(`Unknown build target "${target}". Expected one of: ${validTargets.join(', ')}`);
 }
 
 /**
@@ -380,12 +400,17 @@ function discoverTsConfig(projectDir: string, candidates: string[]): string {
     return candidates.find(candidate => existsSync(path.resolve(projectDir, candidate))) ?? './tsconfig.json';
 }
 
-function cleanBuildOutputs(projectDir: string, target: BuildTarget, tsconfigs: BuildTsConfigPaths) {
+function cleanBuildOutputs(
+    projectDir: string,
+    target: BuildTarget,
+    tsconfigs: BuildTsConfigPaths,
+    io: BuildIo,
+) {
     const cleanPaths = getBuildCleanPathsForTarget(projectDir, target, tsconfigs);
     for (const cleanPath of cleanPaths) {
         assertSafeCleanPath(projectDir, cleanPath);
         rmSync(cleanPath, { recursive: true, force: true });
-        log.info(`Cleaned ${path.relative(projectDir, cleanPath)}`);
+        io.info(`Cleaned ${path.relative(projectDir, cleanPath)}`);
     }
 }
 
@@ -399,19 +424,15 @@ function assertSafeCleanPath(projectDir: string, cleanPath: string) {
 function startBuildProcess(
     projectDir: string,
     processDefinition: BuildProcessDefinition,
-    options: { prefixOutput: boolean; disableSpinner?: boolean; suppressStatus?: boolean },
+    options: { prefixOutput: boolean; suppressStatus?: boolean; io: BuildIo },
 ): RunningBuildProcess {
+    const { io } = options;
     const binPath = resolvePackageBin(processDefinition.packageName, processDefinition.binName, projectDir);
-    const buildSpinner =
-        !options.disableSpinner && shouldUseSpinner(processDefinition, options.prefixOutput)
-            ? spinner()
-            : undefined;
     const shouldPipeOutput = options.prefixOutput && !processDefinition.captureOutput;
     const buildLabel = getBuildProcessLabel(processDefinition);
-    if (buildSpinner) {
-        buildSpinner.start(`Building ${buildLabel} with ${processDefinition.binName}...`);
-    } else if (!options.suppressStatus) {
+    if (!options.suppressStatus) {
         writeBuildStatus(
+            io,
             processDefinition,
             options.prefixOutput,
             `Building ${buildLabel} with ${processDefinition.binName}...`,
@@ -421,32 +442,38 @@ function startBuildProcess(
     const output: CapturedBuildOutput | undefined = processDefinition.captureOutput
         ? { stdout: '', stderr: '' }
         : undefined;
+    // The output goes through the command host, so that `--json` keeps stdout for the envelope.
     const child = spawn(process.execPath, [binPath, ...processDefinition.args], {
         cwd: projectDir,
         env: getChildProcessEnv(),
-        stdio: shouldPipeOutput || output ? ['inherit', 'pipe', 'pipe'] : 'inherit',
+        stdio: [options.prefixOutput ? 'ignore' : 'inherit', 'pipe', 'pipe'],
     });
-    if (shouldPipeOutput) {
-        pipePrefixedOutput(child.stdout, process.stdout, processDefinition);
-        pipePrefixedOutput(child.stderr, process.stderr, processDefinition);
-    } else if (output) {
-        captureBuildOutput(child.stdout, 'stdout', output);
-        captureBuildOutput(child.stderr, 'stderr', output);
+    for (const stream of ['stdout', 'stderr'] as const) {
+        const write = (text: string) => io.write(stream, text);
+        if (output) {
+            captureBuildOutput(child[stream], stream, output);
+        } else if (shouldPipeOutput) {
+            const prefix = `${getProcessPrefix(processDefinition)} `;
+            forEachLine(child[stream], line => writePrefixedLines({ write }, prefix, line));
+        } else {
+            child[stream]?.setEncoding('utf8');
+            child[stream]?.on('data', write);
+        }
     }
     return {
         child,
         processDefinition,
         prefixOutput: options.prefixOutput,
         startedAt,
-        spinner: buildSpinner,
         output,
     };
 }
 
 function waitForBuildProcesses(
     buildProcesses: RunningBuildProcess[],
-    options: WaitForBuildProcessesOptions = {},
+    options: WaitForBuildProcessesOptions,
 ): Promise<number> {
+    const { io } = options;
     if (buildProcesses.length === 0) {
         return Promise.resolve(0);
     }
@@ -460,8 +487,7 @@ function waitForBuildProcesses(
         let firstNonZeroExitCode = 0;
 
         const cleanup = () => {
-            process.off('SIGINT', handleSigint);
-            process.off('SIGTERM', handleSigterm);
+            options.signal.removeEventListener('abort', handleAbort);
         };
         const resolveOnce = (code: number) => {
             if (!resolved) {
@@ -485,27 +511,26 @@ function waitForBuildProcesses(
                 }
             }
         };
-        const handleSigint = () => stopChildren('SIGINT', signalToExitCode('SIGINT'));
-        const handleSigterm = () => stopChildren('SIGTERM', signalToExitCode('SIGTERM'));
-
-        process.once('SIGINT', handleSigint);
-        process.once('SIGTERM', handleSigterm);
+        // The command host aborts the run on SIGINT, on SIGTERM and on a cancel from `vendure mcp`.
+        const handleAbort = () => {
+            if (!shutdownRequested) {
+                options.onShutdownSignal();
+            }
+            stopChildren('SIGINT', signalToExitCode('SIGINT'));
+        };
+        if (options.signal.aborted) {
+            handleAbort();
+        } else {
+            options.signal.addEventListener('abort', handleAbort, { once: true });
+        }
 
         for (const buildProcess of buildProcesses) {
-            const {
-                child,
-                processDefinition,
-                prefixOutput,
-                startedAt,
-                output,
-                spinner: buildSpinner,
-            } = buildProcess;
+            const { child, processDefinition, prefixOutput, startedAt, output } = buildProcess;
             child.once('error', error => {
-                stopBuildSpinner(buildSpinner, error.message, 1);
                 options.progressRenderer?.fail(buildProcess, error.message);
                 stopProgressRenderer();
-                if (!buildSpinner && !options.progressRenderer) {
-                    writeBuildStatus(processDefinition, prefixOutput, error.message, process.stderr);
+                if (!options.progressRenderer) {
+                    writeBuildStatus(io, processDefinition, prefixOutput, error.message, 'stderr');
                 }
                 stopChildren('SIGTERM');
                 resolveOnce(1);
@@ -525,12 +550,11 @@ function waitForBuildProcesses(
                     const message = `Failed to build ${getBuildProcessLabel(processDefinition)} after ${formatDuration(
                         startedAt,
                     )}.`;
-                    stopBuildSpinner(buildSpinner, message, 1);
                     options.progressRenderer?.fail(buildProcess, message);
                     stopProgressRenderer();
-                    flushCapturedOutput(output, processDefinition, prefixOutput);
-                    if (!buildSpinner && !options.progressRenderer) {
-                        writeBuildStatus(processDefinition, prefixOutput, message, process.stderr);
+                    flushCapturedOutput(io, output, processDefinition, prefixOutput);
+                    if (!options.progressRenderer) {
+                        writeBuildStatus(io, processDefinition, prefixOutput, message, 'stderr');
                     }
                     stopChildren('SIGTERM');
                 } else if (firstNonZeroExitCode === 0) {
@@ -539,10 +563,9 @@ function waitForBuildProcesses(
                             startedAt,
                         )}.`,
                     );
-                    stopBuildSpinner(buildSpinner, message);
                     options.progressRenderer?.complete(buildProcess);
-                    if (!buildSpinner && !options.progressRenderer) {
-                        writeBuildStatus(processDefinition, prefixOutput, message);
+                    if (!options.progressRenderer) {
+                        writeBuildStatus(io, processDefinition, prefixOutput, message);
                     }
                 }
                 if (remainingChildren === 0) {
@@ -562,25 +585,15 @@ function getChildProcessEnv(): NodeJS.ProcessEnv {
     return env;
 }
 
-function shouldUseSpinner(processDefinition: BuildProcessDefinition, prefixOutput: boolean): boolean {
-    return !prefixOutput && processDefinition.captureOutput;
-}
-
-export function shouldUseProgress(options: BuildOptions): boolean {
-    const progressEnabled = options.progress !== false && options.noProgress !== true;
-    const ciValue = process.env.CI?.trim().toLowerCase();
-    const isCi = ciValue != null && ciValue !== '' && ciValue !== 'false';
-    return progressEnabled && !options.watch && process.stdout.isTTY === true && !isCi;
-}
-
-function stopBuildSpinner(
-    buildSpinner: ReturnType<typeof spinner> | undefined,
-    message: string,
-    code?: number,
-) {
-    if (buildSpinner) {
-        buildSpinner.stop(message, code);
-    }
+/**
+ * Whether to draw the progress display. It is drawn in place, so only for a person at a terminal,
+ * and not for a watch build, whose tools keep printing.
+ */
+export function shouldUseProgress(
+    options: Pick<BuildOptions, 'progress' | 'watch'>,
+    interactive: boolean,
+): boolean {
+    return options.progress !== false && !options.watch && interactive;
 }
 
 function captureBuildOutput(
@@ -594,6 +607,7 @@ function captureBuildOutput(
 }
 
 function flushCapturedOutput(
+    io: BuildIo,
     output: CapturedBuildOutput | undefined,
     processDefinition: BuildProcessDefinition,
     prefixOutput: boolean,
@@ -602,47 +616,51 @@ function flushCapturedOutput(
         return;
     }
     if (output.stdout.length) {
-        writeCapturedOutput(output.stdout, process.stdout, processDefinition, prefixOutput);
+        writeCapturedOutput(output.stdout, text => io.write('stdout', text), processDefinition, prefixOutput);
     }
     if (output.stderr.length) {
-        writeCapturedOutput(output.stderr, process.stderr, processDefinition, prefixOutput);
+        writeCapturedOutput(output.stderr, text => io.write('stderr', text), processDefinition, prefixOutput);
     }
 }
 
 function writeCapturedOutput(
     output: string,
-    stream: NodeJS.WriteStream,
+    write: (text: string) => void,
     processDefinition: BuildProcessDefinition,
     prefixOutput: boolean,
 ) {
     if (!prefixOutput) {
-        stream.write(output);
+        write(output);
         return;
     }
 
     const prefix = getProcessPrefix(processDefinition);
     for (const line of output.split(/\r?\n/)) {
         if (line.length) {
-            stream.write(`${prefix} ${line}\n`);
+            write(`${prefix} ${line}\n`);
         }
     }
 }
 
 function writeBuildStatus(
+    io: BuildIo,
     processDefinition: BuildProcessDefinition,
     prefixOutput: boolean,
     message: string,
-    output: NodeJS.WriteStream = process.stdout,
+    stream: 'stdout' | 'stderr' = 'stdout',
 ) {
     const prefix = getProcessPrefix(processDefinition);
-    output.write(prefixOutput ? `${prefix} ${message}\n` : `${message}\n`);
+    io.write(stream, prefixOutput ? `${prefix} ${message}\n` : `${message}\n`);
 }
 
 function getBuildProcessLabel(processDefinition: BuildProcessDefinition): string {
     return processDefinition.displayLabel ?? processDefinition.target;
 }
 
-function createBuildProgressRenderer(output: NodeJS.WriteStream = process.stdout): BuildProgressRenderer {
+function createBuildProgressRenderer(output: {
+    write(text: string): void;
+    isTTY: boolean;
+}): BuildProgressRenderer {
     const frames = ['-', '\\', '|', '/'];
     const isInteractive = output.isTTY === true;
     const items = new Map<RunningBuildProcess, BuildProgressItem>();
