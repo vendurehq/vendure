@@ -303,4 +303,4 @@ See the [v4 upgrade plugin](https://docs.vendure.io/reference/core-plugins/v4-up
 - [ ] Promotion actions return zero or a negative amount, and don't read `data.itemDistribution`.
 - [ ] A fee is added before the move to `ArrangingPayment`.
 - [ ] A strategy that can fail returns an `estimate`, rather than letting the customer pay a price it couldn't confirm.
-- [ ] A strategy that asks an external system caches the answers, for example by `input.fingerprint`, because Vendure doesn't skip a run with the same inputs.
+- [ ] A strategy that asks an external system caches the answers, for example by `input.fingerprint`, because Vendure doesn't skip a run with the same inputs. A cached failure is returned for the rest of the request unless the strategy catches it and removes the entry.

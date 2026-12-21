@@ -210,7 +210,7 @@ As a guide, a pricing run of the default strategy takes these times at the media
 
 A large Order is priced faster than in v3, and a small one takes a fraction of a millisecond more. With `taxRounding: 'rate-group'`, the tax of every line is calculated again after each change, and a run of 200 lines takes about 20 ms.
 
-An external system is usually the larger cost. A layer that passes `linePrices` asks the external system once per run, the default strategy calls `calculateOrderTaxLines()` once per run, and Vendure runs the strategy again when a request prices the same Order twice. Within a request, cache the answers by `input.fingerprint`, for example in the `RequestContextCacheService`. Across requests, cache the external system's answers in your strategy, for example by order and contents. Vendure doesn't skip a run when nothing changed, because catalog prices can change without the Order changing.
+An external system is usually the larger cost. A layer that passes `linePrices` asks the external system once per run, the default strategy calls `calculateOrderTaxLines()` once per run, and Vendure runs the strategy again when a request prices the same Order twice. Within a request, cache the answers by `input.fingerprint`, for example in the `RequestContextCacheService`. It keeps a failed call too, so later runs of the request get the same error: to ask again instead, catch the error and remove the entry with `delete()`. Across requests, cache the external system's answers in your strategy, for example by order and contents. Vendure doesn't skip a run when nothing changed, because catalog prices can change without the Order changing.
 
 ## Replacing the strategy
 

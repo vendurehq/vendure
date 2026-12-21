@@ -204,6 +204,10 @@ export interface OrderPricingInput {
      * }
      * ```
      *
+     * The cache keeps the promise, so a failed call stays cached, and every later run of the request
+     * gets the same error. To ask again on the next run instead, catch the error, remove the entry
+     * with `requestCache.delete(ctx, key)` and rethrow it.
+     *
      * The value is computed before the run, from the Order as the strategy receives it.
      */
     fingerprint: string;
