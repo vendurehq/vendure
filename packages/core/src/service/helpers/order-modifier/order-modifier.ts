@@ -1162,10 +1162,7 @@ export class OrderModifier {
         if (adjustError) {
             return adjustError;
         }
-        for (const { group, quantity } of adjustedGroups) {
-            group.quantity = quantity;
-            await this.connection.getRepository(ctx, OrderLineGroup).update(group.id, { quantity });
-        }
+        await this.applyGroupQuantities(ctx, adjustedGroups);
         const newSurcharges = this.addModificationSurcharges(run);
         await this.applyAddressChanges(run);
         const couponError = await this.applyModificationCouponCodes(run);
@@ -1180,6 +1177,19 @@ export class OrderModifier {
             return { order, modification, promotionsFrozen: freezePromotions };
         }
         return this.commitModification(run, initialTotalWithTax, freezePromotions);
+    }
+
+    /**
+     * Stores the new number of kits of each group whose lines the modification adjusted.
+     */
+    private async applyGroupQuantities(
+        ctx: RequestContext,
+        adjustedGroups: Array<{ group: OrderLineGroup; quantity: number }>,
+    ): Promise<void> {
+        for (const { group, quantity } of adjustedGroups) {
+            group.quantity = quantity;
+            await this.connection.getRepository(ctx, OrderLineGroup).update(group.id, { quantity });
+        }
     }
 
     /**
