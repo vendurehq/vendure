@@ -1,10 +1,13 @@
+import { scaleToUnits } from '../../../common/order-pricing/scale-to-units';
+
 /**
  * @description
  * Allocates the tax-inclusive value of an OrderLine across successive refunds. The parts come from
  * `OrderLine.getRefundPriceParts()`: each earlier cancellation, then the remaining units. Refunds
- * take the parts in order, skipping `alreadyRefunded` units. Each part is rounded cumulatively, so
- * the refunds of a part add up to exactly its value. Without parts, the refund is
- * `proratedUnitPriceWithTax * quantity`.
+ * take the parts in order, skipping `alreadyRefunded` units. Each part is rounded cumulatively with
+ * `scaleToUnits()`, as a cancellation rounds the line, so the refunds of a part add up to exactly
+ * its value, and the refund of cancelled units is what their cancellation removed. Without parts,
+ * the refund is `proratedUnitPriceWithTax * quantity`.
  */
 export function getLineRefundAmount(
     line: {
@@ -25,10 +28,7 @@ export function getLineRefundAmount(
         const remaining = part.quantity - skip;
         const take = Math.min(remaining, quantity);
         if (take > 0) {
-            // Bigint money columns support totals up to Number.MAX_SAFE_INTEGER.
-            const divisor = BigInt(part.quantity);
-            const priceForQuantity = (count: number) =>
-                Number((BigInt(part.priceWithTax) * BigInt(count) + divisor / BigInt(2)) / divisor);
+            const priceForQuantity = (count: number) => scaleToUnits(part.priceWithTax, count, part.quantity);
             amount += priceForQuantity(remaining) - priceForQuantity(remaining - take);
             quantity -= take;
             if (quantity === 0) break;

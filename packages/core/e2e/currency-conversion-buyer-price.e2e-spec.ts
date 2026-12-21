@@ -6,7 +6,7 @@ import {
     CurrencyCode,
     CurrencyConversionBuyerPriceLayer,
     DefaultProductVariantBuyerPriceStrategy,
-    FixedExchangeRateProvider,
+    FixedExchangeRateStrategy,
     mergeConfig,
 } from '@vendure/core';
 import { createMarket, createTestEnvironment } from '@vendure/testing';
@@ -165,7 +165,7 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
                 productVariantBuyerPriceStrategy: composeStrategy(
                     CurrencyConversionBuyerPriceLayer.with({
                         sourceCurrencyCode: CurrencyCode.EUR,
-                        exchangeRateProvider: new FixedExchangeRateProvider({ EUR: { CHF: 0.9 } }),
+                        exchangeRateStrategy: new FixedExchangeRateStrategy({ EUR: { CHF: 0.9 } }),
                     }),
                     new DefaultProductVariantBuyerPriceStrategy(),
                 ),

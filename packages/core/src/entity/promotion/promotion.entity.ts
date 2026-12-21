@@ -203,7 +203,7 @@ export class Promotion
                         state,
                         this,
                     );
-                    // OrderLine.getAdjustmentAmount() rounds a quoted line's discount once, on the line
+                    // quotedLineAdjustmentAmount() rounds a quoted line's discount once, on the line
                     // total and after any tax basis conversion, as the quote is rounded.
                     amount += orderLine.isQuoted()
                         ? unitAmount * orderLine.quantity

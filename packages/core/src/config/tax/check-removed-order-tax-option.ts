@@ -21,7 +21,7 @@ const REMOVED_METHODS: Record<string, string[]> = {
  * silently lose its rounding or its own totals.
  */
 // OSS-1824, OSS-1839
-export function assertNoOrderTaxCalculationStrategy(taxOptions: TaxOptions) {
+export function checkRemovedOrderTaxOption(taxOptions: TaxOptions) {
     const strategy = (taxOptions as { orderTaxCalculationStrategy?: Record<string, unknown> | null })
         .orderTaxCalculationStrategy;
     if (strategy == null) {

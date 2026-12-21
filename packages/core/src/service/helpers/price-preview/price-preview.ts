@@ -18,8 +18,6 @@ import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
-import { DefaultProductVariantBuyerPriceStrategy } from '../../../config/catalog/default-product-variant-buyer-price-strategy';
-import { DefaultProductVariantPriceCalculationStrategy } from '../../../config/catalog/default-product-variant-price-calculation-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
@@ -450,12 +448,11 @@ export class PricePreview {
         const results = new Map<string, BuyerPricePreviewResult>();
         const { productVariantBuyerPriceStrategy, productVariantPriceCalculationStrategy } =
             this.configService.catalogOptions;
+        // A strategy can consult unrelated data, even when it happens to return the same amount as
+        // a catalog entry. Only one that declares it can simulate a changed list.
         const knownSource =
-            productVariantBuyerPriceStrategy.constructor === DefaultProductVariantBuyerPriceStrategy &&
-            productVariantPriceCalculationStrategy.constructor ===
-                DefaultProductVariantPriceCalculationStrategy;
-        // An extension can consult unrelated data, even when it happens to return the same
-        // amount as a catalog entry. It has no contract for simulating a changed list.
+            productVariantBuyerPriceStrategy.previewsPriceListChanges === true &&
+            productVariantPriceCalculationStrategy.previewsPriceListChanges === true;
         if (!knownSource && (changes.length || marketPrices.length)) {
             for (const item of items) {
                 results.set(itemKey(item), unknownResult());

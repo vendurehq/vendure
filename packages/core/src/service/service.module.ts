@@ -25,6 +25,7 @@ import { OrderMerger } from './helpers/order-merger/order-merger';
 import { OrderModifier } from './helpers/order-modifier/order-modifier';
 import { OrderPricingRunner } from './helpers/order-pricing/order-pricing-runner';
 import { OrderTaxTargetResolver } from './helpers/order-pricing/order-tax-target-resolver';
+import { OrderPurchasabilityChecker } from './helpers/order-purchasability/order-purchasability-checker';
 import { OrderSplitter } from './helpers/order-splitter/order-splitter';
 import { OrderStateMachine } from './helpers/order-state-machine/order-state-machine';
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
@@ -166,6 +167,7 @@ const helpers = [
     FulfillmentStateMachine,
     OrderMerger,
     OrderModifier,
+    OrderPurchasabilityChecker,
     OrderSplitter,
     PaymentStateMachine,
     ListQueryBuilder,

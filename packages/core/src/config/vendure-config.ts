@@ -820,20 +820,14 @@ export interface OrderOptions {
      * `ROUNDING_LIMIT_EXCEEDED` pricing problem and logs an error, so the Order can't move to
      * `ArrangingPayment` until the difference is explained.
      *
-     * The default is one of the currency's smallest units (such as one cent) per tax line on the
-     * Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
-     * larger limit. A function gets the RequestContext, the Order as priced and the default
-     * limit, and may return a Promise, so the limit can depend on the Store or the currency.
-     * The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
-     * and totals, but not its Stores, payments, fulfillments, modifications or seller Orders.
-     * Read the Store from the RequestContext.
+     * When it is not set, the limit is one of the currency's smallest units (such as one cent)
+     * per tax line on the Order. A store with cash rounding, or an external price service that
+     * rounds to 0.05, sets a larger limit. A limit that depends on the Order, such as on its
+     * currency, comes from the `roundingPartLimit()` method of the {@link OrderPricingStrategy}.
      *
-     * @default (ctx, order, defaultLimit) => defaultLimit
      * @since 4.0.0
      */
-    roundingPartLimit?:
-        | number
-        | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
+    roundingPartLimit?: number;
     /**
      * @description
      * Allows the definition of custom states and transition logic for the order process state machine.
@@ -1795,7 +1789,7 @@ export interface RuntimeVendureConfig extends Required<VendureConfig> {
     importExportOptions: Required<ImportExportOptions>;
     jobQueueOptions: Required<JobQueueOptions>;
     schedulerOptions: Required<Omit<SchedulerOptions, 'timezone'>> & SchedulerOptions;
-    orderOptions: Required<OrderOptions>;
+    orderOptions: Required<Omit<OrderOptions, 'roundingPartLimit'>> & OrderOptions;
     promotionOptions: Required<PromotionOptions>;
     shippingOptions: Required<ShippingOptions>;
     taxOptions: Required<TaxOptions>;

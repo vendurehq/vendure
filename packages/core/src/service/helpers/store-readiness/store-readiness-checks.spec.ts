@@ -830,6 +830,12 @@ describe('TaxRateOverlapsCheck', () => {
         expect(await checkTaxRateOverlaps(taxRateService, new DefaultTaxZoneStrategy())).toEqual([]);
     });
 
+    // The check reads the capability, not the class, so a custom strategy can declare it
+    it('reports nothing with any strategy whose tax zone comes from the Market', async () => {
+        const custom = { taxZoneSource: 'market', determineTaxZone: () => undefined } as any;
+        expect(await checkTaxRateOverlaps(taxRateService, custom)).toEqual([]);
+    });
+
     it('reports only the overlaps with a rate of the Store, for a Store', async () => {
         const overlap = (countryCode: string, ownerStoreId: number | null) => ({
             countryCode,

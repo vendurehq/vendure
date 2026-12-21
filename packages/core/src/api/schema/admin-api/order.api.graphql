@@ -11,8 +11,8 @@ type Query {
     refundDestinations(orderId: ID!): [RefundDestination!]!
     """
     Returns the tax-inclusive refund amount for the given units, excluding shipping. Units that were
-    cancelled are valued at the price recorded when they were cancelled, for lines priced by
-    `OrderItemPriceCalculationStrategy.calculateLinePrices`. Returns an error if more units are
+    cancelled are valued at the price recorded when they were cancelled, for lines priced as a
+    line total, such as by an external system. Returns an error if more units are
     requested than the line can still refund.
     """
     previewRefundLineTotal(orderId: ID!, lines: [OrderLineInput!]!): Money!

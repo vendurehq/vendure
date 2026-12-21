@@ -63,6 +63,8 @@ const TARGET_TYPES_CACHE_TTL = ms('1 minute');
  * @since 4.0.0
  */
 export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPriceStrategy {
+    /** The price comes only from the PriceLists that apply. */
+    readonly previewsPriceListChanges = true;
     private connection: TransactionalConnection;
     private cacheService: CacheService;
     private requestCache: RequestContextCacheService;

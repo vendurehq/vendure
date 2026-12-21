@@ -139,6 +139,20 @@ export interface ProductVariantBuyerPriceStrategy extends InjectableStrategy {
         productVariant: ProductVariant,
         args: ProductVariantBuyerPriceArgs,
     ): PriceCalculationResult | undefined | Promise<PriceCalculationResult | undefined>;
+
+    /**
+     * @description
+     * Whether a price preview can show the effect of a changed {@link PriceList} or Market price on
+     * the prices of this strategy: the price comes only from the PriceLists and Market prices that
+     * apply. When it isn't `true` for both this strategy and the {@link
+     * ProductVariantPriceCalculationStrategy}, a preview of such a change returns no price.
+     *
+     * A layer over a strategy that sets it has it too, unless the layer sets its own value. A layer
+     * whose price reads other data sets it to `false`.
+     *
+     * @since 4.0.0
+     */
+    readonly previewsPriceListChanges?: boolean;
 }
 
 /**

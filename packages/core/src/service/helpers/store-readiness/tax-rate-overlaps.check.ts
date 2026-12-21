@@ -7,15 +7,15 @@ import {
     StoreReadinessFinding,
     StoreReadinessSeverity,
 } from '../../../config/store-readiness/store-readiness-check';
-import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { TaxRateService } from '../../services/tax-rate.service';
 
 import { finding, fix } from './store-readiness-types';
 
 /**
  * No country matches two zone rates of one tax category without a country rate of its own. It only
- * matters when the tax zone depends on the address: the {@link DefaultTaxZoneStrategy} always uses
- * the default tax zone of the Market, so the check reports nothing with it.
+ * matters when the tax zone depends on the address: a TaxZoneStrategy whose `taxZoneSource` is
+ * `'market'`, such as the {@link DefaultTaxZoneStrategy}, always uses the default tax zone of the
+ * Market, so the check reports nothing with it.
  *
  * For the shared setup, only the global rates are checked. For a Store, only the overlaps which
  * involve a rate of that Store are reported.
@@ -31,7 +31,7 @@ export class TaxRateOverlapsCheck implements StoreReadinessCheck {
     }
 
     async check(ctx: RequestContext, { store }: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
-        if (this.configService.taxOptions.taxZoneStrategy instanceof DefaultTaxZoneStrategy) {
+        if (this.configService.taxOptions.taxZoneStrategy.taxZoneSource === 'market') {
             return [];
         }
         const found = await this.taxRateService.findOverlappingZoneRates(ctx, store?.id ?? null);
