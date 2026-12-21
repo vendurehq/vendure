@@ -196,9 +196,12 @@ export class OrderPricingRunner {
             ownedBefore.lines.get(String(orderLineId)),
         );
         // The prorated unit prices include the strategy's parts, by their per-unit value
+        const quantities = new Map(
+            (workingCopy.lines ?? []).filter(l => l.id != null).map(l => [String(l.id), l.quantity]),
+        );
         result.lines = addStrategyPartsToUnitPrices(
             result.lines,
-            orderLineId => workingCopy.lines?.find(l => idsAreEqual(l.id, orderLineId))?.quantity ?? 0,
+            orderLineId => quantities.get(String(orderLineId)) ?? 0,
         );
         result.shippingLines = markStrategyDiscounts(result.shippingLines, shippingLineId =>
             ownedBefore.shippingLines.get(String(shippingLineId)),

@@ -4,7 +4,6 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { roundMoney } from '../round-money';
 import { convertTaxBasis, grossPriceOf, netPriceOf, StoredTaxLine } from '../tax-utils';
 
-import { priceReadState } from './frozen-price-reads';
 import { loadedLinePrice } from './loaded-line-price';
 import { TaxRateLine } from './order-price-snapshot-types';
 import { cachedPriceValues } from './part-price-cache';
@@ -436,18 +435,17 @@ export interface RateBasedOrderTotals {
  * Surcharges are not part of either.
  */
 export function rateBasedOrderTotals(order: OrderTotalsInput): RateBasedOrderTotals {
-    const { epoch } = priceReadState(order);
     let subTotal = 0;
     let subTotalWithTax = 0;
     for (const line of order.lines ?? []) {
-        const values = cachedPriceValues(line, orderLinePriceValues, epoch);
+        const values = cachedPriceValues(line, orderLinePriceValues);
         subTotal += values.proratedLinePrice;
         subTotalWithTax += values.proratedLinePriceWithTax;
     }
     let shipping = 0;
     let shippingWithTax = 0;
     for (const shippingLine of order.shippingLines ?? []) {
-        const values = cachedPriceValues(shippingLine, shippingLinePriceValues, epoch);
+        const values = cachedPriceValues(shippingLine, shippingLinePriceValues);
         shipping += values.discountedPrice;
         shippingWithTax += values.discountedPriceWithTax;
     }

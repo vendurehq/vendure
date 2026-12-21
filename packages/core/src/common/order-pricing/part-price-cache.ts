@@ -9,8 +9,6 @@ interface PartCache {
     /** The inputs of `values`, as `capturePriceInputs` lists them. */
     inputs: unknown[];
     values: unknown;
-    /** The read epoch in which the inputs were last checked, see `readWithFrozenPriceInputs`. */
-    checkedInEpoch?: number;
     /** The inputs of `taxLines`, as `captureTaxInputs` lists them. */
     taxInputs: unknown[];
     taxLines?: PricedTaxLine[];
@@ -152,30 +150,22 @@ function matchTaxInputs(inputs: unknown[], part: any): boolean {
  * @description
  * The price values of a part (`orderLinePriceValues`, `shippingLinePriceValues` or
  * `surchargePriceValues`), computed once per state of its pricing inputs. A changed price,
- * quantity, adjustment amount or tax rate, also one changed in place, computes them again. With
- * an `epoch` (see `readWithFrozenPriceInputs`), the inputs are checked once per epoch.
+ * quantity, adjustment amount or tax rate, also one changed in place, computes them again.
  *
  * The values are kept on the part object itself (in a WeakMap), beyond one pricing run. They also
  * depend on the configured MoneyStrategy, which is not an input: the config is assumed not to
  * change after bootstrap.
  */
-export function cachedPriceValues<T>(part: object, compute: (part: any) => T, epoch?: number): T {
+export function cachedPriceValues<T>(part: object, compute: (part: any) => T): T {
     const cache = cacheOf(part);
-    if (cache.compute === compute) {
-        if (epoch !== undefined && cache.checkedInEpoch === epoch) {
-            return cache.values as T;
-        }
-        if (matchPriceInputs(cache.inputs, part) >= 0) {
-            cache.checkedInEpoch = epoch;
-            return cache.values as T;
-        }
+    if (cache.compute === compute && matchPriceInputs(cache.inputs, part) >= 0) {
+        return cache.values as T;
     }
     const inputs: unknown[] = [];
     capturePriceInputs(part, inputs);
     cache.values = compute(part);
     cache.inputs = inputs;
     cache.compute = compute;
-    cache.checkedInEpoch = epoch;
     return cache.values as T;
 }
 

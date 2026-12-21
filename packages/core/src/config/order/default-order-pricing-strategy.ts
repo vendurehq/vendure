@@ -230,8 +230,11 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const priced = await this.applyFinalTax(ctx, order, paidTaxLines, paidParts);
         // A line that a modification lowered keeps its stored values, unless the promotions
         // changed its adjustments
-        priced.lines = priced.lines.map(result => {
-            const line = order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
+        priced.lines = priced.lines.map((result, i) => {
+            // The results are in the order of the lines, so the line at the same position is tried first
+            const line = idsAreEqual(order.lines[i]?.id, result.orderLineId)
+                ? order.lines[i]
+                : order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
             const kept = line && keptLines.get(line);
             if (kept && kept.adjustments === adjustmentsKey(line)) {
                 return structuredClone(kept.result);

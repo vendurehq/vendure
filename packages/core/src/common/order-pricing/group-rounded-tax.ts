@@ -6,7 +6,6 @@ import { InternalServerError } from '../error/errors';
 import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
-import { priceReadState } from './frozen-price-reads';
 import { largestRemainder } from './largest-remainder';
 import {
     ChargeTaxLines,
@@ -24,12 +23,9 @@ import {
 } from './price-arithmetic';
 
 /** The price values of a part, kept while its pricing inputs are unchanged. */
-const lineValues = (line: OrderLine, epoch: number | undefined) =>
-    cachedPriceValues(line, orderLinePriceValues, epoch);
-const shippingValues = (shippingLine: ShippingLine, epoch: number | undefined) =>
-    cachedPriceValues(shippingLine, shippingLinePriceValues, epoch);
-const surchargeValues = (surcharge: Surcharge, epoch: number | undefined) =>
-    cachedPriceValues(surcharge, surchargePriceValues, epoch);
+const lineValues = (line: OrderLine) => cachedPriceValues(line, orderLinePriceValues);
+const shippingValues = (shippingLine: ShippingLine) => cachedPriceValues(shippingLine, shippingLinePriceValues);
+const surchargeValues = (surcharge: Surcharge) => cachedPriceValues(surcharge, surchargePriceValues);
 
 /** The group-rounded tax of each part, and of each charge with its own tax lines. */
 export interface GroupRoundedTax {
@@ -49,7 +45,6 @@ export type PricedPart = OrderLine | ShippingLine | Surcharge;
  * out, as for the totals that promotions test.
  */
 export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedTax {
-    const { epoch } = priceReadState(order);
     type Part = { key: object; taxLines: readonly TaxRateLine[]; net: number };
     type Entry = { key: object; taxLine: TaxRateLine; exact: number };
     const amounts = new Map<object, PricedTaxLine[]>();
@@ -87,7 +82,7 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
         lineParts.push({
             key: line,
             taxLines: line.taxLines ?? [],
-            net: lineValues(line, epoch).proratedLinePrice + summate(taxedLikeLine, 'amount'),
+            net: lineValues(line).proratedLinePrice + summate(taxedLikeLine, 'amount'),
         });
         for (const charge of lineCharges.filter(c => !isTaxedLikeLine(c))) {
             const key = {};
@@ -100,14 +95,14 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
         ...(order.surcharges ?? []).map(part => ({
             key: part,
             taxLines: part.taxLines ?? [],
-            net: surchargeValues(part, epoch).price,
+            net: surchargeValues(part).price,
         })),
     ]);
     run(
         (order.shippingLines ?? []).map(part => ({
             key: part,
             taxLines: part.taxLines ?? [],
-            net: shippingValues(part, epoch).discountedPrice,
+            net: shippingValues(part).discountedPrice,
         })),
     );
     const chargeTax = new Map<OrderLine, ChargeTaxLines[]>();
@@ -143,7 +138,6 @@ export function pricingRunTotals(order: Order, taxRounding: OrderTaxRounding = '
  * charges are left out, so a promotion tests and discounts the goods only.
  */
 export function groupRoundedOrderTotals(order: Order) {
-    const { epoch } = priceReadState(order);
     const tax = groupRoundedTax(order, false).parts;
     const totals = (parts: Array<{ part: PricedPart; net: number; gross: number }>) =>
         parts.reduce(
@@ -157,13 +151,13 @@ export function groupRoundedOrderTotals(order: Order) {
         );
     const sub = totals(
         (order.lines ?? []).map(part => {
-            const v = lineValues(part, epoch);
+            const v = lineValues(part);
             return { part, net: v.proratedLinePrice, gross: v.proratedLinePriceWithTax };
         }),
     );
     const shipping = totals(
         (order.shippingLines ?? []).map(part => {
-            const v = shippingValues(part, epoch);
+            const v = shippingValues(part);
             return { part, net: v.discountedPrice, gross: v.discountedPriceWithTax };
         }),
     );
@@ -186,7 +180,6 @@ export function rateTaxAmounts(
     order: Order,
     taxRounding: OrderTaxRounding = 'line',
 ): Map<PricedPart, PricedTaxLine[]> {
-    const { epoch } = priceReadState(order);
     const rounded = taxRounding === 'rate-group' ? groupRoundedTax(order).parts : undefined;
     const result = new Map<PricedPart, PricedTaxLine[]>();
     // Each part's tax from its rates depends on that part alone, so it is kept while the part's
@@ -199,17 +192,17 @@ export function rateTaxAmounts(
                 : memoizedRateTaxLines(part, () => withAmounts(part.taxLines ?? [], fromRates())),
         );
     for (const line of order.lines ?? []) {
-        set(line, () => lineTaxFromRates(line, epoch));
+        set(line, () => lineTaxFromRates(line));
     }
     for (const shippingLine of order.shippingLines ?? []) {
         set(shippingLine, () => {
-            const v = shippingValues(shippingLine, epoch);
+            const v = shippingValues(shippingLine);
             return splitTax(shippingLine.taxLines, v.discountedPriceWithTax - v.discountedPrice);
         });
     }
     for (const surcharge of order.surcharges ?? []) {
         set(surcharge, () => {
-            const v = surchargeValues(surcharge, epoch);
+            const v = surchargeValues(surcharge);
             return splitTax(surcharge.taxLines, v.priceWithTax - v.price);
         });
     }
@@ -222,13 +215,12 @@ export function rateTaxAmounts(
  * own, as {@link rateTaxAmounts} gives them for `'line'` rounding.
  */
 export function lineRateTaxLines(order: Order, line: OrderLine): PricedTaxLine[] {
-    const { epoch } = priceReadState(order);
-    return memoizedRateTaxLines(line, () => withAmounts(line.taxLines ?? [], lineTaxFromRates(line, epoch)));
+    return memoizedRateTaxLines(line, () => withAmounts(line.taxLines ?? [], lineTaxFromRates(line)));
 }
 
 /** The tax of the line's prorated value, with the charges taxed like it, split over its rates. */
-function lineTaxFromRates(line: OrderLine, epoch: number | undefined): PricedTaxLine[] {
-    const v = lineValues(line, epoch);
+function lineTaxFromRates(line: OrderLine): PricedTaxLine[] {
+    const v = lineValues(line);
     const taxedLikeLine = priceChargesFromRates(line).filter(isTaxedLikeLine);
     const chargeTax = summate(taxedLikeLine, 'amountWithTax') - summate(taxedLikeLine, 'amount');
     return splitTax(line.taxLines, v.proratedLinePriceWithTax - v.proratedLinePrice + chargeTax);
