@@ -190,8 +190,21 @@ export interface OrderPricingInput {
     promotions: Promotion[];
     /**
      * A stable hash of the intent: everything the run reads from the Order and the request, and the
-     * inputs of the run itself. A strategy can use it as the key of its own cache, such as one for
-     * the answers of an external system.
+     * inputs of the run itself. Vendure runs the strategy on every pricing run, also when a request
+     * prices the same Order twice with the same intent. A strategy that asks an external system can
+     * use the fingerprint as the key of its own cache, so that it asks once per request and intent:
+     *
+     * ```ts
+     * async priceOrder(ctx: RequestContext, input: OrderPricingInput) {
+     *     // requestCache is the RequestContextCacheService, from the Injector in init()
+     *     const quotes = await this.requestCache.get(ctx, `erp-quotes:${input.fingerprint}`, () =>
+     *         erpClient.priceLines(input.order.lines),
+     *     );
+     *     return this.inner.priceOrder(ctx, { ...input, linePrices: toLinePrices(quotes) });
+     * }
+     * ```
+     *
+     * The value is computed before the run, from the Order as the strategy receives it.
      */
     fingerprint: string;
     /**

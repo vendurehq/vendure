@@ -370,7 +370,7 @@ export const config = {
 
 Vendure behaves as follows with a line price:
 
-- The default strategy prices every line of an order that isn't placed on each run with `linePrices`, including the move to `ArrangingPayment`, which prices the order once. On a placed order it prices every line whenever a line is added or changed, and an order modification prices only the lines it adds or changes. Within a request an order is priced at most once for the same inputs. Across requests, cache the external system's answers in your layer.
+- The default strategy prices every line of an order that isn't placed on each run with `linePrices`, including the move to `ArrangingPayment`, which prices the order once. On a placed order it prices every line whenever a line is added or changed, and an order modification prices only the lines it adds or changes. A request can price an order more than once with the same inputs, so cache the external system's answers in your layer: within a request by `input.fingerprint`, across requests by order and contents.
 - Promotions apply to the line price. Promotion actions should use `orderLine.getUnitPriceForPromotion()` as the unit price they discount, so that a percentage discount matches the line price exactly. The built-in actions do this.
 - A partial cancellation keeps the paid value of the remaining units without asking for a new line price. Vendure records the value of the cancelled units, and refunds of those units use it.
 - A line price holds for the quantity it was given for. If the quantity of a line changes and the line is priced without an entry, the line is priced at its unit price times the new quantity.

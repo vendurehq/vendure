@@ -196,6 +196,8 @@ The default strategy decides which lines it prices: every line of an Order that 
 
 The orders that 3.9 priced keep their line prices. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system) for an example.
 
+Vendure runs the pricing strategy on every pricing run, and one request can price an Order more than once with the same inputs. A layer that asks an external system should cache the answers, for example in the `RequestContextCacheService` with `input.fingerprint` as the key. See [`OrderPricingInput.fingerprint`](/reference/typescript-api/orders/order-pricing-strategy/#orderpricinginput) for an example.
+
 ## Checkout
 
 The move to `ArrangingPayment` prices the Order once, and the customer pays that price. Nothing prices the Order in `ArrangingPayment`, and changing the coupon codes, the addresses or the customer there returns an `OrderModificationError`. See [Checkout prices the Order once](/developer-guide/migrating-from-v3/breaking-api-changes#checkout-prices-the-order-once) and [The price is frozen in ArrangingPayment](/developer-guide/migrating-from-v3/storefront-migration#the-price-is-frozen-in-arrangingpayment).
@@ -301,3 +303,4 @@ See the [v4 upgrade plugin](https://docs.vendure.io/reference/core-plugins/v4-up
 - [ ] Promotion actions return zero or a negative amount, and don't read `data.itemDistribution`.
 - [ ] A fee is added before the move to `ArrangingPayment`.
 - [ ] A strategy that can fail returns an `estimate`, rather than letting the customer pay a price it couldn't confirm.
+- [ ] A strategy that asks an external system caches the answers, for example by `input.fingerprint`, because Vendure doesn't skip a run with the same inputs.
