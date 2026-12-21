@@ -4,7 +4,6 @@ import {
     CurrencyCode,
     DeletionResponse,
     DeletionResult,
-    LanguageCode,
     Permission,
     UpdateStoreInput,
 } from '@vendure/common/lib/generated-types';
@@ -15,7 +14,7 @@ import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { DEFAULT_CUSTOMER_POOL_CODE, TRANSACTION_MANAGER_KEY } from '../../common/constants';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../../common/constants';
 import {
     EntityNotFoundError,
     ForbiddenError,
@@ -43,7 +42,6 @@ import { Order } from '../../entity/order/order.entity';
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
-import { Country } from '../../entity/region/country.entity';
 import { Role } from '../../entity/role/role.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';

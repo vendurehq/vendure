@@ -4,10 +4,8 @@ import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import { imageSize } from 'image-size';
 import mime from 'mime-types';
 import { Readable } from 'stream';
-import { EntityManager } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { TRANSACTION_MANAGER_KEY } from '../../../common/constants';
 import { MimeTypeError } from '../../../common/error/generated-graphql-admin-errors';
 import { getAssetType } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';

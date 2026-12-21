@@ -2,8 +2,6 @@ import type { DataSourceOptions } from 'typeorm';
 
 import type { VendureConfig } from '../config/vendure-config';
 
-import type { VendureDatabaseType } from './database-type';
-
 const UTC_ZONES = new Set([
     'UTC',
     'Etc/UTC',

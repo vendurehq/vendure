@@ -1,7 +1,14 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 
-import { getDatabaseType, isMysqlDatabase, isPostgresDatabase, isSqliteDatabase } from './database-type';
+import {
+    getDatabaseType,
+    isMysqlDatabase,
+    isPostgresDatabase,
+    isPostgresDialect,
+    isSqliteDatabase,
+    isSqliteDialect,
+} from './database-type';
 
 describe('getDatabaseType()', () => {
     it('reads the type from DataSourceOptions', () => {
@@ -37,13 +44,24 @@ describe('driver families', () => {
         expect(isMysqlDatabase('postgres')).toBe(false);
     });
 
-    it('treats CockroachDB as Postgres', () => {
-        expect(isPostgresDatabase('cockroachdb')).toBe(true);
-        expect(isMysqlDatabase('cockroachdb')).toBe(false);
-        expect(isSqliteDatabase('cockroachdb')).toBe(false);
+    it('keeps CockroachDB out of the Postgres family, but not out of its dialect', () => {
+        expect(isPostgresDatabase('cockroachdb')).toBe(false);
+        expect(isPostgresDialect('cockroachdb')).toBe(true);
+        expect(isPostgresDialect('postgres')).toBe(true);
+        expect(isPostgresDialect('aurora-postgres')).toBe(true);
+        expect(isPostgresDialect('mysql')).toBe(false);
     });
 
-    it('treats every SQLite driver as SQLite', () => {
+    it('limits the SQLite family to the drivers Vendure runs on', () => {
+        for (const type of ['sqlite', 'better-sqlite3', 'sqljs']) {
+            expect(isSqliteDatabase(type)).toBe(true);
+        }
+        for (const type of ['capacitor', 'cordova', 'expo', 'nativescript', 'react-native', 'postgres']) {
+            expect(isSqliteDatabase(type)).toBe(false);
+        }
+    });
+
+    it('takes every TypeORM SQLite driver into the SQLite dialect', () => {
         for (const type of [
             'sqlite',
             'better-sqlite3',
@@ -54,16 +72,23 @@ describe('driver families', () => {
             'nativescript',
             'react-native',
         ]) {
-            expect(isSqliteDatabase(type)).toBe(true);
-            expect(isPostgresDatabase(type)).toBe(false);
+            expect(isSqliteDialect(type)).toBe(true);
+            expect(isPostgresDialect(type)).toBe(false);
             expect(isMysqlDatabase(type)).toBe(false);
         }
+        expect(isSqliteDialect('mssql')).toBe(false);
     });
 
     it('rejects an unknown or missing driver', () => {
-        expect(isSqliteDatabase('mssql')).toBe(false);
-        expect(isPostgresDatabase(undefined)).toBe(false);
-        expect(isMysqlDatabase(undefined)).toBe(false);
-        expect(isSqliteDatabase(undefined)).toBe(false);
+        for (const check of [
+            isPostgresDatabase,
+            isPostgresDialect,
+            isMysqlDatabase,
+            isSqliteDatabase,
+            isSqliteDialect,
+        ]) {
+            expect(check(undefined)).toBe(false);
+            expect(check('mssql')).toBe(false);
+        }
     });
 });

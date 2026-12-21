@@ -21,7 +21,7 @@ import { chunk } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { merge } from 'rxjs';
 import { debounceTime, filter } from 'rxjs/operators';
-import { EntityManager, In, InsertQueryBuilder, IsNull, ObjectLiteral, QueryRunner } from 'typeorm';
+import { EntityManager, In, InsertQueryBuilder, IsNull, ObjectLiteral } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';

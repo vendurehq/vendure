@@ -8,6 +8,9 @@ import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 
+/** The parameter which reserves a suffix, so the conditions of this file never reuse one within a query. */
+const RESERVED_SUFFIX_PARAMETER = (n: number) => `catalogGate${n}Reserved`;
+
 // The Market and SalesChannel gates of the catalog (RFC 6.5, 6.6). They come after the Listing
 // gate of the Store (`StoreEnabledChecker`), and the same for every buyer:
 //
@@ -147,7 +150,7 @@ export function productPassesCatalogGatesCondition(
     if (catalogGatesAreOpen(gates)) {
         return;
     }
-    const variantAlias = `${alias}__gateVariant${nextSuffix(qb)}`;
+    const variantAlias = `${alias}__gateVariant${nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, true)}`;
     const sub = qb
         .subQuery()
         .select('1')
@@ -173,7 +176,7 @@ function linkedCondition(
     [productProperty, variantProperty]: [CatalogLinkProperty, CatalogLinkProperty],
     alias: string,
 ): string {
-    const n = nextSuffix(qb);
+    const n = nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, true);
     const ownerParam = `catalogGate${n}Owner`;
     qb.setParameter(ownerParam, ownerId);
     const link = (property: CatalogLinkProperty, targetRef: string, suffix: string) => {
@@ -238,10 +241,4 @@ export function getJunction(
         ownerColumn: relation.joinColumns[0].propertyName,
         targetColumn: relation.inverseJoinColumns[0].propertyName,
     };
-}
-
-// Unique within the whole query, so that the aliases and parameters of several conditions, also
-// nested ones, never clash.
-function nextSuffix(qb: SelectQueryBuilder<any>): number {
-    return nextQuerySuffix(qb, n => `catalogGate${n}Reserved`, true);
 }

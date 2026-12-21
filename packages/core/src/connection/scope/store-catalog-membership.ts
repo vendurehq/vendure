@@ -26,6 +26,9 @@ import { EntityOwner } from '../types';
 import { applyOwnerFilter, buildOwnerCondition } from './owner-filter';
 import { whereSellerSells } from './seller-store-ids';
 
+/** The parameter which reserves a suffix, so the conditions of this file never reuse one within a query. */
+const RESERVED_SUFFIX_PARAMETER = (n: number) => `storeCatalog${n}All`;
+
 /**
  * @description
  * Which condition `StoreAssignmentService.storeCatalogCondition()` builds for a Product,
@@ -161,7 +164,7 @@ export function storeCatalogCondition(
     if (!assignment) {
         return;
     }
-    const n = nextSuffix(qb);
+    const n = nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, AssortmentMode.ALL_EXCEPT);
     const storeParam = `storeCatalog${n}Store`;
     qb.setParameter(storeParam, storeId);
     return buildCondition(qb, assignment, alias, `:${storeParam}`, condition, n, globalCatalog);
@@ -201,7 +204,17 @@ export function storeCatalogMemberCondition(
     storeRef: string,
 ): string | undefined {
     const assignment = getStoreCatalogAssignment(entityType);
-    return assignment && buildCondition(qb, assignment, alias, storeRef, 'member', nextSuffix(qb));
+    return (
+        assignment &&
+        buildCondition(
+            qb,
+            assignment,
+            alias,
+            storeRef,
+            'member',
+            nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, AssortmentMode.ALL_EXCEPT),
+        )
+    );
 }
 
 /**
@@ -231,7 +244,7 @@ export function restrictToStoreMembers(
         throw new InternalServerError(`${entityType.name} has no Store assignment entity`);
     }
     const [target, options] = assignment;
-    const rowAlias = `${alias}__inStore${nextSuffix(qb)}`;
+    const rowAlias = `${alias}__inStore${nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, AssortmentMode.ALL_EXCEPT)}`;
     const subQuery = qb
         .subQuery()
         .select('1')
@@ -652,10 +665,4 @@ function sellerOfferCondition(
     sub.andWhere(`${listingAlias}.storeId = ${storeRef}`);
     whereSellerSells(sub, listingAlias);
     return `EXISTS ${sub.getQuery()}`;
-}
-
-// Unique within the whole query, so that the aliases and parameters of several conditions, also
-// nested ones, never clash.
-function nextSuffix(qb: SelectQueryBuilder<any>): number {
-    return nextQuerySuffix(qb, n => `storeCatalog${n}All`, AssortmentMode.ALL_EXCEPT);
 }

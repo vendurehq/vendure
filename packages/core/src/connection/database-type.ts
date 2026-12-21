@@ -33,14 +33,14 @@ type DriverName = VendureDatabaseType | string | undefined;
 
 /**
  * @description
- * Whether the driver talks to Postgres: `postgres`, `aurora-postgres` and `cockroachdb`, which
- * all take the Postgres dialect of SQL.
+ * Whether the driver talks to Postgres, including Aurora Postgres. CockroachDB is not included,
+ * as it differs from Postgres in more than its SQL syntax; see {@link isPostgresDialect}.
  *
  * @docsCategory data-access
  * @since 4.0.0
  */
 export function isPostgresDatabase(type: DriverName): boolean {
-    return type === 'postgres' || type === 'aurora-postgres' || type === 'cockroachdb';
+    return type === 'postgres' || type === 'aurora-postgres';
 }
 
 /**
@@ -56,17 +56,40 @@ export function isMysqlDatabase(type: DriverName): boolean {
 
 /**
  * @description
- * Whether the driver is one of TypeORM's SQLite drivers, which all take the SQLite dialect
- * of SQL.
+ * Whether the driver is `sqlite`, `better-sqlite3` or `sqljs`, the SQLite drivers which Vendure
+ * runs on.
  *
  * @docsCategory data-access
  * @since 4.0.0
  */
 export function isSqliteDatabase(type: DriverName): boolean {
+    return type === 'sqlite' || type === 'better-sqlite3' || type === 'sqljs';
+}
+
+/**
+ * @description
+ * Whether the driver takes the Postgres dialect of SQL: {@link isPostgresDatabase} and
+ * CockroachDB. Use it only to choose SQL syntax, not to decide behaviour that depends on the
+ * database engine.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export function isPostgresDialect(type: DriverName): boolean {
+    return isPostgresDatabase(type) || type === 'cockroachdb';
+}
+
+/**
+ * @description
+ * Whether the driver takes the SQLite dialect of SQL: every TypeORM SQLite driver. Use it only
+ * to choose SQL syntax.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export function isSqliteDialect(type: DriverName): boolean {
     return (
-        type === 'sqlite' ||
-        type === 'better-sqlite3' ||
-        type === 'sqljs' ||
+        isSqliteDatabase(type) ||
         type === 'capacitor' ||
         type === 'cordova' ||
         type === 'expo' ||

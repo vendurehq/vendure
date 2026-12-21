@@ -9,7 +9,7 @@ import { Injector } from '../../../common';
 import { UserInputError } from '../../../common/error/errors';
 import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { ConfigService } from '../../../config/config.service';
-import { getDatabaseType, isPostgresDatabase } from '../../../connection/database-type';
+import { getDatabaseType, isPostgresDialect } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
@@ -532,7 +532,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         e: (name: string) => string,
     ): string {
         const left = `${alias}.${e(column.databaseName)}`;
-        const isPostgres = isPostgresDatabase(getDatabaseType(this.connection.rawConnection));
+        const isPostgres = isPostgresDialect(getDatabaseType(this.connection.rawConnection));
         const right =
             column.type === 'uuid' && isPostgres
                 ? `CAST(NULLIF(${si(indexColumn)}, '0') AS uuid)`

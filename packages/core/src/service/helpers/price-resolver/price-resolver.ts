@@ -7,7 +7,7 @@ import { DataSource, EntityMetadata } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
-import { isMysqlDatabase, isPostgresDatabase, isSqliteDatabase } from '../../../connection/database-type';
+import { isMysqlDatabase, isPostgresDialect, isSqliteDialect } from '../../../connection/database-type';
 import { escapeTablePath } from '../../../connection/escape-table-path';
 import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -540,15 +540,16 @@ function dedupeTargets(targets: BuyerTargetKey[]): BuyerTargetKey[] {
     });
 }
 
-function dialectOf(dataSource: DataSource): PriceResolverDialect {
+/** @internal */
+export function dialectOf(dataSource: DataSource): PriceResolverDialect {
     const type = dataSource.options.type;
-    if (isPostgresDatabase(type)) {
+    if (isPostgresDialect(type)) {
         return 'postgres';
     }
     if (isMysqlDatabase(type)) {
         return 'mysql';
     }
-    if (isSqliteDatabase(type)) {
+    if (isSqliteDialect(type)) {
         return 'sqlite';
     }
     throw new Error(`The price-list resolver does not support the database type ${type}`);

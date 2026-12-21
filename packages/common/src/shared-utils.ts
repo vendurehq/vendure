@@ -160,11 +160,14 @@ export function uniqueIds<T extends ID>(ids: Iterable<T>): T[] {
 const NUMERIC_ID = /^\d+$/;
 
 /**
- * Orders ids for a deterministic sort: ids made of digits by their numeric value (`9` before `10`),
- * without converting to a number so ids beyond `Number.MAX_SAFE_INTEGER` keep their order, and any
- * other id (e.g. a UUID) by its code points. A database uses one id strategy, so the two kinds are
- * not mixed. Use `compareIdsForLockOrder` in `@vendure/core` instead where the order decides which row lock is taken
- * first, as its order must never change.
+ * Orders ids for a deterministic sort: ids made of digits by their numeric value (`9` before
+ * `10`), and any other id (e.g. a UUID) by its code points. Digit strings are compared without
+ * converting to a number, so ids beyond `Number.MAX_SAFE_INTEGER` keep their order. The order is
+ * not locale-aware, and a leading zero counts as part of an id's length.
+ *
+ * A database uses one id strategy, so the two kinds are not mixed. Where the order decides which
+ * row lock is taken first, use `compareIdsForLockOrder` of `@vendure/core` instead, as its order
+ * must never change.
  */
 export function compareIds(a: ID, b: ID): number {
     const idA = idKey(a);

@@ -3,7 +3,7 @@ import { chunk } from '@vendure/common/lib/shared-utils';
 import { randomUUID } from 'crypto';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
-import { isMysqlDatabase, isPostgresDatabase, isSqliteDatabase } from '../connection/database-type';
+import { isMysqlDatabase, isPostgresDatabase, isSqliteDialect } from '../connection/database-type';
 import { coreEntitiesMap } from '../entity/entities';
 
 import { retiredColumnName, V39_QUOTE_COLUMNS } from './v4_0_order_pricing_v39_columns';
@@ -45,7 +45,7 @@ export class BackfillTables {
         const connection = queryRunner.connection;
         this.isPostgres = isPostgresDatabase(connection.options.type);
         this.isMysql = isMysqlDatabase(connection.options.type);
-        this.isSqlite = isSqliteDatabase(connection.options.type);
+        this.isSqlite = isSqliteDialect(connection.options.type);
         const e = coreEntitiesMap;
         this.order = connection.getMetadata(e.Order);
         this.line = connection.getMetadata(e.OrderLine);

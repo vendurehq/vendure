@@ -20,11 +20,7 @@ import {
 
 import { RequestContext } from '../api/common/request-context';
 import { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
-import {
-    TRANSACTION_ISOLATION_LEVEL_KEY,
-    TRANSACTION_MANAGER_KEY,
-    TRANSACTION_NO_RETRY_KEY,
-} from '../common/constants';
+import { TRANSACTION_ISOLATION_LEVEL_KEY, TRANSACTION_NO_RETRY_KEY } from '../common/constants';
 import { EntityNotFoundError, ForbiddenError, InternalServerError } from '../common/error/errors';
 import { Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';

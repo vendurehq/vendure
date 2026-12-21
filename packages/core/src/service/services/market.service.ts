@@ -4,7 +4,6 @@ import {
     CurrencyCode,
     DeletionResponse,
     DeletionResult,
-    LanguageCode,
     MarketAssortmentInput,
     UpdateMarketInput,
 } from '@vendure/common/lib/generated-types';

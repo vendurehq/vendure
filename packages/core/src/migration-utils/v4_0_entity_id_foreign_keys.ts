@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 import { QueryRunner } from 'typeorm';
 
-import { isMysqlDatabase, isPostgresDatabase } from '../connection/database-type';
+import { isMysqlDatabase, isPostgresDialect } from '../connection/database-type';
 
 import { escTable, qualifiedTableName } from './v4_0_role_assignments';
 
@@ -419,7 +419,7 @@ async function convertToUuid(queryRunner: QueryRunner, column: ColumnToConvert) 
     const table = escTable(queryRunner, column.tablePath);
     const name = esc(queryRunner, column.column);
     let sql: string;
-    if (isPostgresDatabase(type)) {
+    if (isPostgresDialect(type)) {
         sql = `ALTER TABLE ${table} ALTER COLUMN ${name} TYPE uuid USING ${name}::uuid`;
     } else if (isMysqlDatabase(type)) {
         // MariaDB 10.7+. MODIFY keeps the primary key and the indexes of the column.

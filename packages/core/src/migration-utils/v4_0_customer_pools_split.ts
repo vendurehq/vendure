@@ -3,7 +3,7 @@
 import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner, Table } from 'typeorm';
 
-import { isMysqlDatabase, isPostgresDatabase } from '../connection/database-type';
+import { isMysqlDatabase, isPostgresDialect } from '../connection/database-type';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { Address } from '../entity/address/address.entity';
 import { Customer } from '../entity/customer/customer.entity';
@@ -339,7 +339,7 @@ export class Sql {
     }
 
     get isPostgres() {
-        return isPostgresDatabase(this.type);
+        return isPostgresDialect(this.type);
     }
 
     get isMysql() {

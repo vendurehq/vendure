@@ -6,13 +6,12 @@ import { createHash } from 'crypto';
 import DataLoader from 'dataloader';
 import ms, { StringValue } from 'ms';
 import { filter } from 'rxjs/operators';
-import { QueryRunner, SelectQueryBuilder } from 'typeorm';
+import { SelectQueryBuilder } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { RequestContext } from '../../api/common/request-context';
 import { CacheService } from '../../cache/cache.service';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
-import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { CORE_STARTUP_ERROR_CODES } from '../../common/error/core-startup-error-codes';
 import { InternalServerError } from '../../common/error/errors';
 import { VendureStartupError } from '../../common/error/vendure-startup-error';
