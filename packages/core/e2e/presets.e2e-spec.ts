@@ -682,19 +682,6 @@ describe('Base-data presets', () => {
                         translations: [{ languageCode: LanguageCode.en, name: 'Existing', description: '' }],
                     }),
             ],
-            [
-                'paymentMethods',
-                ctx =>
-                    server.app.get(PaymentMethodService).create(ctx, {
-                        code: 'existing',
-                        enabled: true,
-                        handler: {
-                            code: dummyPaymentHandler.code,
-                            arguments: [{ name: 'automaticSettle', value: 'false' }],
-                        },
-                        translations: [{ languageCode: LanguageCode.en, name: 'Existing', description: '' }],
-                    }),
-            ],
             ['zones', ctx => server.app.get(ZoneService).create(ctx, { name: 'Existing' })],
             [
                 'stores',
@@ -726,13 +713,35 @@ describe('Base-data presets', () => {
                     taxRates: 0,
                     taxCategories: 0,
                     shippingMethods: 0,
-                    paymentMethods: 0,
                     products: 0,
                     stores: field === 'stores' ? 2 : 1,
                     ...(field === 'stores' ? {} : { [field]: 1 }),
                 });
                 expect(await repo(Country).count()).toBe(0);
                 expect(await sentinelValue(SEED_PRESET_KEY)).toBeUndefined();
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        // A payment plugin can create its method when it starts, before any preset runs.
+        it(
+            'applies on a database that has a payment method',
+            async () => {
+                await resetToEmptyDatabase();
+                await server.app.get(PaymentMethodService).create(await superAdminContext(), {
+                    code: 'existing',
+                    enabled: true,
+                    handler: {
+                        code: dummyPaymentHandler.code,
+                        arguments: [{ name: 'automaticSettle', value: 'false' }],
+                    },
+                    translations: [{ languageCode: LanguageCode.en, name: 'Existing', description: '' }],
+                });
+
+                const result = await applyPreset(server.app, 'uk');
+
+                expect(result.created.paymentMethods).toBe(1);
+                expect(await repo(PaymentMethod).count()).toBe(2);
             },
             TEST_SETUP_TIMEOUT_MS,
         );
@@ -882,14 +891,19 @@ describe('Base-data presets', () => {
                         preset: 'uk',
                         seed: async (ctx: RequestContext, app: any) => {
                             await app.get(ZoneService).create(ctx, { name: 'scenario zone' });
+                            return { zones: 1 };
                         },
                         afterCommit,
                     },
                     'pkg',
                 );
-                await seedScenario(server.app, reference, pack);
+                const seeded = await seedScenario(server.app, reference, pack);
+                expect(seeded.result).toEqual({ zones: 1 });
                 expect(await repo(Zone).count({ where: { name: 'scenario zone' } })).toBe(1);
                 expect(afterCommit).toHaveBeenCalledTimes(1);
+                expect(afterCommit).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+                    zones: 1,
+                });
                 expect(await sentinelValue(SEED_SCENARIO_KEY)).toEqual({
                     name: 'fixture',
                     package: './fixture-scenario',

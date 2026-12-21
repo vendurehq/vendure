@@ -181,10 +181,10 @@ const baseDevConfig: VendureConfig = {
 };
 
 /**
- * The config of the dev server. With a scenario, it uses the database of that scenario, and adds the
- * plugins and strategies the scenario needs, unless `withScenarioConfig` is `false`.
+ * The config of the dev server. With a scenario, it uses the database of that scenario and adds the
+ * plugins and strategies the scenario needs.
  */
-export function getDevConfig(scenarioId?: string, withScenarioConfig = true): VendureConfig {
+export function getDevConfig(scenarioId?: string): VendureConfig {
     const activeScenarioId = scenarioId?.trim() || ACTIVE_SCENARIO;
     if (!activeScenarioId) {
         return baseDevConfig;
@@ -203,7 +203,7 @@ export function getDevConfig(scenarioId?: string, withScenarioConfig = true): Ve
             ...getDbConfig(scenario.name),
         },
     };
-    const customize = withScenarioConfig ? getScenarioConfigCustomizer(scenario.name) : undefined;
+    const customize = getScenarioConfigCustomizer(scenario.name);
     return customize ? customize(config) : config;
 }
 

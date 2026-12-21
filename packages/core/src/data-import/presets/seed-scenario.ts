@@ -21,16 +21,30 @@ import { scenarioAlreadySeededError, scenarioInvalidError, scenarioPresetMismatc
  * the next run. Work for the job queue, such as assets and the search index, goes in `afterCommit`,
  * which runs after the commit and must be safe to run twice.
  *
+ * Everything `seed` does must go through the `ctx` it is given. A RequestContext it creates, with
+ * `RequestContextService.create()`, takes that `ctx` as its `ctx` option, and a read uses
+ * `connection.getRepository(ctx, Entity)`. A context or a repository outside the transaction reads
+ * through another connection. That connection does not see the scenario's own writes on
+ * PostgreSQL, MySQL and MariaDB, for example a Market the scenario created, although it does on
+ * SQLite, which has one connection.
+ *
+ * `seed` may return a result, such as a summary to print. {@link seedScenario} returns it, and
+ * passes it to `afterCommit`.
+ *
  * @docsCategory import-export
  * @docsPage Scenarios
  * @since 4.0.0
  */
-export interface ScenarioPack {
+export interface ScenarioPack<TResult = unknown> {
     name: string;
     /** The name of the preset the scenario builds on, one of `listPresets()`. */
     preset: string;
-    seed(ctx: RequestContext, app: INestApplicationContext): Promise<void>;
-    afterCommit?(ctx: RequestContext, app: INestApplicationContext): Promise<void>;
+    seed(ctx: RequestContext, app: INestApplicationContext): Promise<TResult | void>;
+    afterCommit?(
+        ctx: RequestContext,
+        app: INestApplicationContext,
+        result: TResult | undefined,
+    ): Promise<void>;
 }
 
 /**
@@ -102,7 +116,7 @@ export function loadScenarioPack(
 /**
  * @description
  * Seeds a scenario pack into a database that was seeded with the pack's preset. It never applies
- * the preset itself.
+ * the preset itself. It returns the result of the pack's `seed`, if it has one.
  *
  * The pack's data and the `vendure.seed.scenario` sentinel are written in one transaction. Then the
  * pack's `afterCommit` runs. It refuses with a {@link SeedError}:
@@ -115,11 +129,11 @@ export function loadScenarioPack(
  * @docsPage Scenarios
  * @since 4.0.0
  */
-export async function seedScenario(
+export async function seedScenario<TResult = unknown>(
     app: INestApplicationContext,
     reference: ScenarioReference,
-    pack: ScenarioPack,
-): Promise<{ scenario: string; preset: string }> {
+    pack: ScenarioPack<TResult>,
+): Promise<{ scenario: string; preset: string; result: TResult | undefined }> {
     if (pack.name !== reference.name) {
         throw scenarioInvalidError(
             reference.package,
@@ -130,6 +144,7 @@ export async function seedScenario(
     const sentinels = app.get(SeedSentinelService);
     const ctx = await createSuperAdminContext(app);
 
+    let result: TResult | undefined;
     await connection.withTransaction(ctx, async txCtx => {
         const appliedScenario = await sentinels.getScenarioSentinel(txCtx);
         if (appliedScenario) {
@@ -143,7 +158,7 @@ export async function seedScenario(
                 appliedPreset: appliedPreset?.name,
             });
         }
-        await pack.seed(txCtx, app);
+        result = (await pack.seed(txCtx, app)) ?? undefined;
         await sentinels.setScenarioSentinel(txCtx, {
             name: reference.name,
             package: reference.package,
@@ -152,7 +167,7 @@ export async function seedScenario(
         });
     });
     if (pack.afterCommit) {
-        await pack.afterCommit(ctx, app);
+        await pack.afterCommit(ctx, app, result);
     }
-    return { scenario: reference.name, preset: pack.preset };
+    return { scenario: reference.name, preset: pack.preset, result };
 }

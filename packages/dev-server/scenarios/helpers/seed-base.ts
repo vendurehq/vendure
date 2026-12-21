@@ -28,36 +28,26 @@ import { reindexAndSettleSearch } from './search-settle';
 /** The preset every dev scenario pack builds on. Its country and currency are the dev store's. */
 export const DEV_SCENARIO_PRESET = { name: 'single-country', options: { country: 'US', currency: 'USD' } };
 
-const reports = new Map<string, ScenarioReport>();
-
-/** The report a pack's `seed` produced, for the dev server to print once the pack is seeded. */
-export function takeScenarioReport(name: string): ScenarioReport | undefined {
-    const report = reports.get(name);
-    reports.delete(name);
-    return report;
-}
-
 /**
- * Defines a dev scenario as a `ScenarioPack`. Before the scenario's own seed runs, it adds what the
+ * Defines a dev scenario as a `ScenarioPack`. Its `seed` returns the report the dev server prints. Before the scenario's own seed runs, it adds what the
  * scenarios share on top of the preset: the countries and continent zones, a standard tax rate for
  * each zone, and a small catalog.
  */
 export function defineScenarioPack(
     name: string,
     seed: (scenario: ScenarioContext) => Promise<ScenarioReport>,
-): ScenarioPack {
+): ScenarioPack<ScenarioReport> {
     return {
         name,
         preset: DEV_SCENARIO_PRESET.name,
         async seed(ctx, app) {
             const scenario = await createScenarioContext(ctx, app);
             await seedSharedBase(scenario);
-            reports.set(name, await seed(scenario));
+            return seed(scenario);
         },
         // The search index and collection filters are job queue work, which needs the committed data.
-        async afterCommit(ctx, app) {
+        async afterCommit(ctx, app, report) {
             await reindexAndSettleSearch(app, ctx);
-            const report = reports.get(name);
             if (report?.afterCommitHighlights) {
                 report.highlights.push(...(await report.afterCommitHighlights(app, ctx)));
             }

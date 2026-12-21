@@ -14,15 +14,11 @@ export interface SeedState {
 }
 
 /** The tables a preset refuses to seed when they hold rows, as `applyPreset()` checks them. */
-const SETUP_TABLES = [
-    'region',
-    'zone',
-    'tax_category',
-    'tax_rate',
-    'shipping_method',
-    'payment_method',
-    'product',
-] as const;
+/**
+ * The tables whose rows show that a database was set up. Payment methods are not among them: a
+ * payment plugin can create its method when it starts.
+ */
+const SETUP_TABLES = ['region', 'zone', 'tax_category', 'tax_rate', 'shipping_method', 'product'] as const;
 
 /**
  * Reads the seed sentinels and whether the database is empty, over a plain database connection.
