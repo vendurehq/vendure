@@ -354,7 +354,7 @@ export class CustomFieldRelationResolverService {
         if (!variant.taxCategory && variant.taxCategoryId != null) {
             variant.taxCategory = await this.getTaxCategoryLoader(ctx).load(String(variant.taxCategoryId));
         }
-        return this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+        return this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
     }
 
     /**

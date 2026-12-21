@@ -835,7 +835,7 @@ export class IndexerController {
         variant: ProductVariant,
     ): Promise<{ shop: ProductVariantOffer; sellers: ProductVariantOffer[] }> {
         const catalogOffers = await this.productPriceApplicator.getCatalogOffers(ctx, variant);
-        await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+        await this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
         const shop = this.toOffer(
             variant,
             null,

@@ -217,7 +217,7 @@ describe('ProductVariant price loading', () => {
             where: { id },
             relations: { taxCategory: true },
         });
-        await server.app.get(ProductPriceApplicator).applyChannelPriceAndTax(variant, ctx);
+        await server.app.get(ProductPriceApplicator).applyStorePriceAndTax(variant, ctx);
         expect(variant.listPrice).toBe(product.variants[0].price);
 
         await connection.getRepository(ctx, ProductVariant).save(variant);

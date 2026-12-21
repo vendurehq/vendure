@@ -261,7 +261,7 @@ export class ProductVariantService {
             where: { deletedAt: IsNull() },
         }).then(async ([result]) => {
             if (result) {
-                return this.translator.translate(await this.applyChannelPriceAndTax(result, ctx), ctx, [
+                return this.translator.translate(await this.applyStorePriceAndTax(result, ctx), ctx, [
                     'product',
                 ]);
             }
@@ -547,7 +547,7 @@ export class ProductVariantService {
             relations: ['productVariant', 'productVariant.taxCategory'],
             includeSoftDeleted: true,
         });
-        return this.translator.translate(await this.applyChannelPriceAndTax(productVariant, ctx), ctx);
+        return this.translator.translate(await this.applyStorePriceAndTax(productVariant, ctx), ctx);
     }
 
     /**
@@ -1097,7 +1097,7 @@ export class ProductVariantService {
     /**
      * @description
      * This method is intended to be used by the ProductVariant GraphQL entity resolver to resolve the
-     * price-related fields which need to be populated at run-time using the `applyChannelPriceAndTax`
+     * price-related fields which need to be populated at run-time using the `applyStorePriceAndTax`
      * method.
      *
      * Is optimized to make as few DB calls as possible using caching based on the open request.
@@ -1725,7 +1725,7 @@ export class ProductVariantService {
                         );
                         variant.taxCategory = variantWithTaxCategory.taxCategory;
                     }
-                    resolve(await this.applyChannelPriceAndTax(variant, ctx));
+                    resolve(await this.applyStorePriceAndTax(variant, ctx));
                 } catch (e: any) {
                     reject(e);
                 }
@@ -1746,7 +1746,7 @@ export class ProductVariantService {
     ): Promise<Array<Translated<ProductVariant>>> {
         return await Promise.all(
             variants.map(async variant => {
-                const variantWithPrices = await this.applyChannelPriceAndTax(variant, ctx);
+                const variantWithPrices = await this.applyStorePriceAndTax(variant, ctx);
                 return this.translator.translate(variantWithPrices, ctx, [
                     'options',
                     'facetValues',
@@ -1759,7 +1759,7 @@ export class ProductVariantService {
     /**
      * @description
      * Loads the Store prices of the given ProductVariants in one query. Call it before pricing
-     * variants one after another with `applyChannelPriceAndTax()`, e.g. in a loop which awaits each
+     * variants one after another with `applyStorePriceAndTax()`, e.g. in a loop which awaits each
      * one. See {@link ProductPriceApplicator.preloadChannelPrices}.
      *
      * @since 4.0.0
@@ -1773,19 +1773,19 @@ export class ProductVariantService {
      * Populates the `price` field with the price for the specified store. The price fields are
      * `null` when the variant has no price, see {@link ProductPriceApplicator}.
      */
-    async applyChannelPriceAndTax(
+    async applyStorePriceAndTax(
         variant: ProductVariant,
         ctx: RequestContext,
         order?: Order,
     ): Promise<ProductVariant> {
-        return this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx, order);
+        return this.productPriceApplicator.applyStorePriceAndTax(variant, ctx, order);
     }
 
     /**
      * @description
      * Returns the variant with the price and tax of an offer applied: the {@link Seller}'s offer,
      * priced from the Seller's own lists, or with a `sellerId` of `null` the shop's own offer, as
-     * `applyChannelPriceAndTax()` gives it. An OrderLine is priced with the offer of its Seller.
+     * `applyStorePriceAndTax()` gives it. An OrderLine is priced with the offer of its Seller.
      *
      * @since 4.0.0
      */
@@ -1795,7 +1795,7 @@ export class ProductVariantService {
         sellerId: ID | null,
         order?: Order,
     ): Promise<ProductVariant> {
-        const shopVariant = await this.applyChannelPriceAndTax(variant, ctx, order);
+        const shopVariant = await this.applyStorePriceAndTax(variant, ctx, order);
         return sellerId == null
             ? shopVariant
             : this.productPriceApplicator.copyWithOfferPrice(ctx, shopVariant, sellerId, order);
@@ -1858,7 +1858,7 @@ export class ProductVariantService {
                 continue;
             }
             if (pricing) {
-                await this.applyChannelPriceAndTax(variant, pricing.priceCtx);
+                await this.applyStorePriceAndTax(variant, pricing.priceCtx);
             }
             await this.channelAssignmentService.assignToStores(ctx, Product, variant.productId, [
                 targetStoreId,

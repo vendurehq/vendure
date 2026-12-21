@@ -147,7 +147,7 @@ export class McpCatalogQueryService {
         variants: ProductVariant[],
     ): Promise<ProductVariant[]> {
         const priced = await Promise.all(
-            variants.map(variant => this.productVariantService.applyChannelPriceAndTax(variant, ctx)),
+            variants.map(variant => this.productVariantService.applyStorePriceAndTax(variant, ctx)),
         );
         return priced.filter(variant => variant.listPrice != null);
     }

@@ -161,12 +161,12 @@ export class EntityHydrator {
                 if (options.applyProductVariantPrices === true) {
                     for (const relationWithEntities of relationsWithEntities) {
                         // Applied sequentially rather than with Promise.all: relation arrays are
-                        // unbounded in size, and applyChannelPriceAndTax() is applied per variant
+                        // unbounded in size, and applyStorePriceAndTax() is applied per variant
                         // the same way in ProductVariantService.assignProductVariantsToChannel()
                         const variants = this.getProductVariantsToPrice(relationWithEntities.entity);
                         await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
                         for (const variant of variants) {
-                            await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+                            await this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
                         }
                     }
                 }
@@ -381,7 +381,7 @@ export class EntityHydrator {
      * pushes them deliberately — and only some of its elements may be ProductVariants, so the type
      * is tested per element rather than sampled from element [0]. Sampling [0] was wrong in both
      * directions: a hole at [0] suppressed pricing for every real ProductVariant in the array, and
-     * a ProductVariant at [0] passed the holes behind it straight into applyChannelPriceAndTax(),
+     * a ProductVariant at [0] passed the holes behind it straight into applyStorePriceAndTax(),
      * which reads the variant's tax category and throws.
      */
     private getProductVariantsToPrice(entity: VendureEntity | VendureEntity[] | undefined): ProductVariant[] {
