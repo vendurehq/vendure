@@ -1,4 +1,4 @@
-import { defaultChannelJoinTable } from '@vendure/common/lib/upgrade-steps';
+import { defaultChannelJoinTable, InvalidUpgradeDecisionsError } from '@vendure/common/lib/upgrade-steps';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../../../command-host/__tests__/command-harness.js';
 
-import { InvalidDecisionsFileError, readUpgradeDecisions } from './decisions-file.js';
+import { loadUpgradeDecisions } from './decisions-file.js';
 import { detectUpgradeState, UpgradeStep } from './phase.js';
 import { PREFLIGHT_CODES, PreflightInput, runPreflight, versionFindings } from './preflight.js';
 import { upgradeStatusDefinition } from './status/upgrade-status.command.js';
@@ -384,7 +384,7 @@ describe('versionFindings()', () => {
     });
 });
 
-describe('readUpgradeDecisions()', () => {
+describe('loadUpgradeDecisions()', () => {
     let dir: string;
     beforeEach(() => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upgrade-decisions-'));
@@ -395,7 +395,7 @@ describe('readUpgradeDecisions()', () => {
         fs.writeFileSync(path.join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
 
     it('has no decisions without a file', () => {
-        expect(readUpgradeDecisions(dir)).toEqual({
+        expect(loadUpgradeDecisions(dir)).toEqual({
             file: path.join(dir, 'vendure-v4-upgrade.json'),
             exists: false,
             decisions: {},
@@ -416,7 +416,7 @@ describe('readUpgradeDecisions()', () => {
             rolling: true,
         };
         write('vendure-v4-upgrade.json', decisions);
-        expect(readUpgradeDecisions(dir)).toMatchObject({
+        expect(loadUpgradeDecisions(dir)).toMatchObject({
             exists: true,
             decisions,
             entitiesSource: 'decisions',
@@ -426,7 +426,7 @@ describe('readUpgradeDecisions()', () => {
     it('takes the entity mapping from vendure-v4-entities.json when the decisions have none', () => {
         write('vendure-v4-upgrade.json', { rolling: false });
         write('vendure-v4-entities.json', { Brand: { shape: 'StoreAware', channelJoinTable: 'brands' } });
-        expect(readUpgradeDecisions(dir)).toMatchObject({
+        expect(loadUpgradeDecisions(dir)).toMatchObject({
             decisions: {
                 rolling: false,
                 entities: { Brand: { shape: 'StoreAware', channelJoinTable: 'brands' } },
@@ -438,7 +438,7 @@ describe('readUpgradeDecisions()', () => {
     it('takes vendure-v4-entities.json when the decisions have an empty entity mapping, as core does', () => {
         write('vendure-v4-upgrade.json', { entities: {} });
         write('vendure-v4-entities.json', { Brand: 'StoreAware' });
-        expect(readUpgradeDecisions(dir)).toMatchObject({
+        expect(loadUpgradeDecisions(dir)).toMatchObject({
             decisions: { entities: { Brand: 'StoreAware' } },
             entitiesSource: 'entities-file',
         });
@@ -448,42 +448,42 @@ describe('readUpgradeDecisions()', () => {
         write('vendure-v4-upgrade.json', {
             entities: { Quote: 'Skip', Offer: { shape: 'Skip', channelJoinTable: 'offers' } },
         });
-        expect(readUpgradeDecisions(dir).decisions.entities).toEqual({
+        expect(loadUpgradeDecisions(dir).decisions.entities).toEqual({
             Quote: 'Skip',
             Offer: { shape: 'Skip', channelJoinTable: 'offers' },
         });
         write('vendure-v4-upgrade.json', {});
         write('vendure-v4-entities.json', { Quote: 'Skip' });
-        expect(readUpgradeDecisions(dir).decisions.entities).toEqual({ Quote: 'Skip' });
+        expect(loadUpgradeDecisions(dir).decisions.entities).toEqual({ Quote: 'Skip' });
     });
 
     it('refuses an unknown key, a wrong value and broken JSON, naming the key', () => {
         write('vendure-v4-upgrade.json', { customerPool: 'shared', rolling: 'yes' });
-        let error: InvalidDecisionsFileError | undefined;
+        let error: InvalidUpgradeDecisionsError | undefined;
         try {
-            readUpgradeDecisions(dir);
+            loadUpgradeDecisions(dir);
         } catch (e) {
-            error = e as InvalidDecisionsFileError;
+            error = e as InvalidUpgradeDecisionsError;
         }
-        expect(error).toBeInstanceOf(InvalidDecisionsFileError);
+        expect(error).toBeInstanceOf(InvalidUpgradeDecisionsError);
         expect(error?.problems.join('\n')).toMatch(/rolling/);
         expect(error?.problems.join('\n')).toMatch(/customerPool/);
         write('vendure-v4-upgrade.json', '{ nope');
-        expect(() => readUpgradeDecisions(dir)).toThrow(InvalidDecisionsFileError);
+        expect(() => loadUpgradeDecisions(dir)).toThrow(InvalidUpgradeDecisionsError);
     });
 
     it('reads vendure-v4-entities.json from the working directory, wherever the decisions file is', () => {
         fs.mkdirSync(path.join(dir, 'upgrade'));
         write('upgrade/decisions.json', { rolling: true });
         write('vendure-v4-entities.json', { Brand: 'StoreAware' });
-        expect(readUpgradeDecisions(dir, 'upgrade/decisions.json')).toMatchObject({
+        expect(loadUpgradeDecisions(dir, 'upgrade/decisions.json')).toMatchObject({
             decisions: { rolling: true, entities: { Brand: 'StoreAware' } },
             entitiesSource: 'entities-file',
         });
     });
 
     it('refuses a decisions file the caller names that does not exist', () => {
-        expect(() => readUpgradeDecisions(dir, 'other.json')).toThrow('does not exist');
+        expect(() => loadUpgradeDecisions(dir, 'other.json')).toThrow('does not exist');
     });
 });
 

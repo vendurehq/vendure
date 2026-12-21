@@ -1,15 +1,12 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { mergeConfig, PriceList, PriceListEntry, TransactionalConnection } from '@vendure/core';
+import { assertProductVariantPricesMigrated } from '@vendure/core/dist/migration-utils/v4_0_stores_prices';
 import {
-    mergeConfig,
     migrateChannelsToStores,
     migrateProductVariantPricesToPriceLists,
-    PriceList,
-    PriceListEntry,
     removeLegacyProductVariantPriceTable,
-    TransactionalConnection,
-} from '@vendure/core';
-import { assertProductVariantPricesMigrated } from '@vendure/core/dist/migration-utils/v4_0_stores_prices';
+} from '@vendure/core/upgrade';
 import { BehaviourSnapshot, captureBehaviour } from '@vendure/testing';
 import { DataSource, IsNull, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

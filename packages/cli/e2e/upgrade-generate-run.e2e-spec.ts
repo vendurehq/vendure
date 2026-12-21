@@ -180,9 +180,9 @@ export const config: VendureConfig = {
     }
 
     /** Runs the built CLI in the project, and returns the envelope of its JSON output. */
-    cli(args: string[], env: Record<string, string> = {}): CliRun {
+    cli(args: string[], env: Record<string, string> = {}, cwd: string = this.dir): CliRun {
         const child = spawnSync(process.execPath, [path.join(CLI_DIR, 'dist/cli.js'), ...args, '--json'], {
-            cwd: this.dir,
+            cwd,
             encoding: 'utf-8',
             env: {
                 ...process.env,
@@ -392,10 +392,22 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
             'preview saves the counts that the upgrade is expected to produce, and changes nothing',
             async () => {
                 const before = await project.snapshot();
-                const previewed = project.cli(['migrate', 'upgrade', 'preview', '--output', 'preview.json']);
+                const previewed = project.cli(['migrate', 'upgrade', 'preview', '--out', 'preview.json']);
 
                 expect(previewed.exitCode, previewed.envelope.error?.message).toBe(0);
                 expect(fs.existsSync(path.join(project.dir, 'preview.json'))).toBe(true);
+
+                // The paths of --out are relative to where the CLI started, not to the project.
+                const parent = path.dirname(project.dir);
+                const name = path.basename(project.dir);
+                const fromParent = project.cli(
+                    ['migrate', 'upgrade', 'preview', '--project', name, '--out', `${name}/again.json`],
+                    {},
+                    parent,
+                );
+                expect(fromParent.exitCode, fromParent.envelope.error?.message).toBe(0);
+                expect(fs.existsSync(path.join(project.dir, 'again.json'))).toBe(true);
+                expect(fs.existsSync(path.join(project.dir, name))).toBe(false);
                 expect(await project.snapshot()).toEqual(before);
             },
             RUN_TIMEOUT_MS,
@@ -425,6 +437,24 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
             'verify finds the upgrade complete',
             () => {
                 expectVerified(project, 'migrated');
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        // The path of --compare is relative to where the CLI started, not to the project.
+        it(
+            'verify --compare takes its path from the folder above the project',
+            () => {
+                const parent = path.dirname(project.dir);
+                const name = path.basename(project.dir);
+
+                const verified = project.cli(
+                    ['migrate', 'upgrade', 'verify', '--project', name, '--compare', `${name}/preview.json`],
+                    {},
+                    parent,
+                );
+                expect(verified.exitCode, JSON.stringify(verified.envelope.output?.findings)).toBe(0);
+                expect(verified.envelope.output.comparison).toMatchObject({ matches: true });
             },
             RUN_TIMEOUT_MS,
         );
@@ -569,7 +599,7 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
         it(
             'generate and run take the database to v4',
             () => {
-                const previewed = project.cli(['migrate', 'upgrade', 'preview', '--output', 'preview.json']);
+                const previewed = project.cli(['migrate', 'upgrade', 'preview', '--out', 'preview.json']);
                 expect(previewed.exitCode, previewed.envelope.error?.message).toBe(0);
 
                 const generated = project.cli(['migrate', 'upgrade', 'generate']);
@@ -723,7 +753,7 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
 
         beforeAll(async () => {
             project = await UpgradeProject.create(`fault-${part}-${statements}`);
-            const previewed = project.cli(['migrate', 'upgrade', 'preview', '--output', 'preview.json']);
+            const previewed = project.cli(['migrate', 'upgrade', 'preview', '--out', 'preview.json']);
             expect(previewed.exitCode, previewed.envelope.error?.message).toBe(0);
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 

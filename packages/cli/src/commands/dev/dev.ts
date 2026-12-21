@@ -34,11 +34,10 @@ import {
     signalToExitCode,
     writePrefixedLines,
 } from '../../shared/cli-process-utils.js';
+import { projectRootOrThrow, resolveProjectRoot } from '../../shared/project-root.js';
 import { getTypeScriptApi } from '../../shared/typescript-api.js';
-import { resolveCoreProjectDirectory } from '../../utilities/monorepo-utils.js';
 
-import { DevChildMonitor, DevRun, DEVSERVER_DETACHED_ENV_VAR } from './dev-run.js';
-import { DEV_DIR_FLAG } from './dev.command.js';
+import { DevChildMonitor, DevRun, DEVSERVER_DETACHED_ENV_VAR } from './dev-runner.js';
 
 export type DevTarget = 'all' | 'server' | 'worker' | 'dashboard';
 
@@ -58,7 +57,6 @@ interface DevProcessDefinition {
 }
 
 export interface DevOptions {
-    project?: string;
     serverEntry?: string;
     workerEntry?: string;
     viteConfig?: string;
@@ -106,6 +104,8 @@ export interface DevRunResult {
 
 export interface RunDevOptions {
     io: DevIo;
+    /** The directory the project is found from. */
+    cwd: string;
     /**
      * Stops the run when it aborts. The processes get SIGINT, as for Ctrl+C, whatever made the
      * caller abort: the command host aborts on SIGINT, on SIGTERM and on a cancel from
@@ -144,11 +144,11 @@ const reloadIgnoredFileNames = new Set([
 export async function runDev(
     targetArg: string | undefined,
     options: DevOptions,
-    { io, signal }: RunDevOptions,
+    { io, signal, cwd }: RunDevOptions,
 ): Promise<DevRunResult> {
     try {
         const target = normalizeDevTarget(targetArg);
-        const projectDir = resolveVendureProjectDirectory(process.cwd(), options.project);
+        const projectDir = resolveVendureProjectDirectory(cwd);
         const devProcessDefinitions = getDevProcessDefinitions(options, target);
         const processes =
             target === 'all'
@@ -334,7 +334,7 @@ export function normalizeDevTarget(targetArg?: string): DevTarget {
 }
 
 export function resolveVendureProjectDirectory(cwd: string, project?: string): string {
-    return resolveCoreProjectDirectory(cwd, project, DEV_DIR_FLAG);
+    return projectRootOrThrow(resolveProjectRoot(cwd, { project }), cwd);
 }
 
 interface DevChildOptions {

@@ -1,4 +1,5 @@
-import type { OrderPricingBackfillOptions, V4UpgradeDecisions } from '@vendure/core';
+import type { V4UpgradeDecisions } from '@vendure/common/lib/upgrade-steps';
+import type { OrderPricingBackfillOptions } from '@vendure/core/upgrade';
 
 import type { Finding } from '../preflight.js';
 import type { UpgradePreviewOutput } from '../preview/upgrade-preview.schema.js';

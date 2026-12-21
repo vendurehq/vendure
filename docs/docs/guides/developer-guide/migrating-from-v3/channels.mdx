@@ -46,7 +46,7 @@ It takes these flags:
 - `--default-channel-assignments global|store`: where the role grants on the default Channel go, as you will pass it to `migrateChannelsFromV3`. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel).
 - `--seller <code>`, `--seller-and-store <code>` and `--store <code>`: set the kind of one Channel. See [Overriding detection](#overriding-detection).
 - `--only <section>`: run only one section of the preview, such as `channels` or `role-assignments`. Repeat the flag for more.
-- `--output <file>`: also write the preview as JSON to a file. `npx vendure migrate upgrade verify --compare <file>` compares the migrated database with it.
+- `--out <file>`: also write the preview as JSON to a file. `npx vendure migrate upgrade verify --compare <file>` compares the migrated database with it.
 - `--compare <file>`: compare the counts of this preview with a saved one.
 - `--db-url <url>`: read another database, such as a read-only replica.
 - `--decisions <file>`: read another decisions file. The default is `vendure-v4-upgrade.json`.

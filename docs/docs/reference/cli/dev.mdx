@@ -22,7 +22,7 @@ vendure dev [target] [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `[target]`, `--target <target>` | `"all"` or `"server"` or `"worker"` or `"dashboard"` | What to run: all, server, worker or dashboard. Default: `"all"`. |
-| `--dir <dir>` | string | The Vendure project directory, resolved against the working directory. Needed when a workspace holds more than one. |
+| `--project <project>` | string | The Vendure project directory, resolved against the working directory. Needed when a workspace holds more than one. |
 | `--server-entry <server-entry>` | string | The TypeScript server entry file that calls bootstrap() (default: ./src/index.ts). |
 | `--worker-entry <worker-entry>` | string | The TypeScript worker entry file that calls bootstrapWorker() (default: ./src/index-worker.ts). |
 | `--vite-config <vite-config>` | string | The Vite config file the Dashboard uses (default: Vite config discovery). |
@@ -46,6 +46,6 @@ vendure dev [target] [options]
 
 ```bash
 vendure dev
-vendure dev server --dir apps/server
+vendure dev server --project apps/server
 vendure dev --inspect
 ```

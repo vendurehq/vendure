@@ -23,7 +23,7 @@ export const upgradeFinishDefinition = defineCommand({
         'it does nothing. It needs the v4 packages in the project.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration', 'rolling', 'legacy tables'],
     behavior: 'destructive',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     consents: {
         [BACKUP_CONSENT]:
             'The database has a backup. The removal drops the v3 tables, and it cannot be reverted.',
@@ -43,10 +43,7 @@ export const upgradeFinishDefinition = defineCommand({
         finishMigrationNotLoaded,
         finishFailed,
     ],
-    examples: [
-        'vendure migrate upgrade finish',
-        'vendure migrate upgrade finish --output-dir src/migrations',
-    ],
+    examples: ['vendure migrate upgrade finish', 'vendure migrate upgrade finish --out src/migrations'],
     plan: () => import('./upgrade-finish.plan.js'),
     run: () => import('./upgrade-finish.run.js'),
     render: () => import('./upgrade-finish.render.js'),

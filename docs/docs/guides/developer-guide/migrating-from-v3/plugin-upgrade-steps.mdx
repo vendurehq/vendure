@@ -77,7 +77,7 @@ The generated migration calls the step with the options of its declaration, and 
 `generate` writes the options into the call as a literal, so the migration does not read the package.json or the decisions file when it runs:
 
 ```ts
-import { migrateChannelsFromV3 } from "@vendure/core";
+import { migrateChannelsFromV3 } from "@vendure/core/upgrade";
 import { moveQuotesToStores } from "@acme/quotes-plugin/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 

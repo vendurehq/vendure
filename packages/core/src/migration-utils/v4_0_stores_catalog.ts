@@ -116,7 +116,7 @@ const defaultLog: Required<CatalogAssignmentsMigrationOptions>['log'] = {
  *
  * @example
  * ```ts
- * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores } from '\@vendure/core';
+ * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -269,7 +269,7 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *
  * @example
  * ```ts
- * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores, migrateStoreCatalog } from '\@vendure/core';
+ * import { migrateCatalogAssignmentsToStores, migrateChannelsToStores, migrateStoreCatalog } from '\@vendure/core/upgrade';
  *
  * export class V4Migration implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -383,7 +383,7 @@ export interface LegacyCatalogAssignmentRemovalResult {
  *
  * @example
  * ```ts
- * import { removeLegacyCatalogAssignmentTables } from '\@vendure/core';
+ * import { removeLegacyCatalogAssignmentTables } from '\@vendure/core/upgrade';
  *
  * export class RemoveLegacyTables implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {

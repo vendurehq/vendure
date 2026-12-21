@@ -42,7 +42,7 @@ export interface SkuConflict {
  *
  * @example
  * ```ts
- * import { findSkuConflicts, formatSkuConflicts, migrateStoreCatalog } from '\@vendure/core';
+ * import { findSkuConflicts, formatSkuConflicts, migrateStoreCatalog } from '\@vendure/core/upgrade';
  *
  * export class V4StoreCatalog1700000000000 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<void> {

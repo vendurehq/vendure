@@ -52,7 +52,7 @@ If the `2-schema` migration drops and re-adds an id column that the helper does 
 Call the helper **before** the generated statements:
 
 ```ts
-import { prepareEntityIdForeignKeys } from '@vendure/core';
+import { prepareEntityIdForeignKeys } from '@vendure/core/upgrade';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

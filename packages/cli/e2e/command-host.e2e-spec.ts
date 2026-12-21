@@ -44,8 +44,8 @@ function runCli(cwd: string, args: string[]): Promise<{ stdout: string; stderr: 
 /** Generates a migration in the project and applies it, so there is one to revert. */
 async function applyOneMigration(cwd: string): Promise<void> {
     for (const args of [
-        ['migrate', '--generate', 'First'],
-        ['migrate', '--run'],
+        ['migrate', 'generate', 'First'],
+        ['migrate', 'run'],
     ]) {
         const result = await runCli(cwd, args);
         if (result.exitCode !== 0) {
@@ -410,6 +410,8 @@ describe('Command host E2E', () => {
                 'auth_wait',
                 'auth_status',
                 'auth_logout',
+                'build',
+                'codemod',
                 'console_link',
                 'console_status',
                 'console_unlink',
@@ -431,6 +433,10 @@ describe('Command host E2E', () => {
                 'migrate_upgrade_verify',
                 'migrate_upgrade_finish',
                 'migrate_upgrade_rehearse',
+                'plugins',
+                'plugins_add',
+                'plugins_remove',
+                'schema',
                 'seed',
                 'store_merge',
             ]);

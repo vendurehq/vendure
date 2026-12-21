@@ -1,10 +1,6 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import {
-    migrateCatalogAssignmentsToStores,
-    migrateStoreCatalog,
-    Seller,
-    TransactionalConnection,
-} from '@vendure/core';
+import { Seller, TransactionalConnection } from '@vendure/core';
+import { migrateCatalogAssignmentsToStores, migrateStoreCatalog } from '@vendure/core/upgrade';
 import { QueryRunner, TableIndex } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

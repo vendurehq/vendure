@@ -3,8 +3,8 @@
  * Generates the CLI reference in `docs/docs/reference/cli/` from the command manifest of
  * `@vendure/cli` (`packages/cli/dist/vendure-commands.json`), which the CLI build writes. Every
  * command declared with `defineCommand` gets a section on the page of its top-level group. The
- * index lists the built-in commands that are not declared with `defineCommand` yet, with their
- * descriptions.
+ * index lists the commands that are not declared with `defineCommand`, which is `vendure mcp`, with
+ * their descriptions.
  *
  * Build `@vendure/cli` first, then run `bun run docs:generate-cli-docs`.
  */
@@ -16,6 +16,7 @@ import {
     readManifestFile,
 } from '@vendure/common/lib/command/manifest';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const repoRoot = path.join(__dirname, '../..');
@@ -27,12 +28,10 @@ const cliGuideUrl = '/guides/developer-guide/cli/';
 
 type JsonSchema = Record<string, any>;
 
-/** The parts of a Commander command definition of `@vendure/cli` that the index reads. */
-interface BuiltinCommand {
+/** A command that `@vendure/cli` registers on Commander directly, not declared with `defineCommand`. */
+interface CommanderCommand {
     name: string;
     description: string;
-    action?: unknown;
-    subcommands?: BuiltinCommand[];
 }
 
 /** The naming and exposure rules of the built CLI, so the reference names what the CLI uses. */
@@ -60,7 +59,7 @@ async function main() {
         process.exit(1);
     }
     const commands = mergeManifests([readManifestFile(manifestPath)]);
-    const builtins = await loadBuiltinCommands();
+    const commanderCommands = await loadCommanderCommands();
     rules = await loadCliRules();
 
     deleteGeneratedDocs(outputPath);
@@ -68,9 +67,9 @@ async function main() {
 
     const groups = groupByFirstSegment(commands);
     for (const [group, commands] of groups) {
-        writeFile(`${group}.mdx`, renderGroupPage(group, commands, builtins));
+        writeFile(`${group}.mdx`, renderGroupPage(group, commands));
     }
-    writeFile('index.mdx', renderIndex(groups, builtins));
+    writeFile('index.mdx', renderIndex(groups, commanderCommands));
     console.log(`Generated the CLI reference for ${commands.length} commands in ${outputPath}`);
 }
 
@@ -85,10 +84,16 @@ async function loadCliRules(): Promise<CliRules> {
     };
 }
 
-async function loadBuiltinCommands(): Promise<BuiltinCommand[]> {
-    const modulePath = path.join(cliDist, 'commands/builtins.js');
-    const { builtinCommandDefs } = (await import(modulePath)) as { builtinCommandDefs: BuiltinCommand[] };
-    return builtinCommandDefs;
+/** Registers them on a program of the CLI's own Commander, and reads their names and descriptions. */
+async function loadCommanderCommands(): Promise<CommanderCommand[]> {
+    const { registerMcpCommand } = await import(path.join(cliDist, 'commands/mcp/register-mcp-command.js'));
+    const { Command } = await import(createRequire(path.join(cliDist, 'cli.js')).resolve('commander'));
+    const program = new Command();
+    registerMcpCommand(program);
+    return program.commands.map((command: { name(): string; description(): string }) => ({
+        name: command.name(),
+        description: command.description(),
+    }));
 }
 
 function groupByFirstSegment(commands: MergedManifestCommand[]): Map<string, MergedManifestCommand[]> {
@@ -109,7 +114,10 @@ function frontMatter(title: string): string {
     return `---\ntitle: "${title}"\ngenerated: true\n---\n\n`;
 }
 
-function renderIndex(groups: Map<string, MergedManifestCommand[]>, builtins: BuiltinCommand[]): string {
+function renderIndex(
+    groups: Map<string, MergedManifestCommand[]>,
+    commanderCommands: CommanderCommand[],
+): string {
     const lines = [
         frontMatter('CLI'),
         'The reference of the `vendure` commands that `@vendure/cli` declares with `defineCommand`. It is ' +
@@ -151,21 +159,21 @@ function renderIndex(groups: Map<string, MergedManifestCommand[]>, builtins: Bui
             `[JSON output for scripts and agents](${cliGuideUrl}#json-output-for-scripts-and-agents).`,
     );
 
-    const notPorted = notPortedCommands(groups, builtins);
-    if (notPorted.length) {
+    if (commanderCommands.length) {
         lines.push(
             '',
             '## Commands without a generated reference',
             '',
-            'These commands are not declared with `defineCommand` yet, so they have no generated reference. ' +
-                'Run `vendure <command> --help` for their options. ' +
-                `The [CLI guide](${cliGuideUrl}) covers several of them.`,
+            'These commands are not declared with `defineCommand`, so they have no generated reference. ' +
+                '`vendure mcp` serves the Developer MCP over stdio, so its stdout belongs to the protocol and it ' +
+                'has no `--json` envelope. Run `vendure <command> --help` for their options. ' +
+                `The [CLI guide](${cliGuideUrl}#the-developer-mcp) covers them.`,
             '',
-            ...notPorted.map(
-                builtin =>
-                    `- \`vendure ${builtin.name}\`: ${escapeMdx(sentence(builtin.description))}` +
-                    (groups.has(builtin.name)
-                        ? ` Its subcommands are on the [\`vendure ${builtin.name}\`](${docsUrl}/${builtin.name}) page.`
+            ...commanderCommands.map(
+                command =>
+                    `- \`vendure ${command.name}\`: ${escapeMdx(sentence(command.description))}` +
+                    (groups.has(command.name)
+                        ? ` Its subcommands are on the [\`vendure ${command.name}\`](${docsUrl}/${command.name}) page.`
                         : ''),
             ),
         );
@@ -173,31 +181,8 @@ function renderIndex(groups: Map<string, MergedManifestCommand[]>, builtins: Bui
     return lines.join('\n') + '\n';
 }
 
-/**
- * The built-in commands that have no generated reference: one that runs an action of its own with
- * no `defineCommand` command at its path, or a group with no `defineCommand` command below it.
- */
-function notPortedCommands(groups: Map<string, MergedManifestCommand[]>, builtins: BuiltinCommand[]) {
-    return builtins.filter(builtin => {
-        const ported = groups.get(builtin.name) ?? [];
-        if (builtin.action) {
-            return !ported.some(command => command.path.length === 1);
-        }
-        return ported.length === 0;
-    });
-}
-
-function renderGroupPage(
-    group: string,
-    commands: MergedManifestCommand[],
-    builtins: BuiltinCommand[],
-): string {
+function renderGroupPage(group: string, commands: MergedManifestCommand[]): string {
     const lines = [frontMatter(`vendure ${group}`)];
-    const builtin = builtins.find(b => b.name === group);
-    // A built-in that runs an action of its own describes that action, not the group.
-    if (builtin && !builtin.action && commands.every(command => command.path.length > 1)) {
-        lines.push(escapeMdx(sentence(builtin.description)), '');
-    }
     for (const command of commands) {
         lines.push(...renderCommand(command), '');
     }

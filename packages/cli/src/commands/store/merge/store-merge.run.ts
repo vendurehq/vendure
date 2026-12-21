@@ -40,7 +40,7 @@ export async function run(input: StoreMergeInput, ctx: CommandContext) {
     try {
         ctx.progress('Previewing the merge');
         preview = await withCoreRunningInCli(() =>
-            requireProjectCore().previewStoreMergeOfDatabase(project.config, options),
+            requireProjectCore(ctx.cwd).previewStoreMergeOfDatabase(project.config, options),
         );
     } catch (e) {
         return fail(mergeFailed, { message: e instanceof Error ? e.message : String(e) });
@@ -63,7 +63,7 @@ export async function run(input: StoreMergeInput, ctx: CommandContext) {
     try {
         ctx.progress('Merging the Stores');
         return await withCoreRunningInCli(() =>
-            requireProjectCore().mergeStoresOfDatabase(project.config, {
+            requireProjectCore(ctx.cwd).mergeStoresOfDatabase(project.config, {
                 ...options,
                 expectedPreview: preview,
             }),

@@ -7,5 +7,5 @@
         "rootDir": "../src"
     },
     "exclude": ["../package.json"],
-    "files": ["../src/index.ts", "../typings.d.ts"]
+    "files": ["../src/index.ts", "../src/upgrade.ts", "../typings.d.ts"]
 }

@@ -1,4 +1,5 @@
-import { defaultConfig, Logger, mergeConfig, V4UpgradeVerification } from '@vendure/core';
+import { defaultConfig, Logger, mergeConfig } from '@vendure/core';
+import { V4UpgradeVerification } from '@vendure/core/upgrade';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,7 +42,17 @@ vi.mock('../../../shared/project-core.js', () => ({
         }
         throw new Error(`Cannot find module '${name}'`);
     },
-    requireProjectCore: () => project.core,
+    // Each module of the project's core has only its own functions
+    requireProjectCore: () => ({
+        runMigrations: project.core.runMigrations,
+        generateMigration: project.core.generateMigration,
+    }),
+    requireProjectCoreUpgrade: () =>
+        Object.fromEntries(
+            Object.entries(project.core).filter(
+                ([name]) => !['runMigrations', 'generateMigration'].includes(name),
+            ),
+        ),
     withCoreRunningInCli: (fn: () => Promise<unknown>) => fn(),
 }));
 
@@ -123,7 +134,7 @@ const verify = (input: Record<string, unknown> = {}) =>
 
 /** Runs finish with the `backup` consent its plan asks for, as a caller that agreed would. */
 async function finish(input: Record<string, unknown> = {}) {
-    const withDir = { dbUrl: `sqlite:${dbFile}`, outputDir: path.join(dir, 'migrations'), ...input };
+    const withDir = { dbUrl: `sqlite:${dbFile}`, out: path.join(dir, 'migrations'), ...input };
     const first = await runCommandInHarness(upgradeFinishDefinition, withDir);
     const need = first.envelope.needs?.find(n => n.kind === 'consent');
     if (!need || need.kind !== 'consent') {
@@ -238,7 +249,7 @@ describe('vendure migrate upgrade verify', () => {
         expect(envelope.error?.code).toBe('migrate.upgrade-needs-v4-packages');
     });
 
-    /** Saves the counts of a preview, as `preview --output` does. */
+    /** Saves the counts of a preview, as `preview --out` does. */
     function savePreview(counts: Record<string, number>) {
         const saved = path.join(dir, 'preview.json');
         fs.writeFileSync(saved, JSON.stringify({ counts }));
@@ -434,7 +445,7 @@ describe('vendure migrate upgrade finish', () => {
 
         const first = await runCommandInHarness(upgradeFinishDefinition, {
             dbUrl: `sqlite:${dbFile}`,
-            outputDir: path.join(dir, 'migrations'),
+            out: path.join(dir, 'migrations'),
         });
         expect(first.envelope.status).toBe('incomplete');
         expect(first.envelope.needs).toEqual([

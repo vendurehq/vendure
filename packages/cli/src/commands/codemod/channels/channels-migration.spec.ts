@@ -1,24 +1,14 @@
-import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
 import { ApiMessages, renameOutOfStockField } from './api-breaks.js';
 import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: {
-        warn: vi.fn(),
-        info: vi.fn(),
-        error: vi.fn(),
-        success: vi.fn(),
-        step: vi.fn(),
-        message: vi.fn(),
-    },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-    intro: vi.fn(),
-    outro: vi.fn(),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /** The parts of `@vendure/core` (v3 shape: the RequestContext has a Channel) the rules look at. */
@@ -133,7 +123,7 @@ const COPIED =
     'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
 
 beforeEach(() => {
-    vi.mocked(log.warn).mockClear();
+    vi.mocked(report.warn).mockClear();
 });
 
 // ─── ctx.channel.<field> ─────────────────────────────────────────────
@@ -301,18 +291,18 @@ export const strategy = new Multi();
     });
 });
 
-describe('log output of the renames', () => {
+describe('report output of the renames', () => {
     it('logs a file whose useGlobalOutOfStockThreshold was renamed by name only', () => {
-        const info = vi.mocked(log.info);
+        const info = vi.mocked(report.info);
         info.mockClear();
         transform(`const input = { useGlobalOutOfStockThreshold: true };\n`);
         expect(info).toHaveBeenCalledWith(expect.stringContaining('renamed useGlobalOutOfStockThreshold'));
     });
 
     it('warns when channelTokenKey is left because salesChannelTokenKey is set', () => {
-        vi.mocked(log.warn).mockClear();
+        vi.mocked(report.warn).mockClear();
         transform(`export const c = { apiOptions: { channelTokenKey: 'a', salesChannelTokenKey: 'b' } };\n`);
-        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('channelTokenKey is left'));
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('channelTokenKey is left'));
     });
 });
 

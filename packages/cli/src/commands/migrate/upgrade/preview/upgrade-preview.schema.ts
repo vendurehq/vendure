@@ -1,4 +1,8 @@
-import { UPGRADE_STEP_PHASES } from '@vendure/common/lib/upgrade-steps';
+import {
+    DEFAULT_CHANNEL_ASSIGNMENTS,
+    SELLER_CHANNEL_KINDS,
+    UPGRADE_STEP_PHASES,
+} from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
 import { pluginEntitiesSchema } from '../plugin-entities.js';
@@ -37,7 +41,7 @@ export const input = z.object({
         .describe(
             'Run only this section of the preview. Repeat the flag for more sections. Default: every section',
         ),
-    output: z
+    out: z
         .string()
         .optional()
         .describe(
@@ -48,11 +52,11 @@ export const input = z.object({
         .string()
         .optional()
         .describe(
-            'A preview saved with --output (or the --json output of the command). The command fails when a ' +
+            'A preview saved with --out (or the --json output of the command). The command fails when a ' +
                 'count of a section that both previews ran differs',
         ),
     defaultChannelAssignments: z
-        .enum(['global', 'store'])
+        .enum(DEFAULT_CHANNEL_ASSIGNMENTS)
         .optional()
         .describe(
             'Where the role grants on the default Channel go, as you will pass it to migrateChannelsFromV3(): ' +
@@ -82,7 +86,7 @@ export const input = z.object({
 
 export type UpgradePreviewInput = z.infer<typeof input>;
 
-const sellerChannelKind = z.enum(['store', 'seller', 'seller-and-store']);
+const sellerChannelKind = z.enum(SELLER_CHANNEL_KINDS);
 
 const nullableCount = z.number().nullable();
 
@@ -164,7 +168,7 @@ export const channelsSection = z.object({
                 .object({
                     defaultChannelAdmins: z
                         .object({
-                            defaultChannelAssignments: z.enum(['global', 'store']),
+                            defaultChannelAssignments: z.enum(DEFAULT_CHANNEL_ASSIGNMENTS),
                             assignmentCount: z.number(),
                             users: z.array(
                                 z.object({
@@ -257,7 +261,7 @@ export const roleAssignmentsSection = z.object({
         z.object({ roleId: z.string(), roleCode: z.string(), channelCodes: z.array(z.string()) }),
     ),
     defaultChannelGrants: z.object({
-        defaultChannelAssignments: z.enum(['global', 'store']),
+        defaultChannelAssignments: z.enum(DEFAULT_CHANNEL_ASSIGNMENTS),
         assignmentCount: z.number(),
         users: z.array(
             z.object({ userId: z.string(), identifier: z.string(), roleCodes: z.array(z.string()) }),
@@ -391,7 +395,7 @@ export const output = z.object({
         })
         .optional()
         .describe('The comparison with the preview of --compare'),
-    outputFile: z.string().optional().describe('The file that --output wrote'),
+    outputFile: z.string().optional().describe('The file that --out wrote'),
     pluginEntities: pluginEntitiesSchema,
     decisions: z
         .object({

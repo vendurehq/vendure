@@ -5,11 +5,11 @@ import {
     UpgradeStepDecisions,
     upgradeStepOptions,
     UpgradeStepPreview,
+    UPGRADE_DECISIONS_FILE,
 } from '@vendure/common/lib/upgrade-steps';
 import type { QueryRunner } from 'typeorm';
 
 import { requireFromProject } from '../../../../shared/project-core.js';
-import { DECISIONS_FILE_NAME } from '../decisions-file.js';
 import type { Finding } from '../preflight.js';
 import { errorMessage } from '../upgrade.errors.js';
 
@@ -56,7 +56,7 @@ export async function previewPluginSteps(
             code: PLUGIN_STEP_CODES.decisionsUnknown,
             severity: 'warning',
             message:
-                `"pluginSteps" in ${DECISIONS_FILE_NAME} gives options to steps that no installed package ` +
+                `"pluginSteps" in ${UPGRADE_DECISIONS_FILE} gives options to steps that no installed package ` +
                 `declares: ${unknown.join(', ')}. The upgrade does not use them.`,
             fix: {
                 description: 'Correct the name of the package or of the step export, or remove the entry',
@@ -144,7 +144,7 @@ function stepFinding(
         ...(finding.severity === 'decision'
             ? {
                   fix: {
-                      description: `Give the step the option it needs in "pluginSteps" of ${DECISIONS_FILE_NAME}: ${example}`,
+                      description: `Give the step the option it needs in "pluginSteps" of ${UPGRADE_DECISIONS_FILE}: ${example}`,
                   },
               }
             : {}),

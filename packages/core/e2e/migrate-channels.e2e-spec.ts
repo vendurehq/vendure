@@ -1,5 +1,5 @@
 import { testConfig } from '@tools/e2e/test-config';
-import { ChannelsMigrationReport } from '@vendure/core';
+import { ChannelsMigrationReport } from '@vendure/core/upgrade';
 import { Table } from 'typeorm';
 import { describe, expect } from 'vitest';
 

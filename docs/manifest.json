@@ -5923,6 +5923,16 @@
               "lastModified": "2026-11-24T21:04:14Z"
             },
             {
+              "title": "vendure build",
+              "slug": "build",
+              "file": "docs/reference/cli/build.mdx"
+            },
+            {
+              "title": "vendure codemod",
+              "slug": "codemod",
+              "file": "docs/reference/cli/codemod.mdx"
+            },
+            {
               "title": "vendure commands",
               "slug": "commands",
               "file": "docs/reference/cli/commands.mdx",
@@ -5977,10 +5987,25 @@
               "lastModified": "2026-12-21T08:29:16Z"
             },
             {
+              "title": "vendure plugins",
+              "slug": "plugins",
+              "file": "docs/reference/cli/plugins.mdx"
+            },
+            {
+              "title": "vendure schema",
+              "slug": "schema",
+              "file": "docs/reference/cli/schema.mdx"
+            },
+            {
               "title": "vendure seed",
               "slug": "seed",
               "file": "docs/reference/cli/seed.mdx",
               "lastModified": "2026-11-26T13:50:08+01:00"
+            },
+            {
+              "title": "vendure start",
+              "slug": "start",
+              "file": "docs/reference/cli/start.mdx"
             },
             {
               "title": "vendure store",

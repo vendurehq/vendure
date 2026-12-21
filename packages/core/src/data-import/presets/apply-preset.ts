@@ -22,10 +22,11 @@ import { StoreService } from '../../service/services/store.service';
 import { TaxCategoryService } from '../../service/services/tax-category.service';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
+import { BaseDataServices } from '../base-data/seed-base-data';
 
 import { createSuperAdminContext } from './preset-context';
 import { validatePresetOptions } from './preset-registry';
-import { PresetResult, PresetServices } from './preset-types';
+import { PresetResult } from './preset-types';
 import { presetDatabaseNotEmptyError } from './seed-errors';
 
 /**
@@ -63,7 +64,7 @@ export async function applyPreset(
     const preset = validatePresetOptions(presetName, options);
     const connection = app.get(TransactionalConnection);
     const sentinels = app.get(SeedSentinelService);
-    const services: PresetServices = {
+    const services: BaseDataServices = {
         configService: app.get(ConfigService),
         storeService: app.get(StoreService),
         marketService: app.get(MarketService),

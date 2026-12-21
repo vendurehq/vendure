@@ -22,25 +22,12 @@ export * from './i18n/index';
 export * from './job-queue/index';
 export {
     generateMigration,
-    generateV4UpgradeFinishMigration,
-    generateV4UpgradeSchemaMigration,
     mergeStoresOfDatabase,
-    previewChannelsMigrationOfDatabase,
-    previewOrderPricingBackfillOfDatabase,
     previewStoreMergeOfDatabase,
     revertLastMigration,
     runMigrations,
-    verifyV4UpgradeOfDatabase,
 } from './migrate';
-export type {
-    MigrationDiagnostic,
-    RunMigrationsOptions,
-    V4UpgradeFinishMigrationOptions,
-    V4UpgradeSchemaMigration,
-    V4UpgradeSchemaMigrationOptions,
-    V4UpgradeVerification,
-    V4UpgradeVerificationOptions,
-} from './migrate';
+export type { MigrationDiagnostic, RunMigrationsOptions } from './migrate';
 export * from './migration-utils/index';
 export * from './plugin/index';
 export * from './process-context/index';

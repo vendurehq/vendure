@@ -252,7 +252,7 @@ To preview the backfill itself, run [`previewOrderPricingBackfill`](/reference/t
 The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, run `npx vendure migrate upgrade generate`, then change the generated backfill migration to call the preview and stop:
 
 ```ts
-import { previewOrderPricingBackfill } from '@vendure/core';
+import { previewOrderPricingBackfill } from '@vendure/core/upgrade';
 
 // In the up() of <timestamp>-v4-upgrade-order-pricing-backfill.ts, on the copy only
 const preview = await previewOrderPricingBackfill(queryRunner, { v38RescaleRan: true });

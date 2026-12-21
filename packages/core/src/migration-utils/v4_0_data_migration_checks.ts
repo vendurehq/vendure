@@ -80,7 +80,7 @@ export interface V4DataMigrationFinding {
  *
  * @example
  * ```ts
- * import { checkV4DataMigrations } from '\@vendure/core';
+ * import { checkV4DataMigrations } from '\@vendure/core/upgrade';
  *
  * const queryRunner = dataSource.createQueryRunner();
  * try {

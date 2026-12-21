@@ -1,3 +1,4 @@
+import { UPGRADE_ENTITY_MAPPING_FILE } from '@vendure/common/lib/upgrade-steps';
 import {
     CallExpression,
     ClassDeclaration,
@@ -10,7 +11,7 @@ import {
 
 import { getCoreSymbolName, isCoreSymbol } from '../shared/core-symbols.js';
 
-import { EntityShape, MAPPING_FILE_NAME } from './mapping-file.js';
+import { EntityShape } from './mapping-file.js';
 import { isRequestContextType, TextEdit, UNINFERRED_SCOPE, unwrap } from './rules.js';
 
 export interface PlannedFlag {
@@ -84,7 +85,7 @@ const SHAPE_CHOICES = 'StoreAware, StoreRecord, Owned, PoolScoped or Child';
 
 export const EntityMessages = {
     unmapped: (name: string) =>
-        `${name} implements ChannelAware, which goes with Channel in v4. Set its shape in ${MAPPING_FILE_NAME} ` +
+        `${name} implements ChannelAware, which goes with Channel in v4. Set its shape in ${UPGRADE_ENTITY_MAPPING_FILE} ` +
         `(${SHAPE_CHOICES}) and run the codemod again: it rewrites the entity and its queries.`,
     customRelation: (name: string, shape: EntityShape) =>
         `${name} is mapped to ${shape}, but its channels relation has options or a join table the codemod ` +

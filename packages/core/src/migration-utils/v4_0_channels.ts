@@ -1,5 +1,6 @@
 import { Type } from '@vendure/common/lib/shared-types';
 import {
+    DefaultChannelAssignments,
     defaultChannelJoinTable,
     isSkippedUpgradeEntity,
     UPGRADE_ENTITY_SHAPES,
@@ -50,7 +51,7 @@ import {
     requireOrderStores,
 } from './v4_0_order_stores';
 import {
-    migrateOutOfStockThresholdToChannels,
+    migrateOutOfStockThresholdToStores,
     OutOfStockThresholdMigrationResult,
 } from './v4_0_out_of_stock_threshold';
 import { migratePaymentMethodOwners, PaymentMethodOwnersMigrationResult } from './v4_0_payment_method_owners';
@@ -66,11 +67,7 @@ import {
     migratePromotionAndShippingOwners,
     PromotionAndShippingOwnersMigrationResult,
 } from './v4_0_promotion_shipping_owners';
-import {
-    DefaultChannelAssignments,
-    migrateRoleAssignmentData,
-    removeLegacyRoleData,
-} from './v4_0_role_assignments';
+import { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 import {
     convertSellerChannels,
     SellerChannelConversionResult,
@@ -105,7 +102,7 @@ import {
     ProductVariantPricesMigrationResult,
     removeLegacyProductVariantPriceTable,
 } from './v4_0_stores_prices';
-import { migrateTrackInventoryToChannels, TrackInventoryMigrationResult } from './v4_0_track_inventory';
+import { migrateTrackInventoryToStores, TrackInventoryMigrationResult } from './v4_0_track_inventory';
 
 /**
  * @description
@@ -390,8 +387,8 @@ function channelsMigrationSteps(
             : { defaultChannelIsStorefront: options.defaultChannelIsStorefront };
     const steps: { [K in keyof ChannelsMigrationStepResults]: Step<K>['run'] } = {
         // These two set Channel values which migrateChannelsToStores copies
-        trackInventory: () => migrateTrackInventoryToChannels(queryRunner),
-        outOfStockThreshold: () => migrateOutOfStockThresholdToChannels(queryRunner),
+        trackInventory: () => migrateTrackInventoryToStores(queryRunner),
+        outOfStockThreshold: () => migrateOutOfStockThresholdToStores(queryRunner),
         channelsToStores: () => migrateChannelsToStores(queryRunner, { log }),
         // Sets the poolId columns NOT NULL, which is DDL: on MySQL and MariaDB it commits. It is
         // skipped once the v3 memberships are gone: an earlier run gave every Customer its pool.
@@ -478,7 +475,7 @@ export async function prepareChannelsMigration(
  * v4.0 data migration of a v3 database with Channels, in one call. It runs every data-migration
  * helper of the Channel redesign, in order, after the generated statements of the v4 migration:
  *
- * 1. `migrateTrackInventoryToChannels` and `migrateOutOfStockThresholdToChannels`
+ * 1. `migrateTrackInventoryToStores` and `migrateOutOfStockThresholdToStores`
  * 2. `migrateChannelsToStores`: a Store, Markets and a SalesChannel for each Channel
  * 3. `migrateCustomersToPools` and `migrateCustomerStoreLinks`
  * 4. `migrateRoleAssignmentData` and `narrowApiKeyRoleAssignments`
@@ -509,7 +506,7 @@ export async function prepareChannelsMigration(
  *
  * @example
  * ```ts
- * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core';
+ * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core/upgrade';
  * import entities from '../vendure-v4-entities.json';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {

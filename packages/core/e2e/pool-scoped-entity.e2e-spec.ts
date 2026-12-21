@@ -6,7 +6,6 @@ import {
     EventBus,
     ID,
     mergeConfig,
-    migratePoolScopedEntity,
     RequestContext,
     RequestContextService,
     SalesChannel,
@@ -15,6 +14,7 @@ import {
     StoreLinkService,
     TransactionalConnection,
 } from '@vendure/core';
+import { migratePoolScopedEntity } from '@vendure/core/upgrade';
 import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';

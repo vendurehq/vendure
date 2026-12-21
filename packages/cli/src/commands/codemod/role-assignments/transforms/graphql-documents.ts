@@ -1,9 +1,9 @@
-import { log } from '@clack/prompts';
 import fs from 'fs-extra';
 import type { DocumentNode, FieldNode, OperationDefinitionNode, SelectionSetNode } from 'graphql';
 import { SourceFile } from 'ts-morph';
 
 import { findGraphqlTemplates, graphql, maskSubstitutions } from '../../shared/graphql-templates.js';
+import { report } from '../../shared/report.js';
 import { Messages } from '../core-entities.js';
 
 type SelectionType = 'Role' | 'RoleList' | 'other';
@@ -217,7 +217,7 @@ export function transformGraphqlTemplates(sourceFile: SourceFile): number {
         }
         for (const note of result.notes) {
             const line = sourceFile.getLineAndColumnAtPos(start + note.offset).line;
-            log.warn(`${filePath}:${line} — ${note.message}`);
+            report.warn(`${filePath}:${line} — ${note.message}`);
         }
         if (result.changes > 0) {
             edits.push({ start, end, text: result.output });
@@ -239,12 +239,12 @@ export async function transformGraphqlFile(filePath: string): Promise<number> {
     const source = await fs.readFile(filePath, 'utf-8');
     const result = stripRoleChannelsFromGraphql(source);
     if (!result) {
-        log.warn(`${filePath} — could not be parsed as GraphQL, skipped.`);
+        report.warn(`${filePath} — could not be parsed as GraphQL, skipped.`);
         return 0;
     }
     for (const note of result.notes) {
         const line = source.slice(0, note.offset).split('\n').length;
-        log.warn(`${filePath}:${line} — ${note.message}`);
+        report.warn(`${filePath}:${line} — ${note.message}`);
     }
     if (result.changes > 0) {
         await fs.writeFile(filePath, result.output, 'utf-8');

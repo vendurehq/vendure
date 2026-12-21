@@ -49,7 +49,7 @@ The command prints the role assignments the migration writes and for how many Us
 For a longer report in code, which explains each section and estimates the run time, call [`previewRoleAssignmentMigration`](/reference/typescript-api/migration/preview-role-assignment-migration) from your own script:
 
 ```ts
-import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '@vendure/core';
+import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '@vendure/core/upgrade';
 
 const queryRunner = dataSource.createQueryRunner();
 // Pass the defaultChannelAssignments option you will migrate with, see below
@@ -124,7 +124,7 @@ import {
     migrateRoleAssignmentData,
     narrowApiKeyRoleAssignments,
     removeLegacyRoleData,
-} from '@vendure/core';
+} from '@vendure/core/upgrade';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

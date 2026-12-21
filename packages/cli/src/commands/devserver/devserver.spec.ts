@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 import { runCommandInHarness } from '../../command-host/__tests__/command-harness.js';
 import { createSpawn } from '../../command-host/spawn.js';
-import { DEVSERVER_DETACHED_ENV_VAR } from '../dev/dev-run.js';
+import { DEVSERVER_DETACHED_ENV_VAR } from '../dev/dev-runner.js';
 import {
     DevServerState,
     DevServerStateFile,
@@ -395,7 +395,7 @@ describe('devserver start', () => {
     const fakeDevScript = `
 const fs = require('node:fs');
 const path = require('node:path');
-const projectDir = process.argv[process.argv.indexOf('--dir') + 1];
+const projectDir = process.argv[process.argv.indexOf('--project') + 1];
 const file = path.join(projectDir, '.vendure', 'devserver.json');
 const write = status => {
     fs.mkdirSync(path.dirname(file), { recursive: true });

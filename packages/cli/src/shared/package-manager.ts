@@ -2,7 +2,7 @@ import type { CreateRecordPackageManager } from '@vendure/common/lib/create-reco
 import fs from 'fs-extra';
 import path from 'node:path';
 
-import { walkUp } from './project-validation.js';
+import { walkUp } from './walk-up.js';
 
 /** The package managers the CLI knows. It is the list `.vendure/create.json` can record. */
 export type PackageManager = CreateRecordPackageManager;
