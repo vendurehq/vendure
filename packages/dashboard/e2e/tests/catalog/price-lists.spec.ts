@@ -212,6 +212,35 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toHaveCount(1);
     });
 
+    // An edit states the entry it is based on, so it never overwrites what another admin saved meanwhile
+    test('keeps a price that another admin saved while the entry was being edited', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        const table = entriesTable(page);
+        const dialog = page.getByTestId('price-list-entry-dialog');
+        const percentageRow = table.getByRole('row').filter({ hasText: 'Percentage off' });
+        await expect(percentageRow).toContainText('20% off');
+
+        await percentageRow.getByTestId('dt-row-actions-trigger').click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+        await dialog.getByLabel('Percentage off').fill('30');
+        await fixtures.upsertPriceListEntries(
+            priceListId,
+            [{ productVariantId: variantId, type: 'PERCENTAGE_DISCOUNT', percentage: 25, minQuantity: 10 }],
+            storeCode,
+        );
+
+        await dialog.getByRole('button', { name: 'Save price' }).click();
+        await expect(dialog.getByTestId('price-list-entry-conflict')).toContainText(
+            'Someone else set it to 25% off',
+        );
+        await saveScreenshot(page, 'c2-entry-conflict');
+
+        // The second save is based on the price the other admin saved
+        await dialog.getByRole('button', { name: 'Save price' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(percentageRow).toContainText('30% off');
+    });
+
     // OSS-2003 — the variants of a list open in the price editor, next to the Store's base prices
     test('opens the variants of the list in the price editor', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
@@ -321,7 +350,7 @@ test.describe('price lists', () => {
         await expect(price).toHaveValue('1234.56');
         const contract = lists.filter({ hasText: 'E2E contract' }).filter({ hasText: storeCode });
         const discount = contract.getByRole('textbox', { name: /Percentage off.*quantity 10/ });
-        await expect(discount).toHaveValue('20');
+        await expect(discount).toHaveValue('30');
         await block.scrollIntoViewIfNeeded();
         await saveScreenshot(page, 'c2-variant-prices-across-markets');
 
@@ -330,7 +359,7 @@ test.describe('price lists', () => {
         await expect(page.getByText('Successfully updated product variant')).toBeVisible();
         await page.reload();
         await expect(price).toHaveValue('1300.00');
-        await expect(discount).toHaveValue('20');
+        await expect(discount).toHaveValue('30');
     });
 
     // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar

@@ -228,6 +228,8 @@ The prices of ProductVariants are the entries of [`PriceList`](/reference/typesc
 
 The Admin API keeps the `price` and `prices` inputs and fields of a variant, and the `ProductVariantPrice` GraphQL type, as a view of the active Store's base prices.
 
+To create, update and remove the entries of any PriceList, use the `savePriceListEntryChanges` mutation. One call takes at most 50 changes, counting upserts and removals together, and saves all of them or none. A script that imports or deletes more prices sends them in batches of 50.
+
 Removed:
 
 | v3                                                                                                                                                                 | v4                                                                                                                                                                                                      |

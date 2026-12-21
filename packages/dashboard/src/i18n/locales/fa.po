@@ -244,7 +244,6 @@ msgid "Updated"
 msgstr "به‌روزرسانی شد"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
-#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Failed to update global settings"
 msgstr "به‌روزرسانی تنظیمات عمومی ناموفق بود"
 
@@ -3695,6 +3694,10 @@ msgstr "با مالیات"
 msgid "Out of stock"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Someone else set it to {amount} while you were editing. Save price saves your change."
+msgstr ""
+
 #~ msgid "Add product options first"
 #~ msgstr "ابتدا گزینه‌های محصول را اضافه کنید"
 
@@ -5122,6 +5125,7 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Failed to delete the price"
 msgstr "حذف قیمت ممکن نشد"
 
@@ -6013,7 +6017,7 @@ msgstr "تعیین معیارهای فیلتر برای ستون {columnName}"
 #~ msgid "Link href"
 #~ msgstr "آدرس پیوند"
 
-#. placeholder {0}: row.original.percentage
+#. placeholder {0}: entry.percentage
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "{0}% off"
 msgstr ""
@@ -7564,6 +7568,10 @@ msgstr "وضعیت پیش‌نویس سفارش"
 msgid "Expired"
 msgstr "منقضی شده"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Someone else removed this price while you were editing. Save price adds it again."
+msgstr ""
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -7604,6 +7612,10 @@ msgstr "بازاریابی"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Markets"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Someone else changed or removed it while you were viewing it. Check the table and delete it again if needed."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
@@ -10880,6 +10892,10 @@ msgstr "حذف نمای عمومی ناموفق بود"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default language"
 msgstr "زبان پیش‌فرض"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "This list already has a price of {amount} for this variant and quantity. Save price replaces it."
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
