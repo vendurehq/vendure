@@ -1283,6 +1283,7 @@ export type FulfillmentLine = {
 
 export enum GlobalFlag {
     FALSE = 'FALSE',
+    /** Take the value from the Store. */
     INHERIT = 'INHERIT',
     TRUE = 'TRUE',
 }
@@ -4065,7 +4066,7 @@ export type Store = Node & {
     /** The Market of requests which name none */
     defaultMarket: Market;
     id: Scalars['ID']['output'];
-    /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+    /** The stock level below which a variant with useStoreOutOfStockThreshold may not be sold */
     outOfStockThreshold: Scalars['Int']['output'];
     /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
     trackInventory: Scalars['Boolean']['output'];
