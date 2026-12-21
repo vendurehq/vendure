@@ -401,4 +401,49 @@ describe('Job class', () => {
             });
         });
     });
+
+    describe('fail()', () => {
+        it('sets a job with retries left to RETRYING, and to FAILED on its last attempt', () => {
+            const job = new Job({ queueName: 'test', data: {}, retries: 1 });
+
+            job.start();
+            job.fail(new Error('boom'));
+            expect(job.state).toBe('RETRYING');
+            expect(job.isSettled).toBe(false);
+
+            job.start();
+            expect(job.attempts).toBe(2);
+            job.fail(new Error('boom'));
+            expect(job.state).toBe('FAILED');
+            expect(job.isSettled).toBe(true);
+        });
+
+        it('keeps a job which was cancelled while running CANCELLED when it has retries left', () => {
+            const job = new Job({ queueName: 'test', data: {}, retries: 1 });
+
+            job.start();
+            job.setProgress(50);
+            job.cancel();
+            job.fail(new Error('boom'));
+            expect(job.state).toBe('CANCELLED');
+            expect(job.isSettled).toBe(true);
+            expect(job.error).toBe('boom');
+            expect(job.progress).toBe(0);
+
+            job.start();
+            expect(job.state).toBe('CANCELLED');
+            expect(job.attempts).toBe(1);
+        });
+
+        it('keeps a job which was cancelled while running CANCELLED on its last attempt', () => {
+            const job = new Job({ queueName: 'test', data: {} });
+
+            job.start();
+            job.cancel();
+            job.fail(new Error('boom'));
+            expect(job.state).toBe('CANCELLED');
+            expect(job.isSettled).toBe(true);
+            expect(job.error).toBe('boom');
+        });
+    });
 });

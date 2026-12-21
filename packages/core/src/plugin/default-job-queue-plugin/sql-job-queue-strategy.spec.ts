@@ -1,5 +1,12 @@
 import { JobState } from '@vendure/common/lib/generated-types';
-import { describe, expect, it, vi } from 'vitest';
+import { ID } from '@vendure/common/lib/shared-types';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { ensureConfigLoaded } from '../../config/config-helpers';
+import { AutoIncrementIdStrategy } from '../../config/entity/auto-increment-id-strategy';
+import { setEntityIdStrategy } from '../../entity/set-entity-id-strategy';
+import { Job } from '../../job-queue/job';
 
 import { JobRecord } from './job-record.entity';
 import { serverSupportsSkipLocked, SqlJobQueueStrategy } from './sql-job-queue-strategy';
@@ -245,6 +252,182 @@ describe('SqlJobQueueStrategy', () => {
             expect(queries.every(q => q.lockMode === undefined)).toBe(true);
             expect(rawConnection.query).not.toHaveBeenCalled();
             expect(queryRunner.manager.transaction).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('cancelJob()', () => {
+        let dataSource: DataSource;
+        let strategy: SqlJobQueueStrategy;
+
+        beforeAll(async () => {
+            await ensureConfigLoaded();
+            setEntityIdStrategy(new AutoIncrementIdStrategy(), [JobRecord]);
+            dataSource = new DataSource({ type: 'sqljs', entities: [JobRecord], synchronize: true });
+            await dataSource.initialize();
+            strategy = new SqlJobQueueStrategy();
+            strategy.init({ get: () => ({ rawConnection: dataSource }) } as any);
+        });
+
+        afterAll(async () => {
+            await dataSource.destroy();
+        });
+
+        // Each test uses its own queue, so a job left behind by one test is not claimed by another.
+        let queueCount = 0;
+        const newQueueName = () => `cancel-test-${++queueCount}`;
+
+        /** Adds a job and claims it, as a worker does. Returns the id and the claimed job. */
+        async function addRunningJob(): Promise<{ id: ID; running: Job }> {
+            const queueName = newQueueName();
+            const added = await strategy.add(new Job({ queueName, data: {} }));
+            const running = await strategy.next(queueName);
+            if (!added.id || running?.id !== added.id) {
+                throw new Error('The added job was not claimed');
+            }
+            return { id: added.id, running };
+        }
+
+        it('cancels a job which has not settled', async () => {
+            const { id } = await addRunningJob();
+
+            const cancelled = await strategy.cancelJob(id);
+
+            expect(cancelled?.state).toBe(JobState.CANCELLED);
+            expect((await strategy.findOne(id))?.state).toBe(JobState.CANCELLED);
+        });
+
+        it('cancels a job which only the primary has, as when a replica lags', async () => {
+            const added = await strategy.add(new Job({ queueName: newQueueName(), data: {} }));
+            // findOne() may read from a replica, which does not have the new job yet.
+            const findOne = vi.spyOn(strategy, 'findOne').mockResolvedValue(undefined);
+
+            try {
+                const cancelled = await strategy.cancelJob(added.id as ID);
+
+                expect(cancelled?.state).toBe(JobState.CANCELLED);
+            } finally {
+                findOne.mockRestore();
+            }
+            expect((await strategy.findOne(added.id as ID))?.state).toBe(JobState.CANCELLED);
+        });
+
+        it('returns the stored job when the job completed before it was cancelled', async () => {
+            const { id, running } = await addRunningJob();
+            running.complete('done');
+            await strategy.update(running);
+
+            const result = await strategy.cancelJob(id);
+
+            expect(result?.state).toBe(JobState.COMPLETED);
+            expect(result?.result).toBe('done');
+            expect((await strategy.findOne(id))?.state).toBe(JobState.COMPLETED);
+        });
+
+        it('returns the stored job when the job completes between the read and the write', async () => {
+            const { id, running } = await addRunningJob();
+            const originalUpdate = strategy.update.bind(strategy);
+            const update = vi.spyOn(strategy, 'update').mockImplementationOnce(async cancelled => {
+                // The worker settles the job after cancelJob() has read it.
+                running.complete('done');
+                await originalUpdate(running);
+                await originalUpdate(cancelled);
+            });
+
+            try {
+                const result = await strategy.cancelJob(id);
+
+                expect(result?.state).toBe(JobState.COMPLETED);
+                expect((await strategy.findOne(id))?.state).toBe(JobState.COMPLETED);
+            } finally {
+                update.mockRestore();
+            }
+        });
+
+        it('keeps a stored cancellation when the worker then fails the job with retries left', async () => {
+            const queueName = newQueueName();
+            const added = await strategy.add(new Job({ queueName, data: {}, retries: 1 }));
+            const running = await strategy.next(queueName);
+            if (!running || running.id !== added.id) {
+                throw new Error('The added job was not claimed');
+            }
+
+            // The worker's job instance is not cancelled, because the cancellation poll has not
+            // run yet, so it goes to RETRYING. The update writes nothing to the settled record.
+            await strategy.cancelJob(running.id as ID);
+            running.fail(new Error('boom'));
+            expect(running.state).toBe(JobState.RETRYING);
+            await strategy.update(running);
+
+            expect((await strategy.findOne(running.id as ID))?.state).toBe(JobState.CANCELLED);
+            expect(await strategy.next(queueName)).toBeUndefined();
+        });
+
+        it('reads on the primary and holds no query runner while it updates', async () => {
+            const { id } = await addRunningJob();
+            const openPrimaryRunners = new Set<unknown>();
+            const events: string[] = [];
+            const originalCreateQueryRunner = dataSource.createQueryRunner.bind(dataSource);
+            const createQueryRunner = vi.spyOn(dataSource, 'createQueryRunner').mockImplementation(mode => {
+                const queryRunner = originalCreateQueryRunner(mode);
+                if (mode === 'master') {
+                    events.push('read on primary');
+                    openPrimaryRunners.add(queryRunner);
+                    const release = queryRunner.release.bind(queryRunner);
+                    queryRunner.release = () => (openPrimaryRunners.delete(queryRunner), release());
+                }
+                return queryRunner;
+            });
+            const originalUpdate = strategy.update.bind(strategy);
+            const update = vi.spyOn(strategy, 'update').mockImplementation(job => {
+                events.push(`update with ${openPrimaryRunners.size} open runners`);
+                return originalUpdate(job);
+            });
+
+            try {
+                await strategy.cancelJob(id);
+                await strategy.cancelJob(99999);
+            } finally {
+                createQueryRunner.mockRestore();
+                update.mockRestore();
+            }
+
+            expect(events).toEqual([
+                'read on primary',
+                'update with 0 open runners',
+                'read on primary',
+                // The unknown job
+                'read on primary',
+            ]);
+            expect(openPrimaryRunners.size).toBe(0);
+        });
+
+        it('releases the query runner when the read fails', async () => {
+            const { id } = await addRunningJob();
+            const released = vi.fn();
+            const originalCreateQueryRunner = dataSource.createQueryRunner.bind(dataSource);
+            const createQueryRunner = vi
+                .spyOn(dataSource, 'createQueryRunner')
+                .mockImplementationOnce(mode => {
+                    const queryRunner = originalCreateQueryRunner(mode);
+                    vi.spyOn(queryRunner.manager, 'getRepository').mockImplementation(() => {
+                        throw new Error('read failed');
+                    });
+                    const release = queryRunner.release.bind(queryRunner);
+                    queryRunner.release = () => (released(), release());
+                    return queryRunner;
+                });
+
+            try {
+                await expect(strategy.cancelJob(id)).rejects.toThrow('read failed');
+            } finally {
+                createQueryRunner.mockRestore();
+            }
+            expect(released).toHaveBeenCalledTimes(1);
+            expect((await strategy.findOne(id))?.state).toBe(JobState.RUNNING);
+        });
+
+        it('returns undefined for an unknown job', async () => {
+            expect(await strategy.cancelJob(99999)).toBeUndefined();
         });
     });
 

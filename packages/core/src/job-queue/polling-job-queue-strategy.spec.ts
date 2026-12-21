@@ -482,4 +482,64 @@ describe('PollingJobQueueStrategy', () => {
             { timeout: 2000, interval: 20 },
         );
     });
+
+    describe('with retries and no backoff delay', () => {
+        let retryStrategy: InMemoryJobQueueStrategy;
+        let retryProcess: ((job: Job) => Promise<any>) | undefined;
+
+        beforeEach(() => {
+            retryStrategy = new InMemoryJobQueueStrategy({
+                concurrency: 1,
+                pollInterval: 10,
+                backoffStrategy: () => 0,
+            });
+            retryStrategy.init({ get: () => ({ isWorker: false }) } as any);
+        });
+
+        afterEach(async () => {
+            if (retryProcess) {
+                await retryStrategy.stop('test', retryProcess);
+                retryProcess = undefined;
+            }
+            retryStrategy.destroy();
+        });
+
+        it('runs a failing job once more for its retry, then settles it as FAILED', async () => {
+            const attempts: number[] = [];
+            const process = (job: Job) => {
+                attempts.push(job.attempts);
+                return Promise.reject(new Error('boom'));
+            };
+            await retryStrategy.add(new Job({ id: 'job-1', queueName: 'test', data: {}, retries: 1 }));
+            retryProcess = process;
+            await retryStrategy.start('test', process);
+
+            await vi.waitFor(
+                async () => expect((await retryStrategy.findOne('job-1'))?.state).toBe(JobState.FAILED),
+                { timeout: 2000, interval: 10 },
+            );
+            expect(attempts).toEqual([1, 2]);
+        });
+
+        it('does not retry a job which was cancelled while running and then fails', async () => {
+            const attempts: number[] = [];
+            const process = async (job: Job) => {
+                attempts.push(job.attempts);
+                await retryStrategy.cancelJob(job.id as string);
+                throw new Error('boom');
+            };
+            await retryStrategy.add(new Job({ id: 'job-1', queueName: 'test', data: {}, retries: 1 }));
+            retryProcess = process;
+            await retryStrategy.start('test', process);
+
+            await vi.waitFor(() => expect(attempts.length).toBe(1), { timeout: 2000, interval: 10 });
+            // Give the queue time to claim the job again, which it would do with no backoff delay.
+            await new Promise(resolve => setTimeout(resolve, 200));
+
+            expect(attempts).toEqual([1]);
+            const stored = await retryStrategy.findOne('job-1');
+            expect(stored?.state).toBe(JobState.CANCELLED);
+            expect(stored?.attempts).toBe(1);
+        });
+    });
 });
