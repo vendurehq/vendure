@@ -1,6 +1,9 @@
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { QueryRunner } from 'typeorm';
 import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
+
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { MigrationSql } from './migration-sql';
 import { findTableReferences, lastSegment } from './table-references';
@@ -186,8 +189,6 @@ async function copyValues(
     return { copied, skipped: Number(count), relationRows };
 }
 
-const CHUNK_SIZE = 500;
-
 /** Copies the rows of a list relation field of the entities whose value rows were just copied. */
 async function copyRelationRows(
     sql: MigrationSql,
@@ -198,12 +199,12 @@ async function copyRelationRows(
     const { esc, tbl } = sql;
     const [legacyEntityId, legacyChannelId] = relation.legacyColumns.map(esc);
     let copied = 0;
-    for (let i = 0; i < entityIds.length; i += CHUNK_SIZE) {
+    for (const idChunk of chunk(entityIds, IN_LIST_CHUNK_SIZE)) {
         copied += await sql.run(
             `INSERT INTO ${tbl(relation.table)} (${relation.columns.map(esc).join(', ')})
              SELECT ${relation.legacyColumns.map(c => `l.${esc(c)}`).join(', ')} FROM ${tbl(relation.legacyTable)} l
              WHERE l.${legacyChannelId} = :channelId AND l.${legacyEntityId} IN (:...entityIds)`,
-            { channelId, entityIds: entityIds.slice(i, i + CHUNK_SIZE) },
+            { channelId, entityIds: idChunk },
         );
     }
     return copied;

@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, ListingStatus, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { DataSource, EntityMetadata } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
 import { escapeTablePath } from '../../../connection/escape-table-path';
+import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -89,7 +91,7 @@ export interface PriceListBuyerPriceItem {
  *
  * @internal
  */
-export const PRICE_LIST_RESOLUTION_CHUNK = 500;
+export const PRICE_LIST_RESOLUTION_CHUNK = IN_LIST_CHUNK_SIZE;
 
 /**
  * @description
@@ -298,8 +300,7 @@ export class PriceResolver {
             names: this.getNames(dataSource),
             targetCount: 1,
         });
-        for (let i = 0; i < variantIds.length; i += PRICE_LIST_RESOLUTION_CHUNK) {
-            const chunkIds = variantIds.slice(i, i + PRICE_LIST_RESOLUTION_CHUNK);
+        for (const chunkIds of chunk(variantIds, PRICE_LIST_RESOLUTION_CHUNK)) {
             const parameters: Record<string, unknown> = {
                 storeId: scope.storeId,
                 listed: ListingStatus.LISTED,

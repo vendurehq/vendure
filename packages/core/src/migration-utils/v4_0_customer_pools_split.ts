@@ -1,7 +1,9 @@
 // The writes of migrateCustomersToPools(): raw SQL that works on every supported database, and the
 // copy of a Customer which a split creates.
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner, Table } from 'typeorm';
 
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { Address } from '../entity/address/address.entity';
 import { Customer } from '../entity/customer/customer.entity';
 import { User } from '../entity/user/user.entity';
@@ -431,8 +433,7 @@ export class Sql {
 
     /** Sets a column of the rows with the given ids, 500 at a time. */
     async updateById(table: string, ids: string[], column: string, value: unknown) {
-        for (let i = 0; i < ids.length; i += 500) {
-            const batch = ids.slice(i, i + 500);
+        for (const batch of chunk(ids, IN_LIST_CHUNK_SIZE)) {
             await this.query(
                 `UPDATE ${this.t(table)} SET ${this.c(column)} = ${this.p(1)}
                  WHERE ${this.c('id')} IN (${batch.map((_, j) => this.p(j + 2)).join(', ')})`,

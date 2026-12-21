@@ -23,6 +23,22 @@ export function isObject(item: any): item is object {
     return item && typeof item === 'object' && !Array.isArray(item);
 }
 
+/**
+ * Splits an array into consecutive slices of at most `size` items, in order.
+ * Used to keep the number of parameters in a single `IN (...)` query bounded.
+ * A non-positive or non-finite `size` is rejected, because it would never advance.
+ */
+export function chunk<T>(items: readonly T[], size: number): T[][] {
+    if (!Number.isInteger(size) || size < 1) {
+        throw new RangeError(`chunk size must be a positive integer, got ${size}`);
+    }
+    const result: T[][] = [];
+    for (let i = 0; i < items.length; i += size) {
+        result.push(items.slice(i, i + size));
+    }
+    return result;
+}
+
 export function isClassInstance(item: any): boolean {
     // Even if item is an object, it might not have a constructor as in the
     // case when it is a null-prototype object, i.e. created using `Object.create(null)`.

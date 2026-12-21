@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { JobState, LanguageCode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { Observable } from 'rxjs';
 import {
@@ -24,6 +25,7 @@ import { ProductVariantOffer } from '../../../config/catalog/offer-selection-str
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
+import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { variantOfferedInStoreCondition } from '../../../connection/scope/store-catalog-membership';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
@@ -98,7 +100,7 @@ interface ListedInStores {
 }
 
 /** An IN list stays well within the bound-parameter limits of all supported drivers */
-const ID_CHUNK_SIZE = 500;
+const ID_CHUNK_SIZE = IN_LIST_CHUNK_SIZE;
 /** About 25 parameters per row: 500 rows per statement stay within SQLite's 32766 */
 const UPSERT_CHUNK_SIZE = 500;
 
@@ -1096,14 +1098,6 @@ export class IndexerController {
     private constrainIndexedText(text: string): string {
         return this.isPostgres() ? truncateToUtf8Bytes(text, POSTGRES_MAX_INDEXED_TEXT_BYTES) : text;
     }
-}
-
-function chunk<T>(values: T[], size: number): T[][] {
-    const chunks: T[][] = [];
-    for (let i = 0; i < values.length; i += size) {
-        chunks.push(values.slice(i, i + size));
-    }
-    return chunks;
 }
 
 function minOf(values: number[]): number | null {

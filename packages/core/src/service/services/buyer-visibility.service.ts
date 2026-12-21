@@ -1,5 +1,6 @@
 import { Injectable, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { createHash } from 'crypto';
 import DataLoader from 'dataloader';
@@ -19,6 +20,7 @@ import { BuyerVisibilityStrategy } from '../../config/catalog/buyer-visibility-s
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
@@ -620,11 +622,9 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         }
         const { entity, keyColumn, variantIdColumn } = this.getMembershipMetadata(set.strategyCode);
         const visible = new Set<string>();
-        const chunkSize = 500;
-        for (let i = 0; i < variantIds.length; i += chunkSize) {
-            const variantChunk = variantIds.slice(i, i + chunkSize);
-            for (let j = 0; j < set.keys.length; j += chunkSize) {
-                const keyChunk = set.keys.slice(j, j + chunkSize);
+        const chunkSize = IN_LIST_CHUNK_SIZE;
+        for (const variantChunk of chunk(variantIds, chunkSize)) {
+            for (const keyChunk of chunk(set.keys, chunkSize)) {
                 const rows: Array<{ variantId: ID }> = await this.connection
                     .getRepository(ctx, entity)
                     .createQueryBuilder('membership')

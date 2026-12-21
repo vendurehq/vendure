@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { generateAllCombinations, isClassInstance } from './shared-utils';
+import { chunk, generateAllCombinations, isClassInstance } from './shared-utils';
 
 describe('generateAllCombinations()', () => {
     it('works with an empty input array', () => {
@@ -51,4 +51,20 @@ describe('isClassInstance()', () => {
     });
 
     class Foo {}
+});
+
+describe('chunk()', () => {
+    it('splits into slices of at most size, preserving order', () => {
+        expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+    });
+    it('returns no slices for an empty array', () => {
+        expect(chunk([], 3)).toEqual([]);
+    });
+    it('returns one slice when size exceeds the length', () => {
+        expect(chunk([1, 2], 10)).toEqual([[1, 2]]);
+    });
+    it('rejects sizes that would never advance', () => {
+        expect(() => chunk([1], 0)).toThrow(RangeError);
+        expect(() => chunk([1], Infinity)).toThrow(RangeError);
+    });
 });

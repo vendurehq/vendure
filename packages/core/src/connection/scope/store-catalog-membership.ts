@@ -1,5 +1,6 @@
 import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { Brackets, EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { InternalServerError } from '../../common/error/errors';
@@ -18,6 +19,7 @@ import {
     rowFilterSql,
 } from '../../entity/store-assignment/store-assignment-registry';
 import { Store } from '../../entity/store/store.entity';
+import { IN_LIST_CHUNK_SIZE } from '../in-list-chunk-size';
 import { EntityOwner } from '../types';
 
 import { applyOwnerFilter, buildOwnerCondition } from './owner-filter';
@@ -403,12 +405,12 @@ export async function getStoreIdsOf(
         id != null && (!storeIds || storeIds.some(storeId => String(storeId) === String(id)));
     const add = (entityId: ID, storeId: ID) => result.get(String(entityId))?.add(String(storeId));
 
-    const idChunkSize = 500;
-    const storeIdChunks: Array<ID[] | undefined> = storeIds ? chunkIds(storeIds, idChunkSize) : [undefined];
+    const idChunkSize = IN_LIST_CHUNK_SIZE;
+    const storeIdChunks: Array<ID[] | undefined> = storeIds ? chunk(storeIds, idChunkSize) : [undefined];
 
     if (condition === 'member') {
         const rowFilter = Object.fromEntries(Object.keys(assignment.rowFilter).map(key => [key, IsNull()]));
-        for (const entityIdChunk of chunkIds(entityIds, idChunkSize)) {
+        for (const entityIdChunk of chunk(entityIds, idChunkSize)) {
             for (const storeIdChunk of storeIdChunks) {
                 const rows: Array<Record<string, ID>> = await manager.getRepository(assignment.target).find({
                     where: {
@@ -457,14 +459,6 @@ export async function getStoreIdsOf(
         }
     }
     return new Map([...result].map(([id, set]) => [id, [...set]]));
-}
-
-function chunkIds(ids: ID[], size: number): ID[][] {
-    const chunks: ID[][] = [];
-    for (let i = 0; i < ids.length; i += size) {
-        chunks.push(ids.slice(i, i + size));
-    }
-    return chunks;
 }
 
 /**
@@ -516,7 +510,7 @@ async function getOwners(
     chunkSize: number,
 ): Promise<Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>> {
     const results: Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }> = [];
-    for (const idChunk of chunkIds(entityIds, chunkSize)) {
+    for (const idChunk of chunk(entityIds, chunkSize)) {
         if (!assignment.ownerVia) {
             results.push(
                 ...(await manager.getRepository(entityType).find({

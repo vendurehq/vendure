@@ -15,7 +15,7 @@ import {
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { getGraphQlInputName } from '@vendure/common/lib/shared-utils';
+import { chunk, getGraphQlInputName } from '@vendure/common/lib/shared-utils';
 import DataLoader from 'dataloader';
 import { In, IsNull, Repository } from 'typeorm';
 
@@ -27,6 +27,7 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { applyOwnerFilter } from '../../connection/scope/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
@@ -55,7 +56,7 @@ import { ListingService } from './listing.service';
 import { ProductVariantService } from './product-variant.service';
 
 /** Maximum IDs per `IN (...)` query. */
-const ID_CHUNK_SIZE = 500;
+const ID_CHUNK_SIZE = IN_LIST_CHUNK_SIZE;
 /** Maximum changes which `saveEntryChanges()` checks and saves together, as a buyer price preview does. */
 const MAX_ENTRY_CHANGES = 50;
 
@@ -687,7 +688,7 @@ export class PriceListService {
         }
 
         const savedById = new Map<string, PriceListEntry>();
-        for (const idChunk of chunkArray(savedIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(savedIds, ID_CHUNK_SIZE)) {
             for (const entry of await repository.find({ where: { id: In(idChunk) } })) {
                 savedById.set(String(entry.id), entry);
             }
@@ -889,7 +890,7 @@ export class PriceListService {
             return entries;
         }
         const byId = new Map<string, ProductVariant>();
-        for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(ids, ID_CHUNK_SIZE)) {
             const variants = await this.productVariantService.findByIds(ctx, idChunk);
             for (const variant of variants) {
                 byId.set(String(variant.id), variant);
@@ -1047,7 +1048,7 @@ export class PriceListService {
         variantIds: ID[],
     ): Promise<Set<string>> {
         const listed = new Set<string>();
-        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(variantIds, ID_CHUNK_SIZE)) {
             const listings = await this.connection.getRepository(ctx, Listing).find({
                 where: { sellerId, productVariantId: In(idChunk) },
                 select: { id: true, productVariantId: true },
@@ -1072,7 +1073,7 @@ export class PriceListService {
             return [];
         }
         const variantsById = new Map<string, { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
-        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(variantIds, ID_CHUNK_SIZE)) {
             const variants = await this.connection
                 .getRepository(ctx, ProductVariant)
                 .createQueryBuilder('variant')
@@ -1290,14 +1291,6 @@ function deduplicateIds(ids: ID[]): ID[] {
         }
     }
     return result;
-}
-
-function chunkArray<T>(items: T[], size: number): T[][] {
-    const chunks: T[][] = [];
-    for (let i = 0; i < items.length; i += size) {
-        chunks.push(items.slice(i, i + size));
-    }
-    return chunks;
 }
 
 /**

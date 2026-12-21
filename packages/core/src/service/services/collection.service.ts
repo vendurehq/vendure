@@ -17,6 +17,7 @@ import {
 import { pick } from '@vendure/common/lib/pick';
 import { ROOT_COLLECTION_NAME } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { merge } from 'rxjs';
 import { debounceTime, filter } from 'rxjs/operators';
@@ -38,6 +39,7 @@ import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -260,8 +262,8 @@ export class CollectionService implements OnModuleInit {
                 );
                 job.setProgress(Math.ceil((completed / collectionIds.length) * 100));
                 // To avoid performance issues on huge collections we first split the affected variant ids into chunks
-                this.chunkArray(affectedVariantIds, 50000).forEach(chunk =>
-                    this.eventBus.publish(new CollectionModificationEvent(ctx, collection, chunk)),
+                chunk(affectedVariantIds, 50000).forEach(part =>
+                    this.eventBus.publish(new CollectionModificationEvent(ctx, collection, part)),
                 );
             } catch (e: any) {
                 const translatedCollection = this.translator.translate(collection, globalCtx);
@@ -1011,7 +1013,7 @@ export class CollectionService implements OnModuleInit {
             const deletedColl = new Collection(coll);
             // To avoid performance issues on huge collections, we first delete the links
             // between the product variants and the collection by chunks
-            const chunkedDeleteIds = this.chunkArray(affectedVariantIds, 500);
+            const chunkedDeleteIds = chunk(affectedVariantIds, IN_LIST_CHUNK_SIZE);
             for (const chunkedDeleteId of chunkedDeleteIds) {
                 await this.connection
                     .getRepository(ctx, Collection)
@@ -1160,15 +1162,6 @@ export class CollectionService implements OnModuleInit {
             : this.configArgService.parseInputList('CollectionFilter', input.filters, previous);
     }
 
-    private chunkArray = <T>(array: T[], chunkSize: number): T[][] => {
-        const results = [];
-        for (let i = 0; i < array.length; i += chunkSize) {
-            results.push(array.slice(i, i + chunkSize));
-        }
-
-        return results;
-    };
-
     /**
      * Applies the CollectionFilters and returns the IDs of ProductVariants that need to be added or removed.
      */
@@ -1255,22 +1248,22 @@ export class CollectionService implements OnModuleInit {
         // them. Reporting success for a write which did not happen leaves the Collection contents
         // permanently out of sync with the search index and the storefront.
         const writeMembership = async (transactionalEntityManager: EntityManager) => {
-            const chunkedDeleteIds = this.chunkArray(toRemoveIds, 5000);
-            const chunkedAddIds = this.chunkArray(toAddIds, 5000);
+            const chunkedDeleteIds = chunk(toRemoveIds, 5000);
+            const chunkedAddIds = chunk(toAddIds, 5000);
             await Promise.all([
                 // Delete variants that should no longer be in the collection
-                ...chunkedDeleteIds.map(chunk =>
+                ...chunkedDeleteIds.map(part =>
                     transactionalEntityManager
                         .createQueryBuilder()
                         .relation(Collection, 'productVariants')
                         .of(collection)
-                        .remove(chunk),
+                        .remove(part),
                 ),
                 // Add the variants that should be in the collection. `toAddIds` was computed from a
                 // snapshot taken before this transaction, so a concurrent run of this method for
                 // the same Collection may have inserted some of these rows in the meantime. Rows
                 // which are already there are ignored rather than failing on a duplicate key.
-                ...chunkedAddIds.map(chunk =>
+                ...chunkedAddIds.map(part =>
                     this.ignoreExistingRows(
                         transactionalEntityManager
                             .createQueryBuilder()
@@ -1283,7 +1276,7 @@ export class CollectionService implements OnModuleInit {
                                 junction.productVariantIdColumn,
                             ])
                             .values(
-                                chunk.map(id => ({
+                                part.map(id => ({
                                     [junction.collectionIdColumn]: collection.id,
                                     [junction.productVariantIdColumn]: id,
                                 })),

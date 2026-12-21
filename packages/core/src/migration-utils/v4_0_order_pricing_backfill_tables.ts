@@ -1,4 +1,5 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { randomUUID } from 'crypto';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
@@ -194,8 +195,7 @@ export class BackfillTables {
         if (!rows.length || !properties.length) {
             return;
         }
-        for (let offset = 0; offset < rows.length; offset += batchSize) {
-            const batch = rows.slice(offset, offset + batchSize);
+        for (const batch of chunk(rows, batchSize)) {
             const params: unknown[] = [];
             const p = (value: unknown) => this.param(params.push(value) - 1);
             // The row's values, in the order of `names`, as parameters.
@@ -277,8 +277,7 @@ export class BackfillTables {
             ...(discriminator ? [this.discriminator(metadata)] : []),
             ...properties.map(property => this.col(metadata, property)),
         ];
-        for (let offset = 0; offset < rows.length; offset += batchSize) {
-            const batch = rows.slice(offset, offset + batchSize);
+        for (const batch of chunk(rows, batchSize)) {
             const params: unknown[] = [];
             const p = (value: unknown) => this.param(params.push(value) - 1);
             const tuples = batch.map(
