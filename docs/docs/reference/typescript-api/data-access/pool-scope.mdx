@@ -4,7 +4,7 @@ generated: true
 ---
 ## getActivePoolId
 
-<GenerationInfo sourceFile="packages/core/src/connection/scope/pool-scope.ts" sourceLine="135" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/pool-scope.ts" sourceLine="135" packageName="@vendure/core" since="4.0.0" />
 
 The id of the [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) whose accounts the given context acts on: the pool of its
 Store. Every lookup of a Customer or a customer User by email address, every login, and every
@@ -40,7 +40,7 @@ Parameters
 
 ## getReadPoolId
 
-<GenerationInfo sourceFile="packages/core/src/connection/scope/pool-scope.ts" sourceLine="161" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/pool-scope.ts" sourceLine="161" packageName="@vendure/core" since="4.0.0" />
 
 The pool whose pool-scoped entities a read in the given context sees, or `undefined` for every
 pool. A global context outside the Shop API reads every pool: a global administrator, or a job
@@ -62,7 +62,7 @@ Parameters
 
 ## isInReadPool
 
-<GenerationInfo sourceFile="packages/core/src/connection/scope/pool-scope.ts" sourceLine="204" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/pool-scope.ts" sourceLine="204" packageName="@vendure/core" since="4.0.0" />
 
 Whether the given pool-scoped entity is in the pool which a read in the given context sees (see
 [getReadPoolId](/reference/typescript-api/data-access/pool-scope#getreadpoolid)).

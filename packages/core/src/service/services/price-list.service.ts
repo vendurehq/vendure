@@ -914,10 +914,11 @@ export class PriceListService {
 
     private async getEditableOrThrow(ctx: RequestContext, id: ID): Promise<PriceList> {
         const list = await this.getReadableOrThrow(ctx, id);
-        return this.ownerAccessChecker.getEditableOrThrow(ctx, list, [
+        await this.ownerAccessChecker.assertCanEdit(ctx, list, [
             Permission.UpdateCatalog,
             Permission.UpdatePriceList,
         ]);
+        return list;
     }
 
     private assertRules(list: PriceList) {
