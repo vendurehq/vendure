@@ -1,4 +1,5 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import type { ExternalLinePrice } from '../../config/order/order-pricing-strategy';
 import { InternalServerError } from '../error/errors';
@@ -6,13 +7,22 @@ import { InternalServerError } from '../error/errors';
 import { isPromotionAdjustment } from './promotion-adjustments';
 
 /**
- * The `linePrices` of the input by OrderLine ID, checked: one entry per line, a non-negative
- * integer price, and parts as {@link ExternalLinePrice} describes them.
+ * The `linePrices` of the input by OrderLine ID, checked: one entry per line of the Order, a
+ * non-negative integer price, and parts as {@link ExternalLinePrice} describes them.
  */
-export function linePriceMap(linePrices: ExternalLinePrice[]): Map<string, ExternalLinePrice> {
+export function linePriceMap(
+    linePrices: ExternalLinePrice[],
+    orderLineIds: ID[],
+): Map<string, ExternalLinePrice> {
+    const lineIds = new Set(orderLineIds.map(String));
     const map = new Map<string, ExternalLinePrice>();
     for (const linePrice of linePrices) {
         const key = String(linePrice.orderLineId);
+        if (!lineIds.has(key)) {
+            throw new InternalServerError(
+                `linePrices has an entry for ${key}, which is no OrderLine of the Order`,
+            );
+        }
         if (map.has(key)) {
             throw new InternalServerError(`linePrices has more than one entry for the OrderLine ${key}`);
         }

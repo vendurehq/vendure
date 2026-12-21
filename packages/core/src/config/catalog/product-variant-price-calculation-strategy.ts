@@ -27,9 +27,10 @@ export interface ProductVariantPriceCalculationStrategy extends InjectableStrate
 
     /**
      * @description
-     * Whether a price preview can show the effect of a changed {@link PriceList} or Market price
-     * on the prices of this strategy: the price depends only on the input price and the tax rates. When it isn't `true` for both this strategy and the
-     * {@link ProductVariantBuyerPriceStrategy}, a preview of such a change returns no price.
+     * Whether a price preview can show the effect of a changed {@link PriceList} or Market price on
+     * the prices of this strategy: the price depends only on the input price and the tax rates.
+     * When it isn't `true` for both this strategy and the {@link ProductVariantBuyerPriceStrategy},
+     * a preview of such a change returns no price.
      *
      * A layer over a strategy that sets it has it too, unless the layer sets its own value. A layer
      * whose price reads other data sets it to `false`.

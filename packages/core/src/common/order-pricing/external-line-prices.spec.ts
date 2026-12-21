@@ -14,13 +14,14 @@ describe('linePriceMap()', () => {
     const linePrice = (parts: object) => ({ orderLineId: 1, price: 2470, priceIncludesTax: false, ...parts });
 
     it('maps the line prices by OrderLine ID', () => {
-        const map = linePriceMap([linePrice({}), linePrice({ orderLineId: 2 })]);
+        const map = linePriceMap([linePrice({}), linePrice({ orderLineId: 2 })], [1, 2, 3]);
 
         expect([...map.keys()]).toEqual(['1', '2']);
     });
 
     it.each([
         [[linePrice({}), linePrice({})], 'more than one entry for the OrderLine 1'],
+        [[linePrice({ orderLineId: 'erp-10' })], 'erp-10, which is no OrderLine of the Order'],
         [[linePrice({ price: -1 })], 'non-negative integer prices'],
         [[linePrice({ price: 24.7 })], 'non-negative integer prices'],
         [
@@ -51,6 +52,6 @@ describe('linePriceMap()', () => {
         ],
         [[linePrice({ charges: [erpCharge, erpCharge] })], 'more than once'],
     ])('rejects invalid line prices %#', (linePrices, message) => {
-        expect(() => linePriceMap(linePrices as any)).toThrow(message);
+        expect(() => linePriceMap(linePrices as any, [1, 2])).toThrow(message);
     });
 });

@@ -579,7 +579,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         if (reason === 'split') {
             return [];
         }
-        const quotes = linePrices && linePriceMap(linePrices);
+        const quotes =
+            linePrices &&
+            linePriceMap(
+                linePrices,
+                order.lines.map(line => line.id),
+            );
         if (reason === 'modification') {
             return this.priceModifiedLines(ctx, order, changedLineIds, quotes);
         }

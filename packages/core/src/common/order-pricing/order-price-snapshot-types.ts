@@ -69,12 +69,12 @@ export interface PricedAdjustment {
 
 /**
  * @description
- * Who owns a charge or a non-promotion adjustment of an OrderLine, or a non-promotion discount of
- * a ShippingLine. Vendure sets `PRICING` on a part that the {@link OrderPricingStrategy} added to
- * its result, such as a deposit that a strategy layer adds: one that the line didn't have when
- * the run started, and that the strategy didn't mark `keep`. Such a part is an output of the run. The next run's input leaves it out, and the strategy returns it again on every
- * run, as it does its `PRICING` surcharges. A strategy adds its parts to its result, not to the
- * lines of its input.
+ * Who owns a charge or a non-promotion adjustment of an OrderLine, or a non-promotion discount of a
+ * ShippingLine. Vendure sets `PRICING` on a part that the {@link OrderPricingStrategy} added to its
+ * result, such as a deposit that a strategy layer adds: one that the line didn't have when the run
+ * started, and that the strategy didn't mark `keep`. Such a part is an output of the run. The next
+ * run's input leaves it out, and the strategy returns it again on every run, as it does its
+ * `PRICING` surcharges. A strategy adds its parts to its result, not to the lines of its input.
  *
  * A part that the strategy adds keeps its tax apart from the rest of its line, so that the next
  * run can take it off exactly: a charge in its own `taxLines`, or, for an adjustment or a charge

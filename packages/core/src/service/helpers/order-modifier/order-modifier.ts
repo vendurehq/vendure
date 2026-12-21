@@ -1099,6 +1099,12 @@ export class OrderModifier {
             // A coupon code only has an effect through its Promotion, which a freeze does not apply
             throw new UserInputError('error.modify-order-freeze-promotions-coupon-codes-conflict');
         }
+        // The pricing strategy treats a line without an initialListPrice as new, and refuses it
+        // when it has no buyer price. A line that an earlier modification added may have none, so
+        // every line the Order has before this one is marked as priced.
+        for (const line of order.lines) {
+            line.initialListPrice ??= line.listPrice;
+        }
         let currentItemsCount = summate(order.lines, 'quantity');
         const updatedOrderLineIds: ID[] = [];
         const refundInputArray = Array.isArray(input.refunds)
