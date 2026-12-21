@@ -207,7 +207,7 @@ export interface ChannelsMigrationOptions {
      *
      * @default 'detect'
      */
-    allStores?: StoreCatalogMigrationOptions['allStores'];
+    allExceptStores?: StoreCatalogMigrationOptions['allExceptStores'];
     /**
      * @description
      * The v4 shape of each plugin entity which was `ChannelAware` in v3: the content of
@@ -418,7 +418,8 @@ function channelsMigrationSteps(
                 ? narrowApiKeyRoleAssignments(queryRunner)
                 : undefined,
         catalogAssignments: () => migrateCatalogAssignmentsToStores(queryRunner, { log }),
-        storeCatalog: () => migrateStoreCatalog(queryRunner, { log, allStores: options.allStores }),
+        storeCatalog: () =>
+            migrateStoreCatalog(queryRunner, { log, allExceptStores: options.allExceptStores }),
         // Before sellerChannels, which deletes the rows of the Stores it removes
         storeCustomFieldValues: () => migrateStoreCustomFieldValues(queryRunner),
         orderLineSellers: () => migrateOrderLineSellers(queryRunner),

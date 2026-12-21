@@ -3,7 +3,7 @@
 exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > migrates the catalog and reports the counts 1`] = `
 {
   "result": {
-    "allStores": [
+    "allExceptStores": [
       "__default_channel__",
     ],
     "collectionStoreRows": {
@@ -22,6 +22,10 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
       "productOptionGroups": 1,
     },
     "migrated": true,
+    "onlyStores": [
+      "alices-wares",
+      "bobs-parts",
+    ],
     "owned": {
       "assets": 1,
       "collections": 0,
@@ -34,10 +38,6 @@ exports[`migrateStoreCatalog() with the multivendor fixture > 'multivendor' > mi
       "hidden": 0,
       "removed": 4,
     },
-    "selectedStores": [
-      "alices-wares",
-      "bobs-parts",
-    ],
   },
   "rows": {
     "collectionStore": [

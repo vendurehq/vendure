@@ -31,9 +31,9 @@ describe('migrateStoreCatalog()', () => {
     storeCatalogMigrationSuite(v3ChannelFixtures, testConfig());
 
     // Only the default Channel's Store becomes ALL: the others keep their rows and Listings
-    describe.each([regions, b2bSegments])("allStores: 'defaultOnly' on $name", fixture => {
+    describe.each([regions, b2bSegments])("allExceptStores: 'defaultOnly' on $name", fixture => {
         it(
-            'makes only the default Store ALL, and each Store lists what its Channel had',
+            'makes only the default Store ALL_EXCEPT, and each Store lists what its Channel had',
             async () => {
                 const loaded = await loadFixture(
                     { ...fixture, name: `${fixture.name}_default_only` },
@@ -47,11 +47,11 @@ describe('migrateStoreCatalog()', () => {
                     await rewindStoreCatalogToV3(queryRunner);
 
                     const result = await migrateStoreCatalog(queryRunner, {
-                        allStores: 'defaultOnly',
+                        allExceptStores: 'defaultOnly',
                         log: { info: () => undefined, warn: () => undefined },
                     });
 
-                    expect(result.allStores).toEqual(['__default_channel__']);
+                    expect(result.allExceptStores).toEqual(['__default_channel__']);
                     expect({ result, rows: await readRows(queryRunner) }).toMatchSnapshot();
                     await expectViewsAsBefore(queryRunner, before);
                 } finally {
@@ -181,7 +181,7 @@ describe('migrateStoreCatalog()', () => {
                 log: { info: () => undefined, warn: () => undefined },
             });
 
-            expect(result.allStores).toEqual(['__default_channel__', 'at', 'de']);
+            expect(result.allExceptStores).toEqual(['__default_channel__', 'at', 'de']);
             expect(result.madeGlobal).toEqual({
                 collections: 1,
                 facets: 1,

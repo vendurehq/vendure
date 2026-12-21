@@ -94,7 +94,7 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
 
         it('a Store whose Channel had every global product is ALL, with exception rows only', async () => {
             const rows = await readRows(queryRunner);
-            for (const code of result.allStores) {
+            for (const code of result.allExceptStores) {
                 const ofStore = (list: string[]) => list.filter(row => row.startsWith(`${code} `));
                 // Rows remain only for products and collections of other owners, or off sale
                 for (const row of [...ofStore(rows.productStore), ...ofStore(rows.collectionStore)]) {
@@ -104,8 +104,8 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                     expect(row.endsWith(' LISTED') && row.includes('global')).toBe(false);
                 }
             }
-            expect(result.allStores).toEqual(expectedStores[fixture.name].all);
-            expect(result.selectedStores).toEqual(expectedStores[fixture.name].selected);
+            expect(result.allExceptStores).toEqual(expectedStores[fixture.name].all);
+            expect(result.onlyStores).toEqual(expectedStores[fixture.name].selected);
         });
 
         if (!fixture.channels?.length && !fixture.productAssignments?.length) {
@@ -113,11 +113,11 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
                 const rows = await readRows(queryRunner);
                 expect(rows.listings).toEqual([]);
                 expect(rows.productStore).toEqual([]);
-                expect(result.selectedStores).toEqual([]);
+                expect(result.onlyStores).toEqual([]);
             });
         }
 
-        it('a second run changes nothing, also after an admin makes every Store SELECTED', async () => {
+        it('a second run changes nothing, also after an admin makes every Store ONLY', async () => {
             const rows = await readRows(queryRunner);
             expect((await migrateStoreCatalog(queryRunner, { log: silent })).migrated).toBe(false);
             expect(await readRows(queryRunner)).toEqual(rows);
@@ -129,7 +129,7 @@ export function storeCatalogMigrationSuite(fixtures: FixtureDefinition[], config
             expect(await readRows(queryRunner)).toEqual(rows);
 
             const allIds = (await readStores(queryRunner))
-                .filter(s => result.allStores.includes(s.code))
+                .filter(s => result.allExceptStores.includes(s.code))
                 .map(s => s.id);
             const stores = esc('store');
             await queryRunner.query(`UPDATE ${stores} SET ${esc('globalCatalog')} = 'ONLY'`);

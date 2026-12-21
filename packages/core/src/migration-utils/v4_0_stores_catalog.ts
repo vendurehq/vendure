@@ -83,7 +83,7 @@ export interface StoreCatalogMigrationOptions extends CatalogAssignmentsMigratio
      *
      * @default 'detect'
      */
-    allStores?: 'detect' | 'defaultOnly';
+    allExceptStores?: 'detect' | 'defaultOnly';
 }
 
 const defaultLog: Required<CatalogAssignmentsMigrationOptions>['log'] = {
@@ -173,9 +173,9 @@ export interface StoreCatalogMigrationResult {
      */
     migrated: boolean;
     /** The Stores which now list the whole global catalog (`globalCatalog: ALL_EXCEPT`). */
-    allStores: string[];
+    allExceptStores: string[];
     /** The Stores which list only the global products and collections they have a row for. */
-    selectedStores: string[];
+    onlyStores: string[];
     /** The number of rows of each entity which became owned by a Store. */
     owned: Record<OwnedCatalogKey, number>;
     /**
@@ -205,8 +205,8 @@ export interface StoreCatalogMigrationResult {
 
 const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
     migrated: false,
-    allStores: [],
-    selectedStores: [],
+    allExceptStores: [],
+    onlyStores: [],
     owned: { products: 0, collections: 0, facets: 0, facetValues: 0, assets: 0, productOptionGroups: 0 },
     madeGlobal: { collections: 0, facets: 0, productOptionGroups: 0, assets: 0, facetValues: 0 },
     productStoreRows: { hidden: 0, removed: 0 },
@@ -232,7 +232,7 @@ const emptyStoreCatalogResult: StoreCatalogMigrationResult = {
  *   if it is used outside its Store, so that each Store still sees the assets, facet values and
  *   options of what it lists: see `madeGlobal` in the result. ProductVariants and
  *   ProductOptions follow their Product and ProductOptionGroup.
- * - **ALL_EXCEPT or ONLY.** The default Channel's Store becomes `ALL_EXCEPT`. With `allStores: 'detect'`
+ * - **ALL_EXCEPT or ONLY.** The default Channel's Store becomes `ALL_EXCEPT`. With `allExceptStores: 'detect'`
  *   (the default), so does each Store whose Channel had every global Product which is in some
  *   Channel; with `'defaultOnly'` no other Store does. The others stay `ONLY`, so that an
  *   allow-list stays an allow-list. An `ALL_EXCEPT` Store lists the global Products created later
@@ -302,7 +302,7 @@ export async function migrateStoreCatalog(
     await copyLegacyRows(queryRunner, catalogAssignmentTables.collection);
     const result: StoreCatalogMigrationResult = {
         migrated: true,
-        ...(await convertStoreCatalog(queryRunner, { allStores: options.allStores ?? 'detect' })),
+        ...(await convertStoreCatalog(queryRunner, { allExceptStores: options.allExceptStores ?? 'detect' })),
     };
     await recordStoreCatalogMigration(queryRunner);
     log.info(formatStoreCatalogMigration(result));
@@ -319,8 +319,8 @@ function formatStoreCatalogMigration(result: StoreCatalogMigrationResult): strin
         .join(', ');
     return [
         'Migrated the Store catalog.',
-        `  Stores listing the whole global catalog (ALL): ${list(result.allStores)}`,
-        `  Stores listing selected global products (SELECTED): ${list(result.selectedStores)}`,
+        `  Stores listing the whole global catalog (ALL_EXCEPT): ${list(result.allExceptStores)}`,
+        `  Stores listing only the global products assigned to them (ONLY): ${list(result.onlyStores)}`,
         `  Made owned by their Store: ${owned}`,
         `  Kept global, because they are used outside their Store: ${madeGlobal}`,
         `  product_store rows removed: ${result.productStoreRows.removed}, ` +

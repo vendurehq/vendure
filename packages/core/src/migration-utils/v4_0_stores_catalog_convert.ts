@@ -249,26 +249,26 @@ export async function recordStoreCatalogMigration(queryRunner: QueryRunner): Pro
  */
 export async function convertStoreCatalog(
     queryRunner: QueryRunner,
-    options: Required<Pick<StoreCatalogMigrationOptions, 'allStores'>>,
+    options: Required<Pick<StoreCatalogMigrationOptions, 'allExceptStores'>>,
 ): Promise<StoreCatalogConversion> {
     const sql = new CatalogSql(queryRunner);
     const defaultStoreId = await findDefaultStoreId(sql);
     const owned = await deriveOwners(sql, defaultStoreId);
     const madeGlobal = await makeSharedOwnersGlobal(sql, defaultStoreId);
-    const { allStores, selectedStores, allStoreIds } = await setGlobalCatalogs(
+    const { allExceptStores, onlyStores, allExceptStoreIds } = await setGlobalCatalogs(
         sql,
         defaultStoreId,
-        options.allStores,
+        options.allExceptStores,
     );
     // The hidden rows first: the cleanup below removes rows which only repeat what ALL lists
-    const productsHidden = await hideUnassigned(sql, allStoreIds, 'product');
-    const hidden = await hideUnassigned(sql, allStoreIds, 'collection');
+    const productsHidden = await hideUnassigned(sql, allExceptStoreIds, 'product');
+    const hidden = await hideUnassigned(sql, allExceptStoreIds, 'collection');
     const productRowsRemoved = await removeImplicitRows(sql, 'product_store');
     const collectionRowsRemoved = await removeImplicitRows(sql, 'collection_store');
     const listings = await writeListings(sql);
     return {
-        allStores,
-        selectedStores,
+        allExceptStores,
+        onlyStores,
         owned,
         madeGlobal,
         productStoreRows: { hidden: productsHidden, removed: productRowsRemoved },
@@ -574,8 +574,8 @@ async function clearOwners(sql: CatalogSql, table: string, idsQuery: string): Pr
 async function setGlobalCatalogs(
     sql: CatalogSql,
     defaultStoreId: string,
-    allStores: 'detect' | 'defaultOnly',
-): Promise<{ allStores: string[]; selectedStores: string[]; allStoreIds: string[] }> {
+    allExceptStores: 'detect' | 'defaultOnly',
+): Promise<{ allExceptStores: string[]; onlyStores: string[]; allExceptStoreIds: string[] }> {
     const e = sql.esc;
     const v3Products = sql.tbl('product_channels_channel');
     const assignedGlobalProduct = `p.${e('deletedAt')} IS NULL AND ${sql.isGlobal('p')}
@@ -593,7 +593,7 @@ async function setGlobalCatalogs(
     );
     const isAll = (store: (typeof stores)[number]) =>
         String(store.id) === defaultStoreId ||
-        (allStores === 'detect' && Number(store.missing) === 0 && Number(count) > 0);
+        (allExceptStores === 'detect' && Number(store.missing) === 0 && Number(count) > 0);
     const all = stores.filter(isAll);
     for (const [value, list] of [
         ['ALL_EXCEPT', all],
@@ -608,9 +608,9 @@ async function setGlobalCatalogs(
     }
     const codes = (list: typeof stores) => list.map(s => s.code).sort((a, b) => a.localeCompare(b));
     return {
-        allStores: codes(all),
-        selectedStores: codes(stores.filter(s => !isAll(s))),
-        allStoreIds: all.map(s => String(s.id)),
+        allExceptStores: codes(all),
+        onlyStores: codes(stores.filter(s => !isAll(s))),
+        allExceptStoreIds: all.map(s => String(s.id)),
     };
 }
 
@@ -621,7 +621,7 @@ async function setGlobalCatalogs(
  */
 async function hideUnassigned(
     sql: CatalogSql,
-    allStoreIds: string[],
+    allExceptStoreIds: string[],
     entity: 'product' | 'collection',
 ): Promise<number> {
     const e = sql.esc;
@@ -630,7 +630,7 @@ async function hideUnassigned(
             ? ['product_store', 'productId', `c.${e('deletedAt')} IS NULL`]
             : ['collection_store', 'collectionId', `c.${e('isRoot')} = FALSE`];
     let hidden = 0;
-    for (const chunk of chunks(allStoreIds)) {
+    for (const chunk of chunks(allExceptStoreIds)) {
         hidden += await sql.run(
             `INSERT INTO ${sql.tbl(table)} (${e(idColumn)}, ${e('storeId')}, ${e('enabled')})
              SELECT c.${e('id')}, s.${e('id')}, FALSE
