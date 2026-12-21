@@ -7,7 +7,7 @@ import type {
     TableColumnOptions,
 } from 'typeorm';
 
-import { isPostgresDatabase } from '../connection/timezone-utils';
+import { isPostgresDatabase, isSqliteDatabase } from '../connection/database-type';
 
 // SQL helpers shared by the migration helpers.
 
@@ -31,9 +31,7 @@ export function qualifiedTableName(queryRunner: Pick<QueryRunner, 'connection'>,
     const options = queryRunner.connection.options;
     const prefixed = `${options.entityPrefix ?? ''}${table}`;
     const { schema } = options as { schema?: string };
-    return (isPostgresDatabase(options.type) || options.type === 'cockroachdb') && schema
-        ? `${schema}.${prefixed}`
-        : prefixed;
+    return isPostgresDatabase(options.type) && schema ? `${schema}.${prefixed}` : prefixed;
 }
 
 /**
@@ -208,7 +206,7 @@ export async function withSqliteForeignKeysOff<T>(
     fn: () => Promise<T>,
 ): Promise<T> {
     const type: string = queryRunner.connection.options.type;
-    if (!['sqlite', 'better-sqlite3', 'sqljs'].includes(type)) {
+    if (!isSqliteDatabase(type)) {
         return fn();
     }
     const [{ foreign_keys: enabled }] = await queryRunner.query('PRAGMA foreign_keys');

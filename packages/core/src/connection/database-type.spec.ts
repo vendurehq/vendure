@@ -1,7 +1,7 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 
-import { getDatabaseType } from './database-type';
+import { getDatabaseType, isMysqlDatabase, isPostgresDatabase, isSqliteDatabase } from './database-type';
 
 describe('getDatabaseType()', () => {
     it('reads the type from DataSourceOptions', () => {
@@ -23,5 +23,47 @@ describe('getDatabaseType()', () => {
     // configured with it either way, so it has to survive the round trip.
     it('preserves the sqlite driver name', () => {
         expect(getDatabaseType({ type: 'sqlite' } as unknown as DataSourceOptions)).toBe('sqlite');
+    });
+});
+
+describe('driver families', () => {
+    it('treats Aurora like its engine', () => {
+        expect(isPostgresDatabase('postgres')).toBe(true);
+        expect(isPostgresDatabase('aurora-postgres')).toBe(true);
+        expect(isPostgresDatabase('mysql')).toBe(false);
+        expect(isMysqlDatabase('mysql')).toBe(true);
+        expect(isMysqlDatabase('mariadb')).toBe(true);
+        expect(isMysqlDatabase('aurora-mysql')).toBe(true);
+        expect(isMysqlDatabase('postgres')).toBe(false);
+    });
+
+    it('treats CockroachDB as Postgres', () => {
+        expect(isPostgresDatabase('cockroachdb')).toBe(true);
+        expect(isMysqlDatabase('cockroachdb')).toBe(false);
+        expect(isSqliteDatabase('cockroachdb')).toBe(false);
+    });
+
+    it('treats every SQLite driver as SQLite', () => {
+        for (const type of [
+            'sqlite',
+            'better-sqlite3',
+            'sqljs',
+            'capacitor',
+            'cordova',
+            'expo',
+            'nativescript',
+            'react-native',
+        ]) {
+            expect(isSqliteDatabase(type)).toBe(true);
+            expect(isPostgresDatabase(type)).toBe(false);
+            expect(isMysqlDatabase(type)).toBe(false);
+        }
+    });
+
+    it('rejects an unknown or missing driver', () => {
+        expect(isSqliteDatabase('mssql')).toBe(false);
+        expect(isPostgresDatabase(undefined)).toBe(false);
+        expect(isMysqlDatabase(undefined)).toBe(false);
+        expect(isSqliteDatabase(undefined)).toBe(false);
     });
 });

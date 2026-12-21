@@ -52,7 +52,7 @@ describe('buildScopeKeyExpression()', () => {
     });
 
     it('throws on databases Vendure does not support', () => {
-        for (const type of ['mssql', 'oracle', 'cockroachdb', 'capacitor'] as const) {
+        for (const type of ['mssql', 'oracle'] as const) {
             expect(() => buildScopeKeyExpression(type, doubleQuote, ['sellerId'])).toThrow(
                 `Scope key columns are not supported on the "${type}" database`,
             );

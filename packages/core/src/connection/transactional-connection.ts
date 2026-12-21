@@ -43,7 +43,7 @@ import {
     persistStoreCustomFields,
 } from '../entity/store-assignment/store-custom-fields';
 
-import { getDatabaseType } from './database-type';
+import { getDatabaseType, isPostgresDatabase } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
 import { getRowLockSkipReason, RowLockSkipReason } from './row-lock-skip-reason';
@@ -52,7 +52,6 @@ import { getReadPoolId, isPoolScoped, restrictToPool } from './scope/pool-scope'
 import { readsSellerRowsOnly, restrictToSellerRows } from './scope/seller-read-scope';
 import { getStoreCatalogAssignment, restrictToStoreMembers } from './scope/store-catalog-membership';
 import { getStoreScope, restrictToStore, StoreScope } from './scope/store-scope';
-import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
 import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';

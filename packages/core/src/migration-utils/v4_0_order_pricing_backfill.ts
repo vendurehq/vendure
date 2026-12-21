@@ -3,7 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { StoredTaxLine } from '../common/tax-utils';
-import { isPostgresDatabase } from '../connection/timezone-utils';
+import { isPostgresDatabase } from '../connection/database-type';
 
 import {
     backfillV3Order,

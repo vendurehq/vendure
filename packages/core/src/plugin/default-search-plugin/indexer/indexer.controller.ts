@@ -24,6 +24,7 @@ import { asyncObservable, idsAreEqual } from '../../../common/utils';
 import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { isPostgresDatabase } from '../../../connection/database-type';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { variantOfferedInStoreCondition } from '../../../connection/scope/store-catalog-membership';
@@ -1088,7 +1089,7 @@ export class IndexerController {
 
     private isPostgres(): boolean {
         const { type } = this.connection.rawConnection.options;
-        return type === 'postgres' || type === 'aurora-postgres' || type === 'cockroachdb';
+        return isPostgresDatabase(type);
     }
 
     /**

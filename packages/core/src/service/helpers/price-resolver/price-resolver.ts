@@ -7,6 +7,7 @@ import { DataSource, EntityMetadata } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
+import { isMysqlDatabase, isPostgresDatabase, isSqliteDatabase } from '../../../connection/database-type';
 import { escapeTablePath } from '../../../connection/escape-table-path';
 import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -225,8 +226,8 @@ export class PriceResolver {
         const prices = new Map<string, PriceListResolvedPrice>();
         const sellerListings = new Map<string, Array<{ sellerId: ID; listingId: ID }>>();
         const variantsWithSellers: ID[] = [];
-        for (const chunk of chunkPairs(dedupePairs(items))) {
-            const result = await this.resolveChunk(ctx, chunk, shopScope, [], true, 'catalog');
+        for (const pairChunk of chunkPairs(dedupePairs(items))) {
+            const result = await this.resolveChunk(ctx, pairChunk, shopScope, [], true, 'catalog');
             for (const [key, price] of result.prices) {
                 prices.set(key, price);
             }
@@ -279,8 +280,8 @@ export class PriceResolver {
         kind: PreviewResolutionKind,
     ): Promise<Map<string, PriceListResolvedPrice>> {
         const results = new Map<string, PriceListResolvedPrice>();
-        for (const chunk of chunkPairs(dedupePairs(items))) {
-            const { prices } = await this.resolveChunk(ctx, chunk, scope, targetKeys, false, kind);
+        for (const pairChunk of chunkPairs(dedupePairs(items))) {
+            const { prices } = await this.resolveChunk(ctx, pairChunk, scope, targetKeys, false, kind);
             for (const [key, price] of prices) {
                 results.set(key, price);
             }
@@ -540,25 +541,15 @@ function dedupeTargets(targets: BuyerTargetKey[]): BuyerTargetKey[] {
 }
 
 function dialectOf(dataSource: DataSource): PriceResolverDialect {
-    switch (dataSource.options.type) {
-        case 'postgres':
-        case 'cockroachdb':
-            return 'postgres';
-        case 'mysql':
-        case 'mariadb':
-        case 'aurora-mysql':
-            return 'mysql';
-        case 'sqljs':
-        case 'better-sqlite3':
-        case 'capacitor':
-        case 'cordova':
-        case 'expo':
-        case 'nativescript':
-        case 'react-native':
-            return 'sqlite';
-        default:
-            throw new Error(
-                `The price-list resolver does not support the database type ${dataSource.options.type}`,
-            );
+    const type = dataSource.options.type;
+    if (isPostgresDatabase(type)) {
+        return 'postgres';
     }
+    if (isMysqlDatabase(type)) {
+        return 'mysql';
+    }
+    if (isSqliteDatabase(type)) {
+        return 'sqlite';
+    }
+    throw new Error(`The price-list resolver does not support the database type ${type}`);
 }

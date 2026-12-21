@@ -28,3 +28,49 @@ export function getDatabaseType(source: DataSource | DataSourceOptions): Vendure
     const options = 'type' in source ? source : source.options;
     return options.type;
 }
+
+type DriverName = VendureDatabaseType | string | undefined;
+
+/**
+ * @description
+ * Whether the driver talks to Postgres: `postgres`, `aurora-postgres` and `cockroachdb`, which
+ * all take the Postgres dialect of SQL.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export function isPostgresDatabase(type: DriverName): boolean {
+    return type === 'postgres' || type === 'aurora-postgres' || type === 'cockroachdb';
+}
+
+/**
+ * @description
+ * Whether the driver talks to MySQL or MariaDB, including Aurora MySQL.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export function isMysqlDatabase(type: DriverName): boolean {
+    return type === 'mysql' || type === 'mariadb' || type === 'aurora-mysql';
+}
+
+/**
+ * @description
+ * Whether the driver is one of TypeORM's SQLite drivers, which all take the SQLite dialect
+ * of SQL.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export function isSqliteDatabase(type: DriverName): boolean {
+    return (
+        type === 'sqlite' ||
+        type === 'better-sqlite3' ||
+        type === 'sqljs' ||
+        type === 'capacitor' ||
+        type === 'cordova' ||
+        type === 'expo' ||
+        type === 'nativescript' ||
+        type === 'react-native'
+    );
+}

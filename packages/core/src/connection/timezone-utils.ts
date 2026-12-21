@@ -39,22 +39,6 @@ export function isUtcTimezone(zone: string | undefined): boolean {
 
 /**
  * @description
- * Whether the driver talks to Postgres, including Aurora Postgres.
- */
-export function isPostgresDatabase(type: VendureDatabaseType | string | undefined): boolean {
-    return type === 'postgres' || type === 'aurora-postgres';
-}
-
-/**
- * @description
- * Whether the driver talks to MySQL or MariaDB, including Aurora MySQL.
- */
-export function isMysqlDatabase(type: VendureDatabaseType | string | undefined): boolean {
-    return type === 'mysql' || type === 'mariadb' || type === 'aurora-mysql';
-}
-
-/**
- * @description
  * The configured `EntityOptions.timestampColumnType`. `default-config.ts` sets it, so the fallback
  * only applies to partial configs (e.g. in tests).
  */

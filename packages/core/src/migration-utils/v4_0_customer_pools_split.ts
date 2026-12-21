@@ -3,6 +3,7 @@
 import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner, Table } from 'typeorm';
 
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/database-type';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { Address } from '../entity/address/address.entity';
 import { Customer } from '../entity/customer/customer.entity';
@@ -338,11 +339,11 @@ export class Sql {
     }
 
     get isPostgres() {
-        return ['postgres', 'cockroachdb', 'aurora-postgres'].includes(this.type);
+        return isPostgresDatabase(this.type);
     }
 
     get isMysql() {
-        return ['mysql', 'mariadb', 'aurora-mysql'].includes(this.type);
+        return isMysqlDatabase(this.type);
     }
 
     t(name: string) {

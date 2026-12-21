@@ -2,8 +2,8 @@ import { getMetadataArgsStorage } from 'typeorm';
 import { ColumnMetadataArgs } from 'typeorm/metadata-args/ColumnMetadataArgs';
 
 import { VendureConfig } from '../config/vendure-config';
-import { getDatabaseType } from '../connection/database-type';
-import { getTimestampColumnType, isPostgresDatabase } from '../connection/timezone-utils';
+import { getDatabaseType, isPostgresDatabase } from '../connection/database-type';
+import { getTimestampColumnType } from '../connection/timezone-utils';
 
 /**
  * The column type each column had when it was first seen, so that the function can run several

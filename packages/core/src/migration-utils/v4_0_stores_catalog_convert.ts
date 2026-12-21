@@ -1,8 +1,8 @@
 import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner, Table, TableColumn } from 'typeorm';
 
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/database-type';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
-import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
 
 import { getExplicitIdClauses, MigrationSql, qualifiedTableName } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
