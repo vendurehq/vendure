@@ -552,6 +552,20 @@ describe('Markets', () => {
             expect(markets.items.map(m => m.code)).toEqual(['at', 'eu-store']);
         });
 
+        it('filters the Markets on their assortment mode, which is always ALL_EXCEPT', async () => {
+            const { markets: allExcept } = await adminClient.query(marketsDocument, {
+                storeId: euStore.storeId,
+                options: { filter: { assortment: { eq: 'ALL_EXCEPT' } } },
+            });
+            expect(allExcept.totalItems).toBe(2);
+
+            const { markets: only } = await adminClient.query(marketsDocument, {
+                storeId: euStore.storeId,
+                options: { filter: { assortment: { eq: 'ONLY' } } },
+            });
+            expect(only.totalItems).toBe(0);
+        });
+
         it('rejects a code which the Store already has', async () => {
             await expectRejects(
                 () =>
