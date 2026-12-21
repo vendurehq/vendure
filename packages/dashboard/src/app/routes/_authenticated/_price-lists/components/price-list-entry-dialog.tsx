@@ -111,10 +111,11 @@ export function PriceListEntryDialog({
                     </Field>
                     {value.type === 'FIXED_PRICE' ? (
                         <Field>
-                            <FieldLabel>
+                            <FieldLabel htmlFor="price-list-entry-price">
                                 <Trans>Price</Trans>
                             </FieldLabel>
                             <MoneyInput
+                                id="price-list-entry-price"
                                 name="price"
                                 allowEmpty
                                 value={value.price ?? undefined}

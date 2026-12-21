@@ -210,3 +210,46 @@ describe('MoneyInput blur order', () => {
         unmount();
     });
 });
+
+// The same text rules as every price input: see parse-price-text.spec.ts. This spec runs at
+// precision 3.
+describe('MoneyInput reads typed text with the price parser', () => {
+    it.each([
+        ['12,50', 12500],
+        ['1,234.50', 1234500],
+        ['1.234,50', 1234500],
+        ['1,234,567', 1234567000],
+        ['5.', 5000],
+        ['0', 0],
+    ])('reads %s as %d', async (text, minor) => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(100, {
+            allowEmpty: true,
+        });
+        await focus();
+        await type(text);
+        expect(onChange).toHaveBeenLastCalledWith(minor);
+        await blur();
+        expect(onChange).toHaveBeenLastCalledWith(minor);
+        expect(input.value).toBe((minor / 1000).toFixed(3));
+        unmount();
+    });
+
+    it.each(['.', '1.2345', '1,234', '1,23,456'])('reports %s as no value, marked invalid', async text => {
+        const { input, onChange, focus, type, blur, unmount } = await renderMoneyInput(100, {
+            allowEmpty: true,
+        });
+        await focus();
+        await type(text);
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        await blur();
+        expect(input.value).toBe(text);
+        unmount();
+    });
+
+    it('offers a decimal keyboard', async () => {
+        const { input, unmount } = await renderMoneyInput(100);
+        expect(input.inputMode).toBe('decimal');
+        unmount();
+    });
+});
