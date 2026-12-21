@@ -143,12 +143,16 @@ A strategy that reports a problem usually also returns the status `estimate`, so
 
 ### The rounding limit
 
-A `rounding` surcharge holds a difference that no line explains, such as an ERP's rounding. To keep a bug from hiding behind it, the `rounding` surcharges of an Order may add up to at most `orderOptions.roundingPartLimit`. The default is one minor unit per tax line of the Order. A store with cash rounding, or with an ERP that rounds to 0.05, sets a larger limit. It can be a function of the context and the Order:
+A `rounding` surcharge holds a difference that no line explains, such as an ERP's rounding. To keep a bug from hiding behind it, the `rounding` surcharges of an Order may add up to at most `orderOptions.roundingPartLimit`. When it isn't set, the limit is one minor unit per tax line of the Order. A store with cash rounding, or with an ERP that rounds to 0.05, sets a larger limit. A limit that depends on the Order, such as on its currency, comes from the `roundingPartLimit()` method of the pricing strategy, which gets the configured or default limit:
 
 ```ts
-orderOptions: {
-    roundingPartLimit: (ctx, order, defaultLimit) => (order.currencyCode === 'CHF' ? 2 : defaultLimit),
-},
+export class CashRoundingLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+    static priority = 500;
+
+    roundingPartLimit(ctx: RequestContext, order: Order, limit: number) {
+        return order.currencyCode === CurrencyCode.CHF ? 2 : limit;
+    }
+}
 ```
 
 ## When an external system is down

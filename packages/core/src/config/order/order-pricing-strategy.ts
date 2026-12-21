@@ -522,6 +522,33 @@ export interface OrderPricingStrategy extends InjectableStrategy {
 
     /**
      * @description
+     * Optional. The largest total of the `rounding` surcharges that the run of `order` may return,
+     * in stored money units. `limit` is `orderOptions.roundingPartLimit`, or when that isn't set,
+     * one of the currency's smallest units per tax line on the Order. Over the result, Vendure
+     * stores the prices as an `estimate` with a `ROUNDING_LIMIT_EXCEEDED` pricing problem.
+     *
+     * Use it when the limit depends on the Order, for example on its currency. `order` is the
+     * priced working copy: it has its lines, shipping lines, surcharges, currency and totals, but
+     * not its Stores, payments, fulfillments, modifications or seller Orders. Read the Store from
+     * the RequestContext.
+     *
+     * @example
+     * ```ts
+     * export class CashRoundingLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+     *     static priority = 500;
+     *
+     *     roundingPartLimit(ctx: RequestContext, order: Order, limit: number) {
+     *         return order.currencyCode === CurrencyCode.CHF ? 2 : limit;
+     *     }
+     * }
+     * ```
+     *
+     * @since 4.0.0
+     */
+    roundingPartLimit?(ctx: RequestContext, order: Order, limit: number): number | Promise<number>;
+
+    /**
+     * @description
      * Optional. Prices a cancellation of a placed order, for example for tax caps, a maximum tax
      * per document, refunds priced by a tax engine or an ERP's credit memo. It gets the stored
      * parts of the order (`previous`) and the cancellation, and returns the parts of the order

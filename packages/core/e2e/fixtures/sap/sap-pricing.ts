@@ -294,7 +294,13 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
         'customerCanRemove' | 'customerCanChangeQuantity'
     > = {};
     private static afterPricingCalls = 0;
+    /** The rounding part limit for a store whose SAP rounds to a larger unit. Unset keeps Vendure's. */
+    static roundingLimit: number | undefined;
     private connection: TransactionalConnection;
+
+    roundingPartLimit(ctx: RequestContext, order: Order, limit: number): number {
+        return SapDocumentLayer.roundingLimit ?? limit;
+    }
 
     init(injector: Injector) {
         this.connection = injector.get(TransactionalConnection);

@@ -218,7 +218,7 @@ export class OrderPricingRunner {
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
         });
-        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot);
+        await this.applyRoundingPartLimit(ctx, workingCopy, snapshot, strategy);
         const runResult: OrderPricingRunResult = { result, snapshot, workingCopy };
         return {
             runResult,
@@ -228,7 +228,7 @@ export class OrderPricingRunner {
     }
 
     /**
-     * Over `orderOptions.roundingPartLimit`, the snapshot becomes an estimate with a
+     * Over the rounding part limit, the snapshot becomes an estimate with a
      * `ROUNDING_LIMIT_EXCEEDED` problem, so the Order can't be paid until the difference is
      * explained.
      */
@@ -236,11 +236,13 @@ export class OrderPricingRunner {
         ctx: RequestContext,
         pricedOrder: Order,
         snapshot: OrderPriceSnapshot,
+        strategy: OrderPricingStrategy,
     ) {
         // The priced working copy: its currency is the snapshot's, including a change in this run.
         const exceeded = await applyRoundingPartLimit(ctx, pricedOrder, snapshot, {
             moneyPrecision: () => getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
             limit: this.configService.orderOptions.roundingPartLimit,
+            strategy,
         });
         if (exceeded) {
             Logger.error(`Order ${String(pricedOrder.id)}: ${exceeded}`, 'OrderPricing');

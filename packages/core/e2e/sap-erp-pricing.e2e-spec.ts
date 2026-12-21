@@ -60,8 +60,6 @@ const materials: FakeSapConfig['materials'] = {
 /** A rounding unit of 0.01, so there is no DIFF. The tests of DIFF set SAP's 0.05. */
 const baseConfig = () =>
     defaultFakeSapConfig({ materials, roundingUnit: 1, rejectedMaterials: ['REJECTED'] });
-/** The `roundingPartLimit` a test sets; the default otherwise. */
-const limits: { rounding?: number } = {};
 const DIFF_UNIT = 5;
 
 export const ORDER_FIELDS = `
@@ -526,8 +524,6 @@ describe('SAP-style ERP pricing', () => {
                     SapDocumentLayer,
                     new DefaultOrderPricingStrategy(),
                 ),
-                roundingPartLimit: (ctx: unknown, order: unknown, defaultLimit: number) =>
-                    limits.rounding ?? defaultLimit,
             },
             taxOptions: { taxLineCalculationStrategy: new SapTaxLineStrategy() },
         }),
@@ -564,7 +560,7 @@ describe('SAP-style ERP pricing', () => {
 
     beforeEach(async () => {
         sap.erp.config = baseConfig();
-        limits.rounding = undefined;
+        SapDocumentLayer.roundingLimit = undefined;
         sap.erp.calls = [];
         SapLinePriceStrategy.lineCalls = [];
         await shopClient.asAnonymousUser();
@@ -1359,7 +1355,7 @@ describe('SAP-style ERP pricing', () => {
 
         it('G12: a store with a rounding unit of 0.10 configures a larger limit', async () => {
             sap.erp.configure({ roundingUnit: 10 });
-            limits.rounding = 5;
+            SapDocumentLayer.roundingLimit = 5;
             const order = await add(JAN, 1);
             expect(order.pricingStatus).toBe('FINAL');
             expect(order.pricingProblems).toEqual([]);
