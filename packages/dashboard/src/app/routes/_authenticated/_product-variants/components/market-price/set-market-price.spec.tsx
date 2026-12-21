@@ -142,7 +142,6 @@ const savedEntry = {
 function buyerPrice(amount: number, source: string, priceListId: string | null) {
     return {
         status: 'PRICED',
-        isPurchasable: true,
         reason: null,
         source,
         priceListId,

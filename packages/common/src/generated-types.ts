@@ -561,8 +561,6 @@ export type BuyerPricePreviewResult = {
   applicableTaxRate?: Maybe<Scalars['Float']['output']>;
   estimatedPriceWithTax?: Maybe<Scalars['Money']['output']>;
   includedTaxRate?: Maybe<Scalars['Float']['output']>;
-  /** Null when availability could not be established. */
-  isPurchasable?: Maybe<Scalars['Boolean']['output']>;
   /** The winning entry's tier, or null for a list-wide adjustment or unknown source. */
   minQuantity?: Maybe<Scalars['Int']['output']>;
   /** Net buyer unit price, when known. */
@@ -570,6 +568,7 @@ export type BuyerPricePreviewResult = {
   priceListId?: Maybe<Scalars['ID']['output']>;
   /** Whether the resolved amount includes tax, taking the Market default into account. */
   pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
+  /** Why the buyer cannot buy the ProductVariant. Null when the status is PRICED or UNKNOWN. */
   reason?: Maybe<NotPurchasableCause>;
   source: BuyerPricePreviewSource;
   status: BuyerPricePreviewStatus;
@@ -605,8 +604,11 @@ export enum BuyerPricePreviewSource {
 }
 
 export enum BuyerPricePreviewStatus {
+  /** The ProductVariant has no price in the currency: reason is PRICE_MISSING. */
   MISSING = 'MISSING',
+  /** The buyer can buy the ProductVariant at the price. */
   PRICED = 'PRICED',
+  /** The buyer cannot buy the ProductVariant: reason says why. */
   UNAVAILABLE = 'UNAVAILABLE',
   /** The configured calculation could not be simulated reliably. */
   UNKNOWN = 'UNKNOWN'

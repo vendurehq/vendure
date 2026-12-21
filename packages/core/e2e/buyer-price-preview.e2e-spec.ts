@@ -80,7 +80,6 @@ const previewDocument = gql`
     }
     fragment price on BuyerPricePreviewResult {
         status
-        isPurchasable
         reason
         source
         priceListId
@@ -314,7 +313,7 @@ describe('Admin buyer price preview', () => {
             priceListId: null,
             minQuantity: 1,
             estimatedPriceWithTax: 10900,
-            isPurchasable: true,
+            status: 'PRICED',
         });
         expect(rows[2]).toEqual(rows[1]);
         expect(rows[3]).toMatchObject({
@@ -456,8 +455,8 @@ describe('Admin buyer price preview', () => {
             upserts: [{ priceListId: baseId, entry: amount('T_3', 0) }],
         });
         expect(missing.current.reason).toBe('PRICE_MISSING');
-        expect(missing.proposed).toMatchObject({ amount: 0, estimatedPriceWithTax: 0, isPurchasable: true });
-        expect(tier.current).toMatchObject({ amount: 8800, minQuantity: 5, isPurchasable: true });
+        expect(missing.proposed).toMatchObject({ amount: 0, estimatedPriceWithTax: 0, status: 'PRICED' });
+        expect(tier.current).toMatchObject({ amount: 8800, minQuantity: 5, status: 'PRICED' });
         expect(tier.proposed).toEqual(tier.current);
         const [removed] = await preview([five], {
             removals: [{ priceListId: baseId, productVariantId: 'T_3', minQuantity: 5 }],
@@ -500,7 +499,7 @@ describe('Admin buyer price preview', () => {
         expect(germany.proposed).toMatchObject({ reason: 'PRICE_MISSING', amount: null });
         expect(austria.current.reason).toBe('NOT_LISTED');
         expect(austria.proposed).toMatchObject({
-            isPurchasable: true,
+            status: 'PRICED',
             source: 'NEW_MARKET_PRICE',
             amount: 10900,
         });
@@ -509,8 +508,8 @@ describe('Admin buyer price preview', () => {
             upserts: [{ priceListId: baseId, entry }],
         });
         expect(first.current).toMatchObject({ reason: 'NOT_LISTED', price: null });
-        expect(first.proposed).toMatchObject({ isPurchasable: true, amount: 700 });
-        expect(short.proposed).toMatchObject({ reason: 'OUT_OF_STOCK', isPurchasable: false });
+        expect(first.proposed).toMatchObject({ status: 'PRICED', amount: 700 });
+        expect(short.proposed).toMatchObject({ reason: 'OUT_OF_STOCK', status: 'UNAVAILABLE' });
         await upsertPriceListEntries(adminClient, baseId, [entry]);
         const [last] = await preview([one], {
             removals: [{ priceListId: baseId, productVariantId: id }],
@@ -695,7 +694,7 @@ describe('Admin buyer price preview', () => {
                 priceListId: null,
                 minQuantity: null,
             });
-            expect(custom.proposed).toMatchObject({ status: 'UNKNOWN', price: null, isPurchasable: null });
+            expect(custom.proposed).toMatchObject({ status: 'UNKNOWN', price: null });
             expect(JSON.stringify(custom)).not.toContain('secret');
         } finally {
             options.productVariantBuyerPriceStrategy = strategy;
@@ -717,7 +716,6 @@ describe('Admin buyer price preview', () => {
             for (const result of [specified.current, specified.proposed]) {
                 expect(result).toMatchObject({
                     status: 'UNKNOWN',
-                    isPurchasable: null,
                     taxStatus: 'UNKNOWN',
                     estimatedPriceWithTax: null,
                 });
@@ -814,14 +812,14 @@ describe('Admin buyer price preview', () => {
                 for (const result of [first[i].current, first[i].proposed]) {
                     expect(result).toMatchObject({
                         reason: 'NOT_VISIBLE_TO_BUYER',
-                        isPurchasable: false,
+                        status: 'UNAVAILABLE',
                         priceListId: null,
                         amount: null,
                     });
                 }
             }
             for (const i of [0, 1]) {
-                expect(first[i].current.isPurchasable).toBe(true);
+                expect(first[i].current.status).toBe('PRICED');
                 expect(first[i].proposed.amount).toBe(14000);
             }
             expect(visibility).toHaveBeenCalled();
@@ -877,12 +875,12 @@ describe('Admin buyer price preview', () => {
         expect(channel.current.reason).toBe('NOT_IN_SALES_CHANNEL');
         expect(hidden.current).toMatchObject({
             reason: 'NOT_VISIBLE_TO_BUYER',
-            isPurchasable: false,
+            status: 'UNAVAILABLE',
             amount: null,
             price: null,
             priceListId: null,
         });
-        expect(guest.current.isPurchasable).toBe(true);
+        expect(guest.current.status).toBe('PRICED');
     });
 
     it('keeps two Store roles scoped and requires both list and buyer access', async () => {

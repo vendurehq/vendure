@@ -260,7 +260,6 @@ describe('reviewRequests()', () => {
 describe('rowOutcome() and reviewCounts()', () => {
     const priced = (price: number, priceListId: string): PreviewResult => ({
         status: 'PRICED',
-        isPurchasable: true,
         reason: null,
         source: 'PRICE_LIST_ENTRY',
         priceListId,

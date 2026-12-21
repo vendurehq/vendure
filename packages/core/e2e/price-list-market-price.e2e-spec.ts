@@ -42,7 +42,6 @@ import { upsertPriceListEntries } from './utils/price-list-entries';
 
 const priceFields = `
     status
-    isPurchasable
     source
     priceListId
     amount
@@ -348,7 +347,7 @@ describe('A Market price in a dedicated Store list', () => {
             ],
         });
         expect(germany.current).toMatchObject({
-            isPurchasable: true,
+            status: 'PRICED',
             source: 'PRICE_LIST_ENTRY',
             priceListId: sharedId,
             amount: 10000,
@@ -363,7 +362,7 @@ describe('A Market price in a dedicated Store list', () => {
             applicableTaxRate: 20,
         });
         expect(austria.proposed).toMatchObject({
-            isPurchasable: true,
+            status: 'PRICED',
             source: 'NEW_MARKET_PRICE',
             priceListId: null,
             amount: 10900,

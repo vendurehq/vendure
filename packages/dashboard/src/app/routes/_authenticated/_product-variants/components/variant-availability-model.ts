@@ -49,7 +49,6 @@ export interface PreviewResult {
     salesChannelId: string;
     current: {
         status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
-        isPurchasable?: boolean | null;
         reason?: NotPurchasableCause | null;
     };
 }
@@ -189,13 +188,10 @@ function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined):
     if (current?.status === 'UNKNOWN') {
         return { kind: 'unknown', cause: 'price-calculation' };
     }
-    if (!current || current.isPurchasable == null) {
-        return { kind: 'unknown' };
-    }
-    if (current.isPurchasable) {
+    if (current?.status === 'PRICED') {
         return { kind: 'purchasable' };
     }
-    if (!current.reason) {
+    if (!current?.reason) {
         return { kind: 'unknown' };
     }
     if (current.reason === 'NOT_LISTED' && store.status === 'PAUSED') {

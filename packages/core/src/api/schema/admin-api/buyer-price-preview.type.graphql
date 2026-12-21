@@ -13,8 +13,11 @@ type BuyerPricePreview {
 }
 
 enum BuyerPricePreviewStatus {
+    "The buyer can buy the ProductVariant at the price."
     PRICED
+    "The ProductVariant has no price in the currency: reason is PRICE_MISSING."
     MISSING
+    "The buyer cannot buy the ProductVariant: reason says why."
     UNAVAILABLE
     "The configured calculation could not be simulated reliably."
     UNKNOWN
@@ -36,8 +39,7 @@ enum BuyerPricePreviewTaxStatus {
 
 type BuyerPricePreviewResult {
     status: BuyerPricePreviewStatus!
-    "Null when availability could not be established."
-    isPurchasable: Boolean
+    "Why the buyer cannot buy the ProductVariant. Null when the status is PRICED or UNKNOWN."
     reason: NotPurchasableCause
     source: BuyerPricePreviewSource!
     priceListId: ID

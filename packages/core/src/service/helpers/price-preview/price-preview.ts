@@ -494,7 +494,6 @@ export class PricePreview {
                         : reason
                           ? BuyerPricePreviewStatus.UNAVAILABLE
                           : BuyerPricePreviewStatus.PRICED,
-                isPurchasable: purchasable.isPurchasable,
                 reason,
             };
             results.set(key, result);
