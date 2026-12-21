@@ -42,6 +42,7 @@ rg -n "roleIds" -g "*.graphql" -g "*.ts" -g "*.tsx"
 rg -n "trackInventory|outOfStockThreshold|StockLocationStrategy|getAvailableStock\(|createCancellationsForOrderLines"
 rg -n "ApiPlayground|ApiDebug|healthChecks|HealthCheck|HealthIndicator|TaxRateModificationEvent|TtlCache"
 rg -n "customFulfillmentProcess|customPaymentProcess|Custom(Order|Payment|Fulfillment|Refund)(Process|States)"
+rg -n "activeOrderStrategy"
 rg -n "getOrderFromContext|addPromotionsToOrder|deleteGroupAndOptionsFromProduct|\.isAuthorized\b"
 rg -n "useExperimentalBundle|tanstackRouterPluginOptions|from '@/(vdb|graphql)/"
 rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Strategy|ProductVariantPriceEvent|syncPricesAcrossChannels|product_variant_price"
@@ -60,6 +61,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
 | `useChannel`, `ChannelProvider`, `activeChannelId`, `setActiveChannelId`, `channelTokenKey` in Dashboard code | See [The Dashboard works in a Store or Seller scope](#the-dashboard-works-in-a-store-or-seller-scope). |
 | The `channel-list` or `channel-detail` page ids, the `channels` nav item id, links to `/channels` | See [Store, Market, SalesChannel and CustomerPool pages](#store-market-saleschannel-and-customerpool-pages). |
+| `activeOrderStrategy` | Use an array. See [`activeOrderStrategy` is an array](#activeorderstrategy-is-an-array). |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
 | Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal`                                                   | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected).                                |
 
@@ -99,6 +101,24 @@ export const wishlist = new CrudPermissionDefinition('Wishlist', {
 ```
 
 The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
+
+## `activeOrderStrategy` is an array
+
+`orderOptions.activeOrderStrategy` takes an array only. Wrap a single strategy in an array:
+
+```ts
+// Before
+orderOptions: {
+    activeOrderStrategy: new TokenActiveOrderStrategy(),
+},
+
+// After
+orderOptions: {
+    activeOrderStrategy: [new TokenActiveOrderStrategy()],
+},
+```
+
+Code that reads the option no longer needs to check whether it is an array. A plugin that adds a strategy assigns a new array that contains the existing entries. See [Adding to a configured option from a plugin](/developer-guide/strategies-configurable-operations/#adding-to-a-configured-option-from-a-plugin).
 
 ## Order pricing
 

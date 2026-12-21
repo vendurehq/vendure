@@ -116,7 +116,7 @@ export const ACTIVE_ORDER_INPUT_FIELD_NAME = 'activeOrderInput';
  * export const config = {
  *   // ...
  *   orderOptions: {
- *     activeOrderStrategy: new TokenActiveOrderStrategy(),
+ *     activeOrderStrategy: [new TokenActiveOrderStrategy()],
  *   },
  * }
  * ```

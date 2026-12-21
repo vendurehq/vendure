@@ -7569,6 +7569,10 @@ msgstr "결제 방법 생성 실패"
 msgid "Successfully created facet value"
 msgstr "속성 값이 생성되었습니다"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Implement getStorefrontUrl() in the customer impersonation strategy of the auth options."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Marketing"
@@ -9426,8 +9430,8 @@ msgid "Failed to set billing address for order: {0}"
 msgstr "주문의 청구지 주소 설정 실패: {0}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
-msgstr ""
+#~ msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"

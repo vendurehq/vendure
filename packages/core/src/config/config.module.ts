@@ -340,7 +340,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             ...(orderRecalculationStrategy ? [orderRecalculationStrategy] : []),
             promotionFreezeStrategy,
             orderLineDiscountDistributionStrategy,
-            ...(Array.isArray(activeOrderStrategy) ? activeOrderStrategy : [activeOrderStrategy]),
+            ...activeOrderStrategy,
             orderSellerStrategy,
             shippingLineAssignmentStrategy,
             stockLocationStrategy,

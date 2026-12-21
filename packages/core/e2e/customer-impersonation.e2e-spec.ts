@@ -14,9 +14,11 @@ import {
     ConfigService,
     CustomerImpersonationCode,
     CustomerImpersonationEvent,
+    DefaultCustomerImpersonationStrategy,
     EventBus,
     EventBusModule,
     mergeConfig,
+    RequestContext,
     SessionService,
     TransactionalConnection,
     VendurePlugin,
@@ -47,6 +49,12 @@ import {
 import { pollUntil } from './utils/poll-until';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
+
+class StorefrontImpersonationStrategy extends DefaultCustomerImpersonationStrategy {
+    getStorefrontUrl(ctx: RequestContext, { code }: { code: string }) {
+        return `https://shop.example.com/impersonate#code=${code}`;
+    }
+}
 
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
 const SUPPORT_ADMIN = {
@@ -195,7 +203,7 @@ describe('Customer impersonation', () => {
             paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
             authOptions: {
                 customerImpersonation: {
-                    getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+                    impersonationStrategy: new StorefrontImpersonationStrategy(),
                 },
             },
             plugins: [CaptureImpersonationEventsPlugin],
@@ -414,15 +422,15 @@ describe('Customer impersonation', () => {
             expect(rows.some(row => row.codeHash === sha256(code))).toBe(true);
         });
 
-        it('returns no storefront URL when getStorefrontUrl is not configured', async () => {
+        it('returns no storefront URL when the strategy does not implement getStorefrontUrl()', async () => {
             const options = server.app.get(ConfigService).authOptions.customerImpersonation;
-            const { getStorefrontUrl } = options;
-            options.getStorefrontUrl = undefined;
+            const { impersonationStrategy } = options;
+            options.impersonationStrategy = new DefaultCustomerImpersonationStrategy();
             try {
                 const result = await createCode(buyer.id);
                 expect(result).toEqual(expect.objectContaining({ storefrontUrl: null }));
             } finally {
-                options.getStorefrontUrl = getStorefrontUrl;
+                options.impersonationStrategy = impersonationStrategy;
             }
         });
 

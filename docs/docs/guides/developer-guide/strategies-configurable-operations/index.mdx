@@ -120,6 +120,64 @@ export class MyStockLocationStrategy implements StockLocationStrategy {
 }
 ```
 
+### Adding to a configured option from a plugin
+
+A plugin changes the config in its `configuration` function. Vendure merges the project config first, and then runs
+the `configuration` functions in the order of the `plugins` array. There is one way to contribute to each kind of
+option:
+
+- **To add an entry to a list option**, such as `orderOptions.activeOrderStrategy`, `orderOptions.orderInterceptors` or
+  `catalogOptions.buyerVisibilityStrategies`, assign a new array that contains the existing entries. Do not replace the
+  entries of the project or of other plugins. Where the option calls its entries in turn, the array order is the call
+  order.
+- **To change what a configured strategy does**, add a [strategy layer](#changing-a-configured-strategy-with-layers)
+  with `composeStrategy()`. A layer keeps the strategy of the project. To provide a different base strategy and keep
+  the layers, use [`replaceBase()`](#changing-the-base-strategy). Replace a strategy outright only when providing it
+  is the purpose of the plugin.
+
+```ts title="src/plugins/token-cart/token-cart.plugin.ts"
+import { getBaseStrategy, VendurePlugin } from '@vendure/core';
+import { TokenActiveOrderStrategy } from './token-active-order-strategy';
+
+@VendurePlugin({
+    configuration: config => {
+        const { activeOrderStrategy } = config.orderOptions;
+        if (!activeOrderStrategy.some(s => getBaseStrategy(s) instanceof TokenActiveOrderStrategy)) {
+            // First, because the default strategy returns or creates the Order of the session,
+            // and the entries after it would not be called.
+            config.orderOptions.activeOrderStrategy = [new TokenActiveOrderStrategy(), ...activeOrderStrategy];
+        }
+        return config;
+    },
+})
+export class TokenCartPlugin {}
+```
+
+The `configuration` functions can run more than once in a process, for example when the server and the worker are
+bootstrapped in one process, so add an entry only if the list does not have one of its class yet. Put the entry first
+in the new array if it must be called before the existing entries, and last otherwise. The project has the last word
+on the order and the content of a list: it can put a plugin of its own at the end of the `plugins` array and set the
+list there.
+
+```ts title="src/vendure-config.ts"
+@VendurePlugin({
+    configuration: config => {
+        // The token strategy is checked first, then the default session-based strategy.
+        config.orderOptions.activeOrderStrategy = [
+            new TokenActiveOrderStrategy(),
+            new DefaultActiveOrderStrategy(),
+        ];
+        return config;
+    },
+})
+class ActiveOrderListPlugin {}
+
+export const config: VendureConfig = {
+    // ...
+    plugins: [TokenCartPlugin, ActiveOrderListPlugin],
+};
+```
+
 ### Changing a configured strategy with layers
 
 A plugin can change the result of a configured strategy and keep the strategy itself. For this, the plugin adds a
@@ -265,32 +323,6 @@ if (jobQueueStrategy instanceof InMemoryJobQueueStrategy) {
 
 Do not keep a reference to a composed strategy in the `configuration` function. A later change to the chain gives a
 new object.
-
-#### Ordered lists: `activeOrderStrategy`
-
-`orderOptions.activeOrderStrategy` accepts a list, and Vendure calls the entries in list order. To add an entry, use
-[`addStrategyToList()`](/reference/typescript-api/configuration/add-strategy-to-list/) and do not assign a new array:
-
-```ts
-config.orderOptions.activeOrderStrategy = addStrategyToList(
-    config.orderOptions.activeOrderStrategy,
-    new TokenActiveOrderStrategy(),
-    { priority: -100 },
-);
-```
-
-Vendure sorts the list by priority after all `configuration` functions have run. An entry with a lower number gets the
-call first. Entries that the project gives as a plain array, and the default entry, have the priority 0. Use a negative
-priority to call an entry before them. A project removes an entry, also the default entry, with `removeStrategyFromList()`:
-
-```ts title="src/vendure-config.ts"
-orderOptions: {
-    activeOrderStrategy: removeStrategyFromList(
-        defaultConfig.orderOptions.activeOrderStrategy,
-        DefaultActiveOrderStrategy,
-    ),
-},
-```
 
 ## Configurable Operations
 

@@ -7581,6 +7581,10 @@ msgstr "Betaalmethode aanmaken mislukt"
 msgid "Successfully created facet value"
 msgstr "Facetwaarde succesvol aangemaakt"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Implement getStorefrontUrl() in the customer impersonation strategy of the auth options."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Marketing"
@@ -9453,8 +9457,8 @@ msgid "Failed to set billing address for order: {0}"
 msgstr "Instellen van factuuradres voor bestelling mislukt: {0}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
-msgstr ""
+#~ msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"

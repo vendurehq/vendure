@@ -9,7 +9,6 @@ import type { RequestContext } from '../api/common/request-context';
 import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
-import type { Customer } from '../entity/customer/customer.entity';
 import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
 import { ScheduledTask } from '../scheduler/scheduled-task';
@@ -747,8 +746,9 @@ export interface AuthOptions {
  *
  * An administrator with the `ImpersonateCustomer` permission calls the
  * `createCustomerImpersonationCode` mutation of the Admin API. It returns a one-time code, valid
- * for 60 seconds, and the storefront URL built by `getStorefrontUrl`. The storefront exchanges
- * the code for a session with the `startImpersonationSession` mutation of the Shop API.
+ * for 60 seconds, and the storefront URL from `getStorefrontUrl()` of the `impersonationStrategy`.
+ * The storefront exchanges the code for a session with the `startImpersonationSession` mutation
+ * of the Shop API.
  *
  * @docsCategory auth
  * @since 4.0.0
@@ -767,29 +767,8 @@ export interface CustomerImpersonationOptions {
     sessionDuration?: string | number;
     /**
      * @description
-     * Returns the URL of the storefront page which exchanges the code for a session. The
-     * Dashboard opens this URL in a new tab. Without this function, the
-     * `createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
-     * administrator that logging in as a Customer is not configured.
-     *
-     * The code is a credential until it is used or expires. Put it in the URL fragment, or let
-     * the storefront page redirect to a URL without the code at once, so that it does not stay
-     * in browser history, server logs or `Referer` headers.
-     *
-     * @example
-     * ```ts
-     * getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
-     * ```
-     *
-     * @default undefined
-     */
-    getStorefrontUrl?: (
-        ctx: RequestContext,
-        input: { code: string; customer: Customer; expiresAt: Date },
-    ) => string | undefined | Promise<string | undefined>;
-    /**
-     * @description
-     * Decides whether an administrator may log in as a given Customer.
+     * Decides whether an administrator may log in as a given Customer, and returns the URL of the
+     * storefront page which exchanges the code.
      *
      * @default DefaultCustomerImpersonationStrategy
      */
@@ -960,19 +939,16 @@ export interface OrderOptions {
     orderPlacedStrategy?: OrderPlacedStrategy;
     /**
      * @description
-     * Defines the strategy used to determine the active Order when interacting with Shop API operations
+     * Defines the strategies used to determine the active Order when interacting with Shop API operations
      * such as `activeOrder` and `addItemToOrder`. By default, the strategy uses the active Session.
      *
-     * Note that if multiple strategies are defined, they will be checked in order and the first one that
-     * returns an Order will be used.
-     *
-     * A plugin adds an entry with {@link addStrategyToList}, and a project removes an entry with
-     * {@link removeStrategyFromList}. Core then sorts the list by priority.
+     * The strategies are checked in array order, and the first one that returns an Order is used.
+     * A plugin adds a strategy by assigning a new array that contains the existing entries.
      *
      * @since 1.9.0
-     * @default DefaultActiveOrderStrategy
+     * @default [DefaultActiveOrderStrategy]
      */
-    activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
+    activeOrderStrategy?: Array<ActiveOrderStrategy<any>>;
     /**
      * @description
      * Defines how Orders will be split amongst multiple Sellers in a multivendor scenario.
