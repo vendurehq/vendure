@@ -7,10 +7,10 @@ import { EntityOwner } from '../../../connection/types';
 import { AssetUsage } from '../../../entity/asset/asset-usage';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
-import { getOwnedEntities } from '../../../entity/owner/owner-registry';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { getScopedEntities } from '../../../entity/scoped-entity-registry';
 import {
     getStoreAssignmentEntities,
     getListedWhen,
@@ -115,7 +115,7 @@ function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignme
             continue;
         }
         const ownerEntity = options.ownerVia ? options.ownerVia.entity() : entityType;
-        if (!getOwnedEntities().has(ownerEntity)) {
+        if (!getScopedEntities('owned').has(ownerEntity)) {
             return;
         }
         const listedWhen = getListedWhen(options);

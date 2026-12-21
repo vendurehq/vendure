@@ -8,7 +8,7 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomPaymentMethodFields } from '../custom-entity-fields';
 import { Market } from '../market/market.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
@@ -25,12 +25,9 @@ import { PaymentMethodTranslation } from './payment-method-translation.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
-export class PaymentMethod
-    extends VendureEntity
-    implements Translatable, HasCustomFields, Owned
-{
+export class PaymentMethod extends VendureEntity implements Translatable, HasCustomFields, Owned {
     constructor(input?: DeepPartial<PaymentMethod>) {
         super(input);
     }
@@ -67,5 +64,4 @@ export class PaymentMethod
 
     @Column(type => CustomPaymentMethodFields)
     customFields: CustomPaymentMethodFields;
-
 }

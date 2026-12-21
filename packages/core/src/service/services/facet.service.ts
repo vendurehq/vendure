@@ -131,7 +131,6 @@ export class FacetService {
         lang: LanguageCode,
     ): Promise<Translated<Facet> | undefined> {
         const relations = { values: { facet: true } };
-        const repository = this.connection.getRepository(ctx, Facet);
         const languageCodes = getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode, lang);
 
         // A code is unique per owner. A Store finds its own Facet first, then the global one. A
@@ -140,12 +139,8 @@ export class FacetService {
             ctx.isGlobal || ctx.isSellerContext
                 ? [{ kind: 'global' }]
                 : [{ kind: 'store', storeId: ctx.storeId }, { kind: 'global' }];
-        const candidates = await repository.find({
-            where: owners.map(owner =>
-                owner.kind === 'store'
-                    ? { code: facetCode, ownerStoreId: owner.storeId, ownerSellerId: IsNull() }
-                    : { code: facetCode, ownerStoreId: IsNull(), ownerSellerId: IsNull() },
-            ),
+        const candidates = await this.connection.findOwnedBy(ctx, Facet, owners, {
+            where: { code: facetCode },
             relations,
         });
         const facet =

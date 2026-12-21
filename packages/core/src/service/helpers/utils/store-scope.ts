@@ -2,8 +2,8 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { getScopedEntities } from '../../../entity/scoped-entity-registry';
 import { getStoreAssignmentEntities } from '../../../entity/store-assignment/store-assignment-registry';
-import { getStoreRecordEntities } from '../../../entity/store-record/store-record-registry';
 import { Store } from '../../../entity/store/store.entity';
 
 import { getStoreIdOfRead } from './owner-scope';
@@ -54,7 +54,7 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
     ) {
         return 'storeAssignment';
     }
-    const storeRecordEntities = getStoreRecordEntities();
+    const storeRecordEntities = getScopedEntities('storeRecord');
     if (inheritanceTree.some(target => storeRecordEntities.has(target as any))) {
         return 'storeRecord';
     }

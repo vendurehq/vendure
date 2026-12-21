@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '../config/logger/vendure-logger';
 import {
     OWNER_CHECK_PLACEHOLDER,
-    registerOwnedEntity,
+    registerScopedEntity,
     registerScopeKeyColumn,
-} from '../entity/owner/owner-registry';
+} from '../entity/scoped-entity-registry';
 
 import {
     alignOwnerMetadata,
@@ -133,7 +133,7 @@ describe('getMysqlCheckSupport()', () => {
 
 class FakeOwned {}
 class FakeOwnedChild extends FakeOwned {}
-registerOwnedEntity(FakeOwned);
+registerScopedEntity('owned', FakeOwned);
 
 const snake = (name: string) => name.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
 

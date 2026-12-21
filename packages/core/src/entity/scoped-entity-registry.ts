@@ -1,8 +1,10 @@
 import { Type } from '@vendure/common/lib/shared-types';
 
 /**
- * The registries of the owner decorators, with no entity imports, so that the DataSource setup
- * can read them without loading the entity graph (as `store-assignment-registry.ts` does).
+ * The registry of the decorators which declare how an entity is scoped: `OwnedColumns`,
+ * `StoreRecordColumns`, `PoolScopedColumns`, and the checks and key columns they and
+ * `AtMostOneOf` and `ScopeKeyColumn` declare. It has no entity imports, so that the DataSource
+ * setup can read it without loading the entity graph (as `store-assignment-registry.ts` does).
  */
 
 /**
@@ -33,7 +35,7 @@ export function getAtMostOneCheckPlaceholder(properties: readonly [string, strin
 }
 
 /**
- * A check that at most one of two columns is set, as `AtMostOneOf` and `OwnerColumns` declare it.
+ * A check that at most one of two columns is set, as `AtMostOneOf` and `OwnedColumns` declare it.
  *
  * @internal
  */
@@ -54,17 +56,46 @@ export interface ScopeKeyColumnConfig {
     sourceProperties: string[];
 }
 
-const ownedEntities = new Set<Type<any>>();
+/**
+ * The kinds of entity which a column decorator declares: {@link Owned} with `OwnedColumns`,
+ * {@link StoreRecord} with `StoreRecordColumns`, and {@link PoolScoped} with `PoolScopedColumns`.
+ *
+ * @internal
+ */
+export type ScopedEntityKind = 'owned' | 'storeRecord' | 'poolScoped';
+
+const scopedEntities: Record<ScopedEntityKind, Set<Type<any>>> = {
+    owned: new Set(),
+    storeRecord: new Set(),
+    poolScoped: new Set(),
+};
 const atMostOneChecks: AtMostOneCheckConfig[] = [];
 const scopeKeyColumns: ScopeKeyColumnConfig[] = [];
 
-export function registerOwnedEntity(target: Type<any>) {
-    ownedEntities.add(target);
-    registerAtMostOneCheck({
-        target,
-        properties: ['ownerStoreId', 'ownerSellerId'],
-        placeholder: OWNER_CHECK_PLACEHOLDER,
-    });
+/**
+ * Registers an entity declared with the column decorator of the given kind. An owned entity also
+ * gets its owner check.
+ *
+ * @internal
+ */
+export function registerScopedEntity(kind: ScopedEntityKind, target: Type<any>) {
+    scopedEntities[kind].add(target);
+    if (kind === 'owned') {
+        registerAtMostOneCheck({
+            target,
+            properties: ['ownerStoreId', 'ownerSellerId'],
+            placeholder: OWNER_CHECK_PLACEHOLDER,
+        });
+    }
+}
+
+/**
+ * Returns the entities declared with the column decorator of the given kind.
+ *
+ * @internal
+ */
+export function getScopedEntities(kind: ScopedEntityKind): ReadonlySet<Type<any>> {
+    return scopedEntities[kind];
 }
 
 /**
@@ -80,19 +111,12 @@ export function registerAtMostOneCheck(config: AtMostOneCheckConfig) {
 
 /**
  * Returns the checks declared with `AtMostOneOf`, and the owner check of each entity declared with
- * `OwnerColumns`.
+ * `OwnedColumns`.
  *
  * @internal
  */
 export function getAtMostOneChecks(): readonly AtMostOneCheckConfig[] {
     return atMostOneChecks;
-}
-
-/**
- * Returns the entities declared with `OwnerColumns`.
- */
-export function getOwnedEntities(): ReadonlySet<Type<any>> {
-    return ownedEntities;
 }
 
 export function registerScopeKeyColumn(config: ScopeKeyColumnConfig) {

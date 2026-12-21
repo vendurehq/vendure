@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { registerStoreRecordEntity } from '../../../entity/store-record/store-record-registry';
+import { registerScopedEntity } from '../../../entity/scoped-entity-registry';
 import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 // Registers the assignment entities of Product and Collection
@@ -12,7 +12,7 @@ import { getReadStoreId, getStoreScope } from './store-scope';
 
 class TestStoreRecord {}
 class TestStoreRecordSubclass extends TestStoreRecord {}
-registerStoreRecordEntity(TestStoreRecord);
+registerScopedEntity('storeRecord', TestStoreRecord);
 
 function metadata(target: any, relations: Array<{ propertyName: string; to: any; manyToMany?: boolean }>) {
     return {

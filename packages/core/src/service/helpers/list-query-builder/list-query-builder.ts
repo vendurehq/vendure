@@ -126,7 +126,7 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @description
      * Limits the list to {@link Owned} entities with any of the given owners, e.g.
      * `[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
-     * it with entities declared with {@link OwnerColumns}.
+     * it with entities declared with {@link OwnedColumns}.
      *
      * @since 4.0.0
      */
@@ -137,7 +137,7 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * with a `ctx`, it is the pool which the context reads (see `getReadPoolId()`): the pool of
      * the context's Store, or every pool in a global context outside the Shop API. Pass a pool id
      * to list another pool, or `null` to list every pool, for example in a job that works on
-     * global data. Only use it with entities declared with {@link PoolScopedColumn}.
+     * global data. Only use it with entities declared with {@link PoolScopedColumns}.
      *
      * @since 4.0.0
      */

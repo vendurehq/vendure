@@ -10,7 +10,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomProductFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Seller } from '../seller/seller.entity';
@@ -27,7 +27,7 @@ import { ProductTranslation } from './product-translation.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class Product extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable, Owned {
     constructor(input?: DeepPartial<Product>) {

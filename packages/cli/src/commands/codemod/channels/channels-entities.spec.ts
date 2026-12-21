@@ -32,8 +32,8 @@ export interface StoreRecord { storeId: ID }
 export interface Owned { ownerStoreId: ID | null }
 export interface PoolScoped { poolId: ID }
 export declare function StoreRecordColumns(): ClassDecorator;
-export declare function OwnerColumns(): ClassDecorator;
-export declare function PoolScopedColumn(): ClassDecorator;
+export declare function OwnedColumns(): ClassDecorator;
+export declare function PoolScopedColumns(): ClassDecorator;
 export declare class RequestContext {
     get channelId(): ID; get storeId(): ID;
     userHasPermissions(p: string[], target?: EntityOwner | ID): boolean;
@@ -157,20 +157,20 @@ describe('ChannelAware entities', () => {
 
     it('rewrites an Owned entity to the owner columns', () => {
         const { text } = transform(brandEntity(), { Brand: 'Owned' });
-        expect(text).toContain('@OwnerColumns()\n@Entity()');
+        expect(text).toContain('@OwnedColumns()\n@Entity()');
         expect(text).toContain('implements Owned {');
         expect(text).toContain(
             '    ownerStoreId: ID | null;\n\n    ownerStore?: Store | null;\n\n' +
                 '    ownerSellerId: ID | null;\n\n    ownerSeller?: Seller | null;',
         );
         expect(text).toContain(
-            "import { VendureEntity, ID, Owned, OwnerColumns, Seller, Store } from '@vendure/core';",
+            "import { VendureEntity, ID, Owned, OwnedColumns, Seller, Store } from '@vendure/core';",
         );
     });
 
     it('rewrites a PoolScoped entity to the pool column', () => {
         const { text } = transform(brandEntity(), { Brand: 'PoolScoped' });
-        expect(text).toContain('@PoolScopedColumn()\n@Entity()');
+        expect(text).toContain('@PoolScopedColumns()\n@Entity()');
         expect(text).toContain('implements PoolScoped {');
         expect(text).toContain('    poolId: ID;\n\n    pool?: CustomerPool;');
     });
@@ -413,10 +413,10 @@ describe('core imports', () => {
             `/src/imports-${fileCounter}.ts`,
             "import type { ChannelAware } from '@vendure/core';\nexport const x = 1;\n",
         );
-        updateCoreImports(sourceFile, new Set(['OwnerColumns']), new Set(['ChannelAware']));
+        updateCoreImports(sourceFile, new Set(['OwnedColumns']), new Set(['ChannelAware']));
         const text = sourceFile.getFullText();
         expect(text).not.toContain('import type');
-        expect(text).toContain("import { OwnerColumns } from '@vendure/core';");
+        expect(text).toContain("import { OwnedColumns } from '@vendure/core';");
     });
 });
 

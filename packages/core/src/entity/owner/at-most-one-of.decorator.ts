@@ -1,12 +1,12 @@
 import { Type } from '@vendure/common/lib/shared-types';
 import { Check } from 'typeorm';
 
-import { getAtMostOneCheckPlaceholder, registerAtMostOneCheck } from './owner-registry';
+import { getAtMostOneCheckPlaceholder, registerAtMostOneCheck } from '../scoped-entity-registry';
 
 /**
  * @description
  * Adds a check constraint so that at most one of two nullable columns is set, as
- * {@link OwnerColumns} does for the owner columns. For example, a {@link RoleAssignment} is
+ * {@link OwnedColumns} does for the owner columns. For example, a {@link RoleAssignment} is
  * global, in a Store or for a Seller, but never both in a Store and for a Seller:
  *
  * ```ts

@@ -61,7 +61,7 @@ export interface StoreRecord {
  * @description
  * A buyer-side root which belongs to exactly one {@link CustomerPool}, such as a Customer or a
  * CustomerGroup, implements this interface. Its columns are declared with the
- * {@link PoolScopedColumn} decorator: a non-null `poolId` and the `pool` relation.
+ * {@link PoolScopedColumns} decorator: a non-null `poolId` and the `pool` relation.
  *
  * {@link TransactionalConnection}`.findOneInPool()` and `findInPool()`, and the
  * {@link ListQueryBuilder}, limit pool-scoped entities to the pool of the context's Store, or to
@@ -85,7 +85,7 @@ export interface PoolScoped {
  * Entities which have an owner implement this interface. The owner decides who may edit the
  * entity. The owner is a Store or a Seller. When both are null, the entity is owned globally.
  *
- * The columns are declared with the {@link OwnerColumns} decorator, and queries can be limited to
+ * The columns are declared with the {@link OwnedColumns} decorator, and queries can be limited to
  * owners with {@link TransactionalConnection}`.findOneOwnedBy()` and the `owners` option of the
  * {@link ListQueryBuilder}.
  *
