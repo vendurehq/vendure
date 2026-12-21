@@ -702,7 +702,7 @@ describe('Multi-vendor orders', () => {
         ]);
         await adminClient.query(setListingStatusDocument, {
             id: listings.items[0].id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
 
         // The price is copied once the approval's event is handled

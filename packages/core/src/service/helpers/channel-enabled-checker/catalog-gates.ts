@@ -1,15 +1,16 @@
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 
 // The Market and SalesChannel gates of the catalog (RFC 6.5, 6.6). They come after the Listing
 // gate of the Store (`ChannelEnabledChecker`), and the same for every buyer:
 //
-// * MARKET_EXCLUDED: the request's Market excludes the variant or its Product.
+// * NOT_IN_MARKET: the assortment list of the request's Market names the variant or its Product.
 // * NOT_IN_SALES_CHANNEL: the request's SalesChannel does not offer it. Under `ALL_EXCEPT` its
 //   list names the variant or its Product, under `ONLY` it names neither.
 //
@@ -19,29 +20,29 @@ import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-chan
 /**
  * @description
  * The Market and SalesChannel gates which apply to a request. A gate is left out when it can't hide
- * anything: a Market with no exclusions, or an `ALL_EXCEPT` SalesChannel with an empty list. So the
+ * anything: a Market with an empty assortment list, or an `ALL_EXCEPT` SalesChannel with an empty list. So the
  * default catalog adds no SQL.
  *
  * @internal
  */
 export interface CatalogGates {
-    /** The Market whose exclusions apply */
+    /** The Market whose assortment list applies */
     marketId?: ID;
     /** The SalesChannel whose assortment list applies */
-    salesChannel?: { id: ID; assortment: SalesChannelAssortment };
+    salesChannel?: { id: ID; assortment: AssortmentMode };
 }
 
-export type CatalogGateReason = 'MARKET_EXCLUDED' | 'NOT_IN_SALES_CHANNEL';
+export type CatalogGateReason = 'NOT_IN_MARKET' | 'NOT_IN_SALES_CHANNEL';
 
 /**
- * The owners of the catalog lists: a Market's exclusions and a SalesChannel's assortment list.
+ * The owners of the assortment lists: a Market and a SalesChannel.
  *
  * @internal
  */
 export type CatalogLinkOwner = typeof Market | typeof SalesChannel;
 
 /**
- * Whether the Market has exclusions, or the SalesChannel has an assortment list.
+ * Whether the Market or the SalesChannel has an assortment list.
  *
  * @internal
  */
@@ -60,14 +61,14 @@ export async function findCatalogGates(
     manager: EntityManager,
     ctx: RequestContext,
     lookup: CatalogLinksLookup = (owner, ownerId) =>
-        catalogLinksExist(manager, owner, ownerId, catalogLinkPropertiesOf(owner)),
+        catalogLinksExist(manager, owner, ownerId, ASSORTMENT_LINKS),
 ): Promise<CatalogGates> {
     const market = ctx.market;
     const salesChannel = ctx.salesChannel;
-    const assortment = salesChannel?.assortment ?? SalesChannelAssortment.ALL_EXCEPT;
+    const assortment = salesChannel?.assortment ?? AssortmentMode.ALL_EXCEPT;
     const [marketHasRows, salesChannelHasRows] = await Promise.all([
         market ? lookup(Market, market.id) : false,
-        salesChannel && assortment === SalesChannelAssortment.ALL_EXCEPT
+        salesChannel && assortment === AssortmentMode.ALL_EXCEPT
             ? lookup(SalesChannel, salesChannel.id)
             : true,
     ]);
@@ -78,15 +79,14 @@ export async function findCatalogGates(
 }
 
 /**
- * The Product and variant links of the Market's exclusions, or of the SalesChannel's assortment.
+ * The Product and variant links of the assortment list of a Market or a SalesChannel.
  *
  * @internal
  */
-export function catalogLinkPropertiesOf(owner: CatalogLinkOwner): [CatalogLinkProperty, CatalogLinkProperty] {
-    return owner === Market
-        ? ['excludedProducts', 'excludedVariants']
-        : ['assortmentProducts', 'assortmentVariants'];
-}
+export const ASSORTMENT_LINKS: [CatalogLinkProperty, CatalogLinkProperty] = [
+    'assortmentProducts',
+    'assortmentVariants',
+];
 
 /**
  * @description
@@ -111,22 +111,16 @@ export function catalogGateFailsCondition(
     alias: string,
     reason: CatalogGateReason,
 ): string | undefined {
-    if (reason === 'MARKET_EXCLUDED') {
+    if (reason === 'NOT_IN_MARKET') {
         return gates.marketId == null
             ? undefined
-            : linkedCondition(qb, Market, gates.marketId, ['excludedProducts', 'excludedVariants'], alias);
+            : linkedCondition(qb, Market, gates.marketId, ASSORTMENT_LINKS, alias);
     }
     if (!gates.salesChannel) {
         return;
     }
-    const listed = linkedCondition(
-        qb,
-        SalesChannel,
-        gates.salesChannel.id,
-        ['assortmentProducts', 'assortmentVariants'],
-        alias,
-    );
-    return gates.salesChannel.assortment === SalesChannelAssortment.ONLY ? `NOT ${listed}` : listed;
+    const listed = linkedCondition(qb, SalesChannel, gates.salesChannel.id, ASSORTMENT_LINKS, alias);
+    return gates.salesChannel.assortment === AssortmentMode.ONLY ? `NOT ${listed}` : listed;
 }
 
 /**
@@ -141,7 +135,7 @@ export function variantPassesCatalogGatesCondition(
     gates: CatalogGates,
     alias: string,
 ): string | undefined {
-    const fails = (['MARKET_EXCLUDED', 'NOT_IN_SALES_CHANNEL'] as const)
+    const fails = (['NOT_IN_MARKET', 'NOT_IN_SALES_CHANNEL'] as const)
         .map(reason => catalogGateFailsCondition(qb, gates, alias, reason))
         .filter((condition): condition is string => condition != null);
     return fails.length ? `NOT (${fails.join(' OR ')})` : undefined;
@@ -178,11 +172,7 @@ export function productPassesCatalogGatesCondition(
     return `EXISTS ${sub.getQuery()}`;
 }
 
-export type CatalogLinkProperty =
-    | 'excludedProducts'
-    | 'excludedVariants'
-    | 'assortmentProducts'
-    | 'assortmentVariants';
+export type CatalogLinkProperty = 'assortmentProducts' | 'assortmentVariants';
 
 /**
  * The Market's or SalesChannel's Product link names the variant's Product, or its variant link names

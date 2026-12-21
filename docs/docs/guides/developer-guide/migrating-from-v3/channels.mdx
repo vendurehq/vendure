@@ -166,7 +166,7 @@ Detection still runs, and an override replaces its result only for the Channel i
 
 ### Variants that only a Seller sells
 
-After the migration, a Seller's variant has an `APPROVED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell it, so in the Shop API:
+After the migration, a Seller's variant has a `LISTED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell it, so in the Shop API:
 
 - its `price` and `priceWithTax` are `null`, and its `purchasable.isPurchasable` is `false`, with the reason `UNAVAILABLE`, because the shop has no offer of its own for it;
 - its price is in `offers`, one for each Seller which sells it, and in `defaultOffer`, the offer which the `OfferSelectionStrategy` selects;
@@ -299,7 +299,7 @@ const offer = offers.find(o => idsAreEqual(o.sellerId, orderLine.sellerId));
 const price = offer?.price ?? null;
 ```
 
-`getOffers()` returns the shop's own offer (`sellerId: null`) and one for each Seller with an approved Listing of the variant in the Store. Its `price` is `null` when the offer has no price in the Market. `ctx.requireMarket()` throws in a context without a Market, such as a global one.
+`getOffers()` returns the shop's own offer (`sellerId: null`) and one for each Seller with a LISTED Listing of the variant in the Store. Its `price` is `null` when the offer has no price in the Market. `ctx.requireMarket()` throws in a context without a Market, such as a global one.
 
 ### Replacing `__default_channel__` as head office
 
@@ -334,7 +334,7 @@ Analytics queries, ERP syncs, and custom SQL sorting that read v3 Channel join t
 | `role_channels_channel` (and `user_roles_role`) | `role_assignment` (`userId`, `roleId`, `storeId`, `sellerId`) | Dropped. Global grants have `storeId IS NULL AND sellerId IS NULL`; Store grants set `storeId`; Seller grants set `sellerId`. |
 | `stock_location_channels_channel` | `stock_location."ownerStoreId"` + `stock_location_store` | `stock_location` now carries `ownerStoreId` and `ownerSellerId`. The `stock_location_store` table holds the assignments of shared locations to other Stores, so a Store's locations match `stock_location."ownerStoreId" = <storeId>` or a `stock_location_store` row with that `storeId`. Market and SalesChannel narrowing lives in `market_stock_locations_stock_location` and `sales_channel_stock_locations_stock_location` (empty means all of the Store's locations). |
 | `customer_channels_channel` | `customer_store` (`customerId`, `storeId`) and `customer."poolId"` | Dropped. `customer."poolId"` identifies the Customer's `CustomerPool`; `customer_store` records which Stores of that pool the Customer is linked to. |
-| `product_channels_channel`, `collection_channels_channel` | `product_store`, `collection_store` | Dropped. Stores with `store."globalCatalog" = 'ALL'` list all global Products and Collections without a row (a row with `enabled = false` hides one). |
+| `product_channels_channel`, `collection_channels_channel` | `product_store`, `collection_store` | Dropped. Stores with `store."globalCatalog" = 'ALL_EXCEPT'` list all global Products and Collections without a row (a row with `enabled = false` hides one). |
 
 Reading a Store's base catalog price for a variant in SQL:
 
@@ -384,7 +384,7 @@ await migrateChannelsFromV3(queryRunner, {
 });
 ```
 
-The command writes the options you previewed with from `vendure-v4-upgrade.json`: `defaultChannelAssignments`, `sellerChannels`, `defaultChannelIsStorefront` and the `customerPools` preset, which sets `poolForChannel`. See [The decisions file](/developer-guide/migrating-from-v3/database-migration#the-decisions-file) for all keys. For another `poolForChannel`, or for `onCustomerSplit` and `allStores`, run `npx vendure migrate upgrade generate`, edit the call in the `3-data` migration, then run `npx vendure migrate upgrade run`. If you change `vendure-v4-upgrade.json` or `vendure-v4-entities.json` after generating the migrations, delete the migrations that have not run and generate them again, or change the calls.
+The command writes the options you previewed with from `vendure-v4-upgrade.json`: `defaultChannelAssignments`, `sellerChannels`, `defaultChannelIsStorefront` and the `customerPools` preset, which sets `poolForChannel`. See [The decisions file](/developer-guide/migrating-from-v3/database-migration#the-decisions-file) for all keys. For another `poolForChannel`, or for `onCustomerSplit` and `allExceptStores`, run `npx vendure migrate upgrade generate`, edit the call in the `3-data` migration, then run `npx vendure migrate upgrade run`. If you change `vendure-v4-upgrade.json` or `vendure-v4-entities.json` after generating the migrations, delete the migrations that have not run and generate them again, or change the calls.
 
 Before the first step, `migrateChannelsFromV3` predicts the counts of the result, as the preview does. After the last step it compares them with the database, and throws when they differ, so the migration fails rather than passing with wrong data. Pass `verify: false` only to run it again on a database which v4 servers have changed since the first run. If a step fails, the error names it and the steps which ran before it. Each helper skips work which is already done, so the migration can be run again.
 

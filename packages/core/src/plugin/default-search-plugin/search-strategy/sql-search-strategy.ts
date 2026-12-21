@@ -1,4 +1,5 @@
 import { SearchResult } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
@@ -11,7 +12,7 @@ import { ConfigService } from '../../../config/config.service';
 import { getDatabaseType } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
-import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { getReadScope, isReadableOwned } from '../../../service/helpers/utils/owner-scope';
 import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
 import { CollectionService } from '../../../service/services/collection.service';
@@ -485,7 +486,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             );
         };
         const listed = `(${linked(['assortmentProducts', 'productId'])} OR ${linked(['assortmentVariants', 'productVariantId'])})`;
-        return salesChannel.assortment === SalesChannelAssortment.ONLY ? listed : `NOT ${listed}`;
+        return salesChannel.assortment === AssortmentMode.ONLY ? listed : `NOT ${listed}`;
     }
 
     /**

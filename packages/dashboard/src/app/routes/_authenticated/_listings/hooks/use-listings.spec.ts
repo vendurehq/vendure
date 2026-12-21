@@ -79,14 +79,14 @@ describe('buildListingFilterVariables', () => {
     it('filters by a specific sellerId when provided (for Seller detail block)', () => {
         expect(
             buildListingFilterVariables(
-                { options: { take: 10, filter: { status: { eq: 'APPROVED' } } } },
+                { options: { take: 10, filter: { status: { eq: 'LISTED' } } } },
                 { isSellerScope: false, pendingOnly: false, sellerId: '7' },
             ),
         ).toEqual({
             options: {
                 take: 10,
                 filter: {
-                    _and: [{ status: { eq: 'APPROVED' } }, { sellerId: { eq: '7' } }],
+                    _and: [{ status: { eq: 'LISTED' } }, { sellerId: { eq: '7' } }],
                 },
             },
         });

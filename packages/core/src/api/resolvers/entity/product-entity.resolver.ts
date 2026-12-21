@@ -1,5 +1,5 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { ProductVariantListOptions } from '@vendure/common/lib/generated-types';
+import { ProductVariantListOptions, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
@@ -28,7 +28,7 @@ import { Api } from '../../decorators/api.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
-import { resolveEnabledInStore, resolveStoreIdsOfMember } from './store-membership-fields';
+import { resolveStoreListingStatus, resolveStoreIdsOfMember } from './store-membership-fields';
 
 @Resolver('Product')
 export class ProductEntityResolver {
@@ -153,13 +153,16 @@ export class ProductAdminEntityResolver {
     ) {}
 
     @ResolveField()
-    enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
-        return resolveEnabledInStore(
+    storeListingStatus(
+        @Ctx() ctx: RequestContext,
+        @Parent() product: Product,
+    ): Promise<StoreListingStatus | null> {
+        return resolveStoreListingStatus(
             ctx,
             this.requestContextCache,
             this.storeAssignmentService,
             Product,
-            CacheKey.ProductEnabledInChannelLoader,
+            CacheKey.ProductStoreListingStatusLoader,
             product,
         );
     }

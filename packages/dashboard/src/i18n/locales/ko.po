@@ -1409,6 +1409,7 @@ msgstr ""
 msgid "{0} sells to {names}"
 msgstr "{0} 판매 지역: {names}"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Assortment list"
 msgstr ""
@@ -1868,8 +1869,8 @@ msgstr "뒤에 열 추가"
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Approved"
-msgstr ""
+#~ msgid "Approved"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1914,6 +1915,10 @@ msgstr "가격 조정"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this Market"
 msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
@@ -2535,6 +2540,9 @@ msgstr "이미지"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr ""
@@ -5376,8 +5384,8 @@ msgid "Changed by someone else since you opened it"
 msgstr "연 이후 다른 사람이 변경했습니다"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "Exclusions"
-msgstr ""
+#~ msgid "Exclusions"
+#~ msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied view \"{viewName}\""
@@ -6485,8 +6493,8 @@ msgid "Restore {0}"
 msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "Excluded in this Market"
-msgstr ""
+#~ msgid "Excluded in this Market"
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
@@ -6859,8 +6867,8 @@ msgid "Drag to reorder"
 msgstr "드래그하여 순서 변경"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr "이 변형 또는 해당 상품이 이 스토어에서 활성화되지 않았거나 여기에서 가격이 없습니다."
+#~ msgid "The variant or its product is not enabled in this Store, or has no price here."
+#~ msgstr "이 변형 또는 해당 상품이 이 스토어에서 활성화되지 않았거나 여기에서 가격이 없습니다."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7724,6 +7732,10 @@ msgstr "{0}개 변형"
 msgid "Choose a sales channel and a quantity to estimate the buyer price."
 msgstr "구매자 가격을 예상하려면 판매 채널과 수량을 선택하세요."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this Market does not offer the variant."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
@@ -8006,6 +8018,10 @@ msgstr "그러면 구매자는 '삭제 후' 열의 가격을 지불합니다. �
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "결제가 취소되었습니다"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant or its product is not listed in this Store, or has no price here."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected product} other {# selected products}} in."
@@ -10261,8 +10277,8 @@ msgid "Search customer groups"
 msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "This Market excludes the variant or its product."
-msgstr "이 마켓이 이 변형 또는 해당 상품을 제외합니다."
+#~ msgid "This Market excludes the variant or its product."
+#~ msgstr "이 마켓이 이 변형 또는 해당 상품을 제외합니다."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"

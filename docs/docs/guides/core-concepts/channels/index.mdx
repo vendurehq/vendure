@@ -51,8 +51,8 @@ One deliberate exception: prices belong to the Market. A place of sale that need
 
 Some data belongs to no Store. It is **global**. A global Product, for example, can be sold in many Stores. A Store decides which global Products and Collections it sells with its `globalCatalog` setting:
 
-- `ALL`: the Store sells every global Product and Collection.
-- `SELECTED`: the Store sells only those which it lists.
+- `ALL_EXCEPT`: the Store sells every global Product and Collection, except those it has paused.
+- `ONLY`: the Store sells only those which it lists.
 
 A Product created in a Store's context belongs to that Store. An Admin API request which names no Store, from an administrator with a global role assignment, works on global data.
 
@@ -108,7 +108,7 @@ A global administrator can use the global scope for administrative purposes. Sto
 
 Let's say you have a single inventory but want to split it between multiple shops. There might be overlap in the inventory, e.g. the US & EU shops share 80% of inventory, and then the rest is specific to either shop.
 
-In this case, you can create the shared inventory as global Products and ProductVariants. A Store with `globalCatalog: ALL` sells all of them. A Store with `SELECTED` sells those you list in it. Set the price as appropriate for the currency of each Store's Markets.
+In this case, you can create the shared inventory as global Products and ProductVariants. A Store with `globalCatalog: ALL_EXCEPT` sells all of them. A Store with `ONLY` sells those you list in it. Set the price as appropriate for the currency of each Store's Markets.
 
 :::caution
 **Note:** A global price applies in every Store which has no price of its own, whatever its currency. If a Store sells in a different currency from the global price list, set the Store's own price for each variant before you expose it to Customers.

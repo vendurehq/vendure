@@ -257,7 +257,7 @@ describe('RequestContext scope', () => {
                 it('serializes only the ids and scalar columns of the scope', () => {
                     const scope = mirror('1');
                     Object.assign(scope.store, {
-                        globalCatalog: 'ALL',
+                        globalCatalog: 'ALL_EXCEPT',
                         trackInventory: true,
                         outOfStockThreshold: 0,
                     });

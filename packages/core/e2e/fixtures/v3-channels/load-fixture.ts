@@ -441,7 +441,7 @@ async function buildFixture(
                 input: {
                     storeIds: [...new Set([DEFAULT, ...codes])].map(code => channel(code).id),
                     collectionIds: [createCollection.id],
-                    listed: true,
+                    status: 'LISTED',
                 },
             }),
         );

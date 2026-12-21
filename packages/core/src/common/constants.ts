@@ -166,19 +166,14 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('StockLocation', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('System', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('Zone', { scopes: GLOBAL_STORE }),
+    // A Seller creates its own Listings, and pauses or deletes them. The Store approves them.
+    new CrudPermissionDefinition('Listing', { scopes: GLOBAL_STORE_SELLER }),
     new PermissionDefinition({
         name: 'ApproveListing',
         description: 'Grants permission to approve the Listings of Sellers in a Store',
         assignable: true,
         internal: false,
         scopes: GLOBAL_STORE,
-    }),
-    new PermissionDefinition({
-        name: 'UpdateListing',
-        description: 'Grants permission to update Listings',
-        assignable: true,
-        internal: false,
-        scopes: GLOBAL_STORE_SELLER,
     }),
 ];
 
@@ -231,10 +226,11 @@ export const CacheKey = {
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
     CollectionReadableLoader: 'CollectionEntityResolver.readableLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
-    ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
+    CollectionStoreListingStatusLoader: 'CollectionAdminEntityResolver.storeListingStatusLoader',
+    ProductStoreListingStatusLoader: 'ProductAdminEntityResolver.storeListingStatusLoader',
     ProductStoreIdsLoader: 'ProductAdminEntityResolver.storeIdsLoader',
     ProductVariantStoreIdsLoader: 'ProductVariantAdminEntityResolver.storeIdsLoader',
-    ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
+    ProductVariantStoreListingStatusLoader: 'ProductVariantAdminEntityResolver.storeListingStatusLoader',
     VariantPricedInStoreLoader: (storeId: ID) => `ChannelEnabledChecker.pricedLoader:${storeId}`,
     CatalogGates: 'ChannelEnabledChecker.catalogGates',
     CatalogGateReasonLoader: 'ChannelEnabledChecker.catalogGateReasonLoader',

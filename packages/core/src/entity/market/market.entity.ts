@@ -1,7 +1,8 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { AssortmentMode, CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, Unique } from 'typeorm';
 
+import { Calculated } from '../../common/calculated-decorator';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomMarketFields } from '../custom-entity-fields';
@@ -108,25 +109,39 @@ export class Market extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The Products which are not sold in the Market, with all their variants. Not loaded with the
-     * Market: use `MarketService.getExclusions()`.
+     * The Products of the Market's assortment list, with all their variants: those which are not
+     * sold in the Market. A Market's assortment is always `ALL_EXCEPT`: it sells everything its
+     * Store sells except the items on the list. Not loaded with the Market: use
+     * `MarketService.getAssortment()`.
      *
      * @since 4.0.0
      */
     @ManyToMany(type => Product)
     @JoinTable()
-    excludedProducts: Product[];
+    assortmentProducts: Product[];
 
     /**
      * @description
-     * The ProductVariants which are not sold in the Market. Not loaded with the Market: use
-     * `MarketService.getExclusions()`.
+     * The ProductVariants of the Market's assortment list. See `assortmentProducts`.
      *
      * @since 4.0.0
      */
     @ManyToMany(type => ProductVariant)
     @JoinTable()
-    excludedVariants: ProductVariant[];
+    assortmentVariants: ProductVariant[];
+
+    /**
+     * @description
+     * Which of the Store's products the Market sells: always `ALL_EXCEPT`, everything the Store
+     * sells except the items on the assortment list. The SQL expression lets a Market list be
+     * filtered on it like on a column.
+     *
+     * @since 4.0.0
+     */
+    @Calculated({ expression: `'${AssortmentMode.ALL_EXCEPT}'` })
+    get assortment(): AssortmentMode {
+        return AssortmentMode.ALL_EXCEPT;
+    }
 
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;

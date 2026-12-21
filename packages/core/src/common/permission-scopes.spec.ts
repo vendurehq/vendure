@@ -68,6 +68,7 @@ describe('permission scopes', () => {
                     'ApiKey',
                     'Asset',
                     'Catalog',
+                    'Listing',
                     'Order',
                     'PriceList',
                     'Product',
@@ -83,7 +84,6 @@ describe('permission scopes', () => {
                 'ReadSecret',
                 'ReadSeller',
                 'UpdateSeller',
-                'UpdateListing',
             ].sort(),
         );
     });

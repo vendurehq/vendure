@@ -140,9 +140,9 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      *   field, so each Store starts with it, except when an assignment copies existing values
      *   (see below). Without a `defaultValue`, an unset value reads as `null`.
      * - A global Product, ProductVariant, or Collection belongs to any Store whose `globalCatalog`
-     *   is `ALL` without needing an assignment row. Setting a custom field value in such a Store
+     *   is `ALL_EXCEPT` without needing an assignment row. Setting a custom field value in such a Store
      *   creates an override row. Until then, the field reads as `defaultValue`. That override row
-     *   persists; if the Store later switches `globalCatalog` to `SELECTED`, the entity remains
+     *   persists; if the Store later switches `globalCatalog` to `ONLY`, the entity remains
      *   listed in that Store.
      * - When the entity is assigned to another Store (listed in it, or assigned with `StoreAssignmentService`),
      *   the new Store starts with a copy of an existing assignment's values: from the active Store

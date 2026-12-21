@@ -52,7 +52,7 @@ const stores: PriceStores = {
     items: [
         {
             status: 'LISTED',
-            sellerListings: [{ sellerId: 's', status: 'APPROVED' }],
+            sellerListings: [{ sellerId: 's', status: 'LISTED' }],
             store: {
                 id: 'eu',
                 code: 'europe',

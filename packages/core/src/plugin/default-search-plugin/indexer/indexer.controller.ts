@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { JobState, LanguageCode } from '@vendure/common/lib/generated-types';
+import { JobState, LanguageCode, ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { Observable } from 'rxjs';
@@ -27,7 +27,7 @@ import { findOptionsArrayToObject } from '../../../connection/find-options-array
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -37,7 +37,7 @@ import {
     catalogGateFailsCondition,
     findCatalogGates,
 } from '../../../service/helpers/channel-enabled-checker/catalog-gates';
-import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { isEnabledInStore } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
@@ -379,7 +379,7 @@ export class IndexerController {
     /**
      * The variants which are not deleted, of Products which are not deleted. With a `storeId`,
      * only those indexed in the Store: its members, with or without a Listing, and the variants
-     * with an `APPROVED` Seller Listing there.
+     * with a `LISTED` Seller Listing there.
      */
     private variantsQueryBuilder(
         ctx: MutableRequestContext,
@@ -462,6 +462,7 @@ export class IndexerController {
         if (storeId != null) {
             qb.andWhere(
                 this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
@@ -491,7 +492,7 @@ export class IndexerController {
 
     /**
      * The Stores in which each variant is indexed, keyed by variant id: those of which it is a member,
-     * with or without a Listing, and those in which a Seller has an `APPROVED` Listing of it. A
+     * with or without a Listing, and those in which a Seller has a `LISTED` Listing of it. A
      * Seller sells in a Store through its Listing alone, also a variant the shop does not list.
      */
     private async getIndexedStoreIds(ctx: MutableRequestContext, variantIds: ID[]) {
@@ -506,7 +507,7 @@ export class IndexerController {
                 where: {
                     productVariantId: In(ids),
                     sellerId: Not(IsNull()),
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 },
             });
             for (const { productVariantId, storeId } of sellerListings) {
@@ -519,7 +520,7 @@ export class IndexerController {
 
     /**
      * The Products and variants which each Store lists, keyed by Store id. A Product is listed when
-     * it is offered there (see `StoreCatalogCondition`): by the shop, or by a Seller's `APPROVED`
+     * it is offered there (see `StoreCatalogCondition`): by the shop, or by a Seller's `LISTED`
      * Listing of one of its variants, so that the Sellers' offers are on sale where the shop does
      * not sell the Product. The shop's own offer still needs its variant's Listing.
      */
@@ -754,7 +755,7 @@ export class IndexerController {
      * The price rows of the variants in the Market of the context. The price is the buy box: the
      * default offer, which the configured OfferSelectionStrategy selects with no buyer among the
      * shop's offer, if the Store sells the variant itself, and the offers of the Sellers with an
-     * `APPROVED` Listing. Tax is that of the Market's default tax zone, as for any price without
+     * `LISTED` Listing. Tax is that of the Market's default tax zone, as for any price without
      * an Order.
      */
     private async getPriceRows(
@@ -778,7 +779,7 @@ export class IndexerController {
                 const shopSells =
                     product.enabled &&
                     productListed &&
-                    isEnabledInChannel(variant.enabled, listedVariants.get(storeId)?.has(String(variant.id)));
+                    isEnabledInStore(variant.enabled, listedVariants.get(storeId)?.has(String(variant.id)));
                 const { shop, sellers } = await this.getOffers(ctx, variant);
                 const offers = shopSells ? [shop, ...sellers] : sellers;
                 // A variant which no offer sells, such as a disabled one, keeps the shop's price, as
@@ -813,7 +814,7 @@ export class IndexerController {
                             ? (buyBox.purchasable.reason ?? null)
                             : 'PRICE_MISSING'
                         : isExcluded
-                          ? 'MARKET_EXCLUDED'
+                          ? 'NOT_IN_MARKET'
                           : 'NOT_LISTED',
                 });
             }),
@@ -822,7 +823,7 @@ export class IndexerController {
 
     /**
      * The offers of the variant in the Market of the context, without buyer: the shop's, whether or
-     * not the Store sells the variant itself, and those of the Sellers with an `APPROVED` Listing in
+     * not the Store sells the variant itself, and those of the Sellers with a `LISTED` Listing in
      * the Store.
      */
     private async getOffers(
@@ -885,8 +886,8 @@ export class IndexerController {
             const qb = repository
                 .createQueryBuilder('variant')
                 .select('variant.id', 'id')
-                .where('variant.id IN (:...excludedVariantIds)', { excludedVariantIds: ids });
-            const condition = catalogGateFailsCondition(qb, gates, 'variant', 'MARKET_EXCLUDED');
+                .where('variant.id IN (:...assortmentVariantIds)', { assortmentVariantIds: ids });
+            const condition = catalogGateFailsCondition(qb, gates, 'variant', 'NOT_IN_MARKET');
             if (!condition) {
                 return excluded;
             }

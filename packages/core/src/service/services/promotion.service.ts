@@ -7,6 +7,7 @@ import {
     CreatePromotionResult,
     DeletionResponse,
     DeletionResult,
+    ListingStatus,
     OrderType,
     Permission,
     UpdatePromotionInput,
@@ -39,7 +40,7 @@ import { PromotionAction } from '../../config/promotion/promotion-action';
 import { PromotionCondition } from '../../config/promotion/promotion-condition';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PromotionTranslation } from '../../entity/promotion/promotion-translation.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
@@ -310,7 +311,7 @@ export class PromotionService {
      * coupon code, this method will enforce that limit against the specified Customer.
      *
      * Since 4.0.0, the code is looked up among the coupon codes of the context's Store: those of its
-     * own Promotions, and of the Promotions of the Sellers with an approved Listing in it.
+     * own Promotions, and of the Promotions of the Sellers with a LISTED Listing in it.
      */
     async validateCouponCode(
         ctx: RequestContext,
@@ -630,7 +631,7 @@ export class PromotionService {
     /**
      * The Promotions which are not deleted and have the coupon code, compared case-insensitively,
      * among the coupon codes of the Stores: the Promotions each Store owns, and those of the Sellers
-     * with an approved Listing in it. With `sellerId`, the
+     * with a LISTED Listing in it. With `sellerId`, the
      * Promotions of that Seller too.
      */
     private couponCodeQuery(
@@ -662,7 +663,7 @@ export class PromotionService {
                             .select('listing.sellerId')
                             .from(Listing, 'listing')
                             .where('listing.storeId IN (:...couponStoreIds)')
-                            .andWhere('listing.status = :approvedListing')
+                            .andWhere('listing.status = :listedListing')
                             .getQuery();
                         scoped
                             .orWhere('promotion.ownerStoreId IN (:...couponStoreIds)')
@@ -670,7 +671,7 @@ export class PromotionService {
                     }
                 }),
             )
-            .setParameters({ couponStoreIds: storeIds, approvedListing: ListingStatus.APPROVED });
+            .setParameters({ couponStoreIds: storeIds, listedListing: ListingStatus.LISTED });
     }
 
     private calculatePriorityScore(

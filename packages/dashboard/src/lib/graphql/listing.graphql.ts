@@ -2,7 +2,7 @@ import { graphql } from './graphql.js';
 
 /**
  * @description
- * Mutation to set the status of a Seller's Listing (`APPROVED` or `PAUSED`).
+ * Mutation to set the status of a Seller's Listing (`LISTED` or `PAUSED`).
  *
  * @docsCategory graphql
  * @since 4.0.0

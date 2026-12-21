@@ -907,7 +907,7 @@ test.describe('Store-scoped custom fields in All Stores', () => {
 
     test.beforeAll(async ({ browser }) => {
         fixtures = await ScopeFixtures.open(browser);
-        storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL' });
+        storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL_EXCEPT' });
         sellerName = `E2E Store Note Seller ${stamp}`;
         await fixtures.createSeller(sellerName);
         const customFields = { storeNote: 'Note in the Store' };

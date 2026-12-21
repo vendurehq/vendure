@@ -98,7 +98,7 @@ function createService(
                     : undefined,
             ),
         ),
-        // Seller 7 has an approved Listing in Store 2, and Seller 8 none
+        // Seller 7 has a LISTED Listing in Store 2, and Seller 8 none
         sellerSellsInStore: vi.fn((_ctx: unknown, sellerId: unknown, storeId: unknown) =>
             Promise.resolve(String(sellerId) === '7' && String(storeId) === '2'),
         ),
@@ -1472,7 +1472,7 @@ describe('RequestContextService', () => {
             ).rejects.toThrow('error.forbidden');
         });
 
-        it('gives a Seller context a Store in which the Seller has an approved Listing', async () => {
+        it('gives a Seller context a Store in which the Seller has a LISTED Listing', async () => {
             const { service, storeService } = createService(fullMirror(), 2);
             const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('7'));
             expect(ctx.sellerId).toBe('7');

@@ -12,8 +12,8 @@ import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity
 import { CatalogLinkProperty, getJunction } from '../channel-enabled-checker/catalog-gates';
 import { storeCatalogConditionOrThrow } from '../store-assignment/store-catalog-membership';
 
-// The Product and ProductVariant lists of a Market (its exclusions) and of a SalesChannel (its
-// assortment list). Each is a pair of many-to-many links: one to Products, one to variants.
+// The assortment lists of a Market (what it does not sell) and of a SalesChannel. Each is a pair of
+// many-to-many links: one to Products, one to variants.
 
 type CatalogLinkOwner = typeof Market | typeof SalesChannel;
 

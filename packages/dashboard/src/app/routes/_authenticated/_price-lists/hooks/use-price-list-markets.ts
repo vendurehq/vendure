@@ -17,7 +17,7 @@ const sortedCurrencies = (codes: string[]) => Array.from(new Set(codes)).sort((a
  * no Market applies in every Market of its currency.
  *
  * - A Store owner: that Store's Markets and their currencies.
- * - A Seller owner: the Markets of the Stores it sells in (where it has approved Listings).
+ * - A Seller owner: the Markets of the Stores it sells in (where it has LISTED Listings).
  * - A shared list: the Markets the page's scope reads. A global scope reads none, as the server
  *   lists the Markets of one Store at a time.
  * - A shared or Seller list can have the currencies of the Markets the page's scope reads: every

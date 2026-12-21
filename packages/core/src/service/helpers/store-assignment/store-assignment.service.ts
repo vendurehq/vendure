@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AssortmentMode, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { EntityMetadata, FindOptionsWhere, In, SelectQueryBuilder } from 'typeorm';
@@ -26,7 +27,7 @@ import {
     RegisteredAssignmentEntityOptions,
 } from '../../../entity/store-assignment/store-assignment-registry';
 import { StoreLink } from '../../../entity/store-link/store-link.entity';
-import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreAssignmentEvent } from '../../../event-bus/events/store-assignment-event';
 import type { StoreListingChange } from '../../../event-bus/events/store-listing-change';
@@ -239,8 +240,7 @@ export class StoreAssignmentService {
      * Returns the ids of the given entities which the Store lists. A Product, ProductVariant or
      * Collection is listed when it is a member of the Store and its row there, if it has one, lists
      * it: see {@link StoreAssignmentService.storeCatalogCondition}. Any other entity is listed when
-     * it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and {@link ListingEvent}
-     * report it before and after a change. Pass another `condition` for the ids which meet it
+     * it has a row in the Store. Pass another `condition` for the ids which meet it
      * instead, such as `offered`, which a Seller's Listing meets too.
      *
      * @since 4.0.0
@@ -275,28 +275,29 @@ export class StoreAssignmentService {
      * listed in it (`'listed'`). Returns undefined for any other entity.
      *
      * - A member has a row in the Store, or is owned by the Store, or is global (has no owner) and
-     *   the Store's `globalCatalog` is `ALL`. A ProductVariant has no owner of its own: its Product's
+     *   the Store's `globalCatalog` is `ALL_EXCEPT`. A ProductVariant has no owner of its own: its Product's
      *   owner decides, and its row is the shop's {@link Listing}. The Admin API lists and finds the
      *   members of a Store.
      * - A member is listed unless its row in the Store takes it off sale: `enabled: false` for a
-     *   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
+     *   Product or Collection, a Listing that is not `LISTED` for a ProductVariant. The Shop API
      *   also requires the entity's own `enabled` flag, where it has one.
      *
      * When `ctx` is an API request's context in the Store, the condition takes the Store's
      * `globalCatalog` from `ctx.store` rather than reading the Store's row, which gives a simpler
-     * plan for a `SELECTED` Store. That value can be up to `storeCacheTtl` old on another
-     * instance after the Store changes. A job's context always reads the row. Leave `ctx` out
-     * where the condition must see a change made earlier in the same request.
+     * plan for an `ONLY` Store. That value can be up to `storeCacheTtl` old on another
+     * instance after the Store changes. A context without a request, such as a job's or
+     * `RequestContext.empty()`, always reads the row: use one where the condition must see a
+     * change made earlier in the same request.
      *
      * @since 4.0.0
      */
     storeCatalogCondition(
+        ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         entityType: AnyEntity,
         alias: string,
         storeId: ID,
         condition: StoreCatalogCondition,
-        ctx?: RequestContext,
     ): string | undefined {
         return storeCatalogCondition(
             qb,
@@ -310,7 +311,8 @@ export class StoreAssignmentService {
 
     /**
      * @description
-     * Reads which of the given entities the Store lists now, and returns a function which reads it
+     * Reads how the Store lists each of the given entities now (see
+     * {@link StoreAssignmentService.getStoreListingStatuses}), and returns a function which reads it
      * again after a change. That resolves to a function which gives an entity's
      * {@link StoreListingChange} by its id.
      * ProductStoreEvent and CollectionStoreEvent report these changes.
@@ -320,7 +322,7 @@ export class StoreAssignmentService {
      * const listingChanges = await storeAssignmentService.trackStoreListing(ctx, Product, ids, store.id);
      * // ...assign or remove the Products...
      * const changeOf = await listingChanges();
-     * changeOf(product.id); // { before: true, after: false }
+     * changeOf(product.id); // { before: 'LISTED', after: 'PAUSED' }
      * ```
      *
      * @since 4.0.0
@@ -331,10 +333,12 @@ export class StoreAssignmentService {
         entityIds: ID[],
         storeId: ID,
     ): Promise<() => Promise<(entityId: ID) => StoreListingChange>> {
-        const before = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
+        const before = await this.getStoreListingStatuses(ctx, entityType, entityIds, storeId);
         return async () => {
-            const after = await this.getIdsListedInStore(ctx, entityType, entityIds, storeId);
-            return entityId => ({ before: before.has(String(entityId)), after: after.has(String(entityId)) });
+            const after = await this.getStoreListingStatuses(ctx, entityType, entityIds, storeId);
+            const statusOf = (statuses: Map<string, StoreListingStatus>, entityId: ID) =>
+                statuses.get(String(entityId)) ?? StoreListingStatus.NOT_LISTED;
+            return entityId => ({ before: statusOf(before, entityId), after: statusOf(after, entityId) });
         };
     }
 
@@ -343,7 +347,7 @@ export class StoreAssignmentService {
      * Returns the value of the column which says whether each of the given entities is listed in
      * the Store (see {@link StoreAssignmentService.getMetadata}), keyed by entity id: a
      * ProductVariant's {@link Listing} status, or a Product's `enabled`. An entity which the Store
-     * lists without a row has the listed value, such as `APPROVED`. An entity which is not a member
+     * lists without a row has the listed value, such as `LISTED`. An entity which is not a member
      * of the Store is left out.
      *
      * @internal
@@ -365,6 +369,30 @@ export class StoreAssignmentService {
             }
         }
         return result;
+    }
+
+    /**
+     * @description
+     * Returns how the Store lists each of the given Products, ProductVariants or Collections, keyed
+     * by entity id: `LISTED` if it is a member and its row there, if it has one, lists it,
+     * `PAUSED` if its row takes it off sale, and `NOT_LISTED` if it is not a member.
+     *
+     * @since 4.0.0
+     */
+    async getStoreListingStatuses(
+        ctx: RequestContext,
+        entityType: AnyEntity,
+        entityIds: ID[],
+        storeId: ID,
+    ): Promise<Map<string, StoreListingStatus>> {
+        const { listed } = this.getMetadataOrThrow(entityType).listedWhen;
+        const values = await this.getListedValuesInStore(ctx, entityType, entityIds, storeId);
+        return new Map(
+            entityIds.map(id => {
+                const value = values.get(String(id));
+                return [String(id), storeListingStatusOf(value, listed)];
+            }),
+        );
     }
 
     /**
@@ -419,12 +447,12 @@ export class StoreAssignmentService {
      * @since 4.0.0
      */
     storeCatalogConditionOrThrow(
+        ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         entityType: AnyEntity,
         alias: string,
         storeId: ID,
         condition: StoreCatalogCondition,
-        ctx?: RequestContext,
     ): string {
         return storeCatalogConditionOrThrow(
             qb,
@@ -440,7 +468,7 @@ export class StoreAssignmentService {
      * @description
      * Returns the ids of the Stores of which each of the given Products or Collections is a member
      * (see {@link StoreAssignmentService.storeCatalogCondition}), keyed by entity id, in one query.
-     * Limited to the given Stores, if any. A Seller's `APPROVED` Listing makes a ProductVariant and
+     * Limited to the given Stores, if any. A Seller's `LISTED` Listing makes a ProductVariant and
      * its Product members, unless `options.sellerOffers` is `false`.
      *
      * @since 4.0.0
@@ -466,7 +494,7 @@ export class StoreAssignmentService {
      * @description
      * Returns the ids of the given Stores of which each of the given Products or Collections is a
      * member even without a row there, keyed by entity id: its owner Store, and every Store whose
-     * `globalCatalog` is `ALL` if it is global. Deleting its row there would not take it out of the
+     * `globalCatalog` is `ALL_EXCEPT` if it is global. Deleting its row there would not take it out of the
      * Store, so it is taken off sale with a row with `enabled: false` instead.
      *
      * @since 4.0.0
@@ -763,7 +791,7 @@ export class StoreAssignmentService {
      * @description
      * Deletes the entity's Store assignment rows in the given Stores, as `removeFromStores()` does. A
      * Product, Collection or ProductVariant stays in a Store which lists it without a row, such as a
-     * Store with `globalCatalog: ALL`, so removing it there writes a row which takes it off sale
+     * Store with `globalCatalog: ALL_EXCEPT`, so removing it there writes a row which takes it off sale
      * (`enabled: false`, or a `PAUSED` Listing) instead. Returns `undefined` if the entity does not
      * exist or nothing was removed.
      *
@@ -1309,8 +1337,8 @@ export function findStoreAssignmentEntity(
  * `storeCacheTtl` old. A job's or a hand-built context may carry an older Store, so its
  * condition reads the Store's row.
  */
-function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): StoreGlobalCatalog | undefined {
-    const store = ctx?.req ? ctx.store : undefined;
+function knownGlobalCatalog(ctx: RequestContext, storeId: ID): AssortmentMode | undefined {
+    const store = ctx.req ? ctx.store : undefined;
     return store && idsAreEqual(store.id, storeId) ? store.globalCatalog : undefined;
 }
 
@@ -1330,4 +1358,17 @@ function assertNotListedInCatalog(entityType: Type<any>) {
             `${entityType.name} is listed in a Store's catalog, not assigned to it: use the StoreListingService`,
         );
     }
+}
+
+/**
+ * @description
+ * The {@link StoreListingStatus} of an entity from the value of the column which lists it in the
+ * Store (see `StoreAssignmentService.getListedValuesInStore()`): `undefined` if it is not a
+ * member of the Store.
+ */
+export function storeListingStatusOf(value: unknown, listed: unknown): StoreListingStatus {
+    if (value === undefined) {
+        return StoreListingStatus.NOT_LISTED;
+    }
+    return value === listed ? StoreListingStatus.LISTED : StoreListingStatus.PAUSED;
 }

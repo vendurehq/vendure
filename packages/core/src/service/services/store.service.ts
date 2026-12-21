@@ -5,9 +5,11 @@ import {
     DeletionResponse,
     DeletionResult,
     LanguageCode,
+    ListingStatus,
     Permission,
     UpdateStoreInput,
 } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
@@ -34,7 +36,7 @@ import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
@@ -48,7 +50,7 @@ import { Session } from '../../entity/session/session.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { StoreLink } from '../../entity/store-link/store-link.entity';
 import { STORE_STOCK_DEFAULTS } from '../../entity/store/store-stock-defaults';
-import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CountryEvent } from '../../event-bus/events/country-event';
@@ -65,7 +67,7 @@ import {
 } from '../../event-bus/events/store-stock-settings-event';
 import {
     CatalogLinkOwner,
-    catalogLinkPropertiesOf,
+    ASSORTMENT_LINKS,
     catalogLinksExist,
 } from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -237,7 +239,7 @@ export class StoreService {
                 poolId: pool.id,
                 defaultLanguageCode,
                 // The first Store of a new install sells the whole global catalog
-                globalCatalog: StoreGlobalCatalog.ALL,
+                globalCatalog: AssortmentMode.ALL_EXCEPT,
                 trackInventory: STORE_STOCK_DEFAULTS.trackInventory,
                 outOfStockThreshold: STORE_STOCK_DEFAULTS.outOfStockThreshold,
             }),
@@ -389,9 +391,7 @@ export class StoreService {
                 code: input.code,
                 poolId: pool.id,
                 defaultLanguageCode,
-                globalCatalog: input.globalCatalog
-                    ? StoreGlobalCatalog[input.globalCatalog]
-                    : StoreGlobalCatalog.SELECTED,
+                globalCatalog: input.globalCatalog ? input.globalCatalog : AssortmentMode.ONLY,
                 trackInventory: input.trackInventory ?? STORE_STOCK_DEFAULTS.trackInventory,
                 outOfStockThreshold: input.outOfStockThreshold ?? STORE_STOCK_DEFAULTS.outOfStockThreshold,
                 customFields: (input as { customFields?: any }).customFields,
@@ -465,7 +465,7 @@ export class StoreService {
             store.pool = pool;
         }
         if (globalCatalog) {
-            store.globalCatalog = StoreGlobalCatalog[globalCatalog];
+            store.globalCatalog = globalCatalog;
         }
         await storeRepository.save(store, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Store, input, store);
@@ -706,19 +706,18 @@ export class StoreService {
         owner: CatalogLinkOwner,
         ownerId: ID,
     ): Promise<boolean> {
-        const properties = catalogLinkPropertiesOf(owner);
         return this.cached(
             ctx,
             this.catalogLinksCache,
             `${owner.name}:${String(ownerId)}`,
-            manager => catalogLinksExist(manager, owner, ownerId, properties),
+            manager => catalogLinksExist(manager, owner, ownerId, ASSORTMENT_LINKS),
             { maxSize: TOKEN_CACHE_SIZE },
         );
     }
 
     /**
      * @description
-     * Returns whether the Seller sells in the Store: whether it has an `APPROVED` Listing there.
+     * Returns whether the Seller sells in the Store: whether it has a `LISTED` Listing there.
      * A Seller's Admin API request is checked against it. It is not cached across requests, so
      * that a Listing paused or approved on one instance changes the Seller's access on the next
      * request on every instance, and it reads from the same database as
@@ -729,7 +728,7 @@ export class StoreService {
      */
     sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
         return this.connection.getRepository(ctx, Listing).exists({
-            where: { sellerId, storeId, status: ListingStatus.APPROVED },
+            where: { sellerId, storeId, status: ListingStatus.LISTED },
         });
     }
 

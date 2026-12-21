@@ -40,7 +40,7 @@ export interface SlugConflict {
  * @description
  * Lists the slugs that break the v4 rules that a Product or Collection slug is unique per
  * language in each Store the entity is in, including the global entities a Store with
- * `globalCatalog: ALL` lists, and that global entities are unique among themselves. On a database
+ * `globalCatalog: ALL_EXCEPT` lists, and that global entities are unique among themselves. On a database
  * without owner columns, every entity counts as global, so slugs shared across Channels are
  * reported as global conflicts.
  *
@@ -146,7 +146,7 @@ async function readSlugRows(
 
 /**
  * The rows for the Stores which hold an entity without an assignment row: its owner Store, and
- * every Store with `globalCatalog: ALL` if the entity is global. Empty on a database which does
+ * every Store with `globalCatalog: ALL_EXCEPT` if the entity is global. Empty on a database which does
  * not have these columns yet.
  */
 async function readImplicitSlugRows(
@@ -176,7 +176,7 @@ async function readImplicitSlugRows(
              OR (b.${esc('ownerStoreId')} IS NULL AND b.${esc('ownerSellerId')} IS NULL
                  AND s.${esc('globalCatalog')} = :all)
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
-        { all: 'ALL' },
+        { all: 'ALL_EXCEPT' },
     );
     return queryRunner.query(query, parameters);
 }

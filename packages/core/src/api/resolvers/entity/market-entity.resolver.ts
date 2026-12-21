@@ -14,7 +14,7 @@ import { Ctx } from '../../decorators/request-context.decorator';
 
 /**
  * A Seller context reads a Market for its own price lists: its identity, currency and countries.
- * The Store's Zones, stock locations and catalog exclusions stay hidden from it, also when it
+ * The Store's Zones, stock locations and assortment lists stay hidden from it, also when it
  * reaches the Market through a price list.
  */
 function assertNotSellerContext(ctx: RequestContext): void {
@@ -85,14 +85,14 @@ export class MarketAdminEntityResolver {
     }
 
     @ResolveField()
-    async excludedProductIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+    async assortmentProductIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
         assertNotSellerContext(ctx);
-        return (await this.marketService.getExclusions(ctx, market)).productIds;
+        return (await this.marketService.getAssortment(ctx, market)).productIds;
     }
 
     @ResolveField()
-    async excludedVariantIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+    async assortmentVariantIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
         assertNotSellerContext(ctx);
-        return (await this.marketService.getExclusions(ctx, market)).productVariantIds;
+        return (await this.marketService.getAssortment(ctx, market)).productVariantIds;
     }
 }

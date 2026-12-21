@@ -72,7 +72,7 @@ export class StoreCustomFieldService implements OnApplicationBootstrap, OnApplic
     /**
      * The entity's assignment row in the Store, with its custom field relations, to
      * write Store-scoped custom field values to. A Product, ProductVariant or Collection can be in a
-     * Store without a row there, as in a Store whose `globalCatalog` is `ALL`: it gets a row (an
+     * Store without a row there, as in a Store whose `globalCatalog` is `ALL_EXCEPT`: it gets a row (an
      * override row) on the first write. `undefined` if the entity is not in the Store.
      */
     private async findOrInsertRowForValues(
@@ -101,9 +101,9 @@ export class StoreCustomFieldService implements OnApplicationBootstrap, OnApplic
      * @description
      * Writes Store-scoped custom field values to the entity's assignment row in the given Store.
      * Relation fields take the related entity (or `{ id }`), or
-     * `null`. A global entity in a Store whose `globalCatalog` is `ALL` has no row there: the
+     * `null`. A global entity in a Store whose `globalCatalog` is `ALL_EXCEPT` has no row there: the
      * first write inserts one (an override row), which makes it an explicit member of the Store,
-     * so it stays in the Store if `globalCatalog` later becomes `SELECTED`.
+     * so it stays in the Store if `globalCatalog` later becomes `ONLY`.
      */
     async updateCustomFields(
         ctx: RequestContext,
@@ -165,7 +165,7 @@ export class StoreCustomFieldService implements OnApplicationBootstrap, OnApplic
      * default; `options.storeId` is the id of the Store), or `undefined` if the entity is not in
      * that Store. An entity which
      * is in the Store without a row there, as a global Product is in a Store whose `globalCatalog`
-     * is `ALL`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
+     * is `ALL_EXCEPT`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
      * in `options.relations`. A context without a Store, such as `RequestContext.empty()`, reads
      * `undefined` unless a Store is given.
      *
@@ -366,7 +366,7 @@ export class StoreCustomFieldService implements OnApplicationBootstrap, OnApplic
 
     /**
      * The Store-scoped custom field values of the given entities which are in the Store without a
-     * row there, as global entities are in a Store whose `globalCatalog` is `ALL`, and as every
+     * row there, as global entities are in a Store whose `globalCatalog` is `ALL_EXCEPT`, and as every
      * entity whose rows only hold values (`valuesOnly`) is: each field's `defaultValue`, `null`
      * without one, and `[]` for a list relation. They are what the row written on the first write
      * starts with. Entities which are not in the Store are left out.

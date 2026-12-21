@@ -255,7 +255,7 @@ export function marketReach(
         stores?.items.flatMap(({ store, status, sellerListings }) => {
             if (owner?.kind === 'SELLER') {
                 return sellerListings.some(
-                    offer => offer.status === 'APPROVED' && offer.sellerId === owner.sellerId,
+                    offer => offer.status === 'LISTED' && offer.sellerId === owner.sellerId,
                 )
                     ? [store]
                     : [];

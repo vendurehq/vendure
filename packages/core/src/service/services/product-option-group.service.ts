@@ -220,12 +220,12 @@ export class ProductOptionGroupService {
         return qb
             .andWhere(
                 this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
                     storeId,
                     'member',
-                    ctx,
                 ),
             )
             .getCount();

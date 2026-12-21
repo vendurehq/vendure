@@ -1131,7 +1131,7 @@ export interface CatalogOptions {
     /**
      * @description
      * Selects the default offer (the "buy box") for a ProductVariant from the shop's own offer and
-     * any Seller offers with an `APPROVED` Listing in the Store. The API exposes the selected offer
+     * any Seller offers with a `LISTED` Listing in the Store. The API exposes the selected offer
      * as `ProductVariant.defaultOffer`, while `ProductVariant.price` remains the shop's own offer
      * price.
      *
@@ -1142,7 +1142,7 @@ export interface CatalogOptions {
     /**
      * @description
      * Decides the status of a Seller's Listing when it is created: `PENDING`, for an administrator
-     * of the Store to approve, or `APPROVED`, so that a marketplace can put the offers of trusted
+     * of the Store to approve, or `LISTED`, so that a marketplace can put the offers of trusted
      * Sellers on sale at once.
      *
      * @default DefaultListingApprovalStrategy

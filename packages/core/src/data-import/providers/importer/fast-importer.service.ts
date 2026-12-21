@@ -63,8 +63,8 @@ export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
  * price and the stock. It never writes the rows which belong to a Store: no `ProductStore` row, no
  * `Listing` and no Store-scoped custom field value. So a Store's pause, its Product
  * `enabled: false` and its Store-scoped custom field values survive a reimport. A new global
- * Product is on sale at once in a Store whose `globalCatalog` is `ALL`, and waits to be listed in a
- * Store whose `globalCatalog` is `SELECTED`.
+ * Product is on sale at once in a Store whose `globalCatalog` is `ALL_EXCEPT`, and waits to be listed in a
+ * Store whose `globalCatalog` is `ONLY`.
  *
  * An import in the context of a Store creates Products owned by that Store, assigns them to the
  * Store, and writes the Store-scoped custom field values for that Store, as the Admin API does.

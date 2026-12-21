@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
@@ -14,7 +15,7 @@ import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
-import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 import { storeCatalogMemberCondition } from '../store-assignment/store-catalog-membership';
 import { getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
@@ -49,7 +50,7 @@ export type TranslationEntity = VendureEntity & {
  *
  * - for a global entity (`isGlobalEntity`): among all other global entities, and among the entities
  *   of the Stores which list it, which are those in `storeIds` and every Store whose
- *   `globalCatalog` is `ALL`. The latter are not listed.
+ *   `globalCatalog` is `ALL_EXCEPT`. The latter are not listed.
  * - for any other entity: among the entities of the Stores in `storeIds`.
  */
 export type SlugScope = { storeIds: ID[]; isGlobalEntity: boolean } | 'global';
@@ -80,7 +81,7 @@ type SlugHolder = { id: ID } & Partial<OwnerColumnValues>;
  *
  * With the default uniqueness scope of `'store'` (see {@link SlugStrategy}), a slug must be unique (per language)
  * in every Store the entity is in. That includes the global entities which the Store lists without
- * a row, because its `globalCatalog` is `ALL`. If the slug is taken, a suffix is added. The one
+ * a row, because its `globalCatalog` is `ALL_EXCEPT`. If the slug is taken, a suffix is added. The one
  * exception: a global entity whose slug is taken in a Store by an entity owned by that Store (or by
  * a Seller) is rejected with an error which names the Store.
  *
@@ -185,6 +186,7 @@ export class SlugValidator {
             .distinct(true);
         assignedQb.andWhere(
             this.storeAssignmentService.storeCatalogConditionOrThrow(
+                ctx,
                 assignedQb,
                 baseType,
                 'base',
@@ -228,6 +230,7 @@ export class SlugValidator {
             .andWhere('translation.slug IN (:...slugs)', { slugs: unique(incoming.map(t => t.slug)) });
         existingQb.andWhere(
             this.storeAssignmentService.storeCatalogConditionOrThrow(
+                ctx,
                 existingQb,
                 baseType,
                 'base',
@@ -275,12 +278,12 @@ export class SlugValidator {
             const listed =
                 ctx.apiType === 'shop'
                     ? this.storeAssignmentService.storeCatalogCondition(
+                          ctx,
                           qb,
                           baseType,
                           'base',
                           storeId,
                           'offered',
-                          ctx,
                       )
                     : undefined;
             if (listed) {
@@ -386,7 +389,7 @@ export class SlugValidator {
     /**
      * Limits the query to the entities at the alias `base` which are in the scope: the global ones,
      * if the scope is that of a global entity, and those in one of its Stores. The condition is
-     * all SQL, so no `ALL` Stores are listed.
+     * all SQL, so no `ALL_EXCEPT` Stores are listed.
      *
      * @internal
      */
@@ -427,7 +430,7 @@ export class SlugValidator {
         }
         if (scope.isGlobalEntity) {
             conditions.push('scopestore.globalCatalog = :scopeAll');
-            qb.setParameter('scopeAll', StoreGlobalCatalog.ALL);
+            qb.setParameter('scopeAll', AssortmentMode.ALL_EXCEPT);
         }
         qb.andWhere(`(${conditions.join(' OR ')})`);
     }

@@ -160,7 +160,7 @@ export class PreviewOverlay {
         return priced;
     }
 
-    /** A Seller's offer is listed by its approved Listing, loaded when the preview was authorized. */
+    /** A Seller's offer is listed by its LISTED Listing, loaded when the preview was authorized. */
     isSellerOfferListed(variantId: ID): boolean {
         return this.input.listings.has(String(variantId));
     }

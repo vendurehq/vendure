@@ -66,7 +66,7 @@ export async function listSellerOffers(
         });
         await adminClient.query(setListingStatusDocument, {
             id: createListing.id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
     }
     return sellerId;

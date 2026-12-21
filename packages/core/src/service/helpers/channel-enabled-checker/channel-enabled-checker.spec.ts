@@ -25,14 +25,14 @@ describe('ChannelEnabledChecker', () => {
     beforeEach(() => {
         vi.mocked(getIdsPricedInStore).mockClear();
         const storeAssignmentService = {
-            getAssignment: () => Promise.resolve({ status: 'APPROVED' }),
-            getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'APPROVED' } }),
+            getAssignment: () => Promise.resolve({ status: 'LISTED' }),
+            getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'LISTED' } }),
         };
         checker = new ChannelEnabledChecker(
             storeAssignmentService as any,
             {} as any,
             new RequestContextCacheService(),
-            // No Market exclusions and no assortment list
+            // Empty Market and Sales Channel assortment lists
             { hasCatalogLinks: () => Promise.resolve(false) } as any,
         );
     });

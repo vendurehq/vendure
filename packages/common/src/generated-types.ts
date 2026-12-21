@@ -47,14 +47,14 @@ export type AddFulfillmentToOrderResult = CreateFulfillmentError | EmptyOrderLin
 export type AddItemInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
-  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  /** The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
   sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type AddItemToDraftOrderInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
-  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  /** The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
   sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
@@ -450,6 +450,19 @@ export type AssignRolesToUserInput = {
   userId: Scalars['ID']['input'];
 };
 
+/**
+ * Which items of the level above a scope offers: a Store's global Products and Collections
+ * (`Store.globalCatalog`), or the Store's catalog for a Market or a SalesChannel (`assortment`).
+ *
+ * @since 4.0.0
+ */
+export enum AssortmentMode {
+  /** Everything the level above offers, except the items on the scope's list. New items appear at once */
+  ALL_EXCEPT = 'ALL_EXCEPT',
+  /** Only the items on the scope's list. A new item waits until it is added */
+  ONLY = 'ONLY'
+}
+
 export type AuthenticationInput = {
   native?: InputMaybe<NativeAuthInput>;
 };
@@ -726,6 +739,12 @@ export type Collection = Node & {
   productVariantCount: Scalars['Int']['output'];
   productVariants: ProductVariantList;
   slug: Scalars['String']['output'];
+  /**
+   * How the active Store lists the Collection: set with setCollectionsStoreListing. A `PAUSED`
+   * Collection stays in the Store, hidden from the Shop API. Null in a context without a Store.
+   * Since 4.0.0
+   */
+  storeListingStatus?: Maybe<StoreListingStatus>;
   translations: Array<CollectionTranslation>;
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -758,6 +777,12 @@ export type CollectionFilterParameter = {
   position?: InputMaybe<NumberOperators>;
   productVariantCount?: InputMaybe<NumberOperators>;
   slug?: InputMaybe<StringOperators>;
+  /**
+   * How the active Store lists the Collection: set with setCollectionsStoreListing. A `PAUSED`
+   * Collection stays in the Store, hidden from the Shop API. Null in a context without a Store.
+   * Since 4.0.0
+   */
+  storeListingStatus?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 
@@ -1222,8 +1247,6 @@ export type CreateProductInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. Defaults to `true`. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   /** The owner of the Product. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0 */
@@ -1257,8 +1280,6 @@ export type CreateProductVariantInput = {
   copyPricesToListedStores?: InputMaybe<Scalars['Boolean']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. Defaults to `true`. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   optionIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -1332,7 +1353,7 @@ export type CreateSalesChannelInput = {
   /** Markets of the Store. Empty or not given means every Market of the Store */
   allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Defaults to ALL_EXCEPT */
-  assortment?: InputMaybe<SalesChannelAssortment>;
+  assortment?: InputMaybe<AssortmentMode>;
   code: Scalars['String']['input'];
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /**
@@ -1394,8 +1415,8 @@ export type CreateStoreInput = {
   defaultLanguageCode: LanguageCode;
   defaultShippingZoneId: Scalars['ID']['input'];
   defaultTaxZoneId: Scalars['ID']['input'];
-  /** Defaults to SELECTED */
-  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
+  /** Defaults to ONLY */
+  globalCatalog?: InputMaybe<AssortmentMode>;
   /** Defaults to 0 */
   outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
   /** Defaults to the default CustomerPool */
@@ -2224,7 +2245,7 @@ export type Discount = PriceAdjustment & {
 
 /**
  * Returned if another Promotion of the same Store already has the coupon code. The coupon codes of a
- * Store are those of its own Promotions and of the Promotions of the Sellers with an approved Listing
+ * Store are those of its own Promotions and of the Promotions of the Sellers with a LISTED Listing
  * in it. Codes which differ only in case are the same. Since 4.0.0
  */
 export type DuplicateCouponCodeError = ErrorResult & {
@@ -3303,7 +3324,7 @@ export type ListingSortParameter = {
  */
 export enum ListingStatus {
   /** On sale in the Store, if the variant is enabled too */
-  APPROVED = 'APPROVED',
+  LISTED = 'LISTED',
   /** Taken off sale in the Store */
   PAUSED = 'PAUSED',
   /** Waiting for the Store's approval. Not on sale */
@@ -3384,6 +3405,15 @@ export type ManualPaymentStateError = ErrorResult & {
  */
 export type Market = Node & {
   __typename?: 'Market';
+  /**
+   * Which of the Store's products the Market sells. Always ALL_EXCEPT: everything the Store sells
+   * except the items of its assortment list
+   */
+  assortment: AssortmentMode;
+  /** The Products of the assortment list, with all their variants: those not sold in the Market */
+  assortmentProductIds: Array<Scalars['ID']['output']>;
+  /** The ProductVariants of the assortment list */
+  assortmentVariantIds: Array<Scalars['ID']['output']>;
   availableLanguageCodes: Array<LanguageCode>;
   /** Identifies the Market within its Store, for example in the Market header of a request */
   code: Scalars['String']['output'];
@@ -3395,10 +3425,6 @@ export type Market = Node & {
   defaultLanguageCode: LanguageCode;
   defaultShippingZone?: Maybe<Zone>;
   defaultTaxZone?: Maybe<Zone>;
-  /** The Products which are not sold in the Market, with all their variants */
-  excludedProductIds: Array<Scalars['ID']['output']>;
-  /** The ProductVariants which are not sold in the Market */
-  excludedVariantIds: Array<Scalars['ID']['output']>;
   id: Scalars['ID']['output'];
   /** True for the Store's default Market, the Market of requests which name none */
   isDefault: Scalars['Boolean']['output'];
@@ -3411,7 +3437,7 @@ export type Market = Node & {
   updatedAt: Scalars['DateTime']['output'];
 };
 
-export type MarketExclusionsInput = {
+export type MarketAssortmentInput = {
   marketId: Scalars['ID']['input'];
   /** Products of the Store's catalog, with all their variants */
   productIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -3421,6 +3447,11 @@ export type MarketExclusionsInput = {
 export type MarketFilterParameter = {
   _and?: InputMaybe<Array<MarketFilterParameter>>;
   _or?: InputMaybe<Array<MarketFilterParameter>>;
+  /**
+   * Which of the Store's products the Market sells. Always ALL_EXCEPT: everything the Store sells
+   * except the items of its assortment list
+   */
+  assortment?: InputMaybe<StringOperators>;
   /** Identifies the Market within its Store, for example in the Market header of a request */
   code?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
@@ -3572,14 +3603,17 @@ export type Mutation = {
    * Payment.
    */
   addManualPaymentToOrder: AddManualPaymentToOrderResult;
-  /** Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0 */
-  addMarketExclusions: Market;
   /** Add members to a Zone */
   addMembersToZone: Zone;
   addNoteToCustomer: Customer;
   addNoteToOrder: Order;
   /** Add an OptionGroup to a Product */
   addOptionGroupToProduct: Product;
+  /**
+   * Add Products and ProductVariants of the Store's catalog to the assortment list of a Market,
+   * which stops selling them there. Since 4.0.0
+   */
+  addToMarketAssortment: Market;
   /**
    * Add Products and ProductVariants of the Store's catalog to the assortment list of a SalesChannel:
    * under ALL_EXCEPT it stops offering them, under ONLY it starts. Since 4.0.0
@@ -3669,7 +3703,7 @@ export type Mutation = {
   /**
    * Create the Listing of a Seller for a ProductVariant in a Store. It starts as PENDING, and is on
    * sale once the Store approves it with setListingStatus, unless the ListingApprovalStrategy
-   * approves it at once. Since 4.0.0
+   * approves it at once. Needs CreateListing. Since 4.0.0
    */
   createListing: Listing;
   /**
@@ -3761,6 +3795,12 @@ export type Mutation = {
   deleteFacetValues: Array<DeletionResponse>;
   /** Delete multiple existing Facets */
   deleteFacets: Array<DeletionResponse>;
+  /**
+   * Delete a Seller's Listing, which takes the Seller's offer out of its Store. Needs DeleteListing
+   * in the Listing's Store, or for a Seller its own Listing. The shop's own Listing is set with
+   * setProductVariantsStoreListing. Since 4.0.0
+   */
+  deleteListing: DeletionResponse;
   /** Delete a Market. A Store's default Market can't be deleted. Since 4.0.0 */
   deleteMarket: DeletionResponse;
   deleteOrderNote: DeletionResponse;
@@ -3864,10 +3904,13 @@ export type Mutation = {
   removeCustomersFromGroup: CustomerGroup;
   /** Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup. */
   removeDraftOrderLine: RemoveOrderItemsResult;
+  /**
+   * Remove Products and ProductVariants from the assortment list of a Market, which sells them
+   * there again. Since 4.0.0
+   */
+  removeFromMarketAssortment: Market;
   /** Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0 */
   removeFromSalesChannelAssortment: SalesChannel;
-  /** Sell excluded Products and ProductVariants in a Market again. Since 4.0.0 */
-  removeMarketExclusions: Market;
   /** Remove members from a Zone */
   removeMembersFromZone: Zone;
   /**
@@ -3943,8 +3986,10 @@ export type Mutation = {
   /** Upload, replace or remove the active Administrator's profile picture */
   setActiveAdministratorAvatar: Administrator;
   /**
-   * Lists or unlists Collections in Stores, named by id. Listing needs UpdateCatalog or
-   * UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection. Since 4.0.0
+   * Lists, pauses or unlists Collections in Stores, named by id, as setProductsStoreListing does for
+   * Products. A paused Collection stays in the Store, hidden. Listing and pausing need UpdateCatalog
+   * or UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection.
+   * Since 4.0.0
    */
   setCollectionsStoreListing: Array<Collection>;
   setCustomerForDraftOrder: SetCustomerForDraftOrderResult;
@@ -3965,8 +4010,8 @@ export type Mutation = {
   setDraftOrderShippingMethod: SetOrderShippingMethodResult;
   /**
    * Set the status of a Seller's Listing. A change to or from PENDING, such as approving it, needs
-   * the ApproveListing permission in its Store. Pausing an approved Listing and putting it back on
-   * sale needs UpdateListing. The shop's own Listing is set with the variant's enabledInChannel.
+   * the ApproveListing permission in its Store. Pausing a LISTED Listing and putting it back on
+   * sale needs UpdateListing. The shop's own Listing is set with setProductVariantsStoreListing.
    * Since 4.0.0
    */
   setListingStatus: Listing;
@@ -4122,11 +4167,6 @@ export type MutationAddManualPaymentToOrderArgs = {
 };
 
 
-export type MutationAddMarketExclusionsArgs = {
-  input: MarketExclusionsInput;
-};
-
-
 export type MutationAddMembersToZoneArgs = {
   memberIds: Array<Scalars['ID']['input']>;
   zoneId: Scalars['ID']['input'];
@@ -4146,6 +4186,11 @@ export type MutationAddNoteToOrderArgs = {
 export type MutationAddOptionGroupToProductArgs = {
   optionGroupId: Scalars['ID']['input'];
   productId: Scalars['ID']['input'];
+};
+
+
+export type MutationAddToMarketAssortmentArgs = {
+  input: MarketAssortmentInput;
 };
 
 
@@ -4479,6 +4524,11 @@ export type MutationDeleteFacetsArgs = {
 };
 
 
+export type MutationDeleteListingArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationDeleteMarketArgs = {
   id: Scalars['ID']['input'];
 };
@@ -4719,13 +4769,13 @@ export type MutationRemoveDraftOrderLineArgs = {
 };
 
 
-export type MutationRemoveFromSalesChannelAssortmentArgs = {
-  input: SalesChannelAssortmentInput;
+export type MutationRemoveFromMarketAssortmentArgs = {
+  input: MarketAssortmentInput;
 };
 
 
-export type MutationRemoveMarketExclusionsArgs = {
-  input: MarketExclusionsInput;
+export type MutationRemoveFromSalesChannelAssortmentArgs = {
+  input: SalesChannelAssortmentInput;
 };
 
 
@@ -5170,8 +5220,8 @@ export type Node = {
  * variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
  */
 export enum NotPurchasableReason {
-  /** The Market of the request excludes the ProductVariant or its Product */
-  MARKET_EXCLUDED = 'MARKET_EXCLUDED',
+  /** The assortment list of the request's Market names the ProductVariant or its Product */
+  NOT_IN_MARKET = 'NOT_IN_MARKET',
   /** The assortment of the request's SalesChannel does not offer the ProductVariant */
   NOT_IN_SALES_CHANNEL = 'NOT_IN_SALES_CHANNEL',
   /** The ProductVariant or its Product is not enabled in the active Store, or the ProductVariant has no price in the active Store */
@@ -5216,7 +5266,7 @@ export type NumberRange = {
 
 /**
  * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
- * an approved Listing. Since 4.0.0
+ * a LISTED Listing. Since 4.0.0
  */
 export type Offer = {
   __typename?: 'Offer';
@@ -5240,7 +5290,7 @@ export type Offer = {
 
 /**
  * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
- * an approved Listing. Since 4.0.0
+ * a LISTED Listing. Since 4.0.0
  */
 export type OfferPurchasableArgs = {
   buyer?: InputMaybe<PurchasableBuyerInput>;
@@ -6072,6 +6122,8 @@ export enum Permission {
   CreateCustomerPool = 'CreateCustomerPool',
   /** Grants permission to create Facet */
   CreateFacet = 'CreateFacet',
+  /** Grants permission to create Listing */
+  CreateListing = 'CreateListing',
   /** Grants permission to create Market */
   CreateMarket = 'CreateMarket',
   /** Grants permission to create Order */
@@ -6128,6 +6180,8 @@ export enum Permission {
   DeleteCustomerPool = 'DeleteCustomerPool',
   /** Grants permission to delete Facet */
   DeleteFacet = 'DeleteFacet',
+  /** Grants permission to delete Listing */
+  DeleteListing = 'DeleteListing',
   /** Grants permission to delete Market */
   DeleteMarket = 'DeleteMarket',
   /** Grants permission to delete Order */
@@ -6190,6 +6244,8 @@ export enum Permission {
   ReadCustomerPool = 'ReadCustomerPool',
   /** Grants permission to read Facet */
   ReadFacet = 'ReadFacet',
+  /** Grants permission to read Listing */
+  ReadListing = 'ReadListing',
   /** Grants permission to read Market */
   ReadMarket = 'ReadMarket',
   /** Grants permission to read Order */
@@ -6254,7 +6310,7 @@ export enum Permission {
   UpdateFacet = 'UpdateFacet',
   /** Grants permission to update GlobalSettings */
   UpdateGlobalSettings = 'UpdateGlobalSettings',
-  /** Grants permission to update Listings */
+  /** Grants permission to update Listing */
   UpdateListing = 'UpdateListing',
   /** Grants permission to update Market */
   UpdateMarket = 'UpdateMarket',
@@ -6659,11 +6715,6 @@ export type Product = Node & {
   customFields?: Maybe<Scalars['JSON']['output']>;
   description: Scalars['String']['output'];
   enabled: Scalars['Boolean']['output'];
-  /**
-   * Whether the Product is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel: Scalars['Boolean']['output'];
   facetValues: Array<FacetValue>;
   featuredAsset?: Maybe<Asset>;
   id: Scalars['ID']['output'];
@@ -6678,6 +6729,12 @@ export type Product = Node & {
    * context, only that Store, if the Product is in it. Since 4.0.0
    */
   storeIds: Array<Scalars['ID']['output']>;
+  /**
+   * How the active Store lists the Product: set with setProductsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: Maybe<StoreListingStatus>;
   translations: Array<ProductTranslation>;
   updatedAt: Scalars['DateTime']['output'];
   /** Returns a paginated, sortable, filterable list of ProductVariants */
@@ -6697,11 +6754,6 @@ export type ProductFilterParameter = {
   createdAt?: InputMaybe<DateOperators>;
   description?: InputMaybe<StringOperators>;
   enabled?: InputMaybe<BooleanOperators>;
-  /**
-   * Whether the Product is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<BooleanOperators>;
   facetValueId?: InputMaybe<IdOperators>;
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
@@ -6713,6 +6765,12 @@ export type ProductFilterParameter = {
   ownerStoreId?: InputMaybe<IdOperators>;
   sku?: InputMaybe<StringOperators>;
   slug?: InputMaybe<StringOperators>;
+  /**
+   * How the active Store lists the Product: set with setProductsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 
@@ -6894,11 +6952,6 @@ export type ProductSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   description?: InputMaybe<SortOrder>;
   enabled?: InputMaybe<SortOrder>;
-  /**
-   * Whether the Product is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   slug?: InputMaybe<SortOrder>;
@@ -6914,7 +6967,7 @@ export type ProductStoreListing = {
   __typename?: 'ProductStoreListing';
   /**
    * True if the Store lists the Product without a row: it owns the Product, or the Product is global
-   * and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+   * and the Store's globalCatalog is ALL_EXCEPT. Unlisting such a Product pauses it
    */
   implicit: Scalars['Boolean']['output'];
   /** The number of Sellers' Listings of the Product's variants waiting for the Store's approval */
@@ -6972,11 +7025,6 @@ export type ProductVariant = Node & {
    */
   defaultOffer?: Maybe<Offer>;
   enabled: Scalars['Boolean']['output'];
-  /**
-   * Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel: Scalars['Boolean']['output'];
   facetValues: Array<FacetValue>;
   featuredAsset?: Maybe<Asset>;
   id: Scalars['ID']['output'];
@@ -6984,7 +7032,7 @@ export type ProductVariant = Node & {
   name: Scalars['String']['output'];
   /**
    * The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
-   * sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+   * sells it, and one for each Seller with a LISTED Listing of it there. Since 4.0.0
    */
   offers: Array<Offer>;
   options: Array<ProductOption>;
@@ -7047,6 +7095,12 @@ export type ProductVariant = Node & {
    * Since 4.0.0
    */
   storeIds: Array<Scalars['ID']['output']>;
+  /**
+   * How the active Store lists the ProductVariant: set with setProductVariantsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: Maybe<StoreListingStatus>;
   taxCategory: TaxCategory;
   taxRateApplied: TaxRate;
   trackInventory: GlobalFlag;
@@ -7087,11 +7141,6 @@ export type ProductVariantFilterParameter = {
    */
   currencyCode?: InputMaybe<StringOperators>;
   enabled?: InputMaybe<BooleanOperators>;
-  /**
-   * Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<BooleanOperators>;
   facetValueId?: InputMaybe<IdOperators>;
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
@@ -7131,6 +7180,12 @@ export type ProductVariantFilterParameter = {
    * the lines of active Orders, and the holds made by plugins. Since 4.0.0
    */
   stockReserved?: InputMaybe<NumberOperators>;
+  /**
+   * How the active Store lists the ProductVariant: set with setProductVariantsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: InputMaybe<StringOperators>;
   trackInventory?: InputMaybe<StringOperators>;
   /**
    * Whether stock limits apply to this ProductVariant in the active Store: false when any
@@ -7172,11 +7227,6 @@ export type ProductVariantPrice = {
 export type ProductVariantSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   enabled?: InputMaybe<SortOrder>;
-  /**
-   * Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   outOfStockThreshold?: InputMaybe<SortOrder>;
@@ -7527,7 +7577,7 @@ export type Query = {
    * Store.
    *
    * With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
-   * has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+   * has a LISTED Listing), which a price list of the Seller can name. A storeId then narrows
    * them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
    * only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
    * pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
@@ -8496,7 +8546,7 @@ export type SalesChannel = Node & {
   /** The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store */
   allowedMarkets: Array<Market>;
   /** Which of the Store's products the SalesChannel offers */
-  assortment: SalesChannelAssortment;
+  assortment: AssortmentMode;
   /**
    * The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
    * only ones offered under ONLY
@@ -8523,14 +8573,6 @@ export type SalesChannel = Node & {
   token: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
-
-/** Which of its Store's products a SalesChannel offers. Since 4.0.0 */
-export enum SalesChannelAssortment {
-  /** Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once */
-  ALL_EXCEPT = 'ALL_EXCEPT',
-  /** Only the Products and ProductVariants of its assortment list. A new product waits until it is added */
-  ONLY = 'ONLY'
-}
 
 export type SalesChannelAssortmentInput = {
   /** Products of the Store's catalog, with all their variants */
@@ -8658,7 +8700,7 @@ export type SearchResult = {
   facetValueIds: Array<Scalars['ID']['output']>;
   /**
    * The lowest and highest price of all offers of the result with a price in the Market: the shop's and
-   * those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+   * those of the Sellers with a LISTED Listing. Null when no offer has a price. Since 4.0.0
    */
   offerPriceRange?: Maybe<PriceRange>;
   /** As offerPriceRange, with tax. Since 4.0.0 */
@@ -8819,7 +8861,7 @@ export type ServerConfig = {
 
 export type SetCollectionsStoreListingInput = {
   collectionIds: Array<Scalars['ID']['input']>;
-  listed: Scalars['Boolean']['input'];
+  status: StoreListingStatus;
   storeIds: Array<Scalars['ID']['input']>;
 };
 
@@ -9248,8 +9290,12 @@ export type Store = Node & {
   defaultMarket: Market;
   /** The SalesChannel of admin requests in the Store */
   defaultSalesChannel: SalesChannel;
-  /** Which globally owned products and collections the Store sells */
-  globalCatalog: StoreGlobalCatalog;
+  /**
+   * Which global Products and Collections, those without an owner, the Store lists. Under ALL_EXCEPT
+   * it lists every one, also those without a row in the Store, and a PAUSED row takes one off sale.
+   * Under ONLY it lists those with a row. Products and Collections the Store owns are always listed
+   */
+  globalCatalog: AssortmentMode;
   id: Scalars['ID']['output'];
   markets: MarketList;
   /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
@@ -9295,7 +9341,11 @@ export type StoreFilterParameter = {
   createdAt?: InputMaybe<DateOperators>;
   /** The language of the Store's admin contexts, which have no Market */
   defaultLanguageCode?: InputMaybe<StringOperators>;
-  /** Which globally owned products and collections the Store sells */
+  /**
+   * Which global Products and Collections, those without an owner, the Store lists. Under ALL_EXCEPT
+   * it lists every one, also those without a row in the Store, and a PAUSED row takes one off sale.
+   * Under ONLY it lists those with a row. Products and Collections the Store owns are always listed
+   */
   globalCatalog?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
   /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
@@ -9304,14 +9354,6 @@ export type StoreFilterParameter = {
   trackInventory?: InputMaybe<BooleanOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
-
-/** Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0 */
-export enum StoreGlobalCatalog {
-  /** Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale. */
-  ALL = 'ALL',
-  /** Only those with a row in the Store. */
-  SELECTED = 'SELECTED'
-}
 
 export type StoreList = PaginatedList & {
   __typename?: 'StoreList';
@@ -9340,7 +9382,7 @@ export type StoreListingListOptions = {
 };
 
 /**
- * Whether a Store sells a Product, or the shop's offer of a ProductVariant.
+ * Whether a Store sells a Product or a Collection, or the shop's offer of a ProductVariant.
  *
  * @since 4.0.0
  */
@@ -10061,8 +10103,6 @@ export type UpdateProductInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. If not set, it is left unchanged. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
@@ -10087,8 +10127,6 @@ export type UpdateProductVariantInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. If not set, it is left unchanged. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
@@ -10165,7 +10203,7 @@ export type UpdateSalesChannelInput = {
   /** Markets of the Store. Empty means every Market of the Store */
   allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Changing it empties the assortment list, whose meaning it reverses */
-  assortment?: InputMaybe<SalesChannelAssortment>;
+  assortment?: InputMaybe<AssortmentMode>;
   code?: InputMaybe<Scalars['String']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   defaultMarketId?: InputMaybe<Scalars['ID']['input']>;
@@ -10218,7 +10256,7 @@ export type UpdateStoreInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /** Also the default language of the Store's default Market */
   defaultLanguageCode?: InputMaybe<LanguageCode>;
-  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
+  globalCatalog?: InputMaybe<AssortmentMode>;
   id: Scalars['ID']['input'];
   outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
   /** Only available in a global context */

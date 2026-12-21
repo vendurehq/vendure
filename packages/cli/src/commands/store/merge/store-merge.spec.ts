@@ -41,7 +41,7 @@ const preview: StoreMergePreview = {
         { code: 'at', token: 'at-token', from: 'at', defaultMarket: 'at', allowedMarkets: ['at'] },
     ],
     catalog: {
-        globalCatalog: 'ALL',
+        globalCatalog: 'ALL_EXCEPT',
         rows: { moved: 2, duplicates: 1, written: 0, changed: 0 },
         exclusions: {
             marketProducts: 1,

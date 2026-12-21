@@ -177,12 +177,10 @@ describe('Price-list resolution', () => {
         const globalProducts = await dataSource
             .getRepository(ProductVariant)
             .find({ where: { id: In(globals.map(v => variantIds[v])) }, relations: { product: true } });
-        await dataSource
-            .getRepository(Product)
-            .update(
-                globalProducts.map(v => v.product.id),
-                { ownerStoreId: null, ownerSellerId: null },
-            );
+        await dataSource.getRepository(Product).update(
+            globalProducts.map(v => v.product.id),
+            { ownerStoreId: null, ownerSellerId: null },
+        );
         resolver = server.app.get(PriceListResolver);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         // The Store's one Market has the Store's id; AT is a second one.
@@ -515,37 +513,37 @@ describe('Price-list resolution', () => {
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller1.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller2.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller3.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller1.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller2.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller3.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
             ]);
 

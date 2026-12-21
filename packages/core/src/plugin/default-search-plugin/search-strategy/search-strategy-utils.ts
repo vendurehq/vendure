@@ -23,7 +23,7 @@ import { getReadScope } from '../../../service/helpers/utils/owner-scope';
 export const NOT_PURCHASABLE_RANKS = [
     'OUT_OF_STOCK',
     'PRICE_MISSING',
-    'MARKET_EXCLUDED',
+    'NOT_IN_MARKET',
     'NOT_LISTED',
 ] as const;
 

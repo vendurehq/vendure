@@ -13,12 +13,14 @@ export const CHANNEL_EVENT_REPLACEMENTS = new Map<string, string>([
     ],
     [
         'ProductChannelEvent',
-        'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }). Likely ProductStoreEvent.',
+        'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, status: { before, after }), ' +
+            'whose statuses are LISTED, PAUSED or NOT_LISTED. Likely ProductStoreEvent.',
     ],
     [
         'ProductVariantChannelEvent',
-        'ProductVariantChannelEvent is replaced by ListingEvent(ctx, variant, store, seller, status: { before, after }), ' +
-            'which also fires for the implicit Listings of a Store that lists the whole global catalog. Likely ListingEvent.',
+        'ProductVariantChannelEvent is replaced by ListingEvent, an entity event of the Listing with productVariant, store, ' +
+            'seller and status: { before, after }. It also fires for the implicit Listings of a Store that lists the whole ' +
+            'global catalog, whose Listing has no id. Likely ListingEvent.',
     ],
     [
         'ChangeChannelEvent',

@@ -72,7 +72,7 @@ export interface FixtureDefinition {
         products: ProductSlug[];
         /**
          * The seller Channel of a product, by slug: the product is bought from the Seller of that
-         * Channel, which gets an approved Listing of it in the Store of the order and stock in its
+         * Channel, which gets a LISTED Listing of it in the Store of the order and stock in its
          * own StockLocation. A product with no seller is the Store's own offer.
          */
         sellers?: Partial<Record<ProductSlug, string>>;

@@ -72,7 +72,7 @@ export class CollectionStore extends StoreAssignment {
     /**
      * @description
      * Whether the Collection is listed in this Store. A row with `enabled: false` hides a global
-     * Collection in a Store whose `globalCatalog` is `ALL`, where it is listed without a row.
+     * Collection in a Store whose `globalCatalog` is `ALL_EXCEPT`, where it is listed without a row.
      *
      * @default true
      * @since 4.0.0
@@ -164,8 +164,8 @@ export class ProductStore extends StoreAssignment {
 
     /**
      * @description
-     * Whether the Product is enabled in this Store. It is available in the Store only if it is
-     * also enabled globally (`Product.enabled`): see {@link isEnabledInChannel}.
+     * Whether this Store lists the Product (`LISTED`) or has paused it. It is available in the Store only if it is
+     * also enabled globally (`Product.enabled`): see {@link isEnabledInStore}.
      *
      * @default true
      * @since 4.0.0

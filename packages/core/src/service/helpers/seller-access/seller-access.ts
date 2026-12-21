@@ -1,10 +1,9 @@
-import { Permission } from '@vendure/common/lib/generated-types';
+import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
 import type { EntityOwner } from '../../../connection/types';
-import { ListingStatus } from '../../../entity/listing/listing.entity';
 
 /**
  * Who a context acts as, for the rules about Sellers: a global context acts for every Store and
@@ -59,7 +58,7 @@ export function canCreateSellerListing(
 /**
  * The permission which a change of a seller Listing's status needs. A change to or from `PENDING`
  * approves the Listing or withdraws its approval, which is the Store's decision: `ApproveListing`.
- * Pausing an approved Listing and putting it back on sale needs `UpdateListing`. So a paused
+ * Pausing a LISTED Listing and putting it back on sale needs `UpdateListing`. So a paused
  * Listing has always been approved. No change needs no permission.
  *
  * @internal
@@ -112,6 +111,38 @@ export function canSetListingStatus(
                 listing.sellerId != null &&
                 idsAreEqual(scope.sellerId, listing.sellerId) &&
                 ctx.userHasPermissions([permission])
+            );
+    }
+}
+
+/**
+ * True if the context may delete the seller Listing, with `DeleteListing`: a global context, a
+ * context of the Listing's Store, or a context of its Seller. A context with no active user is
+ * trusted server code, and may.
+ *
+ * @internal
+ */
+export function canDeleteListing(
+    ctx: RequestContext,
+    listing: { storeId: ID; sellerId: ID | null },
+    scope: EntityOwner = getSellerActingScope(ctx),
+): boolean {
+    if (ctx.activeUserId == null) {
+        return true;
+    }
+    switch (scope.kind) {
+        case 'global':
+            return ctx.userHasPermissions([Permission.DeleteListing], { kind: 'global' });
+        case 'store':
+            return (
+                idsAreEqual(scope.storeId, listing.storeId) &&
+                ctx.userHasPermissions([Permission.DeleteListing])
+            );
+        case 'seller':
+            return (
+                listing.sellerId != null &&
+                idsAreEqual(scope.sellerId, listing.sellerId) &&
+                ctx.userHasPermissions([Permission.DeleteListing])
             );
     }
 }

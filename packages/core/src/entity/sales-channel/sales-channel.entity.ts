@@ -1,3 +1,4 @@
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, Unique } from 'typeorm';
 
@@ -10,25 +11,6 @@ import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Product } from '../product/product.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 import { Store } from '../store/store.entity';
-
-/**
- * @description
- * Which products a {@link SalesChannel} offers out of its {@link Store}'s catalog. The Products
- * and ProductVariants of its assortment list (`assortmentProducts`, `assortmentVariants`) are:
- *
- * - `ALL_EXCEPT`: the ones it does not offer. It offers everything else the Store sells, including
- *   new products.
- * - `ONLY`: the only ones it offers, like a publication. A new product waits until it is added.
- *
- * A Product in the list stands for all of its variants, including new ones.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-export enum SalesChannelAssortment {
-    ALL_EXCEPT = 'ALL_EXCEPT',
-    ONLY = 'ONLY',
-}
 
 /**
  * @description
@@ -99,10 +81,19 @@ export class SalesChannel extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Which of the Store's products the SalesChannel offers. See {@link SalesChannelAssortment}.
+     * Which of the Store's products the SalesChannel offers. The Products and ProductVariants of
+     * its assortment list (`assortmentProducts`, `assortmentVariants`) are:
+     *
+     * - `ALL_EXCEPT`: the ones it does not offer. It offers everything else the Store sells,
+     *   including new products.
+     * - `ONLY`: the only ones it offers, like a publication. A new product waits until it is added.
+     *
+     * A Product in the list stands for all of its variants, including new ones.
+     *
+     * @default ALL_EXCEPT
      */
-    @Column('varchar', { default: SalesChannelAssortment.ALL_EXCEPT })
-    assortment: SalesChannelAssortment;
+    @Column('varchar', { default: AssortmentMode.ALL_EXCEPT })
+    assortment: AssortmentMode;
 
     /**
      * @description

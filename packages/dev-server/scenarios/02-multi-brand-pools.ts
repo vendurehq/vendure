@@ -3,7 +3,7 @@ import {
     LanguageCode,
     OwnerKind,
     Permission,
-    StoreGlobalCatalog,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -51,7 +51,7 @@ export const multiBrandPoolsScenario: DevScenario = {
     id: 'multi-brand-pools',
     title: 'Multi-Brand Stores, CustomerPools & Scoped RBAC',
     description:
-        'Exercises 3 Stores across 2 CustomerPools (shared retail pool vs. isolated B2B pool), ALL vs. SELECTED catalogs & Collections, partial variant pausing, shared StockLocations, Store-owned Zones/TaxRates/Roles/Facets, Store-scoped custom fields, same-email across pools, guest Customers, and scoped ApiKeys.',
+        'Exercises 3 Stores across 2 CustomerPools (shared retail pool vs. isolated B2B pool), ALL_EXCEPT vs. ONLY catalogs & Collections, partial variant pausing, shared StockLocations, Store-owned Zones/TaxRates/Roles/Facets, Store-scoped custom fields, same-email across pools, guest Customers, and scoped ApiKeys.',
     configNote: 'Requires VENDURE_SCENARIO=multi-brand-pools (enables Store-scoped custom fields).',
     customizeConfig: config =>
         mergeConfig(config, {
@@ -101,14 +101,14 @@ export const multiBrandPoolsScenario: DevScenario = {
         const { europeZone, americasZone, standardTax } = await getDefaultZonesAndTaxCategory(scenario);
         const { defaultStore, defaultLocation } = await getDefaultStoreAndLocation(scenario);
 
-        // Store 1: brand-alpha (default pool, globalCatalog: ALL)
+        // Store 1: brand-alpha (default pool, globalCatalog: ALL_EXCEPT)
         const alphaStore = await storeService.update(scenario.globalCtx, {
             id: defaultStore.id,
             code: 'brand-alpha',
-            globalCatalog: StoreGlobalCatalog.ALL,
+            globalCatalog: AssortmentMode.ALL_EXCEPT,
         });
 
-        // Store 2: brand-beta (same default CustomerPool, globalCatalog: SELECTED)
+        // Store 2: brand-beta (same default CustomerPool, globalCatalog: ONLY)
         const betaStore = await storeService.create(scenario.globalCtx, {
             code: 'brand-beta',
             token: 'brand-beta-token',
@@ -118,7 +118,7 @@ export const multiBrandPoolsScenario: DevScenario = {
             taxCountryCode: 'DE',
             defaultTaxZoneId: europeZone.id,
             defaultShippingZoneId: europeZone.id,
-            globalCatalog: StoreGlobalCatalog.SELECTED,
+            globalCatalog: AssortmentMode.ONLY,
         });
 
         // Separate CustomerPool for Store 3
@@ -126,7 +126,7 @@ export const multiBrandPoolsScenario: DevScenario = {
             code: 'b2b-pool',
         });
 
-        // Store 3: trade-portal (isolated b2b-pool, globalCatalog: SELECTED)
+        // Store 3: trade-portal (isolated b2b-pool, globalCatalog: ONLY)
         const tradeStore = await storeService.create(scenario.globalCtx, {
             code: 'trade-portal',
             token: 'trade-portal-token',
@@ -137,7 +137,7 @@ export const multiBrandPoolsScenario: DevScenario = {
             taxCountryCode: 'US',
             defaultTaxZoneId: americasZone.id,
             defaultShippingZoneId: americasZone.id,
-            globalCatalog: StoreGlobalCatalog.SELECTED,
+            globalCatalog: AssortmentMode.ONLY,
         });
 
         const alphaCtx = await scenario.createAdminCtx({ storeId: alphaStore.id });
@@ -250,12 +250,12 @@ export const multiBrandPoolsScenario: DevScenario = {
         await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
             collectionIds: globalCollections.slice(0, 3).map(c => c.id),
             storeIds: [betaStore.id],
-            listed: true,
+            status: StoreListingStatus.LISTED,
         });
         await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
             collectionIds: globalCollections.slice(0, 2).map(c => c.id),
             storeIds: [tradeStore.id],
-            listed: true,
+            status: StoreListingStatus.LISTED,
         });
         await collectionService.update(alphaCtx, {
             id: globalCollections[0].id,

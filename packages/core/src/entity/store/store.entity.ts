@@ -1,4 +1,4 @@
-import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { AssortmentMode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
@@ -11,34 +11,6 @@ import { Market } from '../market/market.entity';
 import { SalesChannel } from '../sales-channel/sales-channel.entity';
 
 import { STORE_STOCK_DEFAULTS } from './store-stock-defaults';
-
-/**
- * @description
- * Which globally owned products and collections a {@link Store} sells.
- *
- * - `SELECTED`: those with a `ProductStore` or `CollectionStore` row in the Store.
- * - `ALL`: every one, also without a row. A row with `enabled: false` takes a product off sale, or
- *   hides a collection, in the Store. Removing a global product or collection from an `ALL` Store
- *   writes such a row: it stays in the Store, off sale.
- *
- * Either way, a Store sells the products and collections it owns, with or without a row.
- *
- * The variants of a product follow it, by the shop's {@link Listing} of each variant: an `ALL`
- * Store lists the variants of a global product without a Listing, as if each had an `APPROVED`
- * one, and a `SELECTED` Store lists a global variant only with a Listing.
- *
- * Changing an `ALL` Store to `SELECTED` keeps the rows written while it was `ALL`. A product,
- * collection or variant with a row stays in the Store: one taken off sale (a row with
- * `enabled: false`, or a `PAUSED` Listing) stays off sale, and one with a Store-scoped custom
- * field value (whose first write inserts a row) stays on sale. The others leave the Store.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-export enum StoreGlobalCatalog {
-    ALL = 'ALL',
-    SELECTED = 'SELECTED',
-}
 
 /**
  * @description
@@ -79,13 +51,30 @@ export class Store extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Which globally owned products and collections the Store sells. See {@link StoreGlobalCatalog}.
-     * The first Store of a new install has `ALL`. Other Stores start with `SELECTED`.
+     * Which global products and collections, those without an owner, the Store sells:
      *
-     * @default SELECTED
+     * - `ONLY`: those with a `ProductStore` or `CollectionStore` row in the Store.
+     * - `ALL_EXCEPT`: every one, also without a row, except those whose row is paused
+     *   (`enabled: false`). Removing a global product or collection from an `ALL_EXCEPT` Store
+     *   writes such a row: it stays in the Store, off sale.
+     *
+     * Either way, the Store sells the products and collections it owns, with or without a row.
+     *
+     * The variants of a product follow it, by the shop's {@link Listing} of each variant: an
+     * `ALL_EXCEPT` Store lists the variants of a global product without a Listing, as if each had a
+     * `LISTED` one, and an `ONLY` Store lists a global variant only with a Listing.
+     *
+     * Changing an `ALL_EXCEPT` Store to `ONLY` keeps the rows written while it was `ALL_EXCEPT`. A
+     * product, collection or variant with a row stays in the Store: one taken off sale (a row with
+     * `enabled: false`, or a `PAUSED` Listing) stays off sale, and one with a Store-scoped custom
+     * field value (whose first write inserts a row) stays on sale. The others leave the Store.
+     *
+     * The first Store of a new install has `ALL_EXCEPT`. Other Stores start with `ONLY`.
+     *
+     * @default ONLY
      */
-    @Column('varchar', { default: StoreGlobalCatalog.SELECTED })
-    globalCatalog: StoreGlobalCatalog;
+    @Column('varchar', { default: AssortmentMode.ONLY })
+    globalCatalog: AssortmentMode;
 
     /**
      * @description

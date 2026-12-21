@@ -1639,7 +1639,7 @@ describe('Store-scoped custom fields (#490)', () => {
         ).rejects.toThrow('No Asset with the id "999" could be found');
     });
 
-    describe('in a Store whose globalCatalog is ALL', () => {
+    describe('in a Store whose globalCatalog is ALL_EXCEPT', () => {
         const rowsOf = (
             table: 'ProductStore' | 'Listing' | 'CollectionStore',
             where: Record<string, unknown>,
@@ -1652,7 +1652,7 @@ describe('Store-scoped custom fields (#490)', () => {
             await adminClient.query(
                 gql`
                     mutation ($id: ID!) {
-                        updateStore(input: { id: $id, globalCatalog: ALL }) {
+                        updateStore(input: { id: $id, globalCatalog: ALL_EXCEPT }) {
                             id
                         }
                     }
@@ -1734,7 +1734,7 @@ describe('Store-scoped custom fields (#490)', () => {
             );
             expect(updateProductVariants[0].customFields.channelBarcode).toBe('barcode in C');
             expect(await rowsOf('Listing', { productVariantId, storeId: storeC })).toEqual([
-                expect.objectContaining({ sellerId: null, status: 'APPROVED' }),
+                expect.objectContaining({ sellerId: null, status: 'LISTED' }),
             ]);
         });
         // A member without a row reads the defaultValue on every read path

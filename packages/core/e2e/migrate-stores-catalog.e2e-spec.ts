@@ -31,9 +31,9 @@ describe('migrateStoreCatalog()', () => {
     storeCatalogMigrationSuite(v3ChannelFixtures, testConfig());
 
     // Only the default Channel's Store becomes ALL: the others keep their rows and Listings
-    describe.each([regions, b2bSegments])("allStores: 'defaultOnly' on $name", fixture => {
+    describe.each([regions, b2bSegments])("allExceptStores: 'defaultOnly' on $name", fixture => {
         it(
-            'makes only the default Store ALL, and each Store lists what its Channel had',
+            'makes only the default Store ALL_EXCEPT, and each Store lists what its Channel had',
             async () => {
                 const loaded = await loadFixture(
                     { ...fixture, name: `${fixture.name}_default_only` },
@@ -47,11 +47,11 @@ describe('migrateStoreCatalog()', () => {
                     await rewindStoreCatalogToV3(queryRunner);
 
                     const result = await migrateStoreCatalog(queryRunner, {
-                        allStores: 'defaultOnly',
+                        allExceptStores: 'defaultOnly',
                         log: { info: () => undefined, warn: () => undefined },
                     });
 
-                    expect(result.allStores).toEqual(['__default_channel__']);
+                    expect(result.allExceptStores).toEqual(['__default_channel__']);
                     expect({ result, rows: await readRows(queryRunner) }).toMatchSnapshot();
                     await expectViewsAsBefore(queryRunner, before);
                 } finally {
@@ -181,7 +181,7 @@ describe('migrateStoreCatalog()', () => {
                 log: { info: () => undefined, warn: () => undefined },
             });
 
-            expect(result.allStores).toEqual(['__default_channel__', 'at', 'de']);
+            expect(result.allExceptStores).toEqual(['__default_channel__', 'at', 'de']);
             expect(result.madeGlobal).toEqual({
                 collections: 1,
                 facets: 1,
@@ -190,12 +190,12 @@ describe('migrateStoreCatalog()', () => {
                 facetValues: 3,
             });
             // The default Channel's lamp was a copy of the lamp of "ch", which owns it
-            expect(result.listings).toEqual({ approved: 2, paused: 2 });
+            expect(result.listings).toEqual({ listed: 2, paused: 2 });
             const rows = await readRows(queryRunner);
             expect(rows.listings).toEqual([
                 'ch MUG global PAUSED',
-                'ch TSHIRT global APPROVED',
-                'ch TSHIRT-L global APPROVED',
+                'ch TSHIRT global LISTED',
+                'ch TSHIRT-L global LISTED',
                 'de TSHIRT-L global PAUSED',
             ]);
             expect(rows.owners.collections.featured).toBe('global');
@@ -256,7 +256,7 @@ describe('migrateStoreCatalog()', () => {
             const [store] = await queryRunner.query(
                 `SELECT ${esc('globalCatalog')} AS ${esc('globalCatalog')} FROM ${esc('store')}`,
             );
-            expect(store.globalCatalog).toBe('ALL');
+            expect(store.globalCatalog).toBe('ALL_EXCEPT');
             expect(
                 (
                     await migrateStoreCatalog(queryRunner, {
@@ -301,8 +301,8 @@ describe('migrateStoreCatalog()', () => {
                     '__default_channel__ globex-picks globex enabled',
                 ]);
                 expect(ofDefault(rows.listings)).toEqual([
-                    '__default_channel__ LAMP globex APPROVED',
-                    '__default_channel__ POSTER globex APPROVED',
+                    '__default_channel__ LAMP globex LISTED',
+                    '__default_channel__ POSTER globex LISTED',
                 ]);
                 expect(rows.owners.products).toMatchObject({ mug: 'acme', tshirt: 'acme', lamp: 'globex' });
             } finally {
@@ -338,7 +338,7 @@ describe('migrateStoreCatalog()', () => {
                 }
             };
             const expected = await migrate('regions_clean');
-            expect(expected.result.listings.approved).toBeGreaterThan(1);
+            expect(expected.result.listings.listed).toBeGreaterThan(1);
 
             const rerun = await migrate('regions_failed', async queryRunner => {
                 // A Store can have one shop Listing only, so writing the Listings fails

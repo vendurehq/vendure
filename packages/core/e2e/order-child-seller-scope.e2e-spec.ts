@@ -190,7 +190,7 @@ interface OrderFixtures {
 /**
  * Verifies that a Seller administrator (who holds `UpdateOrder`, a GLOBAL_STORE_SELLER permission,
  * and may legitimately send both `vendure-seller-id` and `vendure-store-id` for a Store where the
- * Seller has an APPROVED Listing) cannot act on Store Orders or another Seller's Orders through
+ * Seller has a LISTED Listing) cannot act on Store Orders or another Seller's Orders through
  * child-entity mutations (Payments, Refunds, Fulfillments, Order notes), while still being able to
  * operate on its own seller Orders.
  */
@@ -312,7 +312,7 @@ describe('Order child entity seller scoping', () => {
 
         m = await setUpMarketplace(adminClient);
 
-        // Give Acme an APPROVED Listing in Outlet too so we can test cross-Store seller narrowing
+        // Give Acme a LISTED Listing in Outlet too so we can test cross-Store seller narrowing
         await listProductsInStores(adminClient, [m.kettle.productId], [m.outlet.id]);
         // A Listing of a Seller in another Store is created in a global context
         adminClient.setSalesChannelToken(null);
@@ -325,7 +325,7 @@ describe('Order child entity seller scoping', () => {
         });
         await adminClient.query(setListingStatusDocument, {
             id: outletListing.id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
