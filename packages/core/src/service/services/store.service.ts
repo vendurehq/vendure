@@ -32,6 +32,7 @@ import {
 } from '../../config/catalog/default-buyer-target-strategies';
 import { ConfigService } from '../../config/config.service';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/owner-metadata';
+import { whereSellerSells } from '../../connection/scope/seller-store-ids';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
@@ -71,20 +72,16 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../helpers/price-list/base-price-lists';
-import { whereSellerSells } from '../helpers/seller-access/seller-store-ids';
+import { isVisibleInStore } from '../helpers/scope/owner-scope';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isWriteConflict } from '../helpers/utils/is-write-conflict';
-import { findMarketIdsWithOrders } from '../helpers/utils/market-deletion-guards';
-import { isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import {
-    assertSalesChannelValuesFree,
-    saveWithSalesChannelValueErrors,
-} from '../helpers/utils/sales-channel-values';
 
 import { GlobalSettingsService } from './global-settings.service';
+import { findMarketIdsWithOrders } from './market-deletion-guards';
 import { RoleAssignmentService } from './role-assignment.service';
 import { RoleService } from './role.service';
+import { assertSalesChannelValuesFree, saveWithSalesChannelValueErrors } from './sales-channel-values';
 
 const TOKEN_CACHE_SIZE = 10_000;
 const MISS_CACHE_SIZE = 1_000;
@@ -377,7 +374,7 @@ export class StoreService {
         const defaultTaxZone = await this.getStoreZoneOrThrow(ctx, input.defaultTaxZoneId);
         const defaultShippingZone = await this.getStoreZoneOrThrow(ctx, input.defaultShippingZoneId);
         const token = input.token || generatePublicId();
-        await assertSalesChannelValuesFree(this.connection, ctx, { token });
+        await assertSalesChannelValuesFree(ctx, this.connection, { token });
 
         const storeRepository = this.connection.getRepository(ctx, Store);
         const store = await storeRepository.save(
@@ -498,7 +495,7 @@ export class StoreService {
         if (salesChannel.token === token) {
             return;
         }
-        await assertSalesChannelValuesFree(this.connection, ctx, { token }, salesChannel.id);
+        await assertSalesChannelValuesFree(ctx, this.connection, { token }, salesChannel.id);
         salesChannel.token = token;
         await saveWithSalesChannelValueErrors({ token }, () =>
             this.connection.getRepository(ctx, SalesChannel).save(salesChannel, { reload: false }),
@@ -847,8 +844,8 @@ export class StoreService {
      */
     async marketsWithOrders(ctx: RequestContext, markets: Market[]): Promise<Market[]> {
         const idsWithOrders = await findMarketIdsWithOrders(
-            this.connection,
             ctx,
+            this.connection,
             markets.map(m => m.id),
         );
         return markets.filter(m => idsWithOrders.some(id => idsAreEqual(id, m.id)));

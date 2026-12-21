@@ -19,12 +19,12 @@ import { StockMovement } from '../../../entity/stock-movement/stock-movement.ent
 import { StockReservation } from '../../../entity/stock-reservation/stock-reservation.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
 import { BasePrice } from '../../../service/helpers/price-list/base-price.service';
+import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import {
     ApiPurchasableStatus,
     toApiPurchasableStatus,
 } from '../../../service/helpers/utils/not-purchasable-reason';
-import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { PriceListService } from '../../../service/services/price-list.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';

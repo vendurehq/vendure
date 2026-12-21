@@ -30,8 +30,8 @@ import { ZoneMembersEvent } from '../../event-bus/events/zone-members-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 /**

@@ -32,9 +32,9 @@ import { ProductTranslation } from '../../../entity/product/product-translation.
 import { Product } from '../../../entity/product/product.entity';
 import { CustomFieldRelationService } from '../../../service/helpers/custom-field-relation/custom-field-relation.service';
 import { BasePriceService, PriceOwner } from '../../../service/helpers/price-list/base-price.service';
+import { getDefaultCreateOwner } from '../../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
-import { getDefaultCreateOwner } from '../../../service/helpers/utils/owner-scope';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
 
 import { writesStoreRows } from './writes-store-rows';

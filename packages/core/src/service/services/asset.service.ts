@@ -31,7 +31,8 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { getDataSource } from '../../connection/get-data-source';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
+import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';
+import { getStoreScope } from '../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { AssetTranslation } from '../../entity/asset/asset-translation.entity';
 import { AssetUsage } from '../../entity/asset/asset-usage';
@@ -47,18 +48,17 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { StoredMedia, StoredMediaService } from '../helpers/stored-media/stored-media.service';
-import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
-import { TranslatorService } from '../helpers/translator/translator.service';
-import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
+import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/scope/owner-assignment';
 import {
     getReadScope,
     getDefaultCreateOwner,
     isReadableOwned,
     readableOrUndefined,
-} from '../helpers/utils/owner-scope';
+} from '../helpers/scope/owner-scope';
+import { StoredMedia, StoredMediaService } from '../helpers/stored-media/stored-media.service';
+import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
+import { TranslatorService } from '../helpers/translator/translator.service';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { getStoreScope } from '../helpers/utils/store-scope';
 
 import { RoleService } from './role.service';
 import { TagService } from './tag.service';

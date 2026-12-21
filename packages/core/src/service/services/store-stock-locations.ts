@@ -1,7 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
-import { StockLocationStore } from '../../../entity/store-assignment/store-assignment.entities';
+import { StockLocationStore } from '../../entity/store-assignment/store-assignment.entities';
 
 /**
  * Limits a query to the StockLocations at `alias` which serve the Store: those it owns, and those

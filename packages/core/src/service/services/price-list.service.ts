@@ -27,7 +27,7 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
-import { applyOwnerFilter } from '../../connection/owner-filter';
+import { applyOwnerFilter } from '../../connection/scope/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -39,6 +39,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-event';
 import { PriceListEvent } from '../../event-bus/events/price-list-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import {
@@ -46,8 +47,8 @@ import {
     isGlobalDefaultPriceList,
 } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
+import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
 import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
-import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { BuyerTargetService } from './buyer-target.service';
@@ -160,6 +161,7 @@ export class PriceListService {
         private productVariantService: ProductVariantService,
         private listingService: ListingService,
         private requestContextCache: RequestContextCacheService,
+        private entityLoader: EntityLoaderService,
         private configService: ConfigService,
     ) {}
 
@@ -305,7 +307,13 @@ export class PriceListService {
      * @since 4.0.0
      */
     async getEntryPriceList(ctx: RequestContext, entry: PriceListEntry): Promise<PriceList | undefined> {
-        return entry.priceList ?? (await this.getEntryPriceListLoader(ctx).load(entry.priceListId));
+        if (entry.priceList) {
+            return entry.priceList;
+        }
+        const priceList = await this.entityLoader
+            .byId(ctx, PriceList, { relations: { markets: true, targets: true } })
+            .load(entry.priceListId);
+        return priceList && isReadableOwned(ctx, priceList) ? priceList : undefined;
     }
 
     private getMarketsLoader(ctx: RequestContext): DataLoader<ID, Market[], string> {
@@ -368,30 +376,6 @@ export class PriceListService {
                             variants.filter(v => v.deletedAt == null).map(v => [String(v.id), v]),
                         );
                         return variantIds.map(id => byId.get(String(id)));
-                    },
-                    { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
-                ),
-        );
-    }
-
-    private getEntryPriceListLoader(ctx: RequestContext): DataLoader<ID, PriceList | undefined, string> {
-        return this.requestContextCache.get(
-            ctx,
-            'PriceListService.entryPriceListLoader',
-            () =>
-                new DataLoader<ID, PriceList | undefined, string>(
-                    async priceListIds => {
-                        const lists = await this.connection.getRepository(ctx, PriceList).find({
-                            where: { id: In([...priceListIds]) },
-                            relations: { markets: true, targets: true },
-                        });
-                        const byId = new Map<string, PriceList>();
-                        for (const list of lists) {
-                            if (isReadableOwned(ctx, list)) {
-                                byId.set(String(list.id), list);
-                            }
-                        }
-                        return priceListIds.map(id => byId.get(String(id)));
                     },
                     { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
                 ),

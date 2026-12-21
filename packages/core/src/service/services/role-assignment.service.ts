@@ -29,14 +29,14 @@ import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { isSameOwner, toOwnerColumns } from '../helpers/utils/owner-scope';
+import { isSameOwner, toOwnerColumns } from '../helpers/scope/owner-scope';
 import {
     dedupePairs,
     getPairAtRequestScope,
     pairFromInput,
     RoleAssignmentPair,
     getAssignmentScope,
-} from '../helpers/utils/role-assignment-scope';
+} from '../helpers/scope/role-assignment-scope';
 import { withLockIfSupported } from '../helpers/utils/with-lock-if-supported';
 
 import { RoleService } from './role.service';

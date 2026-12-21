@@ -17,6 +17,7 @@ import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { getActivePoolId, getReadPoolId } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
@@ -28,7 +29,6 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { restrictToVisibleCustomers } from '../helpers/customer-store-link/customer-visibility';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { getActivePoolId, getReadPoolId } from '../helpers/utils/pool-scope';
 
 import { HistoryService } from './history.service';
 
@@ -133,7 +133,7 @@ export class CustomerGroupService {
     }
 
     async update(ctx: RequestContext, input: UpdateCustomerGroupInput): Promise<CustomerGroup> {
-        const customerGroup = await this.getGroupInPoolOrThrow(ctx, input.id);
+        const customerGroup = await this.getReadableOrThrow(ctx, input.id);
         const updatedCustomerGroup = patchEntity(customerGroup, input);
         await this.connection.getRepository(ctx, CustomerGroup).save(updatedCustomerGroup, { reload: false });
         await this.customFieldRelationService.updateRelations(
@@ -147,7 +147,7 @@ export class CustomerGroupService {
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const group = await this.getGroupInPoolOrThrow(ctx, id);
+        const group = await this.getReadableOrThrow(ctx, id);
         try {
             const deletedGroup = new CustomerGroup(group);
             await this.connection.getRepository(ctx, CustomerGroup).remove(group);
@@ -167,7 +167,7 @@ export class CustomerGroupService {
         ctx: RequestContext,
         input: MutationAddCustomersToGroupArgs,
     ): Promise<CustomerGroup> {
-        const group = await this.getGroupInPoolOrThrow(ctx, input.customerGroupId);
+        const group = await this.getReadableOrThrow(ctx, input.customerGroupId);
         const customers = await this.getCustomersFromIds(ctx, input.customerIds, group.poolId);
         for (const customer of customers) {
             if (!customer.groups.map(g => g.id).includes(input.customerGroupId)) {
@@ -193,7 +193,7 @@ export class CustomerGroupService {
         ctx: RequestContext,
         input: MutationRemoveCustomersFromGroupArgs,
     ): Promise<CustomerGroup> {
-        const group = await this.getGroupInPoolOrThrow(ctx, input.customerGroupId);
+        const group = await this.getReadableOrThrow(ctx, input.customerGroupId);
         const customers = await this.getCustomersFromIds(ctx, input.customerIds, group.poolId);
         for (const customer of customers) {
             if (!customer.groups.map(g => g.id).includes(input.customerGroupId)) {
@@ -214,7 +214,7 @@ export class CustomerGroupService {
         return assertFound(this.findOne(ctx, group.id));
     }
 
-    private async getGroupInPoolOrThrow(ctx: RequestContext, id: ID): Promise<CustomerGroup> {
+    private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<CustomerGroup> {
         const group = await this.connection.findOneInPool(ctx, CustomerGroup, id);
         if (!group) {
             throw new EntityNotFoundError('CustomerGroup', id);

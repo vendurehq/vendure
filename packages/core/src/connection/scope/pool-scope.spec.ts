@@ -2,17 +2,17 @@ import { Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { RequestContext } from '../../../api/common/request-context';
-import { ensureConfigLoaded } from '../../../config/config-helpers';
-import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
-import { initializeDataSource } from '../../../connection/initialize-data-source';
-import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
-import { Customer } from '../../../entity/customer/customer.entity';
-import { coreEntitiesMap } from '../../../entity/entities';
-import { registerScopedEntity } from '../../../entity/scoped-entity-registry';
-import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
-import { Store } from '../../../entity/store/store.entity';
-import { searchIndexEntities } from '../../../plugin/default-search-plugin/entities/search-index-entities';
+import { RequestContext } from '../../api/common/request-context';
+import { ensureConfigLoaded } from '../../config/config-helpers';
+import { AutoIncrementIdStrategy } from '../../config/entity/auto-increment-id-strategy';
+import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
+import { Customer } from '../../entity/customer/customer.entity';
+import { coreEntitiesMap } from '../../entity/entities';
+import { registerScopedEntity } from '../../entity/scoped-entity-registry';
+import { setEntityIdStrategy } from '../../entity/set-entity-id-strategy';
+import { Store } from '../../entity/store/store.entity';
+import { searchIndexEntities } from '../../plugin/default-search-plugin/entities/search-index-entities';
+import { initializeDataSource } from '../initialize-data-source';
 
 import { getActivePoolId, getReadPoolId, isInReadPool, isPoolScoped, restrictToReadPool } from './pool-scope';
 

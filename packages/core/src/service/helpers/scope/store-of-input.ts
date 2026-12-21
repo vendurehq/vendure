@@ -28,8 +28,8 @@ export function canAccessStore(ctx: RequestContext, storeId: ID): boolean {
  * @internal
  */
 export async function resolveStoreOfInput(
-    connection: TransactionalConnection,
     ctx: RequestContext,
+    connection: TransactionalConnection,
     storeId: ID | null | undefined,
     storeRequiredError: string,
 ): Promise<ID> {
@@ -56,9 +56,9 @@ export async function resolveStoreOfInput(
  * @internal
  */
 export async function getStoresOrThrow(
+    ctx: RequestContext,
     connection: TransactionalConnection,
     roleService: Pick<RoleService, 'userHasPermissionsFresh'>,
-    ctx: RequestContext,
     storeIds: ID[],
     permissions: Permission[],
 ): Promise<Store[]> {

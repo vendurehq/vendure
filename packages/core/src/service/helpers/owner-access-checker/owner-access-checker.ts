@@ -14,13 +14,13 @@ import { VendureEntity } from '../../../entity/base/base.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
-import { canActForSeller, getSellerActingScope } from '../seller-access/seller-access';
 import {
     fromOwnerKind,
     getDefaultCreateOwner,
     isReadableOwned,
     OwnerColumnValues,
-} from '../utils/owner-scope';
+} from '../scope/owner-scope';
+import { canActForSeller, getSellerActingScope } from '../seller-access/seller-access';
 
 /**
  * @description

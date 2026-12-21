@@ -14,7 +14,7 @@ import { manualFulfillmentHandler } from '../../config/fulfillment/manual-fulfil
 import { defaultShippingCalculator } from '../../config/shipping-method/default-shipping-calculator';
 import { defaultShippingEligibilityChecker } from '../../config/shipping-method/default-shipping-eligibility-checker';
 import { Zone } from '../../entity/zone/zone.entity';
-import { isVisibleInStore } from '../../service/helpers/utils/owner-scope';
+import { isVisibleInStore } from '../../service/helpers/scope/owner-scope';
 import { CountryService } from '../../service/services/country.service';
 import { MarketService } from '../../service/services/market.service';
 import { PaymentMethodService } from '../../service/services/payment-method.service';

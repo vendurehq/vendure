@@ -2,9 +2,9 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { RelationMetadata } from 'typeorm/metadata/RelationMetadata';
 
-import type { RequestContext } from '../api/common/request-context';
-import { getOwnedVia } from '../entity/scoped-entity-registry';
-import { Seller } from '../entity/seller/seller.entity';
+import type { RequestContext } from '../../api/common/request-context';
+import { getOwnedVia } from '../../entity/scoped-entity-registry';
+import { Seller } from '../../entity/seller/seller.entity';
 
 /**
  * @description

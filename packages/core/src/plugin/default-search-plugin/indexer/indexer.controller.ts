@@ -24,6 +24,7 @@ import { ProductVariantOffer } from '../../../config/catalog/offer-selection-str
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
+import { variantOfferedInStoreCondition } from '../../../connection/scope/store-catalog-membership';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
@@ -36,7 +37,6 @@ import { Job } from '../../../job-queue/job';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
-import { variantOfferedInStoreCondition } from '../../../service/helpers/store-assignment/store-catalog-membership';
 import {
     catalogGateFailsCondition,
     findCatalogGates,

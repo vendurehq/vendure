@@ -3,7 +3,7 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Market } from '../../../entity/market/market.entity';
 import { PaymentMethod } from '../../../entity/payment-method/payment-method.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/utils/owner-scope';
+import { getOwnerOf, toGraphQLOwner } from '../../../service/helpers/scope/owner-scope';
 import { PaymentMethodService } from '../../../service/services/payment-method.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';

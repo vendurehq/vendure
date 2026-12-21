@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { Collection } from '../../../entity/collection/collection.entity';
-import { Product } from '../../../entity/product/product.entity';
-import { registerScopedEntity } from '../../../entity/scoped-entity-registry';
-import { Store } from '../../../entity/store/store.entity';
-import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
+import { Collection } from '../../entity/collection/collection.entity';
+import { Product } from '../../entity/product/product.entity';
+import { registerScopedEntity } from '../../entity/scoped-entity-registry';
+import { Store } from '../../entity/store/store.entity';
+import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 // Registers the assignment entities of Product and Collection
-import '../../../entity/store-assignment/store-assignment.entities';
+import '../../entity/store-assignment/store-assignment.entities';
 import { getStoreScope } from './store-scope';
 
 class TestStoreRecord {}

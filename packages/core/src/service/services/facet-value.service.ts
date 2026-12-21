@@ -35,11 +35,11 @@ import {
     assertSellerOwnerAllowed,
     OwnerAccessChecker,
 } from '../helpers/owner-access-checker/owner-access-checker';
+import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/scope/owner-assignment';
+import { getDefaultCreateOwner, isReadableOwned } from '../helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
-import { getDefaultCreateOwner, isReadableOwned } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 /**

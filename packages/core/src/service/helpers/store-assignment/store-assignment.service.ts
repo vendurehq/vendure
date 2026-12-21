@@ -13,6 +13,15 @@ import { ConfigService } from '../../../config/config.service';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
+import {
+    getStoreIdsOf,
+    restrictToStoreMembers,
+    StoreCatalogCondition,
+    storeCatalogCondition,
+    storeCatalogConditionOrThrow,
+    StoreMembershipOptions,
+} from '../../../connection/scope/store-catalog-membership';
+import { getStoreScope } from '../../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
@@ -31,17 +40,8 @@ import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreAssignmentEvent } from '../../../event-bus/events/store-assignment-event';
 import type { StoreListingChange } from '../../../event-bus/events/store-listing-change';
-import { getStoreScope } from '../utils/store-scope';
 
 import { loadBatched, requireStoreId, rowWhere } from './assignment-rows';
-import {
-    getStoreIdsOf,
-    restrictToStoreMembers,
-    StoreCatalogCondition,
-    storeCatalogCondition,
-    storeCatalogConditionOrThrow,
-    StoreMembershipOptions,
-} from './store-catalog-membership';
 
 /**
  * Describes how the Store assignment rows of an entity are stored.
@@ -116,7 +116,10 @@ type AnyEntity = Type<any>;
  */
 export type AnyAssignment = StoreAssignment;
 
-export type { StoreCatalogCondition, StoreMembershipOptions } from './store-catalog-membership';
+export type {
+    StoreCatalogCondition,
+    StoreMembershipOptions,
+} from '../../../connection/scope/store-catalog-membership';
 
 type AssignmentKeys = 'storeId' | 'store';
 

@@ -4,6 +4,7 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
+import { variantOfferedInStoreCondition } from '../../../connection/scope/store-catalog-membership';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
@@ -11,7 +12,6 @@ import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { storePriceListCondition } from '../price-list/store-price-lists';
 import type { PriceListResolutionScope } from '../price-resolver/price-resolver';
-import { variantOfferedInStoreCondition } from '../store-assignment/store-catalog-membership';
 import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
 
 /**

@@ -10,7 +10,7 @@ import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { assertFound } from '../../../common/utils';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { User } from '../../../entity/user/user.entity';
-import { pairFromInput } from '../../../service/helpers/utils/role-assignment-scope';
+import { pairFromInput } from '../../../service/helpers/scope/role-assignment-scope';
 import { RoleAssignmentService } from '../../../service/services/role-assignment.service';
 import { UserService } from '../../../service/services/user.service';
 import { RequestContext } from '../../common/request-context';

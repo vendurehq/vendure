@@ -12,13 +12,13 @@ import { getContextDefaultLanguageCode } from '../../../common/language-fallback
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/scope/seller-read-scope';
+import { storeCatalogMemberCondition } from '../../../connection/scope/store-catalog-membership';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store } from '../../../entity/store/store.entity';
+import { getDefaultCreateOwner, OwnerColumnValues } from '../scope/owner-scope';
 import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
-import { storeCatalogMemberCondition } from '../store-assignment/store-catalog-membership';
-import { getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
 
 /**
  * @docsCategory service-helpers

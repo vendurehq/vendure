@@ -10,7 +10,9 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
-import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
+import { getReadPoolId, restrictToPool } from '../../connection/scope/pool-scope';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
+import { restrictToStore } from '../../connection/scope/store-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -23,16 +25,15 @@ import {
     restrictToReadableOptionGroups,
     restrictToReadableOwnersAndCustomers,
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
+import { EntityLoaderService } from '../../service/helpers/entity-loader/entity-loader.service';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
+import { getReadScope } from '../../service/helpers/scope/owner-scope';
 import { StoreAssignmentService } from '../../service/helpers/store-assignment/store-assignment.service';
 import { StoreEnabledChecker } from '../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
-import { getReadScope } from '../../service/helpers/utils/owner-scope';
-import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
-import { restrictToStore } from '../../service/helpers/utils/store-scope';
-import { restrictToStoreStockLocations } from '../../service/helpers/utils/store-stock-locations';
 import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
+import { restrictToStoreStockLocations } from '../../service/services/store-stock-locations';
 
 import { RequestContext } from './request-context';
 
@@ -48,6 +49,7 @@ export class CustomFieldRelationResolverService {
     constructor(
         private connection: TransactionalConnection,
         private requestCache: RequestContextCacheService,
+        private entityLoader: EntityLoaderService,
         private productPriceApplicator: ProductPriceApplicator,
         private translator: TranslatorService,
         private storeEnabledChecker: StoreEnabledChecker,
@@ -352,30 +354,12 @@ export class CustomFieldRelationResolverService {
         // batchLoad() selects the whole variant, so taxCategoryId is always present. A variant with
         // no TaxCategory is left without one, as before.
         if (!variant.taxCategory && variant.taxCategoryId != null) {
-            variant.taxCategory = await this.getTaxCategoryLoader(ctx).load(String(variant.taxCategoryId));
+            const taxCategory = await this.entityLoader.byId(ctx, TaxCategory).load(variant.taxCategoryId);
+            if (taxCategory) {
+                variant.taxCategory = taxCategory;
+            }
         }
         return this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
-    }
-
-    /**
-     * Loads the TaxCategory of each ProductVariant a relation custom field returns. Batched per
-     * request, so a list of N variants costs one query rather than N.
-     */
-    private getTaxCategoryLoader(ctx: RequestContext): DataLoader<string, TaxCategory> {
-        return this.requestCache.get(
-            ctx,
-            'CustomFieldRelationTaxCategoryLoader',
-            () =>
-                new DataLoader<string, TaxCategory>(async ids => {
-                    const taxCategories = await this.connection
-                        .getRepository(ctx, TaxCategory)
-                        .createQueryBuilder('taxCategory')
-                        .where('taxCategory.id IN (:...ids)', { ids })
-                        .getMany();
-                    const byId = new Map(taxCategories.map(t => [String(t.id), t]));
-                    return ids.map(id => byId.get(id) as TaxCategory);
-                }),
-        );
     }
 }
 

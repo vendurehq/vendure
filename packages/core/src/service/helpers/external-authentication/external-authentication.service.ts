@@ -6,6 +6,7 @@ import { SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, UnverifiedExternalEmailError } from '../../../common/error/errors';
 import { isEmailAddressLike, normalizeEmailAddress } from '../../../common/utils';
+import { getActivePoolId } from '../../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { EntityOwner } from '../../../connection/types';
 import { Administrator } from '../../../entity/administrator/administrator.entity';
@@ -20,10 +21,9 @@ import { RoleAssignmentService } from '../../services/role-assignment.service';
 import { RoleService } from '../../services/role.service';
 import { CustomerStoreLinkService } from '../customer-store-link/customer-store-link.service';
 import { joinLinkedToStore } from '../customer-store-link/customer-visibility';
+import { getOwnerOf } from '../scope/owner-scope';
+import { RoleAssignmentPair } from '../scope/role-assignment-scope';
 import { StoredMediaUpload } from '../stored-media/stored-media.service';
-import { getOwnerOf } from '../utils/owner-scope';
-import { getActivePoolId } from '../utils/pool-scope';
-import { RoleAssignmentPair } from '../utils/role-assignment-scope';
 
 /**
  * @description
