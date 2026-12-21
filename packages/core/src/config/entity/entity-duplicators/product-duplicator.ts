@@ -279,7 +279,7 @@ export const productDuplicator = new EntityDuplicator({
                     stockOnHand: 1,
                     featuredAssetId: variant.featuredAsset?.id,
                     taxCategoryId: variant.taxCategory?.id,
-                    useGlobalOutOfStockThreshold: variant.useGlobalOutOfStockThreshold,
+                    useStoreOutOfStockThreshold: variant.useStoreOutOfStockThreshold,
                     trackInventory: variant.trackInventory,
                     assetIds: variant.assets.map(value => value.assetId),
                     translations: variant.translations.map(translation => {

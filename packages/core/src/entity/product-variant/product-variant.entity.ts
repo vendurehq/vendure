@@ -256,8 +256,9 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
      *
      * @since 4.0.0 - The threshold is taken from the Store, not from the GlobalSettings
      */
-    @Column({ default: true })
-    useGlobalOutOfStockThreshold: boolean;
+    // Keeps the v3 column name, so existing databases need no migration.
+    @Column({ name: 'useGlobalOutOfStockThreshold', default: true })
+    useStoreOutOfStockThreshold: boolean;
 
     @Column({ type: 'varchar', default: GlobalFlag.INHERIT })
     trackInventory: GlobalFlag;

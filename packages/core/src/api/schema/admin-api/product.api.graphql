@@ -194,7 +194,7 @@ input CreateProductVariantInput {
     stockOnHand: Int
     stockLevels: [StockLevelInput!]
     outOfStockThreshold: Int
-    useGlobalOutOfStockThreshold: Boolean
+    useStoreOutOfStockThreshold: Boolean
     trackInventory: GlobalFlag
 }
 
@@ -228,7 +228,7 @@ input UpdateProductVariantInput {
     stockOnHand: Int
     stockLevels: [StockLevelInput!]
     outOfStockThreshold: Int
-    useGlobalOutOfStockThreshold: Boolean
+    useStoreOutOfStockThreshold: Boolean
     trackInventory: GlobalFlag
 }
 

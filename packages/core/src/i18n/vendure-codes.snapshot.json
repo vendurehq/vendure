@@ -54,6 +54,7 @@
         "core.conditions-required-for-action",
         "core.config.duplicate-refund-destination-code",
         "core.config.incompatible-plugin",
+        "core.config.invalid-active-order-strategy",
         "core.config.invalid-buyer-target-type",
         "core.config.invalid-buyer-visibility-code",
         "core.config.invalid-buyer-visibility-membership",

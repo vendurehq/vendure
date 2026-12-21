@@ -20,6 +20,14 @@ const CODEMODS: Record<string, { description: string; run: (targetPath?: string)
             await channelsMigration(targetPath);
         },
     },
+    'config-options': {
+        description:
+            'Update the VendureConfig options whose shape changed in v4, such as a single orderOptions.activeOrderStrategy',
+        run: async (targetPath?: string) => {
+            const { configOptionsMigration } = await import('./config-options/config-options-migration.js');
+            await configOptionsMigration(targetPath);
+        },
+    },
     'dashboard-base-ui': {
         description: 'Migrate dashboard extensions from Radix UI to Base UI patterns',
         run: async (targetPath?: string) => {
@@ -68,6 +76,7 @@ export async function codemodCommand(transform?: string, targetPath?: string) {
     if (
         abortIfNonInteractive('vendure codemod', [
             'vendure codemod channels',
+            'vendure codemod config-options',
             'vendure codemod dashboard-base-ui',
             'vendure codemod role-assignments',
         ])

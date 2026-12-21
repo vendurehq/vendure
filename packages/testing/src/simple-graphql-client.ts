@@ -1,6 +1,5 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
-    DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     DEFAULT_SELLER_HEADER_KEY,
@@ -342,7 +341,6 @@ export class SimpleGraphQLClient {
             }
             const keys = [
                 this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
-                this.vendureConfig.apiOptions.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY,
                 this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
                 this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY,
                 this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY,

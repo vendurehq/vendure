@@ -3,6 +3,7 @@ import { OnApplicationBootstrap } from '@nestjs/common';
 import { AssetServerPlugin } from '@vendure/asset-server-plugin';
 import { ADMIN_API_PATH, API_PORT, SHOP_API_PATH } from '@vendure/common/lib/shared-constants';
 import {
+    DefaultCustomerImpersonationStrategy,
     DefaultJobQueuePlugin,
     DefaultLogger,
     DefaultPasswordValidationStrategy,
@@ -37,6 +38,7 @@ const SERVE_STATIC_DASHBOARD = process.env.VENDURE_SERVE_STATIC_DASHBOARD !== 'f
 const ACTIVE_SCENARIO = process.env.VENDURE_SCENARIO?.trim() || undefined;
 const loadPackage = createRequire(__filename);
 const dashboardUrl = process.env.VENDURE_DASHBOARD_URL || 'http://localhost:3000/dashboard';
+
 const dashboardAppDir =
     path.basename(__dirname) === 'dist'
         ? path.join(__dirname, './dashboard')
@@ -99,7 +101,9 @@ const baseDevConfig: VendureConfig = {
             secret: 'abc',
         },
         customerImpersonation: {
-            getStorefrontUrl: (_ctx, { code }) => `${dashboardUrl}/impersonate#code=${code}`,
+            impersonationStrategy: new DefaultCustomerImpersonationStrategy({
+                getStorefrontUrl: (_ctx, { code }) => `${dashboardUrl}/impersonate#code=${code}`,
+            }),
         },
     },
     dbConnectionOptions: {

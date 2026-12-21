@@ -97,7 +97,7 @@ export class Store extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be
+     * The stock level below which a ProductVariant with `useStoreOutOfStockThreshold` may not be
      * sold in the Store. A negative value allows backorders.
      */
     @Column({ default: STORE_STOCK_DEFAULTS.outOfStockThreshold })

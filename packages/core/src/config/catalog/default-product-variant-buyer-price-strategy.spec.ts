@@ -14,7 +14,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { PriceListEvent } from '../../event-bus/events/price-list-event';
-import { PriceListResolver } from '../../service/helpers/price-list-resolver/price-list-resolver';
+import { PriceResolver } from '../../service/helpers/price-resolver/price-resolver';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { BuyerTargetService } from '../../service/services/buyer-target.service';
 
@@ -145,7 +145,7 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
                     },
             ),
         );
-        const priceListResolver = { resolveBuyerPrices };
+        const priceResolver = { resolveBuyerPrices };
         const productPriceApplicator = {
             calculateResolvedPrice: vi.fn(async (_ctx, _variant, resolved) => ({
                 price: resolved.price,
@@ -164,7 +164,7 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
                 if (token === TransactionalConnection) return connection;
                 if (token === CacheService) return cacheService;
                 if (token === RequestContextCacheService) return requestCache;
-                if (token === PriceListResolver) return priceListResolver;
+                if (token === PriceResolver) return priceResolver;
                 if (token === ProductPriceApplicator) return productPriceApplicator;
                 if (token === BuyerTargetService) return buyerTargetService;
                 if (token === EventBus) return eventBus;

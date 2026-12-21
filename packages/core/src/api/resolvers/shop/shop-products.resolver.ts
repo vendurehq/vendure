@@ -26,7 +26,7 @@ import { Collection } from '../../../entity/collection/collection.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { BuyerVisibilityService, CollectionService, FacetService } from '../../../service';
-import { ChannelEnabledChecker } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { StoreEnabledChecker } from '../../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { BuyerPriceResult, ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
@@ -44,7 +44,7 @@ export class ShopProductsResolver {
         private collectionService: CollectionService,
         private facetService: FacetService,
         private requestContextCache: RequestContextCacheService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private configService: ConfigService,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
@@ -79,8 +79,8 @@ export class ShopProductsResolver {
         }
         if (
             // Also a Product which only a Seller sells in the Store
-            !(await this.channelEnabledChecker.isOffered(ctx, Product, result)) ||
-            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, result.id)) ||
+            !(await this.storeEnabledChecker.isOffered(ctx, Product, result)) ||
+            !(await this.storeEnabledChecker.passesCatalogGates(ctx, Product, result.id)) ||
             // Nor a Product with no variant which the active buyer may see
             !(await this.buyerVisibilityService.isProductVisibleToActiveBuyer(ctx, result.id))
         ) {

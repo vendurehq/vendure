@@ -2,7 +2,7 @@ import { Query, Resolver } from '@nestjs/graphql';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import {
     Allow,
     Ctx,
@@ -511,7 +511,7 @@ describe('Admin API Store and Seller headers', () => {
     afterEach(async () => {
         adminClient.setStoreHeader(undefined);
         adminClient.setSellerHeader(undefined);
-        adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+        adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
         adminClient.setMarketCode(null);
         await adminClient.asSuperAdmin();
         adminClient.setChannelToken(null);
@@ -629,17 +629,27 @@ describe('Admin API Store and Seller headers', () => {
             expect(markets.items.map((m: { code: string }) => m.code)).not.toContain('ch');
         });
 
-        it('still accepts the deprecated Channel token header, as the Store of that Channel', async () => {
+        it('accepts the SalesChannel token header, as the Store of that SalesChannel', async () => {
             await loginAs('store-admin-a');
-            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, storeA.token);
+            adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, storeA.token);
             expect(await probe()).toMatchObject({ storeId: storeA.storeId, canReadAsset: true });
+        });
+
+        it('does not read the vendure-token header of v3', async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setHeader('vendure-token', storeA.token);
+            try {
+                expect(await probe()).toMatchObject({ isGlobal: true });
+            } finally {
+                adminClient.setHeader('vendure-token', null);
+            }
         });
 
         it('refuses a Channel or SalesChannel token for a Store the admin does not cover', async () => {
             await loginAs('store-admin-a');
-            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, storeB.token);
+            adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, storeB.token);
             await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
-            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+            adminClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
             adminClient.setChannelToken(storeB.token);
             await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
         });

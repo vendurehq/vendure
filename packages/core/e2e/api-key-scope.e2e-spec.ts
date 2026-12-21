@@ -25,7 +25,7 @@ describe('API-key scope', () => {
     const adminApiUrl = () =>
         `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
     const apiKeyHeader = String(config.authOptions.apiKeyHeaderKey);
-    const channelTokenHeader = String(config.apiOptions.channelTokenKey);
+    const channelTokenHeader = String(config.apiOptions.salesChannelTokenKey);
     const DEFAULT_TOKEN = 'e2e-default-channel';
 
     let storeB: CreatedStore;

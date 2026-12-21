@@ -151,7 +151,6 @@ import { OrderStateTransitionEvent } from '../../event-bus/events/order-state-tr
 import { RefundEvent } from '../../event-bus/events/refund-event';
 import { RefundStateTransitionEvent } from '../../event-bus/events/refund-state-transition-event';
 import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-event';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -169,7 +168,7 @@ import {
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
-import { shareCarriedCatalogPrices } from '../helpers/price-list-resolver/carried-catalog-prices';
+import { shareCarriedCatalogPrices } from '../helpers/price-resolver/carried-catalog-prices';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
@@ -177,6 +176,7 @@ import {
     ShippingCalculator,
     toShippingMethodQuote,
 } from '../helpers/shipping-calculator/shipping-calculator';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
@@ -334,7 +334,7 @@ export class OrderService implements OnApplicationBootstrap {
         private requestCache: RequestContextCacheService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private requestContextService: RequestContextService,
         private buyerIdentityService: BuyerIdentityService,
         private buyerVisibilityService: BuyerVisibilityService,
@@ -539,7 +539,7 @@ export class OrderService implements OnApplicationBootstrap {
                 }
                 // The variants of the lines show the prices of their offers in the Order's Market
                 const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
-                await this.productVariantService.preloadChannelPrices(
+                await this.productVariantService.preloadStorePrices(
                     orderCtx,
                     order.lines.map(line => line.productVariant),
                 );
@@ -1333,7 +1333,7 @@ export class OrderService implements OnApplicationBootstrap {
             if (existingOrderLine?.productVariant) {
                 shareCarriedCatalogPrices(existingOrderLine.productVariant, variant);
             }
-            await this.productVariantService.preloadChannelPrices(ctx, [variant]);
+            await this.productVariantService.preloadStorePrices(ctx, [variant]);
             if (!(await this.isOfferListed(ctx, variant, sellerId))) {
                 errorResults.push(
                     this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_LISTED' }),
@@ -1341,7 +1341,7 @@ export class OrderService implements OnApplicationBootstrap {
                 continue;
             }
             // The Market and SalesChannel of the request may hide it too
-            const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
+            const gateReason = await this.storeEnabledChecker.getCatalogGateReason(ctx, variant);
             if (gateReason) {
                 errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
                 continue;
@@ -1632,8 +1632,8 @@ export class OrderService implements OnApplicationBootstrap {
             });
         }
         const [variantEnabled, productEnabled] = await Promise.all([
-            this.channelEnabledChecker.isEnabled(ctx, ProductVariant, variant),
-            this.channelEnabledChecker.isEnabled(ctx, Product, variant.product),
+            this.storeEnabledChecker.isEnabled(ctx, ProductVariant, variant),
+            this.storeEnabledChecker.isEnabled(ctx, Product, variant.product),
         ]);
         return variantEnabled && productEnabled;
     }
@@ -4545,9 +4545,9 @@ export class OrderService implements OnApplicationBootstrap {
      * Only Orders in the `AddingItems` state are eligible; no-ops (returning the Order unchanged)
      * otherwise. Invoked on the active-order read path.
      *
-     * @since 3.8.0
+     * @since 4.0.0 - Named `applyPriceAdjustmentsIfStale()` in 3.8.0
      */
-    async applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order): Promise<Order> {
+    async repriceOrderIfStale(ctx: RequestContext, order: Order): Promise<Order> {
         if (!order.active || order.state !== 'AddingItems') {
             return order;
         }

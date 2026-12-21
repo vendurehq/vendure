@@ -95,7 +95,7 @@ describe('DefaultStockLocationStrategy', () => {
     function setUpAllocation(options: {
         trackInventory: GlobalFlag;
         storeTrackInventory?: boolean;
-        useGlobalOutOfStockThreshold?: boolean;
+        useStoreOutOfStockThreshold?: boolean;
         outOfStockThreshold?: number;
         storeOutOfStockThreshold?: number;
         stockLevels?: StockLevel[];
@@ -112,7 +112,7 @@ describe('DefaultStockLocationStrategy', () => {
                     new ProductVariant({
                         id: 1,
                         trackInventory: options.trackInventory,
-                        useGlobalOutOfStockThreshold: options.useGlobalOutOfStockThreshold ?? true,
+                        useStoreOutOfStockThreshold: options.useStoreOutOfStockThreshold ?? true,
                         outOfStockThreshold: options.outOfStockThreshold ?? 0,
                     }),
                 ),
@@ -165,7 +165,7 @@ describe('DefaultStockLocationStrategy', () => {
         it('subtracts a positive outOfStockThreshold from the available stock', async () => {
             setUpAllocation({
                 trackInventory: GlobalFlag.TRUE,
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
                 outOfStockThreshold: 4,
                 stockLevels: stockLevels(10, 0),
             });
@@ -178,7 +178,7 @@ describe('DefaultStockLocationStrategy', () => {
         it("uses the Store's outOfStockThreshold when the variant defers to it", async () => {
             setUpAllocation({
                 trackInventory: GlobalFlag.TRUE,
-                useGlobalOutOfStockThreshold: true,
+                useStoreOutOfStockThreshold: true,
                 outOfStockThreshold: 0,
                 storeOutOfStockThreshold: 4,
                 stockLevels: stockLevels(10, 0),
@@ -194,7 +194,7 @@ describe('DefaultStockLocationStrategy', () => {
         it('allows a backorder up to a negative outOfStockThreshold', async () => {
             setUpAllocation({
                 trackInventory: GlobalFlag.TRUE,
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
                 outOfStockThreshold: -5,
                 stockLevels: stockLevels(2, 0),
             });
@@ -246,7 +246,7 @@ describe('DefaultStockLocationStrategy', () => {
         it('allows a backorder for a tracked variant with no StockLevel row', async () => {
             setUpAllocation({
                 trackInventory: GlobalFlag.TRUE,
-                useGlobalOutOfStockThreshold: false,
+                useStoreOutOfStockThreshold: false,
                 outOfStockThreshold: -3,
                 stockLevels: [],
             });
@@ -410,7 +410,7 @@ describe('DefaultStockLocationStrategy', () => {
                         new ProductVariant({
                             id: 1,
                             trackInventory: GlobalFlag.TRUE,
-                            useGlobalOutOfStockThreshold: true,
+                            useStoreOutOfStockThreshold: true,
                             outOfStockThreshold: 0,
                         }),
                     ),

@@ -80,7 +80,7 @@ Pass the SalesChannel token and (optionally) Market code when querying the Shop 
 
 ```json
 {
-  "vendure-token": "berlin-pos-token",
+  "vendure-sales-channel-token": "berlin-pos-token",
   "vendure-market": "eu-eur"
 }
 ```

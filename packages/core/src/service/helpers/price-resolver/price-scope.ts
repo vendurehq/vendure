@@ -1,6 +1,6 @@
 import type { RequestContext } from '../../../api/common/request-context';
 
-import type { PriceListResolutionScope } from './price-list-resolver';
+import type { PriceListResolutionScope } from './price-resolver';
 
 /**
  * @description
