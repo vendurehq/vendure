@@ -1,5 +1,7 @@
 import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLingui } from '@lingui/react/macro';
 
 import { MultiRelationInput } from './relation-input.js';
@@ -29,11 +31,26 @@ const salesChannelOptionsDocument = graphql(`
 `);
 
 /**
+ * True when the page works in a Store. A Market and a SalesChannel belong to a Store, so the server
+ * refuses to list them in All Stores or in a Seller without a Store.
+ */
+function useWorksInStore(): boolean {
+    const local = useLocalScope();
+    const { scope } = useScope();
+    const pageScope = local?.isCovered ? local.scope : scope;
+    return !!pageScope?.storeId;
+}
+
+/**
  * Picks Markets of the page's Store by code, such as the Markets a promotion is limited to. It is
  * the `market-form-input` component of a list of ids.
  */
 export const MarketInput: DashboardFormComponent = props => {
     const { t } = useLingui();
+    const worksInStore = useWorksInStore();
+    if (!worksInStore) {
+        return <p className="text-sm text-muted-foreground">{t`Pick a Store to choose Markets.`}</p>;
+    }
     return (
         <MultiRelationInput
             {...props}
@@ -60,6 +77,10 @@ MarketInput.metadata = {
  */
 export const SalesChannelInput: DashboardFormComponent = props => {
     const { t } = useLingui();
+    const worksInStore = useWorksInStore();
+    if (!worksInStore) {
+        return <p className="text-sm text-muted-foreground">{t`Pick a Store to choose sales channels.`}</p>;
+    }
     return (
         <MultiRelationInput
             {...props}
