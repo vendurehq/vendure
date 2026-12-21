@@ -27,6 +27,9 @@ type Mutation {
     A change may state the entry it is based on, and then nothing is saved if that entry has changed
     since.
 
+    A request takes at most 50 changes, counting upserts and removals together. To import or delete
+    more entries, send them in batches of 50.
+
     A request can fail for several changes at once, so the failures are a list in the result, with
     one item per failed change, rather than an ErrorResult. A request which may not be made at all
     (too many changes, or a list which the administrator may not edit) throws an error.
