@@ -141,6 +141,6 @@ describe('toOwnerColumns()', () => {
     });
 
     it('throws for an owner without a known kind, rather than giving a global owner', () => {
-        expect(() => toOwnerColumns({ storeId: '2' } as any)).toThrow();
+        expect(() => toOwnerColumns({ storeId: '2' } as any)).toThrow('Unknown owner kind');
     });
 });

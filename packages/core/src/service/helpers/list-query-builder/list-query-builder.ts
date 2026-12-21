@@ -128,9 +128,8 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * Which owners a list of {@link Owned} entities is limited to. By default, with a `ctx` and
      * no `storeId`, they are the owners which the context reads: every owner in a global context
      * outside the Shop API, the Seller in a Seller context, and otherwise the global entities and
-     * those of the context's Store. A list with a `storeId`, and a list of an entity in a Store's
-     * catalog such as a Product, has no owner filter by default: the Store decides, and its
-     * catalog also lists Seller-owned entities. Pass a list such as
+     * those of the context's Store. A list with a `storeId` has no owner filter by default: the
+     * Store decides, and a Store's catalog also lists Seller-owned entities. Pass a list such as
      * `[{ kind: 'global' }, { kind: 'store', storeId }]` to list other owners, or `null` to list
      * every owner. An empty array matches nothing. Only use it with entities declared with
      * {@link OwnedColumns}.
@@ -885,8 +884,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      * Resolves the `owners` option: a list of an {@link Owned} entity with a `ctx` is limited by
      * default to the owners which the context reads, as a list of a PoolScoped entity is to its
      * pool. The same owners decide `isReadableOwned()`, so a list and a single read agree. A list
-     * scoped to a Store, by `storeId` or by the Store's catalog, gets no default: a Store's catalog
-     * also has Seller-owned entities, which the owners of the context would leave out.
+     * with a `storeId` gets no default: the Store decides, and a Store's catalog also has
+     * Seller-owned entities, which the owners of the context would leave out.
      */
     private resolveOwners<T extends VendureEntity>(
         entity: Type<T>,
@@ -896,8 +895,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         if (
             owners !== undefined ||
             !ctx ||
-            'storeId' in extendedOptions ||
-            getStoreCatalogAssignment(entity) ||
+            // A Store scopes the list instead. An undefined storeId scopes nothing, so the owners
+            // still apply.
+            extendedOptions.storeId != null ||
             !isOwnedEntity(this.connection.rawConnection.getMetadata(entity))
         ) {
             return extendedOptions;

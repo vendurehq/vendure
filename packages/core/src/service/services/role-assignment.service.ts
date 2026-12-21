@@ -758,6 +758,7 @@ export class RoleAssignmentService {
         }
         await repository.save(
             toAdd.map(({ roleId, scope }) => {
+                // An assignment scope has the columns of an owner, named storeId and sellerId
                 const { ownerStoreId, ownerSellerId } = toOwnerColumns(scope);
                 return new RoleAssignment({
                     userId,
