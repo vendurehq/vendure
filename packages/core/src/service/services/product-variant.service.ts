@@ -1168,7 +1168,7 @@ export class ProductVariantService {
         sellerId: ID | null,
     ): Promise<boolean> {
         if (sellerId == null) {
-            return this.isAvailableInActiveChannel(ctx, variant);
+            return this.isAvailableInActiveStore(ctx, variant);
         }
         const offers = await this.productPriceApplicator.getCatalogOffers(
             ctx,
@@ -1407,7 +1407,7 @@ export class ProductVariantService {
             return [];
         }
         const sources: Array<{ sellerId: ID | null; listingId: ID | null }> = [];
-        if (await this.isAvailableInActiveChannel(ctx, variant)) {
+        if (await this.isAvailableInActiveStore(ctx, variant)) {
             sources.push({
                 sellerId: null,
                 listingId: await this.getShopListingLoader(ctx).load(variant.id),
@@ -1590,7 +1590,7 @@ export class ProductVariantService {
         const overlay = previewOverlayOf(ctx);
         const listed =
             sellerId == null
-                ? await this.isAvailableInActiveChannel(ctx, variant)
+                ? await this.isAvailableInActiveStore(ctx, variant)
                 : overlay
                   ? overlay.isSellerOfferListed(variant.id)
                   : await this.listingService.isSellerOfferListed(ctx, {
@@ -1684,7 +1684,7 @@ export class ProductVariantService {
      * The variant and its Product must be available in the active Store, as for `addItemToOrder`.
      * The Product check runs once for each Product and request.
      */
-    private async isAvailableInActiveChannel(ctx: RequestContext, variant: ProductVariant): Promise<boolean> {
+    private async isAvailableInActiveStore(ctx: RequestContext, variant: ProductVariant): Promise<boolean> {
         const [variantEnabled, productEnabled] = await Promise.all([
             this.storeEnabledChecker.isEnabled(ctx, ProductVariant, variant),
             this.requestCache.get(

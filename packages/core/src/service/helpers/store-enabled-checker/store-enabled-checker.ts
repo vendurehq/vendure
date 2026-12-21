@@ -39,7 +39,7 @@ import {
  * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
-export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
+export type StoreEnabledEntityType = Type<Product> | Type<ProductVariant>;
 
 /**
  * @description
@@ -151,7 +151,7 @@ export class StoreEnabledChecker {
      */
     async isEnabled(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         entity: { id: ID; enabled: boolean },
     ): Promise<boolean> {
         if (!entity.enabled) {
@@ -189,7 +189,7 @@ export class StoreEnabledChecker {
      */
     async isOffered(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         entity: { id: ID; enabled: boolean },
     ): Promise<boolean> {
         if (await this.isEnabled(ctx, entityType, entity)) {
@@ -212,7 +212,7 @@ export class StoreEnabledChecker {
     // the usual path for a list of entities.
     private isListedWithoutRow(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         id: ID,
     ): Promise<boolean> {
         const storeId = ctx.storeId;
@@ -251,7 +251,7 @@ export class StoreEnabledChecker {
     async applyToQuery<T extends ObjectLiteral>(
         ctx: RequestContext,
         qb: SelectQueryBuilder<T>,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         alias: string = qb.alias,
     ): Promise<void> {
         this.applyListedInStore(ctx, qb, entityType, alias);
@@ -264,7 +264,7 @@ export class StoreEnabledChecker {
     private applyListedInStore(
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         alias: string,
     ): void {
         const condition = (kind: 'listed' | 'offered') =>
@@ -300,7 +300,7 @@ export class StoreEnabledChecker {
     async applyCatalogGatesToQuery<T extends ObjectLiteral>(
         ctx: RequestContext,
         qb: SelectQueryBuilder<T>,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         alias: string = qb.alias,
     ): Promise<void> {
         const gates = await this.getCatalogGates(ctx);
@@ -367,7 +367,7 @@ export class StoreEnabledChecker {
      */
     async passesCatalogGates(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         id: ID,
     ): Promise<boolean> {
         const gates = await this.getCatalogGates(ctx);
@@ -450,7 +450,7 @@ export class StoreEnabledChecker {
      */
     async updateEnabledInChannel(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
         // The context's Store by default
@@ -481,7 +481,7 @@ export class StoreEnabledChecker {
      */
     async assertNotSellerOwned(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         ids: ID[],
     ): Promise<void> {
         if (await this.hasSellerOwned(ctx, entityType, ids)) {
@@ -491,7 +491,7 @@ export class StoreEnabledChecker {
 
     private async hasSellerOwned(
         ctx: RequestContext,
-        entityType: ChannelEnabledEntityType,
+        entityType: StoreEnabledEntityType,
         ids: ID[],
     ): Promise<boolean> {
         if (!ids.length) {

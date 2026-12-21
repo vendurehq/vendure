@@ -2,14 +2,14 @@
 title: "StoreEnabledChecker"
 generated: true
 ---
-## ChannelEnabledEntityType
+## StoreEnabledEntityType
 
 <GenerationInfo sourceFile="packages/core/src/service/helpers/store-enabled-checker/store-enabled-checker.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
 
 The entity types which can be enabled or disabled per Store.
 
 ```ts title="Signature"
-type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>
+type StoreEnabledEntityType = Type<Product> | Type<ProductVariant>
 ```
 ## isEnabledInChannel
 
@@ -119,14 +119,14 @@ export class MyCustomService {
 ```ts title="Signature"
 class StoreEnabledChecker {
     constructor(channelAssignmentService: ChannelAssignmentService, connection: TransactionalConnection, requestContextCache: RequestContextCacheService, storeService: StoreService)
-    isEnabled(ctx: RequestContext, entityType: ChannelEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
-    isOffered(ctx: RequestContext, entityType: ChannelEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
-    applyToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
-    applyCatalogGatesToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
+    isEnabled(ctx: RequestContext, entityType: StoreEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
+    isOffered(ctx: RequestContext, entityType: StoreEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
+    applyToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: StoreEnabledEntityType, alias: string = qb.alias) => Promise<void>;
+    applyCatalogGatesToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: StoreEnabledEntityType, alias: string = qb.alias) => Promise<void>;
     getCatalogGateReason(ctx: RequestContext, variant: { id: ID }) => Promise<CatalogGateReason | undefined>;
-    passesCatalogGates(ctx: RequestContext, entityType: ChannelEnabledEntityType, id: ID) => Promise<boolean>;
-    updateEnabledInChannel(ctx: RequestContext, entityType: ChannelEnabledEntityType, entityIds: ID | ID[], input: { enabledInChannel?: boolean | null }, storeId?: ID) => Promise<void>;
-    assertNotSellerOwned(ctx: RequestContext, entityType: ChannelEnabledEntityType, ids: ID[]) => Promise<void>;
+    passesCatalogGates(ctx: RequestContext, entityType: StoreEnabledEntityType, id: ID) => Promise<boolean>;
+    updateEnabledInChannel(ctx: RequestContext, entityType: StoreEnabledEntityType, entityIds: ID | ID[], input: { enabledInChannel?: boolean | null }, storeId?: ID) => Promise<void>;
+    assertNotSellerOwned(ctx: RequestContext, entityType: StoreEnabledEntityType, ids: ID[]) => Promise<void>;
 }
 ```
 
@@ -134,7 +134,7 @@ class StoreEnabledChecker {
 
 ### isEnabled
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entity: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; enabled: boolean }) => Promise<boolean>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#storeenabledentitytype'>StoreEnabledEntityType</a>, entity: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; enabled: boolean }) => Promise<boolean>`}   />
 
 Returns whether the entity is available in the active Store: enabled globally, and listed
 in the Store, with or without a row there (see
@@ -147,7 +147,7 @@ same tick are batched into one query per entity type, and so are the price looku
 lookups of the entities without a row.
 ### isOffered
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entity: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; enabled: boolean }) => Promise<boolean>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#storeenabledentitytype'>StoreEnabledEntityType</a>, entity: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; enabled: boolean }) => Promise<boolean>`}  since="4.0.0"  />
 
 Returns whether the Shop API catalog shows the entity in the active Store: the shop sells
 it, as `StoreEnabledChecker.isEnabled` checks, or a Seller has an `APPROVED`
@@ -156,7 +156,7 @@ The entity must be enabled globally. Whether the shop's own offer is on sale is
 `isEnabled()`.
 ### applyToQuery
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, alias: string = qb.alias) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#storeenabledentitytype'>StoreEnabledEntityType</a>, alias: string = qb.alias) => Promise<void>`}   />
 
 Restricts the query to entities which are available in the active Store: enabled globally,
 and listed in the Store, with or without a row there (see
@@ -168,7 +168,7 @@ It also applies the gates of the request's Market and SalesChannel (see
 `applyCatalogGatesToQuery()`), so the query returns what the Shop API shows.
 ### applyCatalogGatesToQuery
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, alias: string = qb.alias) => Promise<void>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#storeenabledentitytype'>StoreEnabledEntityType</a>, alias: string = qb.alias) => Promise<void>`}  since="4.0.0"  />
 
 Restricts the query to entities which pass the gates of the request's Market and
 SalesChannel: a ProductVariant which the Market does not exclude and the SalesChannel's
@@ -187,14 +187,14 @@ neither does: `MARKET_EXCLUDED` when the Market excludes the variant or its Prod
 checked first. The checks of one tick are batched into one query for each gate.
 ### passesCatalogGates
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#storeenabledentitytype'>StoreEnabledEntityType</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}  since="4.0.0"  />
 
 Returns whether the Product or ProductVariant passes the gates of the request's Market and
 SalesChannel, as `applyCatalogGatesToQuery()` decides. A Product passes when one of its
 variants does.
 ### updateEnabledInChannel
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: { enabledInChannel?: boolean | null }, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#storeenabledentitytype'>StoreEnabledEntityType</a>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: { enabledInChannel?: boolean | null }, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
 
 Sets whether the entities are enabled in the given Store (defaults to the active
 Store) from the `enabledInChannel` field of a create, update or assign-to-store input: a
@@ -206,7 +206,7 @@ The shop never sells a Product a Seller owns: only its Seller's offers do (RFC 6
 Product, or a variant of it, can't be enabled in a Store.
 ### assertNotSellerOwned
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/store-enabled-checker#storeenabledentitytype'>StoreEnabledEntityType</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
 
 Throws unless the shop may assign the Products, or the variants, to a Store. The shop never
 sells a Product a Seller owns, so it is not assigned to any Store: that would write a price to

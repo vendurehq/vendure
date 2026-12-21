@@ -274,7 +274,7 @@ export class CustomFieldRelationResolverService {
             }
             return;
         }
-        if (isShop && scope.channelEnabled) {
+        if (isShop && scope.storeEnabled) {
             // Also restricts the query to entities assigned to the active Store.
             await this.storeEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
             // Nor a Product or ProductVariant which the active buyer may not see, except on an Order

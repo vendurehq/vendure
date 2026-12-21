@@ -57,7 +57,7 @@ export interface RelationTargetScope {
      * The target is a Product or ProductVariant. The Shop API returns only those available in the
      * active Store (see `StoreEnabledChecker`).
      */
-    channelEnabled: boolean;
+    storeEnabled: boolean;
     /**
      * The target is a StoreAware entity or a Store record. Only entities in the Store of the
      * context can be linked, and only those are returned, except in a global admin context (see
@@ -134,7 +134,7 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
             order,
             stockLocation,
             softDeletable: hasColumn('deletedAt'),
-            channelEnabled: entity === Product || entity === ProductVariant,
+            storeEnabled: entity === Product || entity === ProductVariant,
             storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,
             poolScoped: isPoolScoped(metadata),
             owned:
@@ -164,7 +164,7 @@ export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
         scope.order ||
         scope.stockLocation ||
         scope.softDeletable ||
-        scope.channelEnabled ||
+        scope.storeEnabled ||
         !!scope.storeScope ||
         scope.poolScoped ||
         scope.owned ||
