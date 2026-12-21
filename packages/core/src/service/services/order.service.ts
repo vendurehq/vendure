@@ -2103,7 +2103,6 @@ export class OrderService implements OnApplicationBootstrap {
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -2164,7 +2163,6 @@ export class OrderService implements OnApplicationBootstrap {
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -2186,7 +2184,6 @@ export class OrderService implements OnApplicationBootstrap {
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -2208,7 +2205,6 @@ export class OrderService implements OnApplicationBootstrap {
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -3693,7 +3689,6 @@ export class OrderService implements OnApplicationBootstrap {
         }
         // The tax Zone can depend on the Customer, as for a B2B reverse charge
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, fullOrder, { reason: 'cart', changedLines: fullOrder.lines });
     }
 

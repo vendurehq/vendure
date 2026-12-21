@@ -37,30 +37,56 @@ export class OrderTaxTargetResolver {
     /**
      * @description
      * Returns the active tax Zone and the tax country of the Order, from the configured
-     * {@link TaxZoneStrategy}. The country is resolved on every call, so that it always reflects
+     * {@link TaxZoneStrategy}. Without an Order, they are those of a price that is not in an Order,
+     * such as a catalog price. The country is resolved on every call, so that it always reflects
      * the current state of the Order. With an `origin`, they are those of the lines of that
      * Seller. Their Zone is not cached on the request: OrderService clears the cached Zone of an
      * Order by its key when the Order's addresses or Customer change, and a key per Seller would
-     * be left with the Zone of the old address.
+     * be left with the Zone of the old address. Throws when the strategy gives no Zone.
+     *
+     * The {@link ProductPriceApplicator} prices variants with it too, so that a variant in an Order
+     * and the Order's lines are taxed in the same Zone and country.
      *
      * @internal
      */
     async determineTaxTarget(
         ctx: RequestContext,
-        order: Order,
+        order?: Order,
         origin?: TaxOrigin,
     ): Promise<{ zone: Zone; countryCode: string | undefined }> {
+        const target = await this.findTaxTarget(ctx, order, origin);
+        if (!target) {
+            throw new InternalServerError('error.no-active-tax-zone');
+        }
+        return target;
+    }
+
+    /**
+     * @description
+     * As `determineTaxTarget()`, but returns `undefined` when the strategy gives no Zone.
+     *
+     * @internal
+     */
+    async findTaxTarget(
+        ctx: RequestContext,
+        order?: Order,
+        origin?: TaxOrigin,
+    ): Promise<{ zone: Zone; countryCode: string | undefined } | undefined> {
         const { taxZoneStrategy } = this.configService.taxOptions;
-        const zones = await this.zoneService.getAllWithMembers(ctx);
-        // The Order is priced in a context of its own Market: see RequestContextService.forOrderMarket()
+        // The search indexer switches the Store of a single context, and each Store has its own
+        // Zones, so the Store is part of the key
+        const zones = await this.requestContextCache.get(ctx, `${CacheKey.AllZones}:${ctx.store?.id ?? ''}`, () =>
+            this.zoneService.getAllWithMembers(ctx),
+        );
+        // An Order is priced in a context of its own Market: see RequestContextService.forOrderMarket()
         const market = ctx.requireMarket();
         const zone = origin
             ? await taxZoneStrategy.determineTaxZone(ctx, zones, market, order, origin)
-            : await this.requestContextCache.get(ctx, CacheKey.ActiveTaxZone(ctx, order.id), () =>
+            : await this.requestContextCache.get(ctx, CacheKey.ActiveTaxZone(ctx, order?.id), () =>
                   taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
               );
         if (!zone) {
-            throw new InternalServerError('error.no-active-tax-zone');
+            return undefined;
         }
         const countryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, market, zone, order, origin);
         return { zone, countryCode };
