@@ -504,15 +504,15 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
 
     describe('a package that also declares a cliPlugin', () => {
         /**
-         * Gives the installed defineCommand fixture a cliPlugin that wraps `start`, and says
-         * LEGACY_RAN when `start` runs.
+         * Gives the installed defineCommand fixture a cliPlugin with an `afterConsoleLink` hook,
+         * which says CLI_PLUGIN_LOADED on stderr when the CLI loads it.
          */
         function addCliPlugin(p: CliTestProject): string {
             const dir = join('node_modules', ...EXAMPLE.split('/'));
             p.writeFile(
                 join(dir, 'cli-plugin.cjs'),
-                `module.exports = { id: '${EXAMPLE}', extendCommands: [{ command: 'start', ` +
-                    `decorate: ({ next }) => async (...args) => { console.log('LEGACY_RAN'); return next(...args); } }] };\n`,
+                `process.stderr.write('CLI_PLUGIN_LOADED\\n');\n` +
+                    `module.exports = { id: '${EXAMPLE}', afterConsoleLink: async () => undefined };\n`,
             );
             const packageJson = JSON.parse(p.readFile(join(dir, 'package.json')));
             packageJson.vendure.cliPlugin = './cli-plugin.cjs';
@@ -524,9 +524,8 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
             const p = projectWith(['defined-commands-cli-plugin']);
             addCliPlugin(p);
 
-            const legacy = await p.runCliCommand(['start', 'bogus'], { expectError: true });
-            expect(legacy.stdout).toContain('LEGACY_RAN');
             const greet = await p.runCliCommand(['example', 'greet', 'Ada', '--json']);
+            expect(greet.stderr).toContain('CLI_PLUGIN_LOADED');
             expect(envelopeOf(greet.stdout).output).toEqual({ message: 'Hello, Ada!' });
         });
 
@@ -562,9 +561,9 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
             // The CLI's own commands are still there.
             expect(envelope.output.commands.some((c: any) => c.path.join(' ') === 'doctor')).toBe(true);
 
-            const legacy = await p.runCliCommand(['start', 'bogus'], { expectError: true });
-            expect(legacy.stdout).toContain('LEGACY_RAN');
-            expect(legacy.stderr).toContain(
+            const guide = await p.runCliCommand(['guide', '--json']);
+            expect(guide.stderr).toContain('CLI_PLUGIN_LOADED');
+            expect(guide.stderr).toContain(
                 `Failed to load the defineCommand commands of CLI plugin "${EXAMPLE}"`,
             );
         });

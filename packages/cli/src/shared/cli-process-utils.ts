@@ -42,15 +42,6 @@ export function getProcessPrefix(processDefinition: PrefixedProcessDefinition): 
     return processDefinition.color(`[${processDefinition.prefixLabel ?? processDefinition.target}]`);
 }
 
-export function pipePrefixedOutput(
-    stream: NodeJS.ReadableStream | null,
-    output: NodeJS.WriteStream,
-    processDefinition: PrefixedProcessDefinition,
-) {
-    const prefix = getProcessPrefix(processDefinition);
-    forEachLine(stream, line => writePrefixedLines(output, `${prefix} `, line));
-}
-
 /**
  * Calls `onLine` for each line of a stream, without the line ending, and for the last line when
  * the stream ends without one. The stream is read as UTF-8, so a character split across two chunks

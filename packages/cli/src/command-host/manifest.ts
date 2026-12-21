@@ -141,9 +141,10 @@ export interface LoadedCommand {
 let commanderPaths: TakenCommandPath[] = [];
 
 /**
- * Records the paths that Commander commands take in this process, which are the built-in commands.
- * `cli.ts` calls it once, before it registers the manifest commands. Later loads in the same
- * process, such as `vendure commands`, then refuse the same plugins that the command line did.
+ * Records the paths that Commander commands take in this process, which is `vendure mcp`, the one
+ * command not declared with `defineCommand`. `cli.ts` calls it once, before it registers the
+ * manifest commands. Later loads in the same process, such as `vendure commands`, then refuse the
+ * same plugins that the command line did.
  */
 export function setCommanderPaths(paths: TakenCommandPath[]): void {
     commanderPaths = paths;

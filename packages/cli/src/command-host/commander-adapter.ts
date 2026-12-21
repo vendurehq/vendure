@@ -10,10 +10,10 @@ import { Command, Option } from 'commander';
 import fs from 'node:fs';
 
 import { describeAccount, renewCredential, requireCredential } from '../auth/credential.js';
-import { pluginCommandsHeading } from '../shared/command-registry.js';
 import { findVendureProjectRoot } from '../shared/project-validation.js';
 import { isNonInteractiveEnvironment } from '../utilities/utils.js';
 
+import { pluginCommandsHeading } from './help-headings.js';
 import { hostErrors } from './host-errors.js';
 import { errorResult, executeCommand, HostEnvironment, HostResult } from './host.js';
 import { CORE_SOURCE, LoadedCommand } from './manifest.js';

@@ -1,5 +1,5 @@
 {
-    "name": "@vendure-e2e/platform-cli-plugin",
+    "name": "@vendure-e2e/removed-extensions-cli-plugin",
     "version": "1.0.0",
     "private": true,
     "main": "cli-plugin.js",

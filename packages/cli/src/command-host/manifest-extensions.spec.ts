@@ -102,7 +102,7 @@ describe('mergeProjectManifests with extensions', () => {
         });
     });
 
-    // Each extension wraps those enabled before it, as `extendCommands` wrappers do.
+    // Each extension wraps those enabled before it.
     it('lets a package extend a command of a package enabled after it, the last enabled outermost', () => {
         const { commands, refused } = mergeProjectManifests(core, [
             plugin('@acme/first', [], [extension(['tools', 'sync'], { region: { type: 'string' } })]),

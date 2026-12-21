@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
     addCliPluginToProjectConfig,
     detectJsonIndent,
-    mergeEnabledPluginSelection,
     readCliProjectPackageJson,
     removeCliPluginFromProjectConfig,
 } from './cli-plugin-project-config.js';
@@ -94,31 +93,5 @@ describe('cli-plugin-project-config', () => {
         // Every newline is CRLF — no bare LF remains.
         expect(raw.replace(/\r\n/g, '').includes('\n')).toBe(false);
         expect(JSON.parse(raw).vendure.cli.plugins).toEqual(['@vendure/cloud']);
-    });
-
-    describe('mergeEnabledPluginSelection()', () => {
-        it('keeps entries that were not offered for toggling (e.g. failed plugins)', () => {
-            expect(
-                mergeEnabledPluginSelection(
-                    ['@example/failed', '@example/a'],
-                    ['@example/a', '@example/b'],
-                    ['@example/a', '@example/b'],
-                ),
-            ).toEqual(['@example/failed', '@example/a', '@example/b']);
-        });
-
-        it('removes unselected toggleable entries and preserves order', () => {
-            expect(
-                mergeEnabledPluginSelection(
-                    ['@example/c', '@example/a'],
-                    ['@example/a', '@example/b', '@example/c'],
-                    ['@example/c', '@example/b'],
-                ),
-            ).toEqual(['@example/c', '@example/b']);
-        });
-
-        it('appends newly selected plugins at the end', () => {
-            expect(mergeEnabledPluginSelection([], ['@example/a'], ['@example/a'])).toEqual(['@example/a']);
-        });
     });
 });
