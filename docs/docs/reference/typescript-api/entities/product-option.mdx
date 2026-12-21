@@ -2,7 +2,7 @@
 title: "ProductOption"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/product-option/product-option.entity.ts" sourceLine="26" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/product-option/product-option.entity.ts" sourceLine="24" packageName="@vendure/core" />
 
 A ProductOption is used to differentiate [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s from one another.
 
@@ -27,7 +27,7 @@ class ProductOption extends VendureEntity implements Translatable, HasCustomFiel
     productVariants: ProductVariant[];
     @Column(type => CustomProductOptionFields)
     customFields: CustomProductOptionFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomProductOptionFields>) => Promise<Partial<CustomProductOptionFields> | undefined>;
+    getStoreCustomFields(ctx: RequestContext, options?: StoreCustomFieldsOptions<CustomProductOptionFields>) => Promise<Partial<CustomProductOptionFields> | undefined>;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -79,13 +79,13 @@ class ProductOption extends VendureEntity implements Translatable, HasCustomFiel
 <MemberInfo kind="property" type={`CustomProductOptionFields`}   />
 
 
-### getChannelCustomFields
+### getStoreCustomFields
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomProductOptionFields>) => Promise<Partial<CustomProductOptionFields> | undefined>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/store-custom-fields-options#storecustomfieldsoptions'>StoreCustomFieldsOptions</a><CustomProductOptionFields>) => Promise<Partial<CustomProductOptionFields> | undefined>`}  since="4.0.0"  />
 
 Returns the values of the ProductOption's Store-scoped custom fields in a Store, or `undefined` if
 it is not assigned to that Store. A ProductOption loaded with a RequestContext already has the
-values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
+values of its Store on `customFields`: see `StoreCustomFieldService.getStoreCustomFields`for when to use this method, and its options.
 
 
 </div>
