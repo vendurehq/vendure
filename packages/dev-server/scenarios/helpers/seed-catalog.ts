@@ -61,7 +61,7 @@ export async function getDefaultStoreAndLocation(
     scenario: ScenarioContext,
 ): Promise<{ defaultStore: Store; defaultLocation: StockLocation }> {
     const connection = scenario.app.get(TransactionalConnection);
-    const defaultStore = await connection.rawConnection.getRepository(Store).findOneOrFail({
+    const defaultStore = await connection.getRepository(scenario.globalCtx, Store).findOneOrFail({
         where: {},
         order: { id: 'ASC' },
     });
@@ -70,7 +70,7 @@ export async function getDefaultStoreAndLocation(
             `Expected default Store ${String(defaultStore.id)} to have defaultMarketId and defaultSalesChannelId`,
         );
     }
-    const defaultLocation = await connection.rawConnection.getRepository(StockLocation).findOneOrFail({
+    const defaultLocation = await connection.getRepository(scenario.globalCtx, StockLocation).findOneOrFail({
         where: {},
         order: { id: 'ASC' },
     });

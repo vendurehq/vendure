@@ -26,7 +26,7 @@ import { createRequire } from 'node:module';
 import path from 'path';
 import { DataSourceOptions } from 'typeorm';
 
-import { DEV_SCENARIOS, getScenarioById } from './scenarios';
+import { DEV_SCENARIO_PACKS, getScenarioConfigCustomizer, getScenarioPack } from './scenarios';
 import { NavModifierPlugin } from './test-plugins/nav-modifier-plugin/nav-modifier-plugin';
 // import { FieldTestPlugin } from './test-plugins/field-test/field-test-plugin';
 import { InsightsTestPlugin } from './test-plugins/insights-test/insights-test-plugin';
@@ -180,15 +180,19 @@ const baseDevConfig: VendureConfig = {
     ],
 };
 
-export function getDevConfig(scenarioId?: string): VendureConfig {
+/**
+ * The config of the dev server. With a scenario, it uses the database of that scenario, and adds the
+ * plugins and strategies the scenario needs, unless `withScenarioConfig` is `false`.
+ */
+export function getDevConfig(scenarioId?: string, withScenarioConfig = true): VendureConfig {
     const activeScenarioId = scenarioId?.trim() || ACTIVE_SCENARIO;
     if (!activeScenarioId) {
         return baseDevConfig;
     }
-    const scenario = getScenarioById(activeScenarioId);
+    const scenario = getScenarioPack(activeScenarioId);
     if (!scenario) {
         throw new Error(
-            `Unknown VENDURE_SCENARIO="${activeScenarioId}". Available scenarios: ${DEV_SCENARIOS.map(s => s.id).join(', ')}`,
+            `Unknown VENDURE_SCENARIO="${activeScenarioId}". Available scenarios: ${DEV_SCENARIO_PACKS.map(s => s.name).join(', ')}`,
         );
     }
     const config: VendureConfig = {
@@ -196,10 +200,11 @@ export function getDevConfig(scenarioId?: string): VendureConfig {
         dbConnectionOptions: {
             synchronize: false,
             logging: false,
-            ...getDbConfig(scenario.id),
+            ...getDbConfig(scenario.name),
         },
     };
-    return scenario.customizeConfig ? scenario.customizeConfig(config) : config;
+    const customize = withScenarioConfig ? getScenarioConfigCustomizer(scenario.name) : undefined;
+    return customize ? customize(config) : config;
 }
 
 /**
