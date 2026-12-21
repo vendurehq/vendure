@@ -4,7 +4,6 @@ import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure
 import { ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
-    Administrator,
     AdministratorEvent,
     AdministratorService,
     EventBus,
@@ -15,7 +14,6 @@ import {
     RolePermissionResolver,
     RoleService,
     TransactionalConnection,
-    User,
     UserService,
     VendureEvent,
 } from '@vendure/core';
@@ -39,7 +37,6 @@ import {
     deleteAdministratorDocument,
     getActiveAdministratorDocument,
     removeRolesFromUserDocument,
-    updateAdministratorDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope, sellerScope, storeScope } from './utils/role-scope';
@@ -266,43 +263,6 @@ describe('RoleAssignment', () => {
             const assignments = await getUserRoleAssignments(createAdministrator.id);
             expect(assignments).toEqual([]);
         });
-
-        // The deprecated inputs mean the request's Store, as in v3. Without a Store they assign
-        // globally, as migrateRoleAssignmentData() moves the v3 grants on the default Store. A
-        // global assignment in a Store request needs the explicit scope input.
-        it('the deprecated roleIds input grants the given Roles globally without a Store', async () => {
-            const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-                input: {
-                    firstName: 'Role',
-                    lastName: 'Ids',
-                    emailAddress: 'roleids@test.com',
-                    password: 'test',
-                    roleIds: [adminManagerRole.id],
-                },
-            });
-
-            const assignments = await getUserRoleAssignments(createAdministrator.id);
-            expect(assignments).toEqual([{ roleCode: adminManagerRole.code, scope: globalScope }]);
-        });
-
-        it("the deprecated roleIds input grants the given Roles in the Store of another Store's context", async () => {
-            adminClient.setSalesChannelToken(secondStore.token);
-            const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-                input: {
-                    firstName: 'Role',
-                    lastName: 'Ids Store',
-                    emailAddress: 'roleids-store@test.com',
-                    password: 'test',
-                    roleIds: [adminManagerRole.id],
-                },
-            });
-            adminClient.setSalesChannelToken(null);
-
-            const assignments = await getUserRoleAssignments(createAdministrator.id);
-            expect(assignments).toEqual([
-                { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
-            ]);
-        });
     });
 
     // assignRolesToUser / removeRolesFromUser are deltas: each pair is granted or revoked on
@@ -503,34 +463,6 @@ describe('RoleAssignment', () => {
                     { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleCodeAndScope),
             );
-        });
-
-        // The deprecated roleIds input is a replace-set at the context scope, applied as deltas:
-        // in another Store's context that is its Store, so a legacy client updating an
-        // administrator's roles through it silently strips RoleEditor there.
-        it("the deprecated roleIds input replaces the Roles in the Store of another Store's context", async () => {
-            adminClient.setSalesChannelToken(secondStore.token);
-            await adminClient.asSuperAdmin();
-            await adminClient.query(updateAdministratorDocument, {
-                input: {
-                    id: storeAdmin.id,
-                    roleIds: [adminManagerRole.id],
-                },
-            });
-
-            const assignments = await getUserRoleAssignments(storeAdmin.id);
-            expect(assignments).toEqual([
-                { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
-            ]);
-
-            // restore RoleEditor for the suites below
-            await asGlobalSuperAdmin();
-            await adminClient.query(assignRolesToUserDocument, {
-                input: {
-                    userId: storeAdmin.user.id,
-                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondStore.storeId) }],
-                },
-            });
         });
     });
 
@@ -767,11 +699,6 @@ describe('RoleAssignment', () => {
                     },
                 });
             }, 'Removing your own last role assignment would lock you out')();
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(updateAdministratorDocument, {
-                    input: { id: secondSuperAdmin.id, roleIds: [] },
-                });
-            }, 'Removing your own last role assignment would lock you out')();
         });
 
         it('an Administrator cannot delete themselves', async () => {
@@ -852,39 +779,6 @@ describe('RoleAssignment', () => {
                         userId: activeAdministrator.user.id,
                         assignments: [{ roleId: superAdminRoleId, scope: globalScope }],
                     },
-                });
-            }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin')();
-        });
-
-        // The deprecated roleIds input replaces the Roles at the context scope only: a Store in
-        // another Store's context, so the global SuperAdmin row stays in place. In the default
-        // (global) context it replaces the global Roles and hits the same guard as
-        // removeRolesFromUser.
-        it("the deprecated roleIds input keeps SuperAdmin when applied in another Store's context", async () => {
-            const { activeAdministrator } = await adminClient.query(getActiveAdministratorDocument);
-            if (!activeAdministrator) {
-                throw new Error('Expected the SuperAdmin to be logged in');
-            }
-            adminClient.setSalesChannelToken(secondStore.token);
-            await adminClient.query(updateAdministratorDocument, {
-                input: { id: activeAdministrator.id, roleIds: [] },
-            });
-            adminClient.setSalesChannelToken(null);
-
-            const { me } = await adminClient.query(meScopesDocument);
-            const { stores } = await adminClient.query(storesDocument);
-            expect(stores.items.map(store => store.id)).toContain(secondStore.storeId);
-            expect(me?.scopes.global).toContain(Permission.SuperAdmin);
-        });
-
-        it('the deprecated roleIds input cannot take SuperAdmin from the sole SuperAdmin', async () => {
-            const { activeAdministrator } = await adminClient.query(getActiveAdministratorDocument);
-            if (!activeAdministrator) {
-                throw new Error('Expected the SuperAdmin to be logged in');
-            }
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(updateAdministratorDocument, {
-                    input: { id: activeAdministrator.id, roleIds: [] },
                 });
             }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin')();
         });
@@ -1225,24 +1119,6 @@ describe('RoleAssignment', () => {
             )();
         });
 
-        // The deprecated roleIds replace-set fails closed: omitting a pair the actor cannot
-        // see would revoke it. The subject holds that pair, so it is outside the actor's
-        // authority and the update is refused before any pair is looked at.
-        it('the deprecated roleIds input fails when it omits a pair the actor cannot see', async () => {
-            await assertThrowsWithMessage(
-                async () => {
-                    await adminClient.query(updateAdministratorDocument, {
-                        input: { id: subject.id, roleIds: [adminManagerRole.id] },
-                    });
-                },
-                `No Administrator with the id "${subject.id.replace('T_', '')}" could be found`,
-            )();
-
-            await asGlobalSuperAdmin();
-            const assignments = await getUserRoleAssignments(subject.id);
-            expect(assignments).toHaveLength(2);
-        });
-
         // The invariant behind the whole design, checked over a matrix of actors × roles ×
         // scopes rather than per scenario: a pair is in the actor's filtered read iff the
         // actor's assignRolesToUser of that pair is accepted. Each pair is held by its own
@@ -1515,7 +1391,6 @@ describe('RoleAssignment', () => {
         const recorded: RecordedEvent[] = [];
         let subscription: Subscription;
         let roleA: ResultOf<typeof createRoleDocument>['createRole'];
-        let roleB: ResultOf<typeof createRoleDocument>['createRole'];
         let eventAdmin: FragmentOf<typeof administratorFragment>;
         let legacyAdmin: FragmentOf<typeof administratorFragment>;
         let eventApiKeyId: string;
@@ -1569,10 +1444,6 @@ describe('RoleAssignment', () => {
                 input: { code: 'event-role-a', description: '', permissions: [] },
             });
             roleA = createdA;
-            const { createRole: createdB } = await adminClient.query(createRoleDocument, {
-                input: { code: 'event-role-b', description: '', permissions: [] },
-            });
-            roleB = createdB;
             recorded.length = 0;
         });
 
@@ -1620,14 +1491,14 @@ describe('RoleAssignment', () => {
             );
         });
 
-        it('createAdministrator with the deprecated roleIds input without a Store emits a global RoleAssignmentEvent', async () => {
+        it('createAdministrator with a global assignment emits a global RoleAssignmentEvent', async () => {
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Legacy',
                     lastName: 'Admin',
                     emailAddress: 'legacy-event-admin@test.com',
                     password: 'test',
-                    roleIds: [roleA.id],
+                    roleAssignments: [{ roleId: roleA.id, scope: globalScope }],
                 },
             });
             legacyAdmin = createAdministrator;
@@ -1728,77 +1599,6 @@ describe('RoleAssignment', () => {
             });
 
             expect(await collectEvents()).toEqual([]);
-        });
-
-        it("the deprecated roleIds input reports only the pairs changed in the request's Store", async () => {
-            // eventAdmin holds role-a in the default Store and in the second Store. In
-            // the second Store, replacing the Roles with role-b revokes role-a in its Store;
-            // the default Store row is untouched and must not be reported.
-            adminClient.setSalesChannelToken(secondStore.token);
-            await adminClient.query(updateAdministratorDocument, {
-                input: { id: eventAdmin.id, roleIds: [roleB.id] },
-            });
-            adminClient.setSalesChannelToken(null);
-
-            const events = await collectEvents();
-            expect(kindsOf(events)).toEqual([
-                'RoleAssignmentEvent:created',
-                'RoleAssignmentEvent:deleted',
-                'AdministratorEvent:updated',
-            ]);
-            expect(events[0].assignments).toEqual([
-                { roleId: roleB.id, scope: storeScope(secondStore.storeId) },
-            ]);
-            expect(events[1].assignments).toEqual([
-                { roleId: roleA.id, scope: storeScope(secondStore.storeId) },
-            ]);
-            expect(events[0].userId).toBe(eventAdmin.user.id);
-
-            const assignments = await getUserRoleAssignments(eventAdmin.id);
-            expect(assignments).toContainEqual({
-                roleCode: roleA.code,
-                scope: storeScope(DEFAULT_STORE_ID),
-            });
-        });
-
-        it('a no-op roleIds update emits only AdministratorEvent updated', async () => {
-            adminClient.setSalesChannelToken(secondStore.token);
-            await adminClient.query(updateAdministratorDocument, {
-                input: { id: eventAdmin.id, roleIds: [roleB.id] },
-            });
-            adminClient.setSalesChannelToken(null);
-
-            const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['AdministratorEvent:updated']);
-        });
-
-        // Without a Store, roleIds replaces the global assignments, as the v3 grants on
-        // the default Store are migrated to global assignments by default
-        it('the deprecated roleIds input without a Store replaces the global assignments only', async () => {
-            await adminClient.query(updateAdministratorDocument, {
-                input: { id: eventAdmin.id, roleIds: [roleB.id] },
-            });
-            await adminClient.query(updateAdministratorDocument, {
-                input: { id: eventAdmin.id, roleIds: [] },
-            });
-
-            const events = await collectEvents();
-            expect(kindsOf(events)).toEqual([
-                'RoleAssignmentEvent:created',
-                'AdministratorEvent:updated',
-                'RoleAssignmentEvent:deleted',
-                'AdministratorEvent:updated',
-            ]);
-            expect(events[0].assignments).toEqual([{ roleId: roleB.id, scope: globalScope }]);
-            expect(events[2].assignments).toEqual([{ roleId: roleB.id, scope: globalScope }]);
-            const assignments = await getUserRoleAssignments(eventAdmin.id);
-            expect(assignments).toEqual(
-                expect.arrayContaining([
-                    { roleCode: roleA.code, scope: storeScope(DEFAULT_STORE_ID) },
-                    { roleCode: roleB.code, scope: storeScope(secondStore.storeId) },
-                ]),
-            );
-            expect(assignments).toHaveLength(2);
         });
 
         it('createApiKey emits RoleAssignmentEvent keyed on the API-key user', async () => {
@@ -1936,11 +1736,11 @@ describe('RoleAssignment', () => {
         });
 
         it('deleteAdministrator removes the assignments and emits RoleAssignmentEvent deleted, then AdministratorEvent deleted', async () => {
-            // drop role-b, so that eventAdmin holds role-a in the default Store only
+            // drop role-a in the second Store, so that eventAdmin holds role-a in the default Store only
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: eventAdmin.user.id,
-                    assignments: [{ roleId: roleB.id, scope: storeScope(secondStore.storeId) }],
+                    assignments: [{ roleId: roleA.id, scope: storeScope(secondStore.storeId) }],
                 },
             });
             await collectEvents();
@@ -1989,8 +1789,8 @@ describe('RoleAssignment', () => {
         });
     });
 
-    describe('deprecated assignRoleToAdministrator and updateAdministrator(roleIds) scope checks', () => {
-        it('requires UpdateAdministrator at the target scope for assignRoleToAdministrator and updateAdministrator(roleIds)', async () => {
+    describe('assignRolesToUser scope checks', () => {
+        it('requires UpdateAdministrator at the target scope for assignRolesToUser', async () => {
             await asGlobalSuperAdmin();
             const { createRole: catalogRole } = await adminClient.query(createRoleDocument, {
                 input: {
@@ -2044,53 +1844,17 @@ describe('RoleAssignment', () => {
             );
 
             // In secondStore (where actor holds UpdateAdministrator), assigning a Store-2 role works,
-            // but trying to grant SuperAdmin (which resolves to global scope) is forbidden before grant checks.
+            // but trying to grant SuperAdmin (which is global scope) is forbidden before grant checks.
             adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.asUserWithCredentials(actorEmail, 'test');
             await assertThrowsWithMessage(async () => {
-                await adminClient.query(assignRoleToAdministratorDocument, {
-                    administratorId: targetAdmin.id,
-                    roleId: superAdminRoleId,
-                });
-            }, 'You are not currently authorized to perform this action')();
-
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(updateAdministratorDocument, {
+                await adminClient.query(assignRolesToUserDocument, {
                     input: {
-                        id: targetAdmin.id,
-                        roleIds: [catalogRole.id, superAdminRoleId],
+                        userId: targetAdmin.user.id,
+                        assignments: [{ roleId: superAdminRoleId, scope: globalScope }],
                     },
                 });
             }, 'You are not currently authorized to perform this action')();
-
-            // Service-level check: even with a global ctx (e.g. direct service invocation or a
-            // global context without global UpdateAdministrator), both assignRole and
-            // replaceRolesFromRoleIds enforce UpdateAdministrator at the global scope.
-            const connection = server.app.get(TransactionalConnection);
-            const actorUser = await connection.rawConnection
-                .getRepository(User)
-                .findOneOrFail({ where: { identifier: actorEmail } });
-            const globalCtx = await server.app
-                .get(RequestContextService)
-                .create({ apiType: 'admin', user: actorUser, isGlobal: true });
-            const adminService = server.app.get(AdministratorService);
-            const targetId = targetAdmin.id.replace('T_', '');
-            const catalogRoleId = catalogRole.id.replace('T_', '');
-            await assertThrowsWithMessage(async () => {
-                await adminService.assignRole(globalCtx, targetId, catalogRoleId);
-            }, 'error.forbidden')();
-            await assertThrowsWithMessage(async () => {
-                await adminService.update(globalCtx, {
-                    id: targetId,
-                    firstName: 'ShouldNotPersist',
-                    roleIds: [catalogRoleId],
-                });
-            }, 'error.forbidden')();
-            // Verify upfront scope check prevented partial writes outside a transaction (NGL-1)
-            const persisted = await connection.rawConnection
-                .getRepository(Administrator)
-                .findOneOrFail({ where: { id: targetId } });
-            expect(persisted.firstName).toBe('Target');
         });
     });
 
@@ -2276,14 +2040,6 @@ const deleteSellerDocument = graphql(`
         deleteSeller(id: $id) {
             result
             message
-        }
-    }
-`);
-
-const assignRoleToAdministratorDocument = graphql(`
-    mutation AssignRoleToAdministratorScopeCheck($administratorId: ID!, $roleId: ID!) {
-        assignRoleToAdministrator(administratorId: $administratorId, roleId: $roleId) {
-            id
         }
     }
 `);

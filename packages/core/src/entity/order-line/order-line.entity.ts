@@ -4,7 +4,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import type { NotPurchasableReason } from '../../common/error/errors';
+import type { NotPurchasableCause } from '../../common/error/errors';
 import { PricedAdjustment, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     isQuotedLine,
@@ -253,7 +253,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @since 4.0.0
      */
     @Column({ type: 'varchar', nullable: true })
-    notPurchasableReason: NotPurchasableReason | null;
+    notPurchasableReason: NotPurchasableCause | null;
 
     /**
      * @description

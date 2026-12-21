@@ -1245,10 +1245,6 @@ export const updateGlobalSettingsDocument = graphql(
         mutation UpdateGlobalSettings($input: UpdateGlobalSettingsInput!) {
             updateGlobalSettings(input: $input) {
                 ...GlobalSettings
-                ... on ErrorResult {
-                    errorCode
-                    message
-                }
             }
         }
     `,

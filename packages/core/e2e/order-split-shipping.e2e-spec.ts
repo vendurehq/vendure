@@ -191,7 +191,7 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
 
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods[0].id],
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
         orderResultGuard.assertSuccess(setOrderShippingMethod);
         expect(setOrderShippingMethod.shippingWithTax).toBeGreaterThan(0);
@@ -256,7 +256,7 @@ describe('Order splitting with a default-Store-only ShippingMethod', () => {
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods[0].id],
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
         orderResultGuard.assertSuccess(setOrderShippingMethod);
         // Guard against a false pass: the Promotion must actually be discounting the aggregate

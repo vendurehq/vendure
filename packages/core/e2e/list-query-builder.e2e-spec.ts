@@ -224,6 +224,53 @@ describe('ListQueryBuilder', () => {
             expect(getItemLabels(testEntities.items)).toEqual(['A', 'B', 'E', 'F']);
         });
 
+        // `%` and `_` are LIKE wildcards: a filter value matches them literally
+        it('contains matches the LIKE wildcards literally', async () => {
+            for (const wildcard of ['%', '_']) {
+                const { testEntities } = await adminClient.query(GET_LIST, {
+                    options: { filter: { description: { contains: wildcard } } },
+                });
+                expect(getItemLabels(testEntities.items)).toEqual([]);
+            }
+        });
+
+        it('notContains matches the LIKE wildcards literally', async () => {
+            const { testEntities } = await adminClient.query(GET_LIST, {
+                options: { filter: { description: { notContains: '%' } } },
+            });
+            expect(getItemLabels(testEntities.items)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+        });
+
+        it('contains on a *-to-many property matches the LIKE wildcards literally', async () => {
+            const tagged = await adminClient.query(GET_LIST, {
+                options: { sort: { label: SortOrder.ASC }, filter: { tagName: { contains: 'tag' } } },
+            });
+            expect(getItemLabels(tagged.testEntities.items)).toEqual(['A', 'B', 'C', 'D', 'E']);
+            const { testEntities } = await adminClient.query(GET_LIST, {
+                options: { filter: { tagName: { contains: 'tag_' } } },
+            });
+            expect(getItemLabels(testEntities.items)).toEqual([]);
+        });
+
+        it('contains and notContains find a value with %, _ and ! in it', async () => {
+            const values = ['50% off', '50 off', 'a_b', 'axb', 'x!y', 'xy'];
+            for (const value of values) {
+                await adminClient.query(CREATE_TAG, { input: { value } });
+            }
+            const tagValues = async (filter: Record<string, unknown>) => {
+                const { tags } = await adminClient.query(GET_TAGS, {
+                    options: { filter: { _and: [{ value: { in: values } }, filter] } },
+                });
+                return tags.items.map((tag: { value: string }) => tag.value).sort();
+            };
+            expect(await tagValues({ value: { contains: '0% o' } })).toEqual(['50% off']);
+            expect(await tagValues({ value: { contains: '_' } })).toEqual(['a_b']);
+            expect(await tagValues({ value: { contains: '!' } })).toEqual(['x!y']);
+            expect(await tagValues({ value: { notContains: '%' } })).toEqual(
+                ['50 off', 'a_b', 'axb', 'x!y', 'xy'].sort(),
+            );
+        });
+
         it('in', async () => {
             const { testEntities } = await adminClient.query(GET_LIST, {
                 options: {
@@ -2065,6 +2112,27 @@ const GET_LIST_WITH_TAGS = gql`
                     id
                     name
                 }
+            }
+        }
+    }
+`;
+
+const CREATE_TAG = gql`
+    mutation CreateTag($input: CreateTagInput!) {
+        createTag(input: $input) {
+            id
+            value
+        }
+    }
+`;
+
+const GET_TAGS = gql`
+    query GetTags($options: TagListOptions) {
+        tags(options: $options) {
+            totalItems
+            items {
+                id
+                value
             }
         }
     }

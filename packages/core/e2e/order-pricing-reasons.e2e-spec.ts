@@ -141,7 +141,9 @@ describe('Order pricing reasons', () => {
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         expect(
             await reasonsOf(() =>
-                shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] }),
+                shopClient.query(setShippingMethodDocument, {
+                    shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+                }),
             ),
         ).toEqual(['cart']);
     });

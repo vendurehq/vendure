@@ -34,8 +34,8 @@ import {
     MarketplaceFixture,
     setListingStatusDocument,
     setUpMarketplace,
-    upsertEntriesDocument,
 } from '../utils/marketplace-fixture';
+import { upsertPriceListEntries } from '../utils/price-list-entries';
 
 // Internal, so not in the public exports. Required by Node, as @vendure/core is, so that they are
 // the same classes which the server registered.
@@ -243,12 +243,9 @@ describe('Default search plugin: updates per Store and Market', () => {
                 priority: 5,
             },
         });
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: createPriceList.id,
-            entries: [
-                { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2000 },
-            ],
-        });
+        await upsertPriceListEntries(adminClient, createPriceList.id, [
+            { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2000 },
+        ]);
         await settled();
         const megaMartId = String(numericId(m.megaMart.id));
         expect(await rewrittenSince(before)).toEqual([megaMartId]);
@@ -279,12 +276,9 @@ describe('Default search plugin: updates per Store and Market', () => {
                 validFrom: validFrom.toISOString(),
             },
         });
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: createPriceList.id,
-            entries: [
-                { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2500 },
-            ],
-        });
+        await upsertPriceListEntries(adminClient, createPriceList.id, [
+            { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2500 },
+        ]);
         await settled();
         // Not valid yet, so its entries change no catalog price
         expect(await rewrittenSince(before)).toEqual([]);

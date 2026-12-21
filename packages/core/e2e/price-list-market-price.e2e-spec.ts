@@ -23,7 +23,8 @@ import {
     getCustomerListDocument,
     getZonesDocument,
 } from './graphql/shared-definitions';
-import { createPriceListDocument, upsertEntriesDocument } from './utils/marketplace-fixture';
+import { createPriceListDocument } from './utils/marketplace-fixture';
+import { upsertPriceListEntries } from './utils/price-list-entries';
 
 /**
  * The Dashboard sets one Market's price of a variant with a dedicated list of the Store: public,
@@ -41,7 +42,6 @@ import { createPriceListDocument, upsertEntriesDocument } from './utils/marketpl
 
 const priceFields = `
     status
-    isPurchasable
     source
     priceListId
     amount
@@ -335,10 +335,7 @@ describe('A Market price in a dedicated Store list', () => {
         });
         await event;
         sharedId = shared.id;
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: sharedId,
-            entries: [amount(lamp, 10000)],
-        });
+        await upsertPriceListEntries(adminClient, sharedId, [amount(lamp, 10000)]);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(() => server.destroy());
@@ -350,7 +347,7 @@ describe('A Market price in a dedicated Store list', () => {
             ],
         });
         expect(germany.current).toMatchObject({
-            isPurchasable: true,
+            status: 'PRICED',
             source: 'PRICE_LIST_ENTRY',
             priceListId: sharedId,
             amount: 10000,
@@ -365,7 +362,7 @@ describe('A Market price in a dedicated Store list', () => {
             applicableTaxRate: 20,
         });
         expect(austria.proposed).toMatchObject({
-            isPurchasable: true,
+            status: 'PRICED',
             source: 'NEW_MARKET_PRICE',
             priceListId: null,
             amount: 10900,
@@ -441,10 +438,7 @@ describe('A Market price in a dedicated Store list', () => {
     });
 
     it('keeps the Austrian price when the shared price changes', async () => {
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: sharedId,
-            entries: [amount(lamp, 12000)],
-        });
+        await upsertPriceListEntries(adminClient, sharedId, [amount(lamp, 12000)]);
         const [germany, austria] = await preview([selection(de), selection(at)]);
         expect(germany.current).toMatchObject({
             priceListId: sharedId,
@@ -474,10 +468,7 @@ describe('A Market price in a dedicated Store list', () => {
             throw new Error('The Store has no EUR base list');
         }
         const baseId = base.id;
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: baseId,
-            entries: [amount(laptop, 10000)],
-        });
+        await upsertPriceListEntries(adminClient, baseId, [amount(laptop, 10000)]);
         const [, austria] = await preview([selection(de, laptop), selection(at, laptop)], {
             upserts: [{ priceListId: marketListId, entry: amount(laptop, 10900) }],
         });
@@ -494,10 +485,7 @@ describe('A Market price in a dedicated Store list', () => {
                 targets: [{ type: 'customer', targetId: customerId }],
             });
             extra.push(wholesale);
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: wholesale,
-                entries: [amount(lamp, 9000)],
-            });
+            await upsertPriceListEntries(adminClient, wholesale, [amount(lamp, 9000)]);
             const buyer = { ...selection(at), buyer: { customerId } };
             const [guest, customer] = await preview([selection(at), buyer]);
             expect(guest.current).toMatchObject({ priceListId: marketListId, amount: 10900 });
@@ -508,10 +496,7 @@ describe('A Market price in a dedicated Store list', () => {
                 validUntil: new Date(Date.now() + 86400000).toISOString(),
             });
             extra.push(promotion);
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: promotion,
-                entries: [amount(lamp, 9500)],
-            });
+            await upsertPriceListEntries(adminClient, promotion, [amount(lamp, 9500)]);
             const [during] = await preview([selection(at)]);
             expect(during.current).toMatchObject({ priceListId: promotion, amount: 9500 });
 

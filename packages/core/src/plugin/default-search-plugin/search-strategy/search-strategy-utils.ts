@@ -11,7 +11,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { NotPurchasableReason } from '../../../common/error/errors';
+import { NotPurchasableCause } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
 import { getReadScope } from '../../../service/helpers/utils/owner-scope';
@@ -59,7 +59,7 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
     };
     const storeIds = splitIds(raw.storeIds);
     // Without a Market, nothing can be bought. A grouped result can be bought when a variant can.
-    const reason: NotPurchasableReason | null =
+    const reason: NotPurchasableCause | null =
         raw.purchasable == null
             ? 'NOT_LISTED'
             : toBoolean(raw.purchasable)

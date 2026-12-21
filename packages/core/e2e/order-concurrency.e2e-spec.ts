@@ -377,7 +377,9 @@ describeOnRealDb('Order concurrency', () => {
         await setCustomer(client, emailAddress);
         await client.query(setShippingAddressDocument, { input: address });
         const { eligibleShippingMethods } = await client.query(getEligibleShippingMethodsDocument);
-        await client.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        await client.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await client.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
         });
@@ -450,7 +452,7 @@ describeOnRealDb('Order concurrency', () => {
                 },
             }),
             client.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods[0].id],
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
             }),
         ]);
 
@@ -540,7 +542,9 @@ describeOnRealDb('Order concurrency', () => {
             }),
             client.query(setShippingAddressDocument, { input: { ...address, streetLine1: 'ship' } }),
             client.query(setBillingAddressDocument, { input: { ...address, streetLine1: 'bill' } }),
-            client.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] }),
+            client.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            }),
             client.query(addItemToOrderDocument, { productVariantId: variantIds[1], quantity: 2 }),
         ]);
 
@@ -723,7 +727,9 @@ describeOnRealDb('Order concurrency', () => {
         await guest.query(addItemToOrderDocument, { productVariantId: variantIds[1], quantity: 1 });
         await guest.query(setShippingAddressDocument, { input: address });
         const { eligibleShippingMethods } = await guest.query(getEligibleShippingMethodsDocument);
-        await guest.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        await guest.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await guest.query(transitionToStateDocument, {
             state: 'ArrangingPayment',
         });

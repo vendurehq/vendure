@@ -677,7 +677,9 @@ async function buildFixture(
             }
             return matches[0].id;
         });
-        await shopClient.query(setShippingMethodDocument, { id: shippingMethodIds });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: shippingMethodIds.map(shippingMethodId => ({ shippingMethodId })),
+        });
         await shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' });
         const { addPaymentToOrder } = await shopClient.query(addPaymentDocument, {
             input: { method: paymentMethod ?? `${code}-payment`, metadata: {} },

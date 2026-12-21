@@ -5,6 +5,7 @@ import {
     LanguageCode,
     OwnerKind,
     Permission,
+    SortOrder,
     AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
@@ -60,7 +61,7 @@ const listingsWithVariantDocument = graphql(`
 `);
 
 const productStoreListingsDocument = graphql(`
-    query StoreListingProductListings($productId: ID!, $options: StoreListingListOptions) {
+    query StoreListingProductListings($productId: ID!, $options: StoreListOptions) {
         productStoreListings(productId: $productId, options: $options) {
             totalItems
             items {
@@ -86,7 +87,7 @@ const productStoreListingsDocument = graphql(`
 `);
 
 const variantStoreListingsDocument = graphql(`
-    query StoreListingVariantListings($productVariantId: ID!, $options: StoreListingListOptions) {
+    query StoreListingVariantListings($productVariantId: ID!, $options: StoreListOptions) {
         productVariantStoreListings(productVariantId: $productVariantId, options: $options) {
             totalItems
             items {
@@ -246,9 +247,10 @@ describe('Store listing API', () => {
     }
 
     async function listingsByCode(options?: { storeCode?: string; skip?: number; take?: number }) {
+        const { storeCode, ...page } = options ?? {};
         const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
             productId,
-            options,
+            options: { ...page, filter: storeCode ? { code: { contains: storeCode } } : undefined },
         });
         return new Map(productStoreListings.items.map(item => [item.storeCode, item]));
     }
@@ -325,7 +327,7 @@ describe('Store listing API', () => {
         it('a variant reads the same way', async () => {
             const { productVariantStoreListings } = await adminClient.query(variantStoreListingsDocument, {
                 productVariantId: variantIds[0],
-                options: { storeCode: 'listing-' },
+                options: { filter: { code: { contains: 'listing-' } } },
             });
             expect(productVariantStoreListings.totalItems).toBe(2);
             expect(productVariantStoreListings.items).toEqual([
@@ -366,7 +368,7 @@ describe('Store listing API', () => {
             });
             const { productVariantStoreListings } = await adminClient.query(variantStoreListingsDocument, {
                 productVariantId: kettle.variantId,
-                options: { storeCode: 'megamart' },
+                options: { filter: { code: { contains: 'megamart' } } },
             });
             expect(productVariantStoreListings.items[0].sellerListings).toEqual([
                 { sellerId: acme.id, status: ListingStatus.LISTED },
@@ -451,7 +453,7 @@ describe('Store listing API', () => {
             ]);
             const page = await adminClient.query(productStoreListingsDocument, {
                 productId: sellerProductId,
-                options: { storeCode: 'OUT' },
+                options: { filter: { code: { contains: 'OUT' } } },
             });
             expect(page.productStoreListings.items.map(i => i.storeId)).toEqual([outlet.id]);
         });
@@ -1281,7 +1283,7 @@ describe('Store listing API', () => {
         it('pages the Stores by code', async () => {
             const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
                 productId,
-                options: { storeCode: 'page-', skip: 3, take: 3 },
+                options: { filter: { code: { contains: 'page-' } }, skip: 3, take: 3 },
             });
             expect(productStoreListings.totalItems).toBe(46);
             expect(productStoreListings.items.map(i => i.storeCode)).toEqual([
@@ -1291,17 +1293,20 @@ describe('Store listing API', () => {
             ]);
         });
 
-        it('matches the Store code without case, and takes % and _ literally', async () => {
-            const totalFor = async (storeCode: string) => {
-                const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
-                    productId,
-                    options: { storeCode },
-                });
-                return productStoreListings.totalItems;
-            };
-            expect(await totalFor('PAGE-')).toBe(46);
-            expect(await totalFor('page_')).toBe(0);
-            expect(await totalFor('page%')).toBe(0);
+        it('matches the Store code without case', async () => {
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId,
+                options: { filter: { code: { contains: 'PAGE-' } } },
+            });
+            expect(productStoreListings.totalItems).toBe(46);
+        });
+
+        it('sorts the Stores as the options say', async () => {
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId,
+                options: { filter: { code: { contains: 'page-' } }, sort: { code: SortOrder.DESC }, take: 2 },
+            });
+            expect(productStoreListings.items.map(i => i.storeCode)).toEqual(['page-45', 'page-44']);
         });
 
         it('reads a page of 50 Stores with as many queries as a page of 5', async () => {

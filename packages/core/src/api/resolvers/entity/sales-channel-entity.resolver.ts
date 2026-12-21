@@ -5,7 +5,9 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { SalesChannelService } from '../../../service/services/sales-channel.service';
+import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -13,8 +15,17 @@ import { Ctx } from '../../decorators/request-context.decorator';
 export class SalesChannelEntityResolver {
     constructor(
         private salesChannelService: SalesChannelService,
+        private storeService: StoreService,
         private connection: TransactionalConnection,
     ) {}
+
+    @ResolveField()
+    async store(
+        @Ctx() ctx: RequestContext,
+        @Parent() salesChannel: SalesChannel,
+    ): Promise<Store | undefined> {
+        return (await this.storeService.getStoreScope(ctx, salesChannel.storeId)).store;
+    }
 
     @ResolveField()
     isDefault(@Ctx() ctx: RequestContext, @Parent() salesChannel: SalesChannel): Promise<boolean> {

@@ -40,7 +40,6 @@ export * from './helpers/store-assignment/store-assignment.service';
 export * from './helpers/store-custom-field/store-custom-field.service';
 export { VisibleInStoreOptions, restrictToVisibleInStore } from './helpers/store-link/store-link-visibility';
 export * from './helpers/store-link/store-link.service';
-export * from './helpers/store-readiness/store-readiness-types';
 export type { StoredMediaUpload } from './helpers/stored-media/stored-media.service';
 export * from './helpers/translatable-saver/translatable-saver';
 export * from './helpers/translator/translator.service';

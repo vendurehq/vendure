@@ -1,5 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { OwnerKind } from '@vendure/common/lib/generated-types';
 import {
     CurrencyCode,
     LanguageCode,
@@ -69,7 +70,7 @@ describe('SettingsStore system', () => {
                     lastName: 'Admin',
                     emailAddress: 'test@test.com',
                     password: 'password',
-                    roleIds: ['1'], // SuperAdmin role
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }], // SuperAdmin role
                 },
             });
 
@@ -101,7 +102,7 @@ describe('SettingsStore system', () => {
                     lastName: 'Admin2',
                     emailAddress: 'test2@test.com',
                     password: 'password',
-                    roleIds: ['1'],
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
 

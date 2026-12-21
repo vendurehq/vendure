@@ -40,7 +40,7 @@ describe('calculateOrderLineUnitPrice()', () => {
         await expect(priced).rejects.toMatchObject({ reason: 'PRICE_MISSING' });
     });
 
-    it('gives NO_BUYER_PRICE when the variant has a price but the result has none', async () => {
+    it('gives PRICE_ON_REQUEST when the variant has a price but the result has none', async () => {
         const variant = new ProductVariant({ id: 1, listPrice: 100 });
         const noPrice: OrderItemPriceCalculationStrategy = {
             calculateUnitPrice: () => ({ price: undefined as any, priceIncludesTax: false }),
@@ -50,6 +50,6 @@ describe('calculateOrderLineUnitPrice()', () => {
                 isNewLine: true,
                 currencyChanged: false,
             }),
-        ).rejects.toMatchObject({ reason: 'NO_BUYER_PRICE' });
+        ).rejects.toMatchObject({ reason: 'PRICE_ON_REQUEST' });
     });
 });

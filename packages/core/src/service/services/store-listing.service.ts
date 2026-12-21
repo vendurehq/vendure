@@ -5,7 +5,6 @@ import {
     SetCollectionsStoreListingInput,
     SetProductsStoreListingInput,
     SetProductVariantsStoreListingInput,
-    StoreListingListOptions,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -13,10 +12,10 @@ import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
-import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError } from '../../common/error/errors';
+import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
-import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Collection } from '../../entity/collection/collection.entity';
 import { Listing } from '../../entity/listing/listing.entity';
@@ -24,6 +23,8 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { ProductStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
+import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { orderByWithIdLast } from '../helpers/list-query-builder/parse-sort-params';
 import {
     StoreAssignmentService,
     storeListingStatusOf,
@@ -88,7 +89,7 @@ export interface ProductVariantStoreListing {
 export class StoreListingService {
     constructor(
         private connection: TransactionalConnection,
-        private configService: ConfigService,
+        private listQueryBuilder: ListQueryBuilder,
         private roleService: RoleService,
         private storeAssignmentService: StoreAssignmentService,
         private productService: ProductService,
@@ -98,43 +99,28 @@ export class StoreListingService {
 
     /**
      * @description
-     * A page of the Stores which the active administrator reads the catalog of, sorted by code: every
+     * A page of the Stores which the active administrator reads the catalog of: every
      * Store in a global context for a global role assignment, the Stores of their Store role
      * assignments otherwise. A Store context, and a Seller context in a Store, read only that Store.
      * A Seller context without a Store reads the Stores in which its Seller has a Listing, in any
-     * status.
+     * status. Without a sort, the Stores are sorted by code.
      */
     async findStoresInScope(
         ctx: RequestContext,
-        options: StoreListingListOptions = {},
+        options: ListQueryOptions<Store> = {},
     ): Promise<PaginatedList<Store>> {
-        const { take, skip } = this.getTakeSkip(options);
+        const qb = this.listQueryBuilder.build(Store, options, {
+            ctx,
+            orderBy: orderByWithIdLast(options.sort, { code: 'ASC', id: 'ASC' }),
+        });
         const sellerWithoutStore = ctx.isSellerContext && !ctx.store;
         if (!ctx.isGlobal && !sellerWithoutStore) {
             // A Store context, or a Seller context in a Store
-            const store = ctx.store;
-            const code = options.storeCode?.toLowerCase();
-            const matches = store && (!code || store.code.toLowerCase().includes(code));
-            const page = matches && skip === 0 && take > 0 ? [store] : [];
-            return { items: page, totalItems: matches ? 1 : 0 };
-        }
-        const scopes = sellerWithoutStore
-            ? undefined
-            : await this.roleService.getActiveUserVisibleScopes(ctx, [
-                  Permission.ReadCatalog,
-                  Permission.ReadProduct,
-              ]);
-        if (scopes && !scopes.all && !scopes.storeIds.length) {
-            return { items: [], totalItems: 0 };
-        }
-        const qb = this.connection
-            .getRepository(ctx, Store)
-            .createQueryBuilder('store')
-            .orderBy('store.code', 'ASC')
-            .addOrderBy('store.id', 'ASC')
-            .skip(skip)
-            .take(take);
-        if (sellerWithoutStore) {
+            if (!ctx.store) {
+                return { items: [], totalItems: 0 };
+            }
+            qb.andWhere(`${qb.alias}.id = :activeStoreId`, { activeStoreId: ctx.store.id });
+        } else if (sellerWithoutStore) {
             // The Stores in which the Seller has a Listing, in any status
             const sellerStoreIds = qb
                 .subQuery()
@@ -142,14 +128,18 @@ export class StoreListingService {
                 .from(Listing, 'listing')
                 .where('listing.sellerId = :sellerId')
                 .getQuery();
-            qb.andWhere(`store.id IN ${sellerStoreIds}`, { sellerId: ctx.sellerId });
-        } else if (scopes && !scopes.all) {
-            qb.andWhere('store.id IN (:...storeIds)', { storeIds: scopes.storeIds });
-        }
-        if (options.storeCode) {
-            // The same match on every database: case-insensitive, with % and _ taken literally
-            const pattern = options.storeCode.toLowerCase().replace(/[!%_]/g, char => `!${char}`);
-            qb.andWhere("LOWER(store.code) LIKE :storeCode ESCAPE '!'", { storeCode: `%${pattern}%` });
+            qb.andWhere(`${qb.alias}.id IN ${sellerStoreIds}`, { sellerId: ctx.sellerId });
+        } else {
+            const scopes = await this.roleService.getActiveUserVisibleScopes(ctx, [
+                Permission.ReadCatalog,
+                Permission.ReadProduct,
+            ]);
+            if (scopes && !scopes.all) {
+                if (!scopes.storeIds.length) {
+                    return { items: [], totalItems: 0 };
+                }
+                qb.andWhere(`${qb.alias}.id IN (:...storeIds)`, { storeIds: scopes.storeIds });
+            }
         }
         const [items, totalItems] = await qb.getManyAndCount();
         return { items, totalItems };
@@ -162,7 +152,7 @@ export class StoreListingService {
     async getProductStoreListings(
         ctx: RequestContext,
         productId: ID,
-        options?: StoreListingListOptions,
+        options?: ListQueryOptions<Store>,
     ): Promise<PaginatedList<ProductStoreListing>> {
         await this.assertVisible(ctx, Product, [productId]);
         const stores = await this.findStoresInScope(ctx, options);
@@ -180,7 +170,7 @@ export class StoreListingService {
     async getProductVariantStoreListings(
         ctx: RequestContext,
         productVariantId: ID,
-        options?: StoreListingListOptions,
+        options?: ListQueryOptions<Store>,
     ): Promise<PaginatedList<ProductVariantStoreListing>> {
         await this.assertVisible(ctx, ProductVariant, [productVariantId]);
         const stores = await this.findStoresInScope(ctx, options);
@@ -507,17 +497,6 @@ export class StoreListingService {
         if (missing != null) {
             throw new EntityNotFoundError(entityType.name, missing);
         }
-    }
-
-    private getTakeSkip(options: StoreListingListOptions): { take: number; skip: number } {
-        const limit = this.configService.apiOptions.adminListQueryLimit;
-        if (options.take && options.take > limit) {
-            throw new UserInputError('error.list-query-limit-exceeded', { limit });
-        }
-        return {
-            take: options.take == null ? limit : Math.max(options.take, 0),
-            skip: Math.max(options.skip ?? 0, 0),
-        };
     }
 }
 

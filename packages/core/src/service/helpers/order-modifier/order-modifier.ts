@@ -1061,9 +1061,6 @@ export class OrderModifier {
     > {
         // The Order is priced in its own Market, whichever Market the request is in
         const ctx = await this.requestContextService.forOrderMarket(requestCtx, order);
-        if (input.shippingMethods && input.shippingMethodIds) {
-            throw new UserInputError('error.modify-order-shipping-method-arguments-conflict');
-        }
         const { dryRun } = input;
         const modification = new OrderModification({
             order,
@@ -1491,7 +1488,7 @@ export class OrderModifier {
         const updatedOrderLines = order.lines.filter(l => updatedOrderLineIds.includes(l.id));
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
         const promotions = await this.getPromotionCandidates(ctx, order, activePromotionsPre);
-        const shippingMethodSelections = input.shippingMethods ?? input.shippingMethodIds;
+        const shippingMethodSelections = input.shippingMethods;
         // An empty list is no shipping change, as noChangesSpecified() treats it
         let shippingMethodsSet: SetShippingMethodsResult | undefined;
         if (shippingMethodSelections?.length) {
@@ -1765,7 +1762,6 @@ export class OrderModifier {
             !input.updateBillingAddress &&
             !input.couponCodes &&
             !(input as any).customFields &&
-            (!input.shippingMethodIds || input.shippingMethodIds.length === 0) &&
             (!input.shippingMethods || input.shippingMethods.length === 0);
         return noChanges;
     }

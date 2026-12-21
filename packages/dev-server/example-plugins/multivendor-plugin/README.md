@@ -85,7 +85,7 @@ mutation {
 
 The Seller's offer is priced from the Seller's own price lists. When a Store approves a Listing,
 the plugin copies the shop's price of the variant into the Seller's base list, unless the Seller
-already priced it there. The Seller can change its prices with `upsertPriceListEntries`, and its
+already priced it there. The Seller can change its prices with `savePriceListEntryChanges`, and its
 stock is held at its own StockLocation.
 
 ## Storefront
@@ -117,7 +117,7 @@ You should now select the IDs of all the Seller-specific ShippingMethods:
 
 ```graphql
 mutation {
-    setOrderShippingMethod(shippingMethodId: ["3", "4"]) {
+    setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "3" }, { shippingMethodId: "4" }]) {
         ... on Order {
             id
         }

@@ -22,7 +22,7 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import {
     EntityNotFoundError,
     ForbiddenError,
-    NotPurchasableReason,
+    NotPurchasableCause,
     PurchasableStatus,
     UnpurchasableVariantError,
     UserInputError,
@@ -212,22 +212,10 @@ export class ProductVariantService {
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
         // No `channels`: it brings one row per Store with every variant. The list query builder
         // joins the active Store itself, and the `channels` field resolver loads its own.
-        const relations = ['featuredAsset', 'taxCategory'];
-        const customPropertyMap: { [name: string]: string } = {};
-        const hasFacetValueIdFilter =
-            this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
-                options?.filter,
-                'facetValueId',
-            );
-        if (hasFacetValueIdFilter) {
-            relations.push('facetValues');
-            customPropertyMap.facetValueId = 'facetValues.id';
-        }
-        // A variant is owned by its Product
-        this.addProductOwnerFilterMap(options, customPropertyMap);
+        const { relations, customPropertyMap } = this.getListFilterMapping(options);
         return this.listQueryBuilder
             .build(ProductVariant, options, {
-                relations,
+                relations: ['featuredAsset', 'taxCategory', ...relations],
                 storeId: getReadScope(ctx).catalogStoreId,
                 where: { deletedAt: IsNull() },
                 ctx,
@@ -398,6 +386,35 @@ export class ProductVariantService {
             ...ranked.getParameters(),
             perProductLimit: ctx.apiType === 'shop' ? shopListQueryLimit : adminListQueryLimit,
         });
+    }
+
+    /**
+     * @description
+     * The relations and the `customPropertyMap` which the {@link ListQueryBuilder} needs for the
+     * filter fields of `ProductVariantFilterParameter` that are not columns of the variant:
+     * `facetValueId`, `ownerStoreId` and `ownerSellerId`. Use it when building a list of variants
+     * from the `ProductVariantListOptions` of the API.
+     *
+     * @internal
+     */
+    getListFilterMapping(options: ListQueryOptions<ProductVariant> | undefined): {
+        relations: string[];
+        customPropertyMap: Record<string, string>;
+    } {
+        const relations: string[] = [];
+        const customPropertyMap: Record<string, string> = {};
+        if (
+            this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
+                options?.filter,
+                'facetValueId',
+            )
+        ) {
+            relations.push('facetValues');
+            customPropertyMap.facetValueId = 'facetValues.id';
+        }
+        // A variant is owned by its Product
+        this.addProductOwnerFilterMap(options, customPropertyMap);
+        return { relations, customPropertyMap };
     }
 
     private addProductOwnerFilterMap(
@@ -1233,7 +1250,7 @@ export class ProductVariantService {
      *   the `buyer` option outside the Shop API, the status has the `detail` of the strategy.
      * * `PRICE_MISSING`: the variant has a price in the Store, but not in the currency of the
      *   context, and the {@link ProductVariantBuyerPriceStrategy} gives none either.
-     * * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
+     * * `PRICE_ON_REQUEST`: the strategy gives no price for the buyer (price on request).
      * * `OUT_OF_STOCK`: the variant tracks its inventory and has no saleable stock.
      *
      * With the `sellerId` option, the status is that of the {@link Seller}'s offer: it is listed by the
@@ -1300,7 +1317,7 @@ export class ProductVariantService {
         ctx: RequestContext,
         variant: ProductVariant,
         options: { buyer?: Buyer; sellerId?: ID | null; fresh?: boolean; allowDisabled?: boolean } = {},
-    ): Promise<NotPurchasableReason | undefined> {
+    ): Promise<NotPurchasableCause | undefined> {
         return this.findOfferGateReason(ctx, variant, {
             buyer: options.buyer ?? this.getDefaultBuyer(ctx),
             explicitBuyer: !!options.buyer,
@@ -1456,7 +1473,7 @@ export class ProductVariantService {
     ): Promise<Array<{ purchasable: PurchasableStatus; buyerPrice?: BuyerPriceResult } | undefined>> {
         const { sellerId } = ctx.overlay;
         const variants = new Map(items.map(({ variant }) => [String(variant.id), variant]));
-        const reasons = new Map<string, NotPurchasableReason>();
+        const reasons = new Map<string, NotPurchasableCause>();
         await Promise.all(
             [...variants].map(async ([id, variant]) => {
                 const reason = await this.getListingGateReason(ctx, variant, sellerId);
@@ -1504,7 +1521,7 @@ export class ProductVariantService {
     /**
      * Whether the buyer can buy an offer of a variant which the Store or Seller offers in the
      * request's Market and SalesChannel, and, if not, the first reason: `PRICE_MISSING` or
-     * `NO_BUYER_PRICE` when the strategy gives no buyer price, then `OUT_OF_STOCK`. Used for the
+     * `PRICE_ON_REQUEST` when the strategy gives no buyer price, then `OUT_OF_STOCK`. Used for the
      * shop's purchasable status and for each offer, so both check in the same order. The stock
      * reservations of `orderId` do not count against the stock.
      */
@@ -1535,10 +1552,10 @@ export class ProductVariantService {
         // A variant with no price at all in the Store is NOT_LISTED (see StoreEnabledChecker), so
         // no catalog price here means none in the currency of the context. A buyer price makes the
         // offer purchasable also without a catalog price: the strategy may price it on its own.
-        const reason: NotPurchasableReason | undefined = !buyerPrice
+        const reason: NotPurchasableCause | undefined = !buyerPrice
             ? offerVariant.listPrice == null
                 ? 'PRICE_MISSING'
-                : 'NO_BUYER_PRICE'
+                : 'PRICE_ON_REQUEST'
             : saleableStock <= 0 || (quantity > 1 && saleableStock < quantity)
               ? 'OUT_OF_STOCK'
               : undefined;
@@ -1588,7 +1605,7 @@ export class ProductVariantService {
         variant: ProductVariant,
         sellerId: ID | null,
         allowDisabled = false,
-    ): Promise<NotPurchasableReason | undefined> {
+    ): Promise<NotPurchasableCause | undefined> {
         // Without an active Store (for example a Seller-only context), there is no Store to buy in.
         if (!ctx.store) {
             return 'NOT_LISTED';
@@ -1638,7 +1655,7 @@ export class ProductVariantService {
             fresh?: boolean;
             allowDisabled?: boolean;
         },
-    ): Promise<NotPurchasableReason | undefined> {
+    ): Promise<NotPurchasableCause | undefined> {
         const { buyer, explicitBuyer, sellerId } = options;
         const listingReason = await this.getListingGateReason(ctx, variant, sellerId, options.allowDisabled);
         if (listingReason) {
@@ -1672,7 +1689,7 @@ export class ProductVariantService {
      *
      * If the strategy gives no price for this buyer, this method throws an {@link UnpurchasableVariantError}:
      * its reason is `PRICE_MISSING` when the variant has a price in the Store but not in the active
-     * currency (its `listPrice` is `null`), and `NO_BUYER_PRICE` otherwise. Then Vendure does not add a new OrderLine, and an
+     * currency (its `listPrice` is `null`), and `PRICE_ON_REQUEST` otherwise. Then Vendure does not add a new OrderLine, and an
      * OrderLine that is already in the Order keeps its current price.
      *
      * @since 4.0.0
@@ -1704,7 +1721,7 @@ export class ProductVariantService {
         if (!result) {
             throw new UnpurchasableVariantError(
                 productVariant.id,
-                productVariant.listPrice == null ? 'PRICE_MISSING' : 'NO_BUYER_PRICE',
+                productVariant.listPrice == null ? 'PRICE_MISSING' : 'PRICE_ON_REQUEST',
             );
         }
         return result;

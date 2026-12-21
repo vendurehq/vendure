@@ -62,7 +62,7 @@ import {
     EntityNotFoundError,
     IllegalOperationError,
     InternalServerError,
-    NotPurchasableReason,
+    NotPurchasableCause,
     UnpurchasableOrderLinesError,
     UnpurchasableVariantError,
     UserInputError,

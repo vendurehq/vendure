@@ -106,7 +106,7 @@ export const removeFromMarketAssortmentDocument = graphql(`
 `);
 
 export const missingPricesDocument = graphql(`
-    query StoreReadinessMissingPrices($marketId: ID!, $options: StoreReadinessMissingPricesOptions) {
+    query StoreReadinessMissingPrices($marketId: ID!, $options: ProductVariantListOptions) {
         storeReadinessMissingPrices(marketId: $marketId, options: $options) {
             storeId
             marketId

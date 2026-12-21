@@ -140,8 +140,8 @@ The custom fields of a saved order line can differ from the raw input. They can 
 The strategy returns `undefined` when there is no price for the buyer, for example for "price on request" or "log in to see prices". Then:
 
 - The `buyerPrice` query, and the item of the `buyerPrices` query, give `null`.
-- The variant's `purchasable` field gives `isPurchasable: false` with the reason `NO_BUYER_PRICE` in the Admin API and `PRICE_ON_REQUEST` in the Shop API.
-- In the cart, `ProductVariantService.calculateBuyerPriceForOrder()` throws an `UnpurchasableVariantError` with the reason `NO_BUYER_PRICE`.
+- The variant's `purchasable` field gives `isPurchasable: false` with the reason `PRICE_ON_REQUEST` in both APIs.
+- In the cart, `ProductVariantService.calculateBuyerPriceForOrder()` throws an `UnpurchasableVariantError` with the reason `PRICE_ON_REQUEST`.
 - A new order line with no price is not added. `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder` and `modifyOrder` return a `VariantNotPurchasableError` with the reason, not an error.
 - A line that is already in the order keeps its current price. Vendure calculates the lines again when the customer of the order changes, when an address is set, when the quantity of a line changes, when the `OrderRecalculationStrategy` asks for it, and when an administrator modifies a placed order with `modifyOrder`. A price that goes away does not make these operations fail.
 - A Market change of the order fails, because the current price of the line is in the old Market: `setOrderMarket` returns an `OrderLinesNotPurchasableError` which lists the line. With `removeUnpurchasable: true` it removes the line and moves the order.
@@ -237,11 +237,11 @@ query {
 }
 ```
 
-| Admin API reason | Shop API reason | Meaning |
+| Admin API (`NotPurchasableCause`) | Shop API (`NotPurchasableReason`) | Meaning |
 | --- | --- | --- |
 | `NOT_LISTED` | `UNAVAILABLE` | The variant or its product is not enabled in the Store, or the variant has no price at all in the Store. The Shop API does not return such a variant. |
 | `PRICE_MISSING` | `UNAVAILABLE` | The variant has a price in the Store, but not in the active currency, and the `ProductVariantBuyerPriceStrategy` gives none either. |
-| `NO_BUYER_PRICE` | `PRICE_ON_REQUEST` | The `ProductVariantBuyerPriceStrategy` gives no price for the buyer. |
+| `PRICE_ON_REQUEST` | `PRICE_ON_REQUEST` | The `ProductVariantBuyerPriceStrategy` gives no price for the buyer. |
 | `OUT_OF_STOCK` | `OUT_OF_STOCK` | The variant tracks its inventory and has no saleable stock. |
 
 The reasons are checked in this order, and the field gives the first that applies. In the Shop API, the buyer is the active customer. In the Admin API, it is a buyer without a customer.

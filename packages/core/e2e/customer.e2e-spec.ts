@@ -6,6 +6,7 @@ import {
     ErrorCode,
     HistoryEntryType,
     LanguageCode,
+    OwnerKind,
     Permission,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
@@ -157,7 +158,7 @@ describe('Customer resolver', () => {
                 firstName: 'First',
                 lastName: 'Last',
                 password: '123',
-                roleIds: ['1'],
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
 
@@ -1033,7 +1034,9 @@ describe('Customer resolver', () => {
                     firstName: 'Read',
                     lastName: 'Only',
                     password: 'test-password',
-                    roleIds: [createRole.id],
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: { kind: OwnerKind.STORE, storeId: 'T_1' } },
+                    ],
                 },
             });
 
@@ -1272,7 +1275,9 @@ describe('Customer resolver', () => {
                     firstName: 'Read',
                     lastName: 'Only',
                     password: 'test-password',
-                    roleIds: [createRole.id],
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: { kind: OwnerKind.STORE, storeId: 'T_1' } },
+                    ],
                 },
             });
 

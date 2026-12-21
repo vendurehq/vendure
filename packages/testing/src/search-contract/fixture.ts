@@ -214,10 +214,13 @@ const CREATE_PRICE_LIST = gql`
     }
 `;
 
-const UPSERT_ENTRIES = gql`
-    mutation SearchContractUpsertEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
+const SAVE_ENTRY_CHANGES = gql`
+    mutation SearchContractSaveEntryChanges($input: PriceListEntryChangesInput!) {
+        savePriceListEntryChanges(input: $input) {
+            saved
+            failures {
+                message
+            }
         }
     }
 `;
@@ -616,13 +619,21 @@ async function createSellerOffer(
         },
     });
     const { prices } = SEARCH_CONTRACT_CATALOG;
-    await adminClient.query(UPSERT_ENTRIES, {
-        priceListId: createPriceList.id,
-        entries: [
-            { productVariantId: ids.kettleRedId, type: 'FIXED_PRICE', price: prices.sellerKettleRed },
-            { productVariantId: ids.lampId, type: 'FIXED_PRICE', price: prices.sellerLampInStoreC },
-        ],
+    const { savePriceListEntryChanges } = await adminClient.query(SAVE_ENTRY_CHANGES, {
+        input: {
+            upserts: [
+                { productVariantId: ids.kettleRedId, type: 'FIXED_PRICE', price: prices.sellerKettleRed },
+                { productVariantId: ids.lampId, type: 'FIXED_PRICE', price: prices.sellerLampInStoreC },
+            ].map(entry => ({ priceListId: createPriceList.id, entry })),
+        },
     });
+    if (!savePriceListEntryChanges.saved) {
+        throw new Error(
+            savePriceListEntryChanges.failures
+                .map((failure: { message: string }) => failure.message)
+                .join('; '),
+        );
+    }
     const approvedListing = async (productVariantId: string, storeId: string): Promise<string> => {
         const { createListing } = await adminClient.query(CREATE_LISTING, {
             input: { productVariantId, storeId, sellerId: createSeller.id },

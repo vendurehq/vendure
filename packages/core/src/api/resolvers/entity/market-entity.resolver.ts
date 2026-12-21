@@ -7,8 +7,10 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { MarketService } from '../../../service/services/market.service';
+import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -27,8 +29,14 @@ function assertNotSellerContext(ctx: RequestContext): void {
 export class MarketEntityResolver {
     constructor(
         private marketService: MarketService,
+        private storeService: StoreService,
         private connection: TransactionalConnection,
     ) {}
+
+    @ResolveField()
+    async store(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<Store | undefined> {
+        return (await this.storeService.getStoreScope(ctx, market.storeId)).store;
+    }
 
     @ResolveField()
     isDefault(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<boolean> {

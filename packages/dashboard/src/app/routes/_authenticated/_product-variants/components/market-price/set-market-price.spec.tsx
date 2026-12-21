@@ -142,14 +142,13 @@ const savedEntry = {
 function buyerPrice(amount: number, source: string, priceListId: string | null) {
     return {
         status: 'PRICED',
-        isPurchasable: true,
         reason: null,
         source,
         priceListId,
         minQuantity: 1,
         amount,
         pricesIncludeTax: true,
-        taxStatus: 'ESTIMATED',
+        taxStatus: 'ESTIMATE',
         taxCountryCode: 'AT',
         applicableTaxRate: 20,
         estimatedPriceWithTax: amount,

@@ -136,8 +136,33 @@ describe('parseFilterParams()', () => {
                 filterParams,
             });
             const first = result[0];
-            expect(isWhereCondition(first) && first.clause).toBe('product.name LIKE :arg1');
+            expect(isWhereCondition(first) && first.clause).toBe("product.name LIKE :arg1 ESCAPE '!'");
             expect(isWhereCondition(first) && first.parameters).toEqual({ arg1: '%foo%' });
+        });
+
+        it('contains matches the LIKE wildcards and the escape character literally', () => {
+            const connection = new MockConnection();
+            connection.setColumns(Product, [{ propertyName: 'name', type: String }]);
+            const result = parseFilterParams({
+                connection: connection as any,
+                entity: Product,
+                filterParams: { name: { contains: ' 50%_off! ' } },
+            });
+            const first = result[0];
+            expect(isWhereCondition(first) && first.parameters).toEqual({ arg1: '%50!%!_off!!%' });
+        });
+
+        it('notContains escapes the pattern too', () => {
+            const connection = new MockConnection();
+            connection.setColumns(Product, [{ propertyName: 'name', type: String }]);
+            const result = parseFilterParams({
+                connection: connection as any,
+                entity: Product,
+                filterParams: { name: { notContains: 'a_b' } },
+            });
+            const first = result[0];
+            expect(isWhereCondition(first) && first.clause).toBe("product.name NOT LIKE :arg1 ESCAPE '!'");
+            expect(isWhereCondition(first) && first.parameters).toEqual({ arg1: '%a!_b%' });
         });
     });
 

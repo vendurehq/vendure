@@ -253,8 +253,8 @@ export class AdministratorService {
      *
      * Resolves to `undefined` if the active user has no authority over the Administrator
      * ({@link RoleAssignmentService.activeUserCanManageUser}), so that a caller cannot
-     * confirm the existence of an Administrator they are not allowed to see. update(),
-     * assignRole() and softDelete() look the target up through this method, so the same rule
+     * confirm the existence of an Administrator they are not allowed to see. update() and
+     * softDelete() look the target up through this method, so the same rule
      * decides who may modify an Administrator.
      */
     async findOne(
@@ -371,7 +371,7 @@ export class AdministratorService {
      * throws.
      */
     async create(ctx: RequestContext, input: CreateAdministratorInput): Promise<Administrator> {
-        const roleAssignments = await this.roleAssignmentService.getRequestedRoleAssignments(ctx, input);
+        const roleAssignments = this.roleAssignmentService.getRequestedRoleAssignments(input);
         // Checked before anything is written, so a denied grant leaves no Administrator behind
         // even for callers outside a transaction. RoleAssignmentService.assign checks again.
         this.roleAssignmentService.assertActiveUserHasPermissionAtScopes(
@@ -437,15 +437,6 @@ export class AdministratorService {
         if (input.enabled === false && administrator.user.enabled) {
             await this.assertCanDisable(ctx, administrator);
         }
-        // Check role-replacement scope permissions before writing anything, so a denied scope
-        // leaves no Administrator, email or password changes behind even outside a transaction.
-        if (input.roleIds) {
-            await this.roleAssignmentService.assertCanReplaceRolesFromRoleIds(
-                ctx,
-                administrator.user.id,
-                input.roleIds,
-            );
-        }
         if (input.emailAddress) {
             const normalizedEmail = normalizeEmailAddress(input.emailAddress);
             await this.checkForDuplicateEmailAddress(ctx, normalizedEmail, input.id);
@@ -471,17 +462,6 @@ export class AdministratorService {
         if (input.enabled != null) {
             await this.userService.setEnabled(ctx, administrator.user.id, input.enabled);
             updatedAdministrator.user.enabled = input.enabled;
-        }
-        // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, or
-        // the global ones in a global context (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
-        // assignRolesToUser / removeRolesFromUser mutations. Remove this branch in v5.0.0.
-        if (input.roleIds) {
-            await this.roleAssignmentService.replaceRolesFromRoleIds(
-                ctx,
-                administrator.user.id,
-                input.roleIds,
-            );
-            updatedAdministrator = await assertFound(this.findOne(ctx, administrator.id));
         }
         await this.customFieldRelationService.updateRelations(
             ctx,
@@ -948,30 +928,6 @@ export class AdministratorService {
         administrator.invitedAt = null;
         administrator.invitedBy = null;
         administrator.invitedById = null;
-    }
-
-    /**
-     * @description
-     * Assigns a Role to the Administrator's User in the request's Store, as in v3, or globally in a
-     * global context (see {@link RoleAssignmentService.getDeprecatedInputPairs}).
-     * Any other scope needs {@link RoleAssignmentService.assign} with an explicit scope. The write
-     * goes through
-     * {@link RoleAssignmentService.assign}, so the active user must be permitted to grant the
-     * Role at that scope and a {@link RoleAssignmentEvent} is published.
-     */
-    async assignRole(ctx: RequestContext, administratorId: ID, roleId: ID): Promise<Administrator> {
-        const administrator = await this.findManageable(ctx, administratorId, Permission.UpdateAdministrator);
-        if (!administrator) {
-            throw new EntityNotFoundError('Administrator', administratorId);
-        }
-        const pairs = await this.roleAssignmentService.getDeprecatedInputPairs(ctx, [roleId]);
-        this.roleAssignmentService.assertActiveUserHasPermissionAtScopes(
-            ctx,
-            Permission.UpdateAdministrator,
-            pairs.map(pair => pair.scope),
-        );
-        await this.roleAssignmentService.assign(ctx, administrator.user.id, pairs);
-        return assertFound(this.findOne(ctx, administratorId));
     }
 
     /**

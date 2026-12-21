@@ -25,7 +25,7 @@ export type AcceptAdministratorInviteResult = AdministratorInviteTokenExpiredErr
  * The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
  * request names one. A global scope has no Store.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type ActiveScope = {
   __typename?: 'ActiveScope';
@@ -545,13 +545,14 @@ export type BuyerPricePreview = {
 /**
  * One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
  * distinct quantities. Up to 50 changes apply together. Each entry can change only once.
- * All selections and changes must be accessible to the administrator.
+ * All selections and changes must be accessible to the administrator. The preview ignores the
+ * `expected` entry of each change.
  */
 export type BuyerPricePreviewInput = {
   newMarketPrices?: InputMaybe<Array<BuyerPricePreviewMarketPriceInput>>;
-  removals?: InputMaybe<Array<BuyerPricePreviewRemovalInput>>;
+  removals?: InputMaybe<Array<PriceListEntryRemovalChangeInput>>;
   selections: Array<BuyerPricePreviewSelectionInput>;
-  upserts?: InputMaybe<Array<BuyerPricePreviewUpsertInput>>;
+  upserts?: InputMaybe<Array<PriceListEntryUpsertChangeInput>>;
 };
 
 /**
@@ -566,12 +567,6 @@ export type BuyerPricePreviewMarketPriceInput = {
   storeId: Scalars['ID']['input'];
 };
 
-export type BuyerPricePreviewRemovalInput = {
-  minQuantity?: Scalars['Int']['input'];
-  priceListId: Scalars['ID']['input'];
-  productVariantId: Scalars['ID']['input'];
-};
-
 export type BuyerPricePreviewResult = {
   __typename?: 'BuyerPricePreviewResult';
   /** The resolved unit amount before the configured tax calculation. */
@@ -579,8 +574,6 @@ export type BuyerPricePreviewResult = {
   applicableTaxRate?: Maybe<Scalars['Float']['output']>;
   estimatedPriceWithTax?: Maybe<Scalars['Money']['output']>;
   includedTaxRate?: Maybe<Scalars['Float']['output']>;
-  /** Null when availability could not be established. */
-  isPurchasable?: Maybe<Scalars['Boolean']['output']>;
   /** The winning entry's tier, or null for a list-wide adjustment or unknown source. */
   minQuantity?: Maybe<Scalars['Int']['output']>;
   /** Net buyer unit price, when known. */
@@ -588,7 +581,8 @@ export type BuyerPricePreviewResult = {
   priceListId?: Maybe<Scalars['ID']['output']>;
   /** Whether the resolved amount includes tax, taking the Market default into account. */
   pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
-  reason?: Maybe<NotPurchasableReason>;
+  /** Why the buyer cannot buy the ProductVariant. Null when the status is PRICED or UNKNOWN. */
+  reason?: Maybe<NotPurchasableCause>;
   source: BuyerPricePreviewSource;
   status: BuyerPricePreviewStatus;
   /** The country used to look up the applicable tax rate, if any. */
@@ -623,22 +617,22 @@ export enum BuyerPricePreviewSource {
 }
 
 export enum BuyerPricePreviewStatus {
+  /** The ProductVariant has no price in the currency: reason is PRICE_MISSING. */
   MISSING = 'MISSING',
+  /** The buyer can buy the ProductVariant at the price. */
   PRICED = 'PRICED',
+  /** The buyer cannot buy the ProductVariant: reason says why. */
   UNAVAILABLE = 'UNAVAILABLE',
   /** The configured calculation could not be simulated reliably. */
   UNKNOWN = 'UNKNOWN'
 }
 
 export enum BuyerPricePreviewTaxStatus {
-  ESTIMATED = 'ESTIMATED',
+  /** estimatedPriceWithTax applies the tax rate of taxCountryCode. The tax of an Order can differ. */
+  ESTIMATE = 'ESTIMATE',
+  /** The tax could not be worked out, so the result has no price with tax. */
   UNKNOWN = 'UNKNOWN'
 }
-
-export type BuyerPricePreviewUpsertInput = {
-  entry: CreatePriceListEntryInput;
-  priceListId: Scalars['ID']['input'];
-};
 
 /** Returned if an attempting to cancel lines from an Order which is still active */
 export type CancelActiveOrderError = ErrorResult & {
@@ -1022,13 +1016,8 @@ export type CreateAdministratorInput = {
   lastName: Scalars['String']['input'];
   /** Leave out to invite the Administrator instead of setting their password. */
   password?: InputMaybe<Scalars['String']['input']>;
-  /** The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds. */
+  /** The RoleAssignments to create for the new Administrator's User. */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
-  /**
-   * Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments.
-   * @deprecated Use roleAssignments instead. roleIds grants the Roles in the active Store only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 /**
@@ -1042,17 +1031,8 @@ export type CreateApiKeyInput = {
    * key belongs to no Store, so its scope comes only from these assignments. It cannot hold
    * SuperAdmin.
    * You may only grant roles which you, yourself have at those scopes.
-   * Cannot be combined with roleIds.
    */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
-  /**
-   * Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
-   * in a global context, and in the request's Store otherwise.
-   * You may only grant roles which you, yourself have.
-   * Cannot be combined with roleAssignments.
-   * @deprecated Use roleAssignments instead. roleIds grants the Roles at the scope of the request only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations: Array<CreateApiKeyTranslationInput>;
 };
 
@@ -1202,9 +1182,9 @@ export type CreatePaymentMethodInput = {
 };
 
 /**
- * An entry of a PriceList, for upsertPriceListEntries. Its custom fields are set on create and on update.
+ * An entry of a PriceList, which a PriceListEntryUpsertChangeInput writes.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type CreatePriceListEntryInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
@@ -1838,8 +1818,8 @@ export type CustomFieldConfig = BooleanCustomFieldConfig | DateTimeCustomFieldCo
 
 /** Where the value of a custom field lives: one value for the entity, or a separate value per Store. */
 export enum CustomFieldScope {
-  global = 'global',
-  store = 'store'
+  GLOBAL = 'GLOBAL',
+  STORE = 'STORE'
 }
 
 /**
@@ -2187,19 +2167,6 @@ export type DateTimeStructFieldConfig = StructField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
-/**
- * Returned when the default LanguageCode of a Store or a Market is no longer found in the
- * `availableLanguages` of the GlobalSettings. Since 4.0.0
- */
-export type DefaultLanguageInUseError = ErrorResult & {
-  __typename?: 'DefaultLanguageInUseError';
-  /** The codes of the Stores and Markets whose default language it is */
-  codes: Scalars['String']['output'];
-  errorCode: ErrorCode;
-  language: Scalars['String']['output'];
-  message: Scalars['String']['output'];
-};
-
 export type DeleteAssetInput = {
   assetId: Scalars['ID']['input'];
   force?: InputMaybe<Scalars['Boolean']['input']>;
@@ -2316,7 +2283,6 @@ export enum ErrorCode {
   COUPON_CODE_LIMIT_ERROR = 'COUPON_CODE_LIMIT_ERROR',
   CREATE_FULFILLMENT_ERROR = 'CREATE_FULFILLMENT_ERROR',
   CUSTOMER_HAS_NO_USER_ERROR = 'CUSTOMER_HAS_NO_USER_ERROR',
-  DEFAULT_LANGUAGE_IN_USE_ERROR = 'DEFAULT_LANGUAGE_IN_USE_ERROR',
   DUPLICATE_COUPON_CODE_ERROR = 'DUPLICATE_COUPON_CODE_ERROR',
   DUPLICATE_ENTITY_ERROR = 'DUPLICATE_ENTITY_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
@@ -3259,7 +3225,7 @@ export enum LanguageCode {
 /**
  * An offer of a ProductVariant in a Store: the shop's own, or a Seller's. See the Listing entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Listing = Node & {
   __typename?: 'Listing';
@@ -3272,6 +3238,7 @@ export type Listing = Node & {
   /** The Seller of the offer. Null for the shop's own offer */
   sellerId?: Maybe<Scalars['ID']['output']>;
   status: ListingStatus;
+  store: Store;
   storeId: Scalars['ID']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -3321,7 +3288,7 @@ export type ListingSortParameter = {
 /**
  * The status of a Listing.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum ListingStatus {
   /** On sale in the Store, if the variant is enabled too */
@@ -3402,7 +3369,7 @@ export type ManualPaymentStateError = ErrorResult & {
  * The commercial terms which a Store sells under: one currency, prices, languages, tax settings and
  * countries. Usually one per region and currency. See the Market entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Market = Node & {
   __typename?: 'Market';
@@ -3432,6 +3399,7 @@ export type Market = Node & {
   pricesIncludeTax: Scalars['Boolean']['output'];
   /** The stock locations the Market is narrowed to. Empty means all of the Store's */
   stockLocations: Array<StockLocation>;
+  store: Store;
   storeId: Scalars['ID']['output'];
   /** The code of the country whose tax rate the Market's tax-inclusive prices include */
   taxCountryCode?: Maybe<Scalars['String']['output']>;
@@ -3539,9 +3507,7 @@ export type ModifyOrderInput = {
    */
   refund?: InputMaybe<AdministratorRefundInput>;
   refunds?: InputMaybe<Array<AdministratorRefundInput>>;
-  /** Added in v2.2 */
-  shippingMethodIds?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Like `shippingMethodIds`, but can also choose one of each ShippingMethod's options. Cannot be combined with `shippingMethodIds`. */
+  /** Sets the shipping methods of the Order. Each selection can name one of the options of its ShippingMethod. */
   shippingMethods?: InputMaybe<Array<ShippingMethodSelectionInput>>;
   surcharges?: InputMaybe<Array<SurchargeInput>>;
   updateBillingAddress?: InputMaybe<UpdateOrderAddressInput>;
@@ -3627,15 +3593,10 @@ export type Mutation = {
   /** Applies the given coupon code to the draft Order */
   applyCouponCodeToDraftOrder: ApplyCouponCodeResult;
   /**
-   * Assign a Role to an Administrator
-   * @deprecated Use assignRolesToUser instead. assignRoleToAdministrator assigns the Role in the active Store only.
-   */
-  assignRoleToAdministrator: Administrator;
-  /**
    * Grants the User each Role at the given scope: global, a Store or a Seller. The active user
    * must hold every permission of the Role at that scope, be able to grant every assignment the
    * User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
-   * scope involved. The SuperAdmin Role can only be granted globally.
+   * scope involved. The SuperAdmin Role can only be granted globally. Since 4.0.0
    */
   assignRolesToUser: User;
   /** Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0 */
@@ -3688,7 +3649,7 @@ export type Mutation = {
   /**
    * Creates a one-time code with which the storefront logs in as the Customer. The code is valid
    * for 60 seconds and can be exchanged once, with the `startImpersonationSession` mutation of the
-   * Shop API. The Customer must have a User: a guest Customer cannot be impersonated.
+   * Shop API. The Customer must have a User: a guest Customer cannot be impersonated. Since 4.0.0
    */
   createCustomerImpersonationCode: CreateCustomerImpersonationCodeResult;
   /** Create a new CustomerPool. Only available in a global context. Since 4.0.0 */
@@ -3811,8 +3772,6 @@ export type Mutation = {
   deletePaymentMethods: Array<DeletionResponse>;
   /** Delete a PriceList and its entries. A base list can't be deleted. Since 4.0.0 */
   deletePriceList: DeletionResponse;
-  /** Delete entries of a PriceList. Since 4.0.0 */
-  deletePriceListEntries: DeletionResponse;
   /** Delete PriceLists and their entries. A base list can't be deleted. Since 4.0.0 */
   deletePriceLists: Array<DeletionResponse>;
   /** Delete a Product */
@@ -3873,7 +3832,7 @@ export type Mutation = {
    * Since v2.2.0.
    */
   duplicateEntity: DuplicateEntityResult;
-  /** Ends a session in which an Administrator is logged in to the storefront as a Customer. */
+  /** Ends a session in which an Administrator is logged in to the storefront as a Customer. Since 4.0.0 */
   endCustomerImpersonationSession: Success;
   flushBufferedJobs: Success;
   importProducts?: Maybe<ImportInfo>;
@@ -3923,7 +3882,7 @@ export type Mutation = {
   removeOptionGroupFromProduct: RemoveOptionGroupFromProductResult;
   /**
    * Revokes each Role at the given scope from the User, under the same rules as
-   * assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
+   * assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role. Since 4.0.0
    */
   removeRolesFromUser: User;
   /** Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted. */
@@ -3979,8 +3938,16 @@ export type Mutation = {
   runPendingSearchIndexUpdates: Success;
   runScheduledTask: Success;
   /**
-   * Saves changes to the entries of one or more PriceLists together: every change, or none. Each
-   * change states the entry it is based on, and nothing is saved if that entry has changed since.
+   * Creates, updates and removes entries of one or more PriceLists together: every change, or none.
+   * A change may state the entry it is based on, and then nothing is saved if that entry has changed
+   * since.
+   *
+   * A request takes at most 50 changes, counting upserts and removals together. To import or delete
+   * more entries, send them in batches of 50.
+   *
+   * A request can fail for several changes at once, so the failures are a list in the result, with
+   * one item per failed change, rather than an ErrorResult. A request which may not be made at all
+   * (too many changes, or a list which the administrator may not edit) throws an error.
    * Since 4.0.0
    */
   savePriceListEntryChanges: PriceListEntryChangesResult;
@@ -4007,7 +3974,11 @@ export type Mutation = {
   setDraftOrderMarket: SetOrderMarketResult;
   /** Sets the shipping address for a draft Order */
   setDraftOrderShippingAddress: Order;
-  /** Sets the shipping method by id, which can be obtained with the `eligibleShippingMethodsForDraftOrder` query */
+  /**
+   * Sets the shipping methods of the draft Order, from those the
+   * `eligibleShippingMethodsForDraftOrder` query returns. Each selection can name one of the
+   * options of its ShippingMethod. At least one selection must be given.
+   */
   setDraftOrderShippingMethod: SetOrderShippingMethodResult;
   /**
    * Set the status of a Seller's Listing. A change to or from PENDING, such as approving it, needs
@@ -4072,7 +4043,11 @@ export type Mutation = {
   updateFacetValue: FacetValue;
   /** Update one or more FacetValues */
   updateFacetValues: Array<FacetValue>;
-  updateGlobalSettings: UpdateGlobalSettingsResult;
+  /**
+   * Update the GlobalSettings. Fails if `availableLanguages` leaves out the default language of a
+   * Store or a Market.
+   */
+  updateGlobalSettings: GlobalSettings;
   /** Update a Market. The code of a Store's default Market can't be changed. Since 4.0.0 */
   updateMarket: Market;
   updateOrderNote: HistoryEntry;
@@ -4118,11 +4093,6 @@ export type Mutation = {
   updateTaxRate: TaxRate;
   /** Update an existing Zone */
   updateZone: Zone;
-  /**
-   * Create or update entries of a PriceList. An entry is identified by its variant and `minQuantity`:
-   * an existing one is updated, and any other is created. Since 4.0.0
-   */
-  upsertPriceListEntries: Array<PriceListEntry>;
   /**
    * Manually mark a Customer's email address as verified, without the Customer having to use a
    * verification email.
@@ -4215,12 +4185,6 @@ export type MutationAdjustDraftOrderLineGroupArgs = {
 export type MutationApplyCouponCodeToDraftOrderArgs = {
   couponCode: Scalars['String']['input'];
   orderId: Scalars['ID']['input'];
-};
-
-
-export type MutationAssignRoleToAdministratorArgs = {
-  administratorId: Scalars['ID']['input'];
-  roleId: Scalars['ID']['input'];
 };
 
 
@@ -4541,25 +4505,17 @@ export type MutationDeleteOrderNoteArgs = {
 
 
 export type MutationDeletePaymentMethodArgs = {
-  force?: InputMaybe<Scalars['Boolean']['input']>;
   id: Scalars['ID']['input'];
 };
 
 
 export type MutationDeletePaymentMethodsArgs = {
-  force?: InputMaybe<Scalars['Boolean']['input']>;
   ids: Array<Scalars['ID']['input']>;
 };
 
 
 export type MutationDeletePriceListArgs = {
   id: Scalars['ID']['input'];
-};
-
-
-export type MutationDeletePriceListEntriesArgs = {
-  ids: Array<Scalars['ID']['input']>;
-  priceListId: Scalars['ID']['input'];
 };
 
 
@@ -4894,8 +4850,7 @@ export type MutationSetDraftOrderShippingAddressArgs = {
 
 export type MutationSetDraftOrderShippingMethodArgs = {
   orderId: Scalars['ID']['input'];
-  shippingMethodId: Scalars['ID']['input'];
-  shippingOptionCode?: InputMaybe<Scalars['String']['input']>;
+  shippingMethods: Array<ShippingMethodSelectionInput>;
 };
 
 
@@ -5163,12 +5118,6 @@ export type MutationUpdateZoneArgs = {
 };
 
 
-export type MutationUpsertPriceListEntriesArgs = {
-  entries: Array<CreatePriceListEntryInput>;
-  priceListId: Scalars['ID']['input'];
-};
-
-
 export type MutationVerifyCustomerAccountArgs = {
   id: Scalars['ID']['input'];
   password?: InputMaybe<Scalars['String']['input']>;
@@ -5217,10 +5166,11 @@ export type Node = {
 };
 
 /**
- * Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
- * variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
+ * Which check stops a ProductVariant from being bought. The Shop API gives a shopper a
+ * NotPurchasableReason instead: only whether the variant is unavailable, has its price on request, or
+ * is out of stock. Since 4.0.0
  */
-export enum NotPurchasableReason {
+export enum NotPurchasableCause {
   /** The assortment list of the request's Market names the ProductVariant or its Product */
   NOT_IN_MARKET = 'NOT_IN_MARKET',
   /** The assortment of the request's SalesChannel does not offer the ProductVariant */
@@ -5229,12 +5179,12 @@ export enum NotPurchasableReason {
   NOT_LISTED = 'NOT_LISTED',
   /** A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0 */
   NOT_VISIBLE_TO_BUYER = 'NOT_VISIBLE_TO_BUYER',
-  /** The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request) */
-  NO_BUYER_PRICE = 'NO_BUYER_PRICE',
   /** The ProductVariant tracks its inventory and has no saleable stock */
   OUT_OF_STOCK = 'OUT_OF_STOCK',
   /** The ProductVariant has a price in the active Store, but not in the active currency */
-  PRICE_MISSING = 'PRICE_MISSING'
+  PRICE_MISSING = 'PRICE_MISSING',
+  /** The ProductVariantBuyerPriceStrategy gives no price for the buyer */
+  PRICE_ON_REQUEST = 'PRICE_ON_REQUEST'
 }
 
 /** Returned if an attempting to refund an Order but neither items nor shipping refund was specified */
@@ -5344,7 +5294,11 @@ export type Order = Node & {
   pricingStatus: OrderPricingStatus;
   /** Promotions applied to the order. Only gets populated after the payment process has completed. */
   promotions: Array<Promotion>;
-  /** The SalesChannel the Order was placed through. Since 4.0.0 */
+  /**
+   * The SalesChannel the Order was placed through. Needs ReadSettings or ReadSalesChannel in the
+   * Order's Store, since a SalesChannel carries its token. Since 4.0.0
+   */
+  salesChannel?: Maybe<SalesChannel>;
   salesChannelId?: Maybe<Scalars['ID']['output']>;
   /** The Seller of a seller Order. Null for any other Order. Since 4.0.0 */
   seller?: Maybe<Seller>;
@@ -5357,6 +5311,7 @@ export type Order = Node & {
   shippingWithTax: Scalars['Money']['output'];
   state: Scalars['String']['output'];
   /** The Store the Order belongs to. Since 4.0.0 */
+  store?: Maybe<Store>;
   storeId?: Maybe<Scalars['ID']['output']>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -5434,14 +5389,12 @@ export type OrderFilterParameter = {
    * unavailable, and `FINAL` once they are settled.
    */
   pricingStatus?: InputMaybe<StringOperators>;
-  /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: InputMaybe<IdOperators>;
   /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
   sellerId?: InputMaybe<IdOperators>;
   shipping?: InputMaybe<NumberOperators>;
   shippingWithTax?: InputMaybe<NumberOperators>;
   state?: InputMaybe<StringOperators>;
-  /** The Store the Order belongs to. Since 4.0.0 */
   storeId?: InputMaybe<IdOperators>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -5537,7 +5490,7 @@ export type OrderLine = Node & {
    * in the Order until it is removed, and blocks the checkout with an `OrderLinesNotPurchasableError`.
    * Since 4.0.0
    */
-  notPurchasableReason?: Maybe<NotPurchasableReason>;
+  notPurchasableReason?: Maybe<NotPurchasableCause>;
   order: Order;
   /** The quantity at the time the Order was placed */
   orderPlacedQuantity: Scalars['Int']['output'];
@@ -5765,14 +5718,12 @@ export type OrderSortParameter = {
    * completed the checkout and the Order is no longer "active"
    */
   orderPlacedAt?: InputMaybe<SortOrder>;
-  /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: InputMaybe<SortOrder>;
   /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
   sellerId?: InputMaybe<SortOrder>;
   shipping?: InputMaybe<SortOrder>;
   shippingWithTax?: InputMaybe<SortOrder>;
   state?: InputMaybe<SortOrder>;
-  /** The Store the Order belongs to. Since 4.0.0 */
   storeId?: InputMaybe<SortOrder>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -5847,7 +5798,7 @@ export enum OrderType {
 /**
  * The owner of an entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Owner = {
   __typename?: 'Owner';
@@ -5862,7 +5813,7 @@ export type Owner = {
  * The owner of an entity being created. When it is not given, the owner comes from the context:
  * global in a global context, and the active Store otherwise. Any other owner needs a global admin.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type OwnerInput = {
   kind: OwnerKind;
@@ -5876,7 +5827,7 @@ export type OwnerInput = {
  * Global, a Store or a Seller: the kind of an owner, a role assignment scope, or a permission scope.
  * The owner of an entity decides who may edit the entity's base data.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum OwnerKind {
   /** Global. Only a global admin may edit an entity with a global owner. */
@@ -6384,7 +6335,7 @@ export type PriceAdjustment = {
 /**
  * A list of prices for ProductVariants in one currency. See the PriceList entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceList = Node & {
   __typename?: 'PriceList';
@@ -6396,8 +6347,9 @@ export type PriceList = Node & {
   id: Scalars['ID']['output'];
   /** True for the base list of its owner and currency */
   isBase: Scalars['Boolean']['output'];
-  /** The Markets the list applies in. Empty means every Market of its currency within its owner's reach. */
   marketIds: Array<Scalars['ID']['output']>;
+  /** The Markets the list applies in. Empty means every Market of its currency within its owner's reach. */
+  markets: Array<Market>;
   name: Scalars['String']['output'];
   /** The owner of the list */
   owner?: Maybe<Owner>;
@@ -6412,7 +6364,7 @@ export type PriceList = Node & {
   validUntil?: Maybe<Scalars['DateTime']['output']>;
 };
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export type PriceListEntry = Node & {
   __typename?: 'PriceListEntry';
   createdAt: Scalars['DateTime']['output'];
@@ -6434,8 +6386,10 @@ export type PriceListEntry = Node & {
 
 /**
  * A change which cannot be saved. `index` is the position of the change in `upserts` or `removals`.
+ * The changes of a request fail one by one, so a request returns a list of these rather than an
+ * ErrorResult.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryChangeFailure = {
   __typename?: 'PriceListEntryChangeFailure';
@@ -6451,16 +6405,19 @@ export type PriceListEntryChangeFailure = {
 /**
  * Why a change to a PriceListEntry cannot be saved.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum PriceListEntryChangeFailureCode {
   /** Another change of the request changes the same entry */
   DUPLICATE_CHANGE = 'DUPLICATE_CHANGE',
   /** The entry's updatedAt, type, price or percentage differs from what was read */
   ENTRY_CHANGED = 'ENTRY_CHANGED',
-  /** No entry was expected, but the list has one */
+  /**
+   * No entry was expected, but the list has one. A change which states no entry gets it only if
+   * other saves created the entry twice while this save ran.
+   */
   ENTRY_EXISTS = 'ENTRY_EXISTS',
-  /** An entry was expected, but the list has none */
+  /** The list has no entry, but the change expected one or removes one */
   ENTRY_MISSING = 'ENTRY_MISSING',
   /** The entry was removed and created again after it was read */
   ENTRY_REPLACED = 'ENTRY_REPLACED',
@@ -6472,7 +6429,7 @@ export enum PriceListEntryChangeFailureCode {
   VARIANT_NOT_ALLOWED = 'VARIANT_NOT_ALLOWED'
 }
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export enum PriceListEntryChangeKind {
   REMOVAL = 'REMOVAL',
   UPSERT = 'UPSERT'
@@ -6482,14 +6439,14 @@ export enum PriceListEntryChangeKind {
  * Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
  * `minQuantity`, and each entry may be changed once. At most 50 changes in total.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryChangesInput = {
   removals?: InputMaybe<Array<PriceListEntryRemovalChangeInput>>;
   upserts?: InputMaybe<Array<PriceListEntryUpsertChangeInput>>;
 };
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export type PriceListEntryChangesResult = {
   __typename?: 'PriceListEntryChangesResult';
   /** The saved entries, in the order of the upserts. Empty if nothing was saved. */
@@ -6499,7 +6456,7 @@ export type PriceListEntryChangesResult = {
   saved: Scalars['Boolean']['output'];
 };
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export type PriceListEntryChangesValidation = {
   __typename?: 'PriceListEntryChangesValidation';
   failures: Array<PriceListEntryChangeFailure>;
@@ -6516,7 +6473,7 @@ export type PriceListEntryChangesValidation = {
  * The values are compared too, because some databases store `updatedAt` in whole seconds, so two
  * writes in the same second can leave it unchanged.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryExpectationInput = {
   exists: Scalars['Boolean']['input'];
@@ -6567,12 +6524,16 @@ export type PriceListEntryListOptions = {
 };
 
 /**
- * Removes an existing entry.
+ * Removes an existing entry. It fails with ENTRY_MISSING if the list has none.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryRemovalChangeInput = {
-  expected: PriceListEntryExpectationInput;
+  /**
+   * The entry which the change is based on. Without it, the change removes whichever entry the list
+   * has. A buyer price preview ignores it.
+   */
+  expected?: InputMaybe<PriceListEntryExpectationInput>;
   minQuantity?: Scalars['Int']['input'];
   priceListId: Scalars['ID']['input'];
   productVariantId: Scalars['ID']['input'];
@@ -6594,7 +6555,7 @@ export type PriceListEntrySortParameter = {
 /**
  * The type of a PriceListEntry.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum PriceListEntryType {
   /** The entry's `price` is the variant's price */
@@ -6606,11 +6567,15 @@ export enum PriceListEntryType {
 /**
  * Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryUpsertChangeInput = {
   entry: CreatePriceListEntryInput;
-  expected: PriceListEntryExpectationInput;
+  /**
+   * The entry which the change is based on. Without it, the change creates the entry or replaces
+   * whichever entry the list has. A buyer price preview ignores it.
+   */
+  expected?: InputMaybe<PriceListEntryExpectationInput>;
   priceListId: Scalars['ID']['input'];
 };
 
@@ -6677,7 +6642,7 @@ export type PriceListSortParameter = {
  * which a plugin registers. `targetId` is the id of the targeted entity, a plugin type's own value, or
  * null for `public`.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListTarget = {
   __typename?: 'PriceListTarget';
@@ -6688,7 +6653,7 @@ export type PriceListTarget = {
 /**
  * A target of a PriceList. `targetId` is required for every type but `public`.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListTargetInput = {
   targetId?: InputMaybe<Scalars['String']['input']>;
@@ -6962,7 +6927,7 @@ export type ProductSortParameter = {
 /**
  * The listing of a Product in one Store.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type ProductStoreListing = {
   __typename?: 'ProductStoreListing';
@@ -7275,7 +7240,7 @@ export type ProductVariantSortParameter = {
 /**
  * The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type ProductVariantStoreListing = {
   __typename?: 'ProductVariantStoreListing';
@@ -7488,7 +7453,7 @@ export type PurchasableStatus = {
   detail?: Maybe<Scalars['String']['output']>;
   isPurchasable: Scalars['Boolean']['output'];
   /** The reason the ProductVariant cannot be bought, or null when it can */
-  reason?: Maybe<NotPurchasableReason>;
+  reason?: Maybe<NotPurchasableCause>;
 };
 
 /** Returned if the specified quantity of an OrderLine is greater than the number of items in that line */
@@ -7530,7 +7495,7 @@ export type Query = {
   customerGroups: CustomerGroupList;
   /**
    * The active sessions in which an Administrator is logged in to the storefront as a Customer.
-   * Lists only the sessions of Customers which the active Administrator can see.
+   * Lists only the sessions of Customers which the active Administrator can see. Since 4.0.0
    */
   customerImpersonationSessions: CustomerImpersonationSessionList;
   /** Only available in a global context. Since 4.0.0 */
@@ -7620,9 +7585,10 @@ export type Query = {
   productOptions: ProductOptionList;
   /**
    * The listing of a Product in each Store the active administrator reads the catalog of: one row
-   * per Store, paged and sorted by Store code. In a Store context, only that Store. A Seller context
-   * without a Store reads the Stores in which its Seller has a Listing. A Store can list the Product
-   * without a row (see the implicit field), and such Stores are included. Since 4.0.0
+   * per Store, paged, and sorted by Store code unless the options sort it. In a Store context, only
+   * that Store. A Seller context without a Store reads the Stores in which its Seller has a
+   * Listing. A Store can list the Product without a row (see the implicit field), and such Stores
+   * are included. Since 4.0.0
    */
   productStoreListings: ProductStoreListingList;
   /** Get a ProductVariant by id */
@@ -7651,7 +7617,7 @@ export type Query = {
   role?: Maybe<Role>;
   /**
    * Get a paginated list of the RoleAssignments of the Users the active user may manage: those
-   * whose every assignment the active user could grant.
+   * whose every assignment the active user could grant. Since 4.0.0
    */
   roleAssignments: RoleAssignmentList;
   roles: RoleList;
@@ -7680,15 +7646,17 @@ export type Query = {
   store?: Maybe<Store>;
   /**
    * Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
-   * active user holds ReadSettings, or only the given ones. It writes nothing.
+   * active user holds ReadSettings, or only the given ones. It writes nothing. Since 4.0.0
    */
   storeReadiness: StoreReadinessReport;
   /**
    * The product variants that a store.market.missing-prices finding counts: those the Market's
-   * Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
-   * and the list come from the same query. A converted price or another price from the
-   * ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
-   * ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+   * Store lists without a catalog price in the Market's currency, by Product, then by ID unless the
+   * options sort them. A page takes 25 variants unless the options say, and at most 100. Without a
+   * filter, the count and the list come from the same query as the finding. A converted price or
+   * another price from the ProductVariantBuyerPriceStrategy is not a catalog price:
+   * previewBuyerPrices shows it. Needs ReadSettings, and ReadCatalog or ReadProduct, on the Market's
+   * Store. It writes nothing. Since 4.0.0
    */
   storeReadinessMissingPrices: StoreReadinessMissingPriceList;
   /**
@@ -7965,7 +7933,7 @@ export type QueryProductOptionsArgs = {
 
 
 export type QueryProductStoreListingsArgs = {
-  options?: InputMaybe<StoreListingListOptions>;
+  options?: InputMaybe<StoreListOptions>;
   productId: Scalars['ID']['input'];
 };
 
@@ -7976,7 +7944,7 @@ export type QueryProductVariantArgs = {
 
 
 export type QueryProductVariantStoreListingsArgs = {
-  options?: InputMaybe<StoreListingListOptions>;
+  options?: InputMaybe<StoreListOptions>;
   productVariantId: Scalars['ID']['input'];
 };
 
@@ -8095,7 +8063,7 @@ export type QueryStoreReadinessArgs = {
 
 export type QueryStoreReadinessMissingPricesArgs = {
   marketId: Scalars['ID']['input'];
-  options?: InputMaybe<StoreReadinessMissingPricesOptions>;
+  options?: InputMaybe<ProductVariantListOptions>;
 };
 
 
@@ -8540,7 +8508,7 @@ export type Sale = Node & StockMovement & {
 /**
  * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SalesChannel = Node & {
   __typename?: 'SalesChannel';
@@ -8569,6 +8537,7 @@ export type SalesChannel = Node & {
    * all of the Store's
    */
   stockLocations: Array<StockLocation>;
+  store: Store;
   storeId: Scalars['ID']['output'];
   /** The token which Shop API requests send to name the SalesChannel */
   token: Scalars['String']['output'];
@@ -8805,7 +8774,7 @@ export type SellerSortParameter = {
  * The tax origin of a Seller in one Market: the country the Seller's goods are taxed from when they
  * are sold there.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SellerTaxOrigin = {
   __typename?: 'SellerTaxOrigin';
@@ -8817,7 +8786,7 @@ export type SellerTaxOrigin = {
  * Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
  * Seller's own countryCode applies there.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SellerTaxOriginInput = {
   countryCode?: InputMaybe<Scalars['String']['input']>;
@@ -9094,7 +9063,7 @@ export type ShippingMethodTranslationInput = {
  */
 export type ShippingOptionQuote = {
   __typename?: 'ShippingOptionQuote';
-  /** Identifies the option within its ShippingMethod. Pass it as `shippingOptionCode` to select this option. */
+  /** Identifies the option within its ShippingMethod. Pass it as the `shippingOptionCode` of a ShippingMethodSelectionInput to select this option. */
   code?: Maybe<Scalars['String']['output']>;
   metadata?: Maybe<Scalars['JSON']['output']>;
   name?: Maybe<Scalars['String']['output']>;
@@ -9277,7 +9246,7 @@ export type StockReservation = Node & {
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Store = Node & {
   __typename?: 'Store';
@@ -9316,7 +9285,7 @@ export type Store = Node & {
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type StoreMarketsArgs = {
   options?: InputMaybe<MarketListOptions>;
@@ -9328,7 +9297,7 @@ export type StoreMarketsArgs = {
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type StoreSalesChannelsArgs = {
   options?: InputMaybe<SalesChannelListOptions>;
@@ -9375,17 +9344,10 @@ export type StoreListOptions = {
   take?: InputMaybe<Scalars['Int']['input']>;
 };
 
-export type StoreListingListOptions = {
-  skip?: InputMaybe<Scalars['Int']['input']>;
-  /** Only the Stores whose code contains this text */
-  storeCode?: InputMaybe<Scalars['String']['input']>;
-  take?: InputMaybe<Scalars['Int']['input']>;
-};
-
 /**
  * Whether a Store sells a Product or a Collection, or the shop's offer of a ProductVariant.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum StoreListingStatus {
   /** In the Store and on sale, if it is enabled too */
@@ -9399,7 +9361,7 @@ export enum StoreListingStatus {
 /**
  * The number of variants of a Product which the shop lists, has paused, or has not listed in a Store.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type StoreListingVariantCounts = {
   __typename?: 'StoreListingVariantCounts';
@@ -9413,29 +9375,34 @@ export type StoreReadinessFinding = {
   /** A namespaced code, such as store.market.no-default-tax-zone. */
   code: Scalars['String']['output'];
   countryCode?: Maybe<Scalars['String']['output']>;
-  /** A Dashboard path where a person can fix the finding, such as /shipping-methods. */
-  dashboardUrl?: Maybe<Scalars['String']['output']>;
+  /** The ID of the entity the finding is about. */
+  entityId?: Maybe<Scalars['ID']['output']>;
+  /** The type of the entity the finding is about, such as Market or Zone. */
+  entityType?: Maybe<Scalars['String']['output']>;
   fixes: Array<StoreReadinessFix>;
+  /** The finding, in the language of the request. */
   message: Scalars['String']['output'];
   /** The Market and the count of a store.market.missing-prices finding. */
   missingPrices?: Maybe<StoreReadinessMissingPrices>;
   severity: StoreReadinessSeverity;
+  /** The Store the finding is about. Null for the setup that no Store owns, such as a global Zone. */
   storeId?: Maybe<Scalars['ID']['output']>;
   taxCategoryId?: Maybe<Scalars['ID']['output']>;
-  zoneId?: Maybe<Scalars['ID']['output']>;
 };
 
 /**
- * A way to fix a finding: an MCP admin tool, as the vendure mcp server names it, and the input to call
- * it with. Some inputs are templates, and the description says which values to fill in. IDs in the
- * input are the database IDs the MCP tools take, which differ from the Admin API's IDs only when an
- * EntityIdStrategy encodes them.
+ * A change that fixes a finding. The id names the change, such as tax-rate.create, and the input holds
+ * the values it needs. Some inputs are templates, and the description says which values to fill in. IDs
+ * in the input are database IDs, which differ from the Admin API's IDs only when an EntityIdStrategy
+ * encodes them.
  */
 export type StoreReadinessFix = {
   __typename?: 'StoreReadinessFix';
+  /** What the change does, in the language of the request. */
   description: Scalars['String']['output'];
+  /** A namespaced id of the change, such as tax-rate.create or zone.update-members. */
+  id: Scalars['String']['output'];
   input: Scalars['JSON']['output'];
-  path: Array<Scalars['String']['output']>;
 };
 
 /** A page of the variants without a catalog price in one Market, and the Market. */
@@ -9458,13 +9425,6 @@ export type StoreReadinessMissingPrices = {
   storeId: Scalars['ID']['output'];
   /** How many listed variants have no catalog price in the Market. */
   totalItems: Scalars['Int']['output'];
-};
-
-export type StoreReadinessMissingPricesOptions = {
-  /** Skips the first n variants. */
-  skip?: InputMaybe<Scalars['Int']['input']>;
-  /** Takes n variants, at most 100. Defaults to 25. */
-  take?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type StoreReadinessReport = {
@@ -9857,7 +9817,7 @@ export type UnpurchasableOrderLine = {
   __typename?: 'UnpurchasableOrderLine';
   orderLineId: Scalars['ID']['output'];
   productVariantId: Scalars['ID']['output'];
-  reason: NotPurchasableReason;
+  reason: NotPurchasableCause;
 };
 
 export type UpdateActiveAdministratorInput = {
@@ -9899,35 +9859,19 @@ export type UpdateAdministratorInput = {
    * created are not affected. An Administrator cannot disable themselves, nor the last
    * enabled SuperAdmin.
    *
-   * @since 4.0.0
+   * Since 4.0.0
    */
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   firstName?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   lastName?: InputMaybe<Scalars['String']['input']>;
   password?: InputMaybe<Scalars['String']['input']>;
-  /**
-   * Replaces the User's Roles in the active Store, or its global Roles in a global context:
-   * Roles held there but absent from the list are removed, Roles in the list not yet held are
-   * assigned. The active user must be permitted to make each of those changes, including the
-   * removals.
-   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles in the active Store only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 export type UpdateApiKeyInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /** ID of the ApiKey */
   id: Scalars['ID']['input'];
-  /**
-   * Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
-   * a global context, otherwise the request's Store): Roles held there but absent
-   * from the list are removed, Roles in the list not yet held are assigned.
-   * You may only make changes for roles which you, yourself have, including the removals.
-   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles at the scope of the request only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations?: InputMaybe<Array<UpdateApiKeyTranslationInput>>;
 };
 
@@ -10024,8 +9968,6 @@ export type UpdateGlobalSettingsInput = {
   availableLanguages?: InputMaybe<Array<LanguageCode>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
 };
-
-export type UpdateGlobalSettingsResult = DefaultLanguageInUseError | GlobalSettings;
 
 export type UpdateMarketInput = {
   availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
@@ -10307,7 +10249,7 @@ export type User = Node & {
   /**
    * A disabled User cannot log in. ApiKeys it created are not affected.
    *
-   * @since 4.0.0
+   * Since 4.0.0
    */
   enabled: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
@@ -10333,7 +10275,7 @@ export type VariantNotPurchasableError = ErrorResult & {
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
   productVariantId: Scalars['ID']['output'];
-  reason: NotPurchasableReason;
+  reason: NotPurchasableCause;
 };
 
 export type VerifyCustomerAccountResult = Customer | MissingPasswordError | PasswordAlreadySetError | PasswordValidationError;

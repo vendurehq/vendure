@@ -437,13 +437,7 @@ export class ProductService {
         // on sale there (see StoreAssignmentService.relistInStore). An explicit `status`
         // in the options is applied after it, and wins. Assigning variants does not touch the Product's row.
         await this.storeAssignmentService.relistInStore(ctx, Product, ids, store.id);
-        await this.storeEnabledChecker.updateStoreListingStatus(
-            ctx,
-            Product,
-            ids,
-            options.status,
-            store.id,
-        );
+        await this.storeEnabledChecker.updateStoreListingStatus(ctx, Product, ids, options.status, store.id);
         await this.productVariantService.assignVariantsToStore(
             ctx,
             productsWithVariants.flatMap(p => p.variants.map(v => v.id)),

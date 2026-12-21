@@ -151,9 +151,9 @@ describe('Multi-vendor split pricing', () => {
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         await shopClient.query(setShippingMethodDocument, {
-            id: ['bobs-parts-shipping', 'alices-wares-shipping'].map(
-                code => eligibleShippingMethods.find(m => m.code === code)!.id,
-            ),
+            shippingMethods: ['bobs-parts-shipping', 'alices-wares-shipping']
+                .map(code => eligibleShippingMethods.find(m => m.code === code)!.id)
+                .map(shippingMethodId => ({ shippingMethodId })),
         });
         await shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' });
         runs.length = 0;

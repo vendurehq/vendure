@@ -1,4 +1,5 @@
 import {
+    CreatePriceListEntryInput,
     CurrencyCode,
     OwnerInput,
     PriceListEntryType,
@@ -19,6 +20,26 @@ export interface PriceListEntrySeed {
     price?: number;
     percentage?: number;
     minQuantity?: number;
+}
+
+/** The most changes which `PriceListService.saveEntryChanges()` takes at once. */
+const MAX_ENTRY_CHANGES = 50;
+
+/** Creates or replaces entries of a list, in as many saves as the change limit needs. */
+async function saveEntries(
+    priceListService: PriceListService,
+    ctx: RequestContext,
+    priceListId: ID,
+    entries: CreatePriceListEntryInput[],
+): Promise<void> {
+    for (let i = 0; i < entries.length; i += MAX_ENTRY_CHANGES) {
+        const result = await priceListService.saveEntryChanges(ctx, {
+            upserts: entries.slice(i, i + MAX_ENTRY_CHANGES).map(entry => ({ priceListId, entry })),
+        });
+        if (!result.saved) {
+            throw new Error(result.failures.map(failure => failure.message).join('; '));
+        }
+    }
 }
 
 export async function createAndPopulatePriceList(
@@ -59,7 +80,8 @@ export async function createAndPopulatePriceList(
         targets: input.targets,
     });
     if (input.entries?.length) {
-        await priceListService.upsertEntries(
+        await saveEntries(
+            priceListService,
             activeCtx,
             list.id,
             input.entries.map(e => ({
@@ -88,7 +110,8 @@ export async function setStoreBasePrices(
         where: { ownerStoreId: storeId, isBase: true, currencyCode },
     });
 
-    await priceListService.upsertEntries(
+    await saveEntries(
+        priceListService,
         storeCtx,
         baseList.id,
         entries.map(e => ({

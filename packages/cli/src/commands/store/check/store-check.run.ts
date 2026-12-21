@@ -1,43 +1,20 @@
 import { CommandContext, fail, failed, isErrorResult } from '@vendure/common/lib/command';
 
-import { localAdminGraphql } from '../../../shared/local-admin-api.js';
-import { readDevServerState } from '../../dev/state-file.js';
+import { parseStoreBody, STORE_PROTOCOL_VERSION } from '../../../command-host/mcp/admin-proxy.js';
+import { sendLocalAdminRequest } from '../../../shared/local-admin-api.js';
 import { projectResolutionFailure, resolveDevServerStateProject } from '../../devserver/devserver.js';
 
 import { storeCheckErrors } from './store-check.errors.js';
-import { StoreCheckFinding, StoreCheckOutput } from './store-check.schema.js';
+import { StoreCheckOutput } from './store-check.schema.js';
 
-export const STORE_READINESS_QUERY = /* GraphQL */ `
-    query StoreReadiness {
-        storeReadiness {
-            ready
-            findings {
-                code
-                severity
-                message
-                storeId
-                zoneId
-                countryCode
-                taxCategoryId
-                fixes {
-                    path
-                    input
-                    description
-                }
-                dashboardUrl
-            }
-        }
-    }
-`;
-
-interface StoreReadinessData {
-    storeReadiness: { ready: boolean; findings: StoreCheckFinding[] };
-}
+/** The Store MCP tool that runs the store check, and maps its fixes to admin tool calls. */
+export const CHECK_STORE_TOOL = 'check_store';
 
 /**
- * Runs the `storeReadiness` query on the Admin API of the `vendure dev` run serving the project, as
- * the superadmin, so every store is checked. A report that is not ready is a `failed` result: the
- * report is still the output, and the exit code is not zero.
+ * Calls the `check_store` tool of the Store MCP that the `vendure dev` run serving the project
+ * serves, as the superadmin, so every store is checked. The tool gives each fix as the admin tool
+ * call that makes it, as the Developer MCP names it. A report that is not ready is a `failed`
+ * result: the report is still the output, and the exit code is not zero.
  */
 export async function run(_input: Record<string, never>, ctx: CommandContext) {
     let projectDir: string;
@@ -46,34 +23,45 @@ export async function run(_input: Record<string, never>, ctx: CommandContext) {
     } catch (e) {
         return projectResolutionFailure(e);
     }
-    const response = await localAdminGraphql<StoreReadinessData>(
+    const response = await sendLocalAdminRequest(
         projectDir,
-        { query: STORE_READINESS_QUERY, operationName: 'StoreReadiness' },
-        { signal: ctx.signal },
+        'mcp-admin',
+        {
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name: CHECK_STORE_TOOL, arguments: {} },
+        },
+        { signal: ctx.signal, headers: { 'mcp-protocol-version': STORE_PROTOCOL_VERSION } },
     );
     if (isErrorResult(response)) {
         return response;
     }
-    const error = response.errors?.[0];
-    if (error || !response.data?.storeReadiness) {
-        if (error && /Cannot query field "storeReadiness"/.test(error.message)) {
-            return fail(storeCheckErrors.notSupported, {});
-        }
-        // Only the McpPlugin's local trust accepts the per-run secret. Without it, the request runs
-        // as an anonymous user, whom the query refuses.
-        if (error?.extensions?.code === 'FORBIDDEN') {
-            return fail(storeCheckErrors.notAuthorized, {});
-        }
-        const requestId = error?.extensions?.requestId;
+    // Only the McpPlugin's local trust accepts the per-run secret.
+    if (response.status === 401 || response.status === 403) {
+        return fail(storeCheckErrors.notAuthorized, {});
+    }
+    const body = parseStoreBody(await response.text(), response.headers.get('content-type') ?? '');
+    if (body?.error) {
         return fail(storeCheckErrors.queryFailed, {
-            message: error?.message ?? 'The response has no report.',
-            requestId: typeof requestId === 'string' ? requestId : undefined,
+            message: String(body.error.message ?? 'JSON-RPC error'),
         });
     }
-    const dashboard = readDevServerState(projectDir)?.urls.dashboard;
-    const report: StoreCheckOutput = {
-        ...response.data.storeReadiness,
-        ...(dashboard ? { dashboard } : {}),
-    };
+    if (response.status < 200 || response.status >= 300) {
+        return fail(storeCheckErrors.queryFailed, { message: `HTTP ${response.status}` });
+    }
+    const result = body?.result as
+        | { isError?: boolean; content?: Array<{ text?: string }>; structuredContent?: unknown }
+        | undefined;
+    // The MCP SDK gives a refused or failed tool call no error code, only a text, so every one
+    // of them is reported with that text
+    if (result?.isError) {
+        const message = result.content?.[0]?.text ?? 'The tool call failed.';
+        return fail(storeCheckErrors.notSupported, { message });
+    }
+    const report = result?.structuredContent as StoreCheckOutput | undefined;
+    if (!report || !Array.isArray(report.findings)) {
+        return fail(storeCheckErrors.queryFailed, { message: 'The response has no report.' });
+    }
     return report.ready ? report : failed(report);
 }

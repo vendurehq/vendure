@@ -78,6 +78,7 @@ import {
     setListingStatusDocument,
     setUpMarketplace,
 } from './utils/marketplace-fixture';
+import { upsertPriceListEntries } from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
 
 // Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is
@@ -104,6 +105,9 @@ const listingsDocument = graphql(`
             items {
                 id
                 storeId
+                store {
+                    id
+                }
                 sellerId
                 status
                 productVariant {
@@ -248,15 +252,6 @@ const createPriceListDocument = graphql(`
                 kind
                 sellerId
             }
-        }
-    }
-`);
-
-const upsertEntriesDocument = graphql(`
-    mutation MarketplaceUpsert($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-            price
         }
     }
 `);
@@ -640,8 +635,8 @@ const shopEligibleShippingMethodsDocument = shopGraphql(`
 `);
 
 const shopSetShippingMethodDocument = shopGraphql(`
-    mutation MarketplaceSetShippingMethod($ids: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $ids) {
+    mutation MarketplaceSetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             __typename
             ... on Order {
                 id
@@ -834,6 +829,7 @@ describe('Marketplace', () => {
                 expect.objectContaining({
                     id: m.acme.kettleListingId,
                     storeId: m.megaMart.id,
+                    store: { id: m.megaMart.id },
                     status: ListingStatus.LISTED,
                     productVariant: { id: m.kettle.variantId, sku: 'KETTLE' },
                     seller: { id: m.acme.id, name: 'Acme' },
@@ -1332,10 +1328,9 @@ describe('Marketplace', () => {
             expect(unpricedProduct).toEqual(expect.objectContaining({ id: createProduct.id, variants: [] }));
 
             asGlobal();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.acme.baseListId,
-                entries: [{ productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 }],
-            });
+            await upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                { productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 },
+            ]);
             asStore(m.megaMart.token);
             expect(await variantsInShop()).toEqual([variantId]);
         });
@@ -1539,16 +1534,13 @@ describe('Marketplace', () => {
             });
             await expectThrows(
                 () =>
-                    adminClient.query(upsertEntriesDocument, {
-                        priceListId: m.acme.baseListId,
-                        entries: [
-                            {
-                                productVariantId: requireItem(createProductVariants[0]).id,
-                                type: PriceListEntryType.FIXED_PRICE,
-                                price: 100,
-                            },
-                        ],
-                    }),
+                    upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                        {
+                            productVariantId: requireItem(createProductVariants[0]).id,
+                            type: PriceListEntryType.FIXED_PRICE,
+                            price: 100,
+                        },
+                    ]),
                 'cannot be priced by this price list',
             );
         });
@@ -1731,10 +1723,9 @@ describe('Marketplace', () => {
             });
             // The partner is Acme: its base price is 95, with stock
             asGlobal();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.acme.baseListId,
-                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 }],
-            });
+            await upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                { productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 },
+            ]);
             await setStock(drillId, m.acme.stockLocationId, 10);
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: drillId, storeId: m.megaMart.id, sellerId: m.acme.id },
@@ -1761,10 +1752,9 @@ describe('Marketplace', () => {
                     targets: [{ type: 'customer', targetId: customerId }],
                 },
             });
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: createPriceList.id,
-                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 8000 }],
-            });
+            await upsertPriceListEntries(adminClient, createPriceList.id, [
+                { productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 8000 },
+            ]);
 
             // Anonymous: the buy box is the partner's catalog price
             asStore(m.megaMart.token);
@@ -1807,12 +1797,9 @@ describe('Marketplace', () => {
             // buyer's contract price of 80 with Acme
             asGlobal();
             await adminClient.asSuperAdmin();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.bolt.baseListId,
-                entries: [
-                    { productVariantId: drill.variantId, type: PriceListEntryType.FIXED_PRICE, price: 9000 },
-                ],
-            });
+            await upsertPriceListEntries(adminClient, m.bolt.baseListId, [
+                { productVariantId: drill.variantId, type: PriceListEntryType.FIXED_PRICE, price: 9000 },
+            ]);
             await setStock(drill.variantId, m.bolt.stockLocationId, 10);
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: drill.variantId, storeId: m.megaMart.id, sellerId: m.bolt.id },
@@ -2381,7 +2368,10 @@ describe('Marketplace', () => {
                 expect(priceOf('megamart-origin-rate')).toBe(1200);
 
                 const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                    ids: [storeMethod.id, acmeMethod.id],
+                    shippingMethods: [
+                        { shippingMethodId: storeMethod.id },
+                        { shippingMethodId: acmeMethod.id },
+                    ],
                 });
                 if (setOrderShippingMethod.__typename !== 'Order') {
                     throw new Error(JSON.stringify(setOrderShippingMethod));
@@ -2463,7 +2453,9 @@ describe('Marketplace', () => {
             const ids = ['megamart-shipping', 'acme-shipping'].map(
                 code => requireItem(methods.find(sm => sm.code === code)).id,
             );
-            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));
             }
@@ -2510,7 +2502,7 @@ describe('Marketplace', () => {
                     const methods = await newCart([m.acme.id]);
                     const ids = order.map(code => requireItem(methods.find(sm => sm.code === code)).id);
                     const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                        ids,
+                        shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
                     });
                     if (setOrderShippingMethod.__typename !== 'Order') {
                         throw new Error(JSON.stringify(setOrderShippingMethod));
@@ -2838,7 +2830,9 @@ describe('Marketplace', () => {
             const ids = ['megamart-shipping', 'acme-mv-shipping', 'bolt-mv-shipping'].map(
                 code => requireItem(eligibleShippingMethods.find(sm => sm.code === code)).id,
             );
-            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));
             }
@@ -2878,7 +2872,13 @@ describe('Marketplace', () => {
             expect(codes).not.toContain('acme-mv-shipping');
 
             const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                ids: [requireItem(eligibleShippingMethods.find(sm => sm.code === 'megamart-mv-shipping')).id],
+                shippingMethods: [
+                    {
+                        shippingMethodId: requireItem(
+                            eligibleShippingMethods.find(sm => sm.code === 'megamart-mv-shipping'),
+                        ).id,
+                    },
+                ],
             });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));

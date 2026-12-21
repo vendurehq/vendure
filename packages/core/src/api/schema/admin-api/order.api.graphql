@@ -89,12 +89,14 @@ type Mutation {
     applyCouponCodeToDraftOrder(orderId: ID!, couponCode: String!): ApplyCouponCodeResult!
     "Removes the given coupon code from the draft Order"
     removeCouponCodeFromDraftOrder(orderId: ID!, couponCode: String!): Order
-    "Sets the shipping method by id, which can be obtained with the `eligibleShippingMethodsForDraftOrder` query"
+    """
+    Sets the shipping methods of the draft Order, from those the
+    `eligibleShippingMethodsForDraftOrder` query returns. Each selection can name one of the
+    options of its ShippingMethod. At least one selection must be given.
+    """
     setDraftOrderShippingMethod(
         orderId: ID!
-        shippingMethodId: ID!
-        "The `code` of one of the ShippingMethod's options. If omitted, the cheapest option is used."
-        shippingOptionCode: String
+        shippingMethods: [ShippingMethodSelectionInput!]!
     ): SetOrderShippingMethodResult!
 }
 
@@ -287,11 +289,7 @@ input ModifyOrderInput {
     refunds: [AdministratorRefundInput!]
     options: ModifyOrderOptions
     couponCodes: [String!]
-    """
-    Added in v2.2
-    """
-    shippingMethodIds: [ID!]
-    "Like `shippingMethodIds`, but can also choose one of each ShippingMethod's options. Cannot be combined with `shippingMethodIds`."
+    "Sets the shipping methods of the Order. Each selection can name one of the options of its ShippingMethod."
     shippingMethods: [ShippingMethodSelectionInput!]
 }
 

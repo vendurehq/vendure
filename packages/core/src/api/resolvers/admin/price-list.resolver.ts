@@ -5,11 +5,9 @@ import {
     DeletionResponse,
     MutationCreatePriceListArgs,
     MutationDeletePriceListArgs,
-    MutationDeletePriceListEntriesArgs,
     MutationDeletePriceListsArgs,
     MutationSavePriceListEntryChangesArgs,
     MutationUpdatePriceListArgs,
-    MutationUpsertPriceListEntriesArgs,
     Permission,
     PriceListTargetInput,
     QueryPriceListArgs,
@@ -131,26 +129,6 @@ export class PriceListResolver {
     @Transaction()
     @Mutation()
     @Allow(Permission.UpdateCatalog, Permission.UpdatePriceList)
-    upsertPriceListEntries(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationUpsertPriceListEntriesArgs,
-    ): Promise<PriceListEntry[]> {
-        return this.priceListService.upsertEntries(ctx, args.priceListId, args.entries);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdatePriceList)
-    deletePriceListEntries(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationDeletePriceListEntriesArgs,
-    ): Promise<DeletionResponse> {
-        return this.priceListService.deleteEntries(ctx, args.priceListId, args.ids);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdatePriceList)
     savePriceListEntryChanges(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationSavePriceListEntryChangesArgs,
@@ -162,9 +140,9 @@ export class PriceListResolver {
 
     /**
      * The custom field interceptor processes only the custom fields of a mutation's own arguments,
-     * and the entry of a change is nested in its input. So each entry gets the processing which
-     * `upsertPriceListEntries` gives a CreatePriceListEntryInput: an explicit null takes the field's
-     * default value, a non-nullable relation must be given, and each value is validated.
+     * and the entry of a change is nested in its input. So each entry gets the processing which the
+     * interceptor gives a create input: an explicit null takes the field's default value, a
+     * non-nullable relation must be given, and each value is validated.
      */
     private async validateEntryCustomFields(ctx: RequestContext, entry: CreatePriceListEntryInput) {
         const configs = this.configService.customFields.PriceListEntry ?? [];

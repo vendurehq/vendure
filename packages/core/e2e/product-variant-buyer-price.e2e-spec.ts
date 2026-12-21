@@ -297,12 +297,12 @@ const setDraftOrderShippingDocument = adminGraphql(`
     mutation SetDraftOrderShippingForBuyerPrice(
         $orderId: ID!
         $input: CreateAddressInput!
-        $shippingMethodId: ID!
+        $shippingMethods: [ShippingMethodSelectionInput!]!
     ) {
         setDraftOrderShippingAddress(orderId: $orderId, input: $input) {
             id
         }
-        setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $shippingMethodId) {
+        setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: $shippingMethods) {
             ... on Order {
                 id
             }
@@ -741,7 +741,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             // The Admin API names the reason, and its price stays the catalog price
             expect(productVariant).toEqual({
                 price: channelPrices[3].price,
-                purchasable: { isPurchasable: false, reason: 'NO_BUYER_PRICE' },
+                purchasable: { isPurchasable: false, reason: 'PRICE_ON_REQUEST' },
             });
         });
 
@@ -945,7 +945,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             await adminClient.query(setDraftOrderShippingDocument, {
                 orderId,
                 input: { streetLine1: '1 Test Street', countryCode: 'GB' },
-                shippingMethodId: 'T_1',
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
             });
             await adminClient.query(adminTransitionToStateDocument, {
                 id: orderId,
@@ -994,8 +994,8 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             });
             expect(modifyOrder).toEqual({
                 errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
-                message: 'The ProductVariant cannot be bought: it has no price for this buyer',
-                reason: 'NO_BUYER_PRICE',
+                message: 'The ProductVariant cannot be bought: its price is on request',
+                reason: 'PRICE_ON_REQUEST',
             });
         });
 

@@ -268,13 +268,13 @@ describe('Zone and TaxRate owners', () => {
                     storeReadiness {
                         findings {
                             code
-                            zoneId
+                            entityId
                         }
                     }
                 }
             `),
         );
-        const findings = storeReadiness.findings.filter(f => f.zoneId === storeAZoneId);
+        const findings = storeReadiness.findings.filter(f => f.entityId === storeAZoneId);
         expect(findings.map(f => f.code)).toEqual(['store.zone.no-enabled-country']);
     });
 

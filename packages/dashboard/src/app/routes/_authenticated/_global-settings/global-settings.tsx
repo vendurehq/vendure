@@ -79,18 +79,12 @@ function GlobalSettingsPage() {
         },
         params: { id: 'undefined' },
         onSuccess: async data => {
-            if (data.__typename === 'GlobalSettings') {
-                toast(t`Successfully updated global settings`);
-                form.reset(form.getValues());
-                await queryClient.invalidateQueries({ queryKey: ['availableGlobalLanguages'] });
-                await queryClient.invalidateQueries({ queryKey: ['getServerConfig'] });
-                if (creatingNewEntity) {
-                    await navigate({ to: `../$id`, params: { id: data.id } });
-                }
-            } else {
-                toast(t`Failed to update global settings`, {
-                    description: data.message,
-                });
+            toast(t`Successfully updated global settings`);
+            form.reset(form.getValues());
+            await queryClient.invalidateQueries({ queryKey: ['availableGlobalLanguages'] });
+            await queryClient.invalidateQueries({ queryKey: ['getServerConfig'] });
+            if (creatingNewEntity) {
+                await navigate({ to: `../$id`, params: { id: data.id } });
             }
         },
         onError: err => {

@@ -252,7 +252,7 @@ describe('Base-data presets', () => {
                         lastName: 'Reader',
                         emailAddress: 'settings-reader@test.com',
                         password: 'password',
-                        roleIds: [createRole.id],
+                        roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                     },
                 });
                 await adminClient.asUserWithCredentials('settings-reader@test.com', 'password');

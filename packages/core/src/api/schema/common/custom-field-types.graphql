@@ -2,8 +2,8 @@
 Where the value of a custom field lives: one value for the entity, or a separate value per Store.
 """
 enum CustomFieldScope {
-    global
-    store
+    GLOBAL
+    STORE
 }
 
 interface CustomField {

@@ -4,6 +4,7 @@ import {
     DeletionResult,
     HistoryEntryType,
     LanguageCode,
+    OwnerKind,
     Permission,
 } from '@vendure/common/lib/generated-types';
 import { createTestEnvironment } from '@vendure/testing';
@@ -55,7 +56,7 @@ describe('ApiKey resolver', () => {
     it('createApiKey', async ({ expect }) => {
         const result = await adminClient.query(CREATE_API_KEY, {
             input: {
-                roleIds: [fullAccessRoleId],
+                roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                 translations: [{ languageCode: LanguageCode.en, name: 'Test API Key' }],
             },
         });
@@ -106,7 +107,7 @@ describe('ApiKey resolver', () => {
     it('rotateApiKey', async ({ expect }) => {
         const apiKey = await adminClient.query(CREATE_API_KEY, {
             input: {
-                roleIds: [fullAccessRoleId],
+                roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                 translations: [{ languageCode: LanguageCode.en, name: 'Test API Key' }],
             },
         });
@@ -119,7 +120,7 @@ describe('ApiKey resolver', () => {
         const { apiKey, entityId } = (
             await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [fullAccessRoleId],
+                    roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Test API Key' }],
                 },
             })
@@ -177,7 +178,7 @@ describe('ApiKey resolver', () => {
         const { apiKey } = (
             await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [fullAccessRoleId],
+                    roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Audit trail key' }],
                 },
             })
@@ -247,7 +248,7 @@ describe('ApiKey resolver', () => {
         const { apiKey } = (
             await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Restricted key' }],
                 },
             })
@@ -306,14 +307,14 @@ describe('ApiKey resolver', () => {
                 firstName: 'Key',
                 lastName: 'Owner',
                 password: 'test',
-                roleIds: [fullAccessRoleId],
+                roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
         await adminClient.asUserWithCredentials('key-owner@test.com', 'test');
         const { apiKey } = (
             await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [fullAccessRoleId],
+                    roleAssignments: [{ roleId: fullAccessRoleId, scope: { kind: OwnerKind.GLOBAL } }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Key of a disabled owner' }],
                 },
             })

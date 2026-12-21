@@ -220,7 +220,9 @@ describe('Charges and adjustments that a pricing layer adds', () => {
             input: { firstName: 'Layer', lastName: 'Parts', emailAddress: 'layer-parts@test.com' },
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-        await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
 
         const cart = await prices();
         expect(cart.charges).toEqual([{ adjustmentSource: 'E2E_DEPOSIT', amount: 500, amountWithTax: 500 }]);

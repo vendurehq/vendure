@@ -127,6 +127,4 @@ Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0
 """
 type PurchasableStatus {
     isPurchasable: Boolean!
-    "The reason the ProductVariant cannot be bought, or null when it can"
-    reason: NotPurchasableReason
 }

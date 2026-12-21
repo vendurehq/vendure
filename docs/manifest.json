@@ -51,7 +51,7 @@
               "lastModified": "2026-12-07T23:31:52+01:00"
             }
           ],
-          "lastModified": "2026-12-21T15:54:04+01:00"
+          "lastModified": "2026-12-21T15:10:26Z"
         },
         {
           "title": "Products",
@@ -201,7 +201,7 @@
           "title": "Shipping",
           "slug": "shipping",
           "file": "docs/guides/core-concepts/shipping/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T13:52:45Z"
         }
       ],
       "lastModified": "2026-12-12T23:46:50+01:00"
@@ -250,7 +250,7 @@
           "title": "Custom Fields",
           "slug": "custom-fields",
           "file": "docs/guides/developer-guide/custom-fields/index.mdx",
-          "lastModified": "2026-12-21T17:27:50+01:00"
+          "lastModified": "2026-12-21T16:51:35Z"
         },
         {
           "title": "Secret Fields",
@@ -292,19 +292,19 @@
           "title": "API Keys",
           "slug": "api-keys",
           "file": "docs/guides/developer-guide/api-keys/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T13:52:44Z"
         },
         {
           "title": "Customer Impersonation",
           "slug": "customer-impersonation",
           "file": "docs/guides/developer-guide/customer-impersonation/index.mdx",
-          "lastModified": "2026-12-21T14:05:03+01:00"
+          "lastModified": "2026-12-21T10:49:56Z"
         },
         {
           "title": "Strategies & Configurable Operations",
           "slug": "strategies-configurable-operations",
           "file": "docs/guides/developer-guide/strategies-configurable-operations/index.mdx",
-          "lastModified": "2026-12-21T14:05:03+01:00"
+          "lastModified": "2026-12-21T12:31:42Z"
         },
         {
           "title": "Testing",
@@ -333,13 +333,13 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T17:27:50+01:00"
+              "lastModified": "2026-12-21T16:51:35Z"
             },
             {
               "title": "Storefront Migration",
               "slug": "storefront-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/storefront-migration.mdx",
-              "lastModified": "2026-12-21T17:27:50+01:00"
+              "lastModified": "2026-12-21T16:51:35Z"
             },
             {
               "title": "Order Pricing",
@@ -351,7 +351,7 @@
               "title": "Role Assignments",
               "slug": "role-assignments",
               "file": "docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx",
-              "lastModified": "2026-12-21T17:27:50+01:00"
+              "lastModified": "2026-12-21T16:51:35Z"
             },
             {
               "title": "Channels",
@@ -528,7 +528,7 @@
           "title": "Digital Products",
           "slug": "digital-products",
           "file": "docs/guides/how-to/digital-products/index.mdx",
-          "lastModified": "2026-12-02T10:26:38+01:00"
+          "lastModified": "2026-12-21T13:52:45Z"
         },
         {
           "title": "GitHub OAuth Authentication",
@@ -546,7 +546,7 @@
           "title": "Multi-vendor Marketplaces",
           "slug": "multi-vendor-marketplaces",
           "file": "docs/guides/how-to/multi-vendor-marketplaces/index.mdx",
-          "lastModified": "2026-12-21T17:27:50+01:00"
+          "lastModified": "2026-12-21T16:51:35Z"
         },
         {
           "title": "Paginated List",
@@ -822,7 +822,7 @@
           "title": "Checkout Flow",
           "slug": "checkout-flow",
           "file": "docs/guides/storefront/checkout-flow/index.mdx",
-          "lastModified": "2026-12-06T20:45:24+01:00"
+          "lastModified": "2026-12-21T13:52:45Z"
         },
         {
           "title": "Customer Accounts",
@@ -975,7 +975,7 @@
           "title": "Built-in Tool Reference",
           "slug": "built-in-tools",
           "file": "docs/guides/mcp-server/built-in-tools/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T12:36:36Z"
         },
         {
           "title": "OAuth Protocol Reference",
@@ -2126,7 +2126,7 @@
                   "title": "OrderLine",
                   "slug": "order-line",
                   "file": "docs/reference/typescript-api/entities/order-line.mdx",
-                  "lastModified": "2026-12-21T11:58:47Z"
+                  "lastModified": "2026-12-21T12:22:23Z"
                 },
                 {
                   "title": "OrderLineGroup",
@@ -4138,7 +4138,7 @@
                   "title": "MultiStoreStockLocationStrategy",
                   "slug": "multi-store-stock-location-strategy",
                   "file": "docs/reference/typescript-api/products-stock/multi-store-stock-location-strategy.mdx",
-                  "lastModified": "2026-12-21T14:05:03+01:00"
+                  "lastModified": "2026-12-21T11:58:46Z"
                 },
                 {
                   "title": "OfferSelectionStrategy",
@@ -4452,7 +4452,7 @@
                   "title": "StoreAssignmentService",
                   "slug": "store-assignment-service",
                   "file": "docs/reference/typescript-api/service-helpers/store-assignment-service.mdx",
-                  "lastModified": "2026-12-21T11:58:47Z"
+                  "lastModified": "2026-12-21T12:22:23Z"
                 },
                 {
                   "title": "StoreCatalogCondition",
@@ -4470,7 +4470,7 @@
                   "title": "StoreEnabledChecker",
                   "slug": "store-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/store-enabled-checker.mdx",
-                  "lastModified": "2026-12-21T14:05:03+01:00"
+                  "lastModified": "2026-12-21T11:58:44Z"
                 },
                 {
                   "title": "StoreLinkService",
@@ -5914,13 +5914,13 @@
               "title": "vendure api",
               "slug": "api",
               "file": "docs/reference/cli/api.mdx",
-              "lastModified": "2026-12-12T19:26:50+01:00"
+              "lastModified": "2026-12-21T12:24:50Z"
             },
             {
               "title": "vendure auth",
               "slug": "auth",
               "file": "docs/reference/cli/auth.mdx",
-              "lastModified": "2026-11-24T21:04:14Z"
+              "lastModified": "2026-12-21T12:24:50Z"
             },
             {
               "title": "vendure build",
@@ -5938,7 +5938,7 @@
               "title": "vendure commands",
               "slug": "commands",
               "file": "docs/reference/cli/commands.mdx",
-              "lastModified": "2026-11-26T09:52:59Z"
+              "lastModified": "2026-12-21T12:24:50Z"
             },
             {
               "title": "vendure console",
@@ -5962,19 +5962,19 @@
               "title": "vendure doctor",
               "slug": "doctor",
               "file": "docs/reference/cli/doctor.mdx",
-              "lastModified": "2026-12-11T20:03:46Z"
+              "lastModified": "2026-12-21T12:24:50Z"
             },
             {
               "title": "vendure explain",
               "slug": "explain",
               "file": "docs/reference/cli/explain.mdx",
-              "lastModified": "2026-11-24T15:48:18Z"
+              "lastModified": "2026-12-21T12:24:50Z"
             },
             {
               "title": "vendure guide",
               "slug": "guide",
               "file": "docs/reference/cli/guide.mdx",
-              "lastModified": "2026-11-24T15:48:18Z"
+              "lastModified": "2026-12-21T12:24:50Z"
             },
             {
               "title": "vendure mcp",
@@ -6016,13 +6016,13 @@
               "title": "vendure store",
               "slug": "store",
               "file": "docs/reference/cli/store.mdx",
-              "lastModified": "2026-12-12T19:26:50+01:00"
+              "lastModified": "2026-12-21T12:24:50Z"
             },
             {
               "title": "vendure superadmin",
               "slug": "superadmin",
               "file": "docs/reference/cli/superadmin.mdx",
-              "lastModified": "2026-12-18T09:15:49Z"
+              "lastModified": "2026-12-21T12:24:50Z"
             }
           ],
           "lastModified": "2026-12-21T16:28:57+01:00"

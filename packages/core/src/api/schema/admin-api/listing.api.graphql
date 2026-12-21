@@ -31,38 +31,6 @@ type Mutation {
     deleteListing(id: ID!): DeletionResponse!
 }
 
-"""
-The status of a Listing.
-
-@since 4.0.0
-"""
-enum ListingStatus {
-    "Waiting for the Store's approval. Not on sale"
-    PENDING
-    "On sale in the Store, if the variant is enabled too"
-    LISTED
-    "Taken off sale in the Store"
-    PAUSED
-}
-
-"""
-An offer of a ProductVariant in a Store: the shop's own, or a Seller's. See the Listing entity.
-
-@since 4.0.0
-"""
-type Listing implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    productVariantId: ID!
-    productVariant: ProductVariant
-    storeId: ID!
-    "The Seller of the offer. Null for the shop's own offer"
-    sellerId: ID
-    seller: Seller
-    status: ListingStatus!
-}
-
 type ListingList implements PaginatedList {
     items: [Listing!]!
     totalItems: Int!

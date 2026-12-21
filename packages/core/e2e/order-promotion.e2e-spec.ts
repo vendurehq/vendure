@@ -1130,7 +1130,7 @@ describe('Promotions applied to Orders', () => {
                 expect(addItemToOrder.discounts.length).toBe(0);
 
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: ['T_1'],
+                    shippingMethods: [{ shippingMethodId: 'T_1' }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.totalWithTax).toBe(620);
@@ -1557,7 +1557,7 @@ describe('Promotions applied to Orders', () => {
                 });
                 const method = await createTestShippingMethod(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [method.id],
+                    shippingMethods: [{ shippingMethodId: method.id }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.discounts).toEqual([]);
@@ -1587,7 +1587,7 @@ describe('Promotions applied to Orders', () => {
                 });
                 const method = await createTestShippingMethod(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [method.id],
+                    shippingMethods: [{ shippingMethodId: method.id }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.discounts).toEqual([]);
@@ -1618,7 +1618,7 @@ describe('Promotions applied to Orders', () => {
                 });
                 const method = await createTestShippingMethod(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [method.id],
+                    shippingMethods: [{ shippingMethodId: method.id }],
                 });
                 orderResultGuard.assertSuccess(setOrderShippingMethod);
                 expect(setOrderShippingMethod.discounts).toEqual([]);
@@ -2207,7 +2207,9 @@ describe('Promotions applied to Orders', () => {
                     input: { streetLine1: '12 the street', countryCode: 'US' },
                 });
                 const { eligibleShippingMethods } = await client.query(getEligibleShippingMethodsDocument);
-                await client.query(setShippingMethodDocument, { id: [eligibleShippingMethods[1].id] });
+                await client.query(setShippingMethodDocument, {
+                    shippingMethods: [{ shippingMethodId: eligibleShippingMethods[1].id }],
+                });
                 return client;
             }
 

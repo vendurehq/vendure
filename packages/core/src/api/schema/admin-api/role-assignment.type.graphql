@@ -1,0 +1,15 @@
+"""
+Grants a User the permissions of a Role at a scope: globally (in every Store and for every
+Seller, including those created later), in one Store, or for one Seller.
+"""
+type RoleAssignment implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    userId: ID!
+    user: User!
+    roleId: ID!
+    role: Role!
+    "Where the Role is held: `GLOBAL`, a Store or a Seller"
+    scope: Owner!
+}

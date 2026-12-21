@@ -96,11 +96,11 @@ export const multivendorShippingEligibilityChecker = new ShippingEligibilityChec
 ```
 
 In the storefront, when it comes time to assign ShippingMethods to the Order, we need to ensure that
-every OrderLine is covered by a valid ShippingMethod. We pass the ids of the eligible ShippingMethods to the `setOrderShippingMethod` mutation:
+every OrderLine is covered by a valid ShippingMethod. We pass the eligible ShippingMethods to the `setOrderShippingMethod` mutation, one selection for each:
 
 ```graphql
-mutation SetShippingMethod($ids: [ID!]!) {
-  setOrderShippingMethod(shippingMethodId: $ids) {
+mutation SetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+  setOrderShippingMethod(shippingMethods: $shippingMethods) {
     ... on Order {
       id
       state

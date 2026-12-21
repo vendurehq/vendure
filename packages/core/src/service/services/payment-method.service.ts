@@ -268,14 +268,10 @@ export class PaymentMethodService {
 
     /**
      * @description
-     * Deletes the PaymentMethod. Since 4.0.0, a PaymentMethod belongs to the Store which owns it,
-     * so no other Store uses it, and `force` has no effect.
+     * Deletes the PaymentMethod. A PaymentMethod belongs to the Store which owns it, so no other
+     * Store uses it.
      */
-    async delete(
-        ctx: RequestContext,
-        paymentMethodId: ID,
-        force: boolean = false,
-    ): Promise<DeletionResponse> {
+    async delete(ctx: RequestContext, paymentMethodId: ID): Promise<DeletionResponse> {
         const paymentMethod = await this.connection.getEntityOrThrow(ctx, PaymentMethod, paymentMethodId, {
             owners: getReadScope(ctx).owners,
         });

@@ -128,7 +128,7 @@ const setDraftShippingDocument = adminGraphql(`
         setDraftOrderShippingAddress(orderId: $orderId, input: { streetLine1: "1", countryCode: "AU" }) {
             id
         }
-        setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: "T_1") {
+        setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: [{ shippingMethodId: "T_1" }]) {
             __typename
         }
     }

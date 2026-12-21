@@ -115,7 +115,7 @@ export class ApiKeyService {
          */
         userIdApiKeyUser?: ID,
     ): Promise<CreateApiKeyResult> {
-        const roleAssignments = await this.roleAssignmentService.getRequestedRoleAssignments(ctx, input);
+        const roleAssignments = this.roleAssignmentService.getRequestedRoleAssignments(input);
         if (userIdApiKeyUser) {
             this.assertNoRoleInputsForImpersonatedUser(input);
         }
@@ -236,32 +236,14 @@ export class ApiKeyService {
         relations?: RelationPaths<ApiKey>,
     ): Promise<Translated<ApiKey>> {
         // Without this an Administrator holding only UpdateApiKey could rename a higher-privileged
-        // key or strip its roles. The roleIds input is additionally checked pair by pair, which
-        // stops them raising a key's power.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, input.id, Permission.UpdateApiKey);
-
-        if (entity.user.identifier !== this.generateApiKeyUserIdentifier(entity.lookupId)) {
-            this.assertNoRoleInputsForImpersonatedUser(input);
-        }
+        // key.
+        await this.getManageableApiKeyOrThrow(ctx, input.id, Permission.UpdateApiKey);
 
         const apiKey = await this.translatableSaver.update({
             ctx,
             input,
             entityType: ApiKey,
             translationType: ApiKeyTranslation,
-            beforeSave: async () => {
-                // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles at the scope of the
-                // request (global in a global context, otherwise the Store), as deltas through assign / remove. Role changes otherwise go
-                // through the assignRolesToUser / removeRolesFromUser mutations. Remove this
-                // branch in v5.0.0.
-                if (input.roleIds) {
-                    await this.roleAssignmentService.replaceRolesFromRoleIds(
-                        ctx,
-                        entity.user.id,
-                        input.roleIds,
-                    );
-                }
-            },
         });
         await this.customFieldRelationService.updateRelations(ctx, ApiKey, input, apiKey);
 
@@ -276,11 +258,8 @@ export class ApiKeyService {
      * User's own assignments. Accepting role inputs for such a key would let a holder of
      * the ApiKey permissions rewrite the assignments of an Administrator.
      */
-    private assertNoRoleInputsForImpersonatedUser(input: {
-        roleIds?: ID[] | null;
-        roleAssignments?: RoleAssignmentInput[] | null;
-    }) {
-        if (input.roleIds || input.roleAssignments) {
+    private assertNoRoleInputsForImpersonatedUser(input: { roleAssignments?: RoleAssignmentInput[] | null }) {
+        if (input.roleAssignments) {
             throw new UserInputError('error.api-key-impersonated-user-cannot-receive-roles');
         }
     }

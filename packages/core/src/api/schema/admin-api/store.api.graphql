@@ -59,7 +59,7 @@ input StoreListOptions
 The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
 request names one. A global scope has no Store.
 
-@since 4.0.0
+Since 4.0.0
 """
 type ActiveScope {
     "True when the request is in no Store and no Seller"

@@ -10,7 +10,9 @@ import { GraphQLResolveInfo } from 'graphql';
 import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { getDryRunLineGroups } from '../../../service/helpers/order-modifier/dry-run-line-groups';
 import { CustomerService, TranslatorService } from '../../../service/index';
 import { HistoryService } from '../../../service/services/history.service';
@@ -22,6 +24,8 @@ import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
+
+import { assertCanReadSalesChannelsOfStore } from './store-entity.resolver';
 
 @Resolver('Order')
 export class OrderEntityResolver {
@@ -147,6 +151,30 @@ export class OrderAdminEntityResolver {
             return this.translator.translate(order.seller, ctx);
         }
         return this.sellerService.findOne(ctx, order.sellerId, { includeListedStores: true });
+    }
+
+    @ResolveField()
+    async store(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Store | undefined> {
+        if (order.storeId == null) {
+            return undefined;
+        }
+        return (await this.storeService.getStoreScope(ctx, order.storeId)).store;
+    }
+
+    /**
+     * The permission is checked in the Store of the Order, since a SalesChannel carries its token.
+     */
+    @ResolveField()
+    async salesChannel(
+        @Ctx() ctx: RequestContext,
+        @Parent() order: Order,
+    ): Promise<SalesChannel | undefined> {
+        if (order.salesChannelId == null || order.storeId == null) {
+            return undefined;
+        }
+        assertCanReadSalesChannelsOfStore(ctx, order.storeId);
+        const salesChannels = await this.storeService.getStoreSalesChannels(ctx, order.storeId);
+        return salesChannels.find(salesChannel => idsAreEqual(salesChannel.id, order.salesChannelId));
     }
 
     @ResolveField()

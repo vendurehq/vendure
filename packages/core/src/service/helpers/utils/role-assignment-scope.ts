@@ -56,16 +56,16 @@ export function pairFromInput(input: RoleAssignmentInput): RoleAssignmentPair {
 
 /**
  * @description
- * The pair a deprecated input which names no scope makes for a Role: the `roleIds` inputs,
- * `assignRoleToAdministrator`, and the global Roles in the `roles` an external authentication
- * strategy returns. In a global context the Role is assigned globally. In a request in a Store it is assigned
+ * The pair which assigns a Role at the scope of the request, as for the global Roles in the
+ * `roles` an external authentication strategy returns. In a global context the Role is assigned
+ * globally. In a request in a Store it is assigned
  * in that Store, and in a Seller context for its Seller. The SuperAdmin Role is always assigned
  * globally, the only scope it may be assigned at. A Role owned by a Store can only be assigned in
  * that Store, so in a global context it needs the explicit `scope` input.
  *
  * @internal
  */
-export function getDeprecatedInputPair(
+export function getPairAtRequestScope(
     ctx: RequestContext,
     roleId: ID,
     superAdminRoleId: ID,

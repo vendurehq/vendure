@@ -18,10 +18,10 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockReservation } from '../../entity/stock-reservation/stock-reservation.entity';
-import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
-import { getStockSettings } from '../helpers/utils/stock-settings';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
 import { getReadScope } from '../helpers/utils/owner-scope';
+import { getStockSettings } from '../helpers/utils/stock-settings';
 
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 

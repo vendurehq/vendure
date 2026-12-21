@@ -74,7 +74,6 @@ const forbidden = () => Object.assign(new Error('Forbidden'), { extensions: { co
 function priced(price: number): PreviewResult {
     return {
         status: 'PRICED',
-        isPurchasable: true,
         reason: null,
         source: 'PRICE_LIST_ENTRY',
         priceListId: list.id,

@@ -743,7 +743,7 @@ describe('Order modification', () => {
             const configured = orderOptions.orderItemPriceCalculationStrategy;
             orderOptions.orderItemPriceCalculationStrategy = {
                 calculateUnitPrice: (ctx, variant) => {
-                    throw new UnpurchasableVariantError(variant.id, 'NO_BUYER_PRICE');
+                    throw new UnpurchasableVariantError(variant.id, 'PRICE_ON_REQUEST');
                 },
             };
             try {
@@ -1105,7 +1105,7 @@ describe('Order modification', () => {
                 input: {
                     dryRun: true,
                     orderId,
-                    shippingMethodIds: [testExpressShippingMethodId],
+                    shippingMethods: [{ shippingMethodId: testExpressShippingMethodId }],
                 },
             });
             orderWithModificationsGuard.assertSuccess(modifyOrder);
@@ -3774,7 +3774,7 @@ describe('Order modification', () => {
         });
 
         await shopClient.query(setShippingMethodDocument, {
-            id: [testShippingMethodId],
+            shippingMethods: [{ shippingMethodId: testShippingMethodId }],
         });
 
         await shopClient.query(transitionToStateDocument, {

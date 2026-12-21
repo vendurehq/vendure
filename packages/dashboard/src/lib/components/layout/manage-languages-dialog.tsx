@@ -37,15 +37,8 @@ const globalSettingsLanguagesDocument = graphql(`
 const updateGlobalSettingsLanguagesDocument = graphql(`
     mutation UpdateGlobalSettingsLanguages($input: UpdateGlobalSettingsInput!) {
         updateGlobalSettings(input: $input) {
-            __typename
-            ... on GlobalSettings {
-                id
-                availableLanguages
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
+            id
+            availableLanguages
         }
     }
 `);
