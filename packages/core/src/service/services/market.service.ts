@@ -553,6 +553,7 @@ export class MarketService {
                 input.defaultTaxZoneId,
                 market.storeId,
             );
+            market.defaultTaxZoneId = market.defaultTaxZone.id;
         }
         if (input.defaultShippingZoneId) {
             market.defaultShippingZone = await this.storeService.getStoreZoneOrThrow(
@@ -560,6 +561,7 @@ export class MarketService {
                 input.defaultShippingZoneId,
                 market.storeId,
             );
+            market.defaultShippingZoneId = market.defaultShippingZone.id;
         }
         if (input.countryIds) {
             const ids = unique(input.countryIds.map(String));

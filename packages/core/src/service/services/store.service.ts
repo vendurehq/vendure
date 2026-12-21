@@ -720,9 +720,10 @@ export class StoreService {
      * @description
      * Returns whether the Seller sells in the Store: whether it has an `APPROVED` Listing there.
      * A Seller's Admin API request is checked against it. It is not cached across requests, so
-     * that a Listing paused or approved on one instance changes the Seller's access on every
-     * instance at once, and agrees with {@link ListingService}`.getStoreIdsOfSeller()`, which the
-     * reads of the request use. An index of the Listing table covers the query.
+     * that a Listing paused or approved on one instance changes the Seller's access on the next
+     * request on every instance, and it reads from the same database as
+     * {@link ListingService}`.getStoreIdsOfSeller()`, which the reads of the request use, so the
+     * two agree. An index of the Listing table covers the query.
      *
      * @internal
      */

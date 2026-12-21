@@ -69,8 +69,9 @@ export class SellerService {
      * @description
      * Lists the Sellers the active user may see: every Seller for a user who holds one of the
      * `permissions` globally, and otherwise the Sellers they hold one for. Without `permissions`,
-     * any permission counts. The totals and the pagination count only the visible rows. A context
-     * with no active user is not restricted.
+     * any permission counts. The totals and the pagination count only the visible rows. As in
+     * `findOne()`, the list is restricted on the Admin API or when `permissions` are given, and a
+     * context with no active user is not restricted.
      */
     async findAll(
         ctx: RequestContext,
@@ -78,7 +79,10 @@ export class SellerService {
         findOptions: { permissions?: Permission[] } = {},
     ): Promise<PaginatedList<Translated<Seller>>> {
         const qb = this.listQueryBuilder.build(Seller, options, { ctx });
-        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, findOptions.permissions);
+        const restricted = findOptions.permissions != null || ctx.apiType === 'admin';
+        const visible = restricted
+            ? await this.roleService.getActiveUserVisibleScopes(ctx, findOptions.permissions)
+            : undefined;
         if (visible && !visible.all) {
             qb.andWhere(
                 new Brackets(visibleQb => {

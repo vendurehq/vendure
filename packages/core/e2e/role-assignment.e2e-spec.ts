@@ -1510,6 +1510,7 @@ describe('RoleAssignment', () => {
             type: string;
             userId: string;
             assignments?: Array<{ roleId: string; scope: Scope }>;
+            input?: Array<{ roleId: string; scope: Scope }>;
         }
         const recorded: RecordedEvent[] = [];
         let subscription: Subscription;
@@ -1547,6 +1548,13 @@ describe('RoleAssignment', () => {
                             assignments: event.entity.map(a => ({
                                 roleId: toApiId(a.roleId),
                                 scope: fromServiceScope(a),
+                            })),
+                            input: event.input?.map(pair => ({
+                                roleId: toApiId(pair.roleId),
+                                scope: fromServiceScope({
+                                    storeId: pair.scope.kind === 'store' ? pair.scope.storeId : null,
+                                    sellerId: pair.scope.kind === 'seller' ? pair.scope.sellerId : null,
+                                }),
                             })),
                         });
                     } else if (event instanceof AdministratorEvent) {
@@ -1643,6 +1651,8 @@ describe('RoleAssignment', () => {
             expect(events[0].assignments).toEqual([
                 { roleId: roleA.id, scope: storeScope(secondStore.storeId) },
             ]);
+            // The input is the pairs the write asked for
+            expect(events[0].input).toEqual([{ roleId: roleA.id, scope: storeScope(secondStore.storeId) }]);
         });
 
         it('removeRolesFromUser emits RoleAssignmentEvent deleted but no AdministratorEvent', async () => {
@@ -1656,6 +1666,7 @@ describe('RoleAssignment', () => {
             const events = await collectEvents();
             expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:deleted']);
             expect(events[0].assignments).toEqual([{ roleId: roleA.id, scope: globalScope }]);
+            expect(events[0].input).toEqual([{ roleId: roleA.id, scope: globalScope }]);
         });
 
         // The role_assignment foreign key would cascade the rows away silently, so the delete
@@ -1918,6 +1929,8 @@ describe('RoleAssignment', () => {
                     { roleId: storeRole.id, scope: storeScope(createdStore.storeId) },
                 ].sort(byRoleAndScope),
             );
+            // Removing every assignment in a Store names no pairs
+            expect(events[0].input).toBeUndefined();
             const { roles } = await adminClient.query(rolesDocument);
             expect(roles.items.map(r => r.code)).not.toContain('event-store-role');
         });
