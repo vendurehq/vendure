@@ -532,13 +532,14 @@ export type BuyerPricePreview = {
 /**
  * One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
  * distinct quantities. Up to 50 changes apply together. Each entry can change only once.
- * All selections and changes must be accessible to the administrator.
+ * All selections and changes must be accessible to the administrator. The preview ignores the
+ * `expected` entry of each change.
  */
 export type BuyerPricePreviewInput = {
   newMarketPrices?: InputMaybe<Array<BuyerPricePreviewMarketPriceInput>>;
-  removals?: InputMaybe<Array<BuyerPricePreviewRemovalInput>>;
+  removals?: InputMaybe<Array<PriceListEntryRemovalChangeInput>>;
   selections: Array<BuyerPricePreviewSelectionInput>;
-  upserts?: InputMaybe<Array<BuyerPricePreviewUpsertInput>>;
+  upserts?: InputMaybe<Array<PriceListEntryUpsertChangeInput>>;
 };
 
 /**
@@ -551,12 +552,6 @@ export type BuyerPricePreviewMarketPriceInput = {
   pricesIncludeTax: Scalars['Boolean']['input'];
   productVariantId: Scalars['ID']['input'];
   storeId: Scalars['ID']['input'];
-};
-
-export type BuyerPricePreviewRemovalInput = {
-  minQuantity?: Scalars['Int']['input'];
-  priceListId: Scalars['ID']['input'];
-  productVariantId: Scalars['ID']['input'];
 };
 
 export type BuyerPricePreviewResult = {
@@ -621,11 +616,6 @@ export enum BuyerPricePreviewTaxStatus {
   ESTIMATED = 'ESTIMATED',
   UNKNOWN = 'UNKNOWN'
 }
-
-export type BuyerPricePreviewUpsertInput = {
-  entry: CreatePriceListEntryInput;
-  priceListId: Scalars['ID']['input'];
-};
 
 /** Returned if an attempting to cancel lines from an Order which is still active */
 export type CancelActiveOrderError = ErrorResult & {
@@ -1175,7 +1165,7 @@ export type CreatePaymentMethodInput = {
 };
 
 /**
- * An entry of a PriceList, for upsertPriceListEntries. Its custom fields are set on create and on update.
+ * An entry of a PriceList, which a PriceListEntryUpsertChangeInput writes.
  *
  * @since 4.0.0
  */
@@ -3768,8 +3758,6 @@ export type Mutation = {
   deletePaymentMethods: Array<DeletionResponse>;
   /** Delete a PriceList and its entries. A base list can't be deleted. Since 4.0.0 */
   deletePriceList: DeletionResponse;
-  /** Delete entries of a PriceList. Since 4.0.0 */
-  deletePriceListEntries: DeletionResponse;
   /** Delete PriceLists and their entries. A base list can't be deleted. Since 4.0.0 */
   deletePriceLists: Array<DeletionResponse>;
   /** Delete a Product */
@@ -3933,8 +3921,13 @@ export type Mutation = {
   runPendingSearchIndexUpdates: Success;
   runScheduledTask: Success;
   /**
-   * Saves changes to the entries of one or more PriceLists together: every change, or none. Each
-   * change states the entry it is based on, and nothing is saved if that entry has changed since.
+   * Creates, updates and removes entries of one or more PriceLists together: every change, or none.
+   * A change may state the entry it is based on, and then nothing is saved if that entry has changed
+   * since.
+   *
+   * A request can fail for several changes at once, so the failures are a list in the result, with
+   * one item per failed change, rather than an ErrorResult. A request which may not be made at all
+   * (too many changes, or a list which the administrator may not edit) throws an error.
    * Since 4.0.0
    */
   savePriceListEntryChanges: PriceListEntryChangesResult;
@@ -4070,11 +4063,6 @@ export type Mutation = {
   updateTaxRate: TaxRate;
   /** Update an existing Zone */
   updateZone: Zone;
-  /**
-   * Create or update entries of a PriceList. An entry is identified by its variant and `minQuantity`:
-   * an existing one is updated, and any other is created. Since 4.0.0
-   */
-  upsertPriceListEntries: Array<PriceListEntry>;
   /**
    * Manually mark a Customer's email address as verified, without the Customer having to use a
    * verification email.
@@ -4501,12 +4489,6 @@ export type MutationDeletePaymentMethodsArgs = {
 
 export type MutationDeletePriceListArgs = {
   id: Scalars['ID']['input'];
-};
-
-
-export type MutationDeletePriceListEntriesArgs = {
-  ids: Array<Scalars['ID']['input']>;
-  priceListId: Scalars['ID']['input'];
 };
 
 
@@ -5107,12 +5089,6 @@ export type MutationUpdateTaxRateArgs = {
 
 export type MutationUpdateZoneArgs = {
   input: UpdateZoneInput;
-};
-
-
-export type MutationUpsertPriceListEntriesArgs = {
-  entries: Array<CreatePriceListEntryInput>;
-  priceListId: Scalars['ID']['input'];
 };
 
 
@@ -6380,6 +6356,8 @@ export type PriceListEntry = Node & {
 
 /**
  * A change which cannot be saved. `index` is the position of the change in `upserts` or `removals`.
+ * The changes of a request fail one by one, so a request returns a list of these rather than an
+ * ErrorResult.
  *
  * @since 4.0.0
  */
@@ -6404,9 +6382,12 @@ export enum PriceListEntryChangeFailureCode {
   DUPLICATE_CHANGE = 'DUPLICATE_CHANGE',
   /** The entry's updatedAt, type, price or percentage differs from what was read */
   ENTRY_CHANGED = 'ENTRY_CHANGED',
-  /** No entry was expected, but the list has one */
+  /**
+   * No entry was expected, but the list has one. A change which states no entry gets it only if
+   * other saves created the entry twice while this save ran.
+   */
   ENTRY_EXISTS = 'ENTRY_EXISTS',
-  /** An entry was expected, but the list has none */
+  /** The list has no entry, but the change expected one or removes one */
   ENTRY_MISSING = 'ENTRY_MISSING',
   /** The entry was removed and created again after it was read */
   ENTRY_REPLACED = 'ENTRY_REPLACED',
@@ -6513,12 +6494,16 @@ export type PriceListEntryListOptions = {
 };
 
 /**
- * Removes an existing entry.
+ * Removes an existing entry. It fails with ENTRY_MISSING if the list has none.
  *
  * @since 4.0.0
  */
 export type PriceListEntryRemovalChangeInput = {
-  expected: PriceListEntryExpectationInput;
+  /**
+   * The entry which the change is based on. Without it, the change removes whichever entry the list
+   * has. A buyer price preview ignores it.
+   */
+  expected?: InputMaybe<PriceListEntryExpectationInput>;
   minQuantity?: Scalars['Int']['input'];
   priceListId: Scalars['ID']['input'];
   productVariantId: Scalars['ID']['input'];
@@ -6556,7 +6541,11 @@ export enum PriceListEntryType {
  */
 export type PriceListEntryUpsertChangeInput = {
   entry: CreatePriceListEntryInput;
-  expected: PriceListEntryExpectationInput;
+  /**
+   * The entry which the change is based on. Without it, the change creates the entry or replaces
+   * whichever entry the list has. A buyer price preview ignores it.
+   */
+  expected?: InputMaybe<PriceListEntryExpectationInput>;
   priceListId: Scalars['ID']['input'];
 };
 

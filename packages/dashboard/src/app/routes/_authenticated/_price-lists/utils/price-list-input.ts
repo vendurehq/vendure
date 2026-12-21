@@ -121,7 +121,7 @@ export interface PriceListEntryFormValue {
     minQuantity?: number | null;
 }
 
-/** The entry as `upsertPriceListEntries` takes it: only the amount its type uses. */
+/** The entry as a saved change takes it: only the amount its type uses. */
 export function toEntryInput(entry: PriceListEntryFormValue) {
     return {
         productVariantId: entry.productVariantId,

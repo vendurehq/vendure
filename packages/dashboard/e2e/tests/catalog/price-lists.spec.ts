@@ -74,12 +74,9 @@ test.describe('price lists', () => {
             storeCode,
         );
         const eurBase = priceLists.items.find((l: any) => l.owner?.storeId === storeId);
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-            {
-                id: eurBase.id,
-                entries: [{ productVariantId: variantId, type: 'FIXED_PRICE', price: 123456 }],
-            },
+        await fixtures.upsertPriceListEntries(
+            eurBase.id,
+            [{ productVariantId: variantId, type: 'FIXED_PRICE', price: 123456 }],
             storeCode,
         );
     });

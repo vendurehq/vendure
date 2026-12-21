@@ -146,9 +146,17 @@ export class MultivendorService {
                 : listIncludesTax
                   ? Math.round(taxRate.grossPriceOf(shopVariant.listPrice))
                   : Math.round(taxRate.netPriceOf(shopVariant.listPrice));
-        await this.priceListService.upsertEntries(ctx, list.id, [
-            { productVariantId: variant.id, type: PriceListEntryType.FIXED_PRICE, price },
-        ]);
+        const result = await this.priceListService.saveEntryChanges(ctx, {
+            upserts: [
+                {
+                    priceListId: list.id,
+                    entry: { productVariantId: variant.id, type: PriceListEntryType.FIXED_PRICE, price },
+                },
+            ],
+        });
+        if (!result.saved) {
+            throw new InternalServerError(result.failures[0].message);
+        }
         Logger.verbose(`Priced the offer of Seller ${String(sellerId)} for variant ${String(variant.id)}`);
     }
 

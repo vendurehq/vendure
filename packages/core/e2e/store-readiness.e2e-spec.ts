@@ -30,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { DEFAULT_STORE_CODE } from './utils/currency-market';
+import { upsertPriceListEntries } from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
 
 const SECOND_STORE_TOKEN = 'second-token';
@@ -161,14 +162,6 @@ const MISSING_PRICES = gql`
 const CREATE_PRICE_LIST = gql`
     mutation ($input: CreatePriceListInput!) {
         createPriceList(input: $input) {
-            id
-        }
-    }
-`;
-
-const UPSERT_PRICE_LIST_ENTRIES = gql`
-    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
             id
         }
     }
@@ -786,19 +779,9 @@ describe('storeReadiness', () => {
                 },
             },
         );
-        await adminClient.query(
-            gql`
-                mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                    upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-                        id
-                    }
-                }
-            `,
-            {
-                priceListId: createPriceList.id,
-                entries: [{ productVariantId: 'T_1', type: 'FIXED_PRICE', price: 1000 }],
-            },
-        );
+        await upsertPriceListEntries(adminClient, createPriceList.id, [
+            { productVariantId: 'T_1', type: 'FIXED_PRICE', price: 1000 },
+        ]);
         try {
             expect(await sellerFindings()).toEqual([]);
 
@@ -876,23 +859,15 @@ describe('storeReadiness', () => {
                     },
                 },
             );
-            await adminClient.query(
-                gql`
-                    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-                        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-                            id
-                        }
-                    }
-                `,
-                {
-                    priceListId: createPriceList.id,
-                    entries: entries.map(([productVariantId, minQuantity, price]) => ({
-                        productVariantId,
-                        type,
-                        minQuantity,
-                        [type === 'FIXED_PRICE' ? 'price' : 'percentage']: price,
-                    })),
-                },
+            await upsertPriceListEntries(
+                adminClient,
+                createPriceList.id,
+                entries.map(([productVariantId, minQuantity, price]) => ({
+                    productVariantId,
+                    type,
+                    minQuantity,
+                    [type === 'FIXED_PRICE' ? 'price' : 'percentage']: price,
+                })),
             );
         }
 
@@ -1587,17 +1562,14 @@ describe('storeReadiness', () => {
                 },
             });
             priceListIds.push(createPriceList.id);
-            await adminClient.query(UPSERT_PRICE_LIST_ENTRIES, {
-                priceListId: createPriceList.id,
-                entries: [
-                    // Zero is a price
-                    { productVariantId: 'T_1', type: 'FIXED_PRICE', price: 0 },
-                    // A tier only prices from 10 items: one item still has no price
-                    { productVariantId: 'T_2', type: 'FIXED_PRICE', price: 900, minQuantity: 10 },
-                    // A percentage only changes a price which an entry gives
-                    { productVariantId: 'T_3', type: 'PERCENTAGE_DISCOUNT', percentage: 10 },
-                ],
-            });
+            await upsertPriceListEntries(adminClient, createPriceList.id, [
+                // Zero is a price
+                { productVariantId: 'T_1', type: 'FIXED_PRICE', price: 0 },
+                // A tier only prices from 10 items: one item still has no price
+                { productVariantId: 'T_2', type: 'FIXED_PRICE', price: 900, minQuantity: 10 },
+                // A percentage only changes a price which an entry gives
+                { productVariantId: 'T_3', type: 'PERCENTAGE_DISCOUNT', percentage: 10 },
+            ]);
             expect((await missingPrices()).items.map(v => v.id)).toEqual(['T_2', 'T_3', 'T_4']);
 
             // A Market which excludes a variant does not sell it, so its missing price is no gap
@@ -1627,10 +1599,9 @@ describe('storeReadiness', () => {
                 },
             });
             priceListIds.push(globalList.id);
-            await adminClient.query(UPSERT_PRICE_LIST_ENTRIES, {
-                priceListId: globalList.id,
-                entries: [{ productVariantId: 'T_3', type: 'FIXED_PRICE', price: 1200 }],
-            });
+            await upsertPriceListEntries(adminClient, globalList.id, [
+                { productVariantId: 'T_3', type: 'FIXED_PRICE', price: 1200 },
+            ]);
             adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const after = await missingPrices();

@@ -144,12 +144,13 @@ extend type Query {
 """
 One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
 distinct quantities. Up to 50 changes apply together. Each entry can change only once.
-All selections and changes must be accessible to the administrator.
+All selections and changes must be accessible to the administrator. The preview ignores the
+`expected` entry of each change.
 """
 input BuyerPricePreviewInput {
     selections: [BuyerPricePreviewSelectionInput!]!
-    upserts: [BuyerPricePreviewUpsertInput!]
-    removals: [BuyerPricePreviewRemovalInput!]
+    upserts: [PriceListEntryUpsertChangeInput!]
+    removals: [PriceListEntryRemovalChangeInput!]
     newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
 }
 
@@ -169,17 +170,6 @@ input BuyerPricePreviewSelectionInput {
     quantity: Int! = 1
     "Shipping country for tax estimation. Omit to use the Market defaults."
     destinationCountryCode: String
-}
-
-input BuyerPricePreviewUpsertInput {
-    priceListId: ID!
-    entry: CreatePriceListEntryInput!
-}
-
-input BuyerPricePreviewRemovalInput {
-    priceListId: ID!
-    productVariantId: ID!
-    minQuantity: Int! = 1
 }
 
 """

@@ -17,8 +17,8 @@ import {
     createListingDocument,
     createPriceListDocument,
     setListingStatusDocument,
-    upsertEntriesDocument,
 } from './marketplace-fixture';
+import { upsertPriceListEntries } from './price-list-entries';
 
 /** The default Store, in which the multivendor tests sell */
 const DEFAULT_STORE_ID = 'T_1';
@@ -140,12 +140,13 @@ async function copyShopPricesToSellerBaseList(
     if (shopPrices.some(p => p.includesTax !== listIncludesTax)) {
         throw new Error("The Seller's base list holds its prices on another tax basis than the shop's");
     }
-    await adminClient.query(upsertEntriesDocument, {
+    await upsertPriceListEntries(
+        adminClient,
         priceListId,
-        entries: shopPrices.map(p => ({
+        shopPrices.map(p => ({
             productVariantId: `T_${String(p.variantId)}`,
             type: PriceListEntryType.FIXED_PRICE,
             price: p.price,
         })),
-    });
+    );
 }

@@ -28,10 +28,7 @@ import {
     type VariantPriceEntry,
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import {
-    savePriceListEntryChangesDocument,
-    upsertPriceListEntriesDocument,
-} from '../../_price-lists/price-lists.graphql.js';
+import { savePriceListEntryChangesDocument } from '../../_price-lists/price-lists.graphql.js';
 import { MAX_ENTRY_CHANGES, type PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import {
@@ -51,6 +48,21 @@ import {
 import { expectation, isStaleFailure } from './market-price/market-price.js';
 
 type PriceTarget = NonNullable<ReturnType<typeof priceTarget>>;
+
+/**
+ * The fields of the entry which an upsert change writes. Throws if the save document's input has
+ * no such entry, so that its custom fields cannot drop out of the form without notice.
+ */
+function entryInputFields() {
+    const upserts = getOperationVariablesFields(savePriceListEntryChangesDocument, 'input').find(
+        field => field.name === 'upserts',
+    );
+    const entry = upserts?.typeInfo?.find(field => field.name === 'entry');
+    if (!entry?.typeInfo) {
+        throw new Error('PriceListEntryChangesInput has no upserts.entry input');
+    }
+    return entry.typeInfo;
+}
 
 export function useVariantPriceEditor(
     id: string | undefined,
@@ -73,7 +85,7 @@ export function useVariantPriceEditor(
     const { toMinorUnits, formatCurrency } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const customFields = useCustomFieldConfig('PriceListEntry');
-    const fields = useMemo(() => getOperationVariablesFields(upsertPriceListEntriesDocument, 'entries'), []);
+    const fields = useMemo(entryInputFields, []);
     const schema = useMemo(() => {
         const custom = createFormSchemaFromFields(
             fields.filter(field => field.name === 'customFields'),

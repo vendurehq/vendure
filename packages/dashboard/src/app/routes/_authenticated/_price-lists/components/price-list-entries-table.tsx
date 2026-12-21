@@ -133,7 +133,13 @@ export function PriceListEntriesTable({
                               },
                               {
                                   label: <Trans>Delete</Trans>,
-                                  onClick: row => deleteEntries([row.original.id]),
+                                  onClick: row =>
+                                      deleteEntries([
+                                          {
+                                              productVariantId: row.original.productVariantId,
+                                              minQuantity: row.original.minQuantity,
+                                          },
+                                      ]),
                               },
                           ]
                         : undefined

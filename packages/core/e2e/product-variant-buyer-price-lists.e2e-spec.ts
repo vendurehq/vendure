@@ -13,6 +13,8 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { upsertPriceListEntries } from './utils/price-list-entries';
+
 /** The Customers who are in the "gold" tier. */
 const goldCustomerIds = new Set<string>();
 
@@ -32,13 +34,6 @@ class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
 const CREATE_LIST = gql`
     mutation ($input: CreatePriceListInput!) {
         createPriceList(input: $input) {
-            id
-        }
-    }
-`;
-const UPSERT_ENTRIES = gql`
-    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
             id
         }
     }
@@ -127,10 +122,9 @@ describe('Buyer prices from targeted price lists', () => {
                     targets: target ? [target] : undefined,
                 },
             });
-            await adminClient.query(UPSERT_ENTRIES, {
-                priceListId: createPriceList.id,
-                entries: [{ productVariantId: variantId, type: 'FIXED_PRICE', price }],
-            });
+            await upsertPriceListEntries(adminClient, createPriceList.id, [
+                { productVariantId: variantId, type: 'FIXED_PRICE', price },
+            ]);
         }
 
         // Each list prices one variant, so that the cases stay independent
