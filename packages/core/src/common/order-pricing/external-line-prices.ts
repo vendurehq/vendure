@@ -1,7 +1,8 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import type { ExternalLinePrice } from '../../config/order/order-pricing-strategy';
+import type { ExternalLinePrice, OrderLinePriceResult } from '../../config/order/order-pricing-strategy';
+import type { OrderLine } from '../../entity/order-line/order-line.entity';
 import { InternalServerError } from '../error/errors';
 
 import { isPromotionAdjustment } from './promotion-adjustments';
@@ -71,4 +72,44 @@ function checkLineParts(linePrice: ExternalLinePrice) {
         }
         sources.add(charge.adjustmentSource);
     }
+}
+
+/**
+ * The entry of `linePrices` of each line that was priced from one, by line. The lines of a kit
+ * are priced from their kit, never from an entry.
+ */
+export function linePricesOf(
+    entries: Array<{ line: OrderLine; kit?: unknown }>,
+    linePrices: ReadonlyMap<string, ExternalLinePrice> | undefined,
+): Map<OrderLine, ExternalLinePrice> {
+    const result = new Map<OrderLine, ExternalLinePrice>();
+    for (const { line, kit } of entries) {
+        const linePrice = !kit && line.id != null ? linePrices?.get(String(line.id)) : undefined;
+        if (linePrice) {
+            result.set(line, linePrice);
+        }
+    }
+    return result;
+}
+
+/**
+ * The result of a line priced from an entry of `linePrices`, with the discounts and charges of
+ * that entry marked `keep`, so they stay on the line until it is priced again. Its other parts are
+ * left as they are.
+ */
+export function withKeptParts(
+    result: OrderLinePriceResult,
+    linePrice: ExternalLinePrice,
+): OrderLinePriceResult {
+    const adjustments = new Set((linePrice.adjustments ?? []).map(a => `${a.type}:${a.adjustmentSource}`));
+    const charges = new Set((linePrice.charges ?? []).map(c => c.adjustmentSource));
+    return {
+        ...result,
+        adjustments: result.adjustments.map(a =>
+            !isPromotionAdjustment(a) && adjustments.has(`${a.type}:${a.adjustmentSource}`)
+                ? { ...a, keep: true }
+                : a,
+        ),
+        charges: result.charges.map(c => (charges.has(c.adjustmentSource) ? { ...c, keep: true } : c)),
+    };
 }

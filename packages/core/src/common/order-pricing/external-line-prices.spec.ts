@@ -1,7 +1,7 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
-import { linePriceMap } from './external-line-prices';
+import { linePriceMap, withKeptParts } from './external-line-prices';
 
 describe('linePriceMap()', () => {
     const erpDiscount = {
@@ -53,5 +53,49 @@ describe('linePriceMap()', () => {
         [[linePrice({ charges: [erpCharge, erpCharge] })], 'more than once'],
     ])('rejects invalid line prices %#', (linePrices, message) => {
         expect(() => linePriceMap(linePrices as any, [1, 2])).toThrow(message);
+    });
+});
+
+describe('withKeptParts()', () => {
+    it('marks only the discounts and charges of the line price', () => {
+        const part = (adjustmentSource: string, amount: number) => ({
+            adjustmentSource,
+            description: adjustmentSource,
+            amount,
+            amountWithTax: amount,
+        });
+        const discount = (adjustmentSource: string) => ({
+            ...part(adjustmentSource, -10),
+            type: AdjustmentType.PROMOTION,
+        });
+        const result = withKeptParts(
+            {
+                adjustments: [discount('PROMOTION:1'), discount('erp:ZGRP'), discount('loyalty')],
+                charges: [part('erp:DEPO', 100), part('gift-wrap', 50)],
+            } as any,
+            {
+                orderLineId: 1,
+                price: 1000,
+                priceIncludesTax: false,
+                adjustments: [
+                    {
+                        adjustmentSource: 'erp:ZGRP',
+                        type: AdjustmentType.PROMOTION,
+                        description: '',
+                        amount: -10,
+                    },
+                ],
+                charges: [{ adjustmentSource: 'erp:DEPO', description: '', amount: 100 }],
+            },
+        );
+        expect(result.adjustments.map(a => [a.adjustmentSource, a.keep])).toEqual([
+            ['PROMOTION:1', undefined],
+            ['erp:ZGRP', true],
+            ['loyalty', undefined],
+        ]);
+        expect(result.charges.map(c => [c.adjustmentSource, c.keep])).toEqual([
+            ['erp:DEPO', true],
+            ['gift-wrap', undefined],
+        ]);
     });
 });

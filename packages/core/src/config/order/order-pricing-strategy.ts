@@ -166,9 +166,10 @@ export interface OrderPricingInput {
      * no discounts or charges of its own. A `modification` run prices only the lines it changes,
      * and a `split` run none. The lines of a kit are priced from their kit, never from an entry.
      *
-     * A run without `linePrices` leaves the discounts and charges of the earlier entries on their
-     * lines, also on a line that it prices again. So a layer that prices lines from an external
-     * system passes `linePrices` on every run, an empty array when the system has no prices.
+     * The discounts and charges of an entry stay on the line, marked `keep`, until the line is
+     * priced again. A run without `linePrices` that prices the line again, for example after the
+     * external system timed out, removes them, so they never stay with a price they don't belong
+     * to. Its other discounts and charges stay.
      *
      * @since 4.0.0
      */
@@ -626,7 +627,8 @@ export interface OrderPricingStrategy extends InjectableStrategy {
      * move to `ArrangingPayment`.
      *
      * A layer over a strategy that reports them reports them too, unless the layer sets its own
-     * value.
+     * value. A layer whose `priceOrder()` returns its own result without calling `inner` sets it to
+     * `false`, so that the OrderProcess checks the shipping itself.
      *
      * @since 4.0.0
      */

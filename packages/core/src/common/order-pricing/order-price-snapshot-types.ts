@@ -61,8 +61,8 @@ export interface PricedAdjustment {
     /**
      * Set by the strategy on a non-promotion adjustment that stays on its line or shipping line,
      * such as an external system's discount on a line it priced. Such a part belongs to the line
-     * once it is stored: the next run's input has it, and it stays until the strategy returns the
-     * line without it. See {@link PricedPartSource}.
+     * once it is stored, with the flag: the next run's input has it, and it stays until the
+     * strategy returns the line without it. See {@link PricedPartSource}.
      *
      * @since 4.0.0
      */
@@ -92,10 +92,11 @@ export interface PricedAdjustment {
  * A part without a source belongs to the line. The input of the next run has it. A strategy marks
  * a part it adds with `keep` to store it so, for example the discounts and charges that an external
  * system gave a line, which must stay on the line in a later run that doesn't price the line
- * again, such as an order modification that doesn't change it. Vendure doesn't store the `keep`
- * flag: once stored, the part is the line's own. A strategy removes it by returning the line
- * without it. {@link DefaultOrderPricingStrategy} marks the parts of `OrderPricingInput.linePrices`
- * so, and replaces them when it prices the line again.
+ * again, such as an order modification that doesn't change it. Vendure stores the part with the
+ * `keep` flag, so the next run can tell it from the line's other parts. A strategy removes it by
+ * returning the line without it. {@link DefaultOrderPricingStrategy} marks the parts of
+ * `OrderPricingInput.linePrices` so, and removes them whenever it prices the line again: with a
+ * new entry it takes that entry's parts, and without one the line has none of them.
  *
  * @docsCategory orders
  * @docsPage OrderPricingStrategy
@@ -126,8 +127,8 @@ export interface PricedCharge {
     source?: PricedPartSource;
     /**
      * Set by the strategy on a charge that stays on its line, such as an external system's deposit
-     * on a line it priced. Such a charge belongs to the line once it is stored: the next run's
-     * input has it, and it stays until the strategy returns the line without it. See
+     * on a line it priced. Such a charge belongs to the line once it is stored, with the flag: the
+     * next run's input has it, and it stays until the strategy returns the line without it. See
      * {@link PricedPartSource}.
      *
      * @since 4.0.0
