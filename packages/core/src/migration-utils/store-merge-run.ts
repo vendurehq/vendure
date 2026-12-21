@@ -1416,43 +1416,36 @@ export class StoreMergeRun {
             // In markets mode the Market restriction already keeps the method out of the SalesChannels
             // of the other Stores, whose Markets it does not name. So only a SalesChannel restriction
             // of the group itself is carried over.
-            const limitedToSalesChannels =
+            const salesChannelLimit =
                 this.options.mode === 'salesChannels' || hasSalesChannelRestriction
-                    ? (
-                          await this.restrictToCoverage(
-                              salesChannels,
-                              keep.id,
-                              salesChannelCoverage,
-                              allSalesChannels.map(c => norm(c.id)),
-                          )
-                      ).limitedTo
-                    : undefined;
-            const salesChannelCodes = limitedToSalesChannels
-                ? { salesChannels: limitedToSalesChannels.map(salesChannelCode) }
+                    ? await this.restrictToCoverage(
+                          salesChannels,
+                          keep.id,
+                          salesChannelCoverage,
+                          allSalesChannels.map(c => norm(c.id)),
+                      )
+                    : { changed: false };
+            const salesChannelCodes = salesChannelLimit.limitedTo
+                ? { salesChannels: salesChannelLimit.limitedTo.map(salesChannelCode) }
                 : {};
-            if (this.options.mode === 'markets') {
-                const { limitedTo, changed } = await this.restrictToCoverage(
-                    markets,
-                    keep.id,
-                    coverage,
-                    allMarkets.map(m => norm(m.id)),
-                );
-                if (limitedTo && changed) {
-                    this.result.paymentMethods.push({
-                        code,
-                        from,
-                        action: 'limited-to-markets',
-                        markets: limitedTo.map(marketCode),
-                        ...salesChannelCodes,
-                    });
-                    continue;
-                }
-                if (from !== this.target.code) {
-                    this.result.paymentMethods.push({ code, from, action: 'moved', ...salesChannelCodes });
-                }
-                continue;
-            }
-            if (limitedToSalesChannels) {
+            const marketLimit =
+                this.options.mode === 'markets'
+                    ? await this.restrictToCoverage(
+                          markets,
+                          keep.id,
+                          coverage,
+                          allMarkets.map(m => norm(m.id)),
+                      )
+                    : { changed: false };
+            if (marketLimit.limitedTo && marketLimit.changed) {
+                this.result.paymentMethods.push({
+                    code,
+                    from,
+                    action: 'limited-to-markets',
+                    markets: marketLimit.limitedTo.map(marketCode),
+                    ...salesChannelCodes,
+                });
+            } else if (salesChannelLimit.limitedTo && salesChannelLimit.changed) {
                 this.result.paymentMethods.push({
                     code,
                     from,
@@ -1460,7 +1453,7 @@ export class StoreMergeRun {
                     ...salesChannelCodes,
                 });
             } else if (from !== this.target.code) {
-                this.result.paymentMethods.push({ code, from, action: 'moved' });
+                this.result.paymentMethods.push({ code, from, action: 'moved', ...salesChannelCodes });
             }
         }
         if (this.result.paymentMethods.some(m => m.action === 'removed-duplicate')) {

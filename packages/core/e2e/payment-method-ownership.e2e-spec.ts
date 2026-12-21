@@ -60,6 +60,16 @@ const CREATE_METHOD = gql`
             owner {
                 storeId
             }
+            salesChannels {
+                code
+            }
+        }
+    }
+`;
+const DELETE_METHOD = gql`
+    mutation DeleteMethod($id: ID!) {
+        deletePaymentMethod(id: $id) {
+            result
         }
     }
 `;
@@ -299,16 +309,7 @@ describe('PaymentMethod owners and Market restriction', () => {
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { paymentMethods } = await adminClient.query(METHODS);
         expect(paymentMethods.items.map((m: any) => m.code)).toEqual(['b-only']);
-        await adminClient.query(
-            gql`
-                mutation ($id: ID!) {
-                    deletePaymentMethod(id: $id) {
-                        result
-                    }
-                }
-            `,
-            { id: createPaymentMethod.id },
-        );
+        await adminClient.query(DELETE_METHOD, { id: createPaymentMethod.id });
     });
 
     it('offers a restricted method in its Markets only', async () => {
@@ -375,6 +376,29 @@ describe('PaymentMethod owners and Market restriction', () => {
         await expect(
             adminClient.query(UPDATE_METHOD, { input: { id: sharedId, salesChannelIds: [kiosk.id] } }),
         ).rejects.toThrow(`No SalesChannel with the id "${kiosk.id.replace(/^T_/, '')}" could be found`);
+        await expect(
+            adminClient.query(CREATE_METHOD, {
+                input: { ...methodInput('b-kiosk-only', 'default'), salesChannelIds: [kiosk.id] },
+            }),
+        ).rejects.toThrow(`No SalesChannel with the id "${kiosk.id.replace(/^T_/, '')}" could be found`);
+        const { paymentMethods } = await adminClient.query(METHODS);
+        expect(paymentMethods.items.map((m: any) => m.code)).toEqual(['shared']);
+    });
+
+    it('creates a method limited to SalesChannels', async () => {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const counter = await createSalesChannel(adminClient, { code: 'counter' });
+        const { createPaymentMethod } = await adminClient.query(CREATE_METHOD, {
+            input: { ...methodInput('counter-only', 'default'), salesChannelIds: [counter.id] },
+        });
+        expect(createPaymentMethod.salesChannels).toEqual([{ code: 'counter' }]);
+
+        expect(await methodCodes(counter.token)).toEqual(['shared', 'counter-only']);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
+
+        await adminClient.query(DELETE_METHOD, { id: createPaymentMethod.id });
+        const { deleteSalesChannel } = await adminClient.query(DELETE_SALES_CHANNEL, { id: counter.id });
+        expect(deleteSalesChannel.result).toBe(DeletionResult.DELETED);
     });
 
     it('copies a shared v3 method per Store, and each storefront pays with its own', async () => {

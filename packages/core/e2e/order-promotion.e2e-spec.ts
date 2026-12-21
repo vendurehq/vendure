@@ -836,17 +836,6 @@ describe('Promotions applied to Orders', () => {
                 );
             }
             const [inMarket, otherMarket] = markets;
-            const promotion = await createPromotion({
-                enabled: true,
-                name: 'Free in one Market',
-                conditions: [
-                    {
-                        code: marketCondition.code,
-                        arguments: [{ name: 'marketIds', value: JSON.stringify([inMarket.id]) }],
-                    },
-                ],
-                actions: [freeOrderAction],
-            });
             const totalInMarket = async (code: string) => {
                 await shopClient.asAnonymousUser();
                 shopClient.setMarketCode(code);
@@ -857,12 +846,29 @@ describe('Promotions applied to Orders', () => {
                 orderResultGuard.assertSuccess(addItemToOrder);
                 return addItemToOrder.totalWithTax;
             };
+            let promotionId: string | undefined;
             try {
+                const undiscounted = await totalInMarket(otherMarket.code);
+                expect(undiscounted).toBeGreaterThan(0);
+                const promotion = await createPromotion({
+                    enabled: true,
+                    name: 'Free in one Market',
+                    conditions: [
+                        {
+                            code: marketCondition.code,
+                            arguments: [{ name: 'marketIds', value: JSON.stringify([inMarket.id]) }],
+                        },
+                    ],
+                    actions: [freeOrderAction],
+                });
+                promotionId = promotion.id;
                 expect(await totalInMarket(inMarket.code)).toBe(0);
-                expect(await totalInMarket(otherMarket.code)).toBeGreaterThan(0);
+                expect(await totalInMarket(otherMarket.code)).toBe(undiscounted);
             } finally {
                 shopClient.setMarketCode(null);
-                await deletePromotion(promotion.id);
+                if (promotionId) {
+                    await deletePromotion(promotionId);
+                }
             }
         });
 

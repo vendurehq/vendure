@@ -17,8 +17,8 @@ import { Zone } from '../zone/zone.entity';
  * @description
  * A Market holds the commercial terms which a {@link Store} sells under: exactly one currency, the
  * prices which apply, the languages, the tax settings, the countries it sells into, and the
- * default tax and shipping {@link Zone}s. A Store usually has one Market per region and currency, so selling into
- * one region in two currencies takes two Markets.
+ * default tax and shipping {@link Zone}s. A Store usually has one Market per region and
+ * currency, so selling into one region in two currencies takes two Markets.
  *
  * Like a {@link SalesChannel}, a Market can narrow what the Store offers: its products (by
  * excluding some), its stock locations and its payment methods. An empty list means everything
