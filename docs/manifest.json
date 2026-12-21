@@ -42,7 +42,7 @@
               "title": "Order Pricing",
               "slug": "order-pricing",
               "file": "docs/guides/core-concepts/pricing/order-pricing.mdx",
-              "lastModified": "2026-12-12T23:46:50+01:00"
+              "lastModified": "2026-12-21T15:54:04+01:00"
             },
             {
               "title": "Buyer Visibility",
@@ -51,7 +51,7 @@
               "lastModified": "2026-12-07T23:31:52+01:00"
             }
           ],
-          "lastModified": "2026-12-21T13:52:43Z"
+          "lastModified": "2026-12-21T15:10:26Z"
         },
         {
           "title": "Products",
@@ -147,7 +147,7 @@
           "title": "Taxes",
           "slug": "taxes",
           "file": "docs/guides/core-concepts/taxes/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T15:54:04+01:00"
         },
         {
           "title": "User Management",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T14:17:41Z"
+              "lastModified": "2026-12-21T15:10:26Z"
             },
             {
               "title": "Storefront Migration",
@@ -345,7 +345,7 @@
               "title": "Order Pricing",
               "slug": "order-pricing",
               "file": "docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx",
-              "lastModified": "2026-12-21T11:58:45Z"
+              "lastModified": "2026-12-21T15:54:04+01:00"
             },
             {
               "title": "Role Assignments",
