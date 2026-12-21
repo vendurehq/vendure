@@ -32,7 +32,7 @@ describe('ChannelEnabledChecker', () => {
             storeAssignmentService as any,
             {} as any,
             new RequestContextCacheService(),
-            // No Market exclusions and no assortment list
+            // Empty Market and Sales Channel assortment lists
             { hasCatalogLinks: () => Promise.resolve(false) } as any,
         );
     });

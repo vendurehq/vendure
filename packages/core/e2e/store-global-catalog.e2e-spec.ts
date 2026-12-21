@@ -243,7 +243,7 @@ const storeNoteDocument = gql`
 `;
 
 // A Store with globalCatalog ALL_EXCEPT lists every global Product and Collection, also without a row.
-// A row with enabled false takes it off sale. A Store with SELECTED lists only those with a row.
+// A row with enabled false takes it off sale. A Store with ONLY lists only those with a row.
 describe('Store globalCatalog', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -358,7 +358,7 @@ describe('Store globalCatalog', () => {
         productEvents.length = 0;
     });
 
-    it('the first Store of a new install is ALL, and a new Store is SELECTED', async () => {
+    it('the first Store of a new install is ALL_EXCEPT, and a new Store is ONLY', async () => {
         const stores = await repository(Store).find({ order: { id: 'ASC' } });
         expect(stores.map(s => [s.code, s.globalCatalog])).toEqual([
             ['default-store', AssortmentMode.ALL_EXCEPT],
@@ -377,10 +377,10 @@ describe('Store globalCatalog', () => {
             await repository(ProductStore).delete({ productId: 1, storeId: 1 });
         });
 
-        it('is found and listed by the Admin API of an ALL Store, enabled', async () => {
+        it('is found and listed by the Admin API of an ALL_EXCEPT Store, enabled', async () => {
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(product?.storeListingStatus).toBe(StoreListingStatus.LISTED);
-            // A global context sees every Store which lists a Product: here the two ALL Stores
+            // A global context sees every Store which lists a Product: here the two ALL_EXCEPT Stores
             adminClient.setSalesChannelToken(null);
             const { productStoreListings } = await adminClient.query(storeListingsDocument, {
                 productId: 'T_1',
@@ -409,7 +409,7 @@ describe('Store globalCatalog', () => {
 
         // Its variants are listed there too, without Listings, and sold at their global prices
         // until the Store sets its own. So the shop can buy them and find them in search.
-        it('is listed in another ALL Store, which it was never assigned to, with variants at their global prices', async () => {
+        it('is listed in another ALL_EXCEPT Store, which it was never assigned to, with variants at their global prices', async () => {
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
@@ -465,8 +465,8 @@ describe('Store globalCatalog', () => {
         });
     });
 
-    // The default Store refuses removals, so these run in the other ALL Store.
-    describe('removing a global Product from an ALL Store', () => {
+    // The default Store refuses removals, so these run in the other ALL_EXCEPT Store.
+    describe('removing a global Product from an ALL_EXCEPT Store', () => {
         beforeAll(async () => {
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await listProductsInStores(adminClient, ['T_2'], [allChannelId]);
@@ -522,7 +522,7 @@ describe('Store globalCatalog', () => {
         });
     });
 
-    describe('removing the last variant of a global Product from an ALL Store', () => {
+    describe('removing the last variant of a global Product from an ALL_EXCEPT Store', () => {
         let variantIds: string[];
 
         beforeAll(async () => {
@@ -630,7 +630,7 @@ describe('Store globalCatalog', () => {
         });
     });
 
-    describe('a global Collection in an ALL Store', () => {
+    describe('a global Collection in an ALL_EXCEPT Store', () => {
         it('is listed without a row', async () => {
             asChannel('all-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
@@ -710,7 +710,7 @@ describe('Store globalCatalog', () => {
                 ],
             });
             childId = child.id;
-            // A Collection of the SELECTED Store, holding the same variants
+            // A Collection of the ONLY Store, holding the same variants
             await listProductsInStores(adminClient, ['T_11'], [selectedChannelId]);
             asChannel('selected-store');
             const { createCollection: owned } = await adminClient.query(createCollectionDocument, {
@@ -1047,18 +1047,18 @@ describe('Store globalCatalog', () => {
             expect(await searchCollectionProductIds(curvy.id)).toEqual(['T_2']);
             asChannel('all-store');
             expect(await searchCollectionProductIds(curvy.id)).toEqual(['T_2']);
-            // Neither the Collection nor the Product is in the SELECTED Store
+            // Neither the Collection nor the Product is in the ONLY Store
             asChannel('selected-store');
             expect(await searchCollectionProductIds(curvy.id)).toEqual([]);
         });
 
         // One filters job publishes the events of a Store's Collection in the Store's context and
         // those of a global Collection in a global context. The search plugin indexes the batch
-        // with the first event's context, here the SELECTED Store's, which doesn't list the global
+        // with the first event's context, here the ONLY Store's, which doesn't list the global
         // Collection's Product. The indexer still writes each variant's rows in its own Stores.
         // The events are published as the job does, but in one tick (see indexJobsOfOneBatch).
         it("indexes a Store's and a global Collection of one job in a batch", async () => {
-            // Product T_8 is in the SELECTED Store (see the membership rules above)
+            // Product T_8 is in the ONLY Store (see the membership rules above)
             const storeCollectionId = await createCollection('selected-store', 'own-collection', 'T_8');
             const globalCollectionId = await createCollection(
                 E2E_DEFAULT_SALES_CHANNEL_TOKEN,
@@ -1264,7 +1264,7 @@ describe('Store globalCatalog', () => {
             expect(events).toEqual([]);
         });
 
-        it('back to SELECTED takes them out of its search', async () => {
+        it('back to ONLY takes them out of its search', async () => {
             asChannel('switch-store');
             await setGlobalCatalog(AssortmentMode.ONLY);
             await vi.waitFor(() => expect(events.length).toBe(1));

@@ -1047,7 +1047,7 @@ describe('Markets', () => {
         });
 
         // A Seller context reads a Market's identity, not its Store's configuration
-        it("hides the Store's Zones, stock locations and exclusions of a Market from a Seller's admin", async () => {
+        it("hides the Store's Zones, stock locations and assortment list of a Market from a Seller's admin", async () => {
             await adminClient.asUserWithCredentials(priceListAdmin.emailAddress, priceListAdmin.password);
             adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(sellerId);
@@ -1366,8 +1366,8 @@ describe('Markets', () => {
         });
     });
 
-    describe('product exclusions', () => {
-        const exclusionsDocument = graphql(`
+    describe('the assortment list', () => {
+        const assortmentDocument = graphql(`
             mutation AddToMarketAssortment($input: MarketAssortmentInput!) {
                 addToMarketAssortment(input: $input) {
                     id
@@ -1427,7 +1427,7 @@ describe('Markets', () => {
         });
 
         it('hide an excluded variant in the Market only', async () => {
-            const { addToMarketAssortment } = await adminClient.query(exclusionsDocument, {
+            const { addToMarketAssortment } = await adminClient.query(assortmentDocument, {
                 input: { marketId: mxMarketId, productVariantIds: ['T_2'] },
             });
             expect(addToMarketAssortment.assortmentVariantIds).toEqual(['T_2']);
@@ -1503,7 +1503,7 @@ describe('Markets', () => {
         });
 
         it('hide a Product whose only variants which the Market sells are disabled', async () => {
-            await adminClient.query(exclusionsDocument, {
+            await adminClient.query(assortmentDocument, {
                 input: { marketId: mxMarketId, productVariantIds: ['T_3', 'T_4'] },
             });
             await adminClient.query(updateProductVariantsDocument, {
@@ -1525,7 +1525,7 @@ describe('Markets', () => {
         });
 
         it('hide a Product whose variants are all excluded, with the Product itself', async () => {
-            await adminClient.query(exclusionsDocument, {
+            await adminClient.query(assortmentDocument, {
                 input: { marketId: mxMarketId, productIds: ['T_1'] },
             });
             shopClient.setMarketCode('mx');
@@ -1534,7 +1534,7 @@ describe('Markets', () => {
             expect(result.products.totalItems).toBe(0);
         });
 
-        it('sell the variants again once the exclusions are removed', async () => {
+        it('sell the variants again once they leave the assortment list', async () => {
             const { removeFromMarketAssortment } = await adminClient.query(removeExclusionsDocument, {
                 input: { marketId: mxMarketId, productIds: ['T_1'], productVariantIds: ['T_2'] },
             });
@@ -1550,7 +1550,7 @@ describe('Markets', () => {
 
         it("refuse a Product which is not in the Store's catalog", async () => {
             await expect(
-                adminClient.query(exclusionsDocument, {
+                adminClient.query(assortmentDocument, {
                     input: { marketId: mxMarketId, productIds: ['T_999'] },
                 }),
             ).rejects.toThrow('No Product with the id');

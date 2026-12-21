@@ -642,7 +642,7 @@ describe('Import resolver', () => {
             expect(black.product.ownerStoreId).toBeNull();
             expect(await repository(ProductStore).countBy({ productId: black.productId })).toBe(0);
             expect(await repository(Listing).countBy({ productVariantId: In([black.id, white.id]) })).toBe(0);
-            // Both ALL Stores list the variants without a row. The default Store sells them at the
+            // Both ALL_EXCEPT Stores list the variants without a row. The default Store sells them at the
             // global price.
             expect(await shopVariants('shared-kettle', E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([
                 expect.objectContaining({ sku: 'KETTLE-B', price: 10000 }),

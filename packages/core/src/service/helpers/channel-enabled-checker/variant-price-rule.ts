@@ -12,7 +12,7 @@ import { previewOverlayOf } from '../price-preview/preview-context';
 
 // A ProductVariant is on sale in a Store only with an entry in a PriceList that can price it there:
 // an enabled list of the Store, or a global list (which prices only global variants), in any
-// currency. So an ALL Store sells a global variant without a Listing, at its global price. The
+// currency. So an ALL_EXCEPT Store sells a global variant without a Listing, at its global price. The
 // Shop API checks and the order item checks apply this rule through these functions. A variant
 // with a price only in another currency is listed, and its reason is PRICE_MISSING. The search
 // index is stricter: it disables a row which has no price in its currency.

@@ -209,7 +209,7 @@ export class ChannelEnabledChecker {
         return sellerOffered.has(String(entity.id));
     }
 
-    // Batched as hasPriceInStore() is: a global catalog in an ALL Store has no rows, so this is
+    // Batched as hasPriceInStore() is: a global catalog in an ALL_EXCEPT Store has no rows, so this is
     // the usual path for a list of entities.
     private isListedWithoutRow(
         ctx: RequestContext,
@@ -292,7 +292,7 @@ export class ChannelEnabledChecker {
      * SalesChannel: a ProductVariant which the Market does not exclude and the SalesChannel's
      * assortment offers, or a Product with at least one such variant which is also enabled,
      * listed and priced in the Store, as `applyToQuery()` requires of a variant. Adds nothing when neither
-     * can hide anything, as with a Market with no exclusions and an `ALL_EXCEPT` SalesChannel with
+     * can hide anything, as with a Market with an empty assortment list and an `ALL_EXCEPT` SalesChannel with
      * an empty list. The Shop API catalog reads, their counts and `getCatalogGateReason()` use the
      * same SQL, so they agree.
      *
@@ -403,7 +403,7 @@ export class ChannelEnabledChecker {
         return new Set(rows.map(row => String(row.id)));
     }
 
-    // Once for each request: whether the Market has exclusions, and whether the SalesChannel's
+    // Once for each request: whether the Market has an assortment list, and whether the SalesChannel's
     // assortment can hide anything. StoreService caches both across requests.
     private getCatalogGates(ctx: RequestContext): Promise<CatalogGates> {
         return this.requestContextCache.get(ctx, CacheKey.CatalogGates, () =>

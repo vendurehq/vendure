@@ -14,7 +14,7 @@ import { Ctx } from '../../decorators/request-context.decorator';
 
 /**
  * A Seller context reads a Market for its own price lists: its identity, currency and countries.
- * The Store's Zones, stock locations and catalog exclusions stay hidden from it, also when it
+ * The Store's Zones, stock locations and assortment lists stay hidden from it, also when it
  * reaches the Market through a price list.
  */
 function assertNotSellerContext(ctx: RequestContext): void {

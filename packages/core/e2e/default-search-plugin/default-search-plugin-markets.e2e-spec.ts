@@ -298,7 +298,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         await settled();
     });
 
-    it('a Market exclusion disables the row in that Market, and removing it enables the row again', async () => {
+    it("putting a variant on a Market's assortment list disables its row in that Market, and taking it off enables the row again", async () => {
         const megaMartId = String(numericId(m.megaMart.id));
         const marketId = (await kettlePrices()).get(megaMartId)?.marketId as number;
         adminClient.setSalesChannelToken(m.megaMart.token);

@@ -230,7 +230,7 @@ describe('Slug and SKU uniqueness per Store', () => {
         it('a Store product cannot take the slug of a global product listed in the Store', async () => {
             await newProduct(GLOBAL, 'global-chair');
             expect((await newProduct(ALL_TOKEN, 'global-chair')).slug).toBe('global-chair-2');
-            // The SELECTED Store does not list it
+            // The ONLY Store does not list it
             expect((await newProduct(SELECTED_TOKEN, 'global-chair')).slug).toBe('global-chair');
         });
 
@@ -259,7 +259,7 @@ describe('Slug and SKU uniqueness per Store', () => {
 
         it('a global product may take the slug of a Store which does not list it', async () => {
             await newProduct(OTHER_TOKEN, 'other-sofa');
-            // Only the Stores which list a global product count. The ALL Store has no such slug.
+            // Only the Stores which list a global product count. The ALL_EXCEPT Store has no such slug.
             const global = await newProduct(GLOBAL, 'other-sofa');
             expect(global.slug).toBe('other-sofa');
         });
@@ -315,7 +315,7 @@ describe('Slug and SKU uniqueness per Store', () => {
             expect(product?.id).toBe(own.id);
         });
 
-        it('without an ALL Store, a global product ignores the slugs of Stores', async () => {
+        it('without an ALL_EXCEPT Store, a global product ignores the slugs of Stores', async () => {
             const setAll = (globalCatalog: AssortmentMode) => {
                 adminClient.setSalesChannelToken(GLOBAL);
                 return adminClient.query(updateStore, {

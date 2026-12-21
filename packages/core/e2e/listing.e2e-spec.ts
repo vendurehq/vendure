@@ -95,7 +95,7 @@ const shopProductDocument = shopGraphql(`
 `);
 
 // A Listing is the shop's offer of a variant in a Store. Its status says whether the variant is
-// on sale there. An ALL Store lists a global variant without a Listing, as if it were LISTED.
+// on sale there. An ALL_EXCEPT Store lists a global variant without a Listing, as if it were LISTED.
 describe('Listing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -285,7 +285,7 @@ describe('Listing', () => {
         });
     });
 
-    describe('in an ALL Store', () => {
+    describe('in an ALL_EXCEPT Store', () => {
         // The storeListingStatus filter reads a Product which the Store lists without a row as LISTED
         it('filters a Product listed without a row as LISTED', async () => {
             asStore('listing-all');
@@ -344,7 +344,7 @@ describe('Listing', () => {
                 });
             const updateVariant = (input: Record<string, unknown>) =>
                 adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_1', ...input }] });
-            // Tracked only in the ALL Store, whose threshold applies
+            // Tracked only in the ALL_EXCEPT Store, whose threshold applies
             await updateVariant({ useGlobalOutOfStockThreshold: true, trackInventory: GlobalFlag.INHERIT });
             await updateStore('T_1', false, 0);
             await updateStore(allStoreId, true, -3);
@@ -451,7 +451,7 @@ describe('Listing', () => {
                 .filter(e => String(e.productVariant.id) === String(numericId(variantId)))
                 .map(e => e.variantCreated),
         ).toEqual([true, true]);
-        // The ALL Store lists the new global variant without a row, and gets no ListingEvent
+        // The ALL_EXCEPT Store lists the new global variant without a row, and gets no ListingEvent
         asStore('listing-all');
         expect((await adminVariant(variantId))?.storeIds).toEqual([allStoreId]);
         expect(

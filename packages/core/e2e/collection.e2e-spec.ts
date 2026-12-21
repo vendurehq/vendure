@@ -2786,7 +2786,7 @@ describe('Collection resolver', () => {
 
     // A global Collection's filters run once, in a global context, however many Stores list it.
     // Each Store's reads keep only the variants that Store sells.
-    describe('filters of a global Collection with an ONLY and an ALL Store', () => {
+    describe('filters of a global Collection with an ONLY and an ALL_EXCEPT Store', () => {
         const STORE_A_TOKEN = 'filters-selected-store';
         const STORE_B_TOKEN = 'filters-all-store';
         let storeAId: string;

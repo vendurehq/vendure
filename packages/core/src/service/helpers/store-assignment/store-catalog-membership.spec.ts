@@ -110,7 +110,7 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
         }
     }
 
-    it('has the global Products in the ALL Store, and in the SELECTED Store when selected or sold by a Seller', async () => {
+    it('has the global Products in the ALL_EXCEPT Store, and in the ONLY Store when assigned or sold by a Seller', async () => {
         expect((await idsOf(Product, 1, 'member', AssortmentMode.ALL_EXCEPT)).ids).toEqual([1, 2, 4]);
         expect((await idsOf(Product, 2, 'member', AssortmentMode.ONLY)).ids).toEqual([1, 3, 4]);
         expect((await idsOf(Product, 2, 'listed', AssortmentMode.ONLY)).ids).toEqual([3, 4]);

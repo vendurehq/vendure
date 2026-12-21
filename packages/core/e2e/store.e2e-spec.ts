@@ -410,7 +410,7 @@ describe('Store Admin API', () => {
             });
         });
 
-        it('defaults to the SELECTED global catalog and the default pool', async () => {
+        it('defaults to the ONLY global catalog and the default pool', async () => {
             const { createStore: store } = await adminClient.query(createStoreDocument, {
                 input: {
                     code: 'plain-store',

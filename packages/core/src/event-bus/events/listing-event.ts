@@ -37,7 +37,8 @@ export interface ListingStatusChange {
  * The `type` follows the listing rather than the row: `created` when the Store starts to list the
  * variant (listed or paused), `deleted` when it no longer does, and `updated` otherwise. A Store
  * lists some variants without a row (see {@link Listing}): for those, `entity` is an unsaved
- * Listing, whose `id` is undefined, with the status after the change.
+ * Listing, whose `id` is undefined, with the status after the change, or before it when the
+ * Store no longer lists the variant.
  *
  * `variantCreated` is `true` when the Listing is written as the variant is created. Creating a
  * variant publishes it only for the Stores in which the variant gets a Listing row: the active

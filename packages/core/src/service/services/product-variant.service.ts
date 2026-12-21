@@ -845,7 +845,7 @@ export class ProductVariantService {
         }
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
-        // (its owner Store, or an ALL Store for a global Product) lists the variant without a Listing
+        // (its owner Store, or an ALL_EXCEPT Store for a global Product) lists the variant without a Listing
         // too. Any other Store with a row for the Product gets a Listing and the Product's options.
         // The owner check above has allowed the variant, so the user needs no permission in those
         // Stores. For a Store-owned Product, `writeBasePrices` above writes any price supplied

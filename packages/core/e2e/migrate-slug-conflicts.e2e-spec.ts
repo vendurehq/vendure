@@ -213,7 +213,7 @@ describe('findSlugConflicts()', () => {
     });
 
     // A Store with globalCatalog ALL_EXCEPT holds every global entity, also without a row
-    it('reports a clash between an owned entity and a global one which an ALL Store lists', async () => {
+    it('reports a clash between an owned entity and a global one which an ALL_EXCEPT Store lists', async () => {
         const ds = connection();
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await createGlobalProduct('listed-in-all');

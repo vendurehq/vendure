@@ -164,7 +164,7 @@ export class Populator {
             if (globalCatalog && collection.ownerStoreId == null) {
                 // A Store whose globalCatalog is ALL_EXCEPT lists a global Collection without a row, so the
                 // row which create() may have written is removed. A Store whose globalCatalog is
-                // SELECTED lists it only with a row, which is written here if it is missing.
+                // ONLY lists it only with a row, which is written here if it is missing.
                 if (globalCatalog === AssortmentMode.ALL_EXCEPT) {
                     await this.storeAssignmentService.deleteRows(ctx, Collection, collection.id, [
                         ctx.storeId,

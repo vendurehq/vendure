@@ -518,7 +518,7 @@ describe('SearchIndexScopeMapper', () => {
     });
 
     describe('Markets', () => {
-        it('an exclusion re-prices the named Products and variants in that Market', async () => {
+        it('a change to the assortment list re-prices the named Products and variants in that Market', async () => {
             const scope = mapper.forMarketEvent({
                 ctx,
                 type: 'updated',

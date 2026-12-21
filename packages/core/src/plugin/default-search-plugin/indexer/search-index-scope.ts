@@ -155,7 +155,7 @@ const VARIANT_PRICE_FIELDS = [
 ] as const;
 
 /**
- * The Market settings, other than its tax settings and exclusions, which change its price rows. The
+ * The Market settings, other than its tax settings and assortment list, which change its price rows. The
  * tax settings are handled by the MarketTaxSettingsEvent, which is fired only when a value changes.
  */
 const MARKET_PRICE_FIELDS = ['currencyCode', 'stockLocationIds'] as const;
@@ -317,7 +317,7 @@ export function mergeSearchIndexScopes(...scopes: SearchIndexScope[]): SearchInd
  *   entries' variants; a list change touches the list's variants, or every variant when the list
  *   has a percentage adjustment, which applies to the variants that have no entry.
  * - A `PriceListValidityEvent`: each started and ended list, by the same rule.
- * - A Market exclusion: the named Products and variants in that Market. A new Market, or a change of
+ * - A change to a Market's assortment list: the named Products and variants in that Market. A new Market, or a change of
  *   its currency or stock locations: all its price rows. A deleted Market: its price rows go.
  * - A `StockMovementEvent`: the moved variants, in the Markets the movement's location serves.
  * - Store stock settings, or a Market's tax settings: all price rows of the Store's or Market's
