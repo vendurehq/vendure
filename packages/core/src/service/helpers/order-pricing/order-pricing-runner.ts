@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { idKey } from '@vendure/common/lib/shared-utils';
 import { createHash } from 'crypto';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -179,11 +180,11 @@ export class OrderPricingRunner {
         );
         // The prorated unit prices include the strategy's parts, by their per-unit value
         const quantities = new Map(
-            (workingCopy.lines ?? []).filter(l => l.id != null).map(l => [String(l.id), l.quantity]),
+            (workingCopy.lines ?? []).filter(l => l.id != null).map(l => [idKey(l.id), l.quantity]),
         );
         result.lines = addStrategyPartsToUnitPrices(
             result.lines,
-            orderLineId => quantities.get(String(orderLineId)) ?? 0,
+            orderLineId => quantities.get(idKey(orderLineId)) ?? 0,
         );
         result.shippingLines = markStrategyDiscounts(result.shippingLines, shippingLineId =>
             ownedBefore.shippingLines.get(String(shippingLineId)),
