@@ -18,7 +18,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { StoreEnabledChecker } from '../../service/helpers/store-enabled-checker/store-enabled-checker';
 import {
     getRelationTargetScope,
     isScopedRelationTarget,
@@ -50,7 +50,7 @@ export class CustomFieldRelationResolverService {
         private requestCache: RequestContextCacheService,
         private productPriceApplicator: ProductPriceApplicator,
         private translator: TranslatorService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private channelAssignmentService: ChannelAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
@@ -276,7 +276,7 @@ export class CustomFieldRelationResolverService {
         }
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Store.
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
             // Nor a Product or ProductVariant which the active buyer may not see, except on an Order
             // record, which keeps showing its variants
             if (appliesBuyerVisibility(ownerEntityName)) {

@@ -36,7 +36,7 @@ import {
  * The entity types which can be enabled or disabled per Store.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
 export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
@@ -51,11 +51,11 @@ export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
  * globally and enabled in that Store. `enabledInChannel` is `undefined` if the entity is not
  * assigned to the Store, in which case it is not available there either.
  *
- * This is the pure form of {@link ChannelEnabledChecker}, for code which already has both values,
+ * This is the pure form of {@link StoreEnabledChecker}, for code which already has both values,
  * such as search indexers.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
 export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean | undefined): boolean {
@@ -75,7 +75,7 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
  * `globalCatalog` is `ALL`, is enabled in the Store.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
 export interface EnabledInChannelFilter {
@@ -89,7 +89,7 @@ export interface EnabledInChannelFilter {
  * with `_and`.
  *
  * @docsCategory service-helpers
- * @docsPage ChannelEnabledChecker
+ * @docsPage StoreEnabledChecker
  * @since 4.0.0
  */
 export function enabledInChannelFilter(): EnabledInChannelFilter {
@@ -111,14 +111,14 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  * ```ts
  * export class MyCustomService {
  *   constructor(private connection: TransactionalConnection,
- *               private channelEnabledChecker: ChannelEnabledChecker) {}
+ *               private storeEnabledChecker: StoreEnabledChecker) {}
  *
  *   getAvailableVariants(ctx: RequestContext, productId: ID) {
  *     const qb = this.connection
  *       .getRepository(ctx, ProductVariant)
  *       .createQueryBuilder('variant')
  *       .where('variant.productId = :productId', { productId });
- *     this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+ *     this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
  *     return qb.getMany();
  *   }
  * }
@@ -128,7 +128,7 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
  * @since 4.0.0
  */
 @Injectable()
-export class ChannelEnabledChecker {
+export class StoreEnabledChecker {
     constructor(
         private channelAssignmentService: ChannelAssignmentService,
         private connection: TransactionalConnection,
@@ -180,7 +180,7 @@ export class ChannelEnabledChecker {
     /**
      * @description
      * Returns whether the Shop API catalog shows the entity in the active Store: the shop sells
-     * it, as {@link ChannelEnabledChecker.isEnabled} checks, or a Seller has an `APPROVED`
+     * it, as {@link StoreEnabledChecker.isEnabled} checks, or a Seller has an `APPROVED`
      * {@link Listing} of it in the Store (of the ProductVariant, or of a variant of the Product).
      * The entity must be enabled globally. Whether the shop's own offer is on sale is
      * `isEnabled()`.

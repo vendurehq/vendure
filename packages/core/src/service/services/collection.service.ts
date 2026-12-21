@@ -55,7 +55,7 @@ import { Job } from '../../job-queue/job';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -183,7 +183,7 @@ export class CollectionService implements OnModuleInit {
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
     ) {}
 
     /**
@@ -462,7 +462,7 @@ export class CollectionService implements OnModuleInit {
         if (ctx.apiType === 'shop') {
             // Only the variants which the Shop API shows and the active buyer may see, as in
             // Collection.productVariants. This also restricts the query to the active Store.
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'productvariant');
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'productvariant');
             await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'productvariant');
         } else if (readsSellerRowsOnly(ctx)) {
             if (!restrictToSellerRows(qb, ctx, 'productvariant')) {

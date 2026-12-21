@@ -6,7 +6,7 @@ import { RequestContextCacheService } from '../../../cache/request-context-cache
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
 
-import { ChannelEnabledChecker } from './channel-enabled-checker';
+import { StoreEnabledChecker } from './store-enabled-checker';
 import { getIdsPricedInStore } from './variant-price-rule';
 
 vi.mock('./variant-price-rule', () => ({
@@ -18,9 +18,9 @@ vi.mock('./variant-price-rule', () => ({
 
 const price = { price: 100, pricesIncludeTax: null, priceListId: 1, priceListCode: 'base' };
 
-describe('ChannelEnabledChecker', () => {
+describe('StoreEnabledChecker', () => {
     const ctx = { storeId: 1 } as unknown as RequestContext;
-    let checker: ChannelEnabledChecker;
+    let checker: StoreEnabledChecker;
 
     beforeEach(() => {
         vi.mocked(getIdsPricedInStore).mockClear();
@@ -28,7 +28,7 @@ describe('ChannelEnabledChecker', () => {
             getAssignment: () => Promise.resolve({ status: 'APPROVED' }),
             getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'APPROVED' } }),
         };
-        checker = new ChannelEnabledChecker(
+        checker = new StoreEnabledChecker(
             channelAssignmentService as any,
             {} as any,
             new RequestContextCacheService(),

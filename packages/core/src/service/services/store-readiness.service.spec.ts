@@ -19,8 +19,8 @@ vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOr
     ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
-vi.mock('../helpers/channel-enabled-checker/catalog-gates', async importOriginal => ({
-    ...(await importOriginal<typeof import('../helpers/channel-enabled-checker/catalog-gates')>()),
+vi.mock('../helpers/store-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/store-enabled-checker/catalog-gates')>()),
     catalogGateFailsCondition: vi.fn(() => '1 = 0'),
 }));
 

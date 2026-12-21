@@ -9,7 +9,7 @@ import { SchedulerModule } from '../scheduler/scheduler.module';
 
 import { ActiveOrderService } from './helpers/active-order/active-order.service';
 import { ChannelAssignmentService } from './helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from './helpers/channel-enabled-checker/channel-enabled-checker';
+import { StoreEnabledChecker } from './helpers/store-enabled-checker/store-enabled-checker';
 import { ConfigArgService } from './helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from './helpers/custom-field-relation/custom-field-relation.service';
 import { CustomerStoreLinkService } from './helpers/customer-store-link/customer-store-link.service';
@@ -188,7 +188,7 @@ const helpers = [
     CustomerStoreLinkService,
     StoreLinkService,
     ChannelAssignmentService,
-    ChannelEnabledChecker,
+    StoreEnabledChecker,
     OwnerAccessChecker,
     StoreAssignmentService,
     TranslatorService,

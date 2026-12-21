@@ -2,7 +2,7 @@
  * Per-channel `enabled` for Products and ProductVariants (#3777).
  *
  * `Product.enabled` / `ProductVariant.enabled` stay global. `enabledInChannel` is the per-channel
- * value, `true` by default. They combine as a master switch (see `ChannelEnabledChecker`):
+ * value, `true` by default. They combine as a master switch (see `StoreEnabledChecker`):
  * available in a Channel = enabled globally AND enabled in that Channel.
  *
  * The tests run in order and share the state they set up, like the other e2e specs.

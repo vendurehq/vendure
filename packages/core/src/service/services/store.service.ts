@@ -68,7 +68,7 @@ import {
     CatalogLinkOwner,
     catalogLinkPropertiesOf,
     catalogLinksExist,
-} from '../helpers/channel-enabled-checker/catalog-gates';
+} from '../helpers/store-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {

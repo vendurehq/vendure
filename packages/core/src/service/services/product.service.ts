@@ -38,7 +38,7 @@ import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-op
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { StoreListingChange } from '../../event-bus/events/store-listing-change';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
@@ -84,7 +84,7 @@ export class ProductService {
         private translator: TranslatorService,
         private productOptionGroupService: ProductOptionGroupService,
         private roleService: RoleService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private buyerVisibilityService: BuyerVisibilityService,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
@@ -136,7 +136,7 @@ export class ProductService {
         });
         if (ctx.apiType === 'shop') {
             // Nor a Product which the Market and SalesChannel hide: one with no variant they offer
-            await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+            await this.storeEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
             // Nor a Product with no variant which the active buyer may see
             await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
             // A filter on the SKU (which a plugin can add to the Shop API filter) matches only the
@@ -300,7 +300,7 @@ export class ProductService {
         await this.assetService.updateEntityAssets(ctx, product, input);
         // A global context with several Stores has no Store to enable the Product in
         if (!heldInNoStore && ctx.store) {
-            await this.channelEnabledChecker.updateEnabledInChannel(
+            await this.storeEnabledChecker.updateEnabledInChannel(
                 ctx,
                 Product,
                 product.id,
@@ -353,7 +353,7 @@ export class ProductService {
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, Product, input, updatedProduct);
-        await this.channelEnabledChecker.updateEnabledInChannel(ctx, Product, updatedProduct.id, input);
+        await this.storeEnabledChecker.updateEnabledInChannel(ctx, Product, updatedProduct.id, input);
         await this.eventBus.publish(new ProductEvent(ctx, updatedProduct, 'updated', input));
 
         return assertFound(this.findOne(ctx, updatedProduct.id));
@@ -420,7 +420,7 @@ export class ProductService {
             return [];
         }
         const ids = unique(productsWithVariants.map(p => p.id));
-        await this.channelEnabledChecker.assertNotSellerOwned(ctx, Product, ids);
+        await this.storeEnabledChecker.assertNotSellerOwned(ctx, Product, ids);
         await this.slugValidator.assertNoConflictsInStore(ctx, ProductTranslation, ids, store.id);
         const listingChanges = await this.channelAssignmentService.trackStoreListing(
             ctx,
@@ -435,7 +435,7 @@ export class ProductService {
         // on sale there (see ChannelAssignmentService.relistInStore). An explicit `enabledInChannel`
         // in the input is applied after it, and wins. Assigning variants does not touch the Product's row.
         await this.channelAssignmentService.relistInStore(ctx, Product, ids, store.id);
-        await this.channelEnabledChecker.updateEnabledInChannel(ctx, Product, ids, options, store.id);
+        await this.storeEnabledChecker.updateEnabledInChannel(ctx, Product, ids, options, store.id);
         await this.productVariantService.addVariantsToStore(
             ctx,
             productsWithVariants.flatMap(p => p.variants.map(v => v.id)),
@@ -533,7 +533,7 @@ export class ProductService {
             ids,
             store.id,
         );
-        await this.channelEnabledChecker.updateEnabledInChannel(
+        await this.storeEnabledChecker.updateEnabledInChannel(
             ctx,
             Product,
             ids,

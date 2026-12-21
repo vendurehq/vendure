@@ -151,7 +151,7 @@ import { OrderStateTransitionEvent } from '../../event-bus/events/order-state-tr
 import { RefundEvent } from '../../event-bus/events/refund-event';
 import { RefundStateTransitionEvent } from '../../event-bus/events/refund-state-transition-event';
 import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-event';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -334,7 +334,7 @@ export class OrderService implements OnApplicationBootstrap {
         private requestCache: RequestContextCacheService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private requestContextService: RequestContextService,
         private buyerIdentityService: BuyerIdentityService,
         private buyerVisibilityService: BuyerVisibilityService,
@@ -1341,7 +1341,7 @@ export class OrderService implements OnApplicationBootstrap {
                 continue;
             }
             // The Market and SalesChannel of the request may hide it too
-            const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
+            const gateReason = await this.storeEnabledChecker.getCatalogGateReason(ctx, variant);
             if (gateReason) {
                 errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
                 continue;
@@ -1632,8 +1632,8 @@ export class OrderService implements OnApplicationBootstrap {
             });
         }
         const [variantEnabled, productEnabled] = await Promise.all([
-            this.channelEnabledChecker.isEnabled(ctx, ProductVariant, variant),
-            this.channelEnabledChecker.isEnabled(ctx, Product, variant.product),
+            this.storeEnabledChecker.isEnabled(ctx, ProductVariant, variant),
+            this.storeEnabledChecker.isEnabled(ctx, Product, variant.product),
         ]);
         return variantEnabled && productEnabled;
     }

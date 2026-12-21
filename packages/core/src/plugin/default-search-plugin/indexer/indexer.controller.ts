@@ -38,8 +38,8 @@ import { variantOfferedInStoreCondition } from '../../../service/helpers/channel
 import {
     catalogGateFailsCondition,
     findCatalogGates,
-} from '../../../service/helpers/channel-enabled-checker/catalog-gates';
-import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+} from '../../../service/helpers/store-enabled-checker/catalog-gates';
+import { isEnabledInChannel } from '../../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { StoreService } from '../../../service/services/store.service';

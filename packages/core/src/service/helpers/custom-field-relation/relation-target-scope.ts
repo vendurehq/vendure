@@ -55,7 +55,7 @@ export interface RelationTargetScope {
     softDeletable: boolean;
     /**
      * The target is a Product or ProductVariant. The Shop API returns only those available in the
-     * active Store (see `ChannelEnabledChecker`).
+     * active Store (see `StoreEnabledChecker`).
      */
     channelEnabled: boolean;
     /**

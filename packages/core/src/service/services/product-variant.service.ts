@@ -50,7 +50,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
@@ -199,7 +199,7 @@ export class ProductVariantService {
         private slugValidator: SlugValidator,
         private buyerIdentityService: BuyerIdentityService,
         private buyerVisibilityService: BuyerVisibilityService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private requestContextService: RequestContextService,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
@@ -440,7 +440,7 @@ export class ProductVariantService {
 
         if (ctx.apiType === 'shop') {
             // Also restricts the query to the active Store
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
             // Nor a variant which the active buyer may not see
             await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, qb.alias);
         } else if (readsSellerRowsOnly(ctx)) {
@@ -492,8 +492,8 @@ export class ProductVariantService {
 
         if (isShop) {
             // Both the Product and the variant must be available in the active Store
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, Product, 'product');
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, Product, 'product');
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
             // The Collection itself stays, even when the buyer may see none of its variants
             await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, qb.alias);
         }
@@ -816,7 +816,7 @@ export class ProductVariantService {
                 if (productOwner.ownerSellerId != null) {
                     // The shop never sells a variant of a Seller's Product (see ProductService.create())
                     for (const storeId of contextStoreIds) {
-                        await this.channelEnabledChecker.updateEnabledInChannel(
+                        await this.storeEnabledChecker.updateEnabledInChannel(
                             ctx,
                             ProductVariant,
                             createdVariant.id,
@@ -825,7 +825,7 @@ export class ProductVariantService {
                         );
                     }
                 } else if (!heldInNoStore && ctx.store) {
-                    await this.channelEnabledChecker.updateEnabledInChannel(
+                    await this.storeEnabledChecker.updateEnabledInChannel(
                         ctx,
                         ProductVariant,
                         createdVariant.id,
@@ -977,7 +977,7 @@ export class ProductVariantService {
                 );
             }
             await this.withListingEvents(ctx, [updatedVariant], [ctx.storeId], () =>
-                this.channelEnabledChecker.updateEnabledInChannel(
+                this.storeEnabledChecker.updateEnabledInChannel(
                     ctx,
                     ProductVariant,
                     updatedVariant.id,
@@ -1120,7 +1120,7 @@ export class ProductVariantService {
      * {@link BuyerIdentityService}.
      *
      * Returns `undefined` if the variant or its Product is not available in the active Store, or
-     * the request's Market or SalesChannel hides it (see {@link ChannelEnabledChecker}). Then the
+     * the request's Market or SalesChannel hides it (see {@link StoreEnabledChecker}). Then the
      * strategy does not run. It also returns `undefined` if
      * the strategy gives no price for this buyer. The result has the `metadata`
      * of the strategy result. It is not a field of the GraphQL `BuyerPrice` type, but a field resolver
@@ -1150,7 +1150,7 @@ export class ProductVariantService {
         }
         if (
             !(await this.hasOffer(ctx, variant, sellerId)) ||
-            (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant)) ||
+            (await this.storeEnabledChecker.getCatalogGateReason(ctx, variant)) ||
             !(await this.buyerVisibilityService.isVisibleToBuyer(ctx, variant.id, { buyer: options.buyer }))
         ) {
             return undefined;
@@ -1396,7 +1396,7 @@ export class ProductVariantService {
     ): Promise<ProductVariantOffer[]> {
         // Buyer visibility hides every offer of the variant, or none
         if (
-            (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant)) ||
+            (await this.storeEnabledChecker.getCatalogGateReason(ctx, variant)) ||
             !(await this.buyerVisibilityService.isVisibleToBuyer(ctx, variant.id, { buyer: visibilityBuyer }))
         ) {
             return [];
@@ -1530,7 +1530,7 @@ export class ProductVariantService {
             this.runBuyerPriceStrategy(ctx, variant, { quantity, buyer, sellerId }),
             this.getSaleableStockLevel(ctx, offerVariant, { sellerId, orderId }),
         ]);
-        // A variant with no price at all in the Store is NOT_LISTED (see ChannelEnabledChecker), so
+        // A variant with no price at all in the Store is NOT_LISTED (see StoreEnabledChecker), so
         // no catalog price here means none in the currency of the context. A buyer price makes the
         // offer purchasable also without a catalog price: the strategy may price it on its own.
         const reason: NotPurchasableReason | undefined = !buyerPrice
@@ -1598,7 +1598,7 @@ export class ProductVariantService {
                         storeId: ctx.storeId,
                         sellerId,
                     });
-        return listed ? this.channelEnabledChecker.getCatalogGateReason(ctx, variant) : 'NOT_LISTED';
+        return listed ? this.storeEnabledChecker.getCatalogGateReason(ctx, variant) : 'NOT_LISTED';
     }
 
     private async findPurchasableStatus(
@@ -1686,7 +1686,7 @@ export class ProductVariantService {
      */
     private async isAvailableInActiveChannel(ctx: RequestContext, variant: ProductVariant): Promise<boolean> {
         const [variantEnabled, productEnabled] = await Promise.all([
-            this.channelEnabledChecker.isEnabled(ctx, ProductVariant, variant),
+            this.storeEnabledChecker.isEnabled(ctx, ProductVariant, variant),
             this.requestCache.get(
                 ctx,
                 `ProductVariantService.productEnabled(${variant.productId})`,
@@ -1698,7 +1698,7 @@ export class ProductVariantService {
                             select: { id: true, enabled: true },
                             loadEagerRelations: false,
                         }));
-                    return !!product && this.channelEnabledChecker.isEnabled(ctx, Product, product);
+                    return !!product && this.storeEnabledChecker.isEnabled(ctx, Product, product);
                 },
             ),
         ]);
@@ -1817,7 +1817,7 @@ export class ProductVariantService {
         store: Store,
         options: { priceFactor?: number | null; enabledInChannel?: boolean | null } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
-        await this.channelEnabledChecker.assertNotSellerOwned(ctx, ProductVariant, productVariantIds);
+        await this.storeEnabledChecker.assertNotSellerOwned(ctx, ProductVariant, productVariantIds);
         return this.addVariantsToStoreUnchecked(ctx, productVariantIds, store, options);
     }
 
@@ -1896,7 +1896,7 @@ export class ProductVariantService {
         // variants, after assignToChannels() has copied the data of the existing assignments, so
         // that an explicit `enabledInChannel` wins.
         await this.channelAssignmentService.relistInStore(ctx, ProductVariant, assignedVariantIds, store.id);
-        await this.channelEnabledChecker.updateEnabledInChannel(
+        await this.storeEnabledChecker.updateEnabledInChannel(
             ctx,
             ProductVariant,
             assignedVariantIds,
@@ -2109,7 +2109,7 @@ export class ProductVariantService {
             return;
         }
         await this.withListingEvents(ctx, variants, [storeId], () =>
-            this.channelEnabledChecker.updateEnabledInChannel(
+            this.storeEnabledChecker.updateEnabledInChannel(
                 ctx,
                 ProductVariant,
                 variants.map(v => v.id),
