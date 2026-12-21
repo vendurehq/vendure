@@ -21,7 +21,7 @@ interface GlobalStockSetting<T> {
 
 const trackInventorySetting: GlobalStockSetting<boolean> = {
     column: 'trackInventory',
-    helper: 'migrateTrackInventoryToChannels',
+    helper: 'migrateTrackInventoryToStores',
     // sqlite and mysql return 0/1, postgres returns a boolean.
     parse: value => value === true || value === 1 || value === '1' || value === 't' || value === 'true',
     toSql: value => (value ? 'TRUE' : 'FALSE'),
@@ -29,7 +29,7 @@ const trackInventorySetting: GlobalStockSetting<boolean> = {
 
 const outOfStockThresholdSetting: GlobalStockSetting<number> = {
     column: 'outOfStockThreshold',
-    helper: 'migrateOutOfStockThresholdToChannels',
+    helper: 'migrateOutOfStockThresholdToStores',
     parse: value => {
         // Some drivers return integers as strings.
         const n = Number(value);

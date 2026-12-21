@@ -50,8 +50,16 @@
     "types": "dist/index.d.ts",
     "files": [
         "dist/**/*",
-        "cli/**/*"
+        "cli/**/*",
+        "upgrade"
     ],
+    "typesVersions": {
+        "*": {
+            "upgrade": [
+                "dist/upgrade.d.ts"
+            ]
+        }
+    },
     "dependencies": {
         "@apollo/server": "^5.5.1",
         "@as-integrations/express5": "^1.1.2",

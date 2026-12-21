@@ -21,7 +21,7 @@ export const upgradePreviewDefinition = defineCommand({
         'answer makes the run incomplete, with a need for a person.',
     keywords: ['database', 'channels', 'stores', 'roles', 'upgrade', 'v3', 'v4', 'preview', 'dry run'],
     behavior: 'readonly',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./upgrade-preview.schema.js'),
     errors: [
         configUnreadable,
@@ -38,7 +38,7 @@ export const upgradePreviewDefinition = defineCommand({
     examples: [
         'vendure migrate upgrade preview',
         'vendure migrate upgrade preview --only role-assignments',
-        'vendure migrate upgrade preview --output preview.json',
+        'vendure migrate upgrade preview --out preview.json',
         'vendure migrate upgrade preview --compare preview.json',
         'vendure migrate upgrade preview --default-channel-assignments store',
         'vendure migrate upgrade preview --seller bobs-parts --seller carols-crafts --seller-and-store alices-wares --store wholesale',

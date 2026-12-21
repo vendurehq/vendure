@@ -8,7 +8,7 @@ import {
     isFailedResult,
     isIncompleteResult,
 } from '@vendure/common/lib/command';
-import type { OrderPricingBackfillPreview } from '@vendure/core';
+import type { OrderPricingBackfillPreview } from '@vendure/core/upgrade';
 
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import { run as runFinish } from '../finish/upgrade-finish.run.js';
@@ -138,7 +138,7 @@ export async function run(input: UpgradeRehearseInput, ctx: CommandContext) {
                 config: input.config,
                 dbUrl: input.dbUrl,
                 decisions: input.decisions,
-                outputDir: input.outputDir,
+                out: input.out,
             },
             ctx,
         );

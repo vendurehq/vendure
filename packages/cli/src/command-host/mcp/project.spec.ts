@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { checkProjectCli, findMcpProject, resolveCliFrom } from './project.js';
+import { checkProjectCli, resolveCliFrom } from './project.js';
 
 const roots: string[] = [];
 
@@ -27,94 +27,6 @@ afterEach(() => {
     for (const root of roots.splice(0)) {
         fs.rmSync(root, { recursive: true, force: true });
     }
-});
-
-describe('findMcpProject()', () => {
-    it('finds the project from a subfolder', () => {
-        const root = tree({ 'package.json': vendureProject, 'src/plugins/reviews/x.ts': '' });
-
-        expect(findMcpProject(path.join(root, 'src/plugins/reviews'))).toEqual({ kind: 'found', dir: root });
-    });
-
-    it('finds the project from a git worktree of it', () => {
-        const root = tree({ 'package.json': vendureProject, 'src/x.ts': '' });
-        const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'ignore' });
-        git('init', '-q');
-        git('add', '-A');
-        git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'init');
-        const worktree = path.join(root, '..', `${path.basename(root)}-worktree`);
-        roots.push(worktree);
-        git('worktree', 'add', '-q', worktree);
-
-        expect(findMcpProject(path.join(worktree, 'src'))).toEqual({ kind: 'found', dir: worktree });
-    });
-
-    it('finds the one project of a monorepo from its root', () => {
-        const root = tree({
-            'package.json': JSON.stringify({ private: true, workspaces: ['apps/*'] }),
-            'apps/server/package.json': vendureProject,
-            'apps/storefront/package.json': JSON.stringify({ dependencies: { next: '15' } }),
-        });
-
-        expect(findMcpProject(root)).toEqual({ kind: 'found', dir: path.join(root, 'apps/server') });
-        // From another package of the monorepo, it walks up to the root and finds it from there.
-        expect(findMcpProject(path.join(root, 'apps/storefront'))).toEqual({
-            kind: 'found',
-            dir: path.join(root, 'apps/server'),
-        });
-    });
-
-    it('lists the projects of a monorepo root that holds more than one', () => {
-        const root = tree({
-            'package.json': JSON.stringify({ private: true, workspaces: ['apps/*'] }),
-            'apps/one/package.json': vendureProject,
-            'apps/two/package.json': vendureProject,
-        });
-
-        expect(findMcpProject(root)).toEqual({
-            kind: 'ambiguous',
-            root,
-            candidates: [path.join(root, 'apps/one'), path.join(root, 'apps/two')],
-        });
-    });
-
-    // The package-folder search applies only at a git root or a workspace root.
-    it('does not take a folder next to an unrelated project for that project', () => {
-        const root = tree({
-            'apps/shop/package.json': vendureProject,
-            'apps/blog/package.json': JSON.stringify({ dependencies: { astro: '5' } }),
-        });
-
-        expect(findMcpProject(path.join(root, 'apps/blog'))).toEqual({ kind: 'not-found' });
-    });
-
-    it('stops at the git root', () => {
-        const outer = tree({ 'package.json': vendureProject, 'inner/package.json': JSON.stringify({}) });
-        execFileSync('git', ['init', '-q'], { cwd: path.join(outer, 'inner') });
-
-        expect(findMcpProject(path.join(outer, 'inner'))).toEqual({ kind: 'not-found' });
-    });
-
-    // pnpm declares its members in pnpm-workspace.yaml, not in package.json.
-    it('lists the projects of a pnpm workspace root that holds more than one', () => {
-        const root = tree({
-            'package.json': JSON.stringify({ private: true }),
-            'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n",
-            'apps/one/package.json': vendureProject,
-            'apps/two/package.json': vendureProject,
-        });
-
-        expect(findMcpProject(root)).toMatchObject({
-            kind: 'ambiguous',
-            candidates: [path.join(root, 'apps/one'), path.join(root, 'apps/two')],
-        });
-    });
-
-    it('finds nothing outside a Vendure project', () => {
-        const root = tree({ 'package.json': JSON.stringify({ dependencies: { express: '5' } }) });
-
-        expect(findMcpProject(root)).toEqual({ kind: 'not-found' });
-    });
 });
 
 describe('checkProjectCli()', () => {

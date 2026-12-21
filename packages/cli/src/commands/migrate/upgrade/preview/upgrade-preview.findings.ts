@@ -1,7 +1,11 @@
 import type { PersonNeed } from '@vendure/common/lib/command';
-import type { SellerChannelKind } from '@vendure/core';
+import {
+    type DefaultChannelAssignments,
+    type SellerChannelKind,
+    UPGRADE_DECISIONS_FILE,
+    V4UpgradeDecisions,
+} from '@vendure/common/lib/upgrade-steps';
 
-import { DECISIONS_FILE_NAME, UpgradeDecisions } from '../decisions-file.js';
 import type { Finding } from '../preflight.js';
 
 import type { UpgradePreviewOutput } from './upgrade-preview.schema.js';
@@ -42,8 +46,8 @@ const DOCS_DATABASE_MIGRATION = `${DOCS}/database-migration`;
 
 /** The decisions that the preview ran with: the decisions file, and the flags that override it. */
 export interface PreviewDecisions {
-    decisions: UpgradeDecisions;
-    defaultChannelAssignments?: 'global' | 'store';
+    decisions: V4UpgradeDecisions;
+    defaultChannelAssignments?: DefaultChannelAssignments;
     sellerChannels?: Record<string, SellerChannelKind>;
 }
 
@@ -52,7 +56,7 @@ function decide(key: string, description: string, message: string, code: string,
         code,
         severity: 'decision',
         message,
-        fix: { description: `Set "${key}" in ${DECISIONS_FILE_NAME}: ${description}` },
+        fix: { description: `Set "${key}" in ${UPGRADE_DECISIONS_FILE}: ${description}` },
         docs,
     };
 }

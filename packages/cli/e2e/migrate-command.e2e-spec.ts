@@ -7,6 +7,7 @@
  */
 import type { CommandDefinition } from '@vendure/common/lib/command';
 import * as fs from 'fs-extra';
+import * as os from 'os';
 import * as path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +21,11 @@ const MIGRATIONS_DIR = path.join(TEST_PROJECT_DIR, 'migrations');
 
 /** Runs a command through the host. `inProject: false` runs it where no project is found. */
 function runIn(def: CommandDefinition, input: Record<string, unknown>, { inProject = true } = {}) {
-    return runCommandInHarness(def, input, { projectRoot: inProject ? TEST_PROJECT_DIR : undefined });
+    return runCommandInHarness(def, input, {
+        projectRoot: inProject ? TEST_PROJECT_DIR : undefined,
+        // The CLI package is itself a project, so the working directory is one with no project above it.
+        cwd: inProject ? undefined : os.tmpdir(),
+    });
 }
 
 const generate = (input: Record<string, unknown>) => runIn(generateMigrationDefinition, input);
@@ -77,7 +82,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
         it('generates a migration in a Vendure project', async () => {
             process.chdir(TEST_PROJECT_DIR);
 
-            const result = await generate({ name: 'AddTestEntity', outputDir: MIGRATIONS_DIR });
+            const result = await generate({ name: 'AddTestEntity', out: MIGRATIONS_DIR });
 
             expect(result.envelope.status).toBe('ok');
             expect(result.envelope.output).toMatchObject({
@@ -86,6 +91,24 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
             });
             const files = await fs.readdir(MIGRATIONS_DIR);
             expect(files.find(f => f.includes('AddTestEntity'))).toBeDefined();
+        });
+
+        // The project is selected with --project from the folder that holds it, and the paths the
+        // caller gives stay relative to that folder, not to the project.
+        it('generates in the project that --project selects, with --out relative to where it ran', async () => {
+            const startedIn = path.dirname(TEST_PROJECT_DIR);
+            process.chdir(startedIn);
+
+            const result = await runCommandInHarness(
+                generateMigrationDefinition,
+                { name: 'FromTheParent', project: 'test-project', out: 'test-project/migrations' },
+                { projectRoot: undefined, cwd: startedIn },
+            );
+
+            expect(result.envelope.error?.message).toBeUndefined();
+            expect(result.envelope.status).toBe('ok');
+            expect((await fs.readdir(MIGRATIONS_DIR)).some(f => f.includes('FromTheParent'))).toBe(true);
+            expect(await fs.pathExists(path.join(TEST_PROJECT_DIR, 'test-project'))).toBe(false);
         });
 
         it.each(['123-invalid', 'test migration', 'test@migration', 'a'])(
@@ -106,7 +129,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
             async name => {
                 process.chdir(TEST_PROJECT_DIR);
 
-                const result = await generate({ name, outputDir: MIGRATIONS_DIR });
+                const result = await generate({ name, out: MIGRATIONS_DIR });
 
                 expect(result.envelope.status).toBe('ok');
             },
@@ -128,7 +151,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
             const customDir = path.join(TEST_PROJECT_DIR, 'custom-migrations');
             await fs.ensureDir(customDir);
             try {
-                const result = await generate({ name: 'CustomDirTest', outputDir: customDir });
+                const result = await generate({ name: 'CustomDirTest', out: customDir });
 
                 expect(result.envelope.status).toBe('ok');
                 const files = await fs.readdir(customDir);
@@ -161,7 +184,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
                 'export class Partial1234567890 {}',
             );
 
-            const result = await generate({ name: 'RecoveryTest', outputDir: MIGRATIONS_DIR });
+            const result = await generate({ name: 'RecoveryTest', out: MIGRATIONS_DIR });
 
             expect(result.envelope.status).toBe('ok');
         });
@@ -191,9 +214,9 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
 
         it('runs pending migrations', async () => {
             process.chdir(TEST_PROJECT_DIR);
-            expect(
-                (await generate({ name: 'TestMigration', outputDir: MIGRATIONS_DIR })).envelope.status,
-            ).toBe('ok');
+            expect((await generate({ name: 'TestMigration', out: MIGRATIONS_DIR })).envelope.status).toBe(
+                'ok',
+            );
 
             const result = await runPending();
 
@@ -206,7 +229,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
         // #5001 — a `migrations` glob that stopped matching must not be reported as "up to date"
         it('fails when no migration file matches but migrations have already been applied', async () => {
             process.chdir(TEST_PROJECT_DIR);
-            await generate({ name: 'TestMigration', outputDir: MIGRATIONS_DIR });
+            await generate({ name: 'TestMigration', out: MIGRATIONS_DIR });
             expect((await runPending()).envelope.output).toMatchObject({
                 migrationsRan: [expect.any(String)],
             });
@@ -230,7 +253,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
         // `migrations` table must not be taken to mean an empty database
         it('reports schema drift on a database with tables but no migration history', async () => {
             process.chdir(TEST_PROJECT_DIR);
-            await generate({ name: 'TestMigration', outputDir: MIGRATIONS_DIR });
+            await generate({ name: 'TestMigration', out: MIGRATIONS_DIR });
             await runPending();
 
             // Leave the tables in place but clear the history, which is what a `synchronize: true`
@@ -294,7 +317,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
 
         it('reverts the last migration', async () => {
             process.chdir(TEST_PROJECT_DIR);
-            await generate({ name: 'RevertTest', outputDir: MIGRATIONS_DIR });
+            await generate({ name: 'RevertTest', out: MIGRATIONS_DIR });
             await runPending();
 
             const result = await revertWithConsent();
@@ -318,14 +341,12 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
         it('generates, runs, and generates again', async () => {
             process.chdir(TEST_PROJECT_DIR);
 
-            expect(
-                (await generate({ name: 'InitialSchema', outputDir: MIGRATIONS_DIR })).envelope.status,
-            ).toBe('ok');
+            expect((await generate({ name: 'InitialSchema', out: MIGRATIONS_DIR })).envelope.status).toBe(
+                'ok',
+            );
             expect((await runPending()).envelope.status).toBe('ok');
             // The schema now matches the entities, so there is nothing new to generate.
-            expect(
-                (await generate({ name: 'AddColumns', outputDir: MIGRATIONS_DIR })).envelope,
-            ).toMatchObject({
+            expect((await generate({ name: 'AddColumns', out: MIGRATIONS_DIR })).envelope).toMatchObject({
                 status: 'ok',
                 output: { file: null },
             });
@@ -337,7 +358,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
 
             const results = await Promise.all(
                 ['Concurrent1', 'Concurrent2', 'Concurrent3'].map(name =>
-                    generate({ name, outputDir: MIGRATIONS_DIR }),
+                    generate({ name, out: MIGRATIONS_DIR }),
                 ),
             );
 

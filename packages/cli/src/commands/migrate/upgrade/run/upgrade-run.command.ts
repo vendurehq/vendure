@@ -31,7 +31,7 @@ export const upgradeRunDefinition = defineCommand({
         'packages in the project.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration', 'resume'],
     behavior: 'destructive',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     consents: {
         [BACKUP_CONSENT]:
             'The database has a backup. The upgrade changes the schema and the data of the database, and it ' +

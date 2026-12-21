@@ -48,7 +48,7 @@ export type V3FixtureChannelPattern =
     | 'seller-and-store'
     | 'shared-seller';
 
-/** The kind of a Channel that the v4 migration detects (`SellerChannelKind` of `@vendure/core`). */
+/** The kind of a Channel that the v4 migration detects (`SellerChannelKind` of `@vendure/common/lib/upgrade-steps`). */
 export type V3FixtureSellerKind = 'store' | 'seller' | 'seller-and-store';
 
 export interface V3FixtureOrder {

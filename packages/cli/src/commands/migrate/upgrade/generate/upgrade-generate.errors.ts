@@ -17,7 +17,7 @@ export const upgradeFilesMissing = defineError<{ outputDir: string }>({
     message: ({ outputDir }) =>
         'Part of the upgrade has run on this database, but the upgrade migrations which have not run are ' +
         `not in ${outputDir}. Restore them from where the upgrade was generated, or pass the folder with ` +
-        '--output-dir. A migration of the upgrade is never generated again for a database on which the ' +
+        '--out. A migration of the upgrade is never generated again for a database on which the ' +
         'upgrade has started.',
 });
 

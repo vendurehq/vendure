@@ -48,7 +48,17 @@ vi.mock('../../../shared/project-core.js', () => ({
         }
         throw new Error(`Cannot find module '${name}'`);
     },
-    requireProjectCore: () => project.core,
+    // Each module of the project's core has only its own functions
+    requireProjectCore: () => ({
+        runMigrations: project.core.runMigrations,
+        generateMigration: project.core.generateMigration,
+    }),
+    requireProjectCoreUpgrade: () =>
+        Object.fromEntries(
+            Object.entries(project.core).filter(
+                ([name]) => !['runMigrations', 'generateMigration'].includes(name),
+            ),
+        ),
     withCoreRunningInCli: (fn: () => Promise<unknown>) => fn(),
 }));
 
@@ -198,7 +208,7 @@ afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const baseInput = () => ({ dbUrl: `sqlite:${dbFile}`, outputDir: migrationsDir });
+const baseInput = () => ({ dbUrl: `sqlite:${dbFile}`, out: migrationsDir });
 
 const generate = (input: Record<string, unknown> = {}) =>
     runCommandInHarness(upgradeGenerateDefinition, { ...baseInput(), ...input });

@@ -1,8 +1,8 @@
-import { log, spinner } from '@clack/prompts';
 import { Expression, Node, SourceFile, SyntaxKind } from 'ts-morph';
 
 import { FlagCollector } from '../shared/flag-collector.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
+import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
 export const FLAG_PREFIX = '// TODO(vendure-v4):';
@@ -27,17 +27,16 @@ export const ConfigOptionMessages = {
  *                     If omitted, uses the current working directory.
  */
 export async function configOptionsMigration(targetPath?: string) {
-    const s = spinner();
-    s.start('Analyzing project...');
+    report.progress('Analyzing project...');
     let loaded: LoadedProject;
     try {
         loaded = loadProject(targetPath);
     } catch (e: unknown) {
-        s.stop('Failed to initialize project');
+        report.info('Failed to initialize project');
         throw e;
     }
     const { project, tsConfigPath, sourceFiles } = loaded;
-    s.stop(`Found ${sourceFiles.length} TypeScript files (using ${tsConfigPath})`);
+    report.info(`Found ${sourceFiles.length} TypeScript files (using ${tsConfigPath})`);
 
     let totalChanges = 0;
     let totalFlags = 0;
@@ -47,7 +46,7 @@ export async function configOptionsMigration(targetPath?: string) {
         const filePath = sourceFile.getFilePath();
         if (!result) {
             const message = error instanceof Error ? error.message : String(error);
-            log.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
+            report.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
             continue;
         }
         const { changes, flagged } = result;
@@ -55,22 +54,21 @@ export async function configOptionsMigration(targetPath?: string) {
             totalChanges += changes;
             totalFlags += flagged;
             filesChanged++;
-            log.info(`Updated: ${filePath} (${changes} changes, ${flagged} flagged)`);
+            report.info(`Updated: ${filePath} (${changes} changes, ${flagged} flagged)`);
         }
     }
 
     if (totalChanges + totalFlags === 0) {
-        log.info(
+        report.info(
             'Nothing to change. Places flagged on an earlier run are marked "TODO(vendure-v4)" until updated by hand.',
         );
         return;
     }
-    const saveSpinner = spinner();
-    saveSpinner.start('Saving changes...');
+    report.progress('Saving changes...');
     await project.save();
-    saveSpinner.stop(`Done! ${totalChanges} changes across ${filesChanged} files`);
+    report.info(`Done! ${totalChanges} changes across ${filesChanged} files`);
     if (totalFlags > 0) {
-        log.warn(`${totalFlags} places need a manual update. Search for "TODO(vendure-v4)" to find them.`);
+        report.warn(`${totalFlags} places need a manual update. Search for "TODO(vendure-v4)" to find them.`);
     }
 }
 

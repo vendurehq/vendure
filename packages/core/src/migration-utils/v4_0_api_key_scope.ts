@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
-// This one-time v4.0 migration helper must remain exported indefinitely: user migrations
-// import it directly, so removing the export would break compilation of any committed migration
-// that calls it.
+// This one-time v4.0 migration helper is exported from `@vendure/core/upgrade` for all of 4.x:
+// user migrations import it directly, so removing the export would break compilation of any
+// committed migration that calls it. It is removed in 5.0.
 import { QueryRunner } from 'typeorm';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';

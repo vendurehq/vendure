@@ -1,18 +1,23 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
+import { unique } from '@vendure/common/lib/unique';
 import {
     applyPreset,
     Country,
     CustomerPool,
     dummyPaymentHandler,
+    InitialData,
     isSeedError,
     listPresets,
     loadScenarioPack,
+    Market,
+    MarketService,
     mergeConfig,
     PaymentMethod,
     PaymentMethodService,
+    Populator,
     ProductService,
     RequestContext,
     RequestContextService,
@@ -33,11 +38,11 @@ import {
     Zone,
     ZoneService,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { ISO_COUNTRIES } from '../src/data-import/presets/iso-countries';
+import { ISO_COUNTRIES } from '../src/data-import/base-data/iso-countries';
 
 import { graphql } from './graphql/graphql-admin';
 import {
@@ -432,6 +437,226 @@ describe('Base-data presets', () => {
                 TEST_SETUP_TIMEOUT_MS,
             );
         });
+    });
+
+    describe('presets and InitialData share one engine', () => {
+        // The uk preset, in the terms of InitialData. InitialData has no default tax category, no
+        // payment method description and no Market currency, so those are compared apart.
+        const ukInitialData: InitialData = {
+            defaultLanguage: LanguageCode.en,
+            defaultZone: 'UK',
+            countries: ISO_COUNTRIES.map(({ code, name }) => ({
+                code,
+                name,
+                ...(code === 'GB' ? { zone: 'UK' } : {}),
+            })),
+            taxRates: [
+                { name: 'Standard', percentage: 20 },
+                { name: 'Reduced', percentage: 5 },
+                { name: 'Zero', percentage: 0 },
+            ],
+            shippingMethods: [{ name: 'Flat rate', price: 500, taxRate: 20 }],
+            paymentMethods: [
+                {
+                    name: 'Test payment',
+                    handler: {
+                        code: dummyPaymentHandler.code,
+                        arguments: [{ name: 'automaticSettle', value: 'false' }],
+                    },
+                },
+            ],
+            collections: [],
+        };
+
+        async function baseDataRows() {
+            const byId = { order: { id: 'ASC' as const } };
+            const countries = await repo(Country).find({ ...byId, relations: { translations: true } });
+            const zones = await repo(Zone).find({ ...byId, relations: { members: true } });
+            const taxCategories = await repo(TaxCategory).find(byId);
+            const taxRates = await repo(TaxRate).find({
+                ...byId,
+                relations: { category: true, zone: true, region: true },
+            });
+            const shippingMethods = await repo(ShippingMethod).find({
+                ...byId,
+                relations: { translations: true },
+            });
+            const paymentMethods = await repo(PaymentMethod).find({
+                ...byId,
+                relations: { translations: true },
+            });
+            const market = await defaultMarket();
+            return {
+                countries: countries.map(c => ({
+                    id: c.id,
+                    code: c.code,
+                    enabled: c.enabled,
+                    names: c.translations.map(t => [t.languageCode, t.name]),
+                })),
+                zones: zones.map(z => ({
+                    id: z.id,
+                    name: z.name,
+                    members: z.members.map(m => m.code).sort(),
+                })),
+                taxCategories: taxCategories.map(c => ({ id: c.id, name: c.name, isDefault: c.isDefault })),
+                taxRates: taxRates.map(r => ({
+                    id: r.id,
+                    name: r.name,
+                    value: r.value,
+                    enabled: r.enabled,
+                    category: r.category.name,
+                    zone: r.zone?.name,
+                    region: r.region?.code,
+                })),
+                shippingMethods: shippingMethods.map(m => ({
+                    id: m.id,
+                    code: m.code,
+                    fulfillmentHandlerCode: m.fulfillmentHandlerCode,
+                    checker: m.checker,
+                    calculator: m.calculator,
+                    translations: m.translations.map(t => [t.languageCode, t.name, t.description]),
+                })),
+                paymentMethods: paymentMethods.map(m => ({
+                    id: m.id,
+                    code: m.code,
+                    enabled: m.enabled,
+                    handler: m.handler,
+                    translations: m.translations.map(t => [t.languageCode, t.name, t.description]),
+                })),
+                market: {
+                    currencyCode: market.currencyCode,
+                    pricesIncludeTax: market.pricesIncludeTax,
+                    defaultTaxZone: market.defaultTaxZone?.name,
+                    defaultShippingZone: market.defaultShippingZone?.name,
+                },
+            };
+        }
+
+        it(
+            'creates the same rows from the uk preset and from the same data as InitialData',
+            async () => {
+                await resetToEmptyDatabase();
+                await applyPreset(server.app, 'uk');
+                const fromPreset = await baseDataRows();
+
+                await resetToEmptyDatabase();
+                await server.app.get(Populator).populateInitialData(ukInitialData);
+                const fromInitialData = await baseDataRows();
+
+                // What only a preset can express
+                expect(fromPreset.taxCategories.filter(c => c.isDefault).map(c => c.name)).toEqual([
+                    'Standard',
+                ]);
+                expect(fromInitialData.taxCategories.filter(c => c.isDefault)).toEqual([]);
+                expect(fromPreset.paymentMethods[0].translations).toEqual([
+                    [
+                        LanguageCode.en,
+                        'Test payment',
+                        'Takes no real payment. Created only outside production.',
+                    ],
+                ]);
+                expect(fromPreset.market).toEqual({
+                    currencyCode: 'GBP',
+                    pricesIncludeTax: true,
+                    defaultTaxZone: 'UK',
+                    defaultShippingZone: 'UK',
+                });
+                expect(fromInitialData.market).toEqual({
+                    ...fromPreset.market,
+                    currencyCode: 'USD',
+                    pricesIncludeTax: false,
+                });
+
+                // Everything else is the same, ids included
+                const common = (rows: Awaited<ReturnType<typeof baseDataRows>>) => ({
+                    ...rows,
+                    taxCategories: rows.taxCategories.map(({ isDefault, ...c }) => c),
+                    paymentMethods: rows.paymentMethods.map(({ translations, ...m }) => ({
+                        ...m,
+                        names: translations.map(([languageCode, name]) => [languageCode, name]),
+                    })),
+                    market: undefined,
+                });
+                expect(fromInitialData.countries.length).toBe(ISO_COUNTRIES.length);
+                expect(common(fromInitialData)).toEqual(common(fromPreset));
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'sets the default zone on every Market of the Store, and the currency on the default one',
+            async () => {
+                await resetToEmptyDatabase();
+                const ctx = await superAdminContext();
+                const second = await server.app.get(MarketService).create(ctx, {
+                    code: 'second',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: false,
+                });
+
+                await applyPreset(server.app, 'uk');
+
+                const market = await repo(Market).findOneOrFail({
+                    where: { id: second.id },
+                    relations: { defaultTaxZone: true, defaultShippingZone: true },
+                });
+                expect(market.defaultTaxZone?.name).toBe('UK');
+                expect(market.defaultShippingZone?.name).toBe('UK');
+                expect(market.currencyCode).toBe(CurrencyCode.EUR);
+                expect((await defaultMarket()).currencyCode).toBe(CurrencyCode.GBP);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'puts InitialData tax rates only on the zones that apply in the Store',
+            async () => {
+                await resetToEmptyDatabase();
+                const ctx = await superAdminContext();
+                const zoneService = server.app.get(ZoneService);
+                await zoneService.create(ctx, { name: 'Global' });
+                await adminClient.asSuperAdmin();
+                await createStore(adminClient, {
+                    code: 'other-store',
+                    token: 'other-store',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: true,
+                });
+                await zoneService.create(ctx, {
+                    name: 'Other store zone',
+                    owner: {
+                        kind: OwnerKind.STORE,
+                        storeId: (await repo(Store).findOneByOrFail({ code: 'other-store' })).id,
+                    },
+                });
+
+                // Without a Store, the context of a database with several Stores sees the global zones
+                await server.app.get(Populator).populateInitialData(ukInitialData);
+
+                const rates = await repo(TaxRate).find({ relations: { zone: true } });
+                expect(unique(rates.map(r => r.zone?.name)).sort()).toEqual(['Global', 'UK']);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'goes on after a failed InitialData step',
+            async () => {
+                await resetToEmptyDatabase();
+                const spy = vi
+                    .spyOn(server.app.get(ShippingMethodService), 'create')
+                    .mockRejectedValueOnce(new Error('forced failure'));
+                await server.app.get(Populator).populateInitialData(ukInitialData);
+                spy.mockRestore();
+
+                expect(await repo(ShippingMethod).count()).toBe(0);
+                expect(await repo(PaymentMethod).count()).toBe(1);
+                expect((await defaultMarket()).defaultTaxZone?.name).toBe('UK');
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
     });
 
     describe('refusals', () => {

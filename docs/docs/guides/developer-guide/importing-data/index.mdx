@@ -130,6 +130,11 @@ An import in the context of a Store (the `importProducts` mutation in that Store
 
 As well as product data, other initialization data can be populated using the [`InitialData` object](/reference/typescript-api/import-export/initial-data/). **This format is intentionally limited**; more advanced requirements (e.g. setting up ShippingMethods that use custom checkers & calculators) should be carried out via [custom populate scripts](#populating-the-server).
 
+`InitialData` and the base-data presets of `vendure seed` create countries, zones, tax categories and rates, shipping methods and payment methods with the same code. Choose by use:
+
+* **A new project:** apply a preset with `vendure seed` (see [Populating base data](#populating-base-data)). A preset also sets the currency and tax settings of the default Market, and marks a default tax category.
+* **Test data and scripted imports:** use `InitialData` with `populate()`. It can also create roles and Collections, populate a given Store, and add to a database that already has data.
+
 ```ts
 import { InitialData, LanguageCode } from '@vendure/core';
 
@@ -214,9 +219,9 @@ export const initialData: InitialData = {
 * `countries`: Defines which countries are available.
   * `name`: The name of the country in the language specified by `defaultLanguage`
   * `code`: A standardized code for the country, e.g. [ISO 3166-1](https://en.wikipedia.org/wiki/List_of_ISO_3166_country_codes)
-  * `zone`: A [Zone](/reference/typescript-api/entities/zone) to which this country belongs.
-* `defaultZone`: Sets the default shipping & tax zone for every Market of the Store which is populated. The zone must correspond to a value of `zone` set in the `countries` array. 
-* `taxRates`: For each item, a new [TaxCategory](/reference/typescript-api/entities/tax-category/) is created, and then a [TaxRate](/reference/typescript-api/entities/tax-rate) is created for each unique zone defined in the `countries` array. 
+  * `zone`: A [Zone](/reference/typescript-api/entities/zone) to which this country belongs. Leave it out for a country that is in no zone.
+* `defaultZone`: Sets the default shipping & tax zone for every Market of the Store which is populated. The zone must correspond to a value of `zone` set in the `countries` array, or to the name of an existing Zone. 
+* `taxRates`: For each item, a new [TaxCategory](/reference/typescript-api/entities/tax-category/) is created, and then a [TaxRate](/reference/typescript-api/entities/tax-rate) is created for each unique zone defined in the `countries` array, and for each Zone that already exists.
 * `shippingMethods`: Allows simple flat-rate [ShippingMethods](/reference/typescript-api/entities/shipping-method) to be defined.
 * `collections`: Allows Collections to be created. Currently, only collections based on facet values can be created (`code: 'facet-value-filter'`). The `assetPaths` and `facetValueNames` values must correspond to a value specified in the products csv file. The name should match the value specified in the product csv file (or can be a normalized - lower-case & hyphenated - version thereof). If there are FacetValues in multiple Facets with the same name, the facet may be specified with a colon delimiter, e.g. `brand:apple`, `flavour: apple`.
 

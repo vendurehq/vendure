@@ -744,3 +744,382 @@ export function unknownUpgradeStepDecisions(
  * It runs before the schema of the upgrade is generated.
  */
 export const BEFORE_SCHEMA_MIGRATION_PART = '0-prepare';
+
+/** The file of the decisions of an upgrade from v3, in the project root. See {@link V4UpgradeDecisions}. */
+export const UPGRADE_DECISIONS_FILE = 'vendure-v4-upgrade.json';
+
+/**
+ * The file in the project root that maps the plugin entities to their v4 shape, which
+ * `vendure codemod channels` writes. The `entities` of the decisions take its place.
+ */
+export const UPGRADE_ENTITY_MAPPING_FILE = 'vendure-v4-entities.json';
+
+/** Every {@link CustomerPoolPreset}. */
+export const CUSTOMER_POOL_PRESETS = ['shared', 'per-channel', 'per-seller'] as const;
+
+/**
+ * @description
+ * How the Customers of a v3 database are split into CustomerPools, as a preset of the
+ * `poolForChannel` option of `migrateChannelsFromV3()`:
+ *
+ * - `shared`: every Store is on one pool, so all Customers stay one customer base, as in v3. The
+ *   migration gets no `poolForChannel`.
+ * - `per-channel`: each Channel's Store gets its own pool, named by the Channel's code.
+ * - `per-seller`: the Stores of the Channels of one Seller share a pool, named `seller-<id>`. A
+ *   Channel without a Seller gets a pool of its own, named `channel-<code>`, so that it cannot share
+ *   the name of a Seller's pool.
+ *
+ * @docsCategory migration
+ * @docsPage V4UpgradeDecisions
+ * @since 4.0.0
+ */
+export type CustomerPoolPreset = (typeof CUSTOMER_POOL_PRESETS)[number];
+
+/** Every {@link DefaultChannelAssignments}. */
+export const DEFAULT_CHANNEL_ASSIGNMENTS = ['global', 'store'] as const;
+
+/**
+ * @description
+ * Where `migrateRoleAssignmentData()` puts the v3 grants on the default Channel:
+ *
+ * - `'global'`: as global assignments, which hold in every Store, including Stores created
+ *   later, and for the operations which apply only globally, such as editing global entities.
+ *   In v3 the default Channel saw the data of every Channel, so this is the closest match. It
+ *   widens those Administrators to the Stores their Roles were not granted in. This is the
+ *   default.
+ * - `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
+ *   Administrator keeps exactly the Stores they had, but loses the operations which apply only
+ *   globally.
+ *
+ * `previewRoleAssignmentMigration()` lists the Administrators this applies to.
+ *
+ * @docsCategory migration
+ * @docsPage migrateRoleAssignmentData
+ * @since 4.0.0
+ */
+export type DefaultChannelAssignments = (typeof DEFAULT_CHANNEL_ASSIGNMENTS)[number];
+
+/** Every {@link SellerChannelKind}. */
+export const SELLER_CHANNEL_KINDS = ['store', 'seller', 'seller-and-store'] as const;
+
+/**
+ * @description
+ * What a v3 Channel becomes in v4:
+ *
+ * - `store`: a Store, like every Channel which is not a Seller.
+ * - `seller`: a Seller which sells in the Stores of the marketplace. It gets no Store. Its token
+ *   becomes a SalesChannel of the Store where it sells, which offers only the Seller's products.
+ * - `seller-and-store`: a Seller which also had a storefront of its own. It becomes a Seller and
+ *   keeps its Store, with its token, its customers and its own Orders.
+ *
+ * @docsCategory migration
+ * @docsPage detectSellerChannels
+ * @since 4.0.0
+ */
+export type SellerChannelKind = (typeof SELLER_CHANNEL_KINDS)[number];
+
+/**
+ * @description
+ * The decisions of a v3 to v4 upgrade, from `vendure-v4-upgrade.json` in the project root. The
+ * generated migrations of a v3 database pass them to the data migration helpers as literal
+ * options. Every key is optional: a missing key keeps the default of the helper.
+ *
+ * @docsCategory migration
+ * @docsPage V4UpgradeDecisions
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export interface V4UpgradeDecisions {
+    /** The JSON schema of the file, which an editor reads. The upgrade ignores it. */
+    $schema?: string;
+    /**
+     * @description
+     * The CustomerPools of the Stores. For any other split, edit the `poolForChannel` option in
+     * the generated `3-data` migration.
+     *
+     * @default 'shared'
+     */
+    customerPools?: CustomerPoolPreset;
+    /**
+     * @description
+     * Where the role grants on the default Channel go. See `migrateRoleAssignmentData()`.
+     */
+    defaultChannelAssignments?: DefaultChannelAssignments;
+    /**
+     * @description
+     * Whether Customers shop in the default Channel. See `migrateCustomersToPools()`.
+     */
+    defaultChannelIsStorefront?: boolean;
+    /**
+     * @description
+     * The kind of a Channel by its code, instead of the detected one. See
+     * `detectSellerChannels()`.
+     */
+    sellerChannels?: Record<string, SellerChannelKind>;
+    /**
+     * @description
+     * The v4 shape of each plugin entity which was `ChannelAware` in v3, or `Skip` to leave its v3
+     * Channels join table and rows as they are. Without it, the content of
+     * `vendure-v4-entities.json` is used.
+     */
+    entities?: UpgradeEntityMapping;
+    /**
+     * @description
+     * Which orders were imported from another platform. `none`: no order was imported. For a
+     * rule, such as a custom field, edit the `isImportedOrder` option in the generated order
+     * pricing backfill migration. See `backfillOrderPricingSnapshot()`.
+     */
+    importedOrders?: 'none';
+    /**
+     * @description
+     * Whether the Vendure 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran on this
+     * database. See `backfillOrderPricingSnapshot()`.
+     */
+    v38RescaleRan?: boolean;
+    /**
+     * @description
+     * A rolling deployment, in which v3 servers keep serving anonymous catalog reads and search
+     * while the database is migrated. Writes by v3 servers are not supported, v3 workers must be
+     * stopped before the migrations run, and rolling back means restoring the backup. The
+     * generated migrations keep the v3 tables, and a later migration removes them once the last v3
+     * server has stopped.
+     *
+     * @default false
+     */
+    rolling?: boolean;
+    /**
+     * @description
+     * Options of the upgrade steps that plugin packages declare in their package.json, by the
+     * name of the package and the export of the step, such as
+     * `{ "@acme/quotes-plugin": { "migrateQuoteOwners": { "batchSize": 100 } } }`. They override
+     * the options of the declaration, key by key.
+     */
+    pluginSteps?: UpgradeStepDecisions;
+}
+
+/**
+ * The check of each key of {@link V4UpgradeDecisions}: the problems of its value. The
+ * `satisfies` keeps the keys and the interface in step.
+ */
+const UPGRADE_DECISION_CHECKS = {
+    $schema: value => (typeof value === 'string' ? [] : ['must be a string']),
+    customerPools: value => oneOfProblems(value, CUSTOMER_POOL_PRESETS),
+    defaultChannelAssignments: value => oneOfProblems(value, DEFAULT_CHANNEL_ASSIGNMENTS),
+    defaultChannelIsStorefront: booleanProblems,
+    sellerChannels: value =>
+        isPlainObject(value)
+            ? Object.entries(value).flatMap(([code, kind]) =>
+                  oneOfProblems(kind, SELLER_CHANNEL_KINDS).map(
+                      problem => `the kind of Channel ${JSON.stringify(code)} ${problem}`,
+                  ),
+              )
+            : ['must be an object of Channel codes and their kinds'],
+    entities: value => upgradeEntityMappingProblems(value),
+    importedOrders: value => oneOfProblems(value, ['none']),
+    v38RescaleRan: booleanProblems,
+    rolling: booleanProblems,
+    pluginSteps: value => upgradeStepDecisionsProblems(value),
+} satisfies Record<keyof V4UpgradeDecisions, (value: unknown) => string[]>;
+
+/** The keys of {@link V4UpgradeDecisions}, without `$schema`, which only an editor reads. */
+export const UPGRADE_DECISION_KEYS = Object.keys(UPGRADE_DECISION_CHECKS).filter(
+    key => key !== '$schema',
+) as Array<Exclude<keyof V4UpgradeDecisions, '$schema'>>;
+
+function oneOfProblems(value: unknown, allowed: readonly string[]): string[] {
+    return allowed.includes(value as string)
+        ? []
+        : [
+              `must be one of ${allowed.map(v => JSON.stringify(v)).join(', ')}, but is ${JSON.stringify(value)}`,
+          ];
+}
+
+function booleanProblems(value: unknown): string[] {
+    return typeof value === 'boolean' ? [] : [`must be true or false, but is ${JSON.stringify(value)}`];
+}
+
+/**
+ * Whether the value is one of an entity mapping: a v4 shape or `Skip`, that in an object with
+ * the name of the v3 join table, or `null`, which is not decided yet.
+ */
+export function isUpgradeEntityMappingValue(value: unknown): value is UpgradeEntityMappingValue | null {
+    if (value === null || entityShapeOf(value) === undefined) {
+        return value === null;
+    }
+    if (!isPlainObject(value)) {
+        return true;
+    }
+    const { channelJoinTable } = value;
+    return (
+        (channelJoinTable === undefined || typeof channelJoinTable === 'string') &&
+        Object.keys(value).every(key => key === 'shape' || key === 'channelJoinTable')
+    );
+}
+
+/**
+ * The problems of an entity mapping, as in `vendure-v4-entities.json` or the `entities` of
+ * `vendure-v4-upgrade.json`: an object of entity names, each with a v4 shape, `Skip`, an object
+ * `{ shape, channelJoinTable? }` or `null`. An empty list when it is valid.
+ */
+export function upgradeEntityMappingProblems(value: unknown): string[] {
+    if (!isPlainObject(value)) {
+        return ['must be an object of entity names and their v4 shapes'];
+    }
+    const shapes = [...UPGRADE_ENTITY_SHAPES, UPGRADE_ENTITY_SKIP].map(s => JSON.stringify(s)).join(', ');
+    return Object.entries(value)
+        .filter(([, entry]) => !isUpgradeEntityMappingValue(entry))
+        .map(
+            ([entity, entry]) =>
+                `the entity ${JSON.stringify(entity)} must have one of ${shapes}, an object ` +
+                `{ "shape", "channelJoinTable" } or null, but has ${JSON.stringify(entry)}`,
+        );
+}
+
+/**
+ * The problems of the decisions of an upgrade, as in `vendure-v4-upgrade.json`: an unknown key, or
+ * a value of the wrong type, so that a typo does not generate the defaults. An empty list when they
+ * are valid.
+ */
+export function upgradeDecisionsProblems(value: unknown): string[] {
+    if (!isPlainObject(value)) {
+        return ['must be a JSON object of upgrade decisions'];
+    }
+    const checks: Record<string, (value: unknown) => string[]> = UPGRADE_DECISION_CHECKS;
+    // Own keys only: `in` would accept "constructor" or "toString" from the prototype as known keys
+    const unknownKeys = Object.keys(value).filter(key => !Object.prototype.hasOwnProperty.call(checks, key));
+    const problems = unknownKeys.length
+        ? [
+              `unknown keys ${unknownKeys.map(key => JSON.stringify(key)).join(', ')}. ` +
+                  `The known keys are ${UPGRADE_DECISION_KEYS.join(', ')}`,
+          ]
+        : [];
+    for (const [key, check] of Object.entries(checks)) {
+        for (const problem of value[key] === undefined ? [] : check(value[key])) {
+            // "rolling" must be true or false; "pluginSteps": "@acme/x" must be an object
+            problems.push(problem.startsWith('must ') ? `"${key}" ${problem}` : `"${key}": ${problem}`);
+        }
+    }
+    return problems;
+}
+
+/**
+ * Thrown for decisions of an upgrade that are not valid, and for a decisions file or entity
+ * mapping file that cannot be read. `source` is the file, or what else gave the decisions.
+ */
+export class InvalidUpgradeDecisionsError extends Error {
+    constructor(
+        readonly source: string,
+        readonly problems: string[],
+    ) {
+        super(`${source} is not valid: ${problems.join('; ')}`);
+        this.name = 'InvalidUpgradeDecisionsError';
+    }
+}
+
+/**
+ * The decisions, checked by {@link upgradeDecisionsProblems}. Throws an
+ * {@link InvalidUpgradeDecisionsError} with every problem.
+ */
+export function assertUpgradeDecisions(value: unknown, source: string): V4UpgradeDecisions {
+    const problems = upgradeDecisionsProblems(value);
+    if (problems.length) {
+        throw new InvalidUpgradeDecisionsError(source, problems);
+    }
+    return value as V4UpgradeDecisions;
+}
+
+/** A JSON file of the project that holds an object, if the file exists. */
+function readJsonObjectFile(file: string): Record<string, unknown> | undefined {
+    if (!fs.existsSync(file)) {
+        return;
+    }
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    } catch (e) {
+        throw new InvalidUpgradeDecisionsError(file, [
+            `not valid JSON: ${e instanceof Error ? e.message : String(e)}`,
+        ]);
+    }
+    if (!isPlainObject(parsed)) {
+        throw new InvalidUpgradeDecisionsError(file, ['must be a JSON object']);
+    }
+    return parsed;
+}
+
+/** The result of {@link readUpgradeDecisionsFile}. */
+export interface UpgradeDecisionsFile {
+    /** The absolute path of the file, whether it exists or not. */
+    file: string;
+    exists: boolean;
+    /** The decisions of the file, checked, or none when it does not exist. */
+    decisions: V4UpgradeDecisions;
+}
+
+/**
+ * Reads and checks the decisions file of the project: `file`, relative to `projectDir`, or else
+ * `vendure-v4-upgrade.json` in it. A missing default file is no error: every decision then keeps
+ * its default. A file that is named must exist. Throws an {@link InvalidUpgradeDecisionsError}.
+ */
+export function readUpgradeDecisionsFile(projectDir: string, file?: string): UpgradeDecisionsFile {
+    const filePath = path.resolve(projectDir, file ?? UPGRADE_DECISIONS_FILE);
+    const content = readJsonObjectFile(filePath);
+    if (!content) {
+        if (file) {
+            throw new InvalidUpgradeDecisionsError(filePath, ['the file does not exist']);
+        }
+        return { file: filePath, exists: false, decisions: {} };
+    }
+    return { file: filePath, exists: true, decisions: assertUpgradeDecisions(content, filePath) };
+}
+
+/** The result of {@link readUpgradeEntityMappingFile}. */
+export interface UpgradeEntityMappingFile {
+    /** The absolute path of the file, whether it exists or not. */
+    file: string;
+    exists: boolean;
+    /** The content of the file, not checked, or empty when it does not exist. */
+    mapping: Record<string, unknown>;
+}
+
+/**
+ * Reads `vendure-v4-entities.json` in `projectDir`. Its entries are not checked, so that the
+ * codemod which writes the file can list the invalid ones: see
+ * {@link upgradeEntityMappingProblems}. A file that is not a JSON object throws an
+ * {@link InvalidUpgradeDecisionsError}.
+ */
+export function readUpgradeEntityMappingFile(projectDir: string): UpgradeEntityMappingFile {
+    const file = path.resolve(projectDir, UPGRADE_ENTITY_MAPPING_FILE);
+    const mapping = readJsonObjectFile(file);
+    return { file, exists: mapping !== undefined, mapping: mapping ?? {} };
+}
+
+/** The result of {@link readProjectUpgradeEntityMapping}. */
+export interface ProjectUpgradeEntityMapping {
+    mapping: UpgradeEntityMapping;
+    /** `decisions`: the `entities` of the decisions. `entities-file`: `vendure-v4-entities.json`. */
+    source: 'decisions' | 'entities-file';
+}
+
+/**
+ * The project's own entity mapping: the `entities` of the decisions, or else the checked content
+ * of `vendure-v4-entities.json` in `projectDir`. An empty `entities` says nothing, so the file is
+ * read. `undefined` when the project has neither.
+ */
+export function readProjectUpgradeEntityMapping(
+    projectDir: string,
+    decisions: V4UpgradeDecisions,
+): ProjectUpgradeEntityMapping | undefined {
+    if (decisions.entities && Object.keys(decisions.entities).length) {
+        return { mapping: decisions.entities, source: 'decisions' };
+    }
+    const { file, exists, mapping } = readUpgradeEntityMappingFile(projectDir);
+    if (!exists) {
+        return;
+    }
+    const problems = upgradeEntityMappingProblems(mapping);
+    if (problems.length) {
+        throw new InvalidUpgradeDecisionsError(file, problems);
+    }
+    return { mapping: mapping as UpgradeEntityMapping, source: 'entities-file' };
+}

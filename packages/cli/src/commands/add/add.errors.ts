@@ -57,3 +57,14 @@ export const fileExists = defineError<{ path: string }>({
     exit: 1,
     message: ({ path }) => `"${path}" already exists. Choose another name.`,
 });
+
+/** The errors of `vendure add` itself, the menu of the `vendure add` commands. */
+export const addMenuErrors = {
+    /** No person can choose from the menu, so the caller names the command. */
+    noCommand: defineError<{ commands: Array<{ path: string[]; description: string }> }>({
+        code: 'add.no-command',
+        exit: 1,
+        message: () => 'Name the feature to add, such as "vendure add plugin reviews".',
+        fix: ({ commands }) => commands.map(({ path, description }) => ({ path, input: {}, description })),
+    }),
+};

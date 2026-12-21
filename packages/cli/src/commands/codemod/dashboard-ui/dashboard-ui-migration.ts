@@ -1,9 +1,9 @@
-import { log, spinner } from '@clack/prompts';
 import path from 'node:path';
 import { Project } from 'ts-morph';
 
 import { defaultManipulationSettings } from '../../../constants.js';
 import { findTsConfig } from '../shared/find-ts-config.js';
+import { report } from '../shared/report.js';
 
 import { transformAccordionProps } from './transforms/accordion-props.js';
 import { transformAsChildToRender } from './transforms/as-child-to-render.js';
@@ -34,8 +34,7 @@ import { transformSelectItemsProp } from './transforms/select-items-prop.js';
  * 5. Select items warning — read-only, no mutations.
  */
 export async function dashboardUiMigration(targetPath?: string) {
-    const s = spinner();
-    s.start('Analyzing project...');
+    report.progress('Analyzing project...');
 
     const projectDir = targetPath ?? process.cwd();
     const tsConfigPath = findTsConfig(projectDir, ['tsconfig.dashboard.json', 'tsconfig.json']);
@@ -51,7 +50,7 @@ export async function dashboardUiMigration(targetPath?: string) {
         });
         project.enableLogging(false);
     } catch (e: unknown) {
-        s.stop('Failed to initialize project');
+        report.info('Failed to initialize project');
         const message = e instanceof Error ? e.message : String(e);
         throw new Error(
             `Could not load TypeScript project: ${message}\n` +
@@ -78,10 +77,10 @@ export async function dashboardUiMigration(targetPath?: string) {
             );
     }
 
-    s.stop(`Found ${sourceFiles.length} TSX files (using ${tsConfigPath})`);
+    report.info(`Found ${sourceFiles.length} TSX files (using ${tsConfigPath})`);
 
     if (sourceFiles.length === 0) {
-        log.info(`No .tsx files found in ${projectDir}`);
+        report.info(`No .tsx files found in ${projectDir}`);
         return;
     }
 
@@ -100,23 +99,22 @@ export async function dashboardUiMigration(targetPath?: string) {
             fileChanges += transformSelectItemsProp(sourceFile);
         } catch (e: unknown) {
             const message = e instanceof Error ? e.message : String(e);
-            log.warn(`Error processing ${filePath}: ${message}`);
+            report.warn(`Error processing ${filePath}: ${message}`);
             continue;
         }
 
         if (fileChanges > 0) {
             totalChanges += fileChanges;
             filesChanged++;
-            log.info(`Updated: ${filePath} (${fileChanges} changes)`);
+            report.info(`Updated: ${filePath} (${fileChanges} changes)`);
         }
     }
 
     if (totalChanges > 0) {
-        const saveSpinner = spinner();
-        saveSpinner.start('Saving changes...');
+        report.progress('Saving changes...');
         await project.save();
-        saveSpinner.stop(`Done! ${totalChanges} changes across ${filesChanged} files`);
+        report.info(`Done! ${totalChanges} changes across ${filesChanged} files`);
     } else {
-        log.info('No Radix UI patterns found. Your code is already up to date!');
+        report.info('No Radix UI patterns found. Your code is already up to date!');
     }
 }

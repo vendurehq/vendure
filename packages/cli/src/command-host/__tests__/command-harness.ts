@@ -18,6 +18,7 @@ export function runCommandInHarness(
         prompter?: Prompter;
         mcp?: boolean;
         projectRoot?: string | undefined;
+        cwd?: string;
         spawn?: (command: string, args: string[], options?: SpawnOptions) => Promise<SpawnResult>;
         signal?: AbortSignal;
         requireCredential?: HostEnvironment['requireCredential'];

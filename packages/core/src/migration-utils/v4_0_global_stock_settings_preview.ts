@@ -23,7 +23,7 @@ export interface GlobalStockSettingPreview<T> {
 
 /**
  * @description
- * What `migrateTrackInventoryToChannels()` and `migrateOutOfStockThresholdToChannels()` will copy
+ * What `migrateTrackInventoryToStores()` and `migrateOutOfStockThresholdToStores()` will copy
  * from GlobalSettings to the Channels, read from the v3 tables. It changes nothing.
  *
  * @docsCategory migration

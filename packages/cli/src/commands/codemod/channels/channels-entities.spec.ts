@@ -1,20 +1,21 @@
-import { log } from '@clack/prompts';
+import { UPGRADE_ENTITY_MAPPING_FILE } from '@vendure/common/lib/upgrade-steps';
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { report } from '../shared/report.js';
+
 import { ApiMessages } from './api-breaks.js';
 import { FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 import { findCurrentUserChannels, flagCurrentUserChannelsInFile } from './current-user-documents.js';
 import { EntityMessages, updateCoreImports } from './entity-shapes.js';
-import { EntityShape, MAPPING_FILE_NAME, readMappingFile, writeStarterMapping } from './mapping-file.js';
+import { EntityShape, readMappingFile, writeStarterMapping } from './mapping-file.js';
 import { UNINFERRED_SCOPE } from './rules.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), success: vi.fn(), step: vi.fn(), message: vi.fn() },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /** The parts of `@vendure/core` the entity and API rules look at. */
@@ -110,7 +111,7 @@ export class Brand extends VendureEntity implements ChannelAware${extra} {
 `;
 
 beforeEach(() => {
-    vi.mocked(log.warn).mockClear();
+    vi.mocked(report.warn).mockClear();
 });
 
 describe('ChannelAware entities', () => {
@@ -566,13 +567,16 @@ describe('the mapping file', () => {
         const first = readMappingFile(dir);
         expect(first.exists).toBe(false);
         expect(writeStarterMapping(dir, first, ['Review', 'Brand', 'Brand'])).toEqual(['Brand', 'Review']);
-        expect(fs.readJsonSync(path.join(dir, MAPPING_FILE_NAME))).toEqual({ Review: null, Brand: null });
+        expect(fs.readJsonSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE))).toEqual({
+            Review: null,
+            Brand: null,
+        });
 
-        fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), { Brand: 'StoreAware', Review: null });
+        fs.writeJsonSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), { Brand: 'StoreAware', Review: null });
         const second = readMappingFile(dir);
         expect(second.shapes).toEqual(new Map([['Brand', 'StoreAware']]));
         expect(writeStarterMapping(dir, second, ['Review', 'Ticket'])).toEqual(['Ticket']);
-        expect(fs.readJsonSync(path.join(dir, MAPPING_FILE_NAME))).toEqual({
+        expect(fs.readJsonSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE))).toEqual({
             Brand: 'StoreAware',
             Review: null,
             Ticket: null,
@@ -580,7 +584,7 @@ describe('the mapping file', () => {
     });
 
     it('reads an entry with the name of the v3 join table', () => {
-        fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), {
+        fs.writeJsonSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), {
             Brand: { shape: 'StoreAware', channelJoinTable: 'brand_channels' },
             Ticket: { shape: 'Store' },
         });
@@ -590,7 +594,7 @@ describe('the mapping file', () => {
     });
 
     it('leaves an entity that the upgrade skips unmapped, without a warning', () => {
-        fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), {
+        fs.writeJsonSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), {
             Quote: 'Skip',
             Offer: { shape: 'Skip', channelJoinTable: 'offers' },
         });
@@ -600,11 +604,11 @@ describe('the mapping file', () => {
     });
 
     it('reports invalid shapes and refuses a file that is not an object', () => {
-        fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), { Brand: 'Store' });
+        fs.writeJsonSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), { Brand: 'Store' });
         expect(readMappingFile(dir).invalid).toEqual(['Brand']);
-        fs.writeFileSync(path.join(dir, MAPPING_FILE_NAME), '[]');
+        fs.writeFileSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), '[]');
         expect(() => readMappingFile(dir)).toThrow(/must be a JSON object/);
-        fs.writeFileSync(path.join(dir, MAPPING_FILE_NAME), '{');
+        fs.writeFileSync(path.join(dir, UPGRADE_ENTITY_MAPPING_FILE), '{');
         expect(() => readMappingFile(dir)).toThrow(/not valid JSON/);
     });
 });

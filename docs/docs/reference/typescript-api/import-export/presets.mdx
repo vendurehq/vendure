@@ -2,9 +2,145 @@
 title: "Presets"
 generated: true
 ---
+## BaseDataServices
+
+<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+
+The services that base data is created with: countries, zones, tax categories and rates, shipping
+and payment methods, stock locations and the settings of Markets. A [Preset](/reference/typescript-api/import-export/presets#preset) gets them in its
+`apply()` method.
+
+```ts title="Signature"
+interface BaseDataServices {
+    configService: ConfigService;
+    storeService: StoreService;
+    marketService: MarketService;
+    zoneService: ZoneService;
+    countryService: CountryService;
+    taxCategoryService: TaxCategoryService;
+    taxRateService: TaxRateService;
+    shippingMethodService: ShippingMethodService;
+    paymentMethodService: PaymentMethodService;
+    stockLocationService: StockLocationService;
+}
+```
+
+<div className="members-wrapper">
+
+### configService
+
+<MemberInfo kind="property" type={`ConfigService`}   />
+
+
+### storeService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/store-service#storeservice'>StoreService</a>`}   />
+
+
+### marketService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/market-service#marketservice'>MarketService</a>`}   />
+
+
+### zoneService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/zone-service#zoneservice'>ZoneService</a>`}   />
+
+
+### countryService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/country-service#countryservice'>CountryService</a>`}   />
+
+
+### taxCategoryService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/tax-category-service#taxcategoryservice'>TaxCategoryService</a>`}   />
+
+
+### taxRateService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/tax-rate-service#taxrateservice'>TaxRateService</a>`}   />
+
+
+### shippingMethodService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/shipping-method-service#shippingmethodservice'>ShippingMethodService</a>`}   />
+
+
+### paymentMethodService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/payment-method-service#paymentmethodservice'>PaymentMethodService</a>`}   />
+
+
+### stockLocationService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/stock-location-service#stocklocationservice'>StockLocationService</a>`}   />
+
+
+
+
+</div>
+## BaseDataResult
+
+<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="142" packageName="@vendure/core" since="4.0.0" />
+
+What base data was created, with a count per entity.
+
+```ts title="Signature"
+interface BaseDataResult {
+    countries: number;
+    zones: number;
+    taxCategories: number;
+    taxRates: number;
+    shippingMethods: number;
+    paymentMethods: number;
+    stockLocations: number;
+}
+```
+
+<div className="members-wrapper">
+
+### countries
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### zones
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### taxCategories
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### taxRates
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### shippingMethods
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### paymentMethods
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### stockLocations
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
 ## applyPreset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="58" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
 
 Applies a base-data preset to the only Store, in one transaction. The preset's data and the
 `vendure.seed.preset` sentinel commit together, or nothing is written.
@@ -125,7 +261,7 @@ Parameters
 
 ## PresetOptionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="23" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
 
 An option that a [Preset](/reference/typescript-api/import-export/presets#preset) accepts, such as `country`.
 
@@ -151,85 +287,9 @@ interface PresetOptionDefinition {
 
 
 </div>
-## PresetServices
-
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
-
-The services a [Preset](/reference/typescript-api/import-export/presets#preset) creates its data with.
-
-```ts title="Signature"
-interface PresetServices {
-    configService: ConfigService;
-    storeService: StoreService;
-    marketService: MarketService;
-    zoneService: ZoneService;
-    countryService: CountryService;
-    taxCategoryService: TaxCategoryService;
-    taxRateService: TaxRateService;
-    shippingMethodService: ShippingMethodService;
-    paymentMethodService: PaymentMethodService;
-    stockLocationService: StockLocationService;
-}
-```
-
-<div className="members-wrapper">
-
-### configService
-
-<MemberInfo kind="property" type={`ConfigService`}   />
-
-
-### storeService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/store-service#storeservice'>StoreService</a>`}   />
-
-
-### marketService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/market-service#marketservice'>MarketService</a>`}   />
-
-
-### zoneService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/zone-service#zoneservice'>ZoneService</a>`}   />
-
-
-### countryService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/country-service#countryservice'>CountryService</a>`}   />
-
-
-### taxCategoryService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/tax-category-service#taxcategoryservice'>TaxCategoryService</a>`}   />
-
-
-### taxRateService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/tax-rate-service#taxrateservice'>TaxRateService</a>`}   />
-
-
-### shippingMethodService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/shipping-method-service#shippingmethodservice'>ShippingMethodService</a>`}   />
-
-
-### paymentMethodService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/payment-method-service#paymentmethodservice'>PaymentMethodService</a>`}   />
-
-
-### stockLocationService
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/stock-location-service#stocklocationservice'>StockLocationService</a>`}   />
-
-
-
-
-</div>
 ## PresetResult
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
 
 What a [Preset](/reference/typescript-api/import-export/presets#preset) created, with a count per entity.
 
@@ -237,15 +297,7 @@ What a [Preset](/reference/typescript-api/import-export/presets#preset) created,
 interface PresetResult {
     preset: string;
     options: Record<string, string>;
-    created: {
-        countries: number;
-        zones: number;
-        taxCategories: number;
-        taxRates: number;
-        shippingMethods: number;
-        paymentMethods: number;
-        stockLocations: number;
-    };
+    created: BaseDataResult;
     notices: string[];
     market: {
         currencyCode: CurrencyCode;
@@ -272,7 +324,7 @@ interface PresetResult {
 
 ### created
 
-<MemberInfo kind="property" type={`{         countries: number;         zones: number;         taxCategories: number;         taxRates: number;         shippingMethods: number;         paymentMethods: number;         stockLocations: number;     }`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/import-export/presets#basedataresult'>BaseDataResult</a>`}   />
 
 
 ### notices
@@ -290,14 +342,16 @@ interface PresetResult {
 </div>
 ## Preset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="95" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
 
 A base-data preset: a typical starting point for a new store. It sets the currency, languages
 and `pricesIncludeTax` of the default Market of the only Store, and creates countries, zones,
 tax categories and rates, a shipping method, a test payment method outside production, and a
 stock location.
 
-A preset runs once, on an empty database, through [applyPreset](/reference/typescript-api/import-export/presets#applypreset).
+A preset runs once, on an empty database, through [applyPreset](/reference/typescript-api/import-export/presets#applypreset). It is meant for a new
+project. Test data and scripted imports use [InitialData](/reference/typescript-api/import-export/initial-data#initialdata), which creates the same kinds of
+base data in the same way.
 
 ```ts title="Signature"
 interface Preset {
@@ -307,7 +361,7 @@ interface Preset {
     validate?(options: Record<string, string>): { option: string; reason: string } | undefined;
     apply(
         ctx: RequestContext,
-        services: PresetServices,
+        services: BaseDataServices,
         options: Record<string, string>,
     ): Promise<PresetResult>;
 }
@@ -337,7 +391,7 @@ interface Preset {
 
 ### apply
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, services: <a href='/reference/typescript-api/import-export/presets#presetservices'>PresetServices</a>, options: Record<string, string>) => Promise<<a href='/reference/typescript-api/import-export/presets#presetresult'>PresetResult</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, services: <a href='/reference/typescript-api/import-export/presets#basedataservices'>BaseDataServices</a>, options: Record<string, string>) => Promise<<a href='/reference/typescript-api/import-export/presets#presetresult'>PresetResult</a>>`}   />
 
 
 

@@ -1,14 +1,10 @@
 import { ConfigurableOperationInput, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
-
-import { Zone } from '../entity/zone/zone.entity';
-
-export type ZoneMap = Map<string, { entity: Zone; members: ID[] }>;
 
 export interface CountryDefinition {
     code: string;
     name: string;
-    zone: string;
+    /** The zone the country is a member of. Left out, the country is in no zone. */
+    zone?: string;
 }
 
 export interface FacetValueCollectionFilterDefinition {
@@ -40,7 +36,10 @@ export interface RoleDefinition {
 
 /**
  * @description
- * An object defining initial settings for a new Vendure installation.
+ * An object defining initial settings for a new Vendure installation. Use it for test data and for
+ * scripted imports, through {@link populate} or the {@link Populator}. For a new project, a base-data
+ * {@link Preset} (`vendure seed`) is the simpler start: it creates the same kinds of base data in the
+ * same way, from a typical setup for a country or region.
  *
  * @docsCategory import-export
  */

@@ -4,17 +4,13 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
-    backfillOrderPricingSnapshot,
     EntityMetadataModifier,
     HistoryEntry,
     mergeConfig,
     Order,
     OrderLine,
     OrderModification,
-    OrderPricingBackfillOptions,
     Payment,
-    previewOrderPricingBackfill,
-    previewOrderPricingUpgrade,
     ProductVariant,
     ShippingLine,
     TransactionalConnection,
@@ -22,6 +18,12 @@ import {
 } from '@vendure/core';
 import { findV38RescaledLines } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill';
 import { BackfillTables } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill_tables';
+import {
+    backfillOrderPricingSnapshot,
+    OrderPricingBackfillOptions,
+    previewOrderPricingBackfill,
+    previewOrderPricingUpgrade,
+} from '@vendure/core/upgrade';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { In, IsNull, Not } from 'typeorm';

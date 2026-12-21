@@ -3,17 +3,28 @@ import fs from 'fs-extra';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-import {
-    AmbiguousVendureProjectError,
-    findPackageJsonWithDependency,
-    resolveCoreProjectDirectory,
-} from '../utilities/monorepo-utils.js';
-
-import { ProjectCliPluginConfig } from './cli-command-definition.js';
 import { mergeEnvPluginNames, readGlobalCliConfig } from './cli-global-plugin-config.js';
 import { assertCliPlugin, CliPlugin } from './cli-plugin.js';
 import { addDevDependencyCommand, detectProjectPackageManager } from './package-manager.js';
-import { walkUp } from './project-validation.js';
+import { AmbiguousVendureProjectError, projectRootOrThrow, resolveProjectRoot } from './project-root.js';
+import { walkUp } from './walk-up.js';
+
+/**
+ * The `vendure.cli` key of a project's `package.json`.
+ *
+ * @since 3.8.0
+ */
+export interface ProjectCliPluginConfig {
+    /**
+     * Allowlist of packages to load as CLI plugins, in registration order.
+     * Extensions of one command, and `afterConsoleLink` hooks, run in this order.
+     * Each must be a direct dependency and declare `vendure.cliPlugin` or
+     * `vendure.commandManifest`.
+     * When missing or empty, no plugins are loaded — disabling a plugin is
+     * simply not listing it.
+     */
+    plugins?: string[];
+}
 
 export interface PackageJsonLike {
     name?: string;
@@ -199,15 +210,6 @@ export interface DiscoveredCliPlugin {
     manifestReason?: string;
 }
 
-/**
- * The top-level commands a package contributes, read from its command manifest, so known without
- * loading the package's code. Empty for a package that declares no manifest, or one that cannot be
- * read.
- */
-export function cliPluginCommandNames(plugin: DiscoveredCliPlugin): string[] {
-    return plugin.manifestCommands ?? [];
-}
-
 /** Whether a package's manifest provides the top-level command `commandName`. */
 function declaresCommand(plugin: DiscoveredCliPlugin, commandName: string): boolean {
     return Boolean(plugin.manifestCommands?.includes(commandName));
@@ -220,8 +222,6 @@ export interface ResolveCliPluginsOptions {
     cwd?: string;
     /** Explicit Core project directory, resolved against cwd. */
     project?: string;
-    /** The option `project` came from, named in errors. Defaults to `--project`. */
-    projectFlag?: string;
     /**
      * Optional override for tests — skip filesystem discovery.
      */
@@ -264,45 +264,34 @@ export interface DiscoverCliPluginsOptions extends ResolveCliPluginsOptions {
 }
 
 /**
- * Uses the selected Core project, including workspace discovery. Otherwise walks up from
- * `cwd` to a package that configures `vendure.cli` or depends on Core or the CLI.
+ * The Core project, selected or found including workspace discovery. Otherwise the nearest package
+ * that configures `vendure.cli` or depends on Core or the CLI, then the nearest package.json.
  */
-export function resolveCliProjectRoot(
-    cwd: string = process.cwd(),
-    project?: string,
-    projectFlag?: string,
-): string {
-    if (project !== undefined || findPackageJsonWithDependency(cwd, '@vendure/core')) {
-        return resolveCoreProjectDirectory(cwd, project, projectFlag);
+export function resolveCliProjectRoot(cwd: string = process.cwd(), project?: string): string {
+    const core = resolveProjectRoot(cwd, { project });
+    if (project !== undefined || core.kind !== 'not-found') {
+        return projectRootOrThrow(core, cwd);
     }
-    let current = path.resolve(cwd);
-    const roots: string[] = [];
-
-    while (true) {
-        const packageJsonPath = path.join(current, 'package.json');
-        if (fs.existsSync(packageJsonPath)) {
-            roots.push(current);
+    const cliPackage = resolveProjectRoot(cwd, {
+        workspaces: false,
+        accept: dir => {
             try {
-                const pkg = fs.readJsonSync(packageJsonPath) as PackageJsonLike;
-                if (
+                const pkg = fs.readJsonSync(path.join(dir, 'package.json')) as PackageJsonLike;
+                return !!(
                     pkg.vendure?.cli ||
                     hasDirectDependency(pkg, '@vendure/cli') ||
                     hasDirectDependency(pkg, '@vendure/core')
-                ) {
-                    return current;
-                }
+                );
             } catch {
                 // ignore invalid package.json and keep walking
+                return false;
             }
-        }
-        const parent = path.dirname(current);
-        if (parent === current) {
-            break;
-        }
-        current = parent;
+        },
+    });
+    if (cliPackage.kind === 'found') {
+        return cliPackage.dir;
     }
-
-    return roots[0] ?? path.resolve(cwd);
+    return walkUp(cwd, dir => fs.existsSync(path.join(dir, 'package.json'))) ?? path.resolve(cwd);
 }
 
 /**
@@ -1232,7 +1221,7 @@ function getProjectPluginContext(options: ResolveCliPluginsOptions): ProjectPlug
     const cwd = options.cwd ?? process.cwd();
     const projectRoot = options.projectPackageJson
         ? path.resolve(cwd)
-        : resolveCliProjectRoot(cwd, options.project, options.projectFlag);
+        : resolveCliProjectRoot(cwd, options.project);
     const projectPackageJson =
         options.projectPackageJson ?? readPackageJson(path.join(projectRoot, 'package.json'));
 

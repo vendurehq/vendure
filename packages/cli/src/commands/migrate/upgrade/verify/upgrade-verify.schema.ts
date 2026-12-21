@@ -11,7 +11,7 @@ export const input = z.object({
         .string()
         .optional()
         .describe(
-            'A preview saved with "vendure migrate upgrade preview --output", whose predicted Stores, Markets, ' +
+            'A preview saved with "vendure migrate upgrade preview --out", whose predicted Stores, Markets, ' +
                 'SalesChannels, Seller Listings and Orders of each Store are compared with the database. A count that ' +
                 'is lower than predicted fails the run, and a higher one is a warning',
         ),
