@@ -35,7 +35,7 @@ export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationEr
  * The scope of a Shop API request. The Admin API's ActiveScope adds the Seller and the global scope,
  * which a Shop API request never has.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type ActiveScope = {
     __typename?: 'ActiveScope';
@@ -1872,7 +1872,7 @@ export enum LogicalOperator {
 /**
  * A region which a Store sells into, with exactly one currency. See the Market entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Market = Node & {
     __typename?: 'Market';
@@ -2018,7 +2018,7 @@ export type Mutation = {
     /**
      * Exchanges a one-time code from the `createCustomerImpersonationCode` mutation of the Admin API
      * for a session in which an Administrator is logged in as the Customer. The code can be used once.
-     * In the session, the Customer's password and email address cannot be changed.
+     * In the session, the Customer's password and email address cannot be changed. Since 4.0.0
      */
     startImpersonationSession: StartImpersonationSessionResult;
     /** Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates` */
@@ -3504,14 +3504,14 @@ export type Query = {
      * What the active buyer may see of the catalog. A response cache that keys on the Store, Market
      * and SalesChannel can add the hash, so that buyers who see different catalogs get different
      * cached responses. The response of this query is that of the session: do not serve it from a
-     * shared cache.
+     * shared cache. Since 4.0.0
      */
     activeBuyerVisibility: BuyerVisibility;
     /** The active Customer */
     activeCustomer?: Maybe<Customer>;
     /**
      * Returns the Administrator and the time limit if an Administrator is logged in as the Customer
-     * in the current session. Null for every other session.
+     * in the current session. Null for every other session. Since 4.0.0
      */
     activeImpersonation?: Maybe<ActiveImpersonation>;
     /**
@@ -3550,14 +3550,14 @@ export type Query = {
      * of the Order.
      *
      * The price is that of the shop's own offer, or with `sellerId` that of the Seller's offer (see
-     * `ProductVariant.offers`). It is `null` when that offer doesn't exist in the active Store.
+     * `ProductVariant.offers`). It is `null` when that offer doesn't exist in the active Store. Since 4.0.0
      */
     buyerPrice?: Maybe<BuyerPrice>;
     /**
      * The buyer prices of several ProductVariants in one request, for example for a product list
      * page. Gives one result for each input, in the order of the input. A result is `null` for the
      * same reasons as in the `buyerPrice` query. The number of inputs must not be more than the
-     * `shopListQueryLimit` of the API options.
+     * `shopListQueryLimit` of the API options. Since 4.0.0
      */
     buyerPrices: Array<Maybe<BuyerPrice>>;
     /** Returns a Collection either by its id or slug. If neither 'id' nor 'slug' is specified, an error will result. */
@@ -3784,7 +3784,7 @@ export type RoleList = PaginatedList & {
 /**
  * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SalesChannel = Node & {
     __typename?: 'SalesChannel';
@@ -4071,7 +4071,7 @@ export type StartImpersonationSessionResult = CurrentUser | InvalidImpersonation
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Store = Node & {
     __typename?: 'Store';
@@ -4401,7 +4401,7 @@ export type User = Node & {
     /**
      * A disabled User cannot log in. ApiKeys it created are not affected.
      *
-     * @since 4.0.0
+     * Since 4.0.0
      */
     enabled: Scalars['Boolean']['output'];
     id: Scalars['ID']['output'];

@@ -25,7 +25,7 @@ export type AcceptAdministratorInviteResult = AdministratorInviteTokenExpiredErr
  * The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
  * request names one. A global scope has no Store.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type ActiveScope = {
   __typename?: 'ActiveScope';
@@ -1167,7 +1167,7 @@ export type CreatePaymentMethodInput = {
 /**
  * An entry of a PriceList, which a PriceListEntryUpsertChangeInput writes.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type CreatePriceListEntryInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
@@ -3212,7 +3212,7 @@ export enum LanguageCode {
 /**
  * An offer of a ProductVariant in a Store: the shop's own, or a Seller's. See the Listing entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Listing = Node & {
   __typename?: 'Listing';
@@ -3275,7 +3275,7 @@ export type ListingSortParameter = {
 /**
  * The status of a Listing.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum ListingStatus {
   /** On sale in the Store, if the variant is enabled too */
@@ -3355,7 +3355,7 @@ export type ManualPaymentStateError = ErrorResult & {
 /**
  * A region which a Store sells into, with exactly one currency. See the Market entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Market = Node & {
   __typename?: 'Market';
@@ -3576,7 +3576,7 @@ export type Mutation = {
    * Grants the User each Role at the given scope: global, a Store or a Seller. The active user
    * must hold every permission of the Role at that scope, be able to grant every assignment the
    * User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
-   * scope involved. The SuperAdmin Role can only be granted globally.
+   * scope involved. The SuperAdmin Role can only be granted globally. Since 4.0.0
    */
   assignRolesToUser: User;
   /** Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0 */
@@ -3629,7 +3629,7 @@ export type Mutation = {
   /**
    * Creates a one-time code with which the storefront logs in as the Customer. The code is valid
    * for 60 seconds and can be exchanged once, with the `startImpersonationSession` mutation of the
-   * Shop API. The Customer must have a User: a guest Customer cannot be impersonated.
+   * Shop API. The Customer must have a User: a guest Customer cannot be impersonated. Since 4.0.0
    */
   createCustomerImpersonationCode: CreateCustomerImpersonationCodeResult;
   /** Create a new CustomerPool. Only available in a global context. Since 4.0.0 */
@@ -3806,7 +3806,7 @@ export type Mutation = {
    * Since v2.2.0.
    */
   duplicateEntity: DuplicateEntityResult;
-  /** Ends a session in which an Administrator is logged in to the storefront as a Customer. */
+  /** Ends a session in which an Administrator is logged in to the storefront as a Customer. Since 4.0.0 */
   endCustomerImpersonationSession: Success;
   flushBufferedJobs: Success;
   importProducts?: Maybe<ImportInfo>;
@@ -3853,7 +3853,7 @@ export type Mutation = {
   removeOptionGroupFromProduct: RemoveOptionGroupFromProductResult;
   /**
    * Revokes each Role at the given scope from the User, under the same rules as
-   * assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
+   * assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role. Since 4.0.0
    */
   removeRolesFromUser: User;
   /** Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted. */
@@ -5764,7 +5764,7 @@ export enum OrderType {
 /**
  * The owner of an entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Owner = {
   __typename?: 'Owner';
@@ -5779,7 +5779,7 @@ export type Owner = {
  * The owner of an entity being created. When it is not given, the owner comes from the context:
  * global in a global context, and the active Store otherwise. Any other owner needs a global admin.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type OwnerInput = {
   kind: OwnerKind;
@@ -5792,7 +5792,7 @@ export type OwnerInput = {
 /**
  * The kind of owner of an entity. The owner decides who may edit the entity's base data.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum OwnerKind {
   /** Owned globally: only a global admin may edit it */
@@ -6300,7 +6300,7 @@ export type PriceAdjustment = {
 /**
  * A list of prices for ProductVariants in one currency. See the PriceList entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceList = Node & {
   __typename?: 'PriceList';
@@ -6329,7 +6329,7 @@ export type PriceList = Node & {
   validUntil?: Maybe<Scalars['DateTime']['output']>;
 };
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export type PriceListEntry = Node & {
   __typename?: 'PriceListEntry';
   createdAt: Scalars['DateTime']['output'];
@@ -6354,7 +6354,7 @@ export type PriceListEntry = Node & {
  * The changes of a request fail one by one, so a request returns a list of these rather than an
  * ErrorResult.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryChangeFailure = {
   __typename?: 'PriceListEntryChangeFailure';
@@ -6370,7 +6370,7 @@ export type PriceListEntryChangeFailure = {
 /**
  * Why a change to a PriceListEntry cannot be saved.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum PriceListEntryChangeFailureCode {
   /** Another change of the request changes the same entry */
@@ -6394,7 +6394,7 @@ export enum PriceListEntryChangeFailureCode {
   VARIANT_NOT_ALLOWED = 'VARIANT_NOT_ALLOWED'
 }
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export enum PriceListEntryChangeKind {
   REMOVAL = 'REMOVAL',
   UPSERT = 'UPSERT'
@@ -6404,14 +6404,14 @@ export enum PriceListEntryChangeKind {
  * Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
  * `minQuantity`, and each entry may be changed once. At most 50 changes in total.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryChangesInput = {
   removals?: InputMaybe<Array<PriceListEntryRemovalChangeInput>>;
   upserts?: InputMaybe<Array<PriceListEntryUpsertChangeInput>>;
 };
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export type PriceListEntryChangesResult = {
   __typename?: 'PriceListEntryChangesResult';
   /** The saved entries, in the order of the upserts. Empty if nothing was saved. */
@@ -6421,7 +6421,7 @@ export type PriceListEntryChangesResult = {
   saved: Scalars['Boolean']['output'];
 };
 
-/** @since 4.0.0 */
+/** Since 4.0.0 */
 export type PriceListEntryChangesValidation = {
   __typename?: 'PriceListEntryChangesValidation';
   failures: Array<PriceListEntryChangeFailure>;
@@ -6438,7 +6438,7 @@ export type PriceListEntryChangesValidation = {
  * The values are compared too, because some databases store `updatedAt` in whole seconds, so two
  * writes in the same second can leave it unchanged.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryExpectationInput = {
   exists: Scalars['Boolean']['input'];
@@ -6491,7 +6491,7 @@ export type PriceListEntryListOptions = {
 /**
  * Removes an existing entry. It fails with ENTRY_MISSING if the list has none.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryRemovalChangeInput = {
   /**
@@ -6520,7 +6520,7 @@ export type PriceListEntrySortParameter = {
 /**
  * The type of a PriceListEntry.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum PriceListEntryType {
   /** The entry's `price` is the variant's price */
@@ -6532,7 +6532,7 @@ export enum PriceListEntryType {
 /**
  * Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListEntryUpsertChangeInput = {
   entry: CreatePriceListEntryInput;
@@ -6607,7 +6607,7 @@ export type PriceListSortParameter = {
  * which a plugin registers. `targetId` is the id of the targeted entity, a plugin type's own value, or
  * null for `public`.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListTarget = {
   __typename?: 'PriceListTarget';
@@ -6618,7 +6618,7 @@ export type PriceListTarget = {
 /**
  * A target of a PriceList. `targetId` is required for every type but `public`.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type PriceListTargetInput = {
   targetId?: InputMaybe<Scalars['String']['input']>;
@@ -6895,7 +6895,7 @@ export type ProductSortParameter = {
 /**
  * The listing of a Product in one Store.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type ProductStoreListing = {
   __typename?: 'ProductStoreListing';
@@ -7211,7 +7211,7 @@ export type ProductVariantSortParameter = {
 /**
  * The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type ProductVariantStoreListing = {
   __typename?: 'ProductVariantStoreListing';
@@ -7466,7 +7466,7 @@ export type Query = {
   customerGroups: CustomerGroupList;
   /**
    * The active sessions in which an Administrator is logged in to the storefront as a Customer.
-   * Lists only the sessions of Customers which the active Administrator can see.
+   * Lists only the sessions of Customers which the active Administrator can see. Since 4.0.0
    */
   customerImpersonationSessions: CustomerImpersonationSessionList;
   /** Only available in a global context. Since 4.0.0 */
@@ -7588,7 +7588,7 @@ export type Query = {
   role?: Maybe<Role>;
   /**
    * Get a paginated list of the RoleAssignments of the Users the active user may manage: those
-   * whose every assignment the active user could grant.
+   * whose every assignment the active user could grant. Since 4.0.0
    */
   roleAssignments: RoleAssignmentList;
   roles: RoleList;
@@ -7617,7 +7617,7 @@ export type Query = {
   store?: Maybe<Store>;
   /**
    * Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
-   * active user holds ReadSettings, or only the given ones. It writes nothing.
+   * active user holds ReadSettings, or only the given ones. It writes nothing. Since 4.0.0
    */
   storeReadiness: StoreReadinessReport;
   /**
@@ -7627,7 +7627,7 @@ export type Query = {
    * filter, the count and the list come from the same query as the finding. A converted price or
    * another price from the ProductVariantBuyerPriceStrategy is not a catalog price:
    * previewBuyerPrices shows it. Needs ReadSettings, and ReadCatalog or ReadProduct, on the Market's
-   * Store. It writes nothing.
+   * Store. It writes nothing. Since 4.0.0
    */
   storeReadinessMissingPrices: StoreReadinessMissingPriceList;
   /**
@@ -8479,7 +8479,7 @@ export type Sale = Node & StockMovement & {
 /**
  * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SalesChannel = Node & {
   __typename?: 'SalesChannel';
@@ -8753,7 +8753,7 @@ export type SellerSortParameter = {
  * The tax origin of a Seller in one Market: the country the Seller's goods are taxed from when they
  * are sold there.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SellerTaxOrigin = {
   __typename?: 'SellerTaxOrigin';
@@ -8765,7 +8765,7 @@ export type SellerTaxOrigin = {
  * Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
  * Seller's own countryCode applies there.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SellerTaxOriginInput = {
   countryCode?: InputMaybe<Scalars['String']['input']>;
@@ -9225,7 +9225,7 @@ export type StockReservation = Node & {
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Store = Node & {
   __typename?: 'Store';
@@ -9260,7 +9260,7 @@ export type Store = Node & {
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type StoreMarketsArgs = {
   options?: InputMaybe<MarketListOptions>;
@@ -9272,7 +9272,7 @@ export type StoreMarketsArgs = {
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type StoreSalesChannelsArgs = {
   options?: InputMaybe<SalesChannelListOptions>;
@@ -9326,7 +9326,7 @@ export type StoreListOptions = {
 /**
  * Whether a Store sells a Product, or the shop's offer of a ProductVariant.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export enum StoreListingStatus {
   /** In the Store and on sale, if it is enabled too */
@@ -9340,7 +9340,7 @@ export enum StoreListingStatus {
 /**
  * The number of variants of a Product which the shop lists, has paused, or has not listed in a Store.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type StoreListingVariantCounts = {
   __typename?: 'StoreListingVariantCounts';
@@ -9838,7 +9838,7 @@ export type UpdateAdministratorInput = {
    * created are not affected. An Administrator cannot disable themselves, nor the last
    * enabled SuperAdmin.
    *
-   * @since 4.0.0
+   * Since 4.0.0
    */
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   firstName?: InputMaybe<Scalars['String']['input']>;
@@ -10246,7 +10246,7 @@ export type User = Node & {
   /**
    * A disabled User cannot log in. ApiKeys it created are not affected.
    *
-   * @since 4.0.0
+   * Since 4.0.0
    */
   enabled: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];

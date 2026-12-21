@@ -50,7 +50,7 @@ type Mutation {
 """
 Whether a Store sells a Product, or the shop's offer of a ProductVariant.
 
-@since 4.0.0
+Since 4.0.0
 """
 enum StoreListingStatus {
     "In the Store and on sale, if it is enabled too"
@@ -64,7 +64,7 @@ enum StoreListingStatus {
 """
 The number of variants of a Product which the shop lists, has paused, or has not listed in a Store.
 
-@since 4.0.0
+Since 4.0.0
 """
 type StoreListingVariantCounts {
     listed: Int!
@@ -75,7 +75,7 @@ type StoreListingVariantCounts {
 """
 The listing of a Product in one Store.
 
-@since 4.0.0
+Since 4.0.0
 """
 type ProductStoreListing {
     productId: ID!
@@ -102,7 +102,7 @@ type ProductStoreListingList {
 """
 The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there.
 
-@since 4.0.0
+Since 4.0.0
 """
 type ProductVariantStoreListing {
     productVariantId: ID!

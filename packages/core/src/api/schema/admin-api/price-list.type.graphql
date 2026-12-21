@@ -1,7 +1,7 @@
 """
 The type of a PriceListEntry.
 
-@since 4.0.0
+Since 4.0.0
 """
 enum PriceListEntryType {
     "The entry's `price` is the variant's price"
@@ -15,7 +15,7 @@ Who a PriceList is for. `type` is `public`, `customerGroup`, `customer`, `salesC
 which a plugin registers. `targetId` is the id of the targeted entity, a plugin type's own value, or
 null for `public`.
 
-@since 4.0.0
+Since 4.0.0
 """
 type PriceListTarget {
     type: String!
@@ -25,7 +25,7 @@ type PriceListTarget {
 """
 A list of prices for ProductVariants in one currency. See the PriceList entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type PriceList implements Node {
     id: ID!
@@ -53,7 +53,7 @@ type PriceList implements Node {
 }
 
 """
-@since 4.0.0
+Since 4.0.0
 """
 type PriceListEntry implements Node {
     id: ID!

@@ -1,7 +1,7 @@
 """
 A region which a Store sells into, with exactly one currency. See the Market entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type Market implements Node {
     id: ID!

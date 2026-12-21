@@ -25,7 +25,7 @@ extend type Seller {
 The tax origin of a Seller in one Market: the country the Seller's goods are taxed from when they
 are sold there.
 
-@since 4.0.0
+Since 4.0.0
 """
 type SellerTaxOrigin {
     market: Market!
@@ -48,7 +48,7 @@ input SellerTranslationInput {
 Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
 Seller's own countryCode applies there.
 
-@since 4.0.0
+Since 4.0.0
 """
 input SellerTaxOriginInput {
     marketId: ID!

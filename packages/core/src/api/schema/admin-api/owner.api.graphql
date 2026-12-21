@@ -2,7 +2,7 @@
 The owner of an entity being created. When it is not given, the owner comes from the context:
 global in a global context, and the active Store otherwise. Any other owner needs a global admin.
 
-@since 4.0.0
+Since 4.0.0
 """
 input OwnerInput {
     kind: OwnerKind!

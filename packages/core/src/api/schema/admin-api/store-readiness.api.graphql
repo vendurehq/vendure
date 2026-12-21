@@ -1,7 +1,7 @@
 type Query {
     """
     Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
-    active user holds ReadSettings, or only the given ones. It writes nothing.
+    active user holds ReadSettings, or only the given ones. It writes nothing. Since 4.0.0
     """
     storeReadiness(storeIds: [ID!]): StoreReadinessReport!
     """
@@ -11,7 +11,7 @@ type Query {
     filter, the count and the list come from the same query as the finding. A converted price or
     another price from the ProductVariantBuyerPriceStrategy is not a catalog price:
     previewBuyerPrices shows it. Needs ReadSettings, and ReadCatalog or ReadProduct, on the Market's
-    Store. It writes nothing.
+    Store. It writes nothing. Since 4.0.0
     """
     storeReadinessMissingPrices(
         marketId: ID!

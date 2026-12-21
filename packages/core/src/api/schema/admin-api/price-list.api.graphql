@@ -54,7 +54,7 @@ input PriceListEntryListOptions
 """
 A target of a PriceList. `targetId` is required for every type but `public`.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListTargetInput {
     type: String!
@@ -102,7 +102,7 @@ input UpdatePriceListInput {
 """
 An entry of a PriceList, which a PriceListEntryUpsertChangeInput writes.
 
-@since 4.0.0
+Since 4.0.0
 """
 input CreatePriceListEntryInput {
     productVariantId: ID!
@@ -119,7 +119,7 @@ input CreatePriceListEntryInput {
 Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
 `minQuantity`, and each entry may be changed once. At most 50 changes in total.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryChangesInput {
     upserts: [PriceListEntryUpsertChangeInput!]
@@ -129,7 +129,7 @@ input PriceListEntryChangesInput {
 """
 Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryUpsertChangeInput {
     priceListId: ID!
@@ -144,7 +144,7 @@ input PriceListEntryUpsertChangeInput {
 """
 Removes an existing entry. It fails with ENTRY_MISSING if the list has none.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryRemovalChangeInput {
     priceListId: ID!
@@ -166,7 +166,7 @@ entry: `id`, `updatedAt`, `type`, and `price` for a `FIXED_PRICE` entry or `perc
 The values are compared too, because some databases store `updatedAt` in whole seconds, so two
 writes in the same second can leave it unchanged.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryExpectationInput {
     exists: Boolean!
@@ -182,7 +182,7 @@ input PriceListEntryExpectationInput {
 }
 
 """
-@since 4.0.0
+Since 4.0.0
 """
 enum PriceListEntryChangeKind {
     UPSERT
@@ -192,7 +192,7 @@ enum PriceListEntryChangeKind {
 """
 Why a change to a PriceListEntry cannot be saved.
 
-@since 4.0.0
+Since 4.0.0
 """
 enum PriceListEntryChangeFailureCode {
     "Another change of the request changes the same entry"
@@ -221,7 +221,7 @@ A change which cannot be saved. `index` is the position of the change in `upsert
 The changes of a request fail one by one, so a request returns a list of these rather than an
 ErrorResult.
 
-@since 4.0.0
+Since 4.0.0
 """
 type PriceListEntryChangeFailure {
     kind: PriceListEntryChangeKind!
@@ -234,7 +234,7 @@ type PriceListEntryChangeFailure {
 }
 
 """
-@since 4.0.0
+Since 4.0.0
 """
 type PriceListEntryChangesValidation {
     "True if no change fails"
@@ -243,7 +243,7 @@ type PriceListEntryChangesValidation {
 }
 
 """
-@since 4.0.0
+Since 4.0.0
 """
 type PriceListEntryChangesResult {
     "True if every change was saved. False if none was, because of the failures."

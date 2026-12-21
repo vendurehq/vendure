@@ -1,7 +1,7 @@
 """
 Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
 
-@since 4.0.0
+Since 4.0.0
 """
 type SalesChannel implements Node {
     id: ID!

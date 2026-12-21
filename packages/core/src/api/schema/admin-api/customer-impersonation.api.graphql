@@ -1,7 +1,7 @@
 type Query {
     """
     The active sessions in which an Administrator is logged in to the storefront as a Customer.
-    Lists only the sessions of Customers which the active Administrator can see.
+    Lists only the sessions of Customers which the active Administrator can see. Since 4.0.0
     """
     customerImpersonationSessions(
         options: CustomerImpersonationSessionListOptions
@@ -12,10 +12,10 @@ type Mutation {
     """
     Creates a one-time code with which the storefront logs in as the Customer. The code is valid
     for 60 seconds and can be exchanged once, with the `startImpersonationSession` mutation of the
-    Shop API. The Customer must have a User: a guest Customer cannot be impersonated.
+    Shop API. The Customer must have a User: a guest Customer cannot be impersonated. Since 4.0.0
     """
     createCustomerImpersonationCode(customerId: ID!): CreateCustomerImpersonationCodeResult!
-    "Ends a session in which an Administrator is logged in to the storefront as a Customer."
+    "Ends a session in which an Administrator is logged in to the storefront as a Customer. Since 4.0.0"
     endCustomerImpersonationSession(id: ID!): Success!
 }
 
