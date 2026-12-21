@@ -327,12 +327,12 @@ export class CollectionService implements OnModuleInit {
             // The Shop API leaves out a Collection which is hidden in the Store by a row with
             // `enabled: false`. The Admin API lists it, as a member of the Store.
             const listed = this.storeAssignmentService.storeCatalogConditionOrThrow(
+                ctx,
                 qb,
                 Collection,
                 qb.alias,
                 ctx.storeId,
                 'listed',
-                ctx,
             );
             qb.andWhere(listed);
         }

@@ -1235,8 +1235,6 @@ export type CreateProductInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. Defaults to `true`. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   /** The owner of the Product. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0 */
@@ -1270,8 +1268,6 @@ export type CreateProductVariantInput = {
   copyPricesToListedStores?: InputMaybe<Scalars['Boolean']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. Defaults to `true`. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   optionIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -6690,11 +6686,6 @@ export type Product = Node & {
   customFields?: Maybe<Scalars['JSON']['output']>;
   description: Scalars['String']['output'];
   enabled: Scalars['Boolean']['output'];
-  /**
-   * Whether the Product is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel: Scalars['Boolean']['output'];
   facetValues: Array<FacetValue>;
   featuredAsset?: Maybe<Asset>;
   id: Scalars['ID']['output'];
@@ -6709,6 +6700,12 @@ export type Product = Node & {
    * context, only that Store, if the Product is in it. Since 4.0.0
    */
   storeIds: Array<Scalars['ID']['output']>;
+  /**
+   * How the active Store lists the Product: set with setProductsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: Maybe<StoreListingStatus>;
   translations: Array<ProductTranslation>;
   updatedAt: Scalars['DateTime']['output'];
   /** Returns a paginated, sortable, filterable list of ProductVariants */
@@ -6728,11 +6725,6 @@ export type ProductFilterParameter = {
   createdAt?: InputMaybe<DateOperators>;
   description?: InputMaybe<StringOperators>;
   enabled?: InputMaybe<BooleanOperators>;
-  /**
-   * Whether the Product is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<BooleanOperators>;
   facetValueId?: InputMaybe<IdOperators>;
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
@@ -6744,6 +6736,12 @@ export type ProductFilterParameter = {
   ownerStoreId?: InputMaybe<IdOperators>;
   sku?: InputMaybe<StringOperators>;
   slug?: InputMaybe<StringOperators>;
+  /**
+   * How the active Store lists the Product: set with setProductsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 
@@ -6925,11 +6923,6 @@ export type ProductSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   description?: InputMaybe<SortOrder>;
   enabled?: InputMaybe<SortOrder>;
-  /**
-   * Whether the Product is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   slug?: InputMaybe<SortOrder>;
@@ -7003,11 +6996,6 @@ export type ProductVariant = Node & {
    */
   defaultOffer?: Maybe<Offer>;
   enabled: Scalars['Boolean']['output'];
-  /**
-   * Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel: Scalars['Boolean']['output'];
   facetValues: Array<FacetValue>;
   featuredAsset?: Maybe<Asset>;
   id: Scalars['ID']['output'];
@@ -7078,6 +7066,12 @@ export type ProductVariant = Node & {
    * Since 4.0.0
    */
   storeIds: Array<Scalars['ID']['output']>;
+  /**
+   * How the active Store lists the ProductVariant: set with setProductVariantsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: Maybe<StoreListingStatus>;
   taxCategory: TaxCategory;
   taxRateApplied: TaxRate;
   trackInventory: GlobalFlag;
@@ -7118,11 +7112,6 @@ export type ProductVariantFilterParameter = {
    */
   currencyCode?: InputMaybe<StringOperators>;
   enabled?: InputMaybe<BooleanOperators>;
-  /**
-   * Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<BooleanOperators>;
   facetValueId?: InputMaybe<IdOperators>;
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
@@ -7162,6 +7151,12 @@ export type ProductVariantFilterParameter = {
    * the lines of active Orders, and the holds made by plugins. Since 4.0.0
    */
   stockReserved?: InputMaybe<NumberOperators>;
+  /**
+   * How the active Store lists the ProductVariant: set with setProductVariantsStoreListing. It is on sale in the
+   * Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+   * without a Store. Since 4.0.0
+   */
+  storeListingStatus?: InputMaybe<StringOperators>;
   trackInventory?: InputMaybe<StringOperators>;
   /**
    * Whether stock limits apply to this ProductVariant in the active Store: false when any
@@ -7203,11 +7198,6 @@ export type ProductVariantPrice = {
 export type ProductVariantSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   enabled?: InputMaybe<SortOrder>;
-  /**
-   * Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-   * also enabled globally (`enabled`).
-   */
-  enabledInChannel?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   outOfStockThreshold?: InputMaybe<SortOrder>;
@@ -10084,8 +10074,6 @@ export type UpdateProductInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. If not set, it is left unchanged. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
@@ -10110,8 +10098,6 @@ export type UpdateProductVariantInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
-  /** Sets whether it is enabled in the active Store. If not set, it is left unchanged. */
-  enabledInChannel?: InputMaybe<Scalars['Boolean']['input']>;
   facetValueIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   featuredAssetId?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];

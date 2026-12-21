@@ -37,7 +37,7 @@ import {
     catalogGateFailsCondition,
     findCatalogGates,
 } from '../../../service/helpers/channel-enabled-checker/catalog-gates';
-import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { isEnabledInStore } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
@@ -462,6 +462,7 @@ export class IndexerController {
         if (storeId != null) {
             qb.andWhere(
                 this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
@@ -778,7 +779,7 @@ export class IndexerController {
                 const shopSells =
                     product.enabled &&
                     productListed &&
-                    isEnabledInChannel(variant.enabled, listedVariants.get(storeId)?.has(String(variant.id)));
+                    isEnabledInStore(variant.enabled, listedVariants.get(storeId)?.has(String(variant.id)));
                 const { shop, sellers } = await this.getOffers(ctx, variant);
                 const offers = shopSells ? [shop, ...sellers] : sellers;
                 // A variant which no offer sells, such as a disabled one, keeps the shop's price, as

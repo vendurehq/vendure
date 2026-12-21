@@ -5,10 +5,11 @@ type Product implements Node {
     """
     storeIds: [ID!]!
     """
-    Whether the Product is enabled in the active Store. It is available in the Store only if it is
-    also enabled globally (`enabled`).
+    How the active Store lists the Product: set with setProductsStoreListing. It is on sale in the
+    Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+    without a Store. Since 4.0.0
     """
-    enabledInChannel: Boolean!
+    storeListingStatus: StoreListingStatus
     """
     The owner of the Product, who may edit its base data and its variants. Since 4.0.0
     """
@@ -28,10 +29,11 @@ type ProductVariant implements Node {
     currencyCode: CurrencyCode
     enabled: Boolean!
     """
-    Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-    also enabled globally (`enabled`).
+    How the active Store lists the ProductVariant: set with setProductVariantsStoreListing. It is on sale in the
+    Store only if it is `LISTED` there and also enabled globally (`enabled`). Null in a context
+    without a Store. Since 4.0.0
     """
-    enabledInChannel: Boolean!
+    storeListingStatus: StoreListingStatus
     trackInventory: GlobalFlag!
     """
     Whether stock limits apply to this ProductVariant in the active Store: false when any

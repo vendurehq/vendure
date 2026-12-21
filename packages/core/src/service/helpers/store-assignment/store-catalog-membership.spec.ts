@@ -130,7 +130,7 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
         const ctxOf = (req: unknown) => ({ req, store }) as unknown as RequestContext;
         const conditionFor = (ctx: RequestContext, storeId: number) => {
             const qb = dataSource.getRepository(Product).createQueryBuilder('e');
-            return service.storeCatalogCondition(qb, Product, 'e', storeId, 'member', ctx) as string;
+            return service.storeCatalogCondition(ctx, qb, Product, 'e', storeId, 'member') as string;
         };
 
         expect(conditionFor(ctxOf({}), 2)).not.toMatch(/globalCatalog/);

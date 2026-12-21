@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
@@ -45,11 +46,12 @@ export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
  * @description
  * Decides whether a {@link Product} or {@link ProductVariant} is available in a Store, from its
  * global `enabled` value and whether that Store lists it (`ProductStore.enabled`, or
- * the status of the ProductVariant's {@link Listing}, exposed in the Admin API as `enabledInChannel`).
+ * the status of the ProductVariant's {@link Listing}, exposed in the Admin API as
+ * `storeListingStatus`).
  *
  * The global value is a master switch: the entity is available in a Store only if it is enabled
- * globally and enabled in that Store. `enabledInChannel` is `undefined` if the entity is not
- * assigned to the Store, in which case it is not available there either.
+ * globally and listed in that Store. `listedInStore` is `undefined` if the entity is not a member
+ * of the Store, in which case it is not available there either.
  *
  * This is the pure form of {@link ChannelEnabledChecker}, for code which already has both values,
  * such as search indexers.
@@ -58,51 +60,50 @@ export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
  * @docsPage ChannelEnabledChecker
  * @since 4.0.0
  */
-export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean | undefined): boolean {
-    return enabled && enabledInChannel === true;
+export function isEnabledInStore(enabled: boolean, listedInStore: boolean | undefined): boolean {
+    return enabled && listedInStore === true;
 }
 
 /**
  * @description
  * The {@link ListQueryBuilder} filter which restricts a Product list to Products available in the
- * Store the list is scoped to (see {@link isEnabledInChannel}). The list must be scoped to a
+ * Store the list is scoped to (see {@link isEnabledInStore}). The list must be scoped to a
  * Store (the `storeId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
- * does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductStore` row
- * of that Store. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
- * is the global value.
+ * does): the ListQueryBuilder then resolves `storeListingStatus` against the `ProductStore` row
+ * of that Store.
  *
  * A Product which the Store lists without a row, such as a global Product in a Store whose
- * `globalCatalog` is `ALL_EXCEPT`, is enabled in the Store.
+ * `globalCatalog` is `ALL_EXCEPT`, is `LISTED` in the Store.
  *
  * @docsCategory service-helpers
  * @docsPage ChannelEnabledChecker
  * @since 4.0.0
  */
-export interface EnabledInChannelFilter {
+export interface EnabledInStoreFilter {
     enabled: { eq: true };
-    enabledInChannel: { eq: true };
+    storeListingStatus: { eq: StoreListingStatus.LISTED };
 }
 
 /**
  * @description
- * Returns the {@link EnabledInChannelFilter}, to be combined with any other filter of the list
+ * Returns the {@link EnabledInStoreFilter}, to be combined with any other filter of the list
  * with `_and`.
  *
  * @docsCategory service-helpers
  * @docsPage ChannelEnabledChecker
  * @since 4.0.0
  */
-export function enabledInChannelFilter(): EnabledInChannelFilter {
-    return { enabled: { eq: true }, enabledInChannel: { eq: true } };
+export function enabledInStoreFilter(): EnabledInStoreFilter {
+    return { enabled: { eq: true }, storeListingStatus: { eq: StoreListingStatus.LISTED } };
 }
 
 /**
  * @description
  * Checks and sets whether Products and ProductVariants are available in a Store. A Product or
  * ProductVariant is available in a Store only if it is enabled globally (`enabled`) *and*
- * enabled in that Store (the `enabled` column of its {@link ProductStore} /
- * {@link Listing}, `enabledInChannel` in the Admin API). See
- * {@link isEnabledInChannel}.
+ * listed in that Store (the `enabled` column of its {@link ProductStore} /
+ * {@link Listing}, `storeListingStatus` in the Admin API). See
+ * {@link isEnabledInStore}.
  *
  * Use this helper rather than reading `enabled` directly when deciding what customers can see or
  * buy in a Store.
@@ -168,7 +169,7 @@ export class ChannelEnabledChecker {
         );
         if (assignment) {
             const { listedWhen } = this.storeAssignmentService.getMetadataOrThrow(entityType);
-            return isEnabledInChannel(
+            return isEnabledInStore(
                 entity.enabled,
                 (assignment as any)[listedWhen.property] === listedWhen.listed,
             );
@@ -269,12 +270,12 @@ export class ChannelEnabledChecker {
     ): void {
         const condition = (kind: 'listed' | 'offered') =>
             this.storeAssignmentService.storeCatalogConditionOrThrow(
+                ctx,
                 qb,
                 entityType,
                 alias,
                 ctx.storeId,
                 kind,
-                ctx,
             );
         const offered =
             entityType === ProductVariant
@@ -439,36 +440,36 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Sets whether the entities are enabled in the given Store (defaults to the active
-     * Store) from the `enabledInChannel` field of a create, update or assign-to-store input: a
-     * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`LISTED` or
-     * `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
-     * member without a row gets one.
+     * Lists or pauses the entities in the given Store (defaults to the active Store): sets a
+     * Product's `ProductStore.enabled`, or the status of a ProductVariant's {@link Listing}. Does
+     * nothing if `status` is omitted. The entities must be members of the Store. A member without a
+     * row gets one.
      *
      * The shop never sells a Product a Seller owns: only its Seller's offers do (RFC 6.4). So such a
-     * Product, or a variant of it, can't be enabled in a Store.
+     * Product, or a variant of it, can't be listed in a Store.
      */
-    async updateEnabledInChannel(
+    async updateStoreListingStatus(
         ctx: RequestContext,
         entityType: ChannelEnabledEntityType,
         entityIds: ID | ID[],
-        input: { enabledInChannel?: boolean | null },
+        status: StoreListingStatus.LISTED | StoreListingStatus.PAUSED | null | undefined,
         // The context's Store by default
         storeId?: ID,
     ): Promise<void> {
-        if (input.enabledInChannel == null) {
+        if (status == null) {
             return;
         }
+        const listedInStore = status === StoreListingStatus.LISTED;
         // Read after the check, so an update which sets no flag needs no Store, as in a Seller context
         const targetId = storeId ?? ctx.storeId;
         const ids = Array.isArray(entityIds) ? entityIds : [entityIds];
-        if (input.enabledInChannel && (await this.hasSellerOwned(ctx, entityType, ids))) {
+        if (listedInStore && (await this.hasSellerOwned(ctx, entityType, ids))) {
             throw new UserInputError('error.seller-product-not-sold-by-shop');
         }
         const { property, listed, offSale } =
             this.storeAssignmentService.getMetadataOrThrow(entityType).listedWhen;
         await this.storeAssignmentService.update<ProductStore | Listing>(ctx, entityType, ids, [targetId], {
-            [property]: input.enabledInChannel ? listed : offSale,
+            [property]: listedInStore ? listed : offSale,
         });
     }
 

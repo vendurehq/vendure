@@ -387,9 +387,9 @@ describe('Product prices', () => {
                 productVariant(id: $id) {
                     price
                     priceWithTax
-                    enabledInChannel
+                    storeListingStatus
                     product {
-                        enabledInChannel
+                        storeListingStatus
                     }
                     stockLevels {
                         stockLocationId
@@ -460,12 +460,11 @@ describe('Product prices', () => {
         afterEach(() => adminClient.setStoreHeader(undefined));
         afterAll(() => adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN));
 
-        it('can skip the Store price copy without changing the pause or stock in either Store', async () => {
+        it('can skip the Store price copy without changing the listing or stock in either Store', async () => {
             adminClient.setStoreHeader(vienna.storeId);
             const input = {
                 ...variant('STORE-EUR'),
                 price: 7990,
-                enabledInChannel: false,
                 stockLevels: [{ stockLocationId: vienna.stockLocationId, stockOnHand: 5 }],
             };
             const { createProductVariants } = await adminClient.query(createVariants, {
@@ -485,14 +484,13 @@ describe('Product prices', () => {
                 expect(await inStore(variantId, vienna.storeId)).toMatchObject({
                     price: 7990,
                     priceWithTax: 9588,
-                    enabledInChannel: false,
+                    storeListingStatus: StoreListingStatus.LISTED,
                     stockLevels: input.stockLevels,
                 });
-                // The new Listing still copies the pause from the active Store.
                 expect(await inStore(variantId, us.storeId)).toMatchObject({
                     price: variantId === id ? null : 7990,
                     priceWithTax: variantId === id ? null : 9588,
-                    enabledInChannel: false,
+                    storeListingStatus: StoreListingStatus.LISTED,
                     stockLevels: [{ stockLocationId: us.stockLocationId, stockOnHand: 0 }],
                 });
             }
@@ -504,8 +502,14 @@ describe('Product prices', () => {
             });
             const { id } = createProductVariants[0]!;
             expect(await entries(id)).toEqual([entry(3995, CurrencyCode.EUR)]);
-            expect(await inStore(id, vienna.storeId)).toMatchObject({ price: 3995, enabledInChannel: true });
-            expect(await inStore(id, us.storeId)).toMatchObject({ price: null, enabledInChannel: true });
+            expect(await inStore(id, vienna.storeId)).toMatchObject({
+                price: 3995,
+                storeListingStatus: StoreListingStatus.LISTED,
+            });
+            expect(await inStore(id, us.storeId)).toMatchObject({
+                price: null,
+                storeListingStatus: StoreListingStatus.LISTED,
+            });
 
             adminClient.setStoreHeader(undefined);
             await adminClient.query(updatePrices, { input: [{ id, prices: euros(4250) }] });
@@ -549,7 +553,7 @@ describe('Product prices', () => {
             expect((await inStore(id, vienna.storeId))?.price).toBe(2500);
             expect(await inStore(id, us.storeId)).toMatchObject({
                 price: null,
-                product: { enabledInChannel: false },
+                product: { storeListingStatus: StoreListingStatus.PAUSED },
             });
         });
 

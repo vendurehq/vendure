@@ -57,12 +57,12 @@ export class McpCatalogQueryService {
             if (ctx.store || !ctx.isGlobal) {
                 query.andWhere(
                     this.storeAssignmentService.storeCatalogConditionOrThrow(
+                        ctx,
                         query,
                         ProductVariant,
                         'variant',
                         ctx.storeId,
                         'member',
-                        ctx,
                     ),
                 );
             }

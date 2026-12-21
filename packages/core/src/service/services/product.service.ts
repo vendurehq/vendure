@@ -7,6 +7,7 @@ import {
     Permission,
     ProductFilterParameter,
     RemoveOptionGroupFromProductResult,
+    StoreListingStatus,
     StringOperators,
     UpdateProductInput,
 } from '@vendure/common/lib/generated-types';
@@ -128,7 +129,7 @@ export class ProductService {
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,
-            // For the Admin API `enabledInChannel` field of each item
+            // For the Admin API `storeListingStatus` field of each item
             loadStoreAssignment: ctx.apiType === 'admin',
             // The Shop API leaves out a Product which is off sale in the Store, by a row with
             // `enabled: false`, unless a Seller sells one of its variants there.
@@ -221,12 +222,12 @@ export class ProductService {
         } else if (storeId != null) {
             qb.andWhere(
                 this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
                     storeId,
                     'member',
-                    ctx,
                 ),
             );
         }
@@ -293,18 +294,18 @@ export class ProductService {
         });
         if (!heldInNoStore && ctx.store) {
             // The row in the Store of the context holds the Product's per-Store data, such as
-            // `enabledInChannel`. A Store-owned Product is listed in its own Store without a row.
+            // whether the Store lists it. A Store-owned Product is listed in its own Store without a row.
             await this.storeAssignmentService.insertRows(ctx, Product, product.id, [ctx.store.id]);
         }
         await this.customFieldRelationService.updateRelations(ctx, Product, input, product);
         await this.assetService.updateEntityAssets(ctx, product, input);
-        // A global context with several Stores has no Store to enable the Product in
-        if (!heldInNoStore && ctx.store) {
-            await this.channelEnabledChecker.updateEnabledInChannel(
+        // The shop never sells a Product a Seller owns, so it starts paused in the context's Store
+        if (!heldInNoStore && ctx.store && owner.ownerSellerId != null) {
+            await this.channelEnabledChecker.updateStoreListingStatus(
                 ctx,
                 Product,
                 product.id,
-                owner.ownerSellerId != null ? { enabledInChannel: input.enabledInChannel ?? false } : input,
+                StoreListingStatus.PAUSED,
             );
         }
         await this.eventBus.publish(new ProductEvent(ctx, product, 'created', input));
@@ -325,7 +326,7 @@ export class ProductService {
             entityType: Product,
             entity: product,
             input,
-            storeFields: ['enabledInChannel'],
+            storeFields: [],
             currentValues: {
                 assetIds: [...product.assets].sort((a, b) => a.position - b.position).map(a => a.assetId),
                 facetValueIds: product.facetValues
@@ -353,7 +354,6 @@ export class ProductService {
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, Product, input, updatedProduct);
-        await this.channelEnabledChecker.updateEnabledInChannel(ctx, Product, updatedProduct.id, input);
         await this.eventBus.publish(new ProductEvent(ctx, updatedProduct, 'updated', input));
 
         return assertFound(this.findOne(ctx, updatedProduct.id));
@@ -396,8 +396,7 @@ export class ProductService {
     /**
      * @description
      * Adds the Products, with their variants, to the Store's catalog, and optionally uses a
-     * `priceFactor` to set their base prices there. `enabledInChannel` puts them on or off sale in
-     * the Store. A Product which the Store lists without a row and which was taken off sale there is
+     * `priceFactor` to set their base prices there. `status` lists or pauses them in the Store. A Product which the Store lists without a row and which was taken off sale there is
      * put back on sale. The Products must be readable in the context; those which are not are
      * ignored. It checks no permission: the caller must have checked the `UpdateCatalog` or
      * `UpdateProduct` permission in the Store.
@@ -408,7 +407,10 @@ export class ProductService {
         ctx: RequestContext,
         productIds: ID[],
         store: Store,
-        options: { priceFactor?: number | null; enabledInChannel?: boolean | null } = {},
+        options: {
+            priceFactor?: number | null;
+            status?: StoreListingStatus.LISTED | StoreListingStatus.PAUSED | null;
+        } = {},
     ): Promise<Array<Translated<Product>>> {
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const productsWithVariants = await findInCatalogOfRead(ctx, this.connection, Product, productIds, {
@@ -432,10 +434,16 @@ export class ProductService {
             ids.map(id => this.storeAssignmentService.assignRowsToStores(ctx, Product, id, [store.id])),
         );
         // Assigning a Product which was removed from a Store that lists it without a row puts it back
-        // on sale there (see StoreAssignmentService.relistInStore). An explicit `enabledInChannel`
-        // in the input is applied after it, and wins. Assigning variants does not touch the Product's row.
+        // on sale there (see StoreAssignmentService.relistInStore). An explicit `status`
+        // in the options is applied after it, and wins. Assigning variants does not touch the Product's row.
         await this.storeAssignmentService.relistInStore(ctx, Product, ids, store.id);
-        await this.channelEnabledChecker.updateEnabledInChannel(ctx, Product, ids, options, store.id);
+        await this.channelEnabledChecker.updateStoreListingStatus(
+            ctx,
+            Product,
+            ids,
+            options.status,
+            store.id,
+        );
         await this.productVariantService.assignVariantsToStore(
             ctx,
             productsWithVariants.flatMap(p => p.variants.map(v => v.id)),
@@ -502,15 +510,20 @@ export class ProductService {
 
     /**
      * @description
-     * Puts Products which are in the Store on sale there, or takes them off sale, by their row in
-     * the Store (`ProductStore.enabled`). A Product the Store lists without a row gets one. It
+     * Lists or pauses Products which are in the Store, by their row in the Store
+     * (`ProductStore.enabled`). A Product the Store lists without a row gets one. It
      * publishes a {@link ProductStoreEvent} for each Product. Requires the `UpdateCatalog` or
      * `UpdateProduct` permission in the Store. The Products must be visible in the context; those
      * which are not are ignored. Use `assignProductsToStore()` for Products not yet in the Store.
      *
      * @since 4.0.0
      */
-    async setEnabledInStore(ctx: RequestContext, productIds: ID[], storeId: ID, enabled: boolean) {
+    async setStoreListingStatus(
+        ctx: RequestContext,
+        productIds: ID[],
+        storeId: ID,
+        status: StoreListingStatus.LISTED | StoreListingStatus.PAUSED,
+    ) {
         const hasPermission = await this.roleService.userHasPermissionsFresh(
             ctx,
             [Permission.UpdateCatalog, Permission.UpdateProduct],
@@ -534,13 +547,7 @@ export class ProductService {
             ids,
             store.id,
         );
-        await this.channelEnabledChecker.updateEnabledInChannel(
-            ctx,
-            Product,
-            ids,
-            { enabledInChannel: enabled },
-            store.id,
-        );
+        await this.channelEnabledChecker.updateStoreListingStatus(ctx, Product, ids, status, store.id);
         await this.publishProductStoreEvents(ctx, store, ids, await listingChanges());
     }
 

@@ -336,14 +336,11 @@ export class SearchIndexScopeMapper {
             return { ...emptySearchIndexScope(), deleted: selection };
         }
         const input = event.input as Record<string, unknown> | undefined;
-        const scope = await this.forCatalogChange(
+        return this.forCatalogChange(
             selection,
             product.ownerStoreId ?? null,
             event.type === 'created' || input?.enabled !== undefined,
         );
-        return input?.enabledInChannel !== undefined
-            ? mergeSearchIndexScopes(scope, await this.inActiveStore(event.ctx, selection))
-            : scope;
     }
 
     async forVariantEvent(event: ProductVariantEvent): Promise<SearchIndexScope> {
@@ -363,11 +360,6 @@ export class SearchIndexScopeMapper {
             byOwner.set(key, group);
         }
         const pricesChanged = event.type === 'created' || variantPricesChanged(event.input);
-        const enabledInChannelChanged =
-            Array.isArray(event.input) &&
-            event.input.some(
-                item => (item as { enabledInChannel?: unknown })?.enabledInChannel !== undefined,
-            );
         const scopes = await Promise.all(
             [...byOwner.values()].map(group =>
                 this.forCatalogChange(
@@ -377,9 +369,6 @@ export class SearchIndexScopeMapper {
                 ),
             ),
         );
-        if (enabledInChannelChanged) {
-            scopes.push(await this.inActiveStore(event.ctx, { productIds: [], variantIds }));
-        }
         return mergeSearchIndexScopes(...scopes);
     }
 
@@ -604,16 +593,6 @@ export class SearchIndexScopeMapper {
             scope.memberPrices = selection;
         }
         return scope;
-    }
-
-    /**
-     * The price rows in the Markets of the context's Store, which `enabledInChannel` is set for
-     */
-    private async inActiveStore(
-        ctx: RequestContext,
-        selection: SearchVariantSelection,
-    ): Promise<SearchIndexScope> {
-        return ctx.store ? this.inStoreMarkets([ctx.store.id], selection) : emptySearchIndexScope();
     }
 
     private async inStoreMarkets(

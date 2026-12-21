@@ -171,7 +171,7 @@ const updateProductEnabledDocument = graphql(`
     mutation MarketplaceUpdateProductEnabled($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
-            enabledInChannel
+            enabled
         }
     }
 `);
@@ -951,7 +951,7 @@ describe('Marketplace', () => {
                         id: `T_${shopListing.id}`,
                         status: ListingStatus.PAUSED,
                     }),
-                "The shop's own Listing is set with the ProductVariant's enabledInChannel",
+                "The shop's own Listing is set with setProductVariantsStoreListing",
             );
         });
 
@@ -1091,13 +1091,13 @@ describe('Marketplace', () => {
                 storeId: null,
                 sellerId: m.acme.id,
             });
-            // Until it has a LISTED Listing, the default Store cannot even see the Product, so it cannot enable it
+            // Until it has a LISTED Listing, the default Store cannot even see the Product, so it cannot update it
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             try {
                 await expectThrows(
                     () =>
                         adminClient.query(updateProductEnabledDocument, {
-                            input: { id: createProduct.id, enabledInChannel: true },
+                            input: { id: createProduct.id, enabled: true },
                         }),
                     'No Product with the id',
                 );

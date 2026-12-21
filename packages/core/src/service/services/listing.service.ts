@@ -38,8 +38,8 @@ import { resolveStoreOfInput } from '../helpers/utils/store-of-input';
  * back on sale (`UpdateListing`). A Seller in two Stores has a Listing in each, approved in each
  * on its own. A marketplace plugin applies its own approval policy by setting the status.
  *
- * The shop's own Listing of a variant is written through the variant's `enabledInChannel`, as
- * before, and not through this service.
+ * The shop's own Listing of a variant is written with `setProductVariantsStoreListing`
+ * (`StoreListingService`), and not through this service.
  *
  * @docsCategory services
  * @since 4.0.0
@@ -168,8 +168,8 @@ export class ListingService {
      * @description
      * Sets the status of a Seller's Listing. Approving it (from `PENDING`), and any other change to
      * or from `PENDING`, needs `ApproveListing` in its Store. Pausing a LISTED Listing and putting
-     * it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
-     * `enabledInChannel` instead.
+     * it back on sale needs `UpdateListing`. The shop's own Listing is set with
+     * `setProductVariantsStoreListing` instead.
      *
      * Approving is refused when the variant's Product is not yet in the Store and one of its slugs
      * is taken there (`error.slug-conflict-in-store`).

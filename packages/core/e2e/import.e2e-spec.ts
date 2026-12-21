@@ -2,7 +2,12 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, AssortmentMode } from '@vendure/common/lib/generated-types';
+import {
+    AssortmentMode,
+    CurrencyCode,
+    LanguageCode,
+    StoreListingStatus,
+} from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
@@ -39,6 +44,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import { deleteProductVariantDocument, duplicateEntityDocument } from './graphql/shared-definitions';
+import { listVariantsInStores } from './utils/store-catalog-listing';
 import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
 describe('Import resolver', () => {
@@ -642,7 +648,9 @@ describe('Import resolver', () => {
                 expect.objectContaining({ sku: 'KETTLE-B', price: 10000 }),
                 expect.objectContaining({ sku: 'KETTLE-W', price: 10000 }),
             ]);
-            expect((await adminVariant(black.id, STORE_A_TOKEN))?.enabledInChannel).toBe(true);
+            expect((await adminVariant(black.id, STORE_A_TOKEN))?.storeListingStatus).toBe(
+                StoreListingStatus.LISTED,
+            );
         });
 
         it("a Store's pause, price and Store-scoped value survive a reimport", async () => {
@@ -654,11 +662,16 @@ describe('Import resolver', () => {
                         {
                             id: apiId(black.id),
                             price: 12000,
-                            enabledInChannel: false,
                             customFields: { storeNote: 'A note' },
                         },
                     ],
                 });
+                await listVariantsInStores(
+                    adminClient,
+                    [apiId(black.id)],
+                    [storeAId],
+                    StoreListingStatus.PAUSED,
+                );
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
@@ -694,7 +707,7 @@ describe('Import resolver', () => {
             const inStoreA = await adminVariant(black.id, STORE_A_TOKEN, storeVariantWithPriceDocument);
             expect(inStoreA).toMatchObject({
                 name: 'Shared Kettle 2 Black',
-                enabledInChannel: false,
+                storeListingStatus: StoreListingStatus.PAUSED,
                 price: 12000,
                 customFields: { storeNote: 'A note' },
             });
@@ -708,9 +721,12 @@ describe('Import resolver', () => {
             // Unpaused, Store A sells it at its own price again
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
-                await adminClient.query(updateStoreVariantDocument, {
-                    input: [{ id: apiId(black.id), enabledInChannel: true }],
-                });
+                await listVariantsInStores(
+                    adminClient,
+                    [apiId(black.id)],
+                    [storeAId],
+                    StoreListingStatus.LISTED,
+                );
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
@@ -723,9 +739,12 @@ describe('Import resolver', () => {
             const [black] = await variantsBySku('KETTLE-B');
             adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
-                await adminClient.query(updateStoreVariantDocument, {
-                    input: [{ id: apiId(black.id), enabledInChannel: false }],
-                });
+                await listVariantsInStores(
+                    adminClient,
+                    [apiId(black.id)],
+                    [storeAId],
+                    StoreListingStatus.PAUSED,
+                );
             } finally {
                 adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
@@ -739,7 +758,7 @@ describe('Import resolver', () => {
             expect(recreated.productId).toEqual(black.productId);
             expect(await listing(recreated.id, storeAId)).toBeNull();
             expect(await adminVariant(recreated.id, STORE_A_TOKEN)).toMatchObject({
-                enabledInChannel: true,
+                storeListingStatus: StoreListingStatus.LISTED,
                 customFields: { storeNote: null },
             });
         });
@@ -1386,7 +1405,7 @@ const storeVariantDocument = gql`
             id
             name
             stockOnHand
-            enabledInChannel
+            storeListingStatus
             customFields {
                 storeNote
             }
@@ -1400,7 +1419,7 @@ const storeVariantWithPriceDocument = gql`
             id
             name
             price
-            enabledInChannel
+            storeListingStatus
             customFields {
                 storeNote
             }

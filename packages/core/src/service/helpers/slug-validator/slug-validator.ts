@@ -186,6 +186,7 @@ export class SlugValidator {
             .distinct(true);
         assignedQb.andWhere(
             this.storeAssignmentService.storeCatalogConditionOrThrow(
+                ctx,
                 assignedQb,
                 baseType,
                 'base',
@@ -229,6 +230,7 @@ export class SlugValidator {
             .andWhere('translation.slug IN (:...slugs)', { slugs: unique(incoming.map(t => t.slug)) });
         existingQb.andWhere(
             this.storeAssignmentService.storeCatalogConditionOrThrow(
+                ctx,
                 existingQb,
                 baseType,
                 'base',
@@ -276,12 +278,12 @@ export class SlugValidator {
             const listed =
                 ctx.apiType === 'shop'
                     ? this.storeAssignmentService.storeCatalogCondition(
+                          ctx,
                           qb,
                           baseType,
                           'base',
                           storeId,
                           'offered',
-                          ctx,
                       )
                     : undefined;
             if (listed) {

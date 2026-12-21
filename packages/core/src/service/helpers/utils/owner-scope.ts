@@ -148,7 +148,7 @@ export interface ReadScope {
      * The Store whose catalog a read of Products, ProductVariants or Collections is limited to:
      * `storeId`, or `undefined` when `readsEverything` and the context has no Store, as with several
      * Stores. A global context which has a Store, as under the single-Store rule, keeps it, so a
-     * list can show the assignment row of that Store for each entry (`enabledInChannel`). Pass it only
+     * list can show the assignment row of that Store for each entry (`storeListingStatus`). Pass it only
      * to helpers which take a missing id as no Store filter: `getEntityOrThrow()`, the
      * ListQueryBuilder, and `findInCatalogOfRead()`.
      */

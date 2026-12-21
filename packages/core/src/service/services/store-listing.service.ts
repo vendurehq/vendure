@@ -215,14 +215,12 @@ export class StoreListingService {
                 }
                 continue;
             }
-            const enabled = input.status === StoreListingStatus.LISTED;
+            const { status } = input;
             if (others.length) {
-                await this.productService.assignProductsToStore(ctx, others, store, {
-                    enabledInChannel: enabled,
-                });
+                await this.productService.assignProductsToStore(ctx, others, store, { status });
             }
             if (members.length) {
-                await this.productService.setEnabledInStore(ctx, members, store.id, enabled);
+                await this.productService.setStoreListingStatus(ctx, members, store.id, status);
             }
         }
         const visibleIds = await this.getVisibleIds(ctx, Product, input.productIds);
@@ -257,14 +255,12 @@ export class StoreListingService {
                 }
                 continue;
             }
-            const enabled = input.status === StoreListingStatus.LISTED;
+            const { status } = input;
             if (others.length) {
-                await this.productVariantService.assignVariantsToStore(ctx, others, store, {
-                    enabledInChannel: enabled,
-                });
+                await this.productVariantService.assignVariantsToStore(ctx, others, store, { status });
             }
             if (members.length) {
-                await this.productVariantService.setEnabledInStore(ctx, members, store.id, enabled);
+                await this.productVariantService.setStoreListingStatus(ctx, members, store.id, status);
             }
         }
         const visibleIds = await this.getVisibleIds(ctx, ProductVariant, input.productVariantIds);

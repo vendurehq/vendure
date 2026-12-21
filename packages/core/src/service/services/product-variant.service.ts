@@ -7,6 +7,7 @@ import {
     ListingStatus,
     Permission,
     ProductVariantFilterParameter,
+    StoreListingStatus,
     UpdateProductVariantInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -231,7 +232,7 @@ export class ProductVariantService {
                 where: { deletedAt: IsNull() },
                 ctx,
                 customPropertyMap,
-                // For the Admin API `enabledInChannel` field of each item
+                // For the Admin API `storeListingStatus` field of each item
                 loadStoreAssignment: ctx.apiType === 'admin',
             })
             .getManyAndCount()
@@ -788,7 +789,7 @@ export class ProductVariantService {
         // A context without a Store lists the variant nowhere, as it does the Product
         const contextStoreIds = heldInNoStore || !ctx.store ? [] : [ctx.store.id];
         // The shop's Listing in the active Store, before the Store values of the input (Store-scoped
-        // custom fields, `enabledInChannel`) are written to it
+        // custom fields) are written to it
         await this.withListingEvents(
             ctx,
             [createdVariant],
@@ -812,21 +813,14 @@ export class ProductVariantService {
                 if (productOwner.ownerSellerId != null) {
                     // The shop never sells a variant of a Seller's Product (see ProductService.create())
                     for (const storeId of contextStoreIds) {
-                        await this.channelEnabledChecker.updateEnabledInChannel(
+                        await this.channelEnabledChecker.updateStoreListingStatus(
                             ctx,
                             ProductVariant,
                             createdVariant.id,
-                            { enabledInChannel: input.enabledInChannel ?? false },
+                            StoreListingStatus.PAUSED,
                             storeId,
                         );
                     }
-                } else if (!heldInNoStore && ctx.store) {
-                    await this.channelEnabledChecker.updateEnabledInChannel(
-                        ctx,
-                        ProductVariant,
-                        createdVariant.id,
-                        input,
-                    );
                 }
             },
             { created: true },
@@ -884,13 +878,13 @@ export class ProductVariantService {
         // An update replaces only the FacetValues the context sees, and keeps the others
         const hiddenFacetValues = getFacetValuesHiddenFromContext(ctx, existingVariant.facetValues);
         // A variant follows its Product. Others may set the per-Store values: the price in the
-        // Store's base list, the stock levels and whether it is enabled in the Store.
+        // Store's base list and the stock levels.
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: await this.getProductOwner(ctx, existingVariant.productId),
             entityType: ProductVariant,
             entity: existingVariant,
             input,
-            storeFields: ['enabledInChannel', 'price', 'prices', 'stockOnHand', 'stockLevels'],
+            storeFields: ['price', 'prices', 'stockOnHand', 'stockLevels'],
             currentValues: {
                 assetIds: [...existingVariant.assets]
                     .sort((a, b) => a.position - b.position)
@@ -965,22 +959,6 @@ export class ProductVariantService {
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, ProductVariant, input, updatedVariant);
-        if (input.enabledInChannel != null) {
-            // There is no Listing to put on or off sale without a Store
-            if (!ctx.store) {
-                throw new UserInputError(
-                    'enabledInChannel needs a Store: name one in the Store header of the request',
-                );
-            }
-            await this.withListingEvents(ctx, [updatedVariant], [ctx.storeId], () =>
-                this.channelEnabledChecker.updateEnabledInChannel(
-                    ctx,
-                    ProductVariant,
-                    updatedVariant.id,
-                    input,
-                ),
-            );
-        }
         await this.writeBasePrices(
             await this.plainValuesContext(ctx, existingVariant.productId, input),
             input.id,
@@ -1800,8 +1778,8 @@ export class ProductVariantService {
     /**
      * @description
      * Gives the ProductVariants the shop's Listing in the Store, with their Products, and their
-     * base prices in the Store's base lists (times `priceFactor`). `enabledInChannel` puts the
-     * Listings on or off sale. The variants must be readable in the context; those which are not
+     * base prices in the Store's base lists (times `priceFactor`). `status` lists or pauses the
+     * Listings. The variants must be readable in the context; those which are not
      * are ignored. It checks no permission: the caller must have checked the `UpdateCatalog` or
      * `UpdateProduct` permission in the Store.
      *
@@ -1811,7 +1789,10 @@ export class ProductVariantService {
         ctx: RequestContext,
         productVariantIds: ID[],
         store: Store,
-        options: { priceFactor?: number | null; enabledInChannel?: boolean | null } = {},
+        options: {
+            priceFactor?: number | null;
+            status?: StoreListingStatus.LISTED | StoreListingStatus.PAUSED | null;
+        } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
         await this.channelEnabledChecker.assertNotSellerOwned(ctx, ProductVariant, productVariantIds);
         return this.assignVariantsToStoreUnchecked(ctx, productVariantIds, store, options);
@@ -1829,7 +1810,10 @@ export class ProductVariantService {
         ctx: RequestContext,
         productVariantIds: ID[],
         store: Store,
-        input: { priceFactor?: number | null; enabledInChannel?: boolean | null },
+        input: {
+            priceFactor?: number | null;
+            status?: StoreListingStatus.LISTED | StoreListingStatus.PAUSED | null;
+        },
         // The variants are being created: their ListingEvents have `variantCreated` and no status before
         options: { created?: boolean; skipPriceCopy?: boolean } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
@@ -1890,13 +1874,13 @@ export class ProductVariantService {
         // Assigning a variant which was removed from a Store that lists it without a row puts it back
         // on sale there (see StoreAssignmentService.relistInStore). Then one update for all
         // variants, after assignToChannels() has copied the data of the existing assignments, so
-        // that an explicit `enabledInChannel` wins.
+        // that an explicit `status` wins.
         await this.storeAssignmentService.relistInStore(ctx, ProductVariant, assignedVariantIds, store.id);
-        await this.channelEnabledChecker.updateEnabledInChannel(
+        await this.channelEnabledChecker.updateStoreListingStatus(
             ctx,
             ProductVariant,
             assignedVariantIds,
-            input,
+            input.status,
             targetStoreId,
         );
         // Seed a StockLevel for each of the target Store's stock locations so that its inventory is
@@ -2080,8 +2064,7 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
-     * off sale (`LISTED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
+     * Lists or pauses the shop's Listing of ProductVariants which are in the Store. A variant the Store lists without a Listing gets one. It
      * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` or
      * `UpdateProduct` permission in the Store. The variants must be visible in the context; those
      * which are not are ignored. Use `assignProductVariantsToChannel()` for variants not yet in the
@@ -2089,7 +2072,12 @@ export class ProductVariantService {
      *
      * @since 4.0.0
      */
-    async setEnabledInStore(ctx: RequestContext, productVariantIds: ID[], storeId: ID, enabled: boolean) {
+    async setStoreListingStatus(
+        ctx: RequestContext,
+        productVariantIds: ID[],
+        storeId: ID,
+        status: StoreListingStatus.LISTED | StoreListingStatus.PAUSED,
+    ) {
         const hasPermission = await this.roleService.userHasPermissionsFresh(
             ctx,
             [Permission.UpdateCatalog, Permission.UpdateProduct],
@@ -2106,11 +2094,11 @@ export class ProductVariantService {
             return;
         }
         await this.withListingEvents(ctx, variants, [storeId], () =>
-            this.channelEnabledChecker.updateEnabledInChannel(
+            this.channelEnabledChecker.updateStoreListingStatus(
                 ctx,
                 ProductVariant,
                 variants.map(v => v.id),
-                { enabledInChannel: enabled },
+                status,
                 storeId,
             ),
         );
