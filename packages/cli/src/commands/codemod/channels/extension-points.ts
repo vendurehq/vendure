@@ -22,8 +22,8 @@ export const CHANNEL_EVENT_REPLACEMENTS = new Map<string, string>([
     ],
     [
         'ChangeChannelEvent',
-        'ChangeChannelEvent is replaced by StoreAssignmentEvent for StoreAware entities such as StockLocation; ' +
-            'ShippingMethod changes fire a ShippingMethodEvent. Likely StoreAssignmentEvent.',
+        'ChangeChannelEvent is replaced by StoreAssignmentEvent for entities assigned to Stores, such as StockLocation; ' +
+            'Customer links fire a StoreLinkEvent, and ShippingMethod changes a ShippingMethodEvent. Likely StoreAssignmentEvent.',
     ],
     [
         'AssetChannelEvent',
