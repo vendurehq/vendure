@@ -31,7 +31,7 @@ export type OwnerColumnValues = Pick<Owned, 'ownerStoreId' | 'ownerSellerId'>;
  * @docsCategory data-access
  * @since 4.0.0
  */
-export function getOwnerOf(columns: OwnerColumnValues): EntityOwner {
+export function getOwnerOf(columns: Pick<Owned, 'ownerStoreId' | 'ownerSellerId'>): EntityOwner {
     if (columns.ownerSellerId != null) {
         return { kind: 'seller', sellerId: columns.ownerSellerId };
     }
