@@ -21,6 +21,10 @@ import { VendureEntityEvent } from '../vendure-entity-event';
  * Seller or a Role emits `'deleted'` for the rows it removes. Rows written by
  * {@link migrateRoleAssignmentData} are not reported.
  *
+ * Unlike most entity events, `entity` is an array, with one or more rows of the one User. A
+ * write grants or revokes its Roles together, so it is one change of the User's permissions, and
+ * subscribers such as the session cache react to it once and not once per row.
+ *
  * This event replaces the `RoleChangeEvent` removed in v4.0.0, which was keyed on the
  * Administrator and could not express where a Role was granted.
  *
