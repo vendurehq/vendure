@@ -2311,6 +2311,10 @@ msgstr "Ovaj mjesec"
 msgid "Undo"
 msgstr "Poništi"
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose sales channels."
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
 msgstr ""
@@ -9384,6 +9388,10 @@ msgstr "Nije moguće učitati prodajne kanale"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
+msgstr ""
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose Markets."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx

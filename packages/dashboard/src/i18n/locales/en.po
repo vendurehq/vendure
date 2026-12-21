@@ -2335,6 +2335,10 @@ msgstr "This month"
 msgid "Undo"
 msgstr "Undo"
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose sales channels."
+msgstr "Pick a Store to choose sales channels."
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
 msgstr "Hide collections in Store"
@@ -9553,6 +9557,10 @@ msgstr "Could not load Sales Channels"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
 msgstr "Leave empty to offer it through every sales channel of the Store."
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose Markets."
+msgstr "Pick a Store to choose Markets."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
