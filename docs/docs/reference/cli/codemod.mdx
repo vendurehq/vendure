@@ -1,0 +1,44 @@
+---
+title: "vendure codemod"
+generated: true
+---
+
+
+<a name="codemod"></a>
+
+## vendure codemod
+
+Run codemods to update your Vendure project code.
+
+```bash
+vendure codemod [transform] [path]
+```
+
+- **Behavior:** `mutating`. Changes files, the database or the dev server.
+- **Developer MCP tool:** `codemod`
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `[transform]`, `--transform <transform>` | `"channels"` or `"dashboard-base-ui"` or `"role-assignments"` | Required. The codemod to run: channels (v4 Stores and Markets), dashboard-base-ui (Radix UI to Base UI) or role-assignments (v4 role assignments). |
+| `[path]`, `--path <path>` | string | The directory of the files to transform. Defaults to the current directory. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `transform` | `"channels"` or `"dashboard-base-ui"` or `"role-assignments"` |  |
+| `path` | string | The absolute path of the directory that was transformed. |
+
+### Errors
+
+- `codemod.path-invalid` (exit code 1)
+- `codemod.failed` (exit code 1)
+
+### Examples
+
+```bash
+vendure codemod channels
+vendure codemod dashboard-base-ui ./src/dashboard
+```

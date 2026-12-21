@@ -4,6 +4,42 @@ generated: true
 ---
 
 
+<a name="migrate"></a>
+
+## vendure migrate
+
+Generate, run or revert a database migration.
+
+```bash
+vendure migrate [options]
+```
+
+- **Behavior:** `mutating`. Changes files, the database or the dev server.
+- **Developer MCP tool:** none. This command runs only on the command line.
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--config <path>` | string | The path to a custom Vendure config file. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `command` | array of string or null | The path of the command the person chose, or null when they chose none. |
+
+### Errors
+
+- `migrate.no-command` (exit code 1)
+
+### Examples
+
+```bash
+vendure migrate
+vendure migrate --config ./src/vendure-config.ts
+```
+
 <a name="migrate-generate"></a>
 
 ## vendure migrate generate
