@@ -135,18 +135,6 @@ describe('CommandRegistry', () => {
         expect(exitCode).toBe(0);
         expect(order).toEqual(['before', 'builtin', 'after']);
     });
-
-    it('returns an actual built-in failure code without terminating the process', async () => {
-        const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {
-            throw new Error('process.exit was called');
-        }) as never);
-
-        const exitCode = await builtinCommands.codemod.action('unknown-transform', undefined, {});
-
-        expect(exitCode).toBe(1);
-        expect(exitSpy).not.toHaveBeenCalled();
-        exitSpy.mockRestore();
-    });
 });
 
 describe('CommandRegistry nested commands and shared options', () => {

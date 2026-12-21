@@ -211,6 +211,21 @@ describe('mergeProjectManifests with extensions', () => {
         expect(commands.every(command => command.extendedBy === undefined)).toBe(true);
     });
 
+    it('refuses an extension of a command the CLI reserves, such as plugins', () => {
+        const withPlugins = manifest('@vendure/cli', [
+            manifestCommand(['plugins']),
+            manifestCommand(['plugins', 'remove'], { packageName: { type: 'string' } }),
+        ]);
+        const { refused } = mergeProjectManifests(withPlugins, [
+            plugin('@acme/cloud', [], [extension(['plugins', 'remove'], { force: { type: 'boolean' } })]),
+        ]);
+
+        expect(refused[0]?.error).toMatchObject({
+            code: 'plugin.extension-clash',
+            message: expect.stringContaining('reserved by the CLI, because it is how a plugin is disabled'),
+        });
+    });
+
     it('refuses a second extension of a command from the same package', () => {
         const { refused } = mergeProjectManifests(core, [
             plugin(

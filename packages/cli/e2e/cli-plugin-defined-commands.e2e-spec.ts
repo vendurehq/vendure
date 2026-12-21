@@ -247,7 +247,9 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
                 '--json',
             ]);
 
-            const entry = JSON.parse(result.stdout).plugins.find((p: any) => p.packageName === EXAMPLE);
+            const entry = JSON.parse(result.stdout).output.plugins.find(
+                (p: any) => p.packageName === EXAMPLE,
+            );
             expect(entry).toMatchObject({ status: 'enabled', manifestCommands: ['example'] });
         });
 
@@ -552,7 +554,7 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
             ]);
             expect(envelope.output.commands.filter((c: any) => c.source === EXAMPLE)).toEqual([]);
             // `vendure plugins` agrees: the package works, without its defineCommand commands.
-            const plugins = JSON.parse((await p.runCliCommand(['plugins', '--json'])).stdout).plugins;
+            const plugins = JSON.parse((await p.runCliCommand(['plugins', '--json'])).stdout).output.plugins;
             expect(plugins.find((entry: any) => entry.packageName === EXAMPLE)).toMatchObject({
                 status: 'enabled',
                 manifestReason: expect.any(String),
@@ -597,7 +599,7 @@ describe('CLI plugin defineCommand commands', { timeout: 60_000 }, () => {
             expect(envelope.notices).toEqual([]);
 
             // `vendure plugins` agrees, and names the clash.
-            const plugins = JSON.parse((await p.runCliCommand(['plugins', '--json'])).stdout).plugins;
+            const plugins = JSON.parse((await p.runCliCommand(['plugins', '--json'])).stdout).output.plugins;
             expect(plugins.find((entry: any) => entry.packageName === CLASHING)).toMatchObject({
                 status: 'enabled',
                 manifestReason: expect.stringContaining('[plugin.command-clash]'),

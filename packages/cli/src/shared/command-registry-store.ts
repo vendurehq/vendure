@@ -1,5 +1,7 @@
 import pc from 'picocolors';
 
+import { RESERVED_COMMAND_REASONS, RESERVED_COMMANDS } from '../command-host/reserved-commands.js';
+
 import {
     CliCommandArgument,
     CliCommandDefinition,
@@ -28,19 +30,6 @@ const SUBTREE_SHARING_EXPLANATION =
  * `vendure --help`, which is how a user recovers from a bad plugin.
  */
 export const RESERVED_FLAGS = ['--help', '-h', '--version', '-V'];
-
-/**
- * Commands the CLI host owns. `plugins` is how a user disables a plugin that
- * misbehaves and `help` is how they find it, so no plugin may declare or
- * extend either. Commander adds `help` implicitly, so the registry would not
- * otherwise see a collision.
- */
-const RESERVED_COMMAND_REASONS: Record<string, string> = {
-    plugins: 'it is how a plugin is disabled',
-    help: 'it is how a user finds their way out of a broken plugin',
-};
-
-export const RESERVED_COMMANDS = Object.keys(RESERVED_COMMAND_REASONS);
 
 function reservedCommandConflict(name: string): string {
     return `Command "${name}" is reserved by the CLI, because ${RESERVED_COMMAND_REASONS[name]}.`;

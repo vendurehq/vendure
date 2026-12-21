@@ -25,7 +25,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { RESERVED_COMMANDS } from '../shared/command-registry-store.js';
 import {
     CliPluginLoadResult,
     failureAffectsCommandManifest,
@@ -37,6 +36,7 @@ import {
 import { hostErrors } from './host-errors.js';
 import { errorBody } from './host.js';
 import { kebab } from './naming.js';
+import { RESERVED_COMMAND_REASONS, RESERVED_COMMANDS } from './reserved-commands.js';
 
 /** The package name the CLI's own commands have as their `source`. */
 export const CORE_SOURCE = '@vendure/cli';
@@ -471,6 +471,16 @@ function applyExtensions(
         const target = changed.get(key) ?? commands.find(command => command.path.join(' ') === key);
         if (!target) {
             return { error: errorBody(hostErrors.pluginExtensionTargetMissing, { plugin, command: key }) };
+        }
+        const reserved = RESERVED_COMMAND_REASONS[extension.path[0]];
+        if (reserved) {
+            return {
+                error: errorBody(hostErrors.pluginExtensionClash, {
+                    plugin,
+                    command: key,
+                    reason: `the command is reserved by the CLI, because ${reserved}`,
+                }),
+            };
         }
         if (target.extendedBy?.some(entry => entry.package === plugin)) {
             return {
