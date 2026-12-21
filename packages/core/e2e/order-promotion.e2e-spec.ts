@@ -25,6 +25,7 @@ import {
     EventBus,
     hasFacetValues,
     manualFulfillmentHandler,
+    marketCondition,
     mergeConfig,
     minimumOrderAmount,
     orderPercentageDiscount,
@@ -35,6 +36,7 @@ import {
 import {
     CreatedStore,
     createErrorResultGuard,
+    createMarket,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
@@ -819,6 +821,49 @@ describe('Promotions applied to Orders', () => {
             expect(adjustOrderLine.discounts.length).toBe(0);
 
             await deletePromotion(promotion.id);
+        });
+
+        it('market', async () => {
+            const markets = [];
+            for (const code of ['market-condition-a', 'market-condition-b']) {
+                markets.push(
+                    await createMarket(adminClient, {
+                        code,
+                        currencyCode: CurrencyCode.USD,
+                        defaultTaxZoneId: 'T_1',
+                        defaultShippingZoneId: 'T_1',
+                    }),
+                );
+            }
+            const [inMarket, otherMarket] = markets;
+            const promotion = await createPromotion({
+                enabled: true,
+                name: 'Free in one Market',
+                conditions: [
+                    {
+                        code: marketCondition.code,
+                        arguments: [{ name: 'marketIds', value: JSON.stringify([inMarket.id]) }],
+                    },
+                ],
+                actions: [freeOrderAction],
+            });
+            const totalInMarket = async (code: string) => {
+                await shopClient.asAnonymousUser();
+                shopClient.setMarketCode(code);
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: getVariantBySlug('item-5000').id,
+                    quantity: 1,
+                });
+                orderResultGuard.assertSuccess(addItemToOrder);
+                return addItemToOrder.totalWithTax;
+            };
+            try {
+                expect(await totalInMarket(inMarket.code)).toBe(0);
+                expect(await totalInMarket(otherMarket.code)).toBeGreaterThan(0);
+            } finally {
+                shopClient.setMarketCode(null);
+                await deletePromotion(promotion.id);
+            }
         });
 
         // https://github.com/vendurehq/vendure/issues/4856
