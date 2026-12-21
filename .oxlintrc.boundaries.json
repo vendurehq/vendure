@@ -246,11 +246,17 @@
         // Route folders of the Dashboard app do not import each other: code that two routes share goes
         // in `src/app/common/<topic>/`. oxlint applies the options of the last override that matches a
         // file, so this one repeats the Node-only import bans of the override above. The pattern matches
-        // an import that climbs out of a route folder into a sibling, such as `../../_price-lists/...`.
+        // an import that climbs out of a route folder into a sibling (`../../_price-lists/...`) or that
+        // reaches a route folder by its path (`../../routes/_authenticated/_roles/...`), from a route
+        // folder or from `src/app/common`. The names are the route folders of `routes/_authenticated`:
+        // add a name here when a route folder is added. `routes/_authenticated/components` is not
+        // checked: keeping shared code out of it is a manual rule.
         {
             "files": [
                 "packages/dashboard/src/app/routes/_authenticated/_*/**/*.ts",
-                "packages/dashboard/src/app/routes/_authenticated/_*/**/*.tsx"
+                "packages/dashboard/src/app/routes/_authenticated/_*/**/*.tsx",
+                "packages/dashboard/src/app/common/**/*.ts",
+                "packages/dashboard/src/app/common/**/*.tsx"
             ],
             "excludeFiles": [
                 "**/*.spec.ts",
@@ -278,8 +284,12 @@
                                 "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
                             },
                             {
-                                "regex": "^(\\.\\./)+_[a-z-]+/",
-                                "message": "A route folder does not import another route folder. Move the shared code to `src/app/common/<topic>/`."
+                                "regex": "^(\\.\\./)+_(administrators|api-keys|assets|collections|countries|customer-groups|customer-pools|customers|facets|global-settings|listings|markets|option-groups|orders|payment-methods|price-lists|product-variants|products|profile|promotions|roles|sales-channels|sellers|shipping-methods|stock-locations|stores|system|tax-categories|tax-rates|zones)/",
+                                "message": "Code in `src/app/common` does not import a route folder, and a route folder does not import another one. Move the shared code to `src/app/common/<topic>/`."
+                            },
+                            {
+                                "regex": "(^|/)routes/_authenticated/_(administrators|api-keys|assets|collections|countries|customer-groups|customer-pools|customers|facets|global-settings|listings|markets|option-groups|orders|payment-methods|price-lists|product-variants|products|profile|promotions|roles|sales-channels|sellers|shipping-methods|stock-locations|stores|system|tax-categories|tax-rates|zones)/",
+                                "message": "Code in `src/app/common` does not import a route folder, and a route folder does not import another one. Move the shared code to `src/app/common/<topic>/`."
                             }
                         ]
                     }

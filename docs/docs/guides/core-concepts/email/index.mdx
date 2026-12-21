@@ -27,6 +27,8 @@ The flow of an email is:
 :::note
 Vendure v3 projects used `@vendure/email-plugin`, with `EmailEventListener` handlers and Handlebars/MJML templates.
 That package still works on v4, but it is deprecated, only receives security fixes, and will be removed in v5.
+Both packages export a class named `EmailPlugin`. Import it from `@vendure/email`, the default package. Import it from
+`@vendure/email-plugin` only in a project that has not yet moved its emails.
 See [Email templates](/developer-guide/migrating-from-v3/email-templates) in the v4 migration guide.
 :::
 

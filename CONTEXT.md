@@ -18,7 +18,8 @@ A brand's or tenant's order book, team and merchandising. A Store sells into one
 _Avoid_: using "channel" for a Store. In v4 "channel" means a v3 Channel (upgrade code only) or a Sales Channel.
 
 **Market**:
-A region which a Store sells into, with exactly one currency. It holds the languages, tax settings and default tax and shipping zones of that region. Selling into one region in two currencies takes two Markets. A Market holds the commercial terms of a sale (currency, tax, price basis, countries, languages). It can also narrow what the Store offers, in the same shape as a Sales Channel (pending D3 and D13, which complete this entry).
+A region which a Store sells into, with exactly one currency. It holds the languages, tax settings and default tax and shipping zones of that region. Selling into one region in two currencies takes two Markets. A Market holds the commercial terms of a sale (currency, tax, price basis, countries, languages). It can also narrow what the Store offers (products, stock locations, payment methods), in the same shape as a Sales Channel: an empty list inherits the Store's. Today a Market has an exclusion list and a Sales Channel an assortment mode and list; both will share one model.
+_Avoid_: "Market" for a language or a country alone, and "region" for the unit of sale (a region in two currencies is two Markets).
 
 **Sales Channel**:
 Where a sale happens, such as a web storefront, an app or a point of sale. It belongs to one Store, carries the public token that storefront requests send, has a default Market, and can offer only part of the Store's catalog (its assortment). It is the surface of a sale, where a Market is its commercial terms. A Sales Channel never owns data. Always written "Sales Channel" or `salesChannel`.
@@ -31,15 +32,15 @@ The person or organization that sells goods in a Store. A Seller offers a Produc
 The set of Customer accounts which one or more Stores share. Every Store references exactly one pool. A pool can change only while its Store has no Customers or Orders.
 
 **Owner**:
-Who may edit an entity's base data: global (a global administrator), one Store, or one Seller. An entity has an owner through the owner columns, never both a Store and a Seller. The three values are the `OwnerKind` enum (pending D2, which makes it the one enum for this).
+Who may edit an entity's base data: global (a global administrator), one Store, or one Seller. An entity has an owner through the owner columns, never both a Store and a Seller. The three values are the `OwnerKind` enum, the one enum for "global, a Store or a Seller". Other enums and types that repeat these three values will be replaced by it.
 _Avoid_: using "owner" for the Customer or User who placed an Order.
 
 **Scope**:
-The reach of a Role Assignment or of a request: global, one Store, or one Seller. The same three values as an Owner's kind (pending D2). A Dashboard page can also work in a local scope of its own, the Store, Seller and Market that its requests send.
-_Avoid_: "scope" for a Settings Store key's isolation (call that its scope key), for `CustomFieldScope` (call that where a custom field's value lives: per entity or per Store), and for the old `PermissionScope` enum (pending D2).
+The reach of a Role Assignment or of a request: global, one Store, or one Seller. The same three values as an Owner's kind. A Dashboard page can also work in a local scope of its own, the Store, Seller and Market that its requests send.
+_Avoid_: "scope" for a Settings Store key's isolation (call that its scope key), for `CustomFieldScope` (call that where a custom field's value lives: per entity or per Store), and for the `PermissionScope` enum, which `OwnerKind` replaces.
 
 **Listing**:
-The offer of a Product Variant in a Store: one row for each variant, Store and Seller. A Listing with no Seller is the shop's own offer. Its status says whether the variant is on sale in the Store. "Listing" is the one word for "a Store sells this" (pending D3, which makes the status words one set).
+The offer of a Product Variant in a Store: one row for each variant, Store and Seller. A Listing with no Seller is the shop's own offer. Its status says whether the variant is on sale in the Store. "Listing" is the one word for "a Store sells this". The shop's own offer and a Seller's offer use one set of status words (listed, paused, pending approval); the entity's current words will be renamed to match.
 _Avoid_: "listing" for a page of search results or a list of items; say "list".
 
 **Price List**:

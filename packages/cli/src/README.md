@@ -422,7 +422,7 @@ export const helloDefinition = defineCommand({
 
 Add the definition to `coreCommandDefinitions` in `packages/cli/src/command-host/core-commands.ts`. The `import()` calls are lazy so that a command's code does not load at CLI startup. `packages/cli/src/commands/store/check/` is a small complete example, and `commands/dev/` one with a long-running `service`.
 
-The older `CliCommandDefinition` shape above (`builtinCommandDefs`) is not for new commands.
+The older `CliCommandDefinition` shape (`builtinCommandDefs`) is not for new commands.
 
 ## Extending the CLI with Plugins
 

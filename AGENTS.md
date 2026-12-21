@@ -22,7 +22,7 @@ Headless e-commerce framework. Nx monorepo with fixed versioning.
 - Their `tsconfig*.json` files are generated. Do not edit them. Run `bunx nx sync` after you add an entry point, a `*.spec-d.ts` file or a `.tsx` file. CI runs `bunx nx sync:check`.
 - Every package needs a scope tag in `nx.tags`. `bun run lint:boundaries` checks the import rules between scopes (oxlint, `.oxlintrc.boundaries.json`).
 - New plugin package: `bunx nx g ./tools/nx-plugin:package <name>-plugin`.
-- A new package need not end in `-plugin`. `@vendure/email` replaces `@vendure/email-plugin` and keeps the plain name, so the two can be installed side by side. Both export `EmailPlugin`, so check which package an import resolves to.
+- A new package need not end in `-plugin`. `@vendure/email` replaces `@vendure/email-plugin` and keeps the plain name, so the two can be installed side by side. `@vendure/email-plugin` is deprecated, and both packages export a class named `EmailPlugin`: new code imports it from `@vendure/email`.
 
 ## Testing
 
