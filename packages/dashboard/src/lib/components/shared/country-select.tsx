@@ -71,7 +71,6 @@ export type CountrySelectProps =
  * - `multiple` is a searchable select of several countries, reported by id. It searches every
  *   country, enabled or not, as the multi-select of a Market always did.
  *
-
  * A single select never gets an `undefined` value: Base UI decides on
  * its first render whether a Select is controlled, by testing `value !== undefined`, and a form
  * renders once before react-hook-form has applied the saved value. Passing `undefined` on that
