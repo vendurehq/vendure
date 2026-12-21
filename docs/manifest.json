@@ -232,13 +232,13 @@
           "title": "CLI",
           "slug": "cli",
           "file": "docs/guides/developer-guide/cli/index.mdx",
-          "lastModified": "2026-12-19T22:30:42+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "AI-assisted Development",
           "slug": "ai-assisted-development",
           "file": "docs/guides/developer-guide/ai-assisted-development/index.mdx",
-          "lastModified": "2026-06-26T15:49:47+02:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Configuration",
@@ -316,7 +316,7 @@
           "title": "Updating",
           "slug": "updating",
           "file": "docs/guides/developer-guide/updating/index.mdx",
-          "lastModified": "2026-12-11T21:01:59+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Migrating from v3",
@@ -327,13 +327,13 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-21T09:27:30+01:00"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T15:10:26Z"
+              "lastModified": "2026-12-21T15:29:14Z"
             },
             {
               "title": "Storefront Migration",
@@ -345,28 +345,28 @@
               "title": "Order Pricing",
               "slug": "order-pricing",
               "file": "docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx",
-              "lastModified": "2026-12-21T15:54:04+01:00"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "Role Assignments",
               "slug": "role-assignments",
               "file": "docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx",
-              "lastModified": "2026-12-21T13:52:44Z"
+              "lastModified": "2026-12-21T15:29:14Z"
             },
             {
               "title": "Channels",
               "slug": "channels",
               "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
-              "lastModified": "2026-12-21T12:22:23Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "Upgrade Steps for Plugin Authors",
               "slug": "plugin-upgrade-steps",
               "file": "docs/guides/developer-guide/migrating-from-v3/plugin-upgrade-steps.mdx",
-              "lastModified": "2026-12-21T09:27:30+01:00"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             }
           ],
-          "lastModified": "2026-12-20T18:58:27+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Worker & Job Queue",
@@ -456,7 +456,7 @@
           "title": "Importing Data",
           "slug": "importing-data",
           "file": "docs/guides/developer-guide/importing-data/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Logging",
@@ -510,7 +510,7 @@
           "title": "CMS Integration Plugin",
           "slug": "cms-integration-plugin",
           "file": "docs/guides/how-to/cms-integration-plugin/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Codegen",
@@ -534,13 +534,13 @@
           "title": "GitHub OAuth Authentication",
           "slug": "github-oauth-authentication",
           "file": "docs/guides/how-to/github-oauth-authentication/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Google OAuth Authentication",
           "slug": "google-oauth-authentication",
           "file": "docs/guides/how-to/google-oauth-authentication/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Multi-vendor Marketplaces",
@@ -594,7 +594,7 @@
           "title": "Extending Overview",
           "slug": "extending-overview",
           "file": "docs/guides/extending-the-dashboard/extending-overview/index.mdx",
-          "lastModified": "2026-11-30T15:51:05+01:00"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "Public API & Imports",
@@ -2656,7 +2656,7 @@
                   "title": "InitialData",
                   "slug": "initial-data",
                   "file": "docs/reference/typescript-api/import-export/initial-data.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-21T16:28:57+01:00"
                 },
                 {
                   "title": "Populate",
@@ -2668,13 +2668,13 @@
                   "title": "Populator",
                   "slug": "populator",
                   "file": "docs/reference/typescript-api/import-export/populator.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-21T16:28:57+01:00"
                 },
                 {
                   "title": "Presets",
                   "slug": "presets",
                   "file": "docs/reference/typescript-api/import-export/presets.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-21T16:28:57+01:00"
                 },
                 {
                   "title": "ProductVariantSkuMatch",
@@ -5914,7 +5914,7 @@
               "title": "vendure add",
               "slug": "add",
               "file": "docs/reference/cli/add.mdx",
-              "lastModified": "2026-12-21T12:24:50Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure api",
@@ -5931,12 +5931,14 @@
             {
               "title": "vendure build",
               "slug": "build",
-              "file": "docs/reference/cli/build.mdx"
+              "file": "docs/reference/cli/build.mdx",
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure codemod",
               "slug": "codemod",
-              "file": "docs/reference/cli/codemod.mdx"
+              "file": "docs/reference/cli/codemod.mdx",
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure commands",
@@ -5948,19 +5950,19 @@
               "title": "vendure console",
               "slug": "console",
               "file": "docs/reference/cli/console.mdx",
-              "lastModified": "2026-12-21T12:24:50Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure dev",
               "slug": "dev",
               "file": "docs/reference/cli/dev.mdx",
-              "lastModified": "2026-12-21T12:24:50Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure devserver",
               "slug": "devserver",
               "file": "docs/reference/cli/devserver.mdx",
-              "lastModified": "2026-12-21T12:24:50Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure doctor",
@@ -5984,34 +5986,37 @@
               "title": "vendure mcp",
               "slug": "mcp",
               "file": "docs/reference/cli/mcp.mdx",
-              "lastModified": "2026-12-21T12:24:50Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-21T12:24:50Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure plugins",
               "slug": "plugins",
-              "file": "docs/reference/cli/plugins.mdx"
+              "file": "docs/reference/cli/plugins.mdx",
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure schema",
               "slug": "schema",
-              "file": "docs/reference/cli/schema.mdx"
+              "file": "docs/reference/cli/schema.mdx",
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure seed",
               "slug": "seed",
               "file": "docs/reference/cli/seed.mdx",
-              "lastModified": "2026-12-21T12:24:50Z"
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure start",
               "slug": "start",
-              "file": "docs/reference/cli/start.mdx"
+              "file": "docs/reference/cli/start.mdx",
+              "lastModified": "2026-12-21T16:28:57+01:00"
             },
             {
               "title": "vendure store",
@@ -6026,7 +6031,7 @@
               "lastModified": "2026-12-21T12:24:50Z"
             }
           ],
-          "lastModified": "2026-12-21T12:24:50Z"
+          "lastModified": "2026-12-21T16:28:57+01:00"
         },
         {
           "title": "GraphQL API",
