@@ -9,8 +9,9 @@ import { InitialData } from '../../types';
  * that its countries name, a tax category for each tax rate with a rate on every zone, existing
  * ones included, and the default zone on every Market of the Store.
  *
- * Zones are listed in the order the countries first name them, after the existing ones, so that
- * the ids of seeded test data follow the order of the countries.
+ * Zones are listed in the order the countries first name them, and each tax category has its rates
+ * on the existing zones first and then on those, so that the ids of seeded test data follow the
+ * order of the countries.
  */
 export function initialDataToBaseDataPlan(data: InitialData, existingZoneNames: string[]): BaseDataPlan {
     const zones = new Map<string, string[]>();
@@ -21,7 +22,7 @@ export function initialDataToBaseDataPlan(data: InitialData, existingZoneNames: 
     }
     const allZoneNames = unique([...existingZoneNames, ...zones.keys()]);
     return {
-        source: 'the initial data',
+        source: 'InitialData',
         languageCode: data.defaultLanguage,
         countries: data.countries,
         zones: [...zones].map(([name, countryCodes]) => ({ name, countryCodes })),

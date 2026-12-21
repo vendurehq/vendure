@@ -13,6 +13,7 @@ import { manualFulfillmentHandler } from '../../config/fulfillment/manual-fulfil
 import { defaultShippingCalculator } from '../../config/shipping-method/default-shipping-calculator';
 import { defaultShippingEligibilityChecker } from '../../config/shipping-method/default-shipping-eligibility-checker';
 import { Zone } from '../../entity/zone/zone.entity';
+import { isVisibleInStore } from '../../service/helpers/utils/owner-scope';
 import { CountryService } from '../../service/services/country.service';
 import { MarketService } from '../../service/services/market.service';
 import { PaymentMethodService } from '../../service/services/payment-method.service';
@@ -131,7 +132,12 @@ export interface BaseDataPlan {
 }
 
 /**
- * What {@link seedBaseData} created, with a count per entity.
+ * @description
+ * What base data was created, with a count per entity.
+ *
+ * @docsCategory import-export
+ * @docsPage Presets
+ * @since 4.0.0
  */
 export interface BaseDataResult {
     countries: number;
@@ -156,7 +162,7 @@ export type BaseDataStep = 'tax rates' | 'shipping methods' | 'payment methods' 
  *
  * Without `onStepError` it never catches an error, so in a transaction any failure rolls the whole
  * plan back. With it, a failed step after the countries and zones is reported to it and the
- * following steps still run, which is how {@link InitialData} has always been populated.
+ * following steps still run. The {@link Populator} populates {@link InitialData} that way.
  */
 export async function seedBaseData(
     ctx: RequestContext,
@@ -175,8 +181,7 @@ export async function seedBaseData(
         }
     };
     const existingZones = new Map<string, Zone>();
-    // Read in the transaction, not from the zone cache, which keeps zones that a rolled-back seed created
-    for (const zone of (await services.zoneService.findAll(ctx)).items) {
+    for (const zone of await findExistingZones(ctx, services)) {
         existingZones.set(zone.name, zone);
     }
     const zoneMembers = checkPlan(plan, existingZones);
@@ -307,6 +312,16 @@ export async function seedBaseData(
 }
 
 /**
+ * The Zones that apply in the Store of the context: the global ones and the Store's own, as
+ * `ZoneService.getAllWithMembers()` returns them. They are read in the transaction, not from that
+ * method's cache, which keeps the zones of a rolled-back seed.
+ */
+export async function findExistingZones(ctx: RequestContext, services: BaseDataServices): Promise<Zone[]> {
+    const { items } = await services.zoneService.findAll(ctx);
+    return items.filter(zone => isVisibleInStore(zone, ctx.store?.id ?? null));
+}
+
+/**
  * Sets the default zones of every Market of the context's Store, and the other settings on its
  * default Market only: a currency or a tax country applies to one Market, a zone fits them all.
  */
@@ -377,7 +392,7 @@ function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<st
     for (const category of plan.taxCategories) {
         for (const rate of category.rates) {
             if (rate.zone !== undefined) {
-                checkZone(plan, zoneMembers, rate.zone);
+                checkZone(plan, zoneMembers, rate.zone, `zone of the tax rate ${rate.name}`);
             } else {
                 checkCountry(rate.countryCode);
             }
@@ -386,10 +401,10 @@ function checkPlan(plan: BaseDataPlan, existingZones: Map<string, Zone>): Map<st
     return zoneMembers;
 }
 
-function checkZone(plan: BaseDataPlan, zoneMembers: Map<string, Set<string>>, name: string) {
+function checkZone(plan: BaseDataPlan, zoneMembers: Map<string, Set<string>>, name: string, use: string) {
     if (!zoneMembers.has(name)) {
         throw new Error(
-            `The base data of ${plan.source} names the zone ${name}, which is neither one of its zones nor an existing Zone`,
+            `The ${use} of ${plan.source} is ${name}, which is neither one of its zones nor an existing Zone`,
         );
     }
 }
@@ -402,7 +417,7 @@ function checkMarketSettings(
     { defaultZone, taxCountryCode }: BaseDataMarketSettings,
     zoneMembers: Map<string, Set<string>>,
 ) {
-    checkZone(plan, zoneMembers, defaultZone);
+    checkZone(plan, zoneMembers, defaultZone, 'default zone');
     if (taxCountryCode === undefined) {
         return;
     }

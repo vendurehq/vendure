@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
+import { unique } from '@vendure/common/lib/unique';
 import {
     applyPreset,
     Country,
@@ -37,7 +38,7 @@ import {
     Zone,
     ZoneService,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -609,7 +610,39 @@ describe('Base-data presets', () => {
         );
 
         it(
-            'goes on after a failed InitialData step, as a preset does not',
+            'puts InitialData tax rates only on the zones that apply in the Store',
+            async () => {
+                await resetToEmptyDatabase();
+                const ctx = await superAdminContext();
+                const zoneService = server.app.get(ZoneService);
+                await zoneService.create(ctx, { name: 'Global' });
+                await adminClient.asSuperAdmin();
+                await createStore(adminClient, {
+                    code: 'other-store',
+                    token: 'other-store',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: true,
+                });
+                await zoneService.create(ctx, {
+                    name: 'Other store zone',
+                    owner: {
+                        kind: OwnerKind.STORE,
+                        storeId: (await repo(Store).findOneByOrFail({ code: 'other-store' })).id,
+                    },
+                });
+
+                // Without a Store, the context of a database with several Stores sees the global zones
+                await server.app.get(Populator).populateInitialData(ukInitialData);
+
+                const rates = await repo(TaxRate).find({ relations: { zone: true } });
+                expect(unique(rates.map(r => r.zone?.name)).sort()).toEqual(['Global', 'UK']);
+            },
+            TEST_SETUP_TIMEOUT_MS,
+        );
+
+        it(
+            'goes on after a failed InitialData step',
             async () => {
                 await resetToEmptyDatabase();
                 const spy = vi

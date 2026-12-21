@@ -24,7 +24,7 @@ import { StoreService } from '../../../service/services/store.service';
 import { TaxCategoryService } from '../../../service/services/tax-category.service';
 import { TaxRateService } from '../../../service/services/tax-rate.service';
 import { ZoneService } from '../../../service/services/zone.service';
-import { BaseDataServices, seedBaseData } from '../../base-data/seed-base-data';
+import { BaseDataServices, findExistingZones, seedBaseData } from '../../base-data/seed-base-data';
 import { findSuperAdminUser } from '../../presets/preset-context';
 import { CollectionFilterDefinition, InitialData, RoleDefinition } from '../../types';
 import { AssetImporter } from '../asset-importer/asset-importer';
@@ -87,7 +87,7 @@ export class Populator {
      */
     async populateInitialData(data: InitialData, store?: Store) {
         const ctx = await this.createRequestContext(data, store);
-        const { items: existingZones } = await this.zoneService.findAll(ctx);
+        const existingZones = await findExistingZones(ctx, this.baseDataServices);
         // A failed step after the countries and zones is logged, and the others still run
         try {
             await seedBaseData(
@@ -103,7 +103,7 @@ export class Populator {
                 },
             );
         } catch (e: any) {
-            Logger.error('Could not populate countries');
+            Logger.error('Could not populate the base data');
             Logger.error(e, 'populator', e.stack);
             throw e;
         }

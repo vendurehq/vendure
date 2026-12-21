@@ -1,7 +1,7 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { BaseDataServices } from '../base-data/seed-base-data';
+import { BaseDataResult, BaseDataServices } from '../base-data/seed-base-data';
 
 /**
  * @description
@@ -27,15 +27,7 @@ export interface PresetOptionDefinition {
 export interface PresetResult {
     preset: string;
     options: Record<string, string>;
-    created: {
-        countries: number;
-        zones: number;
-        taxCategories: number;
-        taxRates: number;
-        shippingMethods: number;
-        paymentMethods: number;
-        stockLocations: number;
-    };
+    created: BaseDataResult;
     /** Things the preset left out, and why, for example the test payment method. */
     notices: string[];
     /** The settings of the default Market of the Store. */
