@@ -5,7 +5,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
-import { sellerReadsGlobalRows } from '../../../connection/seller-read-scope';
+import { EntityClass, sellerReadsGlobalRows } from '../../../connection/seller-read-scope';
 import { EntityOwner } from '../../../connection/types';
 
 /**
@@ -133,6 +133,12 @@ export interface ReadScope {
      */
     readonly owners: readonly EntityOwner[] | undefined;
     /**
+     * The owners whose entities of the given type the read sees: `owners`, and in a Seller context
+     * also the global owner for the types whose global rows a Seller reads, the Facets and
+     * FacetValues, as `restrictToSellerRows()` does in SQL.
+     */
+    ownersOf(entityType: EntityClass): readonly EntityOwner[] | undefined;
+    /**
      * The Store the read is in: the context's Store, or in a Seller context the Store it names, if
      * any. Reading it throws, as `ctx.storeId` does, in any other context without a Store. A Seller
      * context gets no other Store, as the Store-scoped helpers of the {@link TransactionalConnection}
@@ -165,9 +171,15 @@ export interface ReadScope {
 export function getReadScope(ctx: RequestContext): ReadScope {
     const readsEverything = ctx.isGlobal && ctx.apiType !== 'shop';
     const storeOfRead = () => (ctx.isSellerContext ? ctx.store?.id : ctx.storeId);
+    const owners = readsEverything ? undefined : getOwnersOfRead(ctx);
     return {
         readsEverything,
-        owners: readsEverything ? undefined : getOwnersOfRead(ctx),
+        owners,
+        ownersOf(entityType) {
+            return owners && ctx.isSellerContext && sellerReadsGlobalRows(entityType)
+                ? [...owners, { kind: 'global' }]
+                : owners;
+        },
         get storeId() {
             return storeOfRead();
         },
@@ -211,22 +223,18 @@ export function getDefaultCreateOwner(ctx: RequestContext): OwnerColumnValues {
 
 /**
  * @description
- * True if the entity can be read in the context: it has one of the owners of its
- * {@link ReadScope}. A Seller context also reads the global Facets and FacetValues, as
- * `restrictToSellerRows()` does in SQL.
+ * True if the entity can be read in the context: it has one of the owners which its
+ * {@link ReadScope} reads for its type (`ownersOf()`).
  *
  * @internal
  */
 export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
-    const { owners } = getReadScope(ctx);
+    const owners = getReadScope(ctx).ownersOf(entity.constructor as EntityClass);
     if (!owners) {
         return true;
     }
     const owner = getOwnerOf(entity);
-    if (owners.some(readable => isSameOwner(readable, owner))) {
-        return true;
-    }
-    return ctx.isSellerContext && owner.kind === 'global' && sellerReadsGlobalRows(entity);
+    return owners.some(readable => isSameOwner(readable, owner));
 }
 
 /**

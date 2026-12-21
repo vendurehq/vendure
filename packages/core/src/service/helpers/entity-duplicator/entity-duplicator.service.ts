@@ -159,7 +159,7 @@ export class EntityDuplicatorService {
         } else if (scope.owned) {
             // The global entities and those of the Store the context reads; every owner in a global
             // context without a Store
-            const owners = getReadScope(ctx).owners;
+            const owners = getReadScope(ctx).ownersOf(entityType);
             if (!owners) {
                 return;
             }

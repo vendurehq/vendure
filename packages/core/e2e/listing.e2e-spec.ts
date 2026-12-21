@@ -16,7 +16,9 @@ import {
     ListingStatus,
     mergeConfig,
     PriceListEntry,
+    Product,
     ProductStore,
+    ProductVariant,
     Store,
     TransactionalConnection,
 } from '@vendure/core';
@@ -96,6 +98,36 @@ const shopProductDocument = shopGraphql(`
 
 // A Listing is the shop's offer of a variant in a Store. Its status says whether the variant is
 // on sale there. An ALL_EXCEPT Store lists a global variant without a Listing, as if it were LISTED.
+const storeListingStatusesDocument = graphql(`
+    query ListingStoreListingStatuses($options: ProductListOptions) {
+        products(options: $options) {
+            items {
+                id
+                storeListingStatus
+            }
+        }
+    }
+`);
+
+const productStoreListingsDocument = graphql(`
+    query ListingProductStoreListings($productId: ID!) {
+        productStoreListings(productId: $productId) {
+            items {
+                storeId
+                status
+            }
+        }
+    }
+`);
+
+const createSellerDocument = graphql(`
+    mutation ListingCreateSeller($input: CreateSellerInput!) {
+        createSeller(input: $input) {
+            id
+        }
+    }
+`);
+
 describe('Listing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -533,5 +565,78 @@ describe('Listing', () => {
         const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: storeId });
         expect(deleteStore.result).toBe('DELETED');
         expect(await listings().countBy({ storeId: numericId(storeId) })).toBe(0);
+    });
+
+    // The storeListingStatus field, the storeListingStatus filter of a list of the Store's members
+    // and productStoreListings give each Product the same status. A Product without a row is
+    // LISTED only if the Store has it implicitly, also when a Seller's Listing makes it a member.
+    it('gives a Product the same storeListingStatus in the field, the list filter and productStoreListings', async () => {
+        const storeId = await createListingStore('listing-agree');
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const expected: Record<string, StoreListingStatus> = {
+            // A row which lists it
+            T_10: StoreListingStatus.LISTED,
+            // A row which pauses it
+            T_11: StoreListingStatus.PAUSED,
+            // No row, owned by the Store
+            T_12: StoreListingStatus.LISTED,
+            // No row, not a member
+            T_13: StoreListingStatus.NOT_LISTED,
+            // No row, a member through a Seller's Listing
+            T_14: StoreListingStatus.NOT_LISTED,
+        };
+        const ids = Object.keys(expected);
+        await adminClient.query(setProductsStoreListingDocument, {
+            input: { productIds: ['T_10'], storeIds: [storeId], status: StoreListingStatus.LISTED },
+        });
+        await adminClient.query(setProductsStoreListingDocument, {
+            input: { productIds: ['T_11'], storeIds: [storeId], status: StoreListingStatus.PAUSED },
+        });
+        await connection.getRepository(Product).update(12, { ownerStoreId: numericId(storeId) });
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Listing agreement Seller' },
+        });
+        const sellerVariant = await connection
+            .getRepository(ProductVariant)
+            .findOneByOrFail({ productId: 14 });
+        await listings().insert({
+            productVariantId: sellerVariant.id,
+            storeId: numericId(storeId),
+            sellerId: numericId(createSeller.id),
+            status: ListingStatus.LISTED,
+        });
+        try {
+            // A global context reads the listings in every Store
+            adminClient.setSalesChannelToken(null);
+            for (const id of ids) {
+                const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                    productId: id,
+                });
+                const status = productStoreListings.items.find(item => item.storeId === storeId)?.status;
+                expect({ id, status }).toEqual({ id, status: expected[id] });
+            }
+
+            asStore('listing-agree');
+            const { products } = await adminClient.query(storeListingStatusesDocument, {
+                options: { filter: { id: { in: ids } } },
+            });
+            const members = ids.filter(id => id !== 'T_13');
+            expect(Object.fromEntries(products.items.map(p => [p.id, p.storeListingStatus]))).toEqual(
+                Object.fromEntries(members.map(id => [id, expected[id]])),
+            );
+            for (const status of Object.values(StoreListingStatus)) {
+                const { products: filtered } = await adminClient.query(storeListingStatusesDocument, {
+                    options: { filter: { id: { in: ids }, storeListingStatus: { eq: status } } },
+                });
+                expect({ status, ids: filtered.items.map(p => p.id).sort() }).toEqual({
+                    status,
+                    ids: members.filter(id => expected[id] === status).sort(),
+                });
+            }
+        } finally {
+            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            await connection.getRepository(Product).update(12, { ownerStoreId: null });
+            await listings().delete({ sellerId: numericId(createSeller.id) });
+        }
     });
 });

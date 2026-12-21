@@ -30,10 +30,9 @@ describe('StoreEnabledChecker', () => {
         };
         checker = new StoreEnabledChecker(
             storeAssignmentService as any,
-            {} as any,
+            // A context without a Market or SalesChannel has no catalog gates to read
+            { getRepository: () => ({ manager: {} }) } as any,
             new RequestContextCacheService(),
-            // Empty Market and Sales Channel assortment lists
-            { hasCatalogLinks: () => Promise.resolve(false) } as any,
         );
     });
 

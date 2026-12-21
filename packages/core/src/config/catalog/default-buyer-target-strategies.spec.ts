@@ -69,11 +69,19 @@ function setUp(
             let sellerId: ID | undefined;
             const qb = {
                 select: vi.fn().mockReturnThis(),
-                where: vi.fn((_sql: string, params: { sellerId: ID }) => {
-                    sellerId = params.sellerId;
+                andWhere: vi.fn((_sql: string, params?: { listing__sellsSellerId?: ID }) => {
+                    if (params?.listing__sellsSellerId != null) {
+                        sellerId = params.listing__sellsSellerId;
+                    }
                     return qb;
                 }),
-                andWhere: vi.fn().mockReturnThis(),
+                subQuery: vi.fn(() => {
+                    const sub: Record<string, unknown> = { getQuery: () => '(SELECT 1)' };
+                    for (const method of ['select', 'from', 'where', 'andWhere']) {
+                        sub[method] = () => sub;
+                    }
+                    return sub;
+                }),
                 getRawMany: vi.fn(() => {
                     const storeIds = sellerId != null ? (data.sellerStores?.[String(sellerId)] ?? []) : [];
                     return Promise.resolve(storeIds.map(storeId => ({ storeId })));

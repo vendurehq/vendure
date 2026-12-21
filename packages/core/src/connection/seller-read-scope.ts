@@ -55,19 +55,26 @@ export function getSellerReadShape(metadata: EntityMetadata): SellerReadShape {
 const SELLER_READS_GLOBAL_ROWS: ReadonlySet<string> = new Set(['Facet', 'FacetValue']);
 
 /**
- * @description
- * True if a Seller context reads the global rows of the entity's type, as well as its own: those
- * of Facets and FacetValues.
+ * The class of an entity, also an abstract one.
  *
  * @internal
  */
-export function sellerReadsGlobalRows(entity: object): boolean {
+export type EntityClass = abstract new (...args: any[]) => object;
+
+/**
+ * @description
+ * True if a Seller context reads the global rows of the entity type, as well as its own: those of
+ * Facets and FacetValues, and of their subclasses.
+ *
+ * @internal
+ */
+export function sellerReadsGlobalRows(entityType: EntityClass): boolean {
     for (
-        let prototype = Object.getPrototypeOf(entity);
-        prototype && prototype !== Object.prototype;
-        prototype = Object.getPrototypeOf(prototype)
+        let type: EntityClass | null = entityType;
+        type && type !== Function.prototype;
+        type = Object.getPrototypeOf(type) as EntityClass | null
     ) {
-        if (SELLER_READS_GLOBAL_ROWS.has(prototype.constructor.name)) {
+        if (SELLER_READS_GLOBAL_ROWS.has(type.name)) {
             return true;
         }
     }

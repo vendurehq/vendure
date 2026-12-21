@@ -770,7 +770,7 @@ export class IndexerController {
             return [];
         }
         await this.productPriceApplicator.preloadStorePrices(ctx, variants);
-        const excluded = await this.getExcludedInMarket(ctx, variants);
+        const notInMarket = await this.getNotInMarket(ctx, variants);
         const { offerSelectionStrategy } = this.configService.catalogOptions;
         return Promise.all(
             variants.map(async variant => {
@@ -791,8 +791,8 @@ export class IndexerController {
                       : undefined;
                 const shown = buyBox ?? (offers.length ? undefined : shop);
                 const priced = offers.filter(offer => offer.price != null && offer.priceWithTax != null);
-                const isExcluded = excluded.has(String(variant.id));
-                const enabled = productListed && (shopSells || 0 < sellers.length) && !isExcluded;
+                const isNotInMarket = notInMarket.has(String(variant.id));
+                const enabled = productListed && (shopSells || 0 < sellers.length) && !isNotInMarket;
                 return new SearchPrice({
                     marketId: market.id,
                     productId: variant.productId,
@@ -813,7 +813,7 @@ export class IndexerController {
                         ? buyBox
                             ? (buyBox.purchasable.reason ?? null)
                             : 'PRICE_MISSING'
-                        : isExcluded
+                        : isNotInMarket
                           ? 'NOT_IN_MARKET'
                           : 'NOT_LISTED',
                 });
@@ -868,8 +868,11 @@ export class IndexerController {
         };
     }
 
-    /** The ids of the variants which the Market of the context excludes, or whose Product it excludes */
-    private async getExcludedInMarket(
+    /**
+     * The ids of the variants which are not in the assortment of the context's Market, by
+     * themselves or through their Product
+     */
+    private async getNotInMarket(
         ctx: MutableRequestContext,
         variants: ProductVariant[],
     ): Promise<Set<string>> {
@@ -878,7 +881,7 @@ export class IndexerController {
         if (gates.marketId == null) {
             return new Set();
         }
-        const excluded = new Set<string>();
+        const notInMarket = new Set<string>();
         for (const ids of chunk(
             variants.map(v => v.id),
             ID_CHUNK_SIZE,
@@ -889,12 +892,12 @@ export class IndexerController {
                 .where('variant.id IN (:...assortmentVariantIds)', { assortmentVariantIds: ids });
             const condition = catalogGateFailsCondition(qb, gates, 'variant', 'NOT_IN_MARKET');
             if (!condition) {
-                return excluded;
+                return notInMarket;
             }
             const rows = await qb.andWhere(condition).getRawMany<{ id: ID }>();
-            rows.forEach(row => excluded.add(String(row.id)));
+            rows.forEach(row => notInMarket.add(String(row.id)));
         }
-        return excluded;
+        return notInMarket;
     }
 
     /**

@@ -5,7 +5,6 @@ import {
     DeletionResponse,
     DeletionResult,
     LanguageCode,
-    ListingStatus,
     Permission,
     UpdateStoreInput,
 } from '@vendure/common/lib/generated-types';
@@ -72,11 +71,7 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../helpers/price-list/base-price-lists';
-import {
-    ASSORTMENT_LINKS,
-    CatalogLinkOwner,
-    catalogLinksExist,
-} from '../helpers/store-enabled-checker/catalog-gates';
+import { whereSellerSells } from '../helpers/seller-access/seller-store-ids';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isWriteConflict } from '../helpers/utils/is-write-conflict';
 import { findMarketIdsWithOrders } from '../helpers/utils/market-deletion-guards';
@@ -165,7 +160,6 @@ export class StoreService {
     private onlyStoreCache = new Map<string, CacheEntry<ID | undefined>>();
     private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
     private sellerMissCache = new Map<string, CacheEntry<Seller | undefined>>();
-    private catalogLinksCache = new Map<string, CacheEntry<boolean>>();
     /**
      * Transactions which have written a Store, Market or SalesChannel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -693,31 +687,8 @@ export class StoreService {
 
     /**
      * @description
-     * Returns whether the Market excludes any Product or ProductVariant, or whether the
-     * SalesChannel names any in its assortment list. The catalog gates are left out of a request's
-     * SQL when they cannot hide anything, which this decides on every Shop API request, so it is
-     * cached per process like the Store's Markets. The cache is cleared whenever a Market or
-     * SalesChannel is written through its service, which also writes these lists.
-     *
-     * @internal
-     */
-    async hasCatalogLinks(
-        ctx: RequestContext | undefined,
-        owner: CatalogLinkOwner,
-        ownerId: ID,
-    ): Promise<boolean> {
-        return this.cached(
-            ctx,
-            this.catalogLinksCache,
-            `${owner.name}:${String(ownerId)}`,
-            manager => catalogLinksExist(manager, owner, ownerId, ASSORTMENT_LINKS),
-            { maxSize: TOKEN_CACHE_SIZE },
-        );
-    }
-
-    /**
-     * @description
-     * Returns whether the Seller sells in the Store: whether it has a `LISTED` Listing there.
+     * Returns whether the Seller sells in the Store: whether it has a `LISTED` Listing there of a
+     * ProductVariant which is not deleted (see `whereSellerSells()`).
      * A Seller's Admin API request is checked against it. It is not cached across requests, so
      * that a Listing paused or approved on one instance changes the Seller's access on the next
      * request on every instance, and it reads from the same database as
@@ -727,9 +698,11 @@ export class StoreService {
      * @internal
      */
     sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
-        return this.connection.getRepository(ctx, Listing).exists({
-            where: { sellerId, storeId, status: ListingStatus.LISTED },
-        });
+        const qb = this.connection
+            .getRepository(ctx, Listing)
+            .createQueryBuilder('listing')
+            .where('listing.storeId = :storeId', { storeId });
+        return whereSellerSells(qb, 'listing', sellerId).getExists();
     }
 
     /**
@@ -1203,6 +1176,5 @@ export class StoreService {
         this.onlyStoreCache.clear();
         this.sellerCache.clear();
         this.sellerMissCache.clear();
-        this.catalogLinksCache.clear();
     }
 }

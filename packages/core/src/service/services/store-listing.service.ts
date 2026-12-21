@@ -24,7 +24,10 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { ProductStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
-import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
+import {
+    StoreAssignmentService,
+    storeListingStatusOf,
+} from '../helpers/store-assignment/store-assignment.service';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 import { getStoresOrThrow } from '../helpers/utils/store-of-input';
 
@@ -310,7 +313,6 @@ export class StoreListingService {
             this.storeAssignmentService.getStoreIdsWithImplicitMembership(ctx, Product, productIds, storeIds),
             this.connection.getRepository(ctx, ProductStore).find({
                 where: { productId: In(productIds), storeId: In(storeIds) },
-                select: { productId: true, storeId: true, enabled: true },
                 loadEagerRelations: false,
             }),
             this.connection
@@ -347,7 +349,7 @@ export class StoreListingService {
                     store,
                     storeId: store.id,
                     storeCode: store.code,
-                    status: listingStatus(row ? row.enabled : undefined, implicit),
+                    status: this.statusOf(Product, row, implicit),
                     implicit,
                     variants: {
                         listed: approved + (implicit ? withoutRow : 0),
@@ -397,7 +399,7 @@ export class StoreListingService {
                     store,
                     storeId: store.id,
                     storeCode: store.code,
-                    status: listingStatus(shop ? shop.status === ListingStatus.LISTED : undefined, implicit),
+                    status: this.statusOf(ProductVariant, shop, implicit),
                     implicit,
                     sellerListings: here.filter(l => l.sellerId != null),
                 });
@@ -465,6 +467,20 @@ export class StoreListingService {
         };
     }
 
+    /**
+     * The status from the entity's row in the Store, if it has one, or else from whether the Store
+     * has the entity without a row, as `StoreAssignmentService.getStoreListingStatuses()` reads it.
+     */
+    private statusOf(
+        entityType: typeof Product | typeof ProductVariant,
+        row: object | undefined,
+        implicit: boolean,
+    ): StoreListingStatus {
+        const { property, listed } = this.storeAssignmentService.getMetadataOrThrow(entityType).listedWhen;
+        const value = row ? (row as Record<string, unknown>)[property] : implicit ? listed : undefined;
+        return storeListingStatusOf(value, listed);
+    }
+
     private async getVisibleIds(
         ctx: RequestContext,
         entityType: typeof Product | typeof ProductVariant,
@@ -507,15 +523,4 @@ export class StoreListingService {
 
 function isIn(storeIdsById: Map<string, string[]>, id: ID, store: Store): boolean {
     return !!storeIdsById.get(String(id))?.some(storeId => idsAreEqual(storeId, store.id));
-}
-
-/**
- * The status from the row in the Store, if there is one (whether it lists the entity), or else
- * from whether the Store has the entity without a row.
- */
-function listingStatus(rowListed: boolean | undefined, implicit: boolean): StoreListingStatus {
-    if (rowListed !== undefined) {
-        return rowListed ? StoreListingStatus.LISTED : StoreListingStatus.PAUSED;
-    }
-    return implicit ? StoreListingStatus.LISTED : StoreListingStatus.NOT_LISTED;
 }

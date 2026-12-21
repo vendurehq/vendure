@@ -124,7 +124,7 @@ describe('sellerReadsGlobalRows()', () => {
         class FacetValue {}
         class CustomFacetValue extends FacetValue {}
         class Product {}
-        const entities = [new Facet(), new FacetValue(), new CustomFacetValue(), new Product(), {}];
-        expect(entities.map(sellerReadsGlobalRows)).toEqual([true, true, true, false, false]);
+        const types = [Facet, FacetValue, CustomFacetValue, Product, Object];
+        expect(types.map(sellerReadsGlobalRows)).toEqual([true, true, true, false, false]);
     });
 });
