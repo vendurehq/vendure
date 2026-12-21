@@ -1,6 +1,7 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
 import type { RequestContext } from '../../../api/common/request-context';
+import { InternalServerError } from '../../../common/error/errors';
 
 import type { ExchangeRateStrategy } from './exchange-rate-strategy';
 
@@ -34,7 +35,9 @@ export class FixedExchangeRateStrategy implements ExchangeRateStrategy {
         for (const [from, targets] of Object.entries(rates)) {
             for (const [to, rate] of Object.entries(targets)) {
                 if (!Number.isFinite(rate) || rate <= 0) {
-                    throw new Error(`The exchange rate from ${from} to ${to} must be a positive number`);
+                    throw new InternalServerError(
+                        `The exchange rate from ${from} to ${to} must be a positive number`,
+                    );
                 }
             }
         }

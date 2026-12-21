@@ -510,8 +510,7 @@ export class ProductVariantService {
     /**
      * @description
      * The base prices of the variant, one per currency: its entries at quantity 1 in the base lists
-     * of the active Store, or in a global context the global default lists (see
-     * {@link BasePriceService}). The Admin API shows them as `ProductVariant.prices`. The price that
+     * of the active Store, or in a global context the global default lists. The Admin API shows them as `ProductVariant.prices`. The price that
      * applies in a Market can differ: other {@link PriceList}s can apply over the base.
      *
      * @since 4.0.0 - the base prices, not the ProductVariantPrices of the Store

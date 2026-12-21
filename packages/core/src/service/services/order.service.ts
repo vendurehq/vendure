@@ -220,7 +220,7 @@ interface AllowedCancelledTransition {
     order: Order;
     fromState: OrderState;
     finalize: () => Promise<any>;
-    /** The pricing of the cancellation, which cancelOrderByOrderLines stores. */
+    /** The pricing of the cancellation, which cancelPricedOrderByOrderLines stores. */
     pricing?: OrderCancellationPricing;
 }
 
@@ -2918,7 +2918,12 @@ export class OrderService implements OnApplicationBootstrap {
                 const pricing = transitionCheck?.pricing;
                 const cancelResult =
                     input.lines != null
-                        ? await this.orderModifier.cancelOrderByOrderLines(txCtx, input, input.lines, pricing)
+                        ? await this.orderModifier.cancelPricedOrderByOrderLines(
+                              txCtx,
+                              input,
+                              input.lines,
+                              pricing,
+                          )
                         : await this.cancelOrderById(txCtx, input, pricing);
                 if (isGraphQlErrorResult(cancelResult)) {
                     return cancelResult;
@@ -3103,7 +3108,7 @@ export class OrderService implements OnApplicationBootstrap {
                 orderLineId: l.id,
                 quantity: l.quantity,
             }));
-            return this.orderModifier.cancelOrderByOrderLines(ctx, input, lines, pricing);
+            return this.orderModifier.cancelPricedOrderByOrderLines(ctx, input, lines, pricing);
         }
     }
 

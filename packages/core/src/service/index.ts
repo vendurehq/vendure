@@ -27,6 +27,7 @@ export * from './helpers/owner-access-checker/owner-access-checker';
 export * from './helpers/password-cipher/password-cipher';
 export * from './helpers/payment-state-machine/payment-state';
 export * from './helpers/price-resolver/price-resolver';
+export type { BasePrice } from './helpers/price-list/base-price.service';
 export * from './helpers/price-list/global-default-price-list';
 export * from './helpers/product-price-applicator/product-price-applicator';
 export * from './helpers/refund-state-machine/refund-state';

@@ -870,10 +870,19 @@ export class OrderModifier {
 
     /**
      * @description
+     * Cancels the given units.
+     */
+    cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[]) {
+        return this.cancelPricedOrderByOrderLines(ctx, input, lineInputs);
+    }
+
+    /**
      * Cancels the given units. `pricedCancellation` is the pricing of the same cancellation, when
      * the caller has priced it already.
+     *
+     * @internal
      */
-    async cancelOrderByOrderLines(
+    async cancelPricedOrderByOrderLines(
         ctx: RequestContext,
         input: CancelOrderInput,
         lineInputs: OrderLineInput[],
@@ -1266,7 +1275,7 @@ export class OrderModifier {
             }
         }
         if (reductions.length) {
-            const cancelResult = await this.cancelOrderByOrderLines(
+            const cancelResult = await this.cancelPricedOrderByOrderLines(
                 ctx,
                 { orderId: order.id },
                 reductions,

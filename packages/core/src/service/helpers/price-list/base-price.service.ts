@@ -26,9 +26,11 @@ import {
 /**
  * @description
  * A base price of a ProductVariant: its entry at quantity 1 in a base list, which the Admin API
- * shows as a `ProductVariantPrice`.
+ * shows as a `ProductVariantPrice`. {@link ProductVariantService}`.getProductVariantPrices()`
+ * returns them.
  *
- * @internal
+ * @docsCategory products & stock
+ * @since 4.0.0
  */
 export interface BasePrice {
     productVariantId: ID;
