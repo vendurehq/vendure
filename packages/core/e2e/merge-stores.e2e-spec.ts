@@ -125,6 +125,44 @@ const cases: MergeCase[] = [
                 prepare: createPaymentReferenceTable,
             },
             {
+                // ch's method already names ch's Markets and its SalesChannel: the merge moves it as it is
+                name: "moves a source's payment method with its SalesChannel limit",
+                run: async (db, merge) => {
+                    const ch = await db.storeId('ch');
+                    const [method] = await db.query<{ id: ID }>(
+                        'SELECT id FROM payment_method WHERE code = :code AND "ownerStoreId" = :ch',
+                        { code: 'ch-payment', ch },
+                    );
+                    const ofCh = (table: string) =>
+                        db.query<{ id: ID; code: string }>(
+                            `SELECT id, code FROM ${table} WHERE "storeId" = :ch`,
+                            {
+                                ch,
+                            },
+                        );
+                    for (const market of await ofCh('market')) {
+                        await db.query(
+                            'INSERT INTO payment_method_markets_market ("paymentMethodId", "marketId") VALUES (:method, :market)',
+                            { method: method.id, market: market.id },
+                        );
+                    }
+                    const [channel] = await ofCh('sales_channel');
+                    await db.query(
+                        'INSERT INTO payment_method_sales_channels_sales_channel ("paymentMethodId", "salesChannelId") VALUES (:method, :channel)',
+                        { method: method.id, channel: channel.id },
+                    );
+
+                    const result = await mergeStores(db.queryRunner, merge);
+
+                    expect(result.paymentMethods).toContainEqual({
+                        code: 'ch-payment',
+                        from: 'ch',
+                        action: 'moved',
+                        salesChannels: [channel.code],
+                    });
+                },
+            },
+            {
                 // The kept method already names the Markets of de and ch, and only de's SalesChannel:
                 // the merge widens its SalesChannel limit alone, and reports that
                 name: 'reports a SalesChannel limit which the merge widens in markets mode',

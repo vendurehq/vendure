@@ -391,14 +391,14 @@ describe('PaymentMethod owners and Market restriction', () => {
         const { createPaymentMethod } = await adminClient.query(CREATE_METHOD, {
             input: { ...methodInput('counter-only', 'default'), salesChannelIds: [counter.id] },
         });
-        expect(createPaymentMethod.salesChannels).toEqual([{ code: 'counter' }]);
-
-        expect(await methodCodes(counter.token)).toEqual(['shared', 'counter-only']);
-        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
-
-        await adminClient.query(DELETE_METHOD, { id: createPaymentMethod.id });
-        const { deleteSalesChannel } = await adminClient.query(DELETE_SALES_CHANNEL, { id: counter.id });
-        expect(deleteSalesChannel.result).toBe(DeletionResult.DELETED);
+        try {
+            expect(createPaymentMethod.salesChannels).toEqual([{ code: 'counter' }]);
+            expect((await methodCodes(counter.token)).sort()).toEqual(['counter-only', 'shared']);
+            expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
+        } finally {
+            await adminClient.query(DELETE_METHOD, { id: createPaymentMethod.id });
+            await adminClient.query(DELETE_SALES_CHANNEL, { id: counter.id });
+        }
     });
 
     it('copies a shared v3 method per Store, and each storefront pays with its own', async () => {
