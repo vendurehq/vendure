@@ -148,8 +148,9 @@ All selections and changes must be accessible to the administrator.
 """
 input BuyerPricePreviewInput {
     selections: [BuyerPricePreviewSelectionInput!]!
-    upserts: [BuyerPricePreviewUpsertInput!]
-    removals: [BuyerPricePreviewRemovalInput!]
+    "The preview ignores the `expected` entry of each change."
+    upserts: [PriceListEntryUpsertChangeInput!]
+    removals: [PriceListEntryRemovalChangeInput!]
     newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
 }
 
@@ -169,17 +170,6 @@ input BuyerPricePreviewSelectionInput {
     quantity: Int! = 1
     "Shipping country for tax estimation. Omit to use the Market defaults."
     destinationCountryCode: String
-}
-
-input BuyerPricePreviewUpsertInput {
-    priceListId: ID!
-    entry: CreatePriceListEntryInput!
-}
-
-input BuyerPricePreviewRemovalInput {
-    priceListId: ID!
-    productVariantId: ID!
-    minQuantity: Int! = 1
 }
 
 """

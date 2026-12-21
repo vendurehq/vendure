@@ -15,6 +15,7 @@ import {
     updateProductVariantsDocument,
 } from '../graphql/shared-definitions';
 
+import { upsertPriceListEntries } from './price-list-entries';
 import { setProductsStoreListingDocument } from './store-catalog-listing';
 import { assignStockLocationsToStores } from './store-stock-locations';
 
@@ -73,14 +74,6 @@ const createStockLocationDocument = graphql(`
 export const createPriceListDocument = graphql(`
     mutation MarketplaceCreatePriceList($input: CreatePriceListInput!) {
         createPriceList(input: $input) {
-            id
-        }
-    }
-`);
-
-export const upsertEntriesDocument = graphql(`
-    mutation MarketplaceUpsertEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
             id
         }
     }
@@ -210,12 +203,9 @@ async function createSeller(
     const { createListing } = await adminClient.query(createListingDocument, {
         input: { productVariantId: kettleVariantId, storeId: megaMartId, sellerId: seller.id },
     });
-    await adminClient.query(upsertEntriesDocument, {
-        priceListId: createPriceList.id,
-        entries: [
-            { productVariantId: kettleVariantId, type: PriceListEntryType.FIXED_PRICE, price: kettlePrice },
-        ],
-    });
+    await upsertPriceListEntries(adminClient, createPriceList.id, [
+        { productVariantId: kettleVariantId, type: PriceListEntryType.FIXED_PRICE, price: kettlePrice },
+    ]);
     await adminClient.query(setListingStatusDocument, {
         id: createListing.id,
         status: ListingStatus.APPROVED,

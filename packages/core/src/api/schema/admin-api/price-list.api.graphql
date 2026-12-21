@@ -23,15 +23,13 @@ type Mutation {
     "Delete PriceLists and their entries. A base list can't be deleted. Since 4.0.0"
     deletePriceLists(ids: [ID!]!): [DeletionResponse!]!
     """
-    Create or update entries of a PriceList. An entry is identified by its variant and `minQuantity`:
-    an existing one is updated, and any other is created. Since 4.0.0
-    """
-    upsertPriceListEntries(priceListId: ID!, entries: [CreatePriceListEntryInput!]!): [PriceListEntry!]!
-    "Delete entries of a PriceList. Since 4.0.0"
-    deletePriceListEntries(priceListId: ID!, ids: [ID!]!): DeletionResponse!
-    """
-    Saves changes to the entries of one or more PriceLists together: every change, or none. Each
-    change states the entry it is based on, and nothing is saved if that entry has changed since.
+    Creates, updates and removes entries of one or more PriceLists together: every change, or none.
+    A change may state the entry it is based on, and then nothing is saved if that entry has changed
+    since.
+
+    A request can fail for several changes at once, so the failures are a list in the result, with
+    one item per failed change, rather than an ErrorResult. A request which may not be made at all
+    (too many changes, or a list which the administrator may not edit) throws an error.
     Since 4.0.0
     """
     savePriceListEntryChanges(input: PriceListEntryChangesInput!): PriceListEntryChangesResult!
@@ -175,7 +173,7 @@ input UpdatePriceListInput {
 }
 
 """
-An entry of a PriceList, for upsertPriceListEntries. Its custom fields are set on create and on update.
+An entry of a PriceList, which a PriceListEntryUpsertChangeInput writes.
 
 @since 4.0.0
 """
@@ -209,11 +207,15 @@ Creates or replaces an entry. Custom fields which the entry leaves out keep thei
 input PriceListEntryUpsertChangeInput {
     priceListId: ID!
     entry: CreatePriceListEntryInput!
-    expected: PriceListEntryExpectationInput!
+    """
+    The entry which the change is based on. Without it, the change creates the entry or replaces
+    whichever entry the list has. A buyer price preview ignores it.
+    """
+    expected: PriceListEntryExpectationInput
 }
 
 """
-Removes an existing entry.
+Removes an existing entry. It fails with ENTRY_MISSING if the list has none.
 
 @since 4.0.0
 """
@@ -221,7 +223,11 @@ input PriceListEntryRemovalChangeInput {
     priceListId: ID!
     productVariantId: ID!
     minQuantity: Int! = 1
-    expected: PriceListEntryExpectationInput!
+    """
+    The entry which the change is based on. Without it, the change removes whichever entry the list
+    has. A buyer price preview ignores it.
+    """
+    expected: PriceListEntryExpectationInput
 }
 
 """
@@ -272,7 +278,7 @@ enum PriceListEntryChangeFailureCode {
     VARIANT_NOT_ALLOWED
     "No entry was expected, but the list has one"
     ENTRY_EXISTS
-    "An entry was expected, but the list has none"
+    "The list has no entry, but the change expected one or removes one"
     ENTRY_MISSING
     "The entry was removed and created again after it was read"
     ENTRY_REPLACED
@@ -282,6 +288,8 @@ enum PriceListEntryChangeFailureCode {
 
 """
 A change which cannot be saved. `index` is the position of the change in `upserts` or `removals`.
+The changes of a request fail one by one, so a request returns a list of these rather than an
+ErrorResult.
 
 @since 4.0.0
 """

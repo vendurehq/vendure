@@ -78,6 +78,7 @@ import {
     setListingStatusDocument,
     setUpMarketplace,
 } from './utils/marketplace-fixture';
+import { upsertPriceListEntries } from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
 
 /** Runs the operation, and fails unless it throws an error containing the message */
@@ -235,15 +236,6 @@ const createPriceListDocument = graphql(`
                 kind
                 sellerId
             }
-        }
-    }
-`);
-
-const upsertEntriesDocument = graphql(`
-    mutation MarketplaceUpsert($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-            price
         }
     }
 `);
@@ -1319,10 +1311,9 @@ describe('Marketplace', () => {
             expect(unpricedProduct).toEqual(expect.objectContaining({ id: createProduct.id, variants: [] }));
 
             asGlobal();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.acme.baseListId,
-                entries: [{ productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 }],
-            });
+            await upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                { productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 },
+            ]);
             asStore(m.megaMart.token);
             expect(await variantsInShop()).toEqual([variantId]);
         });
@@ -1526,16 +1517,13 @@ describe('Marketplace', () => {
             });
             await expectThrows(
                 () =>
-                    adminClient.query(upsertEntriesDocument, {
-                        priceListId: m.acme.baseListId,
-                        entries: [
-                            {
-                                productVariantId: requireItem(createProductVariants[0]).id,
-                                type: PriceListEntryType.FIXED_PRICE,
-                                price: 100,
-                            },
-                        ],
-                    }),
+                    upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                        {
+                            productVariantId: requireItem(createProductVariants[0]).id,
+                            type: PriceListEntryType.FIXED_PRICE,
+                            price: 100,
+                        },
+                    ]),
                 'cannot be priced by this price list',
             );
         });
@@ -1696,10 +1684,9 @@ describe('Marketplace', () => {
             });
             // The partner is Acme: its base price is 95, with stock
             asGlobal();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.acme.baseListId,
-                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 }],
-            });
+            await upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                { productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 },
+            ]);
             await setStock(drillId, m.acme.stockLocationId, 10);
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: drillId, storeId: m.megaMart.id, sellerId: m.acme.id },
@@ -1726,10 +1713,9 @@ describe('Marketplace', () => {
                     targets: [{ type: 'customer', targetId: customerId }],
                 },
             });
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: createPriceList.id,
-                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 8000 }],
-            });
+            await upsertPriceListEntries(adminClient, createPriceList.id, [
+                { productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 8000 },
+            ]);
 
             // Anonymous: the buy box is the partner's catalog price
             asStore(m.megaMart.token);
@@ -1772,12 +1758,9 @@ describe('Marketplace', () => {
             // buyer's contract price of 80 with Acme
             asGlobal();
             await adminClient.asSuperAdmin();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.bolt.baseListId,
-                entries: [
-                    { productVariantId: drill.variantId, type: PriceListEntryType.FIXED_PRICE, price: 9000 },
-                ],
-            });
+            await upsertPriceListEntries(adminClient, m.bolt.baseListId, [
+                { productVariantId: drill.variantId, type: PriceListEntryType.FIXED_PRICE, price: 9000 },
+            ]);
             await setStock(drill.variantId, m.bolt.stockLocationId, 10);
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: drill.variantId, storeId: m.megaMart.id, sellerId: m.bolt.id },
