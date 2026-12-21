@@ -376,8 +376,8 @@ enum CurrencyCode {
 >
 {`"""Where the value of a custom field lives: one value for the entity, or a separate value per Store."""
 enum CustomFieldScope {
-  global
-  store
+  GLOBAL
+  STORE
 }`}
 </GraphQLDoc>
 
@@ -862,7 +862,11 @@ enum LanguageCode {
   typeName="NotPurchasableReason"
   typeLinks={{}}
 >
-{`"""Why a ProductVariant cannot be bought. Since 4.0.0"""
+{`"""
+Why a ProductVariant cannot be bought. A shopper sees only that a variant is unavailable, has its
+price on request, or is out of stock: the Admin API's NotPurchasableCause says which check failed.
+Since 4.0.0
+"""
 enum NotPurchasableReason {
   """The ProductVariant cannot be bought in this shop, for example because it has no price"""
   UNAVAILABLE
@@ -1184,10 +1188,16 @@ enum Permission {
   UpdateZone
   """Grants permission to delete Zone"""
   DeleteZone
+  """Grants permission to create Listing"""
+  CreateListing
+  """Grants permission to read Listing"""
+  ReadListing
+  """Grants permission to update Listing"""
+  UpdateListing
+  """Grants permission to delete Listing"""
+  DeleteListing
   """Grants permission to approve the Listings of Sellers in a Store"""
   ApproveListing
-  """Grants permission to update Listings"""
-  UpdateListing
 }`}
 </GraphQLDoc>
 

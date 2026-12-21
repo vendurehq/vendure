@@ -2,7 +2,7 @@
 title: "FindSkuConflicts"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_sku_conflicts.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_sku_conflicts.ts" sourceLine="64" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Lists the SKUs that break the v4 rule that a ProductVariant's SKU is unique per owner: among the
 variants of global Products, and among those of each Store's and each Seller's Products. Deleted
@@ -16,7 +16,7 @@ of the same owner can take it. Call it after [migrateStoreCatalog](/reference/ty
 *Example*
 
 ```ts
-import { findSkuConflicts, formatSkuConflicts, migrateStoreCatalog } from '@vendure/core';
+import { findSkuConflicts, formatSkuConflicts, migrateStoreCatalog } from '@vendure/core/upgrade';
 
 export class V4StoreCatalog1700000000000 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<void> {

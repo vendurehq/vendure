@@ -2,53 +2,270 @@
 title: "StoreAssignmentService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/store-assignment/store-assignment.service.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-assignment/store-assignment.service.ts" sourceLine="157" packageName="@vendure/core" since="4.0.0" />
 
-Assigns [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entities to Stores and removes them. Each change publishes a
-[StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) with the Stores whose assignment changed.
+Assigns entities to Stores and removes them, and reads and writes the per-Store data of the
+entities which have a Store assignment entity.
 
-A [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) belongs to one Store and is not assigned, so these methods throw for one.
-They also throw for Product and Collection: assigning one to a Store also checks permissions and
-slugs and updates its variants, prices, assets, filters and listing. Use
-`ProductService.addProductsToStore()` and `CollectionService.addCollectionsToStore()`.
+An entity is assigned to Stores in one of two ways, and `assignToStores()` and
+`removeFromStores()` handle both:
 
-These methods do not check permissions: the API's permission guards check the users.
+- A [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entity has a many-to-many `stores` relation to Store.
+- An entity with a Store assignment entity, declared with [StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity), has one
+  row per (entity, Store), which holds the data which belongs to the entity in that Store, such
+  as `ProductStore.enabled`. See [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment). Product, Collection, StockLocation
+  and ProductVariant (through its [Listing](/reference/typescript-api/entities/listing#listing)) are assigned this way.
+
+A [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) belongs to one Store and is not assigned. Assigning a Product,
+ProductVariant or Collection here writes its row only: `StoreListingService` also checks slugs,
+assigns the variants, sets prices and publishes the listing events. These methods do not check
+permissions: the API's permission guards check the users.
+
+Reads of single rows made in the same tick are batched into one query per entity type and
+Store, so GraphQL field resolvers can read per-store data without N+1 queries. Results are
+not cached, so a read always sees the current rows.
+
+The values of Store-scoped custom fields, which the rows hold too, are read and written by the
+[StoreCustomFieldService](/reference/typescript-api/service-helpers/store-custom-field-service#storecustomfieldservice).
 
 ```ts title="Signature"
 class StoreAssignmentService {
-    constructor(connection: TransactionalConnection, eventBus: EventBus)
+    constructor(connection: TransactionalConnection, requestContextCache: RequestContextCacheService, configService: ConfigService, eventBus: EventBus)
+    getMetadata(entityType: AnyEntity) => StoreAssignmentMetadata | undefined;
+    getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, storeId: ID | undefined = getAssignmentScopeId(ctx)) => Promise<T | undefined>;
+    getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID | undefined = getAssignmentScopeId(ctx)) => Promise<Map<string, T>>;
+    getIdsListedInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID, condition: StoreCatalogCondition = 'listed') => Promise<Set<string>>;
+    storeCatalogCondition(ctx: RequestContext, qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string | undefined;
+    trackStoreListing(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => Promise<() => Promise<(entityId: ID) => StoreListingChange>>;
+    getStoreListingStatuses(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => Promise<Map<string, StoreListingStatus>>;
+    restrictToStoreMembers(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID) => void;
+    storeCatalogConditionOrThrow(ctx: RequestContext, qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string;
+    getStoreIdsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds?: ID[], options?: StoreMembershipOptions) => Promise<Map<string, string[]>>;
+    getStoreIdsWithImplicitMembership(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds: ID[]) => Promise<Map<string, string[]>>;
+    relistInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => ;
     assignToStore(ctx: RequestContext, entity: T, storeId: ID = ctx.storeId) => T;
-    assignToStores(ctx: RequestContext, entityType: Type<T>, entityId: ID, storeIds: ID[]) => Promise<T>;
+    assignToStores(ctx: RequestContext, entityType: Type<T>, entityId: ID, storeIds: ID[], assignmentData?: Record<string, unknown>) => Promise<T>;
     removeFromStores(ctx: RequestContext, entityType: Type<T>, entityId: ID, storeIds: ID[]) => Promise<T | undefined>;
+    getAssignmentsByStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[]) => Promise<Map<string, Map<string, T>>>;
+    update(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds: ID[], values: Partial<Omit<T, AssignmentKeys>>) => Promise<void>;
+    assertWritable(entityType: AnyEntity, values: object) => StoreAssignmentMetadata;
+    copyAssignment(ctx: RequestContext, entityType: AnyEntity, entityId: ID, fromStoreId: ID, toStoreIds: ID[]) => Promise<void>;
+    getMetadataByEntityName(entityName: string) => StoreAssignmentMetadata | undefined;
+    getMetadataOrThrow(entityType: AnyEntity) => StoreAssignmentMetadata;
+    getLoadedAssignment(entityType: AnyEntity, entity: object, storeId: ID) => T | undefined;
 }
 ```
 
 <div className="members-wrapper">
 
+### getMetadata
+
+<MemberInfo kind="method" type={`(entityType: AnyEntity) => StoreAssignmentMetadata | undefined`}   />
+
+Returns how the Store assignment rows of the given entity type are stored, or `undefined` if
+the entity has no Store assignment entity.
+### getAssignment
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = getAssignmentScopeId(ctx)) => Promise<T | undefined>`}   />
+
+Returns the assignment row of the entity in the given Store (defaults to the active
+Store), or `undefined` if the entity is not assigned to that Store. Calls made in the
+same tick are batched into one query.
+
+If an entity is passed which was loaded by a ListQueryBuilder list with the
+`loadStoreAssignment` option, scoped to the same Store, the row loaded with it is
+returned without a query.
+### getAssignments
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = getAssignmentScopeId(ctx)) => Promise<Map<string, T>>`}   />
+
+Returns the assignment rows of the given entities in one Store, keyed by entity id.
+### getIdsListedInStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a> = 'listed') => Promise<Set<string>>`}  since="4.0.0"  />
+
+Returns the ids of the given entities which the Store lists. A Product, ProductVariant or
+Collection is listed when it is a member of the Store and its row there, if it has one, lists
+it: see `StoreAssignmentService.storeCatalogCondition`. Any other entity is listed when
+it has a row in the Store. Pass another `condition` for the ids which meet it
+instead, such as `offered`, which a Seller's Listing meets too.
+### storeCatalogCondition
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>) => string | undefined`}  since="4.0.0"  />
+
+Adds the parameters of an SQL condition to the query, and returns the condition: that the
+Product, ProductVariant or Collection at `alias` is a member of the Store (`'member'`), or is
+listed in it (`'listed'`). Returns undefined for any other entity.
+
+- A member has a row in the Store, or is owned by the Store, or is global (has no owner) and
+  the Store's `globalCatalog` is `ALL_EXCEPT`. A ProductVariant has no owner of its own: its Product's
+  owner decides, and its row is the shop's [Listing](/reference/typescript-api/entities/listing#listing). The Admin API lists and finds the
+  members of a Store.
+- A member is listed unless its row in the Store takes it off sale: `enabled: false` for a
+  Product or Collection, a Listing that is not `LISTED` for a ProductVariant. The Shop API
+  also requires the entity's own `enabled` flag, where it has one.
+
+When `ctx` is an API request's context in the Store, the condition takes the Store's
+`globalCatalog` from `ctx.store` rather than reading the Store's row, which gives a simpler
+plan for an `ONLY` Store. That value can be up to `storeCacheTtl` old on another
+instance after the Store changes. A context without a request, such as a job's or
+`RequestContext.empty()`, always reads the row: use one where the condition must see a
+change made earlier in the same request.
+### trackStoreListing
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<() => Promise<(entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => <a href='/reference/typescript-api/events/event-types#storelistingchange'>StoreListingChange</a>>>`}  since="4.0.0"  />
+
+Reads how the Store lists each of the given entities now (see
+`StoreAssignmentService.getStoreListingStatuses`), and returns a function which reads it
+again after a change. That resolves to a function which gives an entity's
+[StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange) by its id.
+ProductStoreEvent and CollectionStoreEvent report these changes.
+
+*Example*
+
+```ts
+const listingChanges = await storeAssignmentService.trackStoreListing(ctx, Product, ids, store.id);
+// ...assign or remove the Products...
+const changeOf = await listingChanges();
+changeOf(product.id); // { before: 'LISTED', after: 'PAUSED' }
+```
+### getStoreListingStatuses
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<Map<string, StoreListingStatus>>`}  since="4.0.0"  />
+
+Returns how the Store lists each of the given Products, ProductVariants or Collections, keyed
+by entity id: `LISTED` if it is a member and its row there, if it has one, lists it,
+`PAUSED` if its row takes it off sale, and `NOT_LISTED` if it is not a member.
+### restrictToStoreMembers
+
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => void`}  since="4.0.0"  />
+
+Limits the query to the entities at `alias` which are in the Store: for a Product,
+ProductVariant or Collection, the members of the Store (see
+`StoreAssignmentService.storeCatalogCondition`); for any other entity with a Store
+assignment entity, those assigned to the Store.
+### storeCatalogConditionOrThrow
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>) => string`}  since="4.0.0"  />
+
+Like `StoreAssignmentService.storeCatalogCondition`, but throws for an entity other
+than a Product, ProductVariant or Collection.
+### getStoreIdsOfMembers
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeIds?: <a href='/reference/typescript-api/common/id#id'>ID</a>[], options?: <a href='/reference/typescript-api/service-helpers/store-membership-options#storemembershipoptions'>StoreMembershipOptions</a>) => Promise<Map<string, string[]>>`}  since="4.0.0"  />
+
+Returns the ids of the Stores of which each of the given Products or Collections is a member
+(see `StoreAssignmentService.storeCatalogCondition`), keyed by entity id, in one query.
+Limited to the given Stores, if any. A Seller's `LISTED` Listing makes a ProductVariant and
+its Product members, unless `options.sellerOffers` is `false`.
+### getStoreIdsWithImplicitMembership
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<Map<string, string[]>>`}  since="4.0.0"  />
+
+Returns the ids of the given Stores of which each of the given Products or Collections is a
+member even without a row there, keyed by entity id: its owner Store, and every Store whose
+`globalCatalog` is `ALL_EXCEPT` if it is global. Deleting its row there would not take it out of the
+Store, so it is taken off sale with a row with `enabled: false` instead.
+### relistInStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}  since="4.0.0"  />
+
+Puts the given Products or Collections back on sale in a Store which lists them without a
+row, by setting `enabled: true` on their rows there. Removing one from such a Store wrote a
+row with `enabled: false` (see `removeFromStores()`). Disabling a Product in the Store writes
+the same row, so this also undoes an earlier disabling of it in the Store.
 ### assignToStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: T, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> = ctx.storeId) => T`}   />
 
-Adds the given Store, by default the Store of the context, to the `stores` of a new entity.
-It does not save the entity: the assignment is written when the entity is saved, and the
-entity's created event reports it, so no [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) is published.
+Adds the given Store, by default the Store of the context, to the `stores` of a new
+[StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entity. It does not save the entity: the assignment is written when the
+entity is saved, and the entity's created event reports it, so no [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent)is published.
 
 It adds no default Store, since there is none. In a global context without a Store, pass the
 Store.
 ### assignToStores
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<T>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], assignmentData?: Record<string, unknown>) => Promise<T>`}  since="4.0.0"  />
 
 Assigns the entity to the given Stores and saves the assignment. Stores the entity is already
-assigned to are left as they are. Throws an [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror) if the entity or one
-of the Stores does not exist.
+assigned to are left as they are. It publishes a [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) with the Stores
+whose assignment changed. Throws an [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror) if the entity or one of the
+Stores does not exist.
+
+- A [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entity is added to the `stores` of each Store. `assignmentData` is not
+  accepted.
+- An entity with a Store assignment entity, such as a StockLocation, gets a row in each Store.
+  A new row starts with a copy of the data of an existing one: the active Store's if the entity
+  has a row there, otherwise any. If `assignmentData` is given, it is then applied to the
+  entity's rows in all the given Stores, new or existing. `assignmentData` may only contain
+  per-Store data properties, and is validated before anything is written.
+
+Throws for a Product, ProductVariant or Collection, whose listing in a Store also takes its
+variants, prices and slug with it: use the [StoreListingService](/reference/typescript-api/services/store-listing-service#storelistingservice). Also throws for a
+[StoreRecord](/reference/typescript-api/entities/interfaces#storerecord), which belongs to one Store, for a root which is linked to Stores with a
+[StoreLink](/reference/typescript-api/entities/store-link#storelink), such as a Customer, and for an entity which is not assigned to Stores.
 ### removeFromStores
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<T | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<T | undefined>`}  since="4.0.0"  />
 
 Removes the entity from the given Stores and saves the change. Stores the entity is not
-assigned to are ignored. Throws an [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror) if the entity does not exist,
-and returns `undefined` if it was in none of the Stores, so nothing was removed.
+assigned to are ignored. It publishes a [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) as `assignToStores()`
+does, and returns `undefined` if nothing was removed. Throws an [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror) if
+the entity does not exist.
+
+- A [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entity is removed from the `stores` of each Store.
+- An entity with a Store assignment entity loses its row in each Store.
+
+Throws for the same entities as `assignToStores()`.
+### getAssignmentsByStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<Map<string, Map<string, T>>>`}   />
+
+Returns the assignment rows of the given entities in every Store they are assigned to,
+keyed by entity id and then Store id. Used e.g. by search indexers.
+### update
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], values: Partial<Omit<T, AssignmentKeys>>) => Promise<void>`}   />
+
+Updates the data columns of existing assignment rows. Never assigns an entity to a Store.
+Throws if `values` contains anything but per-store data properties (see
+`assertWritable`).
+### assertWritable
+
+<MemberInfo kind="method" type={`(entityType: AnyEntity, values: object) => StoreAssignmentMetadata`}   />
+
+Throws unless every key of `values` is a per-Store data property of the entity's assignment
+entity. The key columns (entity id, Store id) define the assignment itself and are changed
+with `assignToStores()` and `removeFromStores()`.
+### copyAssignment
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, fromStoreId: <a href='/reference/typescript-api/common/id#id'>ID</a>, toStoreIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
+
+Copies the data columns of the entity's assignment row in `fromStoreId` to its rows in
+`toStoreIds`. Called by `assignToStores()` so that an entity newly assigned to a Store starts
+with the data it has in a Store it was already assigned to.
+
+`unique` Store-scoped custom fields are not copied: the value may already be used by another
+entity in the target Store, so the target row keeps its own value (the column default).
+### getMetadataByEntityName
+
+<MemberInfo kind="method" type={`(entityName: string) => StoreAssignmentMetadata | undefined`}   />
+
+Like `StoreAssignmentService.getMetadata`, looked up by entity name, e.g. `'Product'`.
+### getMetadataOrThrow
+
+<MemberInfo kind="method" type={`(entityType: AnyEntity) => StoreAssignmentMetadata`}   />
+
+Like `StoreAssignmentService.getMetadata`, but throws if the entity has no store
+assignment entity.
+### getLoadedAssignment
+
+<MemberInfo kind="method" type={`(entityType: AnyEntity, entity: object, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => T | undefined`}   />
+
+Returns the assignment row loaded onto the entity by a ListQueryBuilder list with the
+`loadStoreAssignment` option, if it is the row of the given Store, or of the Store with
+that id for an entity whose assignments are scoped to the Store.
 
 
 </div>

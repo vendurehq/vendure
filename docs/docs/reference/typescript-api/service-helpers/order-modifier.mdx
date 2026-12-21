@@ -2,7 +2,7 @@
 title: "OrderModifier"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="173" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="170" packageName="@vendure/core" />
 
 This helper is responsible for modifying the contents of an Order.
 
@@ -28,7 +28,7 @@ class OrderModifier {
     setOrderLineGroupQuantity(ctx: RequestContext, order: Order, group: OrderLineGroup, quantity: number) => Promise<OrderLine[]>;
     deleteEmptyOrderLineGroups(ctx: RequestContext, order: Order, removedLines: OrderLine[]) => ;
     updateOrderLineQuantity(ctx: RequestContext, orderLine: OrderLine, quantity: number, order: Order) => Promise<OrderLine>;
-    cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[], pricedCancellation?: OrderCancellationPricing) => ;
+    cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[]) => ;
     modifyOrder(requestCtx: RequestContext, input: ModifyOrderInput, order: Order) => Promise<
         | JustErrorResults<ModifyOrderResult>
         | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
@@ -73,7 +73,7 @@ another offer doesn't match either: the `sellerId` of the line must be the given
 Returns the OrderLine containing the given [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), taking into account any custom field values. If no existing
 OrderLine is found, a new OrderLine will be created. A new line is of the offer of the given
 Seller, or of the shop's own offer when `sellerId` is `null`: the caller checks that the
-Seller has an approved Listing of the variant in the Store.
+Seller has a LISTED Listing of the variant in the Store.
 
 A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
 relations, can pass it as `productVariant`, so that it is not loaded again. Its price is still
@@ -139,10 +139,9 @@ Returns the actual quantity that the OrderLine was updated to (which may be less
 `quantity` argument if insufficient stock was available.
 ### cancelOrderByOrderLines
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CancelOrderInput, lineInputs: OrderLineInput[], pricedCancellation?: OrderCancellationPricing) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CancelOrderInput, lineInputs: OrderLineInput[]) => `}   />
 
-Cancels the given units. `pricedCancellation` is the pricing of the same cancellation, when
-the caller has priced it already.
+Cancels the given units.
 ### modifyOrder
 
 <MemberInfo kind="method" type={`(requestCtx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: ModifyOrderInput, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<         | JustErrorResults<ModifyOrderResult>         | { order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; modification: <a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>; promotionsFrozen: boolean }     >`}   />

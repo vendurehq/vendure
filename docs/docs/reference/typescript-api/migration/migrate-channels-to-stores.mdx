@@ -2,7 +2,7 @@
 title: "MigrateChannelsToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="124" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="124" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 v4.0 data migration for the Store, Market, SalesChannel and CustomerPool entities.
 
@@ -38,7 +38,7 @@ writes what differs.
 *Example*
 
 ```ts
-import { migrateChannelsToStores } from '@vendure/core';
+import { migrateChannelsToStores } from '@vendure/core/upgrade';
 
 export class V4Migration implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

@@ -2,7 +2,7 @@
 title: "FinishOrderPricingSnapshotColumns"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_upgrade.ts" sourceLine="146" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_upgrade.ts" sourceLine="146" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Sets the NOT NULL constraints and the defaults of the order pricing snapshot columns, as the
 v4 entities declare them. The v4 migration from 3.x adds these columns nullable, so that
@@ -17,7 +17,7 @@ and `order_line` a second time when it still has the 3.9 quote columns.
 *Example*
 
 ```ts
-import { finishOrderPricingSnapshotColumns, revertOrderPricingSnapshotColumns } from '@vendure/core';
+import { finishOrderPricingSnapshotColumns, revertOrderPricingSnapshotColumns } from '@vendure/core/upgrade';
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class OrderPricingConstraints1700000000002 implements MigrationInterface {

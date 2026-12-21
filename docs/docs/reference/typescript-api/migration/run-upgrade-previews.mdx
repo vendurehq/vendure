@@ -4,7 +4,7 @@ generated: true
 ---
 ## runUpgradePreviews
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="133" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="133" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Runs the read-only previews of the upgrade from v3 against a v3 database: what the data
 migration of Channels writes, with its report, the role assignments, the slug conflicts, the
@@ -28,7 +28,7 @@ Parameters
 
 ## UpgradePreviewName
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="39" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 A preview of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews).
 
@@ -42,13 +42,13 @@ type UpgradePreviewName = | 'channels'
 ```
 ## UPGRADE_PREVIEW_NAMES
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="55" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="55" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Every preview of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews), in the order it runs them.
 
 ## UpgradePreviewOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="73" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="73" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The options of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews): those of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) which change
 what it writes, and the previews to run (all when `only` is not given).
@@ -77,7 +77,7 @@ interface UpgradePreviewOptions extends Pick<
 </div>
 ## UpgradePreviews
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="88" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The result of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews): one entry for each preview that ran.
 
@@ -132,7 +132,7 @@ interface UpgradePreviews {
 </div>
 ## assertV3Database
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="110" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="110" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Throws unless the database has the v3 shape of Channels: a `channel` table and no `store` table.
 The previews predict the upgrade from v3, so they refuse a database which the v4 migration has

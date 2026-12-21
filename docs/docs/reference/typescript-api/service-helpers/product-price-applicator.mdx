@@ -2,7 +2,7 @@
 title: "ProductPriceApplicator"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/product-price-applicator/product-price-applicator.ts" sourceLine="62" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/product-price-applicator/product-price-applicator.ts" sourceLine="58" packageName="@vendure/core" />
 
 This helper is used to apply the correct price to a ProductVariant based on the current context
 including active Store, any current Order, etc. If you use the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection) to
@@ -31,7 +31,7 @@ export class MyCustomService {
 
 ```ts title="Signature"
 class ProductPriceApplicator {
-    constructor(configService: ConfigService, taxRateService: TaxRateService, zoneService: ZoneService, requestCache: RequestContextCacheService, priceResolver: PriceResolver, sellerService: SellerService)
+    constructor(configService: ConfigService, taxRateService: TaxRateService, taxTargetResolver: OrderTaxTargetResolver, requestCache: RequestContextCacheService, priceResolver: PriceResolver, sellerService: SellerService)
     applyStorePriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
     copyWithOfferPrice(ctx: RequestContext, variant: ProductVariant, sellerId: ID | null, order?: Order) => Promise<ProductVariant>;
     calculateResolvedPrice(ctx: RequestContext, variant: ProductVariant, resolvedPrice: PriceListResolvedPrice, order?: Order, sellerId?: ID | null) => Promise<PriceCalculationResult>;
@@ -67,7 +67,7 @@ cart gives a `PRICE_MISSING` [UnpurchasableVariantError](/reference/typescript-a
 Returns a copy of the variant with the price and tax of an offer in the Store of the context
 applied, as `applyStorePriceAndTax()` applies the shop's: for a Seller, the catalog price
 comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
-is the shop's own offer. A Seller without an `APPROVED` Listing of the variant in the Store has
+is the shop's own offer. A Seller without a `LISTED` Listing of the variant in the Store has
 no price. The offers are read from those which the given variant carries, so the variants of a
 page need no other query. The variant must have its `taxCategory` joined.
 ### calculateResolvedPrice
@@ -94,7 +94,7 @@ by an object of the variant loaded afterwards.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => Promise<PriceListCatalogOffers | undefined>`}  since="4.0.0"  />
 
 The catalog prices of the offers of the variant in the scope of `ctx`: the shop's, and those of
-the Sellers with an `APPROVED` Listing of it in the Store. `undefined` when `ctx` has no Store
+the Sellers with a `LISTED` Listing of it in the Store. `undefined` when `ctx` has no Store
 or no Market. They are loaded with the shop's prices, in the same query when no Seller has a
 Listing of the variants priced in the same tick.
 

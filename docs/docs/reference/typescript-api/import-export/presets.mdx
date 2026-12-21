@@ -4,7 +4,7 @@ generated: true
 ---
 ## BaseDataServices
 
-<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="38" packageName="@vendure/core" since="4.0.0" />
 
 The services that base data is created with: countries, zones, tax categories and rates, shipping
 and payment methods, stock locations and the settings of Markets. A [Preset](/reference/typescript-api/import-export/presets#preset) gets them in its
@@ -82,7 +82,7 @@ interface BaseDataServices {
 </div>
 ## BaseDataResult
 
-<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="142" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/base-data/seed-base-data.ts" sourceLine="143" packageName="@vendure/core" since="4.0.0" />
 
 What base data was created, with a count per entity.
 
@@ -140,7 +140,7 @@ interface BaseDataResult {
 </div>
 ## applyPreset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
 
 Applies a base-data preset to the only Store, in one transaction. The preset's data and the
 `vendure.seed.preset` sentinel commit together, or nothing is written.
@@ -149,8 +149,8 @@ It refuses with a [SeedError](/reference/typescript-api/import-export/presets#se
 
 - `core.preset-unknown` or `core.preset-invalid-option` when the name or the options are wrong;
 - `core.preset-database-not-empty` when the database is not empty: it has countries, zones,
-  tax categories or rates, shipping or payment methods, products, more than one Store, or a
-  preset sentinel.
+  tax categories or rates, shipping methods, products, more than one Store, or a preset sentinel.
+  Payment methods do not count, as a payment plugin can create its method when it starts.
 
 Errors are never swallowed: any failure rolls the transaction back and is thrown.
 
@@ -446,7 +446,6 @@ interface PresetDatabaseNotEmptyDetails {
     taxRates: number;
     taxCategories: number;
     shippingMethods: number;
-    paymentMethods: number;
     products: number;
     stores: number;
     appliedPreset?: string;
@@ -480,11 +479,6 @@ interface PresetDatabaseNotEmptyDetails {
 <MemberInfo kind="property" type={`number`}   />
 
 
-### paymentMethods
-
-<MemberInfo kind="property" type={`number`}   />
-
-
 ### products
 
 <MemberInfo kind="property" type={`number`}   />
@@ -505,7 +499,7 @@ interface PresetDatabaseNotEmptyDetails {
 </div>
 ## SeedError
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="71" packageName="@vendure/core" since="4.0.0" />
 
 An error thrown by [applyPreset](/reference/typescript-api/import-export/presets#applypreset) or [seedScenario](/reference/typescript-api/import-export/scenarios#seedscenario). It carries a namespaced
 [SeedErrorCode](/reference/typescript-api/import-export/presets#seederrorcode), the details the message was built from, and fixes.
@@ -544,7 +538,7 @@ class SeedError<Details = any> extends Error {
 </div>
 ## isSeedError
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="95" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/seed-errors.ts" sourceLine="94" packageName="@vendure/core" since="4.0.0" />
 
 Whether `error` is a [SeedError](/reference/typescript-api/import-export/presets#seederror). It checks the shape, not the class, because the CLI can
 load a different copy of this package than the project.

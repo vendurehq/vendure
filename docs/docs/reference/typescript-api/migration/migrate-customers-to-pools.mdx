@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateCustomersToPools
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="312" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="312" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 v4.0 data migration for CustomerPools. In v4 every Customer and CustomerGroup belongs to one
 CustomerPool, and an email address identifies one Customer per pool. The v4 migration of a 3.x
@@ -85,7 +85,7 @@ Parameters
 
 ## V3ChannelRelation
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v3-channels.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v3-channels.ts" sourceLine="39" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 A row of another table which a [V3Channel](/reference/typescript-api/migration/migrate-customers-to-pools#v3channel) refers to, such as its Seller or a Zone: its
 columns by name, with the custom fields in `customFields`, as [V3Channel](/reference/typescript-api/migration/migrate-customers-to-pools#v3channel) has them.
@@ -120,7 +120,7 @@ interface V3ChannelRelation {
 </div>
 ## V3Channel
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v3-channels.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v3-channels.ts" sourceLine="61" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 A Channel of a v3 database, as the v4.0 migration reads it from the `channel` table, for the
 `poolForChannel` option of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools) and [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3).
@@ -240,7 +240,7 @@ interface V3Channel {
 </div>
 ## CustomerSplit
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="53" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Passed to the `onCustomerSplit` option of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools) for each copy it
 creates, so that plugin data belonging to the Customer or User can be copied or moved too.
@@ -299,7 +299,7 @@ interface CustomerSplit {
 </div>
 ## CustomerPoolsMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="74" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="74" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Options for [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
 
@@ -359,7 +359,7 @@ DDL, such as creating a table: on MySQL and MariaDB that commits the transaction
 </div>
 ## CustomerPoolsMigrationResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="129" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The result of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
 

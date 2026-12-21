@@ -2,7 +2,7 @@
 title: "MigrateProductVariantPricesToPriceLists"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_prices.ts" sourceLine="145" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_prices.ts" sourceLine="145" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 v4.0 data migration for the prices of ProductVariants.
 
@@ -33,7 +33,7 @@ in place for v3 servers. Once none is running, drop it with
 *Example*
 
 ```ts
-import { migrateChannelsToStores, migrateProductVariantPricesToPriceLists } from '@vendure/core';
+import { migrateChannelsToStores, migrateProductVariantPricesToPriceLists } from '@vendure/core/upgrade';
 
 export class V4Migration implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
