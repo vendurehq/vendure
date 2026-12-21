@@ -4,8 +4,8 @@ import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Order } from '../../../entity/order/order.entity';
-import { PaymentMethod } from '../../../entity/payment-method/payment-method.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { findPaymentMethodsRestrictedTo } from '../payment-method-restrictions/find-payment-methods-restricted-to';
 
 /**
  * Entities which prevent a Market from being deleted: SalesChannels whose default or allowed
@@ -89,21 +89,15 @@ export async function findMarketsDeletionBlockers(
         }
     }
 
-    // Deleting a Market referenced by a PaymentMethod would drop the join row via CASCADE and
-    // silently widen the PaymentMethod to every Market of the Store.
-    const paymentMethodRows = await connection
-        .getRepository(ctx, PaymentMethod)
-        .createQueryBuilder('paymentMethod')
-        .innerJoin('paymentMethod.markets', 'market', 'market.id IN (:...marketIds)', { marketIds })
-        .select('paymentMethod.id', 'id')
-        .addSelect('paymentMethod.code', 'code')
-        .addSelect('market.id', 'marketId')
-        .getRawMany<{ id: ID; code: string; marketId: ID }>();
-
-    for (const row of paymentMethodRows) {
-        const entry = result.get(String(row.marketId));
-        if (entry && !entry.paymentMethods.some(pm => idsAreEqual(pm.id, row.id))) {
-            entry.paymentMethods.push({ id: row.id, code: row.code });
+    for (const [marketId, paymentMethods] of await findPaymentMethodsRestrictedTo(
+        connection,
+        ctx,
+        'markets',
+        marketIds,
+    )) {
+        const entry = result.get(marketId);
+        if (entry) {
+            entry.paymentMethods = paymentMethods;
         }
     }
 
