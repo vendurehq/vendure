@@ -4,6 +4,7 @@ import {
     ChangeDetectorRef,
     Component,
     ComponentRef,
+    ElementRef,
     HostListener,
     Input,
     ViewChild,
@@ -44,6 +45,11 @@ export class DataTableFiltersComponent implements AfterViewInit {
 
     @HostListener('window:keydown.f', ['$event'])
     onFKeyPress(event: KeyboardEvent) {
+        // The "f" shortcut is meant for list pages. Data tables embedded in a detail page
+        // (e.g. the variants table on the product detail page) should not react to it.
+        if (this.elementRef.nativeElement.closest('vdr-page-detail-layout')) {
+            return;
+        }
         if (event.target instanceof HTMLElement) {
             if (
                 event.target.tagName === 'INPUT' ||
@@ -62,6 +68,7 @@ export class DataTableFiltersComponent implements AfterViewInit {
     constructor(
         private i18nService: I18nService,
         private changeDetectorRef: ChangeDetectorRef,
+        private elementRef: ElementRef<HTMLElement>,
     ) {}
 
     ngAfterViewInit() {
