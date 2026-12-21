@@ -214,6 +214,7 @@ describe('DefaultOrderPricingStrategy', () => {
         return order;
     }
 
+    // A `split` run keeps the list prices that a test sets on the lines: `reason: 'split'`.
     const run = (promotions: Promotion[], options: OrderPricingOptions = {}) => ({
         changedLineIds: [],
         reason: 'cart' as const,
@@ -222,7 +223,7 @@ describe('DefaultOrderPricingStrategy', () => {
     });
 
     async function v3(ctx: RequestContext, order: Order, promotions: Promotion[]) {
-        await runner.priceAndStore(ctx, order, { ...run(promotions), priceLines: false });
+        await runner.priceAndStore(ctx, order, { ...run(promotions), reason: 'split' });
         return order;
     }
 
@@ -335,7 +336,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             sellerOrigins.set('5', 'XC');
             const order = sellerOrder(ctx, [5, 5, null]);
-            await runner.priceAndStore(ctx, order, { ...run([]), priceLines: false });
+            await runner.priceAndStore(ctx, order, { ...run([]), reason: 'split' });
             order.orderPlacedAt = new Date();
             order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
             expect(order.lines.map(line => line.taxLines.map(t => t.taxRate))).toEqual([[19], [19], [20]]);
@@ -345,14 +346,14 @@ describe('DefaultOrderPricingStrategy', () => {
             const shopChange = await runner.priceOrder(ctx, order, {
                 ...run([]),
                 changedLineIds: [3],
-                priceLines: false,
+                reason: 'split',
             });
             expect(lineRates(shopChange.snapshot)).toEqual([[19], [19], [20]]);
             // A changed line of the Seller takes the Seller's current target; its other line keeps its rate
             const sellerChange = await runner.priceOrder(ctx, order, {
                 ...run([]),
                 changedLineIds: [1],
-                priceLines: false,
+                reason: 'split',
             });
             expect(lineRates(sellerChange.snapshot)).toEqual([[20], [19], [20]]);
         });
@@ -832,7 +833,7 @@ describe('DefaultOrderPricingStrategy', () => {
                     surcharges: (o.surcharges ?? []).map(sc => ({ surchargeId: sc.id, taxLines: vat(41) })),
                 })),
             );
-            await runner.priceAndStore(ctx, order, { ...run(setup.promotions ?? []), priceLines: false });
+            await runner.priceAndStore(ctx, order, { ...run(setup.promotions ?? []), reason: 'split' });
             config.taxOptions = testTax;
             order.orderPlacedAt = new Date();
             order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
@@ -908,7 +909,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const modification = (options: OrderPricingOptions = {}) => ({
                 ...run([], options),
                 changedLineIds: [2],
-                priceLines: false,
+                reason: 'split',
             });
 
             it('keeps the paid tax of an unchanged shipping line and surcharge', async () => {
@@ -987,7 +988,7 @@ describe('DefaultOrderPricingStrategy', () => {
                         { listPrice: 1000, quantity: 3 },
                         { listPrice: 1000, quantity: 3 },
                     ]);
-                    await runner.priceAndStore(ctx, order, { ...run([]), priceLines: false });
+                    await runner.priceAndStore(ctx, order, { ...run([]), reason: 'split' });
                     order.orderPlacedAt = new Date();
                     order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
                     return order;
@@ -1077,7 +1078,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const { snapshot } = await runner.priceOrder(ctx, order, {
                 ...run([]),
                 changedLineIds: [2],
-                priceLines: false,
+                reason: 'split',
             });
             expect(snapshot.lines[0].taxLines).toEqual(vat(605));
             expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(3605);
@@ -1093,7 +1094,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 const order = await placedOrder(ctx, [605], pricesIncludeTax ? 1200 : 1000);
                 const remaining = await cancelUnits(ctx, order, 1);
                 expect(remaining).toEqual(vat(403));
-                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
                 expect(snapshot.lines[0].taxLines).toEqual(vat(403));
                 expect(snapshot.lines[0].proratedLinePriceWithTax - snapshot.lines[0].proratedLinePrice).toBe(
                     403,
@@ -1112,7 +1113,7 @@ describe('DefaultOrderPricingStrategy', () => {
                     order.lines[0].orderPlacedQuantity = orderPlacedQuantity;
                     const { snapshot } = await runner.priceOrder(ctx, order, {
                         ...run([]),
-                        priceLines: false,
+                        reason: 'split',
                     });
                     expect(snapshot.lines[0].taxLines).toEqual(vat(605));
                     expect(
@@ -1129,7 +1130,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 setTax(undefined, erp({ 1: 402 }).strategy);
                 const order = await placedOrder(ctx, [605], pricesIncludeTax ? 1200 : 1000);
                 order.lines[0].quantity = 2;
-                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
                 expect(snapshot.lines[0].taxLines).toEqual(vat(402));
             }
         });
@@ -1139,7 +1140,7 @@ describe('DefaultOrderPricingStrategy', () => {
             setTax(undefined, erp({ 1: 610 }).strategy);
             const order = await placedOrder(ctx, [605]);
             order.lines[0].proratedLinePrice = undefined as unknown as number;
-            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
             expect(snapshot.lines[0].taxLines).toEqual(vat(610));
         });
 
@@ -1150,7 +1151,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 setTax(undefined, erp({ 1: 9 }).strategy);
                 const order = await placedOrder(ctx, [605], pricesIncludeTax ? 1200 : 1000);
                 expect(await cancelUnits(ctx, order, 3)).toEqual(vat(0));
-                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
                 expect(snapshot.lines[0].taxLines).toEqual(vat(0));
                 expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(0);
             }
@@ -1164,7 +1165,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 const order = await placedOrder(ctx, [405], pricesIncludeTax ? 1200 : 1000);
                 order.lines[0].quantity = 0;
                 order.lines[0].orderPlacedQuantity = 0;
-                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
                 expect(snapshot.lines[0].taxLines).toEqual(vat(0));
                 expect(snapshot.lines[0].proratedLinePriceWithTax).toBe(0);
             }
@@ -1200,7 +1201,7 @@ describe('DefaultOrderPricingStrategy', () => {
                     const order = await placedWithShares(ctx, pricesIncludeTax ? 1200 : 1000);
                     const { snapshot } = await runner.priceOrder(ctx, order, {
                         ...run([fixedOrderPromotion(300)]),
-                        priceLines: false,
+                        reason: 'split',
                     });
                     expect(snapshot.lines[0].taxLines).toEqual(vat(605));
                 }
@@ -1216,14 +1217,14 @@ describe('DefaultOrderPricingStrategy', () => {
                     // 7% of 6006 is 420.42, so the shares are not whole amounts.
                     await runner.priceAndStore(ctx, order, {
                         ...run([orderPromotion(7)]),
-                        priceLines: false,
+                        reason: 'split',
                     });
                     expect(order.lines[0].taxLines).toEqual(vat(605));
                     setTax(undefined, erp({ 1: 610, 2: 610 }).strategy);
                     const { snapshot } = await runner.priceOrder(
                         createRequestContext({ pricesIncludeTax }),
                         order,
-                        { ...run([orderPromotion(7)]), priceLines: false },
+                        { ...run([orderPromotion(7)]), reason: 'split' },
                     );
                     expect(snapshot.lines[0].taxLines).toEqual(vat(605));
                 }
@@ -1237,7 +1238,7 @@ describe('DefaultOrderPricingStrategy', () => {
                     const { snapshot } = await runner.priceOrder(ctx, order, {
                         ...run([fixedOrderPromotion(300)]),
                         changedLineIds: [2],
-                        priceLines: false,
+                        reason: 'split',
                     });
                     expect(snapshot.lines[0].taxLines).toEqual(vat(610));
                 }
@@ -1264,7 +1265,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 );
                 const order = await placedOrder(ctx, [605], pricesIncludeTax ? 1200 : 1000, { deposit: 7 });
                 expect(order.lines[0].charges[0].taxLines).toEqual(depositTax(7));
-                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
                 expect(snapshot.lines[0].taxLines).toEqual(vat(605));
                 expect(snapshot.lines[0].charges[0].taxLines).toEqual(depositTax(7));
                 expect(snapshot.lines[0].charges[0].amountWithTax - snapshot.lines[0].charges[0].amount).toBe(
@@ -1285,7 +1286,7 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(order.lines[0].proratedLinePrice).toBe(67);
             const paid = await cancelUnits(ctx, order, 1);
             expect(order.lines[0].proratedLinePrice).toBe(34);
-            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
             expect(paid).toEqual(vat(6));
             expect(snapshot.lines[0].proratedLinePrice).toBe(34);
             expect(snapshot.lines[0].taxLines).toEqual(paid);
@@ -1308,13 +1309,123 @@ describe('DefaultOrderPricingStrategy', () => {
                     unitPrice,
                     unitPrice,
                 ]);
-                const same = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                const same = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
                 expect(same.snapshot.lines[0].linePrice).toBe(quote);
                 line.quantity = 4;
-                const changed = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                const changed = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
                 expect(changed.snapshot.lines[0].linePrice).toBe(unitPrice * 4);
                 expect(changed.snapshot.lines[0].unitPrice).toBe(unitPrice);
             }
+        });
+
+        describe('line prices by reason', () => {
+            /**
+             * Runs `body` with an OrderItemPriceCalculationStrategy that prices every unit at 1000
+             * and records the lines it is given, and a ChangedPriceHandlingStrategy that records
+             * its calls.
+             */
+            async function withLinePricing(
+                body: (calls: { unit: number[]; quoted: number[][]; changedPrice: number }) => Promise<void>,
+                quote = false,
+            ) {
+                const strategy = config.orderOptions.orderPricingStrategy as any;
+                const previousVariants = strategy.productVariantService;
+                const previousLinePrices = config.orderOptions.orderItemPriceCalculationStrategy;
+                const previousChangedPrice = config.orderOptions.changedPriceHandlingStrategy;
+                const calls = { unit: [] as number[], quoted: [] as number[][], changedPrice: 0 };
+                strategy.productVariantService = { applyChannelPriceAndTax: (v: any) => v };
+                config.orderOptions.orderItemPriceCalculationStrategy = {
+                    calculateUnitPrice: (c, variant, fields, o, quantity) => {
+                        calls.unit.push(quantity);
+                        return { price: 1000, priceIncludesTax: false };
+                    },
+                    ...(quote
+                        ? {
+                              calculateLinePrices: (c: RequestContext, o: Order, lines: any[]) => {
+                                  calls.quoted.push(lines.map(l => l.orderLine.id));
+                                  return lines.map(() => ({ price: 900, priceIncludesTax: false }));
+                              },
+                          }
+                        : {}),
+                };
+                config.orderOptions.changedPriceHandlingStrategy = {
+                    handlePriceChange: (c, price) => {
+                        calls.changedPrice++;
+                        return price;
+                    },
+                };
+                try {
+                    await body(calls);
+                } finally {
+                    strategy.productVariantService = previousVariants;
+                    config.orderOptions.orderItemPriceCalculationStrategy = previousLinePrices;
+                    config.orderOptions.changedPriceHandlingStrategy = previousChangedPrice;
+                }
+            }
+
+            it('a split run keeps the list prices of a seller order', async () => {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                const order = testOrder(ctx, [{ listPrice: 700 }, { listPrice: 800 }]);
+                await withLinePricing(async calls => {
+                    const { snapshot } = await runner.priceOrder(ctx, order, {
+                        ...run([]),
+                        changedLineIds: [1, 2],
+                        reason: 'split',
+                    });
+                    expect(calls.unit).toEqual([]);
+                    expect(snapshot.lines.map(l => l.linePrice)).toEqual([700, 800]);
+                });
+            });
+
+            it('a modification prices only its changed lines, without changed-price handling', async () => {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                const order = testOrder(ctx, [{ listPrice: 700 }, { listPrice: 800, quantity: 2 }]);
+                order.orderPlacedAt = new Date('2026-01-01T00:00:00Z');
+                order.lines.forEach(line => {
+                    line.orderPlacedQuantity = line.quantity;
+                    line.initialListPrice = line.listPrice;
+                });
+                await withLinePricing(async calls => {
+                    const { snapshot } = await runner.priceOrder(ctx, order, {
+                        ...run([]),
+                        changedLineIds: [2],
+                        reason: 'modification',
+                    });
+                    expect(calls.unit).toEqual([2]);
+                    expect(calls.changedPrice).toBe(0);
+                    expect(snapshot.lines.map(l => l.linePrice)).toEqual([700, 2000]);
+                });
+            });
+
+            it('a modification quotes only its changed lines', async () => {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                const order = testOrder(ctx, [{ listPrice: 700 }, { listPrice: 800 }]);
+                order.orderPlacedAt = new Date('2026-01-01T00:00:00Z');
+                order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
+                await withLinePricing(async calls => {
+                    const { snapshot } = await runner.priceOrder(ctx, order, {
+                        ...run([]),
+                        changedLineIds: [2],
+                        reason: 'modification',
+                    });
+                    expect(calls.quoted).toEqual([[2]]);
+                    expect(snapshot.lines.map(l => l.linePrice)).toEqual([700, 900]);
+                }, true);
+            });
+
+            it('a modification records the price of a line it adds, so a later one keeps it', async () => {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                const order = testOrder(ctx, [{ listPrice: 700 }]);
+                order.orderPlacedAt = new Date('2026-01-01T00:00:00Z');
+                await withLinePricing(async () => {
+                    await runner.priceAndStore(ctx, order, {
+                        ...run([]),
+                        changedLineIds: [1],
+                        reason: 'modification',
+                    });
+                    expect(order.lines[0].initialListPrice).toBe(1000);
+                });
+            });
         });
 
         // OSS-1825 review: a draft order isn't active, and a change to it requotes every line too
@@ -1434,7 +1545,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const kept = readStoredPriceResult(order).lines[0];
             const { snapshot } = await runner.priceOrder(ctx, order, {
                 ...run([]),
-                priceLines: false,
+                reason: 'split',
                 keptLines: [kept],
             });
             expect(snapshot.lines[0].proratedLinePrice).toBe(34);
@@ -1451,7 +1562,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const kept = readStoredPriceResult(order).lines[0];
             const { snapshot } = await runner.priceOrder(ctx, order, {
                 ...run([], { recalculateTax: true }),
-                priceLines: false,
+                reason: 'split',
                 keptLines: [kept],
             });
             expect(snapshot.lines[0].proratedLinePrice).toBe(34);
@@ -1467,7 +1578,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const kept = readStoredPriceResult(order).lines[0];
             const { snapshot } = await runner.priceOrder(ctx, order, {
                 ...run([itemPromotion(10)]),
-                priceLines: false,
+                reason: 'split',
                 keptLines: [kept],
             });
             expect(snapshot.lines[0].adjustments.map(a => a.amount)).toEqual([-200]);
@@ -1492,7 +1603,7 @@ describe('DefaultOrderPricingStrategy', () => {
             const paid = await cancelUnits(ctx, order, 1);
             expect(order.lines[0].proratedLinePrice).toBe(2067);
             const paidDeposit = order.lines[0].charges[0].taxLines;
-            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'split' });
             expect(snapshot.lines[0].taxLines).toEqual(paid);
             expect(snapshot.lines[0].charges[0].taxLines).toEqual(paidDeposit);
             expect(snapshot.lines[0].proratedLinePrice).toBe(2067);

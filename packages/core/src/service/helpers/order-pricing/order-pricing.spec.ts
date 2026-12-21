@@ -2802,20 +2802,18 @@ type PriceOrder = (
     promotions: Promotion[],
     updatedOrderLines?: OrderLine[],
     options?: OrderPricingOptions,
-    reason?: OrderPricingReason,
 ) => Promise<Order>;
 
 /**
- * Prices the Order and writes the prices to it, as a cart change by default. The list prices of
- * the lines are kept: only the `updatedOrderLines` are rated again.
+ * Prices the Order and writes the prices to it. The list prices of the lines are kept, as a `split`
+ * run keeps them: only the `updatedOrderLines` are rated again.
  */
 function priceOrderWith(module: TestingModule): PriceOrder {
     const runner = module.get(OrderPricingRunner);
-    return async (ctx, order, promotions, updatedOrderLines = [], options = {}, reason = 'cart') => {
+    return async (ctx, order, promotions, updatedOrderLines = [], options = {}) => {
         await runner.priceAndStore(ctx, order, {
             changedLineIds: updatedOrderLines.map(line => line.id),
-            priceLines: false,
-            reason,
+            reason: 'split',
             options,
             promotions,
         });

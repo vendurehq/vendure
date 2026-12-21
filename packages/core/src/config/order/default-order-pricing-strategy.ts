@@ -44,6 +44,7 @@ import { idsAreEqual } from '../../common/utils';
 import type { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -204,9 +205,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // Before step 1, which prices a Seller's lines again when the Seller's target changed
         const sellerTargets = await this.resolveSellerTaxTargets(ctx, order);
         // Step 1: line prices
-        if (input.priceLines !== false) {
-            await this.priceLines(ctx, order, input.changedLineIds, sellerTargets);
-        }
+        await this.priceLines(ctx, order, input, sellerTargets);
         const taxTarget = await this.resolveTaxTarget(ctx, order);
         // Read before step 2 sets the rates of every part without their amounts.
         const paidParts = this.keepsPaidTax(input, taxTarget) ? paidPartTaxes(order) : new Map();
@@ -550,8 +549,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     /**
-     * Step 1. When the strategy implements `calculateLinePrices`, it gets every line of an active
-     * Order on every run, because a change anywhere, such as to the shipping address or the
+     * Step 1. A `split` run prices no line: a seller Order keeps the list prices of its aggregate
+     * Order. A `modification` run prices only the lines it changes, see
+     * {@link DefaultOrderPricingStrategy.priceModifiedLines}.
+     *
+     * Otherwise, when the strategy implements `calculateLinePrices`, it gets every line of an
+     * active Order on every run, because a change anywhere, such as to the shipping address or the
      * customer, can change an external system's price of any line. On a placed Order it gets every
      * line whenever a line changes. Otherwise only the changed lines are priced.
      *
@@ -562,16 +565,20 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     private async priceLines(
         ctx: RequestContext,
         order: Order,
-        changedLineIds: ID[],
+        { reason, changedLineIds }: OrderPricingInput,
         sellerTargets: SellerTaxTargets,
     ) {
+        if (reason === 'split') {
+            return;
+        }
+        if (reason === 'modification') {
+            return this.priceModifiedLines(ctx, order, changedLineIds);
+        }
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
         const { getOrderLinePriceEntries, withOtherLinesOfGroups } =
             await import('../../service/helpers/utils/order-line-price-entries.js');
         const { changedPriceHandlingStrategy } = this.configService.orderOptions;
-        const orderItemPriceCalculationStrategy =
-            this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
-            this.configService.orderOptions.orderItemPriceCalculationStrategy;
+        const orderItemPriceCalculationStrategy = this.orderItemPriceCalculationStrategy();
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
         if (currencyChanged) {
             order.currencyCode = ctx.requireCurrencyCode();
@@ -596,15 +603,11 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         if (!lines.length) {
             return;
         }
-        // A Seller's line is priced with the Seller's offer
         const entries = await getOrderLinePriceEntries(
             ctx,
             this.connection,
             withOtherLinesOfGroups(order, lines),
-            (variant, sellerId) =>
-                sellerId == null
-                    ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
-                    : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order),
+            (variant, sellerId) => this.applyOfferPrice(ctx, order, variant, sellerId),
             line => line.initialListPrice == null,
         );
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
@@ -618,6 +621,56 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                       }
                   },
         });
+    }
+
+    /**
+     * Step 1 of a `modification` run: the lines that the modification adds or changes, with the
+     * other lines of their kits. The other lines keep the list prices that the Order was placed
+     * with, even when an address change moves the tax target: they are only taxed again. A placed
+     * Order has no changed-price handling. A line that was priced before keeps its price when its
+     * buyer has no price now, unless the currency changed; a new line is refused.
+     */
+    private async priceModifiedLines(ctx: RequestContext, order: Order, changedLineIds: ID[]) {
+        const lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
+        if (!lines.length) {
+            return;
+        }
+        const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
+        const { getOrderLinePriceEntries, withOtherLinesOfGroups } =
+            await import('../../service/helpers/utils/order-line-price-entries.js');
+        const entries = await getOrderLinePriceEntries(
+            ctx,
+            this.connection,
+            withOtherLinesOfGroups(order, lines),
+            (variant, sellerId) => this.applyOfferPrice(ctx, order, variant, sellerId),
+            line => line.initialListPrice == null,
+        );
+        await setOrderLinePrices(ctx, this.orderItemPriceCalculationStrategy(), order, entries, {
+            currencyChanged: ctx.currencyCode !== order.currencyCode,
+        });
+        // Marks the new lines as priced, so a later modification doesn't refuse them
+        for (const { line } of entries) {
+            line.initialListPrice ??= line.listPrice;
+        }
+    }
+
+    /** The variant with the price of the line's offer: the Seller's offer, or the shop's own. */
+    private applyOfferPrice(
+        ctx: RequestContext,
+        order: Order,
+        variant: ProductVariant,
+        sellerId: ID | null | undefined,
+    ) {
+        return sellerId == null
+            ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
+            : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order);
+    }
+
+    private orderItemPriceCalculationStrategy(): OrderItemPriceCalculationStrategy {
+        return (
+            this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
+            this.configService.orderOptions.orderItemPriceCalculationStrategy
+        );
     }
 
     /**

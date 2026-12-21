@@ -39,9 +39,12 @@ import { Store } from '../../entity/store/store.entity';
  *   {@link DefaultOrderPricingStrategy} does; for any other strategy the default OrderProcess also
  *   checks the eligibility of the chosen methods itself. A refused move keeps
  *   the `checkout` result, and any coupons removed on the move stay removed, until the next run.
- * - `modification`: a change to a placed Order by `OrderModifier`.
+ * - `modification`: a change to a placed Order by `OrderModifier`. The strategy prices the lines
+ *   that the modification adds or changes (`changedLineIds`). The other lines keep the list prices
+ *   that the Order was placed with, even when the tax target changed, and the lines whose quantity
+ *   it lowers keep their paid values (`keptLines`).
  * - `split`: a seller Order in a multi-vendor split, priced in the Store and Market of the
- *   Aggregate Order, which the seller Order belongs to. It keeps the
+ *   Aggregate Order, which the seller Order belongs to. The strategy keeps the
  *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
  *   seller Order through `OrderService`, such as one that adds a Surcharge, is a `split` run too.
  *   A modification of a seller Order is a `modification` run.
@@ -136,11 +139,6 @@ export interface OrderPricingInput {
      * `options.recalculateShipping` is false (an order modification that keeps shipping).
      */
     shippingSelectionChanged?: boolean;
-    /**
-     * `false` when the caller has already set the list prices of the lines, as an order
-     * modification does. The strategy then keeps them. Defaults to `true`.
-     */
-    priceLines?: boolean;
     /**
      * Why the Order is being priced.
      */

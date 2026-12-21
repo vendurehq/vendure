@@ -116,7 +116,6 @@ describe('OrderService pricing reasons', () => {
         expect(runs).toHaveLength(1);
         expect(runs[0]).toMatchObject({
             reason: 'split',
-            priceLines: false,
             promotions: [],
             options: {
                 recalculateShipping: false,

@@ -99,12 +99,10 @@ import {
 import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
-import { getOrderLinePriceEntries, withOtherLinesOfGroups } from '../utils/order-line-price-entries';
 import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
 import { getStoreIdOfRead } from '../utils/owner-scope';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
-import { setOrderLinePrices } from '../utils/set-order-line-price';
 
 /**
  * @description
@@ -1101,7 +1099,6 @@ export class OrderModifier {
             // A coupon code only has an effect through its Promotion, which a freeze does not apply
             throw new UserInputError('error.modify-order-freeze-promotions-coupon-codes-conflict');
         }
-        const existingOrderLineIds = new Set(order.lines.map(line => String(line.id)));
         let currentItemsCount = summate(order.lines, 'quantity');
         const updatedOrderLineIds: ID[] = [];
         const refundInputArray = Array.isArray(input.refunds)
@@ -1492,22 +1489,6 @@ export class OrderModifier {
             }
             shippingMethodsSet = result;
         }
-        // Unlike an active Order, the lines a modification does not touch keep the prices the Order
-        // was placed with, even when an address change moves the tax Zone or country. They are only
-        // taxed again.
-        const { orderItemPriceCalculationStrategy } = this.configService.orderOptions;
-        const entries = await getOrderLinePriceEntries(
-            ctx,
-            this.connection,
-            withOtherLinesOfGroups(order, updatedOrderLines),
-            (variant, sellerId) =>
-                this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId ?? null, order),
-            line => !existingOrderLineIds.has(String(line.id)),
-        );
-        await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
-            currencyChanged: ctx.currencyCode !== order.currencyCode,
-        });
-
         if (freezePromotions) {
             // The Promotions recorded on the Order are the ones the customer agreed to when they
             // paid, so they are carried over verbatim rather than re-tested. These entities come
@@ -1519,14 +1500,14 @@ export class OrderModifier {
             // non-nullable `Promotion.name`.
             order.promotions = activePromotionsPre;
         }
-        // The lines were priced above, so the strategy keeps their list prices. The changed lines
-        // are rated again; the other lines keep the rates they were paid with, unless
+        // The strategy prices the changed lines. Unlike an active Order, the lines a modification
+        // does not touch keep the prices the Order was placed with, even when an address change
+        // moves the tax Zone or country, and the rates they were paid with, unless
         // `recalculateTax` is set.
         const shippingRecalculated = input.options?.recalculateShipping !== false;
         const pricingRun: OrderPricingRun = {
             changedLineIds: updatedOrderLines.map(line => line.id),
             shippingSelectionChanged: !!shippingMethodsSet,
-            priceLines: false,
             reason: 'modification',
             keptLines,
             options: {

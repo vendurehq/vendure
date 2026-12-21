@@ -69,10 +69,6 @@ export interface OrderPricingRun {
     workingCopy?: Order;
     changedLineIds: ID[];
     shippingSelectionChanged?: boolean;
-    /**
-     * `false` when the caller has set the list prices of the lines already.
-     */
-    priceLines?: boolean;
     reason: OrderPricingReason;
     options: OrderPricingOptions;
     promotions: Promotion[];
@@ -184,7 +180,6 @@ export class OrderPricingRunner {
             order: workingCopy,
             changedLineIds: run.changedLineIds,
             shippingSelectionChanged: run.shippingSelectionChanged,
-            priceLines: run.priceLines,
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
@@ -548,7 +543,6 @@ export function orderPricingFingerprint(
         | 'options'
         | 'changedLineIds'
         | 'shippingSelectionChanged'
-        | 'priceLines'
         | 'promotions'
         | 'keptLines'
         | 'previous'
@@ -633,7 +627,6 @@ export function orderPricingFingerprint(
         keptLineIds: (run.keptLines ?? []).map(l => String(l.orderLineId)),
         previousLines: run.previous ? run.previous.lines : null,
         shippingSelectionChanged: run.shippingSelectionChanged ?? false,
-        priceLines: run.priceLines !== false,
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
     };
     return createHash('sha256').update(JSON.stringify(intent)).digest('hex');
