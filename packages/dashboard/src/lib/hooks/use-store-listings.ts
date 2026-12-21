@@ -14,10 +14,7 @@ import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
-import {
-    hasAllowedPermissionInScope,
-    hasAllowedPermissionInStore,
-} from '@/vdb/utils/permissions-in-store.js';
+import { hasAllowedPermissionInScope, hasAllowedPermissionInStore } from '@/vdb/utils/scope-permissions.js';
 import { getScopeKey } from '@/vdb/utils/scope.js';
 import {
     filterRowsForActiveScope,

@@ -1,15 +1,15 @@
 import { useGrantableRoles } from '@/vdb/hooks/use-grantable-roles.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { useState } from 'react';
 
 import {
-    AssignmentScope,
     GLOBAL_SCOPE,
     initialAssignmentScopes,
     RoleAssignmentValue,
     scopeKey,
 } from './role-assignment-scopes.js';
 
-export type ScopeKind = AssignmentScope['kind'];
+export type ScopeKind = RoleScope['kind'];
 
 /**
  * The state of the "add a role" row: the picked Role, the kind of scope and the scopes, and the
@@ -30,7 +30,7 @@ export function useAddRoleAssignment({
     });
     const [roleId, setRoleIdState] = useState('');
     const [kind, setKindState] = useState<ScopeKind>('STORE');
-    const [scopes, setScopes] = useState<AssignmentScope[]>([]);
+    const [scopes, setScopes] = useState<RoleScope[]>([]);
 
     const setRoleId = (id: string) => {
         const initial = id

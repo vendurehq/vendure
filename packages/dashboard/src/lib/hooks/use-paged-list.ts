@@ -22,6 +22,33 @@ export interface PagedListState<T> {
     fetchNextPage: () => void;
     isLoading: boolean;
     isFetchingNextPage: boolean;
+    /** A page is being fetched, the first one or a next one. */
+    isFetching: boolean;
+    /** The first page was loaded and no page is being fetched. */
+    isSettled: boolean;
+    /** The error of the last failed fetch. */
+    error: Error | null;
+    /** Fetches the next page again when that failed, and the first page otherwise. */
+    retry: () => void;
+}
+
+/**
+ * @description
+ * Options of {@link usePagedList}.
+ *
+ * @docsCategory hooks
+ * @docsPage usePagedList
+ * @since 4.0.0
+ */
+export interface PagedListOptions {
+    /**
+     * Whether the items of the previous query stay on screen while a new search term or query
+     * key loads. Set it to `false` when the key names the owner of the items, so that one
+     * owner's items are never shown for another.
+     *
+     * @default true
+     */
+    keepPreviousItems?: boolean;
 }
 
 /**
@@ -48,6 +75,7 @@ export function usePagedList<T>(
     fetchPage: (skip: number, searchTerm: string) => Promise<PagedListPage<T>>,
     enabled: boolean,
     searchTerm = '',
+    { keepPreviousItems = true }: PagedListOptions = {},
 ): PagedListState<T> {
     const query = useInfiniteQuery({
         queryKey: [...queryKey, searchTerm],
@@ -59,11 +87,18 @@ export function usePagedList<T>(
         },
         enabled,
         retry: false,
+        ...(keepPreviousItems ? {} : { placeholderData: undefined }),
     });
     const items = React.useMemo(() => query.data?.pages.flatMap(page => page.items) ?? [], [query.data]);
-    const { fetchNextPage, hasNextPage, isPending, isFetchingNextPage } = query;
-    const totalItems = query.data?.pages[0]?.totalItems ?? 0;
+    const { fetchNextPage, hasNextPage, isPending, isFetchingNextPage, isFetching, isSuccess, error } = query;
+    const refetch = query.refetch;
+    const isFetchNextPageError = query.isFetchNextPageError;
+    const totalItems = query.data?.pages.at(-1)?.totalItems ?? 0;
     const loadNextPage = React.useCallback(() => void fetchNextPage(), [fetchNextPage]);
+    const retry = React.useCallback(
+        () => void (isFetchNextPageError ? fetchNextPage() : refetch()),
+        [isFetchNextPageError, fetchNextPage, refetch],
+    );
     return React.useMemo(
         () => ({
             items,
@@ -72,7 +107,23 @@ export function usePagedList<T>(
             fetchNextPage: loadNextPage,
             isLoading: enabled && isPending,
             isFetchingNextPage,
+            isFetching,
+            isSettled: isSuccess && !isFetching,
+            error,
+            retry,
         }),
-        [items, totalItems, hasNextPage, loadNextPage, enabled, isPending, isFetchingNextPage],
+        [
+            items,
+            totalItems,
+            hasNextPage,
+            loadNextPage,
+            enabled,
+            isPending,
+            isFetchingNextPage,
+            isFetching,
+            isSuccess,
+            error,
+            retry,
+        ],
     );
 }

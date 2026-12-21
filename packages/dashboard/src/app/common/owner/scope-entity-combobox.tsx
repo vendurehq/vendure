@@ -7,18 +7,19 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/vdb/components/ui/combobox.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { ChevronsUpDown } from 'lucide-react';
 import { useRef, useState } from 'react';
 
-import { AssignmentScope, scopeKey } from '../role-assignment/role-assignment-scopes.js';
+import { scopeKey } from '../role-assignment/role-assignment-scopes.js';
 
 /**
  * A Store or Seller in the list, with a note under its name, for example why it can't be picked.
  */
 export interface ScopeEntityComboboxOption {
-    scope: AssignmentScope;
+    scope: RoleScope;
     label: string;
     disabled?: boolean;
     note?: string;
@@ -29,7 +30,7 @@ export interface ScopeEntityComboboxProps {
     options: ScopeEntityComboboxOption[];
     /** The keys (see `scopeKey`) of the picked Stores or Sellers, which get a check mark. */
     pickedKeys: ReadonlySet<string>;
-    onSelect: (scope: AssignmentScope) => void;
+    onSelect: (scope: RoleScope) => void;
     search: string;
     onSearchChange: (search: string) => void;
     isLoading: boolean;

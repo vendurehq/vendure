@@ -1,4 +1,4 @@
-import { PermissionScopeKind } from '@/vdb/utils/permissions-in-store.js';
+import { PermissionScopeKind } from '@/vdb/utils/scope-permissions.js';
 import {
     defaultGrantScopes,
     grantableEntityIds,
@@ -9,7 +9,7 @@ import {
     RoleScope,
     ScopeKindOption,
     scopeKindOptions,
-} from '@/vdb/utils/role-grants.js';
+} from '@/vdb/utils/scope-permissions.js';
 import { useCallback, useMemo } from 'react';
 
 import { useAuth } from './use-auth.js';
@@ -21,7 +21,7 @@ export type {
     GrantRefusalReason,
     RoleScope,
     ScopeKindOption,
-} from '@/vdb/utils/role-grants.js';
+} from '@/vdb/utils/scope-permissions.js';
 
 type EntityScopeKind = Exclude<PermissionScopeKind, 'GLOBAL'>;
 
@@ -29,7 +29,7 @@ type EntityScopeKind = Exclude<PermissionScopeKind, 'GLOBAL'>;
  * @description
  * Tells which Roles the active user may grant at which scope (globally, in a Store or for a
  * Seller), to populate the pickers of a new role assignment. The rule is the server's
- * `RoleService.canGrant`, applied to the active user's `me.scopes` (see the `role-grants`
+ * `RoleService.canGrant`, applied to the active user's `me.scopes` (see the `scope-permissions`
  * utils). Existing assignments need no check here: the server filters `User.roleAssignments`
  * through the same rule.
  *

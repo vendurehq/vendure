@@ -1,17 +1,16 @@
 import { useGrantableRoles } from '@/vdb/hooks/use-grantable-roles.js';
-import { GrantRefusalReason, ScopeKindOption } from '@/vdb/utils/role-grants.js';
+import { GrantRefusalReason, RoleScope, ScopeKindOption } from '@/vdb/utils/scope-permissions.js';
 import { useMemo } from 'react';
 
 import { useScopeEntityPages } from '../owner/use-scope-entity-pages.js';
 
-import { AssignmentScope } from './role-assignment-scopes.js';
 import { ScopeKind } from './use-add-role-assignment.js';
 
 /**
  * A Store or Seller offered by the scope picker, with the reason it cannot be picked, if any.
  */
 export interface ScopeOption {
-    scope: AssignmentScope;
+    scope: RoleScope;
     label: string;
     refusal?: GrantRefusalReason;
 }

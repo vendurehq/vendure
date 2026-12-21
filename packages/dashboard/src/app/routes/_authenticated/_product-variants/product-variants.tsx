@@ -11,7 +11,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { isWithoutListStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';

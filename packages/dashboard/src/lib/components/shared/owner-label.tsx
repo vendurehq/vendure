@@ -1,7 +1,7 @@
 import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 

@@ -1,12 +1,13 @@
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { PageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { useRef, useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 
 import { EffectivePermissionsPanel } from './effective-permissions-panel.js';
-import { AssignmentScope, RoleAssignmentValue, toRoleAssignmentInputs } from './role-assignment-scopes.js';
+import { RoleAssignmentValue, toRoleAssignmentInputs } from './role-assignment-scopes.js';
 import { RoleAssignmentsEditor } from './role-assignments-editor.js';
 import { RoleAssignmentRow, RoleAssignmentsTable } from './role-assignments-table.js';
 import { useRoleAssignmentMutations } from './use-role-assignment-mutations.js';
@@ -50,10 +51,10 @@ export function RolesPageBlock({
     // The assign and remove mutations are guarded by UpdateAdministrator on the server, for
     // API-key Users too
     const canEdit = hasPermissions(['UpdateAdministrator']);
-    const [permissionsScope, setPermissionsScope] = useState<AssignmentScope | undefined>();
+    const [permissionsScope, setPermissionsScope] = useState<RoleScope | undefined>();
     const permissionsRef = useRef<HTMLDivElement>(null);
     // A scope clicked in the assignments table: show what the User can do there
-    const showPermissionsAt = (scope: AssignmentScope) => {
+    const showPermissionsAt = (scope: RoleScope) => {
         setPermissionsScope(scope);
         permissionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };

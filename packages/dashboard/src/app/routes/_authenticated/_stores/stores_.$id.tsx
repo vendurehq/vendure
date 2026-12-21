@@ -1,4 +1,5 @@
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
@@ -32,7 +33,6 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { EnumSelect } from '../../../common/enum-select.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
 import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
-import { TaxCountrySelect } from '../../../common/tax-country-select.js';
 
 import { CustomerPoolSelector } from './components/customer-pool-selector.js';
 import { StoreDefaultMarket } from './components/store-default-market.js';
@@ -286,7 +286,12 @@ function StoreDetailPage() {
                                 name="taxCountryCode"
                                 label={<Trans>Tax country</Trans>}
                                 render={({ field }) => (
-                                    <TaxCountrySelect value={field.value} onChange={field.onChange} />
+                                    <CountrySelect
+                                        clearable
+                                        aria-label={t`Tax country`}
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                    />
                                 )}
                             />
                         </DetailFormGrid>

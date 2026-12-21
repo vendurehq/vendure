@@ -6,13 +6,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { AddRoleAssignment } from './add-role-assignment.js';
 import {
-    AssignmentScope,
     filterAssignmentGroups,
     groupAssignmentsByRole,
     RoleAssignmentGroup,
@@ -45,7 +45,7 @@ export interface RoleAssignmentsTableProps {
     onAdd: (assignments: RoleAssignmentValue[]) => unknown;
     onRemove: (assignments: RoleAssignmentValue[]) => void;
     /** Called when a scope chip is clicked, to show the permissions held there. */
-    onScopeSelect?: (scope: AssignmentScope) => void;
+    onScopeSelect?: (scope: RoleScope) => void;
 }
 
 /**

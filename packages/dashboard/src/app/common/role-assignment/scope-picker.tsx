@@ -1,13 +1,14 @@
 import { Chip } from '@/vdb/components/ui/chip.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
 import { ScopeEntityCombobox } from '../owner/scope-entity-combobox.js';
 
 import { useGrantRefusalMessage } from './grant-refusal-message.js';
-import { AssignmentScope, scopeKey } from './role-assignment-scopes.js';
+import { scopeKey } from './role-assignment-scopes.js';
 import { ScopeKind } from './use-add-role-assignment.js';
 import { useScopeOptions } from './use-scope-options.js';
 
@@ -18,8 +19,8 @@ export interface ScopePickerProps {
     kind: ScopeKind;
     onKindChange: (kind: ScopeKind) => void;
     /** The picked scopes: the global scope, or one or more Stores, or one or more Sellers. */
-    value: AssignmentScope[];
-    onChange: (value: AssignmentScope[]) => void;
+    value: RoleScope[];
+    onChange: (value: RoleScope[]) => void;
     /** The grant is for the User of an API key. */
     forApiKey?: boolean;
 }
@@ -54,7 +55,7 @@ export function ScopePicker({
         setSearch('');
         onKindChange(next);
     };
-    const toggle = (scope: AssignmentScope) => {
+    const toggle = (scope: RoleScope) => {
         const key = scopeKey(scope);
         onChange(pickedKeys.has(key) ? value.filter(s => scopeKey(s) !== key) : [...value, scope]);
     };

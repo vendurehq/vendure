@@ -1,6 +1,6 @@
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { hasAllowedPermissionInScope, type UserScopes } from '@/vdb/utils/permissions-in-store.js';
+import { hasAllowedPermissionInScope, type UserScopes } from '@/vdb/utils/scope-permissions.js';
 import {
     type DashboardScope,
     getScopeCoverage,

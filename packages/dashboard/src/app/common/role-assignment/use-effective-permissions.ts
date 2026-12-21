@@ -1,16 +1,10 @@
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { useRoles } from '@/vdb/hooks/use-roles.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
-import { permissionAppliesAt } from '@/vdb/utils/role-grants.js';
+import { permissionAppliesAt, RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { useCallback, useMemo } from 'react';
 
-import {
-    AssignmentScope,
-    RoleAssignmentValue,
-    roleIdsInEffectAt,
-    scopeKey,
-    scopesInUse,
-} from './role-assignment-scopes.js';
+import { RoleAssignmentValue, roleIdsInEffectAt, scopeKey, scopesInUse } from './role-assignment-scopes.js';
 
 /**
  * The scopes at which a User's effective permissions can be shown, and the Roles in effect at
@@ -21,7 +15,7 @@ import {
  */
 export function useEffectivePermissions(
     assignments: readonly RoleAssignmentValue[],
-    pickedScope: AssignmentScope | undefined,
+    pickedScope: RoleScope | undefined,
 ) {
     const { roles } = useRoles();
     const scopesByName = usePermissionScopesByName();

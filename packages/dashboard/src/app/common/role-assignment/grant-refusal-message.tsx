@@ -1,4 +1,4 @@
-import { GrantRefusalReason } from '@/vdb/utils/role-grants.js';
+import { GrantRefusalReason } from '@/vdb/utils/scope-permissions.js';
 import { useLingui } from '@lingui/react/macro';
 
 /**

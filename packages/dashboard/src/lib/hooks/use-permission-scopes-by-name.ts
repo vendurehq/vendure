@@ -1,4 +1,4 @@
-import { PermissionScopeKind, PermissionScopesByName } from '@/vdb/utils/permissions-in-store.js';
+import { PermissionScopeKind, PermissionScopesByName } from '@/vdb/utils/scope-permissions.js';
 import { useMemo } from 'react';
 
 import { useServerConfig } from './use-server-config.js';

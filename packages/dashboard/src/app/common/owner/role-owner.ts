@@ -2,8 +2,8 @@ import {
     hasAllowedPermissionInScope,
     type PermissionScopesByName,
     type UserScopes,
-} from '@/vdb/utils/permissions-in-store.js';
-import { permissionAppliesAt, RoleScope, toRoleScope } from '@/vdb/utils/role-grants.js';
+} from '@/vdb/utils/scope-permissions.js';
+import { permissionAppliesAt, RoleScope, toRoleScope } from '@/vdb/utils/scope-permissions.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 
 /**

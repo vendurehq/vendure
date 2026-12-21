@@ -1,8 +1,8 @@
+import { usePagedList } from '@/vdb/hooks/use-paged-list.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
-import { useInfiniteQuery } from '@tanstack/react-query';
 
 import {
     salesChannelMarketOptionsQuery,
@@ -33,37 +33,33 @@ function useStoreSettingsList<T extends { id: string }>(
     const { permissionsLoaded, hasPermissions } = usePermissions();
     const inScope = isStoreInScope(scope, storeId) && scope?.kind !== 'SELLER';
     const enabled = !!storeId && inScope && permissionsLoaded && hasPermissions(permissions);
-    const query = useInfiniteQuery({
-        queryKey: [key, storeId, scope, enabled],
-        queryFn: ({ pageParam }) => fetchPage(scopedApi, { skip: pageParam, take, sort: { code: 'ASC' } }),
-        initialPageParam: 0,
-        getNextPageParam: (last, _pages, skip) => {
-            const next = skip + last.items.length;
-            return last.items.length && next < last.totalItems ? next : undefined;
-        },
+    // The key names the Store, so another Store's rows are never shown while its own load.
+    const query = usePagedList<T>(
+        [key, storeId, scope, enabled],
+        (skip: number) => fetchPage(scopedApi, { skip, take, sort: { code: 'ASC' } }),
         enabled,
-        placeholderData: undefined,
-        retry: false,
-    });
+        '',
+        { keepPreviousItems: false },
+    );
 
     const canRead = enabled && !isForbiddenError(query.error);
-    const pages = canRead && !query.isError ? query.data?.pages : undefined;
+    const failed = !!query.error;
     // A concurrent edit can move a row across pages. Don't count it twice or
     // conclude that a Market has no channel from an incomplete result.
-    const rows = pages?.flatMap(page => page.items) ?? [];
-    const items = [...new Map(rows.map(row => [row.id, row])).values()];
-    const total = pages?.at(-1)?.totalItems;
+    const items = canRead && !failed ? [...new Map(query.items.map(row => [row.id, row])).values()] : [];
+    const total =
+        canRead && !failed && (query.isSettled || query.items.length > 0) ? query.totalItems : undefined;
     return {
         items,
         total,
-        complete: query.isSuccess && !query.isFetching && items.length === total,
+        complete: query.isSettled && items.length === total,
         canRead,
-        loading: !permissionsLoaded || !scope || (canRead && query.isPending),
+        loading: !permissionsLoaded || !scope || (canRead && query.isLoading),
         error: query.error,
-        retry: () => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch()),
+        retry: query.retry,
         hasMore: canRead && query.hasNextPage,
         fetching: canRead && query.isFetching,
-        loadMore: () => void query.fetchNextPage(),
+        loadMore: query.fetchNextPage,
     };
 }
 

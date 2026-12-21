@@ -1,21 +1,20 @@
 import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { api } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
+import { SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/use-paged-list.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { labelMatches, storeSearchFilter } from '@/vdb/utils/store-listings.js';
 import { useLingui } from '@lingui/react/macro';
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import { AssignmentScope, sellerScope, storeScope } from '../role-assignment/role-assignment-scopes.js';
-
-export const SCOPE_OPTIONS_PAGE_SIZE = 25;
+import { sellerScope, storeScope } from '../role-assignment/role-assignment-scopes.js';
 
 /**
  * A Store or Seller in a scope list, with its label.
  */
 export interface ScopeEntityItem {
-    scope: AssignmentScope;
+    scope: RoleScope;
     label: string;
 }
 
@@ -40,12 +39,10 @@ export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesIn
     const pageAll = ids === 'ALL';
     const enabled = !!kind && (pageAll || ids.length > 0);
 
-    const query = useInfiniteQuery({
-        queryKey: ['scopeOptions', kind, ids, debouncedSearch],
-        queryFn: async ({ pageParam }) => {
-            const term = debouncedSearch.trim();
+    const fetchPage = useCallback(
+        async (skip: number, term: string) => {
             const idFilter = pageAll ? {} : { id: { in: ids } };
-            const options = { skip: pageParam, take: SCOPE_OPTIONS_PAGE_SIZE };
+            const options = { skip, take: SCOPE_LIST_PAGE_SIZE };
             if (kind === 'SELLER') {
                 const { sellers } = await api.query(scopeSellersDocument, {
                     options: {
@@ -77,22 +74,21 @@ export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesIn
                 })),
             };
         },
-        initialPageParam: 0,
-        getNextPageParam: (lastPage, allPages) => {
-            const fetched = allPages.reduce((sum, page) => sum + page.items.length, 0);
-            return fetched < lastPage.totalItems ? fetched : undefined;
-        },
+        [kind, ids, pageAll, storeCodeLabel],
+    );
+    const query = usePagedList<ScopeEntityItem>(
+        ['scopeOptions', kind, ids],
+        fetchPage,
         enabled,
-        retry: false,
-    });
+        debouncedSearch.trim(),
+    );
 
     const items: ScopeEntityItem[] = useMemo(() => {
         if (!kind) {
             return [];
         }
-        const fetched = query.data?.pages.flatMap(page => page.items);
         const fallback =
-            query.isError && !pageAll
+            query.error && !pageAll
                 ? ids
                       .map(id => ({
                           scope: kind === 'STORE' ? storeScope(id) : sellerScope(id),
@@ -100,16 +96,16 @@ export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesIn
                       }))
                       .filter(item => labelMatches(item.label, debouncedSearch))
                 : [];
-        return fetched ?? fallback;
-    }, [kind, query.data, query.isError, pageAll, ids, debouncedSearch, t]);
+        return query.error && query.items.length === 0 ? fallback : query.items;
+    }, [kind, query.items, query.error, pageAll, ids, debouncedSearch, t]);
 
     return {
         items,
-        isLoading: enabled && query.isLoading,
+        isLoading: query.isLoading,
         /** Every Store or Seller was to be listed, and the list could not be read. */
-        loadFailed: query.isError && pageAll,
+        loadFailed: !!query.error && pageAll,
         hasNextPage: query.hasNextPage,
         isFetchingNextPage: query.isFetchingNextPage,
-        fetchNextPage: () => void query.fetchNextPage(),
+        fetchNextPage: query.fetchNextPage,
     };
 }

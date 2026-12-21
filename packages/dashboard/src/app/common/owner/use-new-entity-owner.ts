@@ -1,5 +1,5 @@
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { useMemo, useState } from 'react';
 
 import { getStoreSearch, getStoreSearchScope } from '../store-search.js';

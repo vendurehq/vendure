@@ -1,8 +1,8 @@
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { describe, expect, it } from 'vitest';
 
 import {
     addAssignments,
-    AssignmentScope,
     filterAssignmentGroups,
     GLOBAL_SCOPE,
     groupAssignmentsByRole,
@@ -120,7 +120,7 @@ describe('filterAssignmentGroups', () => {
         { roleId: 'admin', scope: GLOBAL_SCOPE },
     ]);
     const roleLabel = (group: { roleId: string }) => (group.roleId === 'support' ? 'Support' : 'Admin');
-    const scopeLabel = (scope: AssignmentScope) =>
+    const scopeLabel = (scope: RoleScope) =>
         scope.kind === 'GLOBAL' ? 'All Stores' : scope.kind === 'STORE' ? `shop-${scope.storeId}` : 'Acme';
 
     it('shows every row and scope without a term', () => {

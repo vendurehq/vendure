@@ -1,4 +1,4 @@
-import type { PermissionScopesByName, UserScopes } from '@/vdb/utils/permissions-in-store.js';
+import type { PermissionScopesByName, UserScopes } from '@/vdb/utils/scope-permissions.js';
 import { describe, expect, it } from 'vitest';
 
 import {

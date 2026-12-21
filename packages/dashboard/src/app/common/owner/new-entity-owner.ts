@@ -1,4 +1,4 @@
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { DashboardScope } from '@/vdb/utils/scope.js';
 
 import { getStoreSearchScope } from '../store-search.js';

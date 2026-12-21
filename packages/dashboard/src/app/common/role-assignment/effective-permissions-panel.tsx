@@ -1,15 +1,16 @@
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { Trans } from '@lingui/react/macro';
 
-import { AssignmentScope, RoleAssignmentValue } from './role-assignment-scopes.js';
+import { RoleAssignmentValue } from './role-assignment-scopes.js';
 import { RolePermissionsDisplay } from './role-permissions-display.js';
 import { useEffectivePermissions } from './use-effective-permissions.js';
 
 export interface EffectivePermissionsPanelProps {
     assignments: RoleAssignmentValue[];
     /** The scope to show. Without one, the first scope in use. */
-    scope?: AssignmentScope;
-    onScopeChange: (scope: AssignmentScope) => void;
+    scope?: RoleScope;
+    onScopeChange: (scope: RoleScope) => void;
 }
 
 /**

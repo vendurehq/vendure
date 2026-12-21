@@ -1,19 +1,14 @@
-import { defaultScopeKind, RoleScope, ScopeKindOption } from '@/vdb/utils/role-grants.js';
-
-/**
- * The scope of a role assignment as the Admin API takes and returns it.
- */
-export type AssignmentScope = RoleScope;
+import { defaultScopeKind, RoleScope, ScopeKindOption } from '@/vdb/utils/scope-permissions.js';
 
 /**
  * One role assignment, in the shape of the `RoleAssignmentInput`.
  */
 export interface RoleAssignmentValue {
     roleId: string;
-    scope: AssignmentScope;
+    scope: RoleScope;
 }
 
-export const GLOBAL_SCOPE: AssignmentScope = { kind: 'GLOBAL' };
+export const GLOBAL_SCOPE: RoleScope = { kind: 'GLOBAL' };
 
 /**
  * The kind of scope and the scopes the "add a role" row starts on when a Role is picked: the
@@ -23,20 +18,20 @@ export const GLOBAL_SCOPE: AssignmentScope = { kind: 'GLOBAL' };
  */
 export function initialAssignmentScopes(
     kinds: readonly ScopeKindOption[],
-    defaults: readonly AssignmentScope[],
-): { kind: AssignmentScope['kind']; scopes: AssignmentScope[] } {
+    defaults: readonly RoleScope[],
+): { kind: RoleScope['kind']; scopes: RoleScope[] } {
     const kind = defaultScopeKind(kinds, defaults);
     return { kind, scopes: kind === 'GLOBAL' ? [GLOBAL_SCOPE] : [...defaults] };
 }
 
-export const storeScope = (storeId: string): AssignmentScope => ({ kind: 'STORE', storeId });
+export const storeScope = (storeId: string): RoleScope => ({ kind: 'STORE', storeId });
 
-export const sellerScope = (sellerId: string): AssignmentScope => ({ kind: 'SELLER', sellerId });
+export const sellerScope = (sellerId: string): RoleScope => ({ kind: 'SELLER', sellerId });
 
 /**
  * A key that is equal for equal scopes.
  */
-export function scopeKey(scope: AssignmentScope): string {
+export function scopeKey(scope: RoleScope): string {
     if (scope.kind === 'STORE') {
         return `STORE:${scope.storeId ?? ''}`;
     }
@@ -46,14 +41,14 @@ export function scopeKey(scope: AssignmentScope): string {
     return 'GLOBAL';
 }
 
-export function scopesAreEqual(a: AssignmentScope, b: AssignmentScope): boolean {
+export function scopesAreEqual(a: RoleScope, b: RoleScope): boolean {
     return scopeKey(a) === scopeKey(b);
 }
 
 /**
  * A Store or Seller scope names its Store or Seller.
  */
-export function isCompleteScope(scope: AssignmentScope | null | undefined): scope is AssignmentScope {
+export function isCompleteScope(scope: RoleScope | null | undefined): scope is RoleScope {
     if (!scope) {
         return false;
     }
@@ -66,13 +61,13 @@ export function isCompleteScope(scope: AssignmentScope | null | undefined): scop
     return scope.kind === 'GLOBAL';
 }
 
-const KIND_RANK: Record<AssignmentScope['kind'], number> = { GLOBAL: 0, STORE: 1, SELLER: 2 };
+const KIND_RANK: Record<RoleScope['kind'], number> = { GLOBAL: 0, STORE: 1, SELLER: 2 };
 
 /**
  * Global first, then Stores, then Sellers, each by id, so the order does not depend on the
  * order the server returns.
  */
-export function compareScopes(a: AssignmentScope, b: AssignmentScope): number {
+export function compareScopes(a: RoleScope, b: RoleScope): number {
     return (
         KIND_RANK[a.kind] - KIND_RANK[b.kind] ||
         scopeKey(a).localeCompare(scopeKey(b), undefined, { numeric: true })
@@ -124,7 +119,7 @@ export function toRoleAssignmentInputs(
             continue;
         }
         const { kind, storeId, sellerId } = value.scope;
-        const scope: AssignmentScope =
+        const scope: RoleScope =
             kind === 'STORE' ? { kind, storeId } : kind === 'SELLER' ? { kind, sellerId } : { kind };
         inputs.set(`${value.roleId}|${scopeKey(scope)}`, { roleId: value.roleId, scope });
     }
@@ -156,8 +151,8 @@ export function removeAssignments(
  * The distinct scopes of the assignments, in {@link compareScopes} order. These are the scopes
  * at which the effective permissions can be shown.
  */
-export function scopesInUse(assignments: readonly RoleAssignmentValue[]): AssignmentScope[] {
-    const scopes = new Map<string, AssignmentScope>();
+export function scopesInUse(assignments: readonly RoleAssignmentValue[]): RoleScope[] {
+    const scopes = new Map<string, RoleScope>();
     for (const { scope } of assignments) {
         if (isCompleteScope(scope)) {
             scopes.set(scopeKey(scope), scope);
@@ -170,10 +165,7 @@ export function scopesInUse(assignments: readonly RoleAssignmentValue[]): Assign
  * The Roles that grant permissions at the scope: the global assignments, which hold in every
  * Store and for every Seller, and the assignments at that scope.
  */
-export function roleIdsInEffectAt(
-    assignments: readonly RoleAssignmentValue[],
-    scope: AssignmentScope,
-): string[] {
+export function roleIdsInEffectAt(assignments: readonly RoleAssignmentValue[], scope: RoleScope): string[] {
     const key = scopeKey(scope);
     const roleIds = assignments
         .filter(a => a.scope.kind === 'GLOBAL' || scopeKey(a.scope) === key)
@@ -200,7 +192,7 @@ export function filterAssignmentGroups<T extends RoleAssignmentValue>(
     groups: ReadonlyArray<RoleAssignmentGroup<T>>,
     term: string,
     roleLabel: (group: RoleAssignmentGroup<T>) => string,
-    scopeLabel: (scope: AssignmentScope) => string,
+    scopeLabel: (scope: RoleScope) => string,
 ): Array<FilteredAssignmentGroup<T>> {
     const needle = term.trim().toLowerCase();
     if (!needle) {
