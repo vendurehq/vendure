@@ -2474,7 +2474,7 @@
                   "title": "SqlJobQueueStrategy",
                   "slug": "sql-job-queue-strategy",
                   "file": "docs/reference/typescript-api/job-queue/sql-job-queue-strategy.mdx",
-                  "lastModified": "2026-08-13T14:40:56+02:00"
+                  "lastModified": "2026-12-21T06:02:06Z"
                 },
                 {
                   "title": "SubscribableJob",
