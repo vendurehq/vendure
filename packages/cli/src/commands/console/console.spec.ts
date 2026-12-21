@@ -319,11 +319,7 @@ describe('console command', () => {
         const fetchMock = sequenceFetch(jsonResponse(projectList()), jsonResponse(manifest));
 
         expect(
-            await runExitCode(
-                'link',
-                { project },
-                testDependencies(workspace, fetchMock).dependencies,
-            ),
+            await runExitCode('link', { project }, testDependencies(workspace, fetchMock).dependencies),
         ).toBe(0);
 
         expect(fs.existsSync(path.join(project, '.vendure', '.installation-id'))).toBe(false);

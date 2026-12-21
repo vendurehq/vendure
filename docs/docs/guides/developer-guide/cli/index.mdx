@@ -437,6 +437,8 @@ In a monorepo with several Vendure projects, you can run `vendure schema` from t
 project with `--project`, or point `--config` at its config file. The command then uses the project that the config
 file belongs to. Without either option, the command reports the projects it found and asks you to select one.
 
+Every command that works on the project of the working directory (`build`, `start`, `seed`, `migrate`, `devserver` and their subcommands) takes `--project <dir>` too, and runs in that project.
+
 `--project` is the directory of the Vendure project in every command that takes one, and `--out` is the directory that a
 command writes to.
 

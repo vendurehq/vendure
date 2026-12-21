@@ -18,8 +18,9 @@ describe('projectArgs', () => {
     it('passes nothing without a project, or for a command that loads the plugins of the working directory', () => {
         expect(projectArgs(['console', 'link'], {})).toEqual([]);
         expect(projectArgs(['console', 'link'], { project: ' ' })).toEqual([]);
-        expect(projectArgs(['doctor'], { project: 'apps/server' })).toEqual([]);
-        expect(selectsPluginProject(['migrate', 'generate'])).toBe(false);
+        expect(projectArgs(['add', 'plugin'], { project: 'apps/server' })).toEqual([]);
+        expect(selectsPluginProject(['migrate', 'generate'])).toBe(true);
+        expect(selectsPluginProject(['add', 'plugin'])).toBe(false);
     });
 });
 
@@ -67,7 +68,8 @@ describe('readProjectSelection()', () => {
     });
 
     it('selects nothing for other commands', () => {
-        expect(readProjectSelection(['migrate', 'run', '--project', 'x'], root)).toBeUndefined();
+        expect(readProjectSelection(['migrate', 'run', '--project', 'x'], root)).toEqual({ project: 'x' });
+        expect(readProjectSelection(['doctor', '--project', 'x'], root)).toBeUndefined();
         expect(readProjectSelection(['--version'], root)).toBeUndefined();
     });
 });

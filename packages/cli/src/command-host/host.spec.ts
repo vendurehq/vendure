@@ -9,6 +9,9 @@ import {
     failed,
     incomplete,
 } from '@vendure/common/lib/command';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -410,6 +413,46 @@ describe('executeCommand', () => {
             { projectRoot: undefined },
         );
         expect(result.envelope.error?.code).toBe('project.required');
+    });
+
+    describe('project input', () => {
+        const withProject = z.object({ name: z.string().optional(), project: z.string().optional() });
+        const command = (seen: string[]) =>
+            makeCommand(
+                async (_input, ctx) => {
+                    seen.push(ctx.cwd);
+                    return {};
+                },
+                { requires: { project: true }, schemas: async () => ({ input: withProject }) },
+            );
+
+        it('runs a command that needs a project in the project its `project` names', async () => {
+            const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-host-project-')));
+            try {
+                fs.mkdirSync(path.join(root, 'apps/server'), { recursive: true });
+                fs.writeFileSync(
+                    path.join(root, 'apps/server/package.json'),
+                    JSON.stringify({ dependencies: { '@vendure/core': '4.0.0' } }),
+                );
+                const seen: string[] = [];
+                const result = await runCommandInHarness(
+                    command(seen),
+                    { project: path.join(root, 'apps/server') },
+                    { projectRoot: undefined },
+                );
+                expect(result.envelope.status).toBe('ok');
+                expect(seen).toEqual([path.join(root, 'apps/server')]);
+            } finally {
+                fs.rmSync(root, { recursive: true, force: true });
+            }
+        });
+
+        it('refuses a `project` that is not a Vendure project', async () => {
+            const seen: string[] = [];
+            const result = await runCommandInHarness(command(seen), { project: os.tmpdir() });
+            expect(result.envelope.error?.code).toBe('project.invalid');
+            expect(seen).toEqual([]);
+        });
     });
 
     it('starts processes only through ctx.spawn', async () => {

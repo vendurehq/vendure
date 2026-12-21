@@ -21,6 +21,7 @@ vendure build [target] [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `[target]`, `--target <target>` | `"all"` or `"server"` or `"worker"` or `"dashboard"` | What to build: all, server, worker or dashboard. Default: `"all"`. |
 | `--tsconfig <path>` | string | The server TypeScript config file, also used by the worker unless --worker-tsconfig is set (default: the first of tsconfig.server.json, tsconfig.build.json and tsconfig.json that exists). |
 | `--worker-tsconfig <path>` | string | The worker TypeScript config file (default: --tsconfig, or the first of tsconfig.worker.json, tsconfig.build.json and tsconfig.json that exists). |

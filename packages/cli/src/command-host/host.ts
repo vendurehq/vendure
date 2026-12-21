@@ -28,6 +28,8 @@ import {
     StandardSchema,
 } from '@vendure/common/lib/command';
 
+import { projectRootOrThrow, resolveProjectRoot } from '../shared/project-root.js';
+
 import { consentDigest } from './digest.js';
 import { hostErrors } from './host-errors.js';
 
@@ -316,6 +318,11 @@ function reportedOutput(result: unknown): unknown {
     return result;
 }
 
+/** Whether the command reads the project from the working directory, which `project` then moves. */
+function usesWorkingProject(def: CommandDefinition): boolean {
+    return def.requires?.project === true || def.path[0] === 'devserver';
+}
+
 function createContext(
     def: CommandDefinition,
     env: HostEnvironment,
@@ -527,9 +534,10 @@ function declaredError(def: CommandDefinition, result: ErrorResult, notices: Com
 export async function executeCommand(
     def: CommandDefinition,
     rawInput: Record<string, unknown>,
-    env: HostEnvironment,
+    hostEnv: HostEnvironment,
     attempt = 1,
 ): Promise<HostResult> {
+    let env = hostEnv;
     // A repeated run adds its notices to those of the first, which hold the host's.
     const notices: CommandNotice[] = attempt === 1 ? [...(env.notices ?? [])] : [];
     if (attempt === 1) {
@@ -539,6 +547,24 @@ export async function executeCommand(
     }
     try {
         const commandName = def.path.join(' ');
+        // A command that works on the project at the working directory runs in the project its
+        // `project` input names, so a monorepo root can run it. The other commands, such as `dev`,
+        // `console` and `schema`, resolve their `project` themselves.
+        if (typeof rawInput.project === 'string' && rawInput.project.trim() && usesWorkingProject(def)) {
+            try {
+                const dir = projectRootOrThrow(
+                    resolveProjectRoot(env.cwd, { project: rawInput.project }),
+                    env.cwd,
+                );
+                env = { ...env, cwd: dir, findProjectRoot: () => dir };
+            } catch (error) {
+                return errorResult(
+                    hostErrors.projectInvalid,
+                    { message: error instanceof Error ? error.message : String(error) },
+                    notices,
+                );
+            }
+        }
         if (def.requires?.project && !env.findProjectRoot()) {
             return errorResult(hostErrors.projectRequired, { command: commandName }, notices);
         }

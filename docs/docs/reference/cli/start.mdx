@@ -21,6 +21,7 @@ vendure start [target] [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `[target]`, `--target <target>` | `"all"` or `"server"` or `"worker"` | What to start: all, server or worker. Default: `"all"`. |
 | `--server-entry <server-entry>` | string | The compiled server entry file (default: ./dist/index.js). |
 | `--worker-entry <worker-entry>` | string | The compiled worker entry file (default: ./dist/index-worker.js). |

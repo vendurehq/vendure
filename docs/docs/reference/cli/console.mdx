@@ -22,7 +22,7 @@ vendure console link [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| `--project <project>` | string | The Vendure project directory. Without it, the project is found from the working directory. |
+| `--project <project>` | string | The Vendure project directory, not a Console Project. Without it, the project is found from the working directory. |
 | `--console-project <id\|slug>` | string | The Console Project to link, by its id or slug. Without it, a person picks one, and a run without a person links the only Project of the account or asks for this field. |
 | `--organization <account>` | string | Link a project of this organization: its Account identifier (Vendure Console → Settings) or its name. Signs in again when the CLI login belongs to another organization. |
 
@@ -75,7 +75,7 @@ vendure console status [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| `--project <project>` | string | The Vendure project directory. Without it, the project is found from the working directory. |
+| `--project <project>` | string | The Vendure project directory, not a Console Project. Without it, the project is found from the working directory. |
 
 ### Errors
 
@@ -108,7 +108,7 @@ vendure console unlink [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| `--project <project>` | string | The Vendure project directory. Without it, the project is found from the working directory. |
+| `--project <project>` | string | The Vendure project directory, not a Console Project. Without it, the project is found from the working directory. |
 
 ### Consents
 

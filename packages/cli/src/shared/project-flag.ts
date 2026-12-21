@@ -10,7 +10,16 @@ export const PROJECT_FLAG = '--project';
  * selects. The CLI reads the option from the command line before plugins load, so it decides
  * whose plugins load.
  */
-const PLUGIN_PROJECT_COMMANDS = new Set(['dev', 'console', 'schema']);
+const PLUGIN_PROJECT_COMMANDS = new Set([
+    'build',
+    'console',
+    'dev',
+    'devserver',
+    'migrate',
+    'schema',
+    'seed',
+    'start',
+]);
 
 /** Whether the command at `commandPath` takes its plugins from the project its `project` names. */
 export function selectsPluginProject(commandPath: string[]): boolean {
@@ -30,8 +39,8 @@ export function projectArgs(commandPath: string[], input: Record<string, unknown
 
 /**
  * The project that the command line selects, read before the plugins load so that the plugins of
- * that project are the ones that load: `--project` for `vendure dev`, `vendure console` and
- * `vendure schema`, and for `vendure schema` also the project of `--config`. `undefined` for any
+ * that project are the ones that load: `--project` for `vendure dev`, `vendure console`,
+ * `vendure schema` and the commands that work on the project of the working directory, and for `vendure schema` also the project of `--config`. `undefined` for any
  * other command.
  *
  * `project` is not checked here: an invalid selection is reported when the plugins load, and by

@@ -21,6 +21,7 @@ vendure migrate [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <path>` | string | The path to a custom Vendure config file. |
 
 ### Output
@@ -57,6 +58,7 @@ vendure migrate generate [name] [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `[name]`, `--name <name>` | string | Required. A name for the migration, for example add-reviews. |
 | `--out <out>` | string | The directory to write the migration to. Defaults to the directory of the migrations the config names, then of an existing migration, then `migrations` next to the config directory. |
 | `--from-empty`, `--no-from-empty` | boolean | Compare against an empty shadow database, which gives a complete baseline migration even when the database already has tables. |
@@ -100,6 +102,7 @@ vendure migrate revert [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 
 ### Consents
@@ -146,6 +149,7 @@ vendure migrate run [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 
 ### Output
@@ -187,6 +191,7 @@ vendure migrate upgrade finish [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
@@ -250,6 +255,7 @@ vendure migrate upgrade generate [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
@@ -311,6 +317,7 @@ vendure migrate upgrade preview [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
@@ -379,6 +386,7 @@ vendure migrate upgrade rehearse [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | Required. The copy of the database to rehearse the upgrade on, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. The rehearsal upgrades it, so it must not be the database of the Vendure config: the command refuses that. The config is loaded, and its entityPrefix, migrations and Postgres schema are kept. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
@@ -460,6 +468,7 @@ vendure migrate upgrade run [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
@@ -532,6 +541,7 @@ vendure migrate upgrade status [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
@@ -584,6 +594,7 @@ vendure migrate upgrade verify [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
+| `--project <project>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project at the current directory. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |

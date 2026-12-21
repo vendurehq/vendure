@@ -1,11 +1,13 @@
 import { UPGRADE_DECISIONS_FILE } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
+import { projectField } from '../../../shared/project-field.js';
 /**
  * The input fields that every phase of `vendure migrate upgrade` takes. Each phase's schema
  * spreads them into its own `z.object()`, so the flags are the same on every phase.
  */
 export const upgradeInputFields = {
+    project: projectField,
     config: z.string().optional().describe('The path to a custom Vendure config file'),
     dbUrl: z
         .string()

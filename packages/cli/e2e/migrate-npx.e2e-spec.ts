@@ -114,7 +114,7 @@ describe('vendure migrate from a CLI installed outside the project', { timeout: 
     });
 
     it('generates the GraphQL schema', async () => {
-        const result = await vendure(['schema', '--api', 'admin', '--out', projectDir, '--format', 'sdl']);
+        const result = await vendure(['schema', '--api', 'admin', '--out', projectDir, '--schema-format', 'sdl']);
 
         expect(result.exitCode).toBe(0);
         expect(readFileSync(join(projectDir, 'schema.graphql'), 'utf-8')).toContain('type Query');
