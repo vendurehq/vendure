@@ -215,22 +215,10 @@ export class ProductVariantService {
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
         // No `channels`: it brings one row per Store with every variant. The list query builder
         // joins the active Store itself, and the `channels` field resolver loads its own.
-        const relations = ['featuredAsset', 'taxCategory'];
-        const customPropertyMap: { [name: string]: string } = {};
-        const hasFacetValueIdFilter =
-            this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
-                options?.filter,
-                'facetValueId',
-            );
-        if (hasFacetValueIdFilter) {
-            relations.push('facetValues');
-            customPropertyMap.facetValueId = 'facetValues.id';
-        }
-        // A variant is owned by its Product
-        this.addProductOwnerFilterMap(options, customPropertyMap);
+        const { relations, customPropertyMap } = this.getListFilterMapping(options);
         return this.listQueryBuilder
             .build(ProductVariant, options, {
-                relations,
+                relations: ['featuredAsset', 'taxCategory', ...relations],
                 storeId: getCatalogStoreIdOfRead(ctx),
                 where: { deletedAt: IsNull() },
                 ctx,
@@ -401,6 +389,35 @@ export class ProductVariantService {
             ...ranked.getParameters(),
             perProductLimit: ctx.apiType === 'shop' ? shopListQueryLimit : adminListQueryLimit,
         });
+    }
+
+    /**
+     * @description
+     * The relations and the `customPropertyMap` which the {@link ListQueryBuilder} needs for the
+     * filter fields of `ProductVariantFilterParameter` that are not columns of the variant:
+     * `facetValueId`, `ownerStoreId` and `ownerSellerId`. Use it when building a list of variants
+     * from the `ProductVariantListOptions` of the API.
+     *
+     * @internal
+     */
+    getListFilterMapping(options: ListQueryOptions<ProductVariant> | undefined): {
+        relations: string[];
+        customPropertyMap: Record<string, string>;
+    } {
+        const relations: string[] = [];
+        const customPropertyMap: Record<string, string> = {};
+        if (
+            this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
+                options?.filter,
+                'facetValueId',
+            )
+        ) {
+            relations.push('facetValues');
+            customPropertyMap.facetValueId = 'facetValues.id';
+        }
+        // A variant is owned by its Product
+        this.addProductOwnerFilterMap(options, customPropertyMap);
+        return { relations, customPropertyMap };
     }
 
     private addProductOwnerFilterMap(

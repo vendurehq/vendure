@@ -7556,9 +7556,10 @@ export type Query = {
   productOptions: ProductOptionList;
   /**
    * The listing of a Product in each Store the active administrator reads the catalog of: one row
-   * per Store, paged and sorted by Store code. In a Store context, only that Store. A Seller context
-   * without a Store reads the Stores in which its Seller has a Listing. A Store can list the Product
-   * without a row (see the implicit field), and such Stores are included. Since 4.0.0
+   * per Store, paged, and sorted by Store code unless the options sort it. In a Store context, only
+   * that Store. A Seller context without a Store reads the Stores in which its Seller has a
+   * Listing. A Store can list the Product without a row (see the implicit field), and such Stores
+   * are included. Since 4.0.0
    */
   productStoreListings: ProductStoreListingList;
   /** Get a ProductVariant by id */
@@ -7621,10 +7622,12 @@ export type Query = {
   storeReadiness: StoreReadinessReport;
   /**
    * The product variants that a store.market.missing-prices finding counts: those the Market's
-   * Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
-   * and the list come from the same query. A converted price or another price from the
-   * ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
-   * ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+   * Store lists without a catalog price in the Market's currency, by Product, then by ID unless the
+   * options sort them. A page takes 25 variants unless the options say, and at most 100. Without a
+   * filter, the count and the list come from the same query as the finding. A converted price or
+   * another price from the ProductVariantBuyerPriceStrategy is not a catalog price:
+   * previewBuyerPrices shows it. Needs ReadSettings, and ReadCatalog or ReadProduct, on the Market's
+   * Store. It writes nothing.
    */
   storeReadinessMissingPrices: StoreReadinessMissingPriceList;
   /**
@@ -7901,7 +7904,7 @@ export type QueryProductOptionsArgs = {
 
 
 export type QueryProductStoreListingsArgs = {
-  options?: InputMaybe<StoreListingListOptions>;
+  options?: InputMaybe<StoreListOptions>;
   productId: Scalars['ID']['input'];
 };
 
@@ -7912,7 +7915,7 @@ export type QueryProductVariantArgs = {
 
 
 export type QueryProductVariantStoreListingsArgs = {
-  options?: InputMaybe<StoreListingListOptions>;
+  options?: InputMaybe<StoreListOptions>;
   productVariantId: Scalars['ID']['input'];
 };
 
@@ -8031,7 +8034,7 @@ export type QueryStoreReadinessArgs = {
 
 export type QueryStoreReadinessMissingPricesArgs = {
   marketId: Scalars['ID']['input'];
-  options?: InputMaybe<StoreReadinessMissingPricesOptions>;
+  options?: InputMaybe<ProductVariantListOptions>;
 };
 
 
@@ -9320,13 +9323,6 @@ export type StoreListOptions = {
   take?: InputMaybe<Scalars['Int']['input']>;
 };
 
-export type StoreListingListOptions = {
-  skip?: InputMaybe<Scalars['Int']['input']>;
-  /** Only the Stores whose code contains this text */
-  storeCode?: InputMaybe<Scalars['String']['input']>;
-  take?: InputMaybe<Scalars['Int']['input']>;
-};
-
 /**
  * Whether a Store sells a Product, or the shop's offer of a ProductVariant.
  *
@@ -9408,13 +9404,6 @@ export type StoreReadinessMissingPrices = {
   storeId: Scalars['ID']['output'];
   /** How many listed variants have no catalog price in the Market. */
   totalItems: Scalars['Int']['output'];
-};
-
-export type StoreReadinessMissingPricesOptions = {
-  /** Skips the first n variants. */
-  skip?: InputMaybe<Scalars['Int']['input']>;
-  /** Takes n variants, at most 100. Defaults to 25. */
-  take?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type StoreReadinessReport = {

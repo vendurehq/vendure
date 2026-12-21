@@ -151,6 +151,7 @@ function build(overrides: Record<string, unknown> = {}, extraChecks: StoreReadin
         deps.requestContextService,
         deps.roleService,
         deps.productVariantService,
+        {} as any,
     );
     return { service, deps };
 }

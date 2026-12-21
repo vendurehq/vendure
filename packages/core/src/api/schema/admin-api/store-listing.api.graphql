@@ -1,18 +1,19 @@
 type Query {
     """
     The listing of a Product in each Store the active administrator reads the catalog of: one row
-    per Store, paged and sorted by Store code. In a Store context, only that Store. A Seller context
-    without a Store reads the Stores in which its Seller has a Listing. A Store can list the Product
-    without a row (see the implicit field), and such Stores are included. Since 4.0.0
+    per Store, paged, and sorted by Store code unless the options sort it. In a Store context, only
+    that Store. A Seller context without a Store reads the Stores in which its Seller has a
+    Listing. A Store can list the Product without a row (see the implicit field), and such Stores
+    are included. Since 4.0.0
     """
-    productStoreListings(productId: ID!, options: StoreListingListOptions): ProductStoreListingList!
+    productStoreListings(productId: ID!, options: StoreListOptions): ProductStoreListingList!
     """
     The shop's listing of a ProductVariant in each Store the active administrator reads the catalog
     of, with the Sellers' Listings there. Paged and sorted like productStoreListings. Since 4.0.0
     """
     productVariantStoreListings(
         productVariantId: ID!
-        options: StoreListingListOptions
+        options: StoreListOptions
     ): ProductVariantStoreListingList!
 }
 
@@ -58,13 +59,6 @@ enum StoreListingStatus {
     PAUSED
     "Not in the Store"
     NOT_LISTED
-}
-
-input StoreListingListOptions {
-    skip: Int
-    take: Int
-    "Only the Stores whose code contains this text"
-    storeCode: String
 }
 
 """

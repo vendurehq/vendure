@@ -41,8 +41,7 @@ export class StoreReadinessResolver {
     ): Promise<MissingPricesPage> {
         return this.storeReadinessService.findMissingPrices(ctx, {
             marketId: args.marketId,
-            skip: args.options?.skip,
-            take: args.options?.take,
+            options: args.options ?? undefined,
         });
     }
 }

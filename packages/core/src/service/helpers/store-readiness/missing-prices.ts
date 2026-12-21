@@ -3,6 +3,7 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { ListQueryOptions } from '../../../common/types/common-types';
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -10,6 +11,8 @@ import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import type { ProductVariantService } from '../../services/product-variant.service';
 import type { RoleService } from '../../services/role.service';
+import type { ListQueryBuilder } from '../list-query-builder/list-query-builder';
+import { orderByWithIdLast } from '../list-query-builder/parse-sort-params';
 import { canAccessStore } from '../utils/store-of-input';
 
 import { unpricedVariants } from './variant-queries';
@@ -21,8 +24,7 @@ export const MISSING_PRICES_MAX_TAKE = 100;
 
 export interface MissingPricesInput {
     marketId: ID;
-    skip?: number | null;
-    take?: number | null;
+    options?: ListQueryOptions<ProductVariant>;
 }
 
 /** A page of the variants without a catalog price in a Market, and the Market. */
@@ -37,13 +39,15 @@ export interface MissingPricesDeps {
     connection: TransactionalConnection;
     roleService: RoleService;
     productVariantService: ProductVariantService;
+    listQueryBuilder: ListQueryBuilder;
 }
 
 /**
  * @description
  * A page of the variants which the Store lists without a catalog price in the Market: the ones the
- * `store.market.missing-prices` finding counts, from the same query. Ordered by Product, then by
- * ID, so that the variants of a Product stay together and a page does not shift between requests.
+ * `store.market.missing-prices` finding counts, from the same query. Unless the options sort them,
+ * ordered by Product, then by ID, so that the variants of a Product stay together. A sort from the
+ * options ends with the ID, so that a page does not shift between requests.
  *
  * The Market names the Store. Every page checks the access again: the context must be global or
  * in that Store, and the user needs `ReadSettings` and `ReadCatalog` or `ReadProduct` on it. A
@@ -53,11 +57,10 @@ export interface MissingPricesDeps {
  */
 export async function findMissingPrices(
     ctx: RequestContext,
-    { connection, roleService, productVariantService }: MissingPricesDeps,
-    { marketId, skip, take }: MissingPricesInput,
+    { connection, roleService, productVariantService, listQueryBuilder }: MissingPricesDeps,
+    { marketId, options = {} }: MissingPricesInput,
 ): Promise<MissingPricesPage> {
-    const pageSkip = Math.max(skip ?? 0, 0);
-    const pageTake = Math.max(take ?? MISSING_PRICES_DEFAULT_TAKE, 0);
+    const pageTake = Math.max(options.take ?? MISSING_PRICES_DEFAULT_TAKE, 0);
     if (pageTake > MISSING_PRICES_MAX_TAKE) {
         throw new UserInputError('error.list-query-limit-exceeded', { limit: MISSING_PRICES_MAX_TAKE });
     }
@@ -82,18 +85,21 @@ export async function findMissingPrices(
         throw new ForbiddenError();
     }
     const scope = { storeId: market.storeId, marketId: market.id, currencyCode: market.currencyCode };
-    const [totalItems, rows] = await Promise.all([
-        unpricedVariants(ctx, connection, scope).getCount(),
-        pageTake === 0
-            ? Promise.resolve([])
-            : unpricedVariants(ctx, connection, scope)
-                  .select('variant.id', 'id')
-                  .orderBy('variant.productId', 'ASC')
-                  .addOrderBy('variant.id', 'ASC')
-                  .offset(pageSkip)
-                  .limit(pageTake)
-                  .getRawMany<{ id: ID }>(),
-    ]);
+    const { relations, customPropertyMap } = productVariantService.getListFilterMapping(options);
+    const qb = listQueryBuilder.build(
+        ProductVariant,
+        { ...options, take: pageTake },
+        {
+            ctx,
+            relations,
+            customPropertyMap,
+            orderBy: orderByWithIdLast(options.sort, { productId: 'ASC', id: 'ASC' }),
+        },
+    );
+    const unpriced = unpricedVariants(ctx, connection, scope).select('variant.id');
+    qb.andWhere(`${qb.alias}.id IN (${unpriced.getQuery()})`).setParameters(unpriced.getParameters());
+    // A take of 0 sets no limit in TypeORM, so it only counts
+    const [rows, totalItems] = pageTake === 0 ? [[], await qb.getCount()] : await qb.getManyAndCount();
     const ids = rows.map(row => row.id);
     const variants = ids.length ? await productVariantService.findByIds(ctx, ids) : [];
     // `findByIds()` keeps no order

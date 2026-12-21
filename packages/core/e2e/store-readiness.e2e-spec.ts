@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import {
     AddressBasedTaxZoneStrategy,
     EventBus,
@@ -143,7 +143,7 @@ const STORE_READINESS = gql`
 `;
 
 const MISSING_PRICES = gql`
-    query MissingPrices($marketId: ID!, $options: StoreReadinessMissingPricesOptions) {
+    query MissingPrices($marketId: ID!, $options: ProductVariantListOptions) {
         storeReadinessMissingPrices(marketId: $marketId, options: $options) {
             items {
                 id
@@ -1517,7 +1517,12 @@ describe('storeReadiness', () => {
             currencyCode: CurrencyCode.CHF,
         });
         const priceListIds: string[] = [];
-        const missingPrices = async (options?: { skip?: number; take?: number }) =>
+        const missingPrices = async (options?: {
+            skip?: number;
+            take?: number;
+            sort?: Record<string, SortOrder>;
+            filter?: Record<string, Record<string, unknown>>;
+        }) =>
             (await adminClient.query(MISSING_PRICES, { marketId: chf.id, options }))
                 .storeReadinessMissingPrices as { items: Array<{ id: string }>; totalItems: number };
         const chfFinding = async () =>
@@ -1551,6 +1556,34 @@ describe('storeReadiness', () => {
             expect(rest.totalItems).toBe(4);
             expect([...first.items, ...rest.items].map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
             await expect(missingPrices({ take: 101 })).rejects.toThrow(/Cannot take more than 100/);
+            // The options sort and filter the variants as other variant lists do
+            const sorted = await missingPrices({
+                sort: { id: SortOrder.DESC },
+                filter: { id: { in: ['T_1', 'T_2', 'T_3'] } },
+            });
+            expect(sorted.items.map(v => v.id)).toEqual(['T_3', 'T_2', 'T_1']);
+            expect(sorted.totalItems).toBe(3);
+            // The filter fields which are not columns of the variant work as in other variant lists
+            const unowned = await missingPrices({
+                filter: { ownerStoreId: { isNull: true }, ownerSellerId: { isNull: true } },
+            });
+            expect(unowned.totalItems).toBe(4);
+            // The variants of the fixture have no facet values of their own
+            const withFacetValue = await missingPrices({ filter: { facetValueId: { eq: 'T_1' } } });
+            expect(withFacetValue.totalItems).toBe(0);
+            // All four variants belong to one Product: the ID orders the rows a sort leaves tied
+            const byProduct = await missingPrices({ sort: { productId: SortOrder.ASC }, take: 2 });
+            const byProductRest = await missingPrices({
+                sort: { productId: SortOrder.ASC },
+                skip: 2,
+                take: 2,
+            });
+            expect([...byProduct.items, ...byProductRest.items].map(v => v.id)).toEqual([
+                'T_1',
+                'T_2',
+                'T_3',
+                'T_4',
+            ]);
 
             const { createPriceList } = await adminClient.query(CREATE_PRICE_LIST, {
                 input: {

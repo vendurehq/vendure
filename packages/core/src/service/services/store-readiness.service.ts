@@ -16,6 +16,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { Market } from '../../entity/market/market.entity';
 import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
+import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import {
     findMissingPrices,
@@ -81,6 +82,7 @@ export class StoreReadinessService {
         private readonly requestContextService: RequestContextService,
         private readonly roleService: RoleService,
         private readonly productVariantService: ProductVariantService,
+        private readonly listQueryBuilder: ListQueryBuilder,
     ) {}
 
     /**
@@ -208,7 +210,8 @@ export class StoreReadinessService {
      * A page of the variants which a `store.market.missing-prices` finding counts: those the
      * Market's Store lists without a catalog price in the Market's currency, from the same query as
      * the count. Needs `ReadSettings`, and `ReadCatalog` or `ReadProduct`, on the Market's Store. A
-     * page takes at most 100 variants, and 25 by default.
+     * page takes at most 100 variants, and 25 by default. The options filter and sort the variants
+     * as `ProductVariantListOptions` do.
      *
      * @since 4.0.0
      */
@@ -219,6 +222,7 @@ export class StoreReadinessService {
                 connection: this.connection,
                 roleService: this.roleService,
                 productVariantService: this.productVariantService,
+                listQueryBuilder: this.listQueryBuilder,
             },
             input,
         );
