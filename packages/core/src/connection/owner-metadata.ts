@@ -7,6 +7,7 @@ import { Logger } from '../config/logger/vendure-logger';
 import {
     AtMostOneCheckConfig,
     getAtMostOneChecks,
+    getOwnedVia,
     getScopedEntities,
     getScopeKeyColumns,
 } from '../entity/scoped-entity-registry';
@@ -77,6 +78,10 @@ export function alignOwnerMetadata(dataSource: DataSource) {
     const escape: Escape = name => dataSource.driver.escape(name);
     const namingStrategy = dataSource.namingStrategy;
     for (const metadata of dataSource.entityMetadatas) {
+        const ownedViaError = findOwnedViaError(metadata);
+        if (ownedViaError) {
+            throw new Error(ownedViaError);
+        }
         for (const config of getAtMostOneChecksOf(metadata)) {
             const expression = buildAtMostOneExpression(escape, metadata, config);
             for (const check of metadata.checks) {
@@ -105,6 +110,42 @@ export function alignOwnerMetadata(dataSource: DataSource) {
             moveAfterSourceColumns(metadata, column);
         }
     }
+}
+
+/**
+ * @description
+ * Returns an error message when the {@link OwnedVia} declaration of an entity does not match its
+ * metadata: the relation must be a many-to-one relation to the declared parent entity, with a
+ * `<relation>Id` column. A wrong declaration would otherwise only show as a Seller reading no rows,
+ * or as an SQL error from the join on the missing column.
+ *
+ * Exported for testing.
+ */
+export function findOwnedViaError(
+    metadata: Pick<EntityMetadata, 'name' | 'target' | 'relations' | 'findColumnsWithPropertyPath'>,
+): string | undefined {
+    const config =
+        typeof metadata.target === 'function' ? getOwnedVia(metadata.target as Type<any>) : undefined;
+    if (!config) {
+        return undefined;
+    }
+    const parent = config.entity();
+    const declaration = `${metadata.name} is declared with @OwnedVia(() => ${parent.name}, '${config.relation}')`;
+    const relation = metadata.relations.find(r => r.propertyName === config.relation);
+    if (!relation) {
+        return `${declaration}, but it has no relation "${config.relation}".`;
+    }
+    if (relation.relationType !== 'many-to-one') {
+        return `${declaration}, but "${config.relation}" is a ${relation.relationType} relation, not many-to-one.`;
+    }
+    if (!relation.inverseEntityMetadata.inheritanceTree.includes(parent)) {
+        return `${declaration}, but "${config.relation}" relates to ${relation.inverseEntityMetadata.name}.`;
+    }
+    const foreignKey = `${config.relation}Id`;
+    if (!metadata.findColumnsWithPropertyPath(foreignKey).length) {
+        return `${declaration}, but it has no "${foreignKey}" column. Declare it with @EntityId().`;
+    }
+    return undefined;
 }
 
 /**

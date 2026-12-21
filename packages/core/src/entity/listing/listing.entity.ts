@@ -6,7 +6,6 @@ import { CustomListingFields, CustomProductVariantFields } from '../custom-entit
 import { EntityId } from '../entity-id.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
-import { Product } from '../product/product.entity';
 import { Seller } from '../seller/seller.entity';
 import { StoreAssignmentEntity } from '../store-assignment/store-assignment';
 import { Store } from '../store/store.entity';

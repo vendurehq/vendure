@@ -49,8 +49,8 @@ export function getSellerReadShape(metadata: EntityMetadata): SellerReadShape {
 
 /**
  * The Owned entity types whose global rows a Seller reads, by entity name, so that this module
- * imports no entity besides the Seller. They are the platform's taxonomy, which a Seller uses on its own Products. A
- * Seller owns no Facets.
+ * imports no entity besides the Seller. They are the platform's taxonomy, which a Seller uses on
+ * its own Products. A Seller owns no Facets.
  */
 const SELLER_READS_GLOBAL_ROWS: ReadonlySet<string> = new Set(['Facet', 'FacetValue']);
 
