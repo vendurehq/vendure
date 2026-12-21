@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../../common/error/errors';
 
 import { findMissingPrices, MISSING_PRICES_MAX_TAKE } from './missing-prices';
-import { unpricedVariants } from './prices.check';
+import { unpricedVariants } from './variant-queries';
 
 // The query itself is the one the finding counts. The e2e tests cover its SQL.
-vi.mock('./prices.check', () => ({ unpricedVariants: vi.fn() }));
+vi.mock('./variant-queries', () => ({ unpricedVariants: vi.fn() }));
 
 const market = { id: 5, storeId: 2, code: 'switzerland', currencyCode: CurrencyCode.CHF };
 

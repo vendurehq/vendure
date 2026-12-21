@@ -9373,29 +9373,34 @@ export type StoreReadinessFinding = {
   /** A namespaced code, such as store.market.no-default-tax-zone. */
   code: Scalars['String']['output'];
   countryCode?: Maybe<Scalars['String']['output']>;
-  /** A Dashboard path where a person can fix the finding, such as /shipping-methods. */
-  dashboardUrl?: Maybe<Scalars['String']['output']>;
+  /** The ID of the entity the finding is about. */
+  entityId?: Maybe<Scalars['ID']['output']>;
+  /** The type of the entity the finding is about, such as Market or Zone. */
+  entityType?: Maybe<Scalars['String']['output']>;
   fixes: Array<StoreReadinessFix>;
+  /** The finding, in the language of the request. */
   message: Scalars['String']['output'];
   /** The Market and the count of a store.market.missing-prices finding. */
   missingPrices?: Maybe<StoreReadinessMissingPrices>;
   severity: StoreReadinessSeverity;
+  /** The Store the finding is about. Null for the setup that no Store owns, such as a global Zone. */
   storeId?: Maybe<Scalars['ID']['output']>;
   taxCategoryId?: Maybe<Scalars['ID']['output']>;
-  zoneId?: Maybe<Scalars['ID']['output']>;
 };
 
 /**
- * A way to fix a finding: an MCP admin tool, as the vendure mcp server names it, and the input to call
- * it with. Some inputs are templates, and the description says which values to fill in. IDs in the
- * input are the database IDs the MCP tools take, which differ from the Admin API's IDs only when an
- * EntityIdStrategy encodes them.
+ * A change that fixes a finding. The id names the change, such as tax-rate.create, and the input holds
+ * the values it needs. Some inputs are templates, and the description says which values to fill in. IDs
+ * in the input are database IDs, which differ from the Admin API's IDs only when an EntityIdStrategy
+ * encodes them.
  */
 export type StoreReadinessFix = {
   __typename?: 'StoreReadinessFix';
+  /** What the change does, in the language of the request. */
   description: Scalars['String']['output'];
+  /** A namespaced id of the change, such as tax-rate.create or zone.update-members. */
+  id: Scalars['String']['output'];
   input: Scalars['JSON']['output'];
-  path: Array<Scalars['String']['output']>;
 };
 
 /** A page of the variants without a catalog price in one Market, and the Market. */

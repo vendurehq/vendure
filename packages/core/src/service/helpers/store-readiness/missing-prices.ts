@@ -12,7 +12,7 @@ import type { ProductVariantService } from '../../services/product-variant.servi
 import type { RoleService } from '../../services/role.service';
 import { canAccessStore } from '../utils/store-of-input';
 
-import { unpricedVariants } from './prices.check';
+import { unpricedVariants } from './variant-queries';
 
 /** How many variants a page of missing prices has when the caller does not say. */
 export const MISSING_PRICES_DEFAULT_TAKE = 25;

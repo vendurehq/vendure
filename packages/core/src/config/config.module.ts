@@ -298,8 +298,13 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         const { errorHandlers } = this.configService.systemOptions;
         const { assetImportStrategy } = this.configService.importExportOptions;
         const { refundProcess: refundProcess } = this.configService.paymentOptions;
-        const { cacheStrategy, instrumentationStrategy, encryptionStrategy, secretAccessStrategy } =
-            this.configService.systemOptions;
+        const {
+            cacheStrategy,
+            instrumentationStrategy,
+            encryptionStrategy,
+            secretAccessStrategy,
+            storeReadinessChecks,
+        } = this.configService.systemOptions;
         return [
             ...adminAuthenticationStrategy,
             ...shopAuthenticationStrategy,
@@ -335,6 +340,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             stockDisplayStrategy,
             variantComponentStrategy,
             ...errorHandlers,
+            ...storeReadinessChecks,
             assetImportStrategy,
             changedPriceHandlingStrategy,
             ...(orderRecalculationStrategy ? [orderRecalculationStrategy] : []),

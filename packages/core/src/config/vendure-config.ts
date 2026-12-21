@@ -77,6 +77,7 @@ import { SettingsStoreFields } from './settings-store/settings-store-types';
 import { ShippingCalculator } from './shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from './shipping-method/shipping-eligibility-checker';
 import { ShippingLineAssignmentStrategy } from './shipping-method/shipping-line-assignment-strategy';
+import { StoreReadinessCheck } from './store-readiness/store-readiness-check';
 import { CacheStrategy } from './system/cache-strategy';
 import { EncryptionStrategy } from './system/encryption-strategy';
 import { ErrorHandlerStrategy } from './system/error-handler-strategy';
@@ -1625,6 +1626,16 @@ export interface SystemOptions {
      * @default PermissionSecretAccessStrategy
      */
     secretAccessStrategy?: SecretAccessStrategy;
+    /**
+     * @description
+     * The checks of the store readiness report, which the `storeReadiness` Admin API query returns.
+     * They run in the order of the array. A plugin adds a {@link StoreReadinessCheck} by appending
+     * to the array, and removes one by filtering on its `name`.
+     *
+     * @since 4.0.0
+     * @default the core checks
+     */
+    storeReadinessChecks?: StoreReadinessCheck[];
 }
 
 /**
