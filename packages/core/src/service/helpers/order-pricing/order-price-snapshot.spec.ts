@@ -290,6 +290,37 @@ describe('storeOrderPriceSnapshot()', () => {
         expect(o.totalWithTax).toBe(2939 - 294 + 595 + 119);
     });
 
+    it('stores the parts by ID when the result lists them in another order than the Order', () => {
+        const twoOfEach = () => {
+            const o = order();
+            o.lines.push(new OrderLine({ ...o.lines[0], id: 2, adjustments: [], taxLines: [] }));
+            o.shippingLines.push(
+                new ShippingLine({ ...o.shippingLines[0], id: 2, adjustments: [], taxLines: [] }),
+            );
+            return o;
+        };
+        const o = twoOfEach();
+        const priced = result({
+            lines: [
+                line({ orderLineId: 2, linePrice: 1000, linePriceWithTax: 1190, taxLines: vat(190) }),
+                line(),
+            ],
+            shippingLines: [
+                { shippingLineId: 2, price: 300, priceWithTax: 357, discounts: [], taxLines: vat(57) },
+                { shippingLineId: 1, price: 500, priceWithTax: 595, discounts: [], taxLines: vat(95) },
+            ],
+        });
+        storeOrderPriceSnapshot(o, twoOfEach(), snapshotOf(priced));
+        expect(o.lines.map(l => [l.id, l.linePrice])).toEqual([
+            [1, 2470],
+            [2, 1000],
+        ]);
+        expect(o.shippingLines.map(s => [s.id, s.priceWithTax])).toEqual([
+            [1, 595],
+            [2, 357],
+        ]);
+    });
+
     it('stores the line custom fields that the steps wrote on the working copy', () => {
         const o = order();
         const persistedCustomFields = { giftWrap: true, appliedPriceRule: null };
