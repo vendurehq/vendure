@@ -15,6 +15,7 @@ import {
 } from '@vendure/core';
 import {
     createMarket,
+    createSalesChannel,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
@@ -82,6 +83,17 @@ const UPDATE_METHOD = gql`
             markets {
                 code
             }
+            salesChannels {
+                code
+            }
+        }
+    }
+`;
+const DELETE_SALES_CHANNEL = gql`
+    mutation DeleteSalesChannel($id: ID!) {
+        deleteSalesChannel(id: $id) {
+            result
+            message
         }
     }
 `;
@@ -326,6 +338,43 @@ describe('PaymentMethod owners and Market restriction', () => {
         expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
         await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, marketIds: [] } });
         await adminClient.query(DELETE_MARKET, { id: at.id });
+    });
+
+    it('offers a restricted method through its SalesChannels only, and through all with an empty list', async () => {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const till = await createSalesChannel(adminClient, { code: 'till' });
+        const { updatePaymentMethod } = await adminClient.query(UPDATE_METHOD, {
+            input: { id: sharedId, salesChannelIds: [till.id] },
+        });
+        expect(updatePaymentMethod.salesChannels).toEqual([{ code: 'till' }]);
+
+        expect(await methodCodes(till.token)).toEqual(['shared']);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([]);
+
+        // Deleting the SalesChannel would widen the method to every SalesChannel of the Store
+        const { deleteSalesChannel } = await adminClient.query(DELETE_SALES_CHANNEL, { id: till.id });
+        expect(deleteSalesChannel).toEqual({
+            result: DeletionResult.NOT_DELETED,
+            message:
+                'The SalesChannel "till" cannot be deleted as payment methods are restricted to it: shared',
+        });
+
+        await adminClient.query(UPDATE_METHOD, { input: { id: sharedId, salesChannelIds: [] } });
+        expect(await methodCodes(till.token)).toEqual(['shared']);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
+        const { deleteSalesChannel: deleted } = await adminClient.query(DELETE_SALES_CHANNEL, {
+            id: till.id,
+        });
+        expect(deleted.result).toBe(DeletionResult.DELETED);
+    });
+
+    it('refuses a SalesChannel of another Store', async () => {
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
+        const kiosk = await createSalesChannel(adminClient, { code: 'b-kiosk' });
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        await expect(
+            adminClient.query(UPDATE_METHOD, { input: { id: sharedId, salesChannelIds: [kiosk.id] } }),
+        ).rejects.toThrow(`No SalesChannel with the id "${kiosk.id.replace(/^T_/, '')}" could be found`);
     });
 
     it('copies a shared v3 method per Store, and each storefront pays with its own', async () => {

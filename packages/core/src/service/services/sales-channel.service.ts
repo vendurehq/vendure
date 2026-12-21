@@ -18,6 +18,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
+import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
 import { SalesChannel, SalesChannelAssortment } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -295,7 +296,7 @@ export class SalesChannelService {
     /**
      * @description
      * Deletes a SalesChannel. A Store's default SalesChannel can't be deleted: it is deleted with
-     * its Store.
+     * its Store. A SalesChannel which payment methods are restricted to can't be deleted either.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, id);
@@ -304,6 +305,23 @@ export class SalesChannelService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-default-sales-channel', {
                     code: salesChannel.code,
+                }),
+            };
+        }
+        // Deleting it would drop the join rows and widen each such method to every SalesChannel
+        const paymentMethods = await this.connection
+            .getRepository(ctx, PaymentMethod)
+            .createQueryBuilder('paymentMethod')
+            .innerJoin('paymentMethod.salesChannels', 'salesChannel', 'salesChannel.id = :id', { id })
+            .select(['paymentMethod.id', 'paymentMethod.code'])
+            .orderBy('paymentMethod.code', 'ASC')
+            .getMany();
+        if (paymentMethods.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-sales-channel-of-payment-methods', {
+                    code: salesChannel.code,
+                    paymentMethodCodes: paymentMethods.map(m => m.code).join(', '),
                 }),
             };
         }

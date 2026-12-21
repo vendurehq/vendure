@@ -30,6 +30,7 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PaymentMethodTranslation } from '../../entity/payment-method/payment-method-translation.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { PaymentMethodEvent } from '../../event-bus/events/payment-method-event';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
@@ -72,7 +73,7 @@ export class PaymentMethodService {
         return this.listQueryBuilder
             .build(PaymentMethod, options, {
                 ctx,
-                relations: unique([...relations, 'markets']),
+                relations: unique([...relations, 'markets', 'salesChannels']),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -94,7 +95,9 @@ export class PaymentMethodService {
             .getRepository(ctx, PaymentMethod)
             .findOne({
                 where: { id: paymentMethodId },
-                relations: findOptionsArrayToObject<PaymentMethod>(unique([...relations, 'markets'])),
+                relations: findOptionsArrayToObject<PaymentMethod>(
+                    unique([...relations, 'markets', 'salesChannels']),
+                ),
             })
             .then(paymentMethod => {
                 if (paymentMethod && isReadableOwned(ctx, paymentMethod)) {
@@ -122,17 +125,37 @@ export class PaymentMethodService {
 
     /**
      * @description
-     * Whether the PaymentMethod's Market restriction allows the Market of the Order, or of the
-     * context when no Order is given. A seller Order has the Market of its aggregate Order. The
-     * method must have its `markets` relation loaded.
+     * The SalesChannels which the PaymentMethod is restricted to. Empty means every SalesChannel of
+     * its Store.
      *
      * @since 4.0.0
      */
-    isAvailableInMarket(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order): boolean {
+    async getSalesChannels(ctx: RequestContext, paymentMethod: PaymentMethod): Promise<SalesChannel[]> {
+        if (paymentMethod.salesChannels) {
+            return paymentMethod.salesChannels;
+        }
+        const loaded = await this.connection.getRepository(ctx, PaymentMethod).findOne({
+            where: { id: paymentMethod.id },
+            relations: { salesChannels: true },
+        });
+        return loaded?.salesChannels ?? [];
+    }
+
+    /**
+     * @description
+     * Whether the PaymentMethod's Market and SalesChannel restrictions allow the Market and the
+     * SalesChannel of the Order, or of the context when no Order is given. A seller Order has the
+     * Market and SalesChannel of its aggregate Order. The method must have its `markets` and
+     * `salesChannels` relations loaded.
+     *
+     * @since 4.0.0
+     */
+    isOffered(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order): boolean {
         const marketId = order?.marketId ?? ctx.market?.id;
+        const salesChannelId = order?.salesChannelId ?? ctx.salesChannel?.id;
         return (
-            !paymentMethod.markets?.length ||
-            paymentMethod.markets.some(market => marketId != null && idsAreEqual(market.id, marketId))
+            restrictionAllows(paymentMethod.markets, marketId) &&
+            restrictionAllows(paymentMethod.salesChannels, salesChannelId)
         );
     }
 
@@ -157,6 +180,13 @@ export class PaymentMethodService {
                 pm.ownerSellerId = null;
                 if (input.marketIds) {
                     pm.markets = await this.getMarketsOfStore(ctx, input.marketIds, storeId);
+                }
+                if (input.salesChannelIds) {
+                    pm.salesChannels = await this.getSalesChannelsOfStore(
+                        ctx,
+                        input.salesChannelIds,
+                        storeId,
+                    );
                 }
             },
         });
@@ -185,6 +215,14 @@ export class PaymentMethodService {
                 if (input.marketIds) {
                     const storeId = existing.ownerStoreId ?? ctx.storeId;
                     pm.markets = await this.getMarketsOfStore(ctx, input.marketIds, storeId);
+                }
+                if (input.salesChannelIds) {
+                    const storeId = existing.ownerStoreId ?? ctx.storeId;
+                    pm.salesChannels = await this.getSalesChannelsOfStore(
+                        ctx,
+                        input.salesChannelIds,
+                        storeId,
+                    );
                 }
                 if (input.checker) {
                     pm.checker = this.configArgService.parseInput(
@@ -296,7 +334,7 @@ export class PaymentMethodService {
     async getEligiblePaymentMethods(ctx: RequestContext, order: Order): Promise<PaymentMethodQuote[]> {
         const paymentMethods = await this.connection.getRepository(ctx, PaymentMethod).find({
             where: this.enabledInStoreWhere(ctx),
-            relations: { markets: true },
+            relations: { markets: true, salesChannels: true },
         });
         const results: PaymentMethodQuote[] = [];
         const paymentMethodsInChannel = this.offeredInContext(ctx, paymentMethods, order).map(p =>
@@ -351,7 +389,7 @@ export class PaymentMethodService {
                 { code: method, enabled: true, ownerStoreId: storeId },
                 { code: method, enabled: true, ownerStoreId: IsNull(), ownerSellerId: IsNull() },
             ],
-            relations: { markets: true },
+            relations: { markets: true, salesChannels: true },
             order: { id: 'ASC' },
         });
         // The method of the Order's Store, else one without an owner. Never another Store's method,
@@ -371,25 +409,26 @@ export class PaymentMethodService {
 
     async getActivePaymentMethods(ctx: RequestContext): Promise<PaymentMethod[]> {
         const paymentMethods = await this.getEnabledStorePaymentMethods(ctx);
-        return paymentMethods.filter(method => this.isAvailableInMarket(ctx, method));
+        return paymentMethods.filter(method => this.isOffered(ctx, method));
     }
 
     /**
-     * The enabled methods of the context's Store, whichever Markets they are restricted to.
+     * The enabled methods of the context's Store, whichever Markets and SalesChannels they are
+     * restricted to.
      *
      * @internal
      */
     async getEnabledStorePaymentMethods(ctx: RequestContext): Promise<PaymentMethod[]> {
         const paymentMethods = await this.connection.getRepository(ctx, PaymentMethod).find({
             where: this.enabledInStoreWhere(ctx),
-            relations: { customFields: true, markets: true },
+            relations: { customFields: true, markets: true, salesChannels: true },
         });
         return paymentMethods.map(p => this.translator.translate(p, ctx));
     }
 
     /**
-     * The methods which the context's Store owns, and which are not restricted to Markets other than
-     * the Order's.
+     * The methods which the context's Store owns, and which are not restricted to Markets or
+     * SalesChannels other than the Order's.
      */
     private offeredInContext(
         ctx: RequestContext,
@@ -397,7 +436,7 @@ export class PaymentMethodService {
         order: Order,
     ): PaymentMethod[] {
         return paymentMethods.filter(
-            method => isVisibleInStore(method, ctx.store?.id) && this.isAvailableInMarket(ctx, method, order),
+            method => isVisibleInStore(method, ctx.store?.id) && this.isOffered(ctx, method, order),
         );
     }
 
@@ -431,4 +470,25 @@ export class PaymentMethodService {
         }
         return markets;
     }
+
+    private async getSalesChannelsOfStore(
+        ctx: RequestContext,
+        salesChannelIds: ID[],
+        storeId: ID,
+    ): Promise<SalesChannel[]> {
+        const ids = unique(salesChannelIds);
+        const salesChannels = await this.connection
+            .getRepository(ctx, SalesChannel)
+            .find({ where: { id: In(ids), storeId } });
+        const missing = ids.find(id => !salesChannels.some(salesChannel => idsAreEqual(salesChannel.id, id)));
+        if (missing != null) {
+            throw new EntityNotFoundError('SalesChannel', missing);
+        }
+        return salesChannels;
+    }
+}
+
+/** Whether a restriction list allows the id: an empty list allows every id, and no id at all. */
+function restrictionAllows(restriction: Array<{ id: ID }> | undefined, id: ID | undefined | null): boolean {
+    return !restriction?.length || (id != null && restriction.some(item => idsAreEqual(item.id, id)));
 }

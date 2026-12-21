@@ -1171,6 +1171,8 @@ export type CreatePaymentMethodInput = {
   handler: ConfigurableOperationInput;
   /** The Markets of the active Store to restrict the method to. Empty means all of them. Since 4.0.0 */
   marketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** The SalesChannels of the active Store to restrict the method to. Empty means all of them. Since 4.0.0 */
+  salesChannelIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations: Array<PaymentMethodTranslationInput>;
 };
 
@@ -3375,7 +3377,8 @@ export type ManualPaymentStateError = ErrorResult & {
 };
 
 /**
- * A region which a Store sells into, with exactly one currency. See the Market entity.
+ * The commercial terms which a Store sells under: one currency, prices, languages, tax settings and
+ * countries. Usually one per region and currency. See the Market entity.
  *
  * @since 4.0.0
  */
@@ -5903,6 +5906,11 @@ export type PaymentMethod = Node & {
   name: Scalars['String']['output'];
   /** The Store which owns the PaymentMethod. Since 4.0.0 */
   owner?: Maybe<Owner>;
+  /**
+   * The SalesChannels through which the method is offered. Empty means every SalesChannel of its
+   * Store. Since 4.0.0
+   */
+  salesChannels: Array<SalesChannel>;
   translations: Array<PaymentMethodTranslation>;
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -10039,6 +10047,8 @@ export type UpdatePaymentMethodInput = {
   id: Scalars['ID']['input'];
   /** The Markets of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0 */
   marketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** The SalesChannels of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0 */
+  salesChannelIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations?: InputMaybe<Array<PaymentMethodTranslationInput>>;
 };
 

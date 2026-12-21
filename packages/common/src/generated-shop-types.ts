@@ -1856,7 +1856,8 @@ export enum LogicalOperator {
 }
 
 /**
- * A region which a Store sells into, with exactly one currency. See the Market entity.
+ * The commercial terms which a Store sells under: one currency, prices, languages, tax settings and
+ * countries. Usually one per region and currency. See the Market entity.
  *
  * @since 4.0.0
  */

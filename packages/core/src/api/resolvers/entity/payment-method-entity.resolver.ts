@@ -2,6 +2,7 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
 import { Market } from '../../../entity/market/market.entity';
 import { PaymentMethod } from '../../../entity/payment-method/payment-method.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { toOwnerResult } from '../../../service/helpers/utils/owner-scope';
 import { PaymentMethodService } from '../../../service/services/payment-method.service';
 import { RequestContext } from '../../common/request-context';
@@ -19,5 +20,13 @@ export class PaymentMethodAdminEntityResolver {
     @ResolveField()
     markets(@Ctx() ctx: RequestContext, @Parent() paymentMethod: PaymentMethod): Promise<Market[]> {
         return this.paymentMethodService.getMarkets(ctx, paymentMethod);
+    }
+
+    @ResolveField()
+    salesChannels(
+        @Ctx() ctx: RequestContext,
+        @Parent() paymentMethod: PaymentMethod,
+    ): Promise<SalesChannel[]> {
+        return this.paymentMethodService.getSalesChannels(ctx, paymentMethod);
     }
 }

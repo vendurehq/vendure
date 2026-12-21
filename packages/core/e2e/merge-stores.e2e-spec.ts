@@ -428,8 +428,9 @@ const cases: MergeCase[] = [
         ],
         checks: [
             {
-                // A price list or a method of one Store now applies in the SalesChannels of both
-                name: 'reports the price lists and methods which the merge widens',
+                // A price list or a shipping method of one Store now applies in the SalesChannels of
+                // both, and a payment method is limited to the SalesChannels of its Store
+                name: 'reports the price lists and methods which the merge widens or limits',
                 run: async (db, merge) => {
                     await db.manager.insert(PriceList, {
                         name: 'App sale',
@@ -451,7 +452,8 @@ const cases: MergeCase[] = [
                     expect(preview.paymentMethods).toContainEqual({
                         code: 'app-payment',
                         from: 'app',
-                        action: 'widened',
+                        action: 'limited-to-sales-channels',
+                        salesChannels: ['app'],
                     });
                     expect(preview.shippingMethods).toContainEqual({
                         code: 'app-shipping',
