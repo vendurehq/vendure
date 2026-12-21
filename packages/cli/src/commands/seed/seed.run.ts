@@ -75,7 +75,7 @@ export async function run(input: SeedInput, ctx: CommandContext): Promise<Comman
     return withApp(core, config, async app => {
         const result = await core.applyPreset(app, input.preset as string, options);
         result.notices.forEach(notice => ctx.notice('info', notice));
-        return { preset: { status: 'applied', name: result.preset, created: result.created } };
+        return { preset: { status: 'applied', name: result.preset, created: { ...result.created } } };
     });
 }
 
@@ -125,7 +125,7 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
             try {
                 const result = await core.applyPreset(app, record.preset.name, record.preset.options);
                 result.notices.forEach(notice => ctx.notice('info', notice));
-                presetStep = { status: 'applied', name: result.preset, created: result.created };
+                presetStep = { status: 'applied', name: result.preset, created: { ...result.created } };
             } catch (e) {
                 // The database filled up since the sentinels were read, without a preset.
                 if (
