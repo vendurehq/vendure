@@ -980,7 +980,7 @@ export class AdministratorService {
      * User's RoleAssignments. The rows go because a deleted Administrator holds nothing:
      * left in place they would keep counting towards the Stores a Role is assigned on
      * (see {@link RoleService}), and so keep gating the Role for live administrators. One
-     * `removed` {@link RoleAssignmentEvent} listing the removed assignments is published
+     * `deleted` {@link RoleAssignmentEvent} listing the removed assignments is published
      * ({@link RoleAssignmentService.removeAllAssignmentsForUser}).
      */
     async softDelete(ctx: RequestContext, id: ID) {

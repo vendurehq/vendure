@@ -44,7 +44,7 @@ export class MarketResolver {
             throw new ForbiddenError();
         }
         if (args.sellerId != null) {
-            return this.marketService.findAllOfSeller(
+            return this.marketService.findBySeller(
                 ctx,
                 args.sellerId,
                 args.storeId,

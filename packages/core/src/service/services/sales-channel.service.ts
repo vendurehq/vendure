@@ -87,7 +87,7 @@ export class SalesChannelService {
             storeId,
             'error.sales-channel-store-required',
         );
-        return this.findAllOfStore(ctx, id, options, relations);
+        return this.findByStore(ctx, id, options, relations);
     }
 
     /**
@@ -98,7 +98,7 @@ export class SalesChannelService {
      *
      * @since 4.0.0
      */
-    findAllOfStore(
+    findByStore(
         ctx: RequestContext,
         storeId: ID,
         options?: ListQueryOptions<SalesChannel>,
@@ -190,9 +190,8 @@ export class SalesChannelService {
         );
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, saved);
         this.storeService.clearStoreCaches(ctx);
-        const result = await assertFound(this.findOne(ctx, saved.id));
-        await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'created', input));
-        return result;
+        await this.eventBus.publish(new SalesChannelEvent(ctx, saved, 'created', input));
+        return assertFound(this.findOne(ctx, saved.id));
     }
 
     /**
@@ -231,9 +230,8 @@ export class SalesChannelService {
         }
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
         this.storeService.clearStoreCaches(ctx);
-        const result = await assertFound(this.findOne(ctx, salesChannel.id));
-        await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'updated', input));
-        return result;
+        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
+        return assertFound(this.findOne(ctx, salesChannel.id));
     }
 
     /**

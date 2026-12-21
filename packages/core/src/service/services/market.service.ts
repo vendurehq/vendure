@@ -116,7 +116,7 @@ export class MarketService {
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
         const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
-        return this.findAllOfStore(ctx, id, options, relations);
+        return this.findByStore(ctx, id, options, relations);
     }
 
     /**
@@ -164,7 +164,7 @@ export class MarketService {
      *
      * @since 4.0.0
      */
-    async findAllOfSeller(
+    async findBySeller(
         ctx: RequestContext,
         sellerId: ID,
         storeId?: ID | null,
@@ -202,7 +202,7 @@ export class MarketService {
      *
      * @since 4.0.0
      */
-    findAllOfStore(
+    findByStore(
         ctx: RequestContext,
         storeId: ID,
         options?: ListQueryOptions<Market>,
@@ -465,15 +465,14 @@ export class MarketService {
         }
         await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
         await this.storeService.syncStoreWithMarkets(ctx, market.storeId);
-        const result = await assertFound(this.findOne(ctx, market.id));
-        await this.eventBus.publish(new MarketEvent(ctx, result, 'updated', rawInput));
-        const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(result));
+        await this.eventBus.publish(new MarketEvent(ctx, updated, 'updated', rawInput));
+        const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(updated));
         if (changed.length) {
             await this.eventBus.publish(
-                new MarketTaxSettingsEvent(ctx, result, changed, originalTaxSettings),
+                new MarketTaxSettingsEvent(ctx, updated, changed, originalTaxSettings),
             );
         }
-        return result;
+        return assertFound(this.findOne(ctx, market.id));
     }
 
     /**
@@ -554,6 +553,7 @@ export class MarketService {
                 input.defaultTaxZoneId,
                 market.storeId,
             );
+            market.defaultTaxZoneId = market.defaultTaxZone.id;
         }
         if (input.defaultShippingZoneId) {
             market.defaultShippingZone = await this.storeService.getStoreZoneOrThrow(
@@ -561,6 +561,7 @@ export class MarketService {
                 input.defaultShippingZoneId,
                 market.storeId,
             );
+            market.defaultShippingZoneId = market.defaultShippingZone.id;
         }
         if (input.countryIds) {
             const ids = unique(input.countryIds.map(String));

@@ -78,7 +78,7 @@ export class StoreAdminEntityResolver {
         @Info() info: GraphQLResolveInfo,
     ): Promise<PaginatedList<Market>> {
         const { options } = this.idArgumentDecoder.decode(info, args);
-        return this.marketService.findAllOfStore(ctx, store.id, options || undefined);
+        return this.marketService.findByStore(ctx, store.id, options || undefined);
     }
 
     /**
@@ -94,7 +94,7 @@ export class StoreAdminEntityResolver {
     ): Promise<PaginatedList<SalesChannel>> {
         assertCanReadSalesChannelsOfStore(ctx, store.id);
         const { options } = this.idArgumentDecoder.decode(info, args);
-        return this.salesChannelService.findAllOfStore(ctx, store.id, options || undefined);
+        return this.salesChannelService.findByStore(ctx, store.id, options || undefined);
     }
 }
 
