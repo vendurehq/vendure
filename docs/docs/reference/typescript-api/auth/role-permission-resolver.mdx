@@ -6,7 +6,7 @@ generated: true
 
 Resolves a User's effective permissions from [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) rows, per scope. This is the
 single source of truth for permission resolution, used by the session cache, `login`/`me`,
-[RequestContextService](/reference/typescript-api/request/request-context-service#requestcontextservice) and [RoleService](/reference/typescript-api/services/role-service#roleservice).
+`RequestContextService` and [RoleService](/reference/typescript-api/services/role-service#roleservice).
 
 - **Global assignments** grant every permission of their Role, in every Store and for every
   Seller, including those created later: they are resolved into `globalPermissions`, which a
