@@ -601,6 +601,9 @@ export interface OrderPricingAfterPricingInput {
  * Prices an order. Vendure calls it whenever the order needs pricing, then works out the totals,
  * checks that the parts add up and stores the snapshot.
  *
+ * Each method may return a value or a promise. A layer that wraps another strategy should
+ * `await` the inner call, and declare its method `async`.
+ *
  * :::info
  *
  * This is configured via the `orderOptions.orderPricingStrategy` property of

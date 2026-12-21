@@ -481,7 +481,9 @@ export async function applyShippingPromotions(
     const pricedShippingLines = order.shippingLines.filter(line => line.shippingMethodId != null);
     const applicableOrderPromotions = await filterAsync(promotions, p => p.test(ctx, order).then(Boolean));
     // Without an applicable promotion, the adjustments assigned earlier are removed.
-    pricedShippingLines.forEach(line => line.clearAdjustments());
+    pricedShippingLines.forEach(line => {
+        line.adjustments = [];
+    });
     // The totals and tax amounts follow each change, so that each promotion sees current values
     deps.recalculateTotals(order);
     for (const promotion of applicableOrderPromotions) {
@@ -516,7 +518,7 @@ async function applyPromotionToShippingLines(
     for (const shippingLine of shippingLines) {
         const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
         if (adjustment && adjustment.amount !== 0) {
-            shippingLine.addAdjustment(adjustment);
+            shippingLine.adjustments = shippingLine.adjustments.concat(adjustment);
             discounted = true;
         }
     }

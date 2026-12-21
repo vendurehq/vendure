@@ -466,18 +466,6 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     }
 
     /**
-     * Clears Adjustments from all OrderItems of the given type. If no type
-     * is specified, then all adjustments are removed.
-     */
-    clearAdjustments(type?: AdjustmentType) {
-        if (!type) {
-            this.adjustments = [];
-        } else {
-            this.adjustments = this.adjustments ? this.adjustments.filter(a => a.type !== type) : [];
-        }
-    }
-
-    /**
      * @description
      * Whether the line is priced from a quote, a line total such as one from
      * `OrderPricingInput.linePrices`, rather than from its unit price.

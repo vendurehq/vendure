@@ -170,7 +170,7 @@ Code that sums the adjustments or the tax of a line keeps working. If you show a
 
 ## Code that writes prices
 
-In v3, setting `line.listPrice` or calling `line.addAdjustment()` and then saving changed the line's price, because the price getters computed it from those inputs on the next read. In v4 the prices are stored, and nothing recomputes them on read. Such a write does nothing until the Order is priced again, and the next pricing run replaces the price with what the strategy returns. TypeScript doesn't catch this, so search for it as shown in [How to tell if you're affected](#how-to-tell-if-youre-affected).
+In v3, setting `line.listPrice` or calling `line.addAdjustment()` and then saving changed the line's price, because the price getters computed it from those inputs on the next read. In v4 the prices are stored, and nothing recomputes them on read. Such a write does nothing until the Order is priced again, and the next pricing run replaces the price with what the strategy returns. `OrderLine.addAdjustment()` and `ShippingLine.addAdjustment()` are removed in v4, so a call to them fails to compile. TypeScript doesn't catch a write to a field such as `listPrice` or `adjustments`, so search for it as shown in [How to tell if you're affected](#how-to-tell-if-youre-affected).
 
 Change what the customer asked for instead, and let Vendure price the Order:
 

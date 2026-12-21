@@ -23,8 +23,8 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
-import { getStockSettings } from '../../service/helpers/utils/stock-settings';
-import { resolveTrackInventory } from '../../service/helpers/utils/track-inventory';
+import { getStockSettings } from '../helpers/utils/stock-settings';
+import { resolveTrackInventory } from '../helpers/utils/track-inventory';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
