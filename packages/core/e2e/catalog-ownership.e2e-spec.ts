@@ -257,7 +257,7 @@ const dashboardProductDocument = graphql(`
                 }
                 trackInventory
                 outOfStockThreshold
-                useGlobalOutOfStockThreshold
+                useStoreOutOfStockThreshold
                 stockLevels {
                     stockOnHand
                     stockLocation {
@@ -922,7 +922,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 await asStoreAdmin();
                 await adminClient.query(updateVariantsDocument, {
                     input: [
-                        { id: globalVariantId, outOfStockThreshold: 5, useGlobalOutOfStockThreshold: false },
+                        { id: globalVariantId, outOfStockThreshold: 5, useStoreOutOfStockThreshold: false },
                     ],
                 });
             }, FORBIDDEN),
@@ -993,7 +993,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                         price: variant.priceWithTax + 100,
                         trackInventory: variant.trackInventory,
                         outOfStockThreshold: variant.outOfStockThreshold,
-                        useGlobalOutOfStockThreshold: variant.useGlobalOutOfStockThreshold,
+                        useStoreOutOfStockThreshold: variant.useStoreOutOfStockThreshold,
                         stockLevels: variant.stockLevels.map(sl => ({
                             stockOnHand: sl.stockOnHand,
                             stockLocationId: sl.stockLocation.id,

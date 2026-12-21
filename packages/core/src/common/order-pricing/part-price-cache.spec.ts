@@ -2,7 +2,7 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { priceReadState, readWithFrozenPriceInputs } from './frozen-price-reads';
-import { SnapshotTaxLine } from './order-price-snapshot-types';
+import { PricedTaxLine } from './order-price-snapshot-types';
 import { cachedPriceValues, memoizedRateTaxLines } from './part-price-cache';
 
 function part(): any {
@@ -107,7 +107,7 @@ describe('cachedPriceValues', () => {
 
 describe('memoizedRateTaxLines', () => {
     const computeFor = (p: any) =>
-        vi.fn((): SnapshotTaxLine[] =>
+        vi.fn((): PricedTaxLine[] =>
             p.taxLines.map((t: any) => ({ description: t.description, taxRate: t.taxRate, amount: 7 })),
         );
 

@@ -123,7 +123,7 @@ export class MultivendorService {
         if (!variant) {
             return;
         }
-        const shopVariant = await this.productVariantService.applyChannelPriceAndTax(variant, ctx);
+        const shopVariant = await this.productVariantService.applyStorePriceAndTax(variant, ctx);
         if (shopVariant.listPrice == null) {
             return;
         }

@@ -25,7 +25,7 @@ import { StockLocation } from '../../entity/stock-location/stock-location.entity
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
-import { ASSORTMENT_LINKS } from '../helpers/channel-enabled-checker/catalog-gates';
+import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {

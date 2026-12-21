@@ -56,7 +56,6 @@ import { ProductVariantEvent } from '../../event-bus/events/product-variant-even
 import { Job } from '../../job-queue/job';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -67,6 +66,7 @@ import {
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
@@ -181,7 +181,7 @@ export class CollectionService implements OnModuleInit {
         private ownerAccessChecker: OwnerAccessChecker,
         private storeAssignmentService: StoreAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
     ) {}
 
     /**
@@ -460,7 +460,7 @@ export class CollectionService implements OnModuleInit {
         if (ctx.apiType === 'shop') {
             // Only the variants which the Shop API shows and the active buyer may see, as in
             // Collection.productVariants. This also restricts the query to the active Store.
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'productvariant');
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'productvariant');
             await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'productvariant');
         } else if (readsSellerRowsOnly(ctx)) {
             if (!restrictToSellerRows(qb, ctx, 'productvariant')) {

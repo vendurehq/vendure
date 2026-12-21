@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Asset } from '../../../entity/asset/asset.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { OrderTaxTargetResolver } from '../order-pricing/order-tax-target-resolver';
 import { ProductPriceApplicator } from '../product-price-applicator/product-price-applicator';
 
 import { EntityHydrator } from './entity-hydrator.service';
@@ -324,11 +325,11 @@ describe('EntityHydrator', () => {
         /**
          * Drives the real hydrate() against a stubbed query builder that returns a fixed
          * hydrated result. The ProductPriceApplicator is the real implementation with stubbed
-         * strategies, so a crash in applyChannelPriceAndTax() is a real crash, not a mock
+         * strategies, so a crash in applyStorePriceAndTax() is a real crash, not a mock
          * artefact. A relation array can contain `null`/`undefined` elements —
          * getRelationEntityAtPath() pushes them deliberately — and the price application at the
          * hydrate() call site must neither skip the whole array because of one (the `[0]` sample
-         * did) nor pass one to applyChannelPriceAndTax(), which dereferences its argument.
+         * did) nor pass one to applyStorePriceAndTax(), which dereferences its argument.
          */
         function createHydrator(children: any[]) {
             const variantMetadata = {
@@ -372,11 +373,18 @@ describe('EntityHydrator', () => {
                     taxZoneStrategy: { determineTaxZone: () => ({ id: 1 }) },
                 },
             };
+            const requestCache = { get: (_ctx: any, _key: any, getValue: () => any) => getValue() } as any;
+            const taxRateService = { getApplicableTaxRate: () => Promise.resolve({ id: 1 }) } as any;
             const priceApplicator = new ProductPriceApplicator(
                 configService as any,
-                { getApplicableTaxRate: () => Promise.resolve({ id: 1 }) } as any,
-                { getAllWithMembers: () => Promise.resolve([]) } as any,
-                { get: (_ctx: any, _key: any, getValue: () => any) => getValue() } as any,
+                taxRateService,
+                new OrderTaxTargetResolver(
+                    configService as any,
+                    { getAllWithMembers: () => Promise.resolve([]) } as any,
+                    taxRateService,
+                    requestCache,
+                ),
+                requestCache,
                 {
                     resolveCatalogOffers: (_ctx: any, ids: any[]) =>
                         Promise.resolve(

@@ -491,7 +491,7 @@ describe('Stock location', () => {
             });
         });
 
-        // Repro for #3324: the MultiChannelStockLocationStrategy caches each StockLocation's
+        // Repro for #3324: the MultiStoreStockLocationStrategy caches each StockLocation's
         // channel ids for 7 days. Assigning a StockLocation to a Channel must invalidate that
         // cache entry, otherwise the new channel sees no saleable stock until the entry expires
         // or the server restarts.

@@ -52,13 +52,13 @@ export class ExternalAuthenticationService {
      * The lookup is always limited to Customers in the {@link CustomerPool} of the active Store,
      * because the same external identity can belong to a different Customer in each pool. By
      * default the Customer must also be a member of the active Store. Pass `false` as the
-     * `checkCurrentChannelOnly` argument to accept any Store in the pool.
+     * `checkCurrentStoreOnly` argument to accept any Store in the pool.
      */
     async findCustomerUser(
         ctx: RequestContext,
         strategy: string,
         externalIdentifier: string,
-        checkCurrentChannelOnly = true,
+        checkCurrentStoreOnly = true,
     ): Promise<User | undefined> {
         // The same external identity can be linked to a different customer User in each pool, so
         // the lookup is limited to Users whose Customer is in the active pool.
@@ -72,11 +72,7 @@ export class ExternalAuthenticationService {
 
         if (user) {
             // Ensure this User is associated with a Customer
-            const customer = await this.customerService.findOneByUserId(
-                ctx,
-                user.id,
-                checkCurrentChannelOnly,
-            );
+            const customer = await this.customerService.findOneByUserId(ctx, user.id, checkCurrentStoreOnly);
             if (customer) {
                 return user;
             }

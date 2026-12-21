@@ -83,7 +83,7 @@ function postJson(url: string, headers: Record<string, string>, query: string) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'vendure-token': E2E_DEFAULT_CHANNEL_TOKEN,
+            'vendure-sales-channel-token': E2E_DEFAULT_CHANNEL_TOKEN,
             ...headers,
         },
         body: JSON.stringify({ query }),
@@ -593,7 +593,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             for (const channelToken of [E2E_DEFAULT_CHANNEL_TOKEN, 'shop-key-channel-token']) {
                 const result = await postJson(
                     shopApiUrl(),
-                    { [DEFAULT_APIKEY_HEADER_KEY]: apiKey, 'vendure-token': channelToken },
+                    { [DEFAULT_APIKEY_HEADER_KEY]: apiKey, 'vendure-sales-channel-token': channelToken },
                     '{ me { identifier } }',
                 );
                 expect(result.errors).toBeUndefined();

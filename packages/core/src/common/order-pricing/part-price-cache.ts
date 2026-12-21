@@ -1,4 +1,4 @@
-import { isTaxedLikeLine, SnapshotTaxLine } from './order-price-snapshot-types';
+import { isTaxedLikeLine, PricedTaxLine } from './order-price-snapshot-types';
 
 /**
  * The values computed from the pricing inputs of one part (an OrderLine, ShippingLine or
@@ -13,7 +13,7 @@ interface PartCache {
     checkedInEpoch?: number;
     /** The inputs of `taxLines`, as `captureTaxInputs` lists them. */
     taxInputs: unknown[];
-    taxLines?: SnapshotTaxLine[];
+    taxLines?: PricedTaxLine[];
 }
 
 const caches = new WeakMap<object, PartCache>();
@@ -96,7 +96,7 @@ function matchPriceInputs(inputs: unknown[], part: any): number {
  * inputs, each tax line in full (its amount too, so that a tax line changed in place doesn't keep
  * a stale result), and the amounts of the charges taxed like the line.
  */
-function captureTaxInputs(part: any, taxLines: readonly SnapshotTaxLine[]): unknown[] {
+function captureTaxInputs(part: any, taxLines: readonly PricedTaxLine[]): unknown[] {
     const out: unknown[] = [];
     capturePriceInputs(part, out);
     out.push(taxLines.length);
@@ -191,7 +191,7 @@ export function cachedPriceValues<T>(part: object, compute: (part: any) => T, ep
  * must not change it in place. A part has one compute for its tax lines (`compute` is not part of
  * the key), so every caller must compute them the same way, as `lineTaxFromRates` does for a line.
  */
-export function memoizedRateTaxLines(part: object, compute: () => SnapshotTaxLine[]): SnapshotTaxLine[] {
+export function memoizedRateTaxLines(part: object, compute: () => PricedTaxLine[]): PricedTaxLine[] {
     const cache = cacheOf(part);
     if (cache.taxLines && matchTaxInputs(cache.taxInputs, part)) {
         return cache.taxLines;

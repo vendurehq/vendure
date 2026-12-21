@@ -77,7 +77,7 @@ const GET_VARIANT_DETAIL = gql`
                 trackInventory
                 tracksInventory
                 outOfStockThreshold
-                useGlobalOutOfStockThreshold
+                useStoreOutOfStockThreshold
                 stockReserved
                 stockOnHand
                 stockAllocated

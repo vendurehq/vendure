@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AddressBasedTaxZoneStrategy } from '../../../config/tax/address-based-tax-zone-strategy';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { checkFailed } from '../../services/store-readiness.service';
-import { catalogGateFailsCondition } from '../channel-enabled-checker/catalog-gates';
+import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
 
 import * as defaultZonesModule from './default-zones.check';
 import { checkDefaultZones } from './default-zones.check';
@@ -45,8 +45,8 @@ vi.mock('../store-assignment/store-catalog-membership', async importOriginal => 
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 // The Market exclusions too: they read the junction tables from the connection's metadata
-vi.mock('../channel-enabled-checker/catalog-gates', async importOriginal => ({
-    ...(await importOriginal<typeof import('../channel-enabled-checker/catalog-gates')>()),
+vi.mock('../store-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../store-enabled-checker/catalog-gates')>()),
     catalogGateFailsCondition: vi.fn(() => '1 = 0'),
 }));
 

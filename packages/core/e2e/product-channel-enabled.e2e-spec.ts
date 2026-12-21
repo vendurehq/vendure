@@ -3,7 +3,7 @@
  *
  * `Product.enabled` / `ProductVariant.enabled` stay global. `storeListingStatus` is how the active
  * Store lists the entity, `LISTED` by default, and set with `set…StoreListing`. They combine as a
- * master switch (see `ChannelEnabledChecker`): available in a Store = enabled globally AND listed
+ * master switch (see `StoreEnabledChecker`): available in a Store = enabled globally AND listed
  * in that Store.
  *
  * The tests run in order and share the state they set up, like the other e2e specs.

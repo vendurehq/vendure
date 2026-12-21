@@ -13,7 +13,6 @@ export class MockConfigService implements MockClass<ConfigService> {
     declare schedulerOptions: ConfigService['schedulerOptions'];
     declare settingsStoreFields: ConfigService['settingsStoreFields'];
     apiOptions = {
-        channelTokenKey: 'vendure-token',
         salesChannelTokenKey: 'vendure-sales-channel-token',
         storeHeaderKey: 'vendure-store',
         sellerHeaderKey: 'vendure-seller',

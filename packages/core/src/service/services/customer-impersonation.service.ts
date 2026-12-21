@@ -109,8 +109,7 @@ export class CustomerImpersonationService {
         if (userIsAdministrator) {
             throw new ForbiddenError();
         }
-        const { impersonationStrategy, getStorefrontUrl } =
-            this.configService.authOptions.customerImpersonation;
+        const { impersonationStrategy } = this.configService.authOptions.customerImpersonation;
         if (impersonationStrategy && !(await impersonationStrategy.canImpersonate(ctx, customer))) {
             throw new ForbiddenError();
         }
@@ -125,7 +124,11 @@ export class CustomerImpersonationService {
                 storeId: this.isGlobalImpersonator(ctx) ? null : ctx.storeId,
             }),
         );
-        const storefrontUrl = await getStorefrontUrl?.(ctx, { code, customer, expiresAt });
+        const storefrontUrl = await impersonationStrategy?.getStorefrontUrl?.(ctx, {
+            code,
+            customer,
+            expiresAt,
+        });
         return { code, expiresAt, storefrontUrl };
     }
 

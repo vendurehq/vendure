@@ -11,6 +11,7 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 
 | Codemod | Change |
 | --- | --- |
+| `npx vendure codemod config-options [path]` | [`activeOrderStrategy` is an array](#activeorderstrategy-is-an-array): a single `orderOptions.activeOrderStrategy` is wrapped in an array, and an existing list inside a new array is spread. A value whose shape it cannot tell gets a TODO comment. |
 | `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
 | `npx vendure codemod channels [path]` | [Channels](/developer-guide/migrating-from-v3/channels#update-your-plugin-code): the `ctx.channel` and `ctx.channelId` reads whose target is clear, the permission checks that took a Channel id, the `channelId` option of the `ListQueryBuilder` for Products and Collections, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again, and the TODOs of the first run give way to the ones of the shape. A name imported from `@vendure/core` that no longer resolves, as in a project whose packages are already upgraded, is read as the core one. See [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
 
@@ -42,6 +43,7 @@ rg -n "roleIds" -g "*.graphql" -g "*.ts" -g "*.tsx"
 rg -n "trackInventory|outOfStockThreshold|StockLocationStrategy|getAvailableStock\(|createCancellationsForOrderLines"
 rg -n "ApiPlayground|ApiDebug|healthChecks|HealthCheck|HealthIndicator|TaxRateModificationEvent|TtlCache"
 rg -n "customFulfillmentProcess|customPaymentProcess|Custom(Order|Payment|Fulfillment|Refund)(Process|States)"
+rg -n "activeOrderStrategy"
 rg -n "getOrderFromContext|addPromotionsToOrder|deleteGroupAndOptionsFromProduct|\.isAuthorized\b"
 rg -n "useExperimentalBundle|tanstackRouterPluginOptions|from '@/(vdb|graphql)/"
 rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Strategy|ProductVariantPriceEvent|syncPricesAcrossChannels|product_variant_price"
@@ -60,6 +62,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
 | `useChannel`, `ChannelProvider`, `activeChannelId`, `setActiveChannelId`, `channelTokenKey` in Dashboard code | See [The Dashboard works in a Store or Seller scope](#the-dashboard-works-in-a-store-or-seller-scope). |
 | The `channel-list` or `channel-detail` page ids, the `channels` nav item id, links to `/channels` | See [Store, Market, SalesChannel and CustomerPool pages](#store-market-saleschannel-and-customerpool-pages). |
+| `activeOrderStrategy` | Use an array. See [`activeOrderStrategy` is an array](#activeorderstrategy-is-an-array). |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
 | Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal`                                                   | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected).                                |
 
@@ -100,6 +103,26 @@ export const wishlist = new CrudPermissionDefinition('Wishlist', {
 
 The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
 
+## `activeOrderStrategy` is an array
+
+`orderOptions.activeOrderStrategy` takes an array only. Wrap a single strategy in an array:
+
+```ts
+// Before
+orderOptions: {
+    activeOrderStrategy: new TokenActiveOrderStrategy(),
+},
+
+// After
+orderOptions: {
+    activeOrderStrategy: [new TokenActiveOrderStrategy()],
+},
+```
+
+`npx vendure codemod config-options` makes this change. Vendure refuses to start when the option is a single strategy or an array that contains another array, such as `[config.orderOptions.activeOrderStrategy, new MyStrategy()]`, and names the plugin that set it.
+
+Code that reads the option no longer needs to check whether it is an array. A plugin that adds a strategy assigns a new array that contains the existing entries. See [Adding to a configured option from a plugin](/developer-guide/strategies-configurable-operations/#adding-to-a-configured-option-from-a-plugin).
+
 ## Order pricing
 
 Vendure v4 stores the prices and totals of every Order, and prices it with an `OrderPricingStrategy`. [Order pricing](/developer-guide/migrating-from-v3/order-pricing) is the upgrade guide for it: how to tell if you're affected, a recipe for each replacement of `OrderTaxCalculationStrategy`, code that writes prices, `subTotal` without surcharges, and the backfill of the existing Orders. The sections below list the changed APIs.
@@ -134,7 +157,9 @@ These config options are renamed:
 | --- | --- |
 | `defaultChannelToken` | `defaultSalesChannelToken`. It sets the token of the SalesChannel created with the first Store of a new installation, and no longer changes an existing token at startup. |
 | `entityOptions.channelCacheTtl` | `entityOptions.storeCacheTtl` |
-| `apiOptions.channelTokenKey` | `apiOptions.salesChannelTokenKey`. `channelTokenKey` (`vendure-token`) is still read, and is deprecated. |
+| `apiOptions.channelTokenKey` (`vendure-token`) | `apiOptions.salesChannelTokenKey`, which defaults to `vendure-sales-channel-token`. The `vendure-token` header is no longer read. A storefront that cannot change its header yet sets `salesChannelTokenKey: 'vendure-token'`. The channels codemod renames the option. |
+| `DEFAULT_CHANNEL_TOKEN_KEY` from `@vendure/common` | `DEFAULT_SALES_CHANNEL_TOKEN_KEY`, whose value is `vendure-sales-channel-token`. The channels codemod renames the import and its uses. Code that relied on the old value `vendure-token` needs the string itself. |
+| `uiConfig.api.channelTokenKey` in Dashboard code | Removed. The Dashboard sends the Store, Seller and Market headers, not a Channel token. |
 
 In `@vendure/testing`, `setChannelToken()` is deprecated in favour of `setSalesChannelToken()`, and `createStore()` creates a Store with its Market and SalesChannel.
 
@@ -169,7 +194,8 @@ The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-
 - When the customer of an active order or a draft order changes, Vendure calculates the price of all lines again, so a custom `OrderItemPriceCalculationStrategy` now also runs for `setCustomerForOrder`, `setCustomerForDraftOrder`, `setOrderCustomer` and the login of a guest. A line that has no price for the new customer keeps its current price.
 - `OrderItemPriceCalculationStrategy.calculateUnitPrice()` has an optional last argument, `options?: { buyer?: Buyer }`. Vendure does not pass it, so existing strategies work without changes. A `StrategyLayer` can pass `options.buyer` to `inner`, and the default strategy then prices the line for that buyer and not for the customer of the order. A custom strategy that calls `calculateBuyerPriceForOrder()` should pass `buyer: options?.buyer` to it. A layer that calls `inner` with its own argument list should pass `options` on. See [the buyer](/core-concepts/pricing/#the-buyer).
 - `DefaultOrderItemPriceCalculationStrategy` is now exported from `@vendure/core`. You can extend or wrap it directly.
-- **The `quotedLinePrice` and `quotedQuantity` columns of `order_line`**, which v3.9 added for `calculateLinePrices()`, are removed. A line priced from `calculateLinePrices()` keeps its line price as its stored `linePrice`. The generated v4 migration reads the columns to fill the new price columns, and the migration that sets their constraints drops them. On the entity, `OrderLine.quotedLinePrice` and `OrderLine.quotedQuantity` now hold only the line price that `calculateLinePrices()` returned in the current request. If the quantity of a line changes and nothing asks for a new line price, the line is priced at its unit price times the new quantity. In v3.9 the line price was scaled to the new quantity instead.
+- A ProductVariant can have no price in a Store, and then its `listPrice` is `null`. A custom `OrderItemPriceCalculationStrategy` that returns `productVariant.listPrice` returns a price of `null` for it. Vendure treats a result without a price as no price: a line already in the order keeps its current price, and a new line is refused with the reason `PRICE_MISSING`.
+- **The `quotedLinePrice` and `quotedQuantity` columns of `order_line`**, which v3.9 added for `calculateLinePrices()`, are removed. A line priced from `calculateLinePrices()` keeps its line price as its stored `linePrice`. The generated v4 migration reads the columns to fill the new price columns, and the migration that sets their constraints drops them. On the entity, `OrderLine.quotedLinePrice` and `OrderLine.quotedQuantity` now hold only the line price that `OrderPricingInput.linePrices` gave in the current request. If the quantity of a line changes and nothing asks for a new line price, the line is priced at its unit price times the new quantity. In v3.9 the line price was scaled to the new quantity instead.
 
 ## Variants that can't be bought
 
@@ -177,7 +203,9 @@ A variant with no price, or with no price for the buyer, gives one answer with a
 
 - `ProductVariant.price` and `priceWithTax` are nullable in both APIs. They are `null` when the variant has no price in the Store and currency. In v3 they were 0, and selecting them in a query on such a variant threw "No price information was found". In TypeScript, `ProductVariant.price`, `priceWithTax` and `listPrice` are `number | null`.
 - `ProductVariant.currencyCode` is nullable in the Admin API. It is `null` in a context without a Market, such as a request in a global context of an installation with several Stores, which also has no `price`. In the Shop API it is not nullable: a Shop API request always has a Market. In TypeScript, `ProductVariant.currencyCode` is `CurrencyCode | undefined`.
-- `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()` no longer have the `throwIfNoPriceFound` argument. Check `variant.listPrice == null` instead. For an unpriced variant, the `ProductVariantPriceCalculationStrategy` is not called.
+- `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()` are renamed to `applyStorePriceAndTax()`. They no longer have the `throwIfNoPriceFound` argument. Check `variant.listPrice == null` instead. For an unpriced variant, the `ProductVariantPriceCalculationStrategy` is not called.
+- `OrderService.applyPriceAdjustmentsIfStale()` is renamed to `repriceOrderIfStale()`, with the same arguments.
+- The `checkCurrentChannelOnly` parameter of `ExternalAuthenticationService.findCustomerUser()` is named `checkCurrentStoreOnly`. It is positional, so callers do not change.
 - A `ProductVariantBuyerPriceStrategy` receives `listPrice: null` for a variant that has a price in the Store, but not in the active currency. The default strategy then returns no price. A strategy that reads `listPrice` must handle `null`.
 - `NoBuyerPriceError` is replaced by `UnpurchasableVariantError`, which has a `reason`: `PRICE_MISSING` when the variant has no price in the active currency, `NO_BUYER_PRICE` when the strategy gives none for the buyer. The error message keys `error.no-buyer-price-for-product-variant` and `error.no-price-found-for-channel` are replaced by `error.variant-not-purchasable`.
 - `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder`, `modifyOrder` and `setCurrencyCodeForOrder` return a `VariantNotPurchasableError` instead of throwing. Add it to the error handling of your client. `OrderService.addItemsToOrder()` and `modifyOrder()` return it too. They check every item before they write to the Order, so an item that cannot be bought creates no OrderLine, publishes no `OrderLineEvent` and is not passed to the `OrderInterceptor`s. A currency change that leaves a line without a price changes nothing, and writes no history entry.
@@ -210,9 +238,9 @@ Removed:
 
 `ProductVariantPriceCalculationStrategy.calculate()` gets the resolved price as `inputPrice`, whether it includes tax as `inputPriceIncludesTax`, and the list it comes from as `priceList`, in place of the `productVariantPrice` argument.
 
-A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadChannelPrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyChannelPriceAndTax()` or `ProductVariantService.applyChannelPriceAndTax()` needs no change.
+A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadStorePrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyStorePriceAndTax()` or `ProductVariantService.applyStorePriceAndTax()` needs no change.
 
-**Constructor:** `ProductPriceApplicator` takes a `PriceListResolver` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
+**Constructor:** `ProductPriceApplicator` takes a `PriceResolver` as its last argument. The `PriceResolver` is the service helper that resolves prices. It is not the `PriceListResolver` GraphQL resolver class of the price list API, which has its own name. This only matters if you create it with `new` or subclass it with your own constructor.
 
 Sorting or filtering a variant list by `price` or `priceWithTax` uses the base price in the active currency, not the price that other lists resolve to.
 
@@ -229,9 +257,10 @@ An OrderLine records the PriceList that its price comes from, as `appliedPriceLi
 Inventory tracking is resolved per stock level, then per variant, then per Store. The main breaks:
 
 - `GlobalSettings.trackInventory` and `UpdateGlobalSettingsInput.trackInventory` are removed from the Admin API. Use `Store.trackInventory`. The value is copied by the `migrateTrackInventoryToChannels` migration helper.
-- `GlobalSettings.outOfStockThreshold` and `UpdateGlobalSettingsInput.outOfStockThreshold` are removed from the Admin API. A variant with `useGlobalOutOfStockThreshold` uses `Store.outOfStockThreshold`. The value is copied by the `migrateOutOfStockThresholdToChannels` migration helper.
+- `GlobalSettings.outOfStockThreshold` and `UpdateGlobalSettingsInput.outOfStockThreshold` are removed from the Admin API. A variant with `useStoreOutOfStockThreshold` (renamed from `useGlobalOutOfStockThreshold`) uses `Store.outOfStockThreshold`. The value is copied by the `migrateOutOfStockThresholdToChannels` migration helper.
 - `ProductVariant.trackInventory` is the variant's default, not the final answer: a `StockLevel.trackInventory` can override it. Use `StockLevelService.isInventoryTracked()` or the resolved `tracksInventory` fields of the Admin API.
 - `StockLocationStrategy.getAvailableStock()` takes the variant as an optional fourth argument and should report `hasUntrackedStock`. `DefaultStockLocationStrategy.getAvailableStock()` returns a Promise when called with three arguments.
+- `MultiChannelStockLocationStrategy`, the default `StockLocationStrategy`, is renamed to `MultiStoreStockLocationStrategy`. The channels codemod renames the import and its uses.
 - `StockMovementEvent` subscribers can receive a movement split into a tracked and an untracked row.
 - A plain `stockOnHand` number, given when a variant is created, updated or imported, is recorded in the location which `StockLocationService.defaultStockLocation()` returns: in a Store, its oldest location, one it owns first; in a Seller context, the Seller's oldest location. The location of another Store is no longer used. When there is none, the method returns `undefined`, a `stockOnHand` of 0 records nothing, and any other number fails with `error.no-stock-location`, which names the Store, or `error.seller-has-no-stock-location`. A new Store has no StockLocation, so create one in it, or assign one to it, before you record its stock. In a global context which names no Store, the method throws, as `ctx.storeId` does.
 
@@ -268,6 +297,7 @@ A TaxRate can now target a country as well as a Zone, and a country rate wins ov
 These additions need no change to your code:
 
 - **`TaxZoneStrategy.determineTaxCountryCode()`** is a new optional method, which chooses the country whose country rates apply. Without it, the country of the shipping address is used, as above. The new **`defaultTaxCountryCode()`** function exports that default, so a strategy can keep it for some cases. See [Choosing the tax country](/core-concepts/taxes/#choosing-the-tax-country).
+- **`TaxZoneStrategy.taxZoneSource`** is a new optional property, which says what the strategy chooses the tax Zone from: `market` or `shipping-country`. Price previews and the store readiness checks read it. The built-in strategies set it, and a subclass inherits it. If your strategy extends `DefaultTaxZoneStrategy` or `AddressBasedTaxZoneStrategy` and reads other data, such as the billing address, set `readonly taxZoneSource = undefined`. In the same way, a subclass of `DefaultProductVariantPriceCalculationStrategy` whose price depends on more than the input price and the tax rates sets `readonly previewsPriceListChanges = false`.
 - **`Market.taxCountryCode`** is a new optional field, the country whose rate the Market's tax-inclusive prices include. Prices read it from the Market: see [Currency and tax come from the Market](#currency-and-tax-come-from-the-market). A Market that leaves it unset behaves as before, and `defaultTaxZone` keeps all its roles. **`TaxRateService.findIncludedTaxRate()`** returns the included rate, and `DefaultProductVariantPriceCalculationStrategy` uses it. See [The Market's tax country](/core-concepts/taxes/#the-markets-tax-country).
 - In a Market whose prices include tax, when the tax Zone or the tax country of an active Order changes, every OrderLine is now priced again, as on a currency change, because its net price depends on the rate. Before, only the lines being edited were. The line's `initialListPrice` is converted between gross and net the same way, so the `ChangedPriceHandlingStrategy` is only called when the merchant changed the price. Order modifications keep the prices of the lines they do not change.
 
@@ -379,6 +409,7 @@ The move to `ArrangingPayment` now prices the Order once, and the customer pays 
 ## Job workers and RequestContext
 
 - **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade runs in the default currency of its Store's default Market.
+- **`RequestContextService.create()` throws for a `salesChannelToken` that names no SalesChannel.** In v3 a `channelOrToken` with an unknown token was ignored in an installation with one Channel, and the context got that Channel. Now `create()` fails with `error.sales-channel-not-found`, which names the header the token is read from. The same holds for a request: the `vendure-token` header is not read.
 - **Rebuild a worker's context with `RequestContextService.deserialize()`.** It returns the context with its Store, Market and SalesChannel. The static `RequestContext.deserialize()` still works, but its Store, Market and SalesChannel have only their ids and settings: no custom fields, no relations, and no SalesChannel token. The job data holds only those, to keep it minimal.
 - **Re-scope a context to another Store with `RequestContextService.forStore(ctx, storeId)`**, which replaces `ctx.copy(channel)`. It loads the Store, its default Market and its default SalesChannel through the context's transaction. Pass `{ keepCurrencyAndLanguage: true }` to keep the context's currency and language, for example to create a seller's Order from an aggregate Order. The copy is not global. To act on an Order in its own Store, Market and SalesChannel, use `RequestContextService.forOrder(ctx, orderId)`.
 - **`ctx.copy(scope)` takes a Store, Market and SalesChannel**, not a Channel. A copy is never more global than the context it copies: `isGlobal: true` on a copy of a context which is not global has no effect.
@@ -393,7 +424,7 @@ v4 adds `ctx.isGlobal`. A global context works on global data rather than on one
 - **With a single Store, a context which names no Store has that Store** (the single-Store rule), so `ctx.storeId`, `ctx.marketId` and `ctx.salesChannelId` work as before. The Store count is cached per process, for `entityOptions.storeCacheTtl`.
 - **With several Stores, a context which names no Store has none.** Pass a `store` to `create()` for work in one Store, or send the Store header or a SalesChannel token with the request. An administrator with only Store permissions who names no Store has none of its permissions.
 - **`create({ isGlobal: true })` and `RequestContext.empty()` have no Store when there are several Stores**, so their `storeId`, `marketId` and `salesChannelId` throw `error.request-context-global-without-store`. Use them only for work on global data. `RequestContext.empty()` has no Store even with a single Store.
-- **A Shop API request names its SalesChannel** with its token, in the `vendure-sales-channel-token` header. Without a token it gets the only SalesChannel of the installation, and with several it fails with `error.sales-channel-token-required`. The `vendure-token` header still works, and is deprecated.
+- **A Shop API request names its SalesChannel** with its token, in the `vendure-sales-channel-token` header. Without a token it gets the only SalesChannel of the installation, and with several it fails with `error.sales-channel-token-required`. The `vendure-token` header is not read. A storefront that cannot change its header yet sets `apiOptions.salesChannelTokenKey` to `'vendure-token'`. A token that names no SalesChannel always fails.
 
 ## Customers are linked to Stores
 
@@ -732,7 +763,7 @@ orderOptions: {
 
 ## The Dashboard works in a Store or Seller scope
 
-The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with a Market of the Store) and sends it with every Admin API request in the Store, Seller and Market headers (`apiOptions.storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey`, which the `DashboardPlugin` reads from your config). It no longer sends the `vendure-token` Channel token.
+The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with a Market of the Store) and sends it with every Admin API request in the Store, Seller and Market headers (`apiOptions.storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey`, which the `DashboardPlugin` reads from your config). It does not send a Channel token.
 
 - Read the scope with `useScope()`: `scope`, `store`, `market`, `seller`, `setScope()` and `setMarket()`. Read prices, currencies and languages from `market`.
 - `useChannel()` and `ChannelProvider` are removed. Use `useScope()`.

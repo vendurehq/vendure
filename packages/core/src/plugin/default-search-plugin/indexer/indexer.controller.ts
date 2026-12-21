@@ -33,15 +33,15 @@ import { PriceListEntry } from '../../../entity/price-list/price-list-entry.enti
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
-import {
-    catalogGateFailsCondition,
-    findCatalogGates,
-} from '../../../service/helpers/channel-enabled-checker/catalog-gates';
-import { isEnabledInStore } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { variantOfferedInStoreCondition } from '../../../service/helpers/store-assignment/store-catalog-membership';
+import {
+    catalogGateFailsCondition,
+    findCatalogGates,
+} from '../../../service/helpers/store-enabled-checker/catalog-gates';
+import { isEnabledInStore } from '../../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { StoreService } from '../../../service/services/store.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
@@ -769,7 +769,7 @@ export class IndexerController {
         if (!variants.length) {
             return [];
         }
-        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+        await this.productPriceApplicator.preloadStorePrices(ctx, variants);
         const excluded = await this.getExcludedInMarket(ctx, variants);
         const { offerSelectionStrategy } = this.configService.catalogOptions;
         return Promise.all(
@@ -831,7 +831,7 @@ export class IndexerController {
         variant: ProductVariant,
     ): Promise<{ shop: ProductVariantOffer; sellers: ProductVariantOffer[] }> {
         const catalogOffers = await this.productPriceApplicator.getCatalogOffers(ctx, variant);
-        await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+        await this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
         const shop = this.toOffer(
             variant,
             null,

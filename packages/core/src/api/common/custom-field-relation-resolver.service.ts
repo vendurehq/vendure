@@ -17,7 +17,6 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { getAssignmentScopeId } from '../../entity/store-assignment/assignment-scope-id';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
-import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import {
     getRelationTargetScope,
     isScopedRelationTarget,
@@ -26,6 +25,7 @@ import {
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { StoreAssignmentService } from '../../service/helpers/store-assignment/store-assignment.service';
+import { StoreEnabledChecker } from '../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
 import { getReadScope } from '../../service/helpers/utils/owner-scope';
@@ -50,7 +50,7 @@ export class CustomFieldRelationResolverService {
         private requestCache: RequestContextCacheService,
         private productPriceApplicator: ProductPriceApplicator,
         private translator: TranslatorService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
         private storeAssignmentService: StoreAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
@@ -274,9 +274,9 @@ export class CustomFieldRelationResolverService {
             }
             return;
         }
-        if (isShop && scope.channelEnabled) {
+        if (isShop && scope.storeEnabled) {
             // Also restricts the query to entities assigned to the active Store.
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
             // Nor a Product or ProductVariant which the active buyer may not see, except on an Order
             // record, which keeps showing its variants
             if (appliesBuyerVisibility(ownerEntityName)) {
@@ -328,7 +328,7 @@ export class CustomFieldRelationResolverService {
             if (Array.isArray(result)) {
                 // The tax category of each variant is loaded first, so the prices would otherwise
                 // be loaded one variant at a time.
-                await this.productPriceApplicator.preloadChannelPrices(ctx, result as ProductVariant[]);
+                await this.productPriceApplicator.preloadStorePrices(ctx, result as ProductVariant[]);
                 await Promise.all(result.map(r => this.applyVariantPrices(ctx, r as any)));
             } else {
                 await this.applyVariantPrices(ctx, result as any);
@@ -354,7 +354,7 @@ export class CustomFieldRelationResolverService {
         if (!variant.taxCategory && variant.taxCategoryId != null) {
             variant.taxCategory = await this.getTaxCategoryLoader(ctx).load(String(variant.taxCategoryId));
         }
-        return this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+        return this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
     }
 
     /**

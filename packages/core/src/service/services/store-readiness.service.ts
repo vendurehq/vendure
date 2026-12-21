@@ -11,7 +11,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { Market } from '../../entity/market/market.entity';
 import { Store } from '../../entity/store/store.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
-import { PriceListResolver } from '../helpers/price-list-resolver/price-list-resolver';
+import { PriceResolver } from '../helpers/price-resolver/price-resolver';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { checkDefaultZones } from '../helpers/store-readiness/default-zones.check';
 import { checkMarketTaxCountry } from '../helpers/store-readiness/market-tax-country.check';
@@ -95,7 +95,7 @@ export class StoreReadinessService {
         private readonly requestContextService: RequestContextService,
         private readonly roleService: RoleService,
         private readonly passwordCipher: PasswordCipher,
-        private readonly priceListResolver: PriceListResolver,
+        private readonly priceResolver: PriceResolver,
         private readonly productVariantService: ProductVariantService,
     ) {}
 
@@ -250,7 +250,7 @@ export class StoreReadinessService {
             };
             await run('default-zones', () => Promise.resolve(checkDefaultZones(input)), store);
             await run('market-tax-country', () => checkMarketTaxCountry(input, this.connection), store);
-            await run('prices', () => checkPrices(input, this.connection, this.priceListResolver), store);
+            await run('prices', () => checkPrices(input, this.connection, this.priceResolver), store);
             await run('seller-coupon-codes', () => checkSellerCouponCodes(input, this.connection), store);
             await run(
                 'tax-rates',

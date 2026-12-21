@@ -531,6 +531,8 @@ export class RoleService {
             return;
         }
         const roles = await withLockIfSupported(
+            ctx,
+            this.connection,
             this.connection
                 .getRepository(ctx, Role)
                 .createQueryBuilder('role')
@@ -736,6 +738,8 @@ export class RoleService {
     private async getScopesWithAssignments(ctx: RequestContext, roleId: ID): Promise<EntityOwner[]> {
         // No DISTINCT: Postgres does not allow it together with a row lock.
         const rows = await withLockIfSupported(
+            ctx,
+            this.connection,
             this.connection
                 .getRepository(ctx, RoleAssignment)
                 .createQueryBuilder('assignment')
@@ -801,6 +805,8 @@ export class RoleService {
             throw new InternalServerError('error.cannot-modify-role', { roleCode: visibleRole.code });
         }
         const role = await withLockIfSupported(
+            ctx,
+            this.connection,
             this.connection
                 .getRepository(ctx, Role)
                 .createQueryBuilder('role')

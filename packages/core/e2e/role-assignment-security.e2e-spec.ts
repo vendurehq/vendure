@@ -1725,7 +1725,7 @@ describe('RoleAssignment security matrix', () => {
         });
 
         // A Role owned by B, granted by an SSO strategy, must not land on the Channel the
-        // unauthenticated client names in its vendure-token header
+        // unauthenticated client names in its SalesChannel token header
         it('SSO login naming another Channel grants a B-owned Role on B only', async () => {
             ssoClient.setSalesChannelToken(A_TOKEN);
             const r = await attempt(() =>

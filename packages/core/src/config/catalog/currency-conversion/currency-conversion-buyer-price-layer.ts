@@ -16,7 +16,7 @@ import type {
     ProductVariantBuyerPriceStrategy,
 } from '../product-variant-buyer-price-strategy';
 
-import type { ExchangeRateProvider } from './exchange-rate-provider';
+import type { ExchangeRateStrategy } from './exchange-rate-strategy';
 
 /**
  * @description
@@ -36,7 +36,7 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
      * @description
      * Gives the exchange rates.
      */
-    exchangeRateProvider: ExchangeRateProvider;
+    exchangeRateStrategy: ExchangeRateStrategy;
 }
 
 /**
@@ -52,7 +52,7 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
  * variant with "price on request" stays so. To convert, the layer runs the inner strategy again in
  * a Market of the Store in the `sourceCurrencyCode` (see `RequestContextService.forCurrency()`), so
  * the price lists of that Market apply, at the same quantity and for the same buyer. It then
- * multiplies the price by the rate of the {@link ExchangeRateProvider} and rounds it with the
+ * multiplies the price by the rate of the {@link ExchangeRateStrategy} and rounds it with the
  * {@link MoneyStrategy}. A tax-inclusive price whose tax rate differs from that of the request is
  * converted without its tax, so that the tax of the request applies.
  *
@@ -70,7 +70,7 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
  *     CurrencyCode,
  *     CurrencyConversionBuyerPriceLayer,
  *     DefaultProductVariantBuyerPriceStrategy,
- *     FixedExchangeRateProvider,
+ *     FixedExchangeRateStrategy,
  *     VendureConfig,
  * } from '\@vendure/core';
  *
@@ -79,7 +79,7 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
  *         productVariantBuyerPriceStrategy: composeStrategy(
  *             CurrencyConversionBuyerPriceLayer.with({
  *                 sourceCurrencyCode: CurrencyCode.EUR,
- *                 exchangeRateProvider: new FixedExchangeRateProvider({ EUR: { CHF: 0.95 } }),
+ *                 exchangeRateStrategy: new FixedExchangeRateStrategy({ EUR: { CHF: 0.95 } }),
  *             }),
  *             new DefaultProductVariantBuyerPriceStrategy(),
  *         ),
@@ -114,11 +114,11 @@ export class CurrencyConversionBuyerPriceLayer
         this.requestCache = injector.get(RequestContextCacheService);
         this.requestContextService = injector.get(RequestContextService);
         this.productPriceApplicator = injector.get(ProductPriceApplicator);
-        await this.options.exchangeRateProvider.init?.(injector);
+        await this.options.exchangeRateStrategy.init?.(injector);
     }
 
     async destroy() {
-        await this.options.exchangeRateProvider.destroy?.();
+        await this.options.exchangeRateStrategy.destroy?.();
     }
 
     async calculateUnitPrice(
@@ -147,7 +147,7 @@ export class CurrencyConversionBuyerPriceLayer
         if (!source) {
             return undefined;
         }
-        const rate = await this.options.exchangeRateProvider.getRate(ctx, { from, to });
+        const rate = await this.options.exchangeRateStrategy.getRate(ctx, { from, to });
         if (rate == null || !Number.isFinite(rate) || rate <= 0) {
             return undefined;
         }

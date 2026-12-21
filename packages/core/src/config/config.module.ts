@@ -13,7 +13,7 @@ import { PUBLIC_BUYER_TARGET_TYPE } from './catalog/buyer-target-strategy';
 import { resetConfig } from './config-helpers';
 import { ConfigService } from './config.service';
 import { ConfigDefType, getConfigurableOperationDefinitions } from './configurable-operation-registry';
-import { assertNoOrderTaxCalculationStrategy } from './tax/assert-no-order-tax-calculation-strategy';
+import { checkRemovedOrderTaxOption } from './tax/check-removed-order-tax-option';
 
 @Module({
     providers: [ConfigService],
@@ -29,7 +29,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         this.validateRefundDestinations();
         this.validateBuyerTargetStrategies();
         this.validateBuyerVisibilityStrategies();
-        assertNoOrderTaxCalculationStrategy(this.configService.taxOptions);
+        checkRemovedOrderTaxOption(this.configService.taxOptions);
         await this.initInjectableStrategies();
         await this.initConfigurableOperations();
         this.assertSecretConfigArgsAreValid();
@@ -340,7 +340,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             ...(orderRecalculationStrategy ? [orderRecalculationStrategy] : []),
             promotionFreezeStrategy,
             orderLineDiscountDistributionStrategy,
-            ...(Array.isArray(activeOrderStrategy) ? activeOrderStrategy : [activeOrderStrategy]),
+            ...activeOrderStrategy,
             orderSellerStrategy,
             shippingLineAssignmentStrategy,
             stockLocationStrategy,

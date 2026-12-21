@@ -19,8 +19,6 @@ import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
-import { DefaultProductVariantBuyerPriceStrategy } from '../../../config/catalog/default-product-variant-buyer-price-strategy';
-import { DefaultProductVariantPriceCalculationStrategy } from '../../../config/catalog/default-product-variant-price-calculation-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Listing } from '../../../entity/listing/listing.entity';
@@ -36,8 +34,8 @@ import { BuyerIdentityService } from '../../services/buyer-identity.service';
 import { BuyerTargetService } from '../../services/buyer-target.service';
 import { ProductVariantService } from '../../services/product-variant.service';
 import { TaxRateService } from '../../services/tax-rate.service';
-import { PRICE_LIST_RESOLUTION_QUANTITIES } from '../price-list-resolver/price-list-resolver';
 import { assertPriceListEntryRules } from '../price-list/price-list-rules';
+import { PRICE_LIST_RESOLUTION_QUANTITIES } from '../price-resolver/price-resolver';
 import { findInCatalogOfRead } from '../utils/owner-assignment';
 import { isReadableOwned, isVisibleInStore } from '../utils/owner-scope';
 import { canAccessStore } from '../utils/store-of-input';
@@ -453,12 +451,11 @@ export class PricePreview {
         const results = new Map<string, BuyerPricePreviewResult>();
         const { productVariantBuyerPriceStrategy, productVariantPriceCalculationStrategy } =
             this.configService.catalogOptions;
+        // A strategy can consult unrelated data, even when it happens to return the same amount as
+        // a catalog entry. Only one that declares it can simulate a changed list.
         const knownSource =
-            productVariantBuyerPriceStrategy.constructor === DefaultProductVariantBuyerPriceStrategy &&
-            productVariantPriceCalculationStrategy.constructor ===
-                DefaultProductVariantPriceCalculationStrategy;
-        // An extension can consult unrelated data, even when it happens to return the same
-        // amount as a catalog entry. It has no contract for simulating a changed list.
+            productVariantBuyerPriceStrategy.previewsPriceListChanges === true &&
+            productVariantPriceCalculationStrategy.previewsPriceListChanges === true;
         if (!knownSource && (changes.length || marketPrices.length)) {
             for (const item of items) {
                 results.set(itemKey(item), unknownResult());

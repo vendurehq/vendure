@@ -17,7 +17,6 @@ import {
     setLayerPriority,
 } from './config/strategy-layer/compose-strategy';
 import { StrategyLayer } from './config/strategy-layer/strategy-layer';
-import { addStrategyToList, removeStrategyFromList } from './config/strategy-layer/strategy-list';
 import { RuntimeVendureConfig } from './config/vendure-config';
 // Importing the core entities registers their `customFields` embedded columns in the
 // TypeORM metadata, and populates `coreEntitiesMap` (which `getAllEntities`, and therefore the
@@ -609,7 +608,7 @@ describe('runPluginConfigurations() with strategy layers', () => {
     });
 });
 
-describe('runPluginConfigurations() with a strategy list', () => {
+describe('runPluginConfigurations() with list options', () => {
     function activeOrderStrategy(name: string) {
         const strategy = class implements ActiveOrderStrategy {
             readonly name = name;
@@ -621,147 +620,88 @@ describe('runPluginConfigurations() with a strategy list', () => {
         return strategy;
     }
 
-    const DefaultEntry = activeOrderStrategy('default');
-    const EarlyEntry = activeOrderStrategy('early');
-    const LateEntry = activeOrderStrategy('late');
-
-    function entryPlugin(entry: () => ActiveOrderStrategy, priority: number) {
-        @VendurePlugin({
-            configuration: cfg => {
-                cfg.orderOptions.activeOrderStrategy = addStrategyToList(
-                    cfg.orderOptions.activeOrderStrategy,
-                    entry(),
-                    { priority },
-                );
-                return cfg;
-            },
-        })
-        class EntryPlugin {}
-        return EntryPlugin;
-    }
-
-    const EarlyPlugin = entryPlugin(() => new EarlyEntry(), -100);
-    const LatePlugin = entryPlugin(() => new LateEntry(), 100);
+    const DefaultEntry = activeOrderStrategy('DefaultEntry');
+    const ProjectEntry = activeOrderStrategy('ProjectEntry');
+    const PluginEntry = activeOrderStrategy('PluginEntry');
 
     function makeListConfig(
         plugins: RuntimeVendureConfig['plugins'],
-        list: ActiveOrderStrategy | ActiveOrderStrategy[] = new DefaultEntry(),
+        activeOrder: unknown = [new DefaultEntry(), new ProjectEntry()],
     ): RuntimeVendureConfig {
         return {
             ...makeConfig({ plugins }),
-            orderOptions: { activeOrderStrategy: list },
+            orderOptions: { activeOrderStrategy: activeOrder },
         } as unknown as RuntimeVendureConfig;
     }
 
+    function pluginSetting(name: string, list: (existing: ActiveOrderStrategy[]) => unknown) {
+        @VendurePlugin({
+            configuration: cfg => {
+                (cfg.orderOptions as any).activeOrderStrategy = list(cfg.orderOptions.activeOrderStrategy);
+                return cfg;
+            },
+        })
+        class ListPlugin {}
+        Object.defineProperty(ListPlugin, 'name', { value: name });
+        return ListPlugin;
+    }
+
     const names = (config: RuntimeVendureConfig) =>
-        (config.orderOptions.activeOrderStrategy as ActiveOrderStrategy[])
-            .map(e => e.name)
-            .filter(n => !n.startsWith('removed:'));
+        config.orderOptions.activeOrderStrategy.map(s => s.constructor.name);
 
     afterEach(() => {
         vi.restoreAllMocks();
     });
 
-    it('orders the entries of two plugins by priority with each plugin order', async () => {
-        for (const plugins of [
-            [EarlyPlugin, LatePlugin],
-            [LatePlugin, EarlyPlugin],
-        ]) {
-            const config = await runPluginConfigurations(makeListConfig(plugins));
-            expect(names(config)).toEqual(['early', 'default', 'late']);
+    it('keeps the existing entries when a plugin spreads the list, and logs no warning', async () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        const plugin = pluginSetting('AddingPlugin', existing => [new PluginEntry(), ...existing]);
+
+        const config = await runPluginConfigurations(makeListConfig([plugin]));
+
+        expect(names(config)).toEqual(['PluginEntry', 'DefaultEntry', 'ProjectEntry']);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('warns with the plugin and the dropped entries when a plugin replaces the list', async () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        const plugin = pluginSetting('ReplacingPlugin', () => [new PluginEntry()]);
+
+        const config = await runPluginConfigurations(makeListConfig([plugin]));
+
+        expect(names(config)).toEqual(['PluginEntry']);
+        expect(warn).toHaveBeenCalledWith(
+            'The plugin "ReplacingPlugin" replaced "orderOptions.activeOrderStrategy" and dropped ' +
+                'DefaultEntry, ProjectEntry. To add an entry, assign a new array that contains the existing entries.',
+        );
+    });
+
+    it('counts an entry that a plugin wrapped with a layer as kept', async () => {
+        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        class PassThroughLayer extends StrategyLayer.passThrough<ActiveOrderStrategy>() {
+            static priority = 100;
         }
-    });
-
-    it('removes the default entry with removeStrategyFromList() in the project config', async () => {
-        const config = await runPluginConfigurations(
-            makeListConfig(
-                [LatePlugin, EarlyPlugin],
-                removeStrategyFromList(new DefaultEntry(), DefaultEntry),
-            ),
+        const plugin = pluginSetting('WrappingPlugin', existing =>
+            existing.map(entry => composeStrategy(PassThroughLayer, entry)),
         );
-        expect(names(config)).toEqual(['early', 'late']);
+
+        await runPluginConfigurations(makeListConfig([plugin]));
+
+        expect(warn).not.toHaveBeenCalled();
     });
 
-    it('removes a plugin entry with removeStrategyFromList() in the project config', async () => {
-        const config = await runPluginConfigurations(
-            makeListConfig([LatePlugin, EarlyPlugin], removeStrategyFromList(new DefaultEntry(), LateEntry)),
-        );
-        expect(names(config)).toEqual(['early', 'default']);
-    });
-
-    it('takes the removal records out of the list, so the code that reads the option never runs them', async () => {
-        const config = await runPluginConfigurations(
-            makeListConfig([LatePlugin, EarlyPlugin], removeStrategyFromList(new DefaultEntry(), LateEntry)),
-        );
-        const list = config.orderOptions.activeOrderStrategy as ActiveOrderStrategy[];
-        expect(list.map(e => e.name)).toEqual(['early', 'default']);
-    });
-
-    it('does not change the list when the configuration functions run again', async () => {
-        const config = await runPluginConfigurations(
-            makeListConfig([LatePlugin, EarlyPlugin], removeStrategyFromList(new DefaultEntry(), LateEntry)),
-        );
-        await runPluginConfigurations(config);
-        expect(names(config)).toEqual(['early', 'default']);
-    });
-
-    it('does not change or log a list without entries from addStrategyToList()', async () => {
-        const info = vi.spyOn(Logger, 'info');
-        const list = [new DefaultEntry(), new LateEntry()];
-        const config = await runPluginConfigurations(makeListConfig([], list));
-        expect(config.orderOptions.activeOrderStrategy).toBe(list);
-        expect(info).not.toHaveBeenCalled();
-    });
-
-    it('warns when a plugin replaces the list', async () => {
-        const warn = vi.spyOn(Logger, 'warn');
-        @VendurePlugin({
-            configuration: cfg => {
-                cfg.orderOptions.activeOrderStrategy = [new LateEntry()];
-                return cfg;
-            },
-        })
-        class ReplacingPlugin {}
-
-        await runPluginConfigurations(
-            makeListConfig(
-                [EarlyPlugin, ReplacingPlugin],
-                removeStrategyFromList(new DefaultEntry(), LateEntry),
-            ),
-        );
-        expect(warn).toHaveBeenCalledWith(
-            'The plugin "ReplacingPlugin" replaced "orderOptions.activeOrderStrategy" and dropped the entries ' +
-                'default, early and the removal of late. To add an entry, use addStrategyToList(). ' +
-                'To remove an entry, use removeStrategyFromList().',
+    it('refuses a single activeOrderStrategy in the config', async () => {
+        await expect(runPluginConfigurations(makeListConfig([], new DefaultEntry()))).rejects.toThrow(
+            'The config sets orderOptions.activeOrderStrategy to a single value, not an array.',
         );
     });
 
-    it('warns when a plugin removes an entry from the list array in place', async () => {
-        const warn = vi.spyOn(Logger, 'warn');
-        @VendurePlugin({
-            configuration: cfg => {
-                (cfg.orderOptions.activeOrderStrategy as ActiveOrderStrategy[]).splice(0, 1);
-                return cfg;
-            },
-        })
-        class SplicingPlugin {}
+    it('refuses a nested activeOrderStrategy list and names the plugin that set it', async () => {
+        const plugin = pluginSetting('NestingPlugin', existing => [existing, new PluginEntry()]);
 
-        await runPluginConfigurations(
-            makeListConfig([SplicingPlugin], [new DefaultEntry(), new LateEntry()]),
-        );
-        expect(warn).toHaveBeenCalledWith(
-            'The plugin "SplicingPlugin" replaced "orderOptions.activeOrderStrategy" and dropped the entries ' +
-                'default. To add an entry, use addStrategyToList(). To remove an entry, use removeStrategyFromList().',
-        );
-    });
-
-    it('warns about an added entry with the same priority as another entry', async () => {
-        const warn = vi.spyOn(Logger, 'warn');
-        const config = await runPluginConfigurations(makeListConfig([entryPlugin(() => new LateEntry(), 0)]));
-        expect(names(config)).toEqual(['default', 'late']);
-        expect(warn).toHaveBeenCalledWith(
-            'The entries "default" and "late" of "orderOptions.activeOrderStrategy" have the same priority (0), ' +
-                'so they run in plugin order. Give one of them a different priority to remove this warning.',
+        await expect(runPluginConfigurations(makeListConfig([plugin]))).rejects.toThrow(
+            'The plugin "NestingPlugin" sets orderOptions.activeOrderStrategy to an array that contains an entry ' +
+                'which is not a strategy, such as a nested array.',
         );
     });
 });

@@ -54,18 +54,13 @@ import { getDatabaseType } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
 import { applyOwnerFilter } from './owner-filter';
+import { getRowLockSkipReason, RowLockSkipReason } from './row-lock-skip-reason';
 import { readsSellerRowsOnly, restrictToSellerRows } from './seller-read-scope';
 import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
 import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';
 import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
-
-/**
- * The databases on which `lockRow()` and `lockRows()` take locks. SQLite and sql.js support no row
- * locks, and run every write on a single connection.
- */
-const ROW_LOCKING_DB_TYPES: string[] = ['postgres', 'aurora-postgres', 'mysql', 'mariadb', 'aurora-mysql'];
 
 /**
  * @description
@@ -489,20 +484,26 @@ export class TransactionalConnection {
      * rejected by Postgres), or filters, which could leave rows unlocked.
      */
     private getRowLockManager(ctx: RequestContext, options?: LockRowOptions): EntityManager | undefined {
-        if (!ROW_LOCKING_DB_TYPES.includes(this.rawConnection.options.type)) {
-            return undefined;
+        return this.getRowLockSkipReason(ctx, options) ? undefined : this.getTransactionManager(ctx);
+    }
+
+    /**
+     * @description
+     * Why `lockRow()` and `lockRows()` take no lock in the context, or undefined if they take one.
+     * For a caller that warns when it reads without the lock that it relies on.
+     *
+     * @internal
+     */
+    getRowLockSkipReason(ctx: RequestContext, options?: LockRowOptions): RowLockSkipReason | undefined {
+        const queryRunner = this.getTransactionManager(ctx)?.queryRunner;
+        const reason = getRowLockSkipReason(this.rawConnection, queryRunner);
+        if (reason) {
+            return reason;
         }
-        const transactionManager = this.getTransactionManager(ctx);
-        const queryRunner = transactionManager?.queryRunner;
-        // A manager without an active transaction is a `@Transaction('manual')` context whose
-        // transaction has not been started yet, or has already ended. TypeORM refuses a lock there.
-        if (!transactionManager || !queryRunner?.isTransactionActive) {
-            return undefined;
+        if (options?.requireReadCommitted && queryRunner && !this.readsSeeCommitsAfterLock(queryRunner)) {
+            return 'isolation-level';
         }
-        if (options?.requireReadCommitted && !this.readsSeeCommitsAfterLock(queryRunner)) {
-            return undefined;
-        }
-        return transactionManager;
+        return undefined;
     }
 
     /**

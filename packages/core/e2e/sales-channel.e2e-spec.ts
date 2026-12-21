@@ -2,10 +2,7 @@ import { Query, Resolver } from '@nestjs/graphql';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import {
-    DEFAULT_CHANNEL_TOKEN_KEY,
-    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
-} from '@vendure/common/lib/shared-constants';
+import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import {
     Ctx,
     mergeConfig,
@@ -196,8 +193,8 @@ const deleteMarketDocument = graphql(`
 
 /**
  * A SalesChannel is where a sale happens. A Store can have several, each with its own token,
- * which Shop API requests send in the SalesChannel token header (`vendure-token` stays as an
- * alias). Each Store has a default SalesChannel.
+ * which Shop API requests send in the SalesChannel token header. Each Store has a default
+ * SalesChannel.
  */
 describe('SalesChannels', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -228,7 +225,8 @@ describe('SalesChannels', () => {
     // A failed test must not leave its headers to the next one
     afterEach(() => {
         shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
-        shopClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+        shopClient.setHeader(DEFAULT_SALES_CHANNEL_TOKEN_KEY, null);
+        shopClient.setHeader('vendure-token', null);
         shopClient.setMarketCode(null);
     });
 
@@ -334,7 +332,6 @@ describe('SalesChannels', () => {
                 'already has the token',
             );
         });
-
     });
 
     describe('Shop API requests', () => {
@@ -343,13 +340,17 @@ describe('SalesChannels', () => {
             expect(await probe()).toMatchObject({ storeId: defaultStoreId, salesChannelCode: 'app' });
         });
 
-        it('accept the token in the deprecated vendure-token header', async () => {
+        it('do not read the vendure-token header of v3', async () => {
             shopClient.setSalesChannelToken(null);
-            shopClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, app.token);
-            expect(await probe()).toMatchObject({ salesChannelCode: 'app' });
-            // The SalesChannel header wins
-            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
-            expect(await probe()).toMatchObject({ salesChannelCode: DEFAULT_STORE_CODE });
+            shopClient.setHeader('vendure-token', app.token);
+            try {
+                await expectRejects(
+                    () => probe(),
+                    `several SalesChannels, so a Shop API request must name one by its token in the "${DEFAULT_SALES_CHANNEL_TOKEN_KEY}" header`,
+                );
+            } finally {
+                shopClient.setHeader('vendure-token', null);
+            }
         });
 
         it('fail without a token once the Store has several SalesChannels', async () => {
@@ -853,5 +854,45 @@ describe('SalesChannels', () => {
             const { salesChannel } = await adminClient.query(salesChannelDocument, { id: further?.id ?? '' });
             expect(salesChannel).toBeNull();
         });
+    });
+});
+
+/**
+ * A storefront which cannot change the header of v3 yet sets the SalesChannel token key to
+ * `vendure-token`.
+ */
+describe('SalesChannel token key set to vendure-token', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            apiOptions: { salesChannelTokenKey: 'vendure-token' },
+            plugins: [ActiveSalesChannelProbePlugin],
+        }),
+    );
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    it('serves a client which sends the token in the vendure-token header', async () => {
+        shopClient.setHeader('vendure-token', E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const { activeSalesChannelProbe } = await shopClient.query<Probe>(probeDocument);
+        expect(activeSalesChannelProbe).toMatchObject({ salesChannelCode: DEFAULT_STORE_CODE });
+    });
+
+    it('rejects a token which names no SalesChannel', async () => {
+        shopClient.setHeader('vendure-token', 'no-such-token');
+        await expectRejects(
+            () => shopClient.query<Probe>(probeDocument),
+            'No SalesChannel with the token "no-such-token" could be found',
+        );
     });
 });

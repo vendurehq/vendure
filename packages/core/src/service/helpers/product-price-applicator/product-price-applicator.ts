@@ -5,12 +5,8 @@ import DataLoader from 'dataloader';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
-import { CacheKey } from '../../../common/constants';
-import { InternalServerError } from '../../../common/error/errors';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
-import { AddressBasedTaxZoneStrategy } from '../../../config/tax/address-based-tax-zone-strategy';
-import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -18,17 +14,17 @@ import { TaxRate } from '../../../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { SellerService } from '../../services/seller.service';
 import { TaxRateService } from '../../services/tax-rate.service';
-import { ZoneService } from '../../services/zone.service';
-import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
+import { OrderTaxTargetResolver } from '../order-pricing/order-tax-target-resolver';
+import { previewOverlayOf } from '../price-preview/preview-context';
+import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-resolver/carried-catalog-prices';
 import {
     appliedPriceListOf,
     PriceListCatalogOffers,
     PriceListResolutionScope,
     PriceListResolvedPrice,
-    PriceListResolver,
-} from '../price-list-resolver/price-list-resolver';
-import { priceScopeOf } from '../price-list-resolver/price-scope';
-import { previewOverlayOf } from '../price-preview/preview-context';
+    PriceResolver,
+} from '../price-resolver/price-resolver';
+import { priceScopeOf } from '../price-resolver/price-scope';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**
@@ -36,7 +32,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  * This helper is used to apply the correct price to a ProductVariant based on the current context
  * including active Store, any current Order, etc. If you use the {@link TransactionalConnection} to
  * directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
- * always be `null` until you use the `applyChannelPriceAndTax()` method:
+ * always be `null` until you use the `applyStorePriceAndTax()` method:
  *
  * @example
  * ```ts
@@ -50,7 +46,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  *       .findOne(id, { relations: ['taxCategory'] });
  *
  *     await this.productPriceApplicator
- *       .applyChannelPriceAndTax(productVariant, ctx);
+ *       .applyStorePriceAndTax(productVariant, ctx);
  *
  *     return productVariant;
  *   }
@@ -64,9 +60,9 @@ export class ProductPriceApplicator {
     constructor(
         private configService: ConfigService,
         private taxRateService: TaxRateService,
-        private zoneService: ZoneService,
+        private taxTargetResolver: OrderTaxTargetResolver,
         private requestCache: RequestContextCacheService,
-        private priceListResolver: PriceListResolver,
+        private priceResolver: PriceResolver,
         private sellerService: SellerService,
     ) {}
 
@@ -87,7 +83,7 @@ export class ProductPriceApplicator {
      * called. The tax rate and the currency are still applied. Such a variant cannot be bought: the
      * cart gives a `PRICE_MISSING` {@link UnpurchasableVariantError}.
      */
-    async applyChannelPriceAndTax(
+    async applyStorePriceAndTax(
         variant: ProductVariant,
         ctx: RequestContext,
         order?: Order,
@@ -99,7 +95,7 @@ export class ProductPriceApplicator {
     /**
      * @description
      * Returns a copy of the variant with the price and tax of an offer in the Store of the context
-     * applied, as `applyChannelPriceAndTax()` applies the shop's: for a Seller, the catalog price
+     * applied, as `applyStorePriceAndTax()` applies the shop's: for a Seller, the catalog price
      * comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
      * is the shop's own offer. A Seller without a `LISTED` Listing of the variant in the Store has
      * no price. The offers are read from those which the given variant carries, so the variants of a
@@ -163,7 +159,7 @@ export class ProductPriceApplicator {
     /**
      * @description
      * Applies the {@link ProductVariantPriceCalculationStrategy} to a price that the {@link PriceList}s
-     * resolved, for example a buyer price, with the tax zone and rate that `applyChannelPriceAndTax()`
+     * resolved, for example a buyer price, with the tax zone and rate that `applyStorePriceAndTax()`
      * uses for the variant. The variant must have its `taxCategory` joined. For a price of a
      * Seller's offer, pass the `sellerId`, so that the tax zone and rate are those of the Seller's
      * tax origin, as `copyWithOfferPrice()` uses them.
@@ -196,7 +192,7 @@ export class ProductPriceApplicator {
     /**
      * @description
      * Resolves the catalog prices of the given variants in the scope of `ctx`, in one query, unless
-     * a variant already carries its price there. `applyChannelPriceAndTax()` resolves them itself,
+     * a variant already carries its price there. `applyStorePriceAndTax()` resolves them itself,
      * batched with the variants priced in the same tick, so call this first only when pricing
      * variants one after the other, for example in a loop which awaits each one. A variant carries
      * its prices on the object and on its translated copies, so a price written afterwards is seen
@@ -204,7 +200,7 @@ export class ProductPriceApplicator {
      *
      * @since 4.0.0
      */
-    async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
+    async preloadStorePrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
         await Promise.all(variants.map(variant => this.getCatalogOffers(ctx, variant)));
     }
 
@@ -259,43 +255,18 @@ export class ProductPriceApplicator {
         origin?: TaxOrigin,
     ): Promise<{ activeTaxZone: Zone; taxRate: TaxRate }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
-        // The search indexer switches the Store of a single context, and each Store has its own Zones and
-        // TaxRates, so the Store is part of the request cache keys
+        // The search indexer switches the Store of a single context, and each Store has its own
+        // TaxRates, so the Store is part of the request cache key
         const storeId = ctx.store?.id ?? '';
-        const zones = await this.requestCache.get(ctx, `${CacheKey.AllZones}:${storeId}`, () =>
-            this.zoneService.getAllWithMembers(ctx),
-        );
-        const market = ctx.requireMarket();
         const preview = previewOverlayOf(ctx)?.taxEstimate(
-            taxZoneStrategy.constructor === AddressBasedTaxZoneStrategy ||
-                taxZoneStrategy.constructor === DefaultTaxZoneStrategy,
+            taxZoneStrategy.taxZoneSource != null,
             order,
             origin,
         );
-        if (preview) {
-            order = preview.order;
-        }
-        // The Zone of a Seller's origin is not cached: OrderService clears the cached Zone of an Order
-        // by its key when the Order's addresses or Customer change, and a key per Seller would be
-        // left with the Zone of the old address
-        const activeTaxZone = origin
-            ? await taxZoneStrategy.determineTaxZone(ctx, zones, market, order, origin)
-            : await this.requestCache.get(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order?.id), () =>
-                  taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
-              );
-        if (!activeTaxZone) {
-            preview?.unavailable();
-            throw new InternalServerError('error.no-active-tax-zone');
-        }
-        // Not cached on the request, see resolveTaxCountryCode().
-        const countryCode = await resolveTaxCountryCode(
-            taxZoneStrategy,
-            ctx,
-            market,
-            activeTaxZone,
-            order,
-            origin,
-        );
+        const { zone: activeTaxZone, countryCode } = preview
+            ? ((await this.taxTargetResolver.findTaxTarget(ctx, preview.order, origin)) ??
+              preview.unavailable())
+            : await this.taxTargetResolver.determineTaxTarget(ctx, order, origin);
         const taxRate = await this.requestCache.get(
             ctx,
             `applicableTaxRate-${storeId}-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,
@@ -328,7 +299,7 @@ export class ProductPriceApplicator {
             () =>
                 new DataLoader<ID, PriceListCatalogOffers | undefined>(
                     async variantIds => {
-                        const offers = await this.priceListResolver.resolveCatalogOffers(
+                        const offers = await this.priceResolver.resolveCatalogOffers(
                             ctx,
                             variantIds as ID[],
                             scope,

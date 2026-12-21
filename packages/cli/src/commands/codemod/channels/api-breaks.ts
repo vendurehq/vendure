@@ -1,6 +1,7 @@
 import { CallExpression, Node, SourceFile, SyntaxKind, Type } from 'ts-morph';
 
 import { getCoreSymbolName, isCoreSymbol, isDeclaredInVendure } from '../shared/core-symbols.js';
+import { findGraphqlTemplates } from '../shared/graphql-templates.js';
 
 import { PlannedFlag } from './entity-shapes.js';
 import {
@@ -213,6 +214,149 @@ function planRequestContextCreate(call: CallExpression, plan: ApiBreakPlan) {
         const name = property.getNameNode();
         plan.edits.push({ start: name.getStart(), end: name.getEnd(), text: 'salesChannelToken' });
     }
+}
+
+/** The methods renamed with the Channel to Store rename, by the service that has them. */
+const PRICE_API_RENAMES = new Map<string, { services: string[]; to: string }>([
+    [
+        'applyChannelPriceAndTax',
+        { services: ['ProductPriceApplicator', 'ProductVariantService'], to: 'applyStorePriceAndTax' },
+    ],
+    ['applyPriceAdjustmentsIfStale', { services: ['OrderService'], to: 'repriceOrderIfStale' }],
+]);
+
+/** The field of a ProductVariant which takes the out-of-stock threshold of the Store. */
+export const OUT_OF_STOCK_FIELD_RENAME = {
+    from: 'useGlobalOutOfStockThreshold',
+    to: 'useStoreOutOfStockThreshold',
+};
+const OUT_OF_STOCK_FIELD = new RegExp(`\\b${OUT_OF_STOCK_FIELD_RENAME.from}\\b`, 'g');
+
+/** Replaces the old name of the ProductVariant field in a GraphQL document or any text of one. */
+export function renameOutOfStockField(text: string): string {
+    return text.replace(OUT_OF_STOCK_FIELD, OUT_OF_STOCK_FIELD_RENAME.to);
+}
+
+/**
+ * Renames `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()`
+ * to `applyStorePriceAndTax()`, `OrderService.applyPriceAdjustmentsIfStale()` to `repriceOrderIfStale()`, and the
+ * `useGlobalOutOfStockThreshold` field of a ProductVariant to `useStoreOutOfStockThreshold`: as a property of an
+ * object literal or a read, and in `gql` and `graphql` templates. The field is matched by name only, since the
+ * type of an input object is rarely known. `MultiChannelStockLocationStrategy` imported from `@vendure/core` becomes
+ * `MultiStoreStockLocationStrategy`.
+ */
+export function planPriceApiRenames(sourceFile: SourceFile, onNameOnlyRename?: () => void): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
+        const name = access.getName();
+        const rename = PRICE_API_RENAMES.get(name);
+        const service = rename ? getCoreSymbolName(access.getExpression().getType()) : undefined;
+        if (rename && service && rename.services.includes(service)) {
+            const node = access.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: rename.to });
+        } else if (name === OUT_OF_STOCK_FIELD_RENAME.from) {
+            const node = access.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAssignment)) {
+        const node = assignment.getNameNode();
+        if (node.getText() === OUT_OF_STOCK_FIELD_RENAME.from) {
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    for (const shorthand of sourceFile.getDescendantsOfKind(SyntaxKind.ShorthandPropertyAssignment)) {
+        const node = shorthand.getNameNode();
+        if (node.getText() === OUT_OF_STOCK_FIELD_RENAME.from) {
+            // Keeps the local variable of the old name, which the shorthand read
+            edits.push({
+                start: node.getStart(),
+                end: node.getEnd(),
+                text: `${OUT_OF_STOCK_FIELD_RENAME.to}: ${OUT_OF_STOCK_FIELD_RENAME.from}`,
+            });
+        }
+    }
+    edits.push(...planRenamedImports(sourceFile));
+    for (const template of findGraphqlTemplates(sourceFile)) {
+        const start = template.getStart() + 1;
+        const source = sourceFile.getFullText().slice(start, template.getEnd() - 1);
+        for (const match of source.matchAll(OUT_OF_STOCK_FIELD)) {
+            const from = start + (match.index ?? 0);
+            edits.push({ start: from, end: from + match[0].length, text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    if (edits.some(edit => edit.text.includes(OUT_OF_STOCK_FIELD_RENAME.to))) {
+        onNameOnlyRename?.();
+    }
+    return edits;
+}
+
+/**
+ * Names imported from `@vendure/core` or `@vendure/common` which v4 renames. When a file imports
+ * one, the import specifier and each use of it are renamed. An aliased import (`X as Y`) keeps its
+ * alias, and only the imported name changes.
+ */
+const RENAMED_IMPORTS = new Map<string, string>([
+    ['MultiChannelStockLocationStrategy', 'MultiStoreStockLocationStrategy'],
+    ['DEFAULT_CHANNEL_TOKEN_KEY', 'DEFAULT_SALES_CHANNEL_TOKEN_KEY'],
+]);
+
+function planRenamedImports(sourceFile: SourceFile): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const declaration of sourceFile.getImportDeclarations()) {
+        const module = declaration.getModuleSpecifierValue();
+        if (module !== '@vendure/core' && !module.startsWith('@vendure/common')) {
+            continue;
+        }
+        for (const specifier of declaration.getNamedImports()) {
+            const from = specifier.getName();
+            const to = RENAMED_IMPORTS.get(from);
+            if (!to) {
+                continue;
+            }
+            const nameNode = specifier.getNameNode();
+            edits.push({ start: nameNode.getStart(), end: nameNode.getEnd(), text: to });
+            if (specifier.getAliasNode()) {
+                continue;
+            }
+            for (const identifier of sourceFile.getDescendantsOfKind(SyntaxKind.Identifier)) {
+                if (
+                    identifier.getText() === from &&
+                    !specifier.containsRange(identifier.getPos(), identifier.getEnd())
+                ) {
+                    edits.push({ start: identifier.getStart(), end: identifier.getEnd(), text: to });
+                }
+            }
+        }
+    }
+    return edits;
+}
+
+/**
+ * Renames the `channelTokenKey` of the `apiOptions` of a config to `salesChannelTokenKey`, which
+ * takes the same value. A config which already sets `salesChannelTokenKey` is left alone and reported with
+ * `onLeft`, since the two cannot both be set.
+ */
+export function planApiOptionsRenames(sourceFile: SourceFile, onLeft?: (line: number) => void): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAssignment)) {
+        const options = assignment.getParent();
+        const owner = options.getParent();
+        if (
+            assignment.getName() === 'channelTokenKey' &&
+            Node.isObjectLiteralExpression(options) &&
+            Node.isPropertyAssignment(owner) &&
+            owner.getName() === 'apiOptions'
+        ) {
+            if (options.getProperty('salesChannelTokenKey')) {
+                onLeft?.(assignment.getStartLineNumber());
+                continue;
+            }
+            const node = assignment.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: 'salesChannelTokenKey' });
+        }
+    }
+    return edits;
 }
 
 function flagExternalAuthRoles(call: CallExpression, plan: ApiBreakPlan) {

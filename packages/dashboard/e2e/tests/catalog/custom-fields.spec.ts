@@ -5,6 +5,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Custom fields are configured in global-setup.ts on the Product entity.
@@ -671,6 +672,43 @@ test.describe('Custom Fields', () => {
             await expect(item.getByRole('combobox', { name: 'Change selection' })).toBeDisabled();
         }
         expect(objectLookups).toEqual([]);
+    });
+});
+
+test.describe('Price list custom fields', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    // A price list has custom fields like the other entities, so its detail page shows and saves them
+    test('shows and saves a custom field on the price list page', async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { priceLists } = await client.gql(`query { priceLists { items { id } } }`);
+        const priceListId = priceLists.items[0].id;
+
+        await page.goto(`/price-lists/${priceListId}`);
+        const dp = detailPage(page);
+        const noteInput = dp.formItem('Internal Note').getByRole('textbox');
+        await expect(noteInput).toBeVisible({ timeout: 10_000 });
+        await noteInput.fill('Checked by finance');
+        await saveScreenshot(page, 'price-list-custom-field');
+        await Promise.all([
+            page.waitForResponse(
+                response =>
+                    response.url().includes('/admin-api') &&
+                    response.request().postData()?.includes('UpdatePriceList') === true &&
+                    response.status() === 200,
+            ),
+            page.getByRole('button', { name: 'Update', exact: true }).click(),
+        ]);
+        const { priceList } = await client.gql(
+            `query ($id: ID!) { priceList(id: $id) { customFields { internalNote } } }`,
+            { id: priceListId },
+        );
+        expect(priceList.customFields.internalNote).toBe('Checked by finance');
+        await client.gql(
+            `mutation ($input: UpdatePriceListInput!) { updatePriceList(input: $input) { id } }`,
+            { input: { id: priceListId, customFields: { internalNote: null } } },
+        );
     });
 });
 

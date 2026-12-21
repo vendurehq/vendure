@@ -139,6 +139,6 @@ const { loading, error, data } = useQuery(GET_PRODUCT_LIST, {
 This is an example using Apollo Client in React. The same principle applies to any GraphQL client library - set the `'vendure-sales-channel-token'` header to the token of the desired SalesChannel.
 :::
 
-With the above header set, the API call is made in the Store of that SalesChannel, and the response contains only what its assortment sells. The `apiOptions.salesChannelTokenKey` option changes the header name. The deprecated `vendure-token` header (`apiOptions.channelTokenKey`) is read when a request sends no SalesChannel token.
+With the above header set, the API call is made in the Store of that SalesChannel, and the response contains only what its assortment sells. The `apiOptions.salesChannelTokenKey` option changes the header name. The `vendure-token` header of v3 is not read. A storefront that cannot change its header yet sets `salesChannelTokenKey: 'vendure-token'`.
 
 An Admin API request names a Store with the Store header (`apiOptions.storeHeaderKey`).

@@ -406,7 +406,7 @@ Before the removal drops each table, it applies or lists what v3 servers changed
 
 ## Update your storefront
 
-- **Send the token in `vendure-sales-channel-token`.** The `vendure-token` header (`apiOptions.channelTokenKey`) is deprecated in v4.0, and is still read when a request sends no token in `vendure-sales-channel-token` (`apiOptions.salesChannelTokenKey`). Every v3 token keeps working.
+- **Send the token in `vendure-sales-channel-token`.** The `vendure-token` header (`apiOptions.channelTokenKey`) is not read in v4.0. Every v3 token keeps working in the new header. If a storefront cannot change its header yet, set `apiOptions.salesChannelTokenKey` to `'vendure-token'`. A token that names no SalesChannel fails, also in an installation with one Store.
 - **Send a token when there is more than one SalesChannel.** A Shop API request without a token gets the only SalesChannel of the installation. When there are several Stores, or a Store with several SalesChannels, the request fails with `error.sales-channel-token-required`. In a marketplace, the marketplace Store gets a SalesChannel for each pure Seller's token, so a storefront that sent no token in v3 must send one.
 - **`?currencyCode=` no longer chooses the currency.** A request is in the currency of its Market. Name the Market by its code in the `vendure-market` header or query parameter. A request which still sends `?currencyCode=` works only when it names the currency of its Market.
 - **Read the Seller's offer** for [variants that only a Seller sells](#variants-that-only-a-seller-sells).

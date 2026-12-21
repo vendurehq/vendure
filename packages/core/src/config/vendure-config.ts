@@ -9,7 +9,6 @@ import type { RequestContext } from '../api/common/request-context';
 import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
-import type { Customer } from '../entity/customer/customer.entity';
 import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
 import { ScheduledTask } from '../scheduler/scheduled-task';
@@ -160,31 +159,19 @@ export interface ApiOptions {
      * The request header or query parameter name that carries the token of the request's
      * {@link SalesChannel} (and therefore identifies its Store).
      *
-     * If the request omits `salesChannelTokenKey`, Vendure reads the deprecated `channelTokenKey`
-     * instead.
-     *
      * A Shop API request without a token resolves to the Store's single SalesChannel, or fails if
      * the Store has multiple SalesChannels. Admin API requests and custom routes without a token
      * use the Store's default SalesChannel.
      *
-     * An unrecognized token in `salesChannelTokenKey` always fails, even when only one
-     * SalesChannel exists. By contrast, an unrecognized token in the deprecated `channelTokenKey`
-     * falls back to that single SalesChannel, matching pre-v4.0 behaviour.
+     * An unrecognized token always fails, even when only one SalesChannel exists.
+     *
+     * A storefront which still sends the `vendure-token` header of v3 can keep it, by setting this
+     * option to `'vendure-token'`.
      *
      * @default 'vendure-sales-channel-token'
      * @since 4.0.0
      */
     salesChannelTokenKey?: string;
-    /**
-     * @description
-     * The request header or query parameter name which Vendure reads the {@link SalesChannel}
-     * token from when the request omits `salesChannelTokenKey`. Tokens should be sent in
-     * `salesChannelTokenKey`.
-     *
-     * @default 'vendure-token'
-     * @deprecated Send the token in `salesChannelTokenKey`.
-     */
-    channelTokenKey?: string;
     /**
      * @description
      * The request header or query parameter name that specifies the request's {@link Market} code.
@@ -201,8 +188,8 @@ export interface ApiOptions {
      * for that Store; otherwise the request fails with a `ForbiddenError`.
      *
      * For a global administrator, omitting `storeHeaderKey` creates a global context. When
-     * `storeHeaderKey` is omitted, Vendure falls back to the deprecated `channelTokenKey` and
-     * resolves the Store of that SalesChannel.
+     * `storeHeaderKey` is omitted, Vendure resolves the Store of the SalesChannel which the
+     * request names with `salesChannelTokenKey`, if it names one.
      *
      * @default 'vendure-store'
      * @since 4.0.0
@@ -747,8 +734,9 @@ export interface AuthOptions {
  *
  * An administrator with the `ImpersonateCustomer` permission calls the
  * `createCustomerImpersonationCode` mutation of the Admin API. It returns a one-time code, valid
- * for 60 seconds, and the storefront URL built by `getStorefrontUrl`. The storefront exchanges
- * the code for a session with the `startImpersonationSession` mutation of the Shop API.
+ * for 60 seconds, and the storefront URL from `getStorefrontUrl()` of the `impersonationStrategy`.
+ * The storefront exchanges the code for a session with the `startImpersonationSession` mutation
+ * of the Shop API.
  *
  * @docsCategory auth
  * @since 4.0.0
@@ -767,29 +755,8 @@ export interface CustomerImpersonationOptions {
     sessionDuration?: string | number;
     /**
      * @description
-     * Returns the URL of the storefront page which exchanges the code for a session. The
-     * Dashboard opens this URL in a new tab. Without this function, the
-     * `createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
-     * administrator that logging in as a Customer is not configured.
-     *
-     * The code is a credential until it is used or expires. Put it in the URL fragment, or let
-     * the storefront page redirect to a URL without the code at once, so that it does not stay
-     * in browser history, server logs or `Referer` headers.
-     *
-     * @example
-     * ```ts
-     * getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
-     * ```
-     *
-     * @default undefined
-     */
-    getStorefrontUrl?: (
-        ctx: RequestContext,
-        input: { code: string; customer: Customer; expiresAt: Date },
-    ) => string | undefined | Promise<string | undefined>;
-    /**
-     * @description
-     * Decides whether an administrator may log in as a given Customer.
+     * Decides whether an administrator may log in as a given Customer, and returns the URL of the
+     * storefront page which exchanges the code.
      *
      * @default DefaultCustomerImpersonationStrategy
      */
@@ -852,20 +819,14 @@ export interface OrderOptions {
      * `ROUNDING_LIMIT_EXCEEDED` pricing problem and logs an error, so the Order can't move to
      * `ArrangingPayment` until the difference is explained.
      *
-     * The default is one of the currency's smallest units (such as one cent) per tax line on the
-     * Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
-     * larger limit. A function gets the RequestContext, the Order as priced and the default
-     * limit, and may return a Promise, so the limit can depend on the Store or the currency.
-     * The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
-     * and totals, but not its Stores, payments, fulfillments, modifications or seller Orders.
-     * Read the Store from the RequestContext.
+     * When it is not set, the limit is one of the currency's smallest units (such as one cent)
+     * per tax line on the Order. A store with cash rounding, or an external price service that
+     * rounds to 0.05, sets a larger limit. A limit that depends on the Order, such as on its
+     * currency, comes from the `roundingPartLimit()` method of the {@link OrderPricingStrategy}.
      *
-     * @default (ctx, order, defaultLimit) => defaultLimit
      * @since 4.0.0
      */
-    roundingPartLimit?:
-        | number
-        | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
+    roundingPartLimit?: number;
     /**
      * @description
      * Allows the definition of custom states and transition logic for the order process state machine.
@@ -960,19 +921,16 @@ export interface OrderOptions {
     orderPlacedStrategy?: OrderPlacedStrategy;
     /**
      * @description
-     * Defines the strategy used to determine the active Order when interacting with Shop API operations
+     * Defines the strategies used to determine the active Order when interacting with Shop API operations
      * such as `activeOrder` and `addItemToOrder`. By default, the strategy uses the active Session.
      *
-     * Note that if multiple strategies are defined, they will be checked in order and the first one that
-     * returns an Order will be used.
-     *
-     * A plugin adds an entry with {@link addStrategyToList}, and a project removes an entry with
-     * {@link removeStrategyFromList}. Core then sorts the list by priority.
+     * The strategies are checked in array order, and the first one that returns an Order is used.
+     * A plugin adds a strategy by assigning a new array that contains the existing entries.
      *
      * @since 1.9.0
-     * @default DefaultActiveOrderStrategy
+     * @default [DefaultActiveOrderStrategy]
      */
-    activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
+    activeOrderStrategy?: Array<ActiveOrderStrategy<any>>;
     /**
      * @description
      * Defines how Orders will be split amongst multiple Sellers in a multivendor scenario.
@@ -1818,7 +1776,7 @@ export interface RuntimeVendureConfig extends Required<VendureConfig> {
     importExportOptions: Required<ImportExportOptions>;
     jobQueueOptions: Required<JobQueueOptions>;
     schedulerOptions: Required<Omit<SchedulerOptions, 'timezone'>> & SchedulerOptions;
-    orderOptions: Required<OrderOptions>;
+    orderOptions: Required<Omit<OrderOptions, 'roundingPartLimit'>> & OrderOptions;
     promotionOptions: Required<PromotionOptions>;
     shippingOptions: Required<ShippingOptions>;
     taxOptions: Required<TaxOptions>;

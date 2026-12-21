@@ -65,11 +65,6 @@ import {
     StoreStockSetting,
     StoreStockSettingsEvent,
 } from '../../event-bus/events/store-stock-settings-event';
-import {
-    CatalogLinkOwner,
-    ASSORTMENT_LINKS,
-    catalogLinksExist,
-} from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -77,6 +72,11 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../helpers/price-list/base-price-lists';
+import {
+    ASSORTMENT_LINKS,
+    CatalogLinkOwner,
+    catalogLinksExist,
+} from '../helpers/store-enabled-checker/catalog-gates';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isWriteConflict } from '../helpers/utils/is-write-conflict';
 import { findMarketIdsWithOrders } from '../helpers/utils/market-deletion-guards';

@@ -998,7 +998,7 @@ describe('Default search plugin', () => {
                     productVariant(id: $id) {
                         id
                         tracksInventory
-                        useGlobalOutOfStockThreshold
+                        useStoreOutOfStockThreshold
                     }
                 }
             `);
@@ -1019,7 +1019,7 @@ describe('Default search plugin', () => {
             const keptInStock: string[] = [];
             for (const id of before) {
                 const { productVariant } = await adminClient.query(getVariantThresholdSettings, { id });
-                if (!productVariant!.tracksInventory || !productVariant!.useGlobalOutOfStockThreshold) {
+                if (!productVariant!.tracksInventory || !productVariant!.useStoreOutOfStockThreshold) {
                     keptInStock.push(id);
                 }
             }

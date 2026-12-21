@@ -182,8 +182,8 @@ export class UnverifiedExternalEmailError extends I18nError {
  * @since 4.0.0
  */
 export class SalesChannelNotFoundError extends I18nError {
-    constructor(token: string) {
-        super('error.sales-channel-not-found', { token }, 'SALES_CHANNEL_NOT_FOUND', LogLevel.Info);
+    constructor(token: string, header: string) {
+        super('error.sales-channel-not-found', { token, header }, 'SALES_CHANNEL_NOT_FOUND', LogLevel.Info);
     }
 }
 

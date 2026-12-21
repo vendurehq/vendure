@@ -3,6 +3,7 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { prorate } from '../../../common/order-pricing/largest-remainder';
 import {
     hasCancelledUnits,
     lineWithTaxBasis,
@@ -25,8 +26,6 @@ import {
     setShippingLineOption,
     ShippingCalculator,
 } from '../shipping-calculator/shipping-calculator';
-
-import { prorate } from './prorate';
 
 /**
  * The services that the promotion and shipping steps of order pricing use. `recalculateTotals`
@@ -51,7 +50,7 @@ export interface OrderPricingStepDeps {
     onOrderLevelDiscount?: (adjustmentSource: string, amount: number) => void;
     /**
      * Convert every promotion amount to the line's price basis and round it once. Without it, only
-     * quoted lines are converted (`OrderLine.getAdjustmentAmount`). Set by the v4 default pricing
+     * quoted lines are converted ({@link quotedLineAdjustmentAmount}). Set by the v4 default pricing
      * strategy (#5947).
      */
     convertEveryPromotionAmount?: boolean;
@@ -60,7 +59,7 @@ export interface OrderPricingStepDeps {
 /**
  * @description
  * A promotion amount in the Store's tax basis, converted to the line's tax basis and rounded
- * once on the line total. Unlike `OrderLine.getAdjustmentAmount`, this applies to every line,
+ * once on the line total. Unlike {@link quotedLineAdjustmentAmount}, this applies to every line,
  * not only to quoted ones (#5947).
  */
 export function promotionAmountInLineBasis(line: OrderLine, amount: number, includesTax: boolean): number {
@@ -79,7 +78,32 @@ function adjustmentAmount(
 ): number {
     return deps.convertEveryPromotionAmount
         ? promotionAmountInLineBasis(line, amount, includesTax)
-        : line.getAdjustmentAmount(amount, includesTax);
+        : quotedLineAdjustmentAmount(line, amount, includesTax);
+}
+
+/**
+ * Converts a promotion amount in the tax basis of the Store to the tax basis of the line's quote,
+ * rounded once on the line total. A line without a quote keeps the amount as the action returned
+ * it. {@link promotionAmountInLineBasis} converts every line.
+ */
+export function quotedLineAdjustmentAmount(line: OrderLine, amount: number, includesTax: boolean): number {
+    return line.isQuoted() ? promotionAmountInLineBasis(line, amount, includesTax) : amount;
+}
+
+/**
+ * Adds an adjustment to a line. It limits the amount so that the adjustment never takes the line
+ * below zero, and it drops an adjustment of zero.
+ */
+export function addLineAdjustment(line: OrderLine, adjustment: Adjustment): void {
+    const maxDiscount =
+        (line.listPriceIncludesTax ? line.proratedLinePriceWithTax : line.proratedLinePrice) * -1;
+    const limitedAdjustment: Adjustment = {
+        ...adjustment,
+        amount: Math.max(maxDiscount, adjustment.amount),
+    };
+    if (limitedAdjustment.amount !== 0) {
+        line.adjustments = line.adjustments.concat(limitedAdjustment);
+    }
 }
 
 /**
@@ -130,7 +154,7 @@ export async function applyOrderItemPromotions(
                 const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
                 const adjustment = await promotion.apply(ctx, { orderLine: line }, state);
                 if (adjustment) {
-                    line.addAdjustment({
+                    addLineAdjustment(line, {
                         ...adjustment,
                         amount: adjustmentAmount(
                             deps,
@@ -245,7 +269,7 @@ export async function distributeOrderDiscount(
     let sharedAmount = 0;
     order.lines.forEach((line, i) => {
         sharedAmount += storedShares[i];
-        line.addAdjustment({
+        addLineAdjustment(line, {
             amount: storedShares[i],
             adjustmentSource: adjustment.adjustmentSource,
             description: adjustment.description,
@@ -373,7 +397,7 @@ function shareOrderDiscount(
     }
     // A discount is negative, so each line's room is its prorated price as a negative amount.
     const room = lines.map(lineRoom);
-    const placedInChannelBasis = lines.map(() => 0);
+    const placedInStoreBasis = lines.map(() => 0);
     const shares = lines.map(() => 0);
     // As in prorate(), lines that all weigh 0 share the discount equally. Otherwise a line that
     // weighs 0 takes none of it.
@@ -391,16 +415,16 @@ function shareOrderDiscount(
         );
         const filled: number[] = [];
         open.forEach((i, k) => {
-            const inChannelBasis = placedInChannelBasis[i] + split[k];
-            const inLineBasis = adjustmentAmount(deps, lines[i], inChannelBasis, includesTax);
+            const inStoreBasis = placedInStoreBasis[i] + split[k];
+            const inLineBasis = adjustmentAmount(deps, lines[i], inStoreBasis, includesTax);
             if (inLineBasis <= room[i]) {
                 // The line takes only its prorated price; the rest of its share goes to the others,
                 // except the part that the weights give its cancelled units, up to what those units
                 // could take at the line's price per unit. That part stays with them (OSS-1820 will
                 // store it on the CancellationLine).
                 shares[i] = room[i];
-                const taken = amountInChannelBasis(deps, lines[i], room[i], includesTax);
-                const cancelledPart = roundMoney((inChannelBasis * cancelledWeights[i]) / lineWeights[i]);
+                const taken = amountInStoreBasis(deps, lines[i], room[i], includesTax);
+                const cancelledPart = roundMoney((inStoreBasis * cancelledWeights[i]) / lineWeights[i]);
                 // Only units that were placed and are gone count. An active order's lines have an
                 // orderPlacedQuantity of 0, and a modification can add units.
                 const { quantity } = lines[i];
@@ -412,15 +436,15 @@ function shareOrderDiscount(
                         : -roundMoney(
                               lineWithTaxBasis(lines[i], lines[i].listPrice, includesTax) * cancelledUnits,
                           );
-                const kept = Math.max(inChannelBasis - taken, cancelledPart, cancelledRoom);
-                placedInChannelBasis[i] = taken + kept;
+                const kept = Math.max(inStoreBasis - taken, cancelledPart, cancelledRoom);
+                placedInStoreBasis[i] = taken + kept;
                 filled.push(i);
             } else {
                 shares[i] = inLineBasis;
-                placedInChannelBasis[i] = inChannelBasis;
+                placedInStoreBasis[i] = inStoreBasis;
             }
         });
-        remaining = amount - placedInChannelBasis.reduce((total, share) => total + share, 0);
+        remaining = amount - placedInStoreBasis.reduce((total, share) => total + share, 0);
         if (!filled.length) {
             break;
         }
@@ -432,7 +456,7 @@ function shareOrderDiscount(
 /**
  * The inverse of `adjustmentAmount`: a share in the line's price basis, in the Store's basis.
  */
-function amountInChannelBasis(
+function amountInStoreBasis(
     deps: OrderPricingStepDeps,
     line: OrderLine,
     amount: number,
@@ -456,7 +480,9 @@ export async function applyShippingPromotions(
     const pricedShippingLines = order.shippingLines.filter(line => line.shippingMethodId != null);
     const applicableOrderPromotions = await filterAsync(promotions, p => p.test(ctx, order).then(Boolean));
     // Without an applicable promotion, the adjustments assigned earlier are removed.
-    pricedShippingLines.forEach(line => line.clearAdjustments());
+    pricedShippingLines.forEach(line => {
+        line.adjustments = [];
+    });
     // The totals and tax amounts follow each change, so that each promotion sees current values
     deps.recalculateTotals(order);
     for (const promotion of applicableOrderPromotions) {
@@ -491,7 +517,7 @@ async function applyPromotionToShippingLines(
     for (const shippingLine of shippingLines) {
         const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
         if (adjustment && adjustment.amount !== 0) {
-            shippingLine.addAdjustment(adjustment);
+            shippingLine.adjustments = shippingLine.adjustments.concat(adjustment);
             discounted = true;
         }
     }
@@ -587,17 +613,16 @@ export function capShippingDiscounts(order: Order) {
         if (discount <= maxDiscount) {
             continue;
         }
-        const factor = maxDiscount / discount;
-        let remaining = maxDiscount;
+        // The discounts add up to the price exactly, and none is scaled above itself or below 0.
+        // A positive PROMOTION adjustment weighs nothing, so it is scaled to 0 with the rest.
+        const scaled = prorate(
+            promotionAdjustments.map(a => Math.max(0, -a.amount)),
+            maxDiscount,
+        );
         shippingLine.adjustments = shippingLine.adjustments.map(adjustment => {
-            if (adjustment.type !== AdjustmentType.PROMOTION) {
-                return adjustment;
-            }
-            const isLast = adjustment === promotionAdjustments[promotionAdjustments.length - 1];
-            // The last one takes the rounding remainder, so the discount equals the price exactly
-            const amount = isLast ? remaining : Math.round(-adjustment.amount * factor);
-            remaining -= amount;
-            return { ...adjustment, amount: -amount };
+            const i = promotionAdjustments.indexOf(adjustment);
+            // `|| 0`, so that a discount scaled to nothing is 0 rather than -0
+            return i === -1 ? adjustment : { ...adjustment, amount: -scaled[i] || 0 };
         });
     }
 }

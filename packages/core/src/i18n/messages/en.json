@@ -200,7 +200,7 @@
     "market-language-not-available": "The language \"{ languageCode }\" is not one of the available languages in the GlobalSettings",
     "market-not-in-store": "The MarketResolutionStrategy returned the Market { marketId }, which is not a Market of the Store \"{ storeCode }\"",
     "market-store-required": "A Market belongs to a Store: pass a storeId in a global context",
-    "sales-channel-not-found": "No SalesChannel with the token \"{ token }\" could be found",
+    "sales-channel-not-found": "No SalesChannel with the token \"{ token }\" could be found. The token is read from the \"{ header }\" header, not from the \"vendure-token\" header of v3",
     "sales-channel-store-required": "A SalesChannel belongs to a Store: pass a storeId in a global context",
     "sales-channel-code-taken": "The Store already has a SalesChannel with the code \"{ code }\"",
     "sales-channel-token-taken": "Another SalesChannel already has the token \"{ token }\"",

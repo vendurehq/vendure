@@ -20,7 +20,7 @@ For details, see [Storefront changes](/developer-guide/migrating-from-v3/role-as
 
 In v4 a storefront token names a SalesChannel, and through it a Store. The migration turns each v3 Channel token into a SalesChannel token, unchanged, so every token keeps working. See [What a v3 Channel becomes](/developer-guide/migrating-from-v3/channels#what-a-v3-channel-becomes).
 
-- **Send the token in the `vendure-sales-channel-token` header** (`apiOptions.salesChannelTokenKey`), or the query parameter of that name. The `vendure-token` header (`apiOptions.channelTokenKey`) is deprecated in v4.0. It is still read when a request sends no token in `vendure-sales-channel-token`.
+- **Send the token in the `vendure-sales-channel-token` header** (`apiOptions.salesChannelTokenKey`), or the query parameter of that name. The `vendure-token` header (`apiOptions.channelTokenKey`) is not read in v4.0. A storefront that cannot change its header yet sets `apiOptions.salesChannelTokenKey` to `'vendure-token'`.
 - **A Store with several SalesChannels needs a token.** A Shop API request without a token gets the only SalesChannel of its Store. When the Store has several, the request fails with `error.sales-channel-token-required`. In a v3 marketplace, the migration adds a SalesChannel to the marketplace Store for each Seller's token, so a storefront which sent no token in v3 must now send its own.
 
 ## The `currencyCode` query parameter

@@ -50,8 +50,8 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
     productId: ID;
     @Column({ default: 0 })
     outOfStockThreshold: number;
-    @Column({ default: true })
-    useGlobalOutOfStockThreshold: boolean;
+    @Column({ name: 'useGlobalOutOfStockThreshold', default: true })
+    useStoreOutOfStockThreshold: boolean;
     @Column({ type: 'varchar', default: GlobalFlag.INHERIT })
     trackInventory: GlobalFlag;
     @OneToMany(type => StockLevel, stockLevel => stockLevel.productVariant)
@@ -187,7 +187,7 @@ variant has no price.
 
 Specifies the value of stockOnHand at which the ProductVariant is considered
 out of stock.
-### useGlobalOutOfStockThreshold
+### useStoreOutOfStockThreshold
 
 <MemberInfo kind="property" type={`boolean`}  since="4.0.0 - The threshold is taken from the Store, not from the GlobalSettings"  />
 

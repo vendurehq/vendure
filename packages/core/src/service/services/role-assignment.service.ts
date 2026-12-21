@@ -371,6 +371,8 @@ export class RoleAssignmentService {
     async isSoleSuperAdminHolder(ctx: RequestContext, userId: ID): Promise<boolean> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         await withLockIfSupported(
+            ctx,
+            this.connection,
             this.connection
                 .getRepository(ctx, Role)
                 .createQueryBuilder('role')
@@ -379,6 +381,8 @@ export class RoleAssignmentService {
             qb => qb.getOne(),
         );
         const holders = await withLockIfSupported(
+            ctx,
+            this.connection,
             this.enabledSuperAdminHolders(ctx, superAdminRole.id).select('user.id', 'userId'),
             'pessimistic_read',
             qb => qb.getRawMany<{ userId: ID }>(),
