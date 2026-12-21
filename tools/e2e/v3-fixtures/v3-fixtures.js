@@ -300,9 +300,8 @@ async function dumpMysql(connection, database, file) {
         dateStrings: true,
         supportBigNumbers: true,
         bigNumberStrings: true,
-        // JSON columns as their text, which an INSERT takes back. MariaDB stores JSON as LONGTEXT,
-        // and newer mysql2 releases parse it too (its extended type is json): a parsed JSON
-        // string was written back without its quotes and failed MariaDB's json_valid() check.
+        // Return JSON columns as unparsed text, so that the INSERT statements can load them.
+        // mysql2 parses the JSON columns of MariaDB (LONGTEXT) unless this is set.
         jsonStrings: true,
     });
     try {
