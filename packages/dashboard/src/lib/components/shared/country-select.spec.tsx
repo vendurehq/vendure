@@ -39,7 +39,7 @@ async function renderSelect(element: React.ReactElement) {
 describe('CountrySelect', () => {
     it('shows the country of a code by default', async () => {
         const { container, unmount } = await renderSelect(<CountrySelect value="AT" onChange={vi.fn()} />);
-        expect(container.textContent).toContain('Austria');
+        expect(container.textContent).toContain('Austria (AT)');
         unmount();
     });
 
@@ -47,13 +47,23 @@ describe('CountrySelect', () => {
         const { container, unmount } = await renderSelect(
             <CountrySelect valueKey="id" value="1" onChange={vi.fn()} />,
         );
-        expect(container.textContent).toContain('Germany');
+        expect(container.textContent).toContain('Germany (DE)');
         unmount();
     });
 
-    it('keeps a saved code of a country that is not enabled selectable', async () => {
-        const { container, unmount } = await renderSelect(<CountrySelect value="GB" onChange={vi.fn()} />);
+    it('keeps a saved code of a country that is not enabled selectable when clearable', async () => {
+        const { container, unmount } = await renderSelect(
+            <CountrySelect clearable value="GB" onChange={vi.fn()} />,
+        );
         expect(container.textContent).toContain('GB');
+        unmount();
+    });
+
+    it('shows nothing selected for a saved id that is not an enabled country', async () => {
+        const { container, unmount } = await renderSelect(
+            <CountrySelect valueKey="id" value="99" onChange={vi.fn()} />,
+        );
+        expect(container.textContent).not.toContain('99');
         unmount();
     });
 

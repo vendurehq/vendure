@@ -68,10 +68,11 @@ export type CountrySelectProps =
  *
  * - By default it selects one country and reports its code. `valueKey="id"` reports its id.
  * - `clearable` adds a "None" entry that reports `null`.
- * - `multiple` is a searchable select of several countries, reported by id.
+ * - `multiple` is a searchable select of several countries, reported by id. It searches every
+ *   country, enabled or not, as the multi-select of a Market always did.
  *
- * A single select keeps a saved value that is not an enabled country selectable, so that saving
- * the form does not drop it. A single select never gets an `undefined` value: Base UI decides on
+
+ * A single select never gets an `undefined` value: Base UI decides on
  * its first render whether a Select is controlled, by testing `value !== undefined`, and a form
  * renders once before react-hook-form has applied the saved value. Passing `undefined` on that
  * render would leave the Select uncontrolled for good, so the saved country would never appear.
@@ -119,14 +120,19 @@ function SingleCountrySelect(props: Readonly<SingleCountrySelectProps | Clearabl
     }
 
     const countries = data?.countries.items ?? [];
-    // A saved value that is not an enabled country stays selectable, labelled by the value itself.
-    const options = [
-        ...countries.map(country => ({ key: country[valueKey], name: country.name })),
-        ...(value && !countries.some(country => country[valueKey] === value)
-            ? [{ key: value, name: value }]
-            : []),
-    ];
+    const options = countries.map(country => ({
+        key: country[valueKey],
+        name: `${country.name} (${country.code})`,
+    }));
+    // A clearable select keeps a saved code of a country that is not enabled selectable, so that
+    // saving the form does not drop it. Any other select shows nothing selected for such a value.
+    if (clearable && valueKey === 'code' && value && !options.some(option => option.key === value)) {
+        options.push({ key: value, name: value });
+    }
     const noneLabel = t`None`;
+    // Base UI prints the raw value of a Select when no item has it, so an unknown value is not passed
+    const known = !!value && options.some(option => option.key === value);
+    const selected = known ? value : clearable ? NO_COUNTRY : '';
 
     return (
         <Select
@@ -134,7 +140,7 @@ function SingleCountrySelect(props: Readonly<SingleCountrySelectProps | Clearabl
                 ...(clearable ? { [NO_COUNTRY]: noneLabel } : {}),
                 ...Object.fromEntries(options.map(option => [option.key, option.name])),
             }}
-            value={value || (clearable ? NO_COUNTRY : '')}
+            value={selected}
             disabled={disabled}
             onValueChange={newValue => {
                 // The Select has no clear affordance of its own, so an empty value only arrives if

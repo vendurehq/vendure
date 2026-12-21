@@ -131,10 +131,11 @@ const PRODUCT_UPDATE_PERMISSIONS = ['UpdateCatalog', 'UpdateProduct'] as const;
 const VARIANT_UPDATE_PERMISSIONS = ['UpdateCatalog'] as const;
 
 /**
- * The search term and the page of a listings table. A new owner or scope starts again with no
- * search on the first page.
+ * The search term and the page of a listings table. A new `resetKey` (the owner of the listings)
+ * or scope starts again with no search on the first page. The reset also runs on mount, which
+ * changes nothing there.
  */
-function useListingSearchPaging(ownerId: string, scopeKey: string) {
+function useListingSearchPaging(resetKey: string, scopeKey: string) {
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
     const [pageState, setPageState] = useState({ page: 0, search: '' });
@@ -153,7 +154,7 @@ function useListingSearchPaging(ownerId: string, scopeKey: string) {
     useEffect(() => {
         setSearchTerm('');
         setPageState({ page: 0, search: '' });
-    }, [ownerId, scopeKey]);
+    }, [resetKey, scopeKey]);
 
     return { searchTerm, setSearchTerm, debouncedSearch, page, setPage };
 }
