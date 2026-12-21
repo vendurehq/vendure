@@ -250,12 +250,12 @@ export const multiBrandPoolsScenario: DevScenario = {
         await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
             collectionIds: globalCollections.slice(0, 3).map(c => c.id),
             storeIds: [betaStore.id],
-            listed: true,
+            status: StoreListingStatus.LISTED,
         });
         await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
             collectionIds: globalCollections.slice(0, 2).map(c => c.id),
             storeIds: [tradeStore.id],
-            listed: true,
+            status: StoreListingStatus.LISTED,
         });
         await collectionService.update(alphaCtx, {
             id: globalCollections[0].id,

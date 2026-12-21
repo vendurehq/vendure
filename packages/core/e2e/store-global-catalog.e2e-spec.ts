@@ -632,7 +632,12 @@ describe('Store globalCatalog', () => {
         });
 
         it('removing it writes a row with enabled false, which hides it in the Shop API only', async () => {
-            await listCollectionsInStores(adminClient, [collectionId], [allChannelId], false);
+            await listCollectionsInStores(
+                adminClient,
+                [collectionId],
+                [allChannelId],
+                StoreListingStatus.NOT_LISTED,
+            );
             const row = await repository(CollectionStore).findOneBy({
                 collectionId: numericId(collectionId),
                 storeId: numericId(allChannelId),
@@ -749,13 +754,23 @@ describe('Store globalCatalog', () => {
             });
             expect(listed?.children.map(c => c.id)).toContain(childId);
 
-            await listCollectionsInStores(adminClient, [collectionId], [allChannelId], false);
+            await listCollectionsInStores(
+                adminClient,
+                [collectionId],
+                [allChannelId],
+                StoreListingStatus.NOT_LISTED,
+            );
             const { collection: child } = await shopClient.query(shopCollectionTreeDocument, { id: childId });
             expect(child?.id).toBe(childId);
             expect(child?.parent).toBeNull();
 
             await listCollectionsInStores(adminClient, [collectionId], [allChannelId]);
-            await listCollectionsInStores(adminClient, [childId], [allChannelId], false);
+            await listCollectionsInStores(
+                adminClient,
+                [childId],
+                [allChannelId],
+                StoreListingStatus.NOT_LISTED,
+            );
             const { collection: parent } = await shopClient.query(shopCollectionTreeDocument, {
                 id: collectionId,
             });

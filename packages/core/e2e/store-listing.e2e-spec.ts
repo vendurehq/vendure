@@ -866,7 +866,7 @@ describe('Store listing API', () => {
             });
         });
 
-        it('lists and unlists Collections in a Store', async () => {
+        it('lists, pauses and unlists Collections in a Store', async () => {
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
                     filters: [],
@@ -878,13 +878,62 @@ describe('Store listing API', () => {
             const collectionId = numericId(createCollection.id);
             const storeId = numericId(selectedStoreId);
             await adminClient.query(setCollectionsStoreListingDocument, {
-                input: { collectionIds: [createCollection.id], storeIds: [selectedStoreId], listed: true },
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
             });
-            expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(1);
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: true }),
+            ]);
+            // A paused Collection keeps its row in the Store, hidden
             await adminClient.query(setCollectionsStoreListingDocument, {
-                input: { collectionIds: [createCollection.id], storeIds: [selectedStoreId], listed: false },
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.PAUSED,
+                },
+            });
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: false }),
+            ]);
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
+            });
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: true }),
+            ]);
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
             });
             expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(0);
+            // Pausing a Collection which is not in the Store adds it, hidden
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.PAUSED,
+                },
+            });
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: false }),
+            ]);
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
+            });
         });
 
         // The default Store is an ordinary Store: the Store listing API unlists from it too. It
@@ -938,7 +987,11 @@ describe('Store listing API', () => {
             });
             const collectionId = numericId(createCollection.id);
             await adminClient.query(setCollectionsStoreListingDocument, {
-                input: { collectionIds: [createCollection.id], storeIds: [defaultStoreId], listed: false },
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [defaultStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
             });
             expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
                 expect.objectContaining({ enabled: false }),
@@ -1085,7 +1138,11 @@ describe('Store listing API', () => {
             assertThrowsWithMessage(
                 () =>
                     adminClient.query(setCollectionsStoreListingDocument, {
-                        input: { collectionIds: ['T_2'], storeIds: [selectedStoreId], listed: false },
+                        input: {
+                            collectionIds: ['T_2'],
+                            storeIds: [selectedStoreId],
+                            status: StoreListingStatus.NOT_LISTED,
+                        },
                     }),
                 FORBIDDEN,
             ),

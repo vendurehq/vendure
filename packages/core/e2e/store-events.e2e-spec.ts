@@ -87,7 +87,11 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
 
     async function setCollectionListed(listed: boolean) {
         await adminClient.query(setCollectionsStoreListingDocument, {
-            input: { collectionIds: [collectionId], storeIds: [storeId], listed },
+            input: {
+                collectionIds: [collectionId],
+                storeIds: [storeId],
+                status: listed ? StoreListingStatus.LISTED : StoreListingStatus.NOT_LISTED,
+            },
         });
     }
 

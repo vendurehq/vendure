@@ -11,6 +11,7 @@ import {
     Permission,
     PreviewCollectionVariantsInput,
     ProductVariantFilterParameter,
+    StoreListingStatus,
     UpdateCollectionInput,
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
@@ -44,6 +45,7 @@ import { VendureFindOneOptions } from '../../connection/types';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { CollectionStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CollectionEvent } from '../../event-bus/events/collection-event';
@@ -1540,9 +1542,11 @@ export class CollectionService implements OnModuleInit {
     /**
      * @description
      * Lists the Collections in the Store. A Collection which the Store lists without a row and
-     * which was unlisted there is listed again. The Collections must be readable in the context;
-     * those which are not are ignored. It checks no permission: the caller must have checked the
-     * `UpdateCatalog` or `UpdateCollection` permission in the Store.
+     * which was unlisted there is listed again. A `status` sets each Collection's row in the Store:
+     * `LISTED` shows a paused one again, and `PAUSED` keeps it in the Store but hidden there
+     * (`enabled: false`). Without one, a paused row stays paused. The Collections must be
+     * readable in the context; those which are not are ignored. It checks no permission: the
+     * caller must have checked the `UpdateCatalog` or `UpdateCollection` permission in the Store.
      *
      * @internal
      */
@@ -1550,6 +1554,7 @@ export class CollectionService implements OnModuleInit {
         ctx: RequestContext,
         collectionIds: ID[],
         store: Store,
+        options: { status?: StoreListingStatus.LISTED | StoreListingStatus.PAUSED } = {},
     ): Promise<Array<Translated<Collection>>> {
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const collectionsToAssign = await findInCatalogOfRead(
@@ -1590,6 +1595,15 @@ export class CollectionService implements OnModuleInit {
             collectionsToAssign.map(c => c.id),
             store.id,
         );
+        if (options.status) {
+            await this.storeAssignmentService.update<CollectionStore>(
+                ctx,
+                Collection,
+                collectionsToAssign.map(c => c.id),
+                [store.id],
+                { enabled: options.status === StoreListingStatus.LISTED },
+            );
+        }
 
         const changeOf = await listingChanges();
         // Filters match the same variants in every Store, and each Store's reads keep only the ones

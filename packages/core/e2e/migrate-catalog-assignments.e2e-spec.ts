@@ -146,7 +146,7 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         });
         collectionId = collection.id;
         await adminClient.query(listCollections, {
-            input: { storeIds: [channelBId], collectionIds: [collection.id], listed: true },
+            input: { storeIds: [channelBId], collectionIds: [collection.id], status: 'LISTED' },
         });
         // A per-Store value, which the copy keeps
         await queryRunner.query(

@@ -273,25 +273,31 @@ export class StoreListingService {
 
     /**
      * @description
-     * Lists the Collections in each of the Stores, with `CollectionService.assignCollectionsToStore()`,
-     * or unlists them with `CollectionService.removeCollectionsFromStore()`.
+     * Lists, pauses or unlists the Collections in each of the Stores. Listing and pausing assign
+     * them with `CollectionService.assignCollectionsToStore()`: a paused Collection is in the Store
+     * but hidden there. Unlisting removes them with `CollectionService.removeCollectionsFromStore()`.
+     * Listing and pausing need `UpdateCatalog` or `UpdateCollection` in each Store, and unlisting
+     * `DeleteCatalog` or `DeleteCollection`.
      */
     async setCollectionsStoreListing(
         ctx: RequestContext,
         input: SetCollectionsStoreListingInput,
     ): Promise<Array<Translated<Collection>>> {
+        const { status } = input;
         const stores = await this.getStores(
             ctx,
             input.storeIds,
-            input.listed
-                ? [Permission.UpdateCatalog, Permission.UpdateCollection]
-                : [Permission.DeleteCatalog, Permission.DeleteCollection],
+            status === StoreListingStatus.NOT_LISTED
+                ? [Permission.DeleteCatalog, Permission.DeleteCollection]
+                : [Permission.UpdateCatalog, Permission.UpdateCollection],
         );
         for (const store of stores) {
-            if (input.listed) {
-                await this.collectionService.assignCollectionsToStore(ctx, input.collectionIds, store);
-            } else {
+            if (status === StoreListingStatus.NOT_LISTED) {
                 await this.collectionService.removeCollectionsFromStore(ctx, input.collectionIds, store);
+            } else {
+                await this.collectionService.assignCollectionsToStore(ctx, input.collectionIds, store, {
+                    status,
+                });
             }
         }
         return this.collectionService.findByIds(ctx, input.collectionIds);

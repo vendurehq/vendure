@@ -296,7 +296,8 @@ describe('a Store-scoped Administrator lists entities in Stores', () => {
             victimId: victimCollectionId,
             otherId: otherCollectionId,
             list: (ids, storeIds) => listCollectionsInStores(adminClient, ids, storeIds),
-            unlist: (ids, storeIds) => listCollectionsInStores(adminClient, ids, storeIds, false),
+            unlist: (ids, storeIds) =>
+                listCollectionsInStores(adminClient, ids, storeIds, StoreListingStatus.NOT_LISTED),
             read: async id => (await adminClient.query(getCollectionByIdDocument, { id })).collection,
         };
         subjects.StockLocation = {

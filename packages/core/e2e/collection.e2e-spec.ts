@@ -8,6 +8,7 @@ import {
     LanguageCode,
     SortOrder,
     AssortmentMode,
+    StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { ROOT_COLLECTION_NAME } from '@vendure/common/lib/shared-constants';
 import {
@@ -2108,7 +2109,7 @@ describe('Collection resolver', () => {
                 adminClient,
                 [testCollection.id],
                 [secondChannel.storeId],
-                false,
+                StoreListingStatus.NOT_LISTED,
             );
 
             expect(unlisted.map(c => c.id)).toEqual([testCollection.id]);

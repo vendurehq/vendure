@@ -3972,8 +3972,10 @@ export type Mutation = {
   /** Upload, replace or remove the active Administrator's profile picture */
   setActiveAdministratorAvatar: Administrator;
   /**
-   * Lists or unlists Collections in Stores, named by id. Listing needs UpdateCatalog or
-   * UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection. Since 4.0.0
+   * Lists, pauses or unlists Collections in Stores, named by id, as setProductsStoreListing does for
+   * Products. A paused Collection stays in the Store, hidden. Listing and pausing need UpdateCatalog
+   * or UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection.
+   * Since 4.0.0
    */
   setCollectionsStoreListing: Array<Collection>;
   setCustomerForDraftOrder: SetCustomerForDraftOrderResult;
@@ -8840,7 +8842,7 @@ export type ServerConfig = {
 
 export type SetCollectionsStoreListingInput = {
   collectionIds: Array<Scalars['ID']['input']>;
-  listed: Scalars['Boolean']['input'];
+  status: StoreListingStatus;
   storeIds: Array<Scalars['ID']['input']>;
 };
 
@@ -9361,7 +9363,7 @@ export type StoreListingListOptions = {
 };
 
 /**
- * Whether a Store sells a Product, or the shop's offer of a ProductVariant.
+ * Whether a Store sells a Product or a Collection, or the shop's offer of a ProductVariant.
  *
  * @since 4.0.0
  */
