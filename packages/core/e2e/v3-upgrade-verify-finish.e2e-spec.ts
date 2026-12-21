@@ -2,13 +2,7 @@
 
 import { testConfig } from '@tools/e2e/test-config';
 import { V3_FIXTURE_BUILD_TIMEOUT_MS, V3_FIXTURE_CUSTOM_FIELDS } from '@tools/e2e/v3-fixtures';
-import {
-    checkV4DataMigrations,
-    mergeConfig,
-    previewChannelsMigration,
-    PriceList,
-    Store,
-} from '@vendure/core';
+import { mergeConfig, PriceList, Store } from '@vendure/core';
 import {
     V4UpgradeVerification,
     verifyV4Upgrade,
@@ -16,6 +10,7 @@ import {
     writeV4UpgradeFinishMigration,
 } from '@vendure/core/dist/migrate';
 import type { V4UpgradeDecisions } from '@vendure/core/dist/migration-utils/v4_0_upgrade_decisions';
+import { checkV4DataMigrations, previewChannelsMigration } from '@vendure/core/upgrade';
 import fs from 'fs-extra';
 import path from 'path';
 import { IsNull } from 'typeorm';

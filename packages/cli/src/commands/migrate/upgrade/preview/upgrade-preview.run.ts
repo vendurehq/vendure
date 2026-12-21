@@ -11,7 +11,7 @@ import {
     UPGRADE_ENTITY_SKIP,
     type SellerChannelKind,
 } from '@vendure/common/lib/upgrade-steps';
-import type { UpgradePreviewOptions } from '@vendure/core';
+import type { UpgradePreviewOptions } from '@vendure/core/upgrade';
 import fs from 'node:fs';
 import path from 'node:path';
 

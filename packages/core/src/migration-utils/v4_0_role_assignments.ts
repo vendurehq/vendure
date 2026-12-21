@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
-// This one-time v4.0 migration helper must remain exported indefinitely: user migrations
-// import it directly, so removing the export would break compilation of any committed
-// migration that calls it. The guards against the already-migrated state make it a safe no-op
+// This one-time v4.0 migration helper is exported from `@vendure/core/upgrade` for all of 4.x:
+// user migrations import it directly, so removing the export would break compilation of any
+// committed migration that calls it. It is removed in 5.0. The guards against the already-migrated state make it a safe no-op
 // once the migration has run. The InitializerService also runs its checks on bootstrap, to
 // refuse to start on a database which still holds unmigrated grants.
 import {
@@ -124,7 +124,7 @@ export interface RoleAssignmentMigrationOptions {
  *     migrateRoleAssignmentData,
  *     narrowApiKeyRoleAssignments,
  *     removeLegacyRoleData,
- * } from '\@vendure/core';
+ * } from '\@vendure/core/upgrade';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -252,7 +252,7 @@ export async function migrateRoleAssignmentData(
  *
  * ```ts
  * import { MigrationInterface, QueryRunner } from 'typeorm';
- * import { removeLegacyRoleData } from '\@vendure/core';
+ * import { removeLegacyRoleData } from '\@vendure/core/upgrade';
  *
  * export class RemoveLegacyRoleData1234567891 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {

@@ -2289,7 +2289,7 @@ ${RESTORE_BACKUP_DOWN}
  * @internal
  */
 export function getChannelsPrepareTemplate(name: string, timestamp: number): string {
-    return `import { prepareChannelsMigration } from "@vendure/core";
+    return `import { prepareChannelsMigration } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 // The v3 Channels: removes references to deleted rows, which the new foreign keys would reject, and
@@ -2400,7 +2400,7 @@ export function getChannelsDataTemplate(
               ),
           ].join('\n')
         : '';
-    return `import { ${imports.join(', ')} } from "@vendure/core";
+    return `import { ${imports.join(', ')} } from "@vendure/core/upgrade";
 ${afterChannels.imports.map(line => `${line}\n`).join('')}import { MigrationInterface, QueryRunner } from "typeorm";
 
 // The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with their
@@ -2494,7 +2494,7 @@ export function getChannelsDeferredSchemaTemplate(
           `// deployment, in which v3 servers keep serving anonymous catalog reads and search (v3 writes are\n` +
           `// not supported, v3 workers must be stopped), set "rolling": true in ${UPGRADE_DECISIONS_FILE} and\n` +
           `// generate the migrations again.`;
-    return `import { removeLegacyChannelTables } from "@vendure/core";
+    return `import { removeLegacyChannelTables } from "@vendure/core/upgrade";
 ${finishSteps.imports.map(line => `${line}\n`).join('')}import { MigrationInterface, QueryRunner } from "typeorm";
 
 ${comment}
@@ -2554,7 +2554,7 @@ export function getOrderPricingBackfillTemplate(
               ]),
         `            log: message => console.log(message),`,
     ];
-    return `import { backfillOrderPricingSnapshot } from "@vendure/core";
+    return `import { backfillOrderPricingSnapshot } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
@@ -2586,7 +2586,7 @@ ${options.join('\n')}
  * @internal
  */
 export function getTimestamptzMigrationTemplate(name: string, timestamp: number, columns: number): string {
-    return `import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core";
+    return `import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 // Converts the ${columns} date columns which are still \`timestamp\` to \`timestamptz\`, keeping their dates.
@@ -2615,7 +2615,7 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
  * @internal
  */
 export function getV4UpgradeLayoutTemplate(name: string, timestamp: number): string {
-    return `import { applyV4UpgradeLayout } from "@vendure/core";
+    return `import { applyV4UpgradeLayout } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 // This database was prepared with @vendure/v4-upgrade-plugin. Its staging columns get their v4
@@ -2664,7 +2664,7 @@ export function getOrderPricingConstraintsTemplate(
         // The backfill has read the tables of @vendure/v4-upgrade-plugin; they aren't needed any more.
         await dropV4UpgradeTables(queryRunner);`
         : '';
-    return `import { ${imports.join(', ')} } from "@vendure/core";
+    return `import { ${imports.join(', ')} } from "@vendure/core/upgrade";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {

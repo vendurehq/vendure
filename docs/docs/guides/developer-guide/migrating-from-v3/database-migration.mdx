@@ -328,7 +328,7 @@ A digest covers the database (without credentials), and the migrations the comma
 
 ## The migrations the command writes
 
-`generate`, and `run` when the folder has none that have not run, write the files below, with the timestamp and the name `v4-upgrade` in their file names. Each file is only written when the database needs it. They run in this order:
+`generate`, and `run` when the folder has none that have not run, write the files below, with the timestamp and the name `v4-upgrade` in their file names. Each file is only written when the database needs it. They import the helpers from `@vendure/core/upgrade`, which is removed in Vendure 5.0 (see [Data-migration helpers](#data-migration-helpers)). They run in this order:
 
 | File | Written | What it does |
 | --- | --- | --- |
@@ -350,7 +350,7 @@ The `3-data` migration looks like this:
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { customerPoolPreset, migrateChannelsFromV3 } from '@vendure/core';
+import { customerPoolPreset, migrateChannelsFromV3 } from '@vendure/core/upgrade';
 
 export class V4Upgrade3Data1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -631,6 +631,10 @@ The commands above write and run the migrations for you. Read this part to revie
 
 ### Data-migration helpers
 
+The helpers, their previews and the checks of the upgrade are exported from `@vendure/core/upgrade`, not from `@vendure/core`. The migrations that `vendure migrate upgrade` writes import them from there.
+
+`@vendure/core/upgrade` is kept for all of Vendure 4.x and removed in 5.0. A migration that imports it no longer compiles on 5.0, so remove the migrations of the upgrade from your project before you upgrade to 5.0, once every database you deploy to has run them. The migration helpers of v3, such as `migrateAssetTranslationData`, and the Store merge (`mergeStores`) stay in `@vendure/core`.
+
 | Helper | Change | Preview | Second step | Written by the command into |
 |---|---|---|---|---|
 | [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) (PostgreSQL) | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns) | [`previewTimestamptzMigration`](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in) | None | `timestamptz` |
@@ -667,7 +671,7 @@ Running `npx vendure migrate` without flags opens an interactive menu with the s
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core';
+import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core/upgrade';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -709,7 +713,7 @@ import {
     removeLegacyCustomerChannelTable,
     removeLegacyProductVariantPriceTable,
     removeLegacyRoleData,
-} from '@vendure/core';
+} from '@vendure/core/upgrade';
 
 export class RemoveLegacyTables1234567891 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -740,7 +744,7 @@ Vendure v4 refuses to synchronize a v3 database, but a 4.0 preview release did n
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateChannelsFromV3, prepareEntityIdForeignKeys } from '@vendure/core';
+import { migrateChannelsFromV3, prepareEntityIdForeignKeys } from '@vendure/core/upgrade';
 
 export class V4DataMigration1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -916,7 +920,7 @@ Seller Channels become Stores here like any other Channel, and the products that
 In v4, a SKU is unique among the variants of the products of one owner. Before v4 SKUs did not have to be unique. After the helper has run, [`findSkuConflicts`](/reference/typescript-api/migration/find-sku-conflicts) lists the SKUs that more than one variant of the same owner uses. It only reads, and throws if the owners have not been set yet. Duplicates keep their SKU until it is changed, but no other variant of that owner can take it. Log them from your migration:
 
 ```ts
-import { findSkuConflicts, formatSkuConflicts } from '@vendure/core';
+import { findSkuConflicts, formatSkuConflicts } from '@vendure/core/upgrade';
 
 console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 ```
@@ -928,7 +932,7 @@ console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 A session records the Store, Market and SalesChannel it is active in, in the new `activeStoreId`, `activeMarketId` and `activeSalesChannelId` columns of `session`. They replace `activeChannelId`, which nothing writes in v4. [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) fills them for the sessions of v3: the Store of a session's active Channel, which has the Channel's id, with the Store's default Market and SalesChannel. Call it after `migrateChannelsToStores` and after the statements which add the columns:
 
 ```ts
-import { migrateSessionActiveScope } from '@vendure/core';
+import { migrateSessionActiveScope } from '@vendure/core/upgrade';
 
 const { updated } = await migrateSessionActiveScope(queryRunner);
 console.log(`Set the active Store of ${updated} sessions`);

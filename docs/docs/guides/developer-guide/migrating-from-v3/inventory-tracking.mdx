@@ -40,7 +40,7 @@ The migration copies the v3 `GlobalSettings.trackInventory` and `GlobalSettings.
 `npx vendure migrate upgrade run` runs both helpers in the generated `3-data` migration, through `migrateChannelsFromV3`, and `preview` reports the Channels whose values they overwrite (`stock-settings-overwritten`). Call the helpers yourself only in a migration you write by hand, **after** the generated statements:
 
 ```ts
-import { migrateOutOfStockThresholdToStores, migrateTrackInventoryToStores } from '@vendure/core';
+import { migrateOutOfStockThresholdToStores, migrateTrackInventoryToStores } from '@vendure/core/upgrade';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {

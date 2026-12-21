@@ -1,5 +1,6 @@
-// This v4.0 migration preview must remain exported indefinitely, like the migration helpers in
-// v4_0_role_assignments.ts: user scripts import it directly. It only reads the database.
+// This v4.0 migration preview is exported from `@vendure/core/upgrade` for all of 4.x, like the
+// migration helpers in v4_0_role_assignments.ts: user scripts import it directly. It only reads
+// the database. It is removed in 5.0.
 import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import type { QueryRunner } from 'typeorm';
@@ -183,7 +184,7 @@ export interface RoleAssignmentMigrationPreviewOptions {
  * correctly is verified by {@link migrateRoleAssignmentData} itself.
  *
  * ```ts
- * import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '\@vendure/core';
+ * import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '\@vendure/core/upgrade';
  *
  * const queryRunner = dataSource.createQueryRunner();
  * // Pass the defaultChannelAssignments option you will migrate with

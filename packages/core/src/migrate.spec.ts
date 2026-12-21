@@ -1108,7 +1108,7 @@ describe('the migration of a v3 database with Channels', () => {
     it('runs prepareChannelsMigration in a file of its own, and its down() refuses', () => {
         const template = getChannelsPrepareTemplate('v4-upgrade-1-prepare', 1700000000000);
         expect(template).toContain('export class V4Upgrade1Prepare1700000000000');
-        expect(template).toContain('import { prepareChannelsMigration } from "@vendure/core";');
+        expect(template).toContain('import { prepareChannelsMigration } from "@vendure/core/upgrade";');
         expect(template).toContain('await prepareChannelsMigration(queryRunner);');
         expect(template).toContain(
             'throw new Error("The upgrade of the v3 Channels cannot be reverted. Restore the backup of the database taken before the upgrade.");',
@@ -1117,7 +1117,7 @@ describe('the migration of a v3 database with Channels', () => {
 
     it('writes migrateChannelsFromV3 without poolForChannel, and a place for a custom function, by default', () => {
         const template = getChannelsDataTemplate('v4-upgrade-3-data', 1700000000002);
-        expect(template).toContain('import { migrateChannelsFromV3 } from "@vendure/core";');
+        expect(template).toContain('import { migrateChannelsFromV3 } from "@vendure/core/upgrade";');
         expect(template).not.toContain('customerPoolPreset');
         expect(template).toContain(
             [
@@ -1145,7 +1145,7 @@ describe('the migration of a v3 database with Channels', () => {
             },
         });
         expect(template).toContain(
-            'import { customerPoolPreset, migrateChannelsFromV3 } from "@vendure/core";',
+            'import { customerPoolPreset, migrateChannelsFromV3 } from "@vendure/core/upgrade";',
         );
         expect(template).toContain(
             [
@@ -1187,7 +1187,7 @@ describe('the migration of a v3 database with Channels', () => {
         const template = getChannelsDeferredSchemaTemplate('v4-upgrade-4-deferred-schema', 1700000000003, {
             statements: afterComposer,
         });
-        expect(template).toContain('import { removeLegacyChannelTables } from "@vendure/core";');
+        expect(template).toContain('import { removeLegacyChannelTables } from "@vendure/core/upgrade";');
         const order = [
             'public async up(',
             formatted[0],
@@ -1290,7 +1290,8 @@ describe('the migration of a v3 database with Channels', () => {
     });
 
     // A generated migration must compile in a project with the default tsconfig, which has no
-    // resolveJsonModule. @vendure/core resolves to the source of the functions it imports.
+    // resolveJsonModule. @vendure/core and @vendure/core/upgrade resolve to the source of the
+    // functions it imports.
     it('generates migrations which type-check', () => {
         const pluginStep = (phase: UpgradeStep['phase'], name: string): UpgradeStep => ({
             package: '@acme/quotes-plugin',
@@ -1359,12 +1360,16 @@ describe('the migration of a v3 database with Channels', () => {
                 return path.join(dir, file);
             });
             const stub = path.join(dir, 'vendure-core.ts');
+            const upgradeStub = path.join(dir, 'vendure-core-upgrade.ts');
             const source = (name: string) =>
                 path.join(__dirname, 'migration-utils', name).split(path.sep).join('/');
             fs.writeFileSync(
                 stub,
+                `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n`,
+            );
+            fs.writeFileSync(
+                upgradeStub,
                 `export { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '${source('v4_0_channels')}';\n` +
-                    `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n` +
                     `export { customerPoolPreset } from '${source('v4_0_upgrade_decisions')}';\n` +
                     `export { backfillOrderPricingSnapshot } from '${source('v4_0_order_pricing_backfill')}';\n`,
             );
@@ -1392,7 +1397,11 @@ describe('the migration of a v3 database with Channels', () => {
                     module: ModuleKind.NodeNext,
                     moduleResolution: ModuleResolutionKind.NodeNext,
                     esModuleInterop: true,
-                    paths: { '@vendure/core': [stub], '@acme/quotes-plugin/upgrade': [steps] },
+                    paths: {
+                        '@vendure/core': [stub],
+                        '@vendure/core/upgrade': [upgradeStub],
+                        '@acme/quotes-plugin/upgrade': [steps],
+                    },
                 });
                 const diagnostics = files.flatMap(file => [
                     ...program.getSyntacticDiagnostics(file),
@@ -1420,7 +1429,7 @@ describe('getOrderPricingBackfillTemplate()', () => {
         // TypeORM's migrationsTransactionMode 'all' refuses a migration that sets `transaction`.
         expect(template).toContain('delete the line below and pass { workers: 1 }');
         expect(template).toContain('await backfillOrderPricingSnapshot(queryRunner, {');
-        expect(template).toContain('import { backfillOrderPricingSnapshot } from "@vendure/core";');
+        expect(template).toContain('import { backfillOrderPricingSnapshot } from "@vendure/core/upgrade";');
         expect(template).not.toContain('v38RescaleRan');
     });
 
@@ -1653,7 +1662,7 @@ describe('getTimestamptzMigrationTemplate()', () => {
         const template = getTimestamptzMigrationTemplate('v4-upgrade-timestamptz', 1700000000000, 138);
         expect(template).toContain('export class V4UpgradeTimestamptz1700000000000');
         expect(template).toContain(
-            'import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core";',
+            'import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core/upgrade";',
         );
         expect(template).toContain('await migrateTimestampColumnsToTimestamptz(queryRunner);');
         expect(template).toContain('await revertTimestamptzMigration(queryRunner);');

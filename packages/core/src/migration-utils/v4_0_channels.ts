@@ -505,7 +505,7 @@ export async function prepareChannelsMigration(
  *
  * @example
  * ```ts
- * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core';
+ * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core/upgrade';
  * import entities from '../vendure-v4-entities.json';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {
