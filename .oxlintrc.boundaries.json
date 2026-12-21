@@ -243,6 +243,49 @@
                 ]
             }
         },
+        // Route folders of the Dashboard app do not import each other: code that two routes share goes
+        // in `src/app/common/<topic>/`. oxlint applies the options of the last override that matches a
+        // file, so this one repeats the Node-only import bans of the override above. The pattern matches
+        // an import that climbs out of a route folder into a sibling, such as `../../_price-lists/...`.
+        {
+            "files": [
+                "packages/dashboard/src/app/routes/_authenticated/_*/**/*.ts",
+                "packages/dashboard/src/app/routes/_authenticated/_*/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "**/*.spec.ts",
+                "**/*.spec.tsx"
+            ],
+            "rules": {
+                "no-restricted-imports": [
+                    "warn",
+                    {
+                        "paths": [
+                            {
+                                "name": "@vendure/common/lib/command/manifest",
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "name": "@vendure/common/lib/local-trust",
+                                "message": "`@vendure/common/lib/local-trust` uses Node built-ins and runs only in Node, in the server and the CLI."
+                            }
+                        ],
+                        "patterns": [
+                            {
+                                "group": [
+                                    "@vendure/common/lib/command/manifest/*"
+                                ],
+                                "message": "`@vendure/common/lib/command/manifest` uses `node:fs` and runs only in Node. Import the command contract from `@vendure/common/lib/command`."
+                            },
+                            {
+                                "regex": "^(\\.\\./)+_[a-z-]+/",
+                                "message": "A route folder does not import another route folder. Move the shared code to `src/app/common/<topic>/`."
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
         // Browser code of the plugin packages: their Dashboard extensions and the GraphiQL UI.
         // oxlint applies the options of the last override that matches a file, so this one repeats
         // the dist ban of the plugin packages.

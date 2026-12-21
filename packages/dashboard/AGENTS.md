@@ -36,6 +36,21 @@ Only semantic design tokens from `@vendure-io/design-tokens` are allowed. Use Ta
 - **Data fetching**: `api.query(document)` / `api.mutate(document)` for GraphQL. Use `useExtendedDetailQuery` / `useExtendedListQuery` for pages with extension support.
 - **i18n**: Use `useLocalFormat()` hook for date/currency formatting — not `date-fns` functions directly.
 
+## Shared Route Code
+
+Code that two routes use goes in `src/app/common/<topic>/`, never in another route's folder and never in `routes/_authenticated/components/`. A route folder does not import another route folder, except for a GraphQL document or fragment. If a second route needs something from the first, move it to `app/common/<topic>/` in the same change. `.oxlintrc.boundaries.json` warns about route-to-route imports (`bun run lint:boundaries`); the existing ones are warnings until they move.
+
+## Page and Block IDs
+
+`pageId` and `blockId` are public API: extensions target them.
+
+- A `blockId` is a bare noun with no entity prefix, as on the v3 pages: `"stock"`, `"customers"`, `"main-form"`, `"custom-fields"`. Use `"markets"` on the Store page, not `"store-markets"`.
+- Every new `pageId` and `blockId` goes into `docs/docs/guides/extending-the-dashboard/customizing-pages/extension-targets.mdx` in the same change.
+
+## `useScopedApi()` and `api`
+
+`api` sends each request in the Dashboard's active Store, Seller and Market. `useScopedApi()` sends it in the scope of the page the component is on, which an order's page or a `LocalScopeProvider` can set. Use `useScopedApi()` in a component that can appear on a page with a scope of its own (a shared card, a selector, a bulk action), and `api` in code that has no component, or that must work in the Dashboard's scope whatever the page. A query whose result depends on the scope also puts the `queryKey` of `useLocalScope()` in its query key.
+
 ## React Query Defaults
 
 `app-providers.tsx` configures the global `QueryClient` with two non-default options that affect every `useQuery` call in the dashboard:
