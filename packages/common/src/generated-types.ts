@@ -532,13 +532,13 @@ export type BuyerPricePreview = {
 /**
  * One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
  * distinct quantities. Up to 50 changes apply together. Each entry can change only once.
- * All selections and changes must be accessible to the administrator.
+ * All selections and changes must be accessible to the administrator. The preview ignores the
+ * `expected` entry of each change.
  */
 export type BuyerPricePreviewInput = {
   newMarketPrices?: InputMaybe<Array<BuyerPricePreviewMarketPriceInput>>;
   removals?: InputMaybe<Array<PriceListEntryRemovalChangeInput>>;
   selections: Array<BuyerPricePreviewSelectionInput>;
-  /** The preview ignores the `expected` entry of each change. */
   upserts?: InputMaybe<Array<PriceListEntryUpsertChangeInput>>;
 };
 
@@ -6382,7 +6382,10 @@ export enum PriceListEntryChangeFailureCode {
   DUPLICATE_CHANGE = 'DUPLICATE_CHANGE',
   /** The entry's updatedAt, type, price or percentage differs from what was read */
   ENTRY_CHANGED = 'ENTRY_CHANGED',
-  /** No entry was expected, but the list has one */
+  /**
+   * No entry was expected, but the list has one. A change which states no entry gets it only if
+   * other saves created the entry twice while this save ran.
+   */
   ENTRY_EXISTS = 'ENTRY_EXISTS',
   /** The list has no entry, but the change expected one or removes one */
   ENTRY_MISSING = 'ENTRY_MISSING',

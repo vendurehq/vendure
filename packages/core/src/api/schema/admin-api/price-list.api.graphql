@@ -276,7 +276,10 @@ enum PriceListEntryChangeFailureCode {
     INVALID_EXPECTATION
     "The list's owner cannot price the variant"
     VARIANT_NOT_ALLOWED
-    "No entry was expected, but the list has one"
+    """
+    No entry was expected, but the list has one. A change which states no entry gets it only if
+    other saves created the entry twice while this save ran.
+    """
     ENTRY_EXISTS
     "The list has no entry, but the change expected one or removes one"
     ENTRY_MISSING

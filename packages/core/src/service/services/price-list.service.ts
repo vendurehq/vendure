@@ -537,7 +537,7 @@ export class PriceListService {
     /**
      * @description
      * Saves changes to the entries of one or more lists together: every change, or none. This is
-     * the one way to create, update and remove entries. There are at most 50 changes, each to
+     * how the Admin API creates, updates and removes entries. There are at most 50 changes, each to
      * another entry, which is identified by its list, variant and `minQuantity`. An upsert writes
      * the entry's type and amount, and the custom fields which it gives. A removal deletes the entry,
      * and fails if there is none.

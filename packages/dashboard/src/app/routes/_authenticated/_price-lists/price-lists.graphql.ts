@@ -102,8 +102,8 @@ export const priceListEntriesDocument = graphql(`
 `);
 
 /**
- * Saves changes to entries of one or more lists in one transaction: every change, or none. Each
- * change states the entry it was based on, and nothing is saved if that entry changed since.
+ * Saves changes to entries of one or more lists in one transaction: every change, or none. A
+ * change may state the entry it was based on, and then nothing is saved if that entry changed since.
  */
 export const savePriceListEntryChangesDocument = graphql(`
     mutation SavePriceListEntryChanges($input: PriceListEntryChangesInput!) {

@@ -1096,6 +1096,7 @@ describe('PriceList entry changes across lists', () => {
                 const connection = server.app.get(TransactionalConnection).rawConnection;
                 const queryRunner = connection.createQueryRunner();
                 await queryRunner.startTransaction('READ COMMITTED');
+                let settled = false;
                 let pending: ReturnType<typeof save> | undefined;
                 try {
                     await queryRunner.manager.insert(PriceListEntry, {
@@ -1110,8 +1111,12 @@ describe('PriceList entry changes across lists', () => {
                     pending = save({
                         upserts: [{ priceListId: listA1, entry: fixed('T_2', 1410, 240) }],
                     });
-                    pending.catch(() => undefined);
+                    pending.finally(() => (settled = true)).catch(() => undefined);
                     await wait(500);
+                    // The save waits for the uncommitted entry. On Postgres it waits at its insert,
+                    // which then conflicts, so the save runs again and updates the entry. On MySQL
+                    // and MariaDB it waits at its locking read, which then finds the entry.
+                    expect(settled).toBe(false);
                     await queryRunner.commitTransaction();
                 } finally {
                     if (queryRunner.isTransactionActive) {

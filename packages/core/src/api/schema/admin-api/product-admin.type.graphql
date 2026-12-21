@@ -144,11 +144,11 @@ extend type Query {
 """
 One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
 distinct quantities. Up to 50 changes apply together. Each entry can change only once.
-All selections and changes must be accessible to the administrator.
+All selections and changes must be accessible to the administrator. The preview ignores the
+`expected` entry of each change.
 """
 input BuyerPricePreviewInput {
     selections: [BuyerPricePreviewSelectionInput!]!
-    "The preview ignores the `expected` entry of each change."
     upserts: [PriceListEntryUpsertChangeInput!]
     removals: [PriceListEntryRemovalChangeInput!]
     newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
