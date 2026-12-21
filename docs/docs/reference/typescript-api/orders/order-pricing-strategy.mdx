@@ -4,7 +4,7 @@ generated: true
 ---
 ## PricedTaxLine
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="29" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
 
 A tax line as stored in the price snapshot of an Order. `amount` is required and
 authoritative. `taxRate` is the nominal rate, for display.
@@ -36,7 +36,7 @@ interface PricedTaxLine extends TaxRateLine {
 </div>
 ## PricedAdjustment
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="43" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
 
 Money off a part of the order, as a line total. `amount` and `amountWithTax` are zero or
 negative.
@@ -113,7 +113,7 @@ interface PricedAdjustment {
 </div>
 ## PricedPartSource
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="105" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="90" packageName="@vendure/core" since="4.0.0" />
 
 Who owns a charge or a non-promotion adjustment of an OrderLine, or a non-promotion discount of a
 ShippingLine. Vendure sets `PRICING` on a part that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) added to its
@@ -141,7 +141,7 @@ type PricedPartSource = 'PRICING'
 ```
 ## PricedCharge
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="116" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="101" packageName="@vendure/core" since="4.0.0" />
 
 A positive amount on a line that isn't part of its price, such as a deposit or an eco fee.
 Stored alongside `linePrice`, not inside it.
@@ -206,7 +206,7 @@ interface PricedCharge {
 </div>
 ## OrderPricingStatus
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="178" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="163" packageName="@vendure/core" since="4.0.0" />
 
 Whether the stored prices of an Order are a preview (`estimate`) or the result that the
 customer pays (`final`).
@@ -216,7 +216,7 @@ type OrderPricingStatus = 'estimate' | 'final'
 ```
 ## SurchargeType
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="188" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="173" packageName="@vendure/core" since="4.0.0" />
 
 `surcharge` is the default. A plugin can add its own types.
 
@@ -225,7 +225,7 @@ type SurchargeType = 'surcharge' | 'rounding' | 'fee' | (string & {})
 ```
 ## PricedTaxSummaryEntry
 
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="199" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="184" packageName="@vendure/core" since="4.0.0" />
 
 One row of the tax summary of an Order: the tax of one rate and tax code, with the base it
 applies to.
@@ -379,7 +379,7 @@ interface OrderPricingInput {
 </div>
 ## OrderLinePriceResult
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="324" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="343" packageName="@vendure/core" since="4.0.0" />
 
 The priced values of one line of an Order: its list price, discounts, charges and tax lines.
 
@@ -467,7 +467,7 @@ interface OrderLinePriceResult {
 </div>
 ## ShippingLinePriceResult
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="369" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="388" packageName="@vendure/core" since="4.0.0" />
 
 The priced values of one shipping line of an Order: its price, discounts and tax lines.
 
@@ -513,7 +513,7 @@ interface ShippingLinePriceResult {
 </div>
 ## SurchargePriceResult
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="386" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="405" packageName="@vendure/core" since="4.0.0" />
 
 The priced values of one surcharge of an Order, including the surcharges that the strategy
 adds itself, such as a rounding surcharge.
@@ -578,7 +578,7 @@ interface SurchargePriceResult {
 </div>
 ## OrderLevelDiscount
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="420" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="439" packageName="@vendure/core" since="4.0.0" />
 
 An order-level discount and the total of its shares over the lines. Zero or negative. Vendure
 checks that the `DISTRIBUTED_ORDER_PROMOTION` adjustments of the lines add up to `amount`,
@@ -610,7 +610,7 @@ interface OrderLevelDiscount {
 </div>
 ## OrderPriceResult
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="489" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="508" packageName="@vendure/core" since="4.0.0" />
 
 The parts of a priced order, never the totals. Vendure derives the discounted and prorated
 values and every order total from them.
@@ -681,7 +681,7 @@ interface OrderPriceResult {
 </div>
 ## OrderPricingStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="618" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="637" packageName="@vendure/core" since="4.0.0" />
 
 Prices an order. Vendure calls it whenever the order needs pricing, then works out the totals,
 checks that the parts add up and stores the snapshot.

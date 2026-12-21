@@ -2,7 +2,7 @@
 title: "OrderModifier"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="170" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="202" packageName="@vendure/core" />
 
 This helper is responsible for modifying the contents of an Order.
 
@@ -30,8 +30,7 @@ class OrderModifier {
     updateOrderLineQuantity(ctx: RequestContext, orderLine: OrderLine, quantity: number, order: Order) => Promise<OrderLine>;
     cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[]) => ;
     modifyOrder(requestCtx: RequestContext, input: ModifyOrderInput, order: Order) => Promise<
-        | JustErrorResults<ModifyOrderResult>
-        | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
+        ModificationError | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
     >;
     setShippingMethods(requestCtx: RequestContext, order: Order, shippingMethods: Array<ID | ShippingMethodSelectionInput>) => Promise<SetShippingMethodsResult | IneligibleShippingMethodError>;
 }
@@ -144,7 +143,7 @@ Returns the actual quantity that the OrderLine was updated to (which may be less
 Cancels the given units.
 ### modifyOrder
 
-<MemberInfo kind="method" type={`(requestCtx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: ModifyOrderInput, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<         | JustErrorResults<ModifyOrderResult>         | { order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; modification: <a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>; promotionsFrozen: boolean }     >`}   />
+<MemberInfo kind="method" type={`(requestCtx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: ModifyOrderInput, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<         ModificationError | { order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; modification: <a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>; promotionsFrozen: boolean }     >`}   />
 
 
 ### setShippingMethods
