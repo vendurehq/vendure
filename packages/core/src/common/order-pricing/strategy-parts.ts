@@ -2,9 +2,9 @@
  * The charges and non-promotion adjustments that an OrderPricingStrategy adds to its result, on its
  * lines or as discounts on its shipping lines, are its output, as its `PRICING` surcharges are:
  *
- * - Before a run, {@link ownedParts} records the parts each line and shipping line has, and
- *   {@link recordQuotedParts} adds those that a quote from `calculateLinePrices` gives the line
- *   during the run. After the run, {@link markStrategyParts} marks every other part `PRICING`.
+ * - Before a run, {@link ownedParts} records the parts each line and shipping line has. After the
+ *   run, {@link markStrategyParts} marks every other part `PRICING`, except a part that the strategy
+ *   marked `keep`: that one is stored as the line's own, without the flag.
  * - {@link strategyPartViolations} rejects a result with a part twice on one line, and a `PRICING`
  *   part whose tax is in its line's tax lines without its share in `lineTaxLines`.
  * - The prorated unit prices of a line include its `PRICING` parts: Vendure adds their per-unit
@@ -38,6 +38,7 @@ interface Part {
     adjustmentSource: string;
     type?: string;
     source?: PricedPartSource;
+    keep?: true;
 }
 
 interface AmountPart extends Part {
@@ -72,49 +73,36 @@ export function ownedParts(line: { charges?: Part[]; adjustments?: Part[] } | un
     };
 }
 
-const quoted = new WeakMap<object, OwnedParts>();
-
-/** Records the parts that a quote gives a line of the working copy during a run. */
-export function recordQuotedParts(line: object, quote: { charges?: Part[]; adjustments?: Part[] }) {
-    quoted.set(line, ownedParts(quote));
-}
-
-/** The parts that a quote gave the line during the run, if it was quoted. */
-export function quotedParts(line: object): OwnedParts | undefined {
-    return quoted.get(line);
-}
-
+/** A part that the strategy marked `keep` is the line's own, and so is one the line had before. */
 function mark<P extends Part>(part: P, own: boolean): P {
-    const { source: _source, ...rest } = part;
-    return own ? (rest as P) : ({ ...rest, source: PRICING } as P);
+    const { source: _source, keep, ...rest } = part;
+    return own || keep ? (rest as P) : ({ ...rest, source: PRICING } as P);
 }
 
 /**
  * Marks the charges and non-promotion adjustments of each result line that it didn't own before
- * the run `PRICING`. The others lose any mark.
+ * the run, and that the strategy didn't mark `keep`, `PRICING`. The others lose any mark.
  */
 export function markStrategyParts<L extends { orderLineId: unknown; adjustments: Part[]; charges: Part[] }>(
     lines: L[],
-    owned: (orderLineId: L['orderLineId']) => OwnedParts[],
+    owned: (orderLineId: L['orderLineId']) => OwnedParts | undefined,
 ): L[] {
     return lines.map(line => {
-        const sets = owned(line.orderLineId);
+        const own = owned(line.orderLineId);
         return {
             ...line,
-            charges: line.charges.map(c =>
-                mark(
-                    c,
-                    sets.some(s => s.charges.has(c.adjustmentSource)),
-                ),
-            ),
+            charges: line.charges.map(c => mark(c, !!own?.charges.has(c.adjustmentSource))),
             adjustments: line.adjustments.map(a =>
-                mark(a, isPromotionAdjustment(a) || sets.some(s => s.adjustments.has(adjustmentKey(a)))),
+                mark(a, isPromotionAdjustment(a) || !!own?.adjustments.has(adjustmentKey(a))),
             ),
         };
     });
 }
 
-/** Marks the non-promotion discounts of each shipping line that it didn't own before the run `PRICING`. */
+/**
+ * Marks the non-promotion discounts of each shipping line that it didn't own before the run, and
+ * that the strategy didn't mark `keep`, `PRICING`.
+ */
 export function markStrategyDiscounts<S extends { shippingLineId: unknown; discounts: Part[] }>(
     shippingLines: S[],
     owned: (shippingLineId: S['shippingLineId']) => OwnedParts | undefined,

@@ -1,4 +1,4 @@
-import { SurchargeSource } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -153,6 +153,23 @@ export interface OrderPricingInput {
      */
     keptLines?: ReadonlyArray<Readonly<OrderLinePriceResult>>;
     /**
+     * Line prices that an outer layer got from an external system, such as an ERP, for the strategy
+     * it wraps. Vendure never sets it. {@link DefaultOrderPricingStrategy} prices each line it prices
+     * in step 1 from its entry, in place of `orderOptions.orderItemPriceCalculationStrategy`, and
+     * then applies the promotions and the tax to it. When it is given, the default prices every line
+     * of an Order that isn't placed on every run, and every line of a placed Order whenever a line
+     * changes; a line without an entry is priced by the OrderItemPriceCalculationStrategy, and has
+     * no discounts or charges of its own. A `modification` run prices only the lines it changes,
+     * and a `split` run none. The lines of a kit are priced from their kit, never from an entry.
+     *
+     * A run without `linePrices` leaves the discounts and charges of the earlier entries on their
+     * lines, also on a line that it prices again. So a layer that prices lines from an external
+     * system passes `linePrices` on every run, an empty array when the system has no prices.
+     *
+     * @since 4.0.0
+     */
+    linePrices?: ExternalLinePrice[];
+    /**
      * What was paid before this run, read-only. Vendure sets it only on the `split` run that
      * creates a seller Order: `lines` holds the lines of the aggregate Order as they were stored,
      * with the ids of the seller Order's copies. A strategy can keep these values, or ask an
@@ -197,6 +214,63 @@ export interface OrderPricingInput {
      * @since 4.0.0
      */
     seller?: Seller;
+}
+
+/**
+ * @description
+ * The price of a whole OrderLine, for its quantity, from an external system such as an ERP: see
+ * `OrderPricingInput.linePrices`. Use it when the system prices a line as a total that no whole
+ * unit price reproduces: at precision 2, 20 units at 1.235 each are `{ price: 2470 }`, and the
+ * unit price shown for the line is the rounded 1.24.
+ *
+ * Every amount is a line total, an integer in the smallest unit of the configured
+ * {@link MoneyStrategy} precision, in the basis of `priceIncludesTax`.
+ *
+ * The line's own discounts and charges, such as an ERP's discount conditions and its freight or
+ * deposit surcharges, are stored as separate parts, as they are given. They stay on the line,
+ * also in a later run that doesn't price it, until the line gets a new price (see `keep` on
+ * {@link PricedAdjustment}). The promotions are applied after them, so the order totals that
+ * their conditions test include the discounts, and not the charges.
+ *
+ * @docsCategory orders
+ * @since 4.0.0
+ */
+export interface ExternalLinePrice {
+    orderLineId: ID;
+    /** The line total before any discount. A non-negative integer. */
+    price: number;
+    priceIncludesTax: boolean;
+    /**
+     * As in a {@link PriceCalculationResult}: the line records `metadata.appliedPriceList` as its
+     * `appliedPriceList`.
+     */
+    metadata?: Record<string, any>;
+    /**
+     * Discounts on the line, each zero or negative. A `PROMOTION` adjustment is a discount on the
+     * line, which counts towards its discounted price. A `DISTRIBUTED_ORDER_PROMOTION` adjustment is
+     * the line's share of an order-level discount, which counts towards its prorated price only.
+     * The `adjustmentSource` names the discount in the external system, for example `erp:HB00`. It
+     * must not start with `PROMOTION:`, which marks the adjustments of Vendure's own promotions.
+     */
+    adjustments?: Array<{
+        adjustmentSource: string;
+        type: AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION;
+        description: string;
+        amount: number;
+    }>;
+    /**
+     * Positive amounts on the line that are not part of its price, such as a deposit or a freight
+     * charge spread over the items. They count towards the line's prorated price, not its
+     * discounted price. Each `adjustmentSource` must be unique within the line. Without `taxLines`
+     * a charge is taxed like its line; with them it is taxed on its own at those rates (each a
+     * finite number, zero or more), and an empty array means no tax.
+     */
+    charges?: Array<{
+        adjustmentSource: string;
+        description: string;
+        amount: number;
+        taxLines?: Array<{ description: string; taxRate: number }>;
+    }>;
 }
 
 /**

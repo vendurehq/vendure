@@ -1,9 +1,8 @@
 import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import {
     DefaultTaxLineCalculationStrategy,
+    ExternalLinePrice,
     Injector,
-    LinePriceCalculationInput,
-    LinePriceResult,
     Order,
     OrderCancellationInput,
     OrderItemPriceCalculationStrategy,
@@ -31,9 +30,9 @@ import { FakeSapErp, SapItem, SapPricingResult, SapRequestItem } from './fake-sa
  * An SAP integration written against the order pricing hooks, as an SAP integration would use
  * them (OSS-1825):
  *
- * - step 1, {@link SapLinePriceStrategy}: `calculateLinePrices` gets every line and returns each
- *   item's PR00 value, with SAP's discounts (ZGRP, NRAB, HB00) and charges (HM00, DEPO) as
- *   separate parts.
+ * - step 1, {@link SapDocumentLayer}: passes the default strategy each item's PR00 value as
+ *   `linePrices`, with SAP's discounts (ZGRP, NRAB, HB00) and charges (HM00, DEPO) as separate
+ *   parts. {@link SapLinePriceStrategy} prices a line that SAP rejects.
  * - step 5, {@link SapTaxLineStrategy}: `calculateOrderTaxLines` returns SAP's MWST per item, and
  *   the tax of a deposit. The default pipeline spreads it with `reconcileGrossAmounts`.
  * - around the pipeline, {@link SapDocumentLayer}: DIFF as an order-level `rounding` surcharge, the
@@ -119,9 +118,10 @@ const descriptions: Record<string, string> = {
 };
 
 /** Turns an SAP item into the line price, discounts and charges of step 1. */
-export function linePriceFromSapItem(item: SapItem): LinePriceResult {
+export function linePriceFromSapItem(item: SapItem): ExternalLinePrice {
     const pr00 = item.conditions.find(c => c.type === 'PR00');
     return {
+        orderLineId: item.itemId,
         price: pr00?.value ?? 0,
         priceIncludesTax: false,
         adjustments: item.conditions
@@ -149,27 +149,19 @@ function depositRate(item: SapItem): number {
     return item.conditions.find(c => c.type === 'MWDP')?.rate ?? 0;
 }
 
-/** Step 1. SAP prices every line of the document together (group conditions, SAP-15). */
+/** Step 1, for a line that SAP rejects: the catalog price (SAP-8). */
 export class SapLinePriceStrategy implements OrderItemPriceCalculationStrategy {
-    /** How often Vendure asked for line prices, and with how many lines each time. */
-    static lineCalls: number[] = [];
-
     calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant): PriceCalculationResult {
         return { price: productVariant.listPrice, priceIncludesTax: productVariant.listPriceIncludesTax };
     }
+}
 
-    calculateLinePrices(
-        ctx: RequestContext,
-        order: Order,
-        lines: LinePriceCalculationInput[],
-    ): Array<LinePriceResult | undefined> {
-        SapLinePriceStrategy.lineCalls.push(lines.length);
-        const result = simulate(order, requestItems(order));
-        return lines.map(({ orderLine }) => {
-            const item = result.items.find(i => i.itemId === itemId(orderLine));
-            return item && !item.rejected ? linePriceFromSapItem(item) : undefined;
-        });
-    }
+/** Step 1. SAP prices every line of the document together (group conditions, SAP-15). */
+function sapLinePrices(order: Order): ExternalLinePrice[] {
+    const request = requestItems(order);
+    SapDocumentLayer.lineCalls.push(request.length);
+    const result = simulate(order, request);
+    return result.items.filter(item => !item.rejected).map(linePriceFromSapItem);
 }
 
 /** Step 5. SAP's MWST per item, once per run when no Vendure promotion is sent. */
@@ -294,6 +286,8 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
         'customerCanRemove' | 'customerCanChangeQuantity'
     > = {};
     private static afterPricingCalls = 0;
+    /** How many lines this layer asked SAP to price, once per pricing run. */
+    static lineCalls: number[] = [];
     /** The rounding part limit for a store whose SAP rounds to a larger unit. Unset keeps Vendure's. */
     static roundingLimit: number | undefined;
     private connection: TransactionalConnection;
@@ -426,7 +420,10 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
     }
 
     async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
-        const result = await this.inner.priceOrder(ctx, input);
+        const result = await this.inner.priceOrder(ctx, {
+            ...input,
+            linePrices: sapLinePrices(input.order),
+        });
         const answer = lastAnswer.get(input.order);
         if (!answer) {
             return result;

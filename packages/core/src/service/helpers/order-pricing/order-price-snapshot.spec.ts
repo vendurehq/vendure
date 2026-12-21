@@ -311,25 +311,35 @@ describe('storeOrderPriceSnapshot()', () => {
         expect(o.lines[0].linePrice).toBe(2470);
     });
 
-    it('stores the line custom fields that calculateLinePrices writes for a quoted line', async () => {
+    it('stores the line custom fields that a layer writes for a quoted line', async () => {
         await ensureConfigLoaded();
         const o = order();
         o.lines[0].customFields = { appliedPriceRule: null };
         const copy = createPricingWorkingCopy(o);
         const strategy: OrderItemPriceCalculationStrategy = {
             calculateUnitPrice: () => ({ price: 1235, priceIncludesTax: false }),
-            calculateLinePrices: (ctx, _order, lines) =>
-                lines.map(input => {
-                    input.orderLineCustomFields.appliedPriceRule = 'erp';
-                    return { price: 2470, priceIncludesTax: false };
-                }),
         };
-        await setOrderLinePrices(createRequestContext({ pricesIncludeTax: false }), strategy, copy, [
+        // A layer that passes a line price records its rule on the line of the working copy
+        copy.lines[0].customFields.appliedPriceRule = 'erp';
+        await setOrderLinePrices(
+            createRequestContext({ pricesIncludeTax: false }),
+            strategy,
+            copy,
+            [
+                {
+                    line: copy.lines[0],
+                    variant: new ProductVariant({ listPrice: 1235, listPriceIncludesTax: false }),
+                },
+            ],
             {
-                line: copy.lines[0],
-                variant: new ProductVariant({ listPrice: 1235, listPriceIncludesTax: false }),
+                linePrices: new Map([
+                    [
+                        String(copy.lines[0].id),
+                        { orderLineId: copy.lines[0].id, price: 2470, priceIncludesTax: false },
+                    ],
+                ]),
             },
-        ]);
+        );
         expect(copy.lines[0].quotedLinePrice).toBe(2470);
         expect(o.lines[0].customFields).toEqual({ appliedPriceRule: null });
 

@@ -41,17 +41,19 @@ beforeAll(async () => {
 });
 
 describe('markStrategyParts()', () => {
-    it('marks the parts that the line did not own, and no promotion', () => {
+    it('marks the parts that the line did not own and the strategy did not keep, and no promotion', () => {
         const lines = [
             {
                 orderLineId: 1,
                 adjustments: [promotion, loyalty, { ...loyalty, adjustmentSource: 'erp:HB00' }],
-                charges: [deposit, pricing({ ...deposit, adjustmentSource: 'erp:DEPO' })],
+                charges: [
+                    deposit,
+                    pricing({ ...deposit, adjustmentSource: 'erp:DEPO', keep: true as const }),
+                ],
             },
         ];
         const before = ownedParts({ adjustments: [{ ...loyalty, adjustmentSource: 'erp:HB00' }] });
-        const quote = ownedParts({ charges: [{ ...deposit, adjustmentSource: 'erp:DEPO' }] });
-        const [line] = markStrategyParts(lines, () => [before, quote]);
+        const [line] = markStrategyParts(lines, () => before);
         expect(line.adjustments.map(a => [a.adjustmentSource, a.source])).toEqual([
             ['PROMOTION:1', undefined],
             ['LOYALTY', 'PRICING'],
@@ -61,6 +63,7 @@ describe('markStrategyParts()', () => {
             ['DEPOSIT', 'PRICING'],
             ['erp:DEPO', undefined],
         ]);
+        expect(line.charges.some(c => 'keep' in c)).toBe(false);
     });
 
     it('marks the discounts that a shipping line did not own', () => {

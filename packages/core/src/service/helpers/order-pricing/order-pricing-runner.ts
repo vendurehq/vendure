@@ -14,7 +14,6 @@ import {
     markStrategyParts,
     OwnedParts,
     ownedParts,
-    quotedParts,
     strategyPartViolations,
     withoutStrategyParts,
 } from '../../../common/order-pricing/strategy-parts';
@@ -191,12 +190,9 @@ export class OrderPricingRunner {
             ...orderScope(ctx, order),
             ...(order.sellerId != null ? { seller: await this.findSeller(ctx, order.sellerId) } : {}),
         });
-        result.lines = markStrategyParts(result.lines, orderLineId => {
-            const line = workingCopy.lines?.find(l => idsAreEqual(l.id, orderLineId));
-            const quote = line && quotedParts(line);
-            const before = ownedBefore.lines.get(String(orderLineId));
-            return [...(before ? [before] : []), ...(quote ? [quote] : [])];
-        });
+        result.lines = markStrategyParts(result.lines, orderLineId =>
+            ownedBefore.lines.get(String(orderLineId)),
+        );
         // The prorated unit prices include the strategy's parts, by their per-unit value
         result.lines = addStrategyPartsToUnitPrices(
             result.lines,

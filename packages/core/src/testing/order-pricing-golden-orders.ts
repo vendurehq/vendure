@@ -190,7 +190,7 @@ export function createGoldenOrder(ctx: RequestContext, c: GoldenCase): Order {
             line.listPriceIncludesTax = !line.listPriceIncludesTax;
         }
         if (rnd.chance(0.15)) {
-            // A quoted line, as calculateLinePrices quotes one.
+            // A quoted line, as OrderPricingInput.linePrices quotes one.
             line.quotedLinePrice = Math.max(1, line.listPrice * line.quantity - rnd.int(1, 99));
             line.quotedQuantity = line.quantity;
         }
