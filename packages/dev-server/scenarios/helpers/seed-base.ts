@@ -20,7 +20,6 @@ import {
     ConfigService,
 } from '@vendure/core';
 
-import { ISO_COUNTRIES } from '../../../core/src/data-import/base-data/iso-countries';
 import { ScenarioContext, ScenarioReport } from '../types';
 
 import { reindexAndSettleSearch } from './search-settle';
@@ -111,6 +110,35 @@ const CATALOG: Array<{ name: string; slug: string; price: number; variants: stri
     { name: 'Spiky Cactus', slug: 'spiky-cactus', price: 1999, variants: ['Mini', 'Large'] },
 ];
 
+const COUNTRY_CODES_BY_CONTINENT: Record<string, string[]> = {
+    Europe: [
+        'AT',
+        'BE',
+        'CH',
+        'CZ',
+        'DE',
+        'DK',
+        'ES',
+        'FI',
+        'FR',
+        'GB',
+        'GR',
+        'IE',
+        'IT',
+        'NL',
+        'NO',
+        'PL',
+        'PT',
+        'SE',
+    ],
+    Americas: ['AR', 'BR', 'CA', 'MX', 'US'],
+    Asia: ['CN', 'IN', 'JP', 'KR', 'SG'],
+    Oceania: ['AU', 'NZ'],
+    Africa: ['EG', 'KE', 'NG', 'ZA'],
+};
+
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+
 const COLLECTIONS = [
     { name: 'Computers', slug: 'computers', term: 'Laptop' },
     { name: 'Peripherals', slug: 'peripherals', term: 'Keyboard' },
@@ -118,7 +146,7 @@ const COLLECTIONS = [
 ];
 
 /**
- * What a preset leaves out and the scenarios rely on: every country, a zone for each continent
+ * What a preset leaves out and the scenarios rely on: the countries the scenarios use, a zone for each continent
  * (the default zone of the Market is Europe), a standard tax rate of 20 for each zone, a small
  * global catalog with stock, and three collections.
  */
@@ -134,10 +162,11 @@ async function seedSharedBase(scenario: ScenarioContext): Promise<void> {
 
     const { items: existingCountries } = await countryService.findAll(globalCtx, { take: 500 });
     const countryIdByCode = new Map<string, ID>(existingCountries.map(c => [c.code, c.id]));
-    for (const { code, name } of ISO_COUNTRIES) {
+    for (const code of Object.values(COUNTRY_CODES_BY_CONTINENT).flat()) {
         if (countryIdByCode.has(code)) {
             continue;
         }
+        const name = countryNames.of(code) ?? code;
         const country = await countryService.create(globalCtx, {
             code,
             enabled: true,
@@ -150,10 +179,8 @@ async function seedSharedBase(scenario: ScenarioContext): Promise<void> {
         .getRepository(globalCtx, TaxCategory)
         .findOneOrFail({ where: { isDefault: true } });
     const zoneIds = new Map<string, ID>();
-    for (const continent of ['Europe', 'Americas', 'Asia', 'Oceania', 'Africa']) {
-        const memberIds = ISO_COUNTRIES.filter(c => c.continent === continent).map(
-            c => countryIdByCode.get(c.code) as ID,
-        );
+    for (const [continent, codes] of Object.entries(COUNTRY_CODES_BY_CONTINENT)) {
+        const memberIds = codes.map(code => countryIdByCode.get(code) as ID);
         const zone = await zoneService.create(globalCtx, { name: continent, memberIds });
         zoneIds.set(continent, zone.id);
         await taxRateService.create(globalCtx, {
