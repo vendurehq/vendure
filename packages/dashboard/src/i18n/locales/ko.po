@@ -7079,6 +7079,10 @@ msgstr "배송"
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
 msgstr "useWidgetDimensions는 DashboardBaseWidget 내에서 사용해야 합니다"
 
+#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+msgid "The assigned roles grant no permissions on this Store."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
 msgstr "이 옵션 그룹은 기존 변형에서 사용 중입니다. 강제로 제거하면 해당 변형에 영향을 줄 수 있습니다. 계속하시겠습니까?"
@@ -7908,8 +7912,8 @@ msgid "Option Group Name"
 msgstr "옵션 그룹 이름"
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
-msgid "The assigned roles grant no permissions on this channel."
-msgstr ""
+#~ msgid "The assigned roles grant no permissions on this channel."
+#~ msgstr ""
 
 #. placeholder {0}: selectedAssets.length
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx

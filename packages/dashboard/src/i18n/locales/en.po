@@ -6945,6 +6945,10 @@ msgstr "Shipping"
 msgid "useWidgetDimensions must be used within a DashboardBaseWidget"
 msgstr "useWidgetDimensions must be used within a DashboardBaseWidget"
 
+#: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
+msgid "The assigned roles grant no permissions on this Store."
+msgstr "The assigned roles grant no permissions on this Store."
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
 msgstr "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
@@ -7761,8 +7765,8 @@ msgid "Option Group Name"
 msgstr "Option Group Name"
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
-msgid "The assigned roles grant no permissions on this channel."
-msgstr "The assigned roles grant no permissions on this channel."
+#~ msgid "The assigned roles grant no permissions on this channel."
+#~ msgstr "The assigned roles grant no permissions on this channel."
 
 #. placeholder {0}: selectedAssets.length
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
