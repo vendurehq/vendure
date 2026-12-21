@@ -7,10 +7,13 @@ import type { UpgradeRehearseOutput } from './upgrade-rehearse.schema.js';
 /** The lines that say how long the order pricing backfill takes, estimated and measured. */
 function formatOrderPricing(orderPricing: NonNullable<UpgradeRehearseOutput['orderPricing']>): string[] {
     const { orders, detachedShippingLines, estimate, measured } = orderPricing;
+    const detached = detachedShippingLines
+        ? ' and ' + String(detachedShippingLines) + ' shipping lines of no order'
+        : '';
     const per1000 = (value: { secondsPer1000Orders: number | null }) =>
         value.secondsPer1000Orders === null ? '' : `, ${value.secondsPer1000Orders} s per 1,000 orders`;
     return [
-        `Order pricing backfill, ${orders} orders${detachedShippingLines ? ` and ${detachedShippingLines} shipping lines of no order` : ''}:`,
+        `Order pricing backfill, ${orders} orders${detached}:`,
         estimate
             ? `  estimated: ${estimate.seconds} s${per1000(estimate)} (a sample of ${estimate.sampleOrders} orders, on ${estimate.workers} workers)`
             : '  estimated: not available',

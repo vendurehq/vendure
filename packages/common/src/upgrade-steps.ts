@@ -537,6 +537,57 @@ function declarationOf(entity: UpgradeEntity): UpgradeEntityDeclaration {
 
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+function explicitJoinTable(value: unknown): string | undefined {
+    return isPlainObject(value) && typeof value.channelJoinTable === 'string' && value.channelJoinTable
+        ? value.channelJoinTable
+        : undefined;
+}
+
+/** The distinct join tables that the packages declare for an entity, sorted. */
+function declaredJoinTables(entity: string, packages: readonly UpgradeEntity[]): string[] {
+    const tables = new Set(packages.filter(p => p.entity === entity).map(p => joinTableOf(p.entity, p)));
+    return [...tables].sort(byCodeUnit);
+}
+
+/** A short `Skip` of an entity that packages declare with different join tables: it names none. */
+function isAmbiguousSkip(entity: string, value: unknown, packages: readonly UpgradeEntity[]): boolean {
+    return (
+        isSkippedUpgradeEntity(value) &&
+        !explicitJoinTable(value) &&
+        declaredJoinTables(entity, packages).length > 1
+    );
+}
+
+/**
+ * The skipped entities that packages declare with different join tables, with the join tables
+ * that the project's mapping does not name. The upgrade does not guess which one is the entity's,
+ * so that none is left neither migrated nor skipped.
+ */
+function unnamedSkippedJoinTables(
+    decided: Array<[string, unknown]>,
+    packages: readonly UpgradeEntity[],
+    projectTables: Set<string>,
+): UpgradeEntityConflict[] {
+    const conflicts: UpgradeEntityConflict[] = [];
+    for (const [entity, value] of decided) {
+        const declared = declaredJoinTables(entity, packages);
+        const unnamed = declared.filter(table => !projectTables.has(table));
+        if (!isSkippedUpgradeEntity(value) || declared.length < 2 || !unnamed.length) {
+            continue;
+        }
+        const declaring = packages.filter(
+            p => p.entity === entity && unnamed.includes(joinTableOf(p.entity, p)),
+        );
+        conflicts.push({
+            entities: [entity],
+            channelJoinTables: unnamed,
+            packages: [...new Set(declaring.map(p => p.package))].sort(byCodeUnit),
+            skipped: true,
+        });
+    }
+    return conflicts;
+}
+
 /**
  * The entity mapping of the upgrade: the project's own `mapping`, with the entities that the
  * `packages` declare. The project's mapping wins, entity by entity: an entry with a shape, or
@@ -563,27 +614,17 @@ export function mergeUpgradeEntityMapping(
     const project = Object.entries(mapping ?? {});
     const decided = project.filter(([, value]) => entityShapeOf(value) !== undefined);
     const projectNames = new Set(decided.map(([entity]) => entity));
-    const explicitTableOf = (value: unknown) =>
-        isPlainObject(value) && typeof value.channelJoinTable === 'string' && value.channelJoinTable
-            ? value.channelJoinTable
-            : undefined;
-    const declaredTablesOf = (entity: string) =>
-        [...new Set(packages.filter(p => p.entity === entity).map(p => joinTableOf(p.entity, p)))].sort(
-            byCodeUnit,
-        );
     // The join table of a skipped entity, which a package may name. When the packages declare it
     // with different join tables, a short `Skip` names none of them: see the conflicts below.
     const projectTableOf = (entity: string, value: unknown) => {
-        const declared = declaredTablesOf(entity);
-        return isSkippedUpgradeEntity(value) && !explicitTableOf(value) && declared.length === 1
+        const declared = declaredJoinTables(entity, packages);
+        return isSkippedUpgradeEntity(value) && !explicitJoinTable(value) && declared.length === 1
             ? declared[0]
             : joinTableOf(entity, value);
     };
-    const isAmbiguousSkip = (entity: string, value: unknown) =>
-        isSkippedUpgradeEntity(value) && !explicitTableOf(value) && declaredTablesOf(entity).length > 1;
     const projectTables = new Set(
         decided
-            .filter(([entity, value]) => !isAmbiguousSkip(entity, value))
+            .filter(([entity, value]) => !isAmbiguousSkip(entity, value, packages))
             .map(([entity, value]) => projectTableOf(entity, value)),
     );
     const overridden: UpgradeEntity[] = [];
@@ -608,31 +649,7 @@ export function mergeUpgradeEntityMapping(
         groups.push([...linked.flat(), entity]);
     }
     const conflicting = new Set<UpgradeEntity>();
-    const conflicts: UpgradeEntityConflict[] = [];
-    // A skipped entity that packages declare with different join tables: the upgrade does not
-    // guess which one is the entity's. Each join table must be named by the project's mapping,
-    // so that none is left neither migrated nor skipped.
-    for (const [entity, value] of decided) {
-        const declared = declaredTablesOf(entity);
-        if (!isSkippedUpgradeEntity(value) || declared.length < 2) {
-            continue;
-        }
-        const unnamed = declared.filter(table => !projectTables.has(table));
-        if (unnamed.length) {
-            conflicts.push({
-                entities: [entity],
-                channelJoinTables: unnamed,
-                packages: [
-                    ...new Set(
-                        packages
-                            .filter(p => p.entity === entity && unnamed.includes(joinTableOf(p.entity, p)))
-                            .map(p => p.package),
-                    ),
-                ].sort(byCodeUnit),
-                skipped: true,
-            });
-        }
-    }
+    const conflicts = unnamedSkippedJoinTables(decided, packages, projectTables);
     for (const group of groups) {
         const declarations = new Set(
             group.map(e => JSON.stringify([e.entity, e.shape, joinTableOf(e.entity, e)])),
