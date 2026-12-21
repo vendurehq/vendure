@@ -46,7 +46,7 @@ import {
     User,
     Zone,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import { MultivendorSellerStrategy } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-seller-strategy';
 import { multivendorShippingEligibilityChecker } from 'dev-server/example-plugins/multivendor-plugin/config/mv-shipping-eligibility-checker';
 import { MULTIVENDOR_PLUGIN_OPTIONS } from 'dev-server/example-plugins/multivendor-plugin/constants';
@@ -130,6 +130,14 @@ const listingCustomFieldsDocument = gql`
         }
     }
 `;
+
+const createCustomerPoolDocument = graphql(`
+    mutation MarketplaceCreateCustomerPool($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+        }
+    }
+`);
 
 const storeDefaultSalesChannelDocument = graphql(`
     query MarketplaceStoreDefaultSalesChannel($id: ID!) {
@@ -1573,9 +1581,31 @@ describe('Marketplace', () => {
             asGlobal();
             const customerId = (createCustomer as { id: string }).id;
             await sellerList('acme-buyer', m.acme.id, 'customer', customerId);
-            // The default Store's customer is not in a Store Acme sells in
+            // A Customer is in reach of every Store of its CustomerPool. The default Store's
+            // customer shares the pool of MegaMart, though it is not linked to MegaMart.
+            await sellerList('acme-pool-buyer', m.acme.id, 'customer', 'T_1');
+            // A customer of a Store on another pool is not in reach of Acme
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'other-pool' },
+            });
+            await createStore(adminClient, {
+                code: 'other-pool-store',
+                token: 'other-pool-store',
+                customerPoolId: createCustomerPool.id,
+            });
+            asStore('other-pool-store');
+            const { createCustomer: otherPoolCustomer } = await adminClient.query(createCustomerDocument, {
+                input: { firstName: 'Other', lastName: 'Buyer', emailAddress: 'buyer@other-pool.test' },
+            });
+            asGlobal();
             await expectThrows(
-                () => sellerList('acme-default-buyer', m.acme.id, 'customer', 'T_1'),
+                () =>
+                    sellerList(
+                        'acme-other-pool-buyer',
+                        m.acme.id,
+                        'customer',
+                        (otherPoolCustomer as { id: string }).id,
+                    ),
                 'is not within reach',
             );
         });
