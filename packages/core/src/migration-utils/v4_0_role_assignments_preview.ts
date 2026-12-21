@@ -2,6 +2,7 @@
 // migration helpers in v4_0_role_assignments.ts: user scripts import it directly. It only reads
 // the database. It is removed in 5.0.
 import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
+import { compareIds } from '@vendure/common/lib/shared-utils';
 import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import type { QueryRunner } from 'typeorm';
 
@@ -834,12 +835,6 @@ function formatCount(count: number): string {
 
 function toIdLiteral(id: string | number): string {
     return typeof id === 'number' ? String(id) : `'${id.replace(/'/g, "''")}'`;
-}
-
-function compareIds(a: string, b: string): number {
-    const aNumber = Number(a);
-    const bNumber = Number(b);
-    return Number.isNaN(aNumber) || Number.isNaN(bNumber) ? a.localeCompare(b) : aNumber - bNumber;
 }
 
 interface CountRow {

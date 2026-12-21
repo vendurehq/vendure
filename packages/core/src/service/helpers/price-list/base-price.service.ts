@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -172,9 +174,8 @@ export class BasePriceService {
         if (!productVariantIds.length) {
             return result;
         }
-        const chunkSize = 500;
-        for (let i = 0; i < productVariantIds.length; i += chunkSize) {
-            const idChunk = productVariantIds.slice(i, i + chunkSize);
+        const chunkSize = IN_LIST_CHUNK_SIZE;
+        for (const idChunk of chunk(productVariantIds, chunkSize)) {
             const qb = this.connection
                 .getRepository(ctx, PriceListEntry)
                 .createQueryBuilder('entry')
@@ -281,9 +282,8 @@ export class BasePriceService {
     private async deleteEntries(ctx: RequestContext, list: PriceList, productVariantIds: ID[]) {
         const repository = this.connection.getRepository(ctx, PriceListEntry);
         const entries: PriceListEntry[] = [];
-        const chunkSize = 500;
-        for (let i = 0; i < productVariantIds.length; i += chunkSize) {
-            const idChunk = productVariantIds.slice(i, i + chunkSize);
+        const chunkSize = IN_LIST_CHUNK_SIZE;
+        for (const idChunk of chunk(productVariantIds, chunkSize)) {
             entries.push(
                 ...(await repository.find({
                     where: { priceListId: list.id, productVariantId: In(idChunk), minQuantity: 1 },
@@ -294,8 +294,8 @@ export class BasePriceService {
             return;
         }
         const deleted = entries.map(e => new PriceListEntry(e));
-        for (let i = 0; i < entries.length; i += chunkSize) {
-            await repository.remove(entries.slice(i, i + chunkSize));
+        for (const entryChunk of chunk(entries, chunkSize)) {
+            await repository.remove(entryChunk);
         }
         await this.eventBus.publish(new PriceListEntryEvent(ctx, list, deleted, 'deleted'));
     }

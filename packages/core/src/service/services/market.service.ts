@@ -4,7 +4,6 @@ import {
     CurrencyCode,
     DeletionResponse,
     DeletionResult,
-    LanguageCode,
     MarketAssortmentInput,
     Permission,
     UpdateMarketInput,
@@ -47,6 +46,7 @@ import { canAccessStore, resolveStoreOfInput } from '../helpers/scope/store-of-i
 import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { assertLanguagesAvailable, checkedCountryCode } from '../helpers/utils/validate-input-codes';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { ListingService } from './listing.service';
@@ -391,10 +391,16 @@ export class MarketService {
             defaultLanguageCode,
             availableLanguageCodes: unique([defaultLanguageCode, ...(input.availableLanguageCodes ?? [])]),
             pricesIncludeTax: input.pricesIncludeTax,
-            taxCountryCode: (await this.storeService.validTaxCountryCode(ctx, input.taxCountryCode)) ?? null,
+            taxCountryCode:
+                (await checkedCountryCode(
+                    ctx,
+                    this.connection,
+                    input.taxCountryCode,
+                    'error.tax-country-code-not-valid',
+                )) ?? null,
             customFields: input.customFields,
         });
-        await this.assertLanguagesAvailable(ctx, market.availableLanguageCodes);
+        await assertLanguagesAvailable(ctx, this.globalSettingsService, market.availableLanguageCodes);
         await this.setZonesAndCountries(ctx, market, input);
         const saved = await this.connection.getRepository(ctx, Market).save(market);
         await this.customFieldRelationService.updateRelations(ctx, Market, input, saved);
@@ -490,13 +496,18 @@ export class MarketService {
         const updated = patchEntity(market, rest);
         if (taxCountryCode !== undefined) {
             updated.taxCountryCode =
-                (await this.storeService.validTaxCountryCode(ctx, taxCountryCode)) ?? null;
+                (await checkedCountryCode(
+                    ctx,
+                    this.connection,
+                    taxCountryCode,
+                    'error.tax-country-code-not-valid',
+                )) ?? null;
         }
         updated.availableLanguageCodes = unique([
             updated.defaultLanguageCode,
             ...(updated.availableLanguageCodes ?? []),
         ]);
-        await this.assertLanguagesAvailable(ctx, updated.availableLanguageCodes);
+        await assertLanguagesAvailable(ctx, this.globalSettingsService, updated.availableLanguageCodes);
         await this.setZonesAndCountries(ctx, updated, input);
         if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
             const manager = this.connection.getRepository(ctx, Market).manager;
@@ -635,14 +646,6 @@ export class MarketService {
                 throw new EntityNotFoundError('Country', missing);
             }
             market.countries = countries;
-        }
-    }
-
-    private async assertLanguagesAvailable(ctx: RequestContext, languageCodes: LanguageCode[]) {
-        const { availableLanguages } = await this.globalSettingsService.getSettings(ctx);
-        const unavailable = languageCodes.find(code => !availableLanguages.includes(code));
-        if (unavailable) {
-            throw new UserInputError('error.market-language-not-available', { languageCode: unavailable });
         }
     }
 

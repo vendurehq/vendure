@@ -12,8 +12,9 @@ import {
     findTimestamptzColumnsDeclaredAsTimestamp,
 } from '../migration-utils/v4_0_timestamptz';
 
+import { isMysqlDatabase, isPostgresDatabase } from './database-type';
 import { alignOwnerMetadata, createMissingOwnerChecks } from './owner-metadata';
-import { getDriverTimezone, isMysqlDatabase, isPostgresDatabase, isUtcTimezone } from './timezone-utils';
+import { getDriverTimezone, isUtcTimezone } from './timezone-utils';
 
 /**
  * @description

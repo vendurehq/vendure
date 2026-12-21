@@ -1,5 +1,6 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { uniqueIds } from '@vendure/common/lib/shared-utils';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
@@ -711,10 +712,6 @@ function mergeSelections(a: SearchVariantSelection, b: SearchVariantSelection): 
 
 function includesId(ids: ID[], id: ID): boolean {
     return ids.some(other => idsAreEqual(other, id));
-}
-
-function uniqueIds(ids: ID[]): ID[] {
-    return uniqueBy(ids, id => id);
 }
 
 function uniqueById<T extends { id: ID }>(items: T[]): T[] {

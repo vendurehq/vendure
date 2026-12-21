@@ -20,11 +20,7 @@ import {
 
 import { RequestContext } from '../api/common/request-context';
 import { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
-import {
-    TRANSACTION_ISOLATION_LEVEL_KEY,
-    TRANSACTION_MANAGER_KEY,
-    TRANSACTION_NO_RETRY_KEY,
-} from '../common/constants';
+import { TRANSACTION_ISOLATION_LEVEL_KEY, TRANSACTION_NO_RETRY_KEY } from '../common/constants';
 import { EntityNotFoundError, ForbiddenError, InternalServerError } from '../common/error/errors';
 import { Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
@@ -43,7 +39,7 @@ import {
     persistStoreCustomFields,
 } from '../entity/store-assignment/store-custom-fields';
 
-import { getDatabaseType } from './database-type';
+import { getDatabaseType, isPostgresDatabase } from './database-type';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
 import { getRowLockSkipReason, RowLockSkipReason } from './row-lock-skip-reason';
@@ -52,8 +48,8 @@ import { getReadPoolId, isPoolScoped, restrictToPool } from './scope/pool-scope'
 import { readsSellerRowsOnly, restrictToSellerRows } from './scope/seller-read-scope';
 import { getStoreCatalogAssignment, restrictToStoreMembers } from './scope/store-catalog-membership';
 import { getStoreScope, restrictToStore, StoreScope } from './scope/store-scope';
-import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
+import { getTransactionManager } from './transaction-context';
 import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';
 import { joinTreeRelationsDynamically } from './tree-relations-qb-joiner';
@@ -203,7 +199,7 @@ export class TransactionalConnection {
         },
     ): Repository<Entity> {
         if (ctx) {
-            const transactionManager = this.getTransactionManager(ctx);
+            const transactionManager = getTransactionManager(ctx);
             let repo: Repository<Entity>;
             if (transactionManager) {
                 repo = transactionManager.getRepository(target);
@@ -332,7 +328,7 @@ export class TransactionalConnection {
      * `isolationLevel`, it starts at {@link TransactionalConnection}`.getDefaultIsolationLevel()`.
      */
     async startTransaction(ctx: RequestContext, isolationLevel?: TransactionIsolationLevel) {
-        const transactionManager = this.getTransactionManager(ctx);
+        const transactionManager = getTransactionManager(ctx);
         const queryRunner = transactionManager?.queryRunner;
         if (queryRunner?.isTransactionActive === false) {
             const level = this.transactionWrapper.resolveIsolationLevel(isolationLevel, this.rawConnection);
@@ -352,7 +348,7 @@ export class TransactionalConnection {
      * {@link EntityInterceptor} rejected a write of the transaction.
      */
     async commitOpenTransaction(ctx: RequestContext) {
-        const transactionManager = this.getTransactionManager(ctx);
+        const transactionManager = getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
             const rejection = this.transactionStorage.getRunningTransaction(
                 transactionManager.queryRunner,
@@ -371,7 +367,7 @@ export class TransactionalConnection {
      * Transaction decorator in manual mode.
      */
     async rollBackTransaction(ctx: RequestContext) {
-        const transactionManager = this.getTransactionManager(ctx);
+        const transactionManager = getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
             await transactionManager.queryRunner.rollbackTransaction();
         }
@@ -463,7 +459,7 @@ export class TransactionalConnection {
             return [];
         }
         const lockManager = this.getRowLockManager(ctx, options);
-        const qb = (lockManager ?? this.getTransactionManager(ctx) ?? this.rawConnection.manager)
+        const qb = (lockManager ?? getTransactionManager(ctx) ?? this.rawConnection.manager)
             .getRepository(entityType)
             .createQueryBuilder('entity')
             .where(where)
@@ -481,7 +477,7 @@ export class TransactionalConnection {
      * rejected by Postgres), or filters, which could leave rows unlocked.
      */
     private getRowLockManager(ctx: RequestContext, options?: LockRowOptions): EntityManager | undefined {
-        return this.getRowLockSkipReason(ctx, options) ? undefined : this.getTransactionManager(ctx);
+        return this.getRowLockSkipReason(ctx, options) ? undefined : getTransactionManager(ctx);
     }
 
     /**
@@ -492,7 +488,7 @@ export class TransactionalConnection {
      * @internal
      */
     getRowLockSkipReason(ctx: RequestContext, options?: LockRowOptions): RowLockSkipReason | undefined {
-        const queryRunner = this.getTransactionManager(ctx)?.queryRunner;
+        const queryRunner = getTransactionManager(ctx)?.queryRunner;
         const reason = getRowLockSkipReason(this.rawConnection, queryRunner);
         if (reason) {
             return reason;
@@ -554,7 +550,7 @@ export class TransactionalConnection {
      * @since 4.0.0
      */
     preventTransactionRetry(ctx: RequestContext): void {
-        const queryRunner = this.getTransactionManager(ctx)?.queryRunner;
+        const queryRunner = getTransactionManager(ctx)?.queryRunner;
         if (queryRunner) {
             queryRunner.data[TRANSACTION_NO_RETRY_KEY] = true;
         }
@@ -1002,10 +998,6 @@ export class TransactionalConnection {
             );
         }
         return this.storeScopedEntities;
-    }
-
-    private getTransactionManager(ctx: RequestContext): EntityManager | undefined {
-        return (ctx as any)[TRANSACTION_MANAGER_KEY];
     }
 }
 

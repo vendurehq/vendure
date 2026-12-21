@@ -43,7 +43,7 @@ import {
 import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
+import { chunk, getGraphQlInputName, summate, uniqueIds } from '@vendure/common/lib/shared-utils';
 import { EntityManager, In, IsNull, Not } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
@@ -369,11 +369,11 @@ export class OrderService implements OnApplicationBootstrap {
         }
         const orders: Order[] = [];
         // In chunks, as a database limits the parameters of a statement
-        for (let i = 0; i < customerIds.length; i += CUSTOMER_IDS_PER_QUERY) {
+        for (const customerIdChunk of chunk(customerIds, CUSTOMER_IDS_PER_QUERY)) {
             orders.push(
                 ...(await this.connection.getRepository(ctx, Order).find({
                     where: {
-                        customerId: In(customerIds.slice(i, i + CUSTOMER_IDS_PER_QUERY)),
+                        customerId: In(customerIdChunk),
                         active: true,
                         ...(storeId != null ? { storeId } : {}),
                     },
@@ -3736,9 +3736,8 @@ export class OrderService implements OnApplicationBootstrap {
         orderIds: ID[],
         options: LockRowOptions = READ_COMMITTED_LOCK,
     ): Promise<void> {
-        const uniqueIds = [...new Map(orderIds.map(id => [String(id), id])).values()];
-        uniqueIds.sort(compareIdsForLockOrder);
-        for (const id of uniqueIds) {
+        const ids = uniqueIds(orderIds).sort(compareIdsForLockOrder);
+        for (const id of ids) {
             await this.connection.lockRow(ctx, Order, id, options);
         }
     }

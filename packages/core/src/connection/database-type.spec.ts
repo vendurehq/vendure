@@ -1,7 +1,14 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 
-import { getDatabaseType } from './database-type';
+import {
+    getDatabaseType,
+    isMysqlDatabase,
+    isPostgresDatabase,
+    isPostgresDialect,
+    isSqliteDatabase,
+    isSqliteDialect,
+} from './database-type';
 
 describe('getDatabaseType()', () => {
     it('reads the type from DataSourceOptions', () => {
@@ -23,5 +30,65 @@ describe('getDatabaseType()', () => {
     // configured with it either way, so it has to survive the round trip.
     it('preserves the sqlite driver name', () => {
         expect(getDatabaseType({ type: 'sqlite' } as unknown as DataSourceOptions)).toBe('sqlite');
+    });
+});
+
+describe('driver families', () => {
+    it('treats Aurora like its engine', () => {
+        expect(isPostgresDatabase('postgres')).toBe(true);
+        expect(isPostgresDatabase('aurora-postgres')).toBe(true);
+        expect(isPostgresDatabase('mysql')).toBe(false);
+        expect(isMysqlDatabase('mysql')).toBe(true);
+        expect(isMysqlDatabase('mariadb')).toBe(true);
+        expect(isMysqlDatabase('aurora-mysql')).toBe(true);
+        expect(isMysqlDatabase('postgres')).toBe(false);
+    });
+
+    it('keeps CockroachDB out of the Postgres family, but not out of its dialect', () => {
+        expect(isPostgresDatabase('cockroachdb')).toBe(false);
+        expect(isPostgresDialect('cockroachdb')).toBe(true);
+        expect(isPostgresDialect('postgres')).toBe(true);
+        expect(isPostgresDialect('aurora-postgres')).toBe(true);
+        expect(isPostgresDialect('mysql')).toBe(false);
+    });
+
+    it('limits the SQLite family to the drivers Vendure runs on', () => {
+        for (const type of ['sqlite', 'better-sqlite3', 'sqljs']) {
+            expect(isSqliteDatabase(type)).toBe(true);
+        }
+        for (const type of ['capacitor', 'cordova', 'expo', 'nativescript', 'react-native', 'postgres']) {
+            expect(isSqliteDatabase(type)).toBe(false);
+        }
+    });
+
+    it('takes every TypeORM SQLite driver into the SQLite dialect', () => {
+        for (const type of [
+            'sqlite',
+            'better-sqlite3',
+            'sqljs',
+            'capacitor',
+            'cordova',
+            'expo',
+            'nativescript',
+            'react-native',
+        ]) {
+            expect(isSqliteDialect(type)).toBe(true);
+            expect(isPostgresDialect(type)).toBe(false);
+            expect(isMysqlDatabase(type)).toBe(false);
+        }
+        expect(isSqliteDialect('mssql')).toBe(false);
+    });
+
+    it('rejects an unknown or missing driver', () => {
+        for (const check of [
+            isPostgresDatabase,
+            isPostgresDialect,
+            isMysqlDatabase,
+            isSqliteDatabase,
+            isSqliteDialect,
+        ]) {
+            expect(check(undefined)).toBe(false);
+            expect(check('mssql')).toBe(false);
+        }
     });
 });

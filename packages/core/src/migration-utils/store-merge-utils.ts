@@ -17,15 +17,6 @@ export interface Junction {
     inverse: string;
 }
 
-/** @internal */
-export function chunks<T>(values: T[], size = 500): T[][] {
-    const result: T[][] = [];
-    for (let i = 0; i < values.length; i += size) {
-        result.push(values.slice(i, i + size));
-    }
-    return result;
-}
-
 /** The code, or when it is taken, the code prefixed with the Store's code, and numbered if need be. @internal */
 export function freeCode(taken: Set<string>, code: string, storeCode: string): string {
     if (!taken.has(code)) {

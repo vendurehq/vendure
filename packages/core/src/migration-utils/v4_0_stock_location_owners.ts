@@ -1,7 +1,9 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { MigrationSql } from './migration-sql';
 import { chooseStockLocationOwner, storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
@@ -34,8 +36,6 @@ export interface StockLocationOwnersMigrationResult {
     /** Check these: an owner can be changed by hand. */
     shared: SharedStockLocation[];
 }
-
-const BATCH_SIZE = 500;
 
 /**
  * @description
@@ -118,14 +118,14 @@ async function loadLocationChannels(
     if (!locationIds.length || !(await sql.hasTable(assignments))) {
         return result;
     }
-    for (let i = 0; i < locationIds.length; i += BATCH_SIZE) {
+    for (const idBatch of chunk(locationIds, IN_LIST_CHUNK_SIZE)) {
         const rows = await sql.rows<{ stockLocationId: ID; id: ID; createdAt: Date | string }>(
             `SELECT a.${esc('stockLocationId')} AS ${esc('stockLocationId')}, c.${esc('id')} AS ${esc('id')},
                 c.${esc('createdAt')} AS ${esc('createdAt')}
              FROM ${tbl(assignments)} a
              INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = a.${esc(channelColumn)}
              WHERE a.${esc('stockLocationId')} IN (:...ids) ORDER BY c.${esc('id')}`,
-            { ids: locationIds.slice(i, i + BATCH_SIZE) },
+            { ids: idBatch },
         );
         for (const row of rows) {
             const list = result.get(String(row.stockLocationId)) ?? [];

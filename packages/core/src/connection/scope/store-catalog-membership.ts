@@ -1,5 +1,6 @@
 import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { Brackets, EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { InternalServerError } from '../../common/error/errors';
@@ -18,10 +19,15 @@ import {
     rowFilterSql,
 } from '../../entity/store-assignment/store-assignment-registry';
 import { Store } from '../../entity/store/store.entity';
+import { IN_LIST_CHUNK_SIZE } from '../in-list-chunk-size';
+import { nextQuerySuffix } from '../next-query-suffix';
 import { EntityOwner } from '../types';
 
 import { applyOwnerFilter, buildOwnerCondition } from './owner-filter';
 import { whereSellerSells } from './seller-store-ids';
+
+/** The parameter which reserves a suffix, so the conditions of this file never reuse one within a query. */
+const RESERVED_SUFFIX_PARAMETER = (n: number) => `storeCatalog${n}All`;
 
 /**
  * @description
@@ -158,7 +164,7 @@ export function storeCatalogCondition(
     if (!assignment) {
         return;
     }
-    const n = nextSuffix(qb);
+    const n = nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, AssortmentMode.ALL_EXCEPT);
     const storeParam = `storeCatalog${n}Store`;
     qb.setParameter(storeParam, storeId);
     return buildCondition(qb, assignment, alias, `:${storeParam}`, condition, n, globalCatalog);
@@ -198,7 +204,17 @@ export function storeCatalogMemberCondition(
     storeRef: string,
 ): string | undefined {
     const assignment = getStoreCatalogAssignment(entityType);
-    return assignment && buildCondition(qb, assignment, alias, storeRef, 'member', nextSuffix(qb));
+    return (
+        assignment &&
+        buildCondition(
+            qb,
+            assignment,
+            alias,
+            storeRef,
+            'member',
+            nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, AssortmentMode.ALL_EXCEPT),
+        )
+    );
 }
 
 /**
@@ -228,7 +244,7 @@ export function restrictToStoreMembers(
         throw new InternalServerError(`${entityType.name} has no Store assignment entity`);
     }
     const [target, options] = assignment;
-    const rowAlias = `${alias}__inStore${nextSuffix(qb)}`;
+    const rowAlias = `${alias}__inStore${nextQuerySuffix(qb, RESERVED_SUFFIX_PARAMETER, AssortmentMode.ALL_EXCEPT)}`;
     const subQuery = qb
         .subQuery()
         .select('1')
@@ -403,12 +419,12 @@ export async function getStoreIdsOf(
         id != null && (!storeIds || storeIds.some(storeId => String(storeId) === String(id)));
     const add = (entityId: ID, storeId: ID) => result.get(String(entityId))?.add(String(storeId));
 
-    const idChunkSize = 500;
-    const storeIdChunks: Array<ID[] | undefined> = storeIds ? chunkIds(storeIds, idChunkSize) : [undefined];
+    const idChunkSize = IN_LIST_CHUNK_SIZE;
+    const storeIdChunks: Array<ID[] | undefined> = storeIds ? chunk(storeIds, idChunkSize) : [undefined];
 
     if (condition === 'member') {
         const rowFilter = Object.fromEntries(Object.keys(assignment.rowFilter).map(key => [key, IsNull()]));
-        for (const entityIdChunk of chunkIds(entityIds, idChunkSize)) {
+        for (const entityIdChunk of chunk(entityIds, idChunkSize)) {
             for (const storeIdChunk of storeIdChunks) {
                 const rows: Array<Record<string, ID>> = await manager.getRepository(assignment.target).find({
                     where: {
@@ -457,14 +473,6 @@ export async function getStoreIdsOf(
         }
     }
     return new Map([...result].map(([id, set]) => [id, [...set]]));
-}
-
-function chunkIds(ids: ID[], size: number): ID[][] {
-    const chunks: ID[][] = [];
-    for (let i = 0; i < ids.length; i += size) {
-        chunks.push(ids.slice(i, i + size));
-    }
-    return chunks;
 }
 
 /**
@@ -516,7 +524,7 @@ async function getOwners(
     chunkSize: number,
 ): Promise<Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>> {
     const results: Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }> = [];
-    for (const idChunk of chunkIds(entityIds, chunkSize)) {
+    for (const idChunk of chunk(entityIds, chunkSize)) {
         if (!assignment.ownerVia) {
             results.push(
                 ...(await manager.getRepository(entityType).find({
@@ -657,25 +665,4 @@ function sellerOfferCondition(
     sub.andWhere(`${listingAlias}.storeId = ${storeRef}`);
     whereSellerSells(sub, listingAlias);
     return `EXISTS ${sub.getQuery()}`;
-}
-
-/**
- * A number for the parameter and alias names of one condition, so that several conditions can be
- * added to one query. It is the lowest number not yet used by the query, or by the queries it is a
- * subquery of, whose parameters TypeORM shares. A counter would give different SQL text on every
- * call; this gives the same text for the same query.
- */
-function nextSuffix(qb: SelectQueryBuilder<any>): number {
-    let root: any = qb;
-    while (root.parentQueryBuilder) {
-        root = root.parentQueryBuilder;
-    }
-    const parameters = root.expressionMap.parameters as Record<string, unknown>;
-    let n = 0;
-    while (`storeCatalog${n}All` in parameters) {
-        n++;
-    }
-    // Reserved at once, so that a nested condition built before this one sets it gets its own
-    root.setParameter(`storeCatalog${n}All`, AssortmentMode.ALL_EXCEPT);
-    return n;
 }

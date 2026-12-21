@@ -1,14 +1,15 @@
 import { Type } from '@vendure/common/lib/shared-types';
+import { chunk, compareIds } from '@vendure/common/lib/shared-utils';
 import { DataSource, EntityMetadata, QueryRunner, TableColumn } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { Logger } from '../config/logger/vendure-logger';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { getScopedEntities } from '../entity/scoped-entity-registry';
 
 import { escTable, MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import {
-    chunks,
     defaultChannelJoinTableName,
     findDefaultStore,
     readChannelJoinTable,
@@ -496,10 +497,10 @@ class IdsByOwner {
     async update(sql: MigrationSql, table: string, column: string, condition: string): Promise<number> {
         let updated = 0;
         for (const { ownerId, ids } of this.groups.values()) {
-            for (const chunk of chunks(ids)) {
+            for (const idChunk of chunk(ids, IN_LIST_CHUNK_SIZE)) {
                 updated += await sql.run(
                     `UPDATE ${table} SET ${column} = :ownerId WHERE ${sql.esc('id')} IN (:...ids) AND ${condition}`,
-                    { ownerId, ids: chunk },
+                    { ownerId, ids: idChunk },
                 );
             }
         }
@@ -596,11 +597,6 @@ function storesJunction(queryRunner: QueryRunner, metadata: EntityMetadata, help
         entityId: esc(junction.ownerColumns[0].databaseName),
         storeId: esc(junction.inverseColumns[0].databaseName),
     };
-}
-
-/** Numeric ids in numeric order, uuids in text order. */
-function compareIds(a: string, b: string): number {
-    return a.localeCompare(b, undefined, { numeric: true });
 }
 
 function conflict(id: RawId, reason: PluginEntityConflictReason, channelIds: RawId[]): PluginEntityConflict {
