@@ -314,6 +314,36 @@ describe('runPreflight()', () => {
         expect(conflicting.findings[1].message).toContain('quote_channels_channel');
     });
 
+    it('stops blocking on the join table of a skipped entity, and says that it is left', async () => {
+        const db = fakeSchema({ ...v3Tables(), quote_channels_channel: {}, legacy_x_channels_channel: {} });
+        const skipped = await runPreflight(
+            input({
+                db,
+                decisions: {
+                    ...decisions,
+                    decisions: {
+                        entities: {
+                            Quote: 'Skip',
+                            LegacyThing: { shape: 'Skip', channelJoinTable: 'legacy_x_channels_channel' },
+                        },
+                    },
+                    packageEntities: [
+                        { package: '@acme/quotes-plugin', entity: 'Quote', shape: 'StoreRecord' },
+                    ],
+                },
+            }),
+        );
+
+        expect(skipped.findings.map(f => `${f.severity} ${f.code}`)).toEqual([
+            'info entities-skipped',
+            'info backup-consent',
+        ]);
+        expect(skipped.findings[0].message).toContain(
+            'skips LegacyThing (legacy_x_channels_channel), ' +
+                'Quote (quote_channels_channel, declared by @acme/quotes-plugin)',
+        );
+    });
+
     it('names the default join table of an entity as the naming strategy of TypeORM does', () => {
         const naming = new typeorm.DefaultNamingStrategy();
         for (const entity of ['Quote', 'QuoteTemplate', 'B2BAccount', 'HTMLPage', 'Item2Go', 'ABTest']) {
@@ -412,6 +442,19 @@ describe('readUpgradeDecisions()', () => {
             decisions: { entities: { Brand: 'StoreAware' } },
             entitiesSource: 'entities-file',
         });
+    });
+
+    it('takes Skip as the value of an entity, in both files', () => {
+        write('vendure-v4-upgrade.json', {
+            entities: { Quote: 'Skip', Offer: { shape: 'Skip', channelJoinTable: 'offers' } },
+        });
+        expect(readUpgradeDecisions(dir).decisions.entities).toEqual({
+            Quote: 'Skip',
+            Offer: { shape: 'Skip', channelJoinTable: 'offers' },
+        });
+        write('vendure-v4-upgrade.json', {});
+        write('vendure-v4-entities.json', { Quote: 'Skip' });
+        expect(readUpgradeDecisions(dir).decisions.entities).toEqual({ Quote: 'Skip' });
     });
 
     it('refuses an unknown key, a wrong value and broken JSON, naming the key', () => {

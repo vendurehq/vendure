@@ -167,6 +167,7 @@ describe('readUpgradeDeclarations()', () => {
                     QuoteLine: null,
                     QuoteTemplate: { shape: 'Owned', channelJoinTable: 'public.template' },
                     QuoteNote: { channelJoinTable: 'note_channels' },
+                    QuoteDraft: 'Skip',
                 }),
             );
         } catch (e) {
@@ -182,6 +183,9 @@ describe('readUpgradeDeclarations()', () => {
             'vendure.upgrade.entities.QuoteTemplate.channelJoinTable must be the name of a table, but is "public.template"',
             'vendure.upgrade.entities.QuoteNote.shape must be one of "StoreAware", "StoreRecord", "Owned", ' +
                 '"PoolScoped", "Child", but is undefined',
+            // Only the project's mapping can skip an entity
+            'vendure.upgrade.entities.QuoteDraft must be one of "StoreAware", "StoreRecord", "Owned", ' +
+                '"PoolScoped", "Child", or an object with a "shape", but is "Skip"',
         ]);
     });
 
@@ -282,6 +286,56 @@ describe('mergeUpgradeEntityMapping()', () => {
         const resolved = mergeUpgradeEntityMapping({ Quote: 'StoreRecord' }, packages);
         expect(resolved.conflicts).toEqual([]);
         expect(resolved.mapping).toEqual({ Brand: 'StoreAware', Quote: 'StoreRecord' });
+    });
+
+    it('skips an entity of a package, with the join table that the package declares', () => {
+        const merged = mergeUpgradeEntityMapping(
+            {
+                Quote: 'Skip',
+                QuoteTemplate: 'Skip',
+                Legacy: { shape: 'Skip', channelJoinTable: 'old_channels' },
+            },
+            [
+                { ...declared('@acme/quotes-plugin', 'Quote', 'StoreRecord'), version: '2.1.0' },
+                declared('@acme/quotes-plugin', 'QuoteTemplate', 'Owned', 'template_channels'),
+            ],
+        );
+
+        expect(merged.mapping).toEqual({
+            Quote: 'Skip',
+            QuoteTemplate: { shape: 'Skip', channelJoinTable: 'template_channels' },
+            Legacy: { shape: 'Skip', channelJoinTable: 'old_channels' },
+        });
+        expect(merged.entities).toEqual([
+            { entity: 'Legacy', shape: 'Skip', channelJoinTable: 'old_channels', source: 'project' },
+            {
+                entity: 'Quote',
+                shape: 'Skip',
+                channelJoinTable: 'quote_channels_channel',
+                source: 'project',
+                package: '@acme/quotes-plugin',
+                version: '2.1.0',
+            },
+            {
+                entity: 'QuoteTemplate',
+                shape: 'Skip',
+                channelJoinTable: 'template_channels',
+                source: 'project',
+                package: '@acme/quotes-plugin',
+            },
+        ]);
+        expect(merged.overridden.map(e => e.entity)).toEqual(['Quote', 'QuoteTemplate']);
+        expect(merged.conflicts).toEqual([]);
+    });
+
+    it('settles a conflict of packages by skipping the entity', () => {
+        const merged = mergeUpgradeEntityMapping({ Quote: 'Skip' }, [
+            declared('a-plugin', 'Quote', 'StoreRecord'),
+            declared('b-plugin', 'Quote', 'Owned'),
+        ]);
+
+        expect(merged.conflicts).toEqual([]);
+        expect(merged.mapping).toEqual({ Quote: 'Skip' });
     });
 
     it('names the default join table as TypeORM does', () => {

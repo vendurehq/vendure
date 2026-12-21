@@ -1,4 +1,9 @@
-import { UPGRADE_ENTITY_SHAPES, UpgradeEntityShape } from '@vendure/common/lib/upgrade-steps';
+import {
+    isSkippedUpgradeEntity,
+    UPGRADE_ENTITY_SHAPES,
+    UpgradeEntityMappingValue,
+    UpgradeEntityShape,
+} from '@vendure/common/lib/upgrade-steps';
 import fs from 'fs-extra';
 import path from 'node:path';
 
@@ -21,7 +26,8 @@ export interface EntityMappingEntry {
     channelJoinTable?: string;
 }
 
-export type EntityMapping = Record<string, EntityShape | EntityMappingEntry | null>;
+/** The mapping file: also `Skip`, for an entity that the upgrade leaves as it is, which the codemod does not rewrite. */
+export type EntityMapping = Record<string, UpgradeEntityMappingValue | null>;
 
 export interface LoadedMapping {
     /** The entities with a valid shape */
@@ -29,7 +35,7 @@ export interface LoadedMapping {
     /** The file as read, or empty when there is none */
     raw: EntityMapping;
     exists: boolean;
-    /** Entries whose value is neither a shape nor null */
+    /** Entries whose value is neither a shape, `Skip` nor null */
     invalid: string[];
 }
 
@@ -81,7 +87,8 @@ export function readMappingFile(projectDir: string): LoadedMapping {
         const shape = shapeOf(value);
         if (shape) {
             shapes.set(name, shape);
-        } else if (value !== null) {
+        } else if (value !== null && !isSkippedUpgradeEntity(value)) {
+            // An entity that the upgrade skips is left as it is, as an unmapped one
             invalid.push(name);
         }
     }

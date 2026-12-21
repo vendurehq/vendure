@@ -129,6 +129,16 @@ The keys are the class names of the entities, and the values are the same as in 
 
 `migrateChannelsFromV3` migrates the rows in the `3-data` migration, and `removeLegacyChannelTables` drops the join tables. The entity must be in the project's config, as the migration finds it by its class name. When it is not, `generate` writes no migration and fails with the error `migrate.upgrade-generate-failed`, which names the entity and your package.
 
+A project can have your package in its `dependencies` without your plugin in its config, for example when another app of the project uses it. Such a project skips your entity: it sets the entity to `"Skip"` under `entities` in its decisions file:
+
+```json
+{
+    "entities": { "Quote": "Skip" }
+}
+```
+
+The upgrade then leaves the entity's v3 Channels as they are. It keeps the join table and its rows, and drops only the join table's foreign key to `channel`, so that the v3 `channel` table can be dropped. The `channelId` values of the join table then name Channels that no longer exist. `status` and `preview` list the entity with the shape `Skip` and your package, and the preflight reports it as `entities-skipped`. `"Skip"` is for the project's mapping only: a package can't declare it.
+
 The project's own entity mapping wins over your declaration, entity by entity, so a user can give an entity another shape. When two packages declare the same entity, or the same join table, differently, the preflight stops with the blocker `entities-package-conflict` until the user names the entity in the decisions file. An invalid entry stops every command with the error `migrate.upgrade-steps-invalid`, as an invalid step does. A package can declare `entities` without `steps`.
 
 ## Writing a step

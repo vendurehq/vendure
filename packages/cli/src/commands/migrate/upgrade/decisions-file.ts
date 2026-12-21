@@ -2,6 +2,7 @@ import {
     MergedUpgradeEntityMapping,
     mergeUpgradeEntityMapping,
     UPGRADE_ENTITY_SHAPES,
+    UPGRADE_ENTITY_SKIP,
     UpgradeEntity,
 } from '@vendure/common/lib/upgrade-steps';
 import fs from 'node:fs';
@@ -16,9 +17,12 @@ import { MAPPING_FILE_NAME, readMappingFile } from '../../codemod/channels/mappi
  */
 export const DECISIONS_FILE_NAME = 'vendure-v4-upgrade.json';
 
-const entityShape = z.enum(UPGRADE_ENTITY_SHAPES);
+const entityShape = z.enum([...UPGRADE_ENTITY_SHAPES, UPGRADE_ENTITY_SKIP]);
 
-/** The v4 shape of each `ChannelAware` plugin entity, as in `vendure-v4-entities.json`. */
+/**
+ * The v4 shape of each `ChannelAware` plugin entity, as in `vendure-v4-entities.json`, or `Skip`
+ * for an entity whose v3 Channels the upgrade leaves as they are.
+ */
 const entityMapping = z.record(
     z.string(),
     z.union([
@@ -60,7 +64,8 @@ export const upgradeDecisionsSchema = z
         entities: entityMapping
             .optional()
             .describe(
-                `The v4 shape of each ChannelAware plugin entity. It takes over ${MAPPING_FILE_NAME}, ` +
+                `The v4 shape of each ChannelAware plugin entity, or ${UPGRADE_ENTITY_SKIP} to leave its v3 ` +
+                    `Channels join table and rows as they are. It takes over ${MAPPING_FILE_NAME}, ` +
                     'which is read only when this key is missing',
             ),
         importedOrders: z

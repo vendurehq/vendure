@@ -3,7 +3,9 @@ import {
     BEFORE_SCHEMA_MIGRATION_PART,
     findUpgradeDeclarations,
     findUpgradeSteps,
+    isSkippedUpgradeEntity,
     mergeUpgradeEntityMapping,
+    UPGRADE_ENTITY_SKIP,
     UpgradeEntity,
     UpgradeStep,
     upgradeStepDecisionsProblems,
@@ -1901,7 +1903,8 @@ export function getDeferredChannelJoinTables(
                 ? (value as { shape?: unknown; channelJoinTable?: unknown })
                 : undefined;
         const shape = entry ? entry.shape : value;
-        if (shape === 'Child') {
+        // A Child has no join table that a helper reads, and a skipped entity's is left as it is
+        if (shape === 'Child' || shape === UPGRADE_ENTITY_SKIP) {
             continue;
         }
         if (typeof entry?.channelJoinTable === 'string' && entry.channelJoinTable.length > 0) {
@@ -2101,6 +2104,11 @@ export interface EntityMappingOfUpgrade {
     source: string | undefined;
     /** The entities of the mapping that a plugin package declares, with the name of the package. */
     packages: Record<string, string>;
+    /**
+     * The entities that the project's mapping skips, with the name of the package that declares
+     * each, or `null` when no package does. Missing when it skips none.
+     */
+    skipped?: Record<string, string | null>;
 }
 
 /**
@@ -2124,7 +2132,19 @@ export function readChannelsEntityMapping(
                   return mapping && { mapping, source: ENTITY_MAPPING_FILE };
               })();
     if (!packageEntities.length) {
-        return project && { ...project, packages: {} };
+        if (!project) {
+            return;
+        }
+        const ownSkipped = Object.keys(project.mapping).filter(name =>
+            isSkippedUpgradeEntity(project.mapping[name]),
+        );
+        return {
+            ...project,
+            packages: {},
+            ...(ownSkipped.length
+                ? { skipped: Object.fromEntries(ownSkipped.map(name => [name, null])) }
+                : {}),
+        };
     }
     const merged = mergeUpgradeEntityMapping(project?.mapping, packageEntities);
     if (merged.conflicts.length) {
@@ -2140,21 +2160,31 @@ export function readChannelsEntityMapping(
         );
     }
     const packages: Record<string, string> = {};
+    const skipped: Record<string, string | null> = {};
     for (const entity of merged.entities) {
-        if (entity.source === 'package' && entity.package) {
+        if (entity.shape === UPGRADE_ENTITY_SKIP) {
+            skipped[entity.entity] = entity.package ?? null;
+        } else if (entity.source === 'package' && entity.package) {
             packages[entity.entity] = entity.package;
         }
     }
     if (!project && !Object.keys(merged.mapping).length) {
         return;
     }
-    return { mapping: merged.mapping, source: project?.source, packages };
+    return {
+        mapping: merged.mapping,
+        source: project?.source,
+        packages,
+        ...(Object.keys(skipped).length ? { skipped } : {}),
+    };
 }
 
 /**
  * Throws when an entity of the entity mapping, with a shape, is not an entity of the connection:
  * `migrateChannelsFromV3()` and `removeLegacyChannelTables()` find each entity by its class name,
- * and would refuse to run. The error names where each entity was declared.
+ * and would refuse to run. The error names where each entity was declared, and that it can be
+ * skipped. Also throws when the project's mapping skips an entity of the connection that no
+ * plugin package declares: the project's own entities are migrated.
  *
  * @internal
  */
@@ -2165,8 +2195,20 @@ export function assertMappedEntitiesExist(
     const names = new Set(
         connection.entityMetadatas.map(m => (typeof m.target === 'function' ? m.target.name : undefined)),
     );
+    const skippedOwn = Object.entries(entityMapping?.skipped ?? {})
+        .filter(([name, pkg]) => pkg === null && names.has(name))
+        .map(([name]) => name)
+        .sort((a, b) => a.localeCompare(b));
+    if (skippedOwn.length) {
+        throw new Error(
+            `The entity mapping of the upgrade (${entityMapping?.source ?? 'the entity mapping'}) skips ` +
+                `${skippedOwn.join(', ')}, which ${skippedOwn.length === 1 ? 'is an entity' : 'are entities'} of ` +
+                `the Vendure config that no plugin package declares. "${UPGRADE_ENTITY_SKIP}" is for an entity ` +
+                'that a plugin package declares, or that is not in the config. Give each its v4 shape instead.',
+        );
+    }
     const missing = Object.entries(entityMapping?.mapping ?? {})
-        .filter(([name, value]) => value != null && !names.has(name))
+        .filter(([name, value]) => value != null && !isSkippedUpgradeEntity(value) && !names.has(name))
         .map(([name]) => name)
         .sort((a, b) => a.localeCompare(b));
     if (!missing.length) {
@@ -2182,13 +2224,14 @@ export function assertMappedEntitiesExist(
         `The entity mapping of the upgrade names entities which are not entities of the Vendure config: ` +
             `${missing.map(declared).join(', ')}. The upgrade migrates the v3 Channels of each entity by its ` +
             `class name. Add the plugin of each entity to the config. For an entity of your own mapping, fix ` +
-            `or remove its entry.`,
+            `or remove its entry. To leave the v3 Channels of an entity as they are, as for a plugin that the ` +
+            `project does not use, set it to "${UPGRADE_ENTITY_SKIP}" in the "entities" of ${UPGRADE_DECISIONS_FILE}.`,
     );
 }
 
 /** The `entities` option of a generated call, one entity per line. */
 function formatEntityMappingOption(entityMapping: EntityMappingOfUpgrade): string[] {
-    const { mapping, packages } = entityMapping;
+    const { mapping, packages, skipped } = entityMapping;
     const sources = [
         ...(entityMapping.source ? [entityMapping.source] : []),
         ...(Object.keys(packages).length ? ['the package.json of the plugins'] : []),
@@ -2201,7 +2244,11 @@ function formatEntityMappingOption(entityMapping: EntityMappingOfUpgrade): strin
             .map(
                 name =>
                     `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},` +
-                    (packages[name] ? ` // ${packages[name]}` : ''),
+                    (packages[name] ? ` // ${packages[name]}` : '') +
+                    (skipped && name in skipped
+                        ? ` // Skipped: its v3 Channels join table and rows are left as they are` +
+                          (skipped[name] ? `. Declared by ${skipped[name]}` : '')
+                        : ''),
             ),
         `            },`,
     ];

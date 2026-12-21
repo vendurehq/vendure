@@ -150,6 +150,19 @@ export const UPGRADE_ENTITY_SHAPES = ['StoreAware', 'StoreRecord', 'Owned', 'Poo
 export type UpgradeEntityShape = (typeof UPGRADE_ENTITY_SHAPES)[number];
 
 /**
+ * The value of an entity in the project's entity mapping that skips it: the upgrade does not
+ * migrate the v3 Channels of the entity, and leaves its join table and the rows of it as they are.
+ * It is for an entity that a dependency declares while the project does not use its plugin, and
+ * for the join table of an entity that is not in the Vendure config. A package cannot declare it.
+ */
+export const UPGRADE_ENTITY_SKIP = 'Skip';
+
+export type UpgradeEntitySkip = typeof UPGRADE_ENTITY_SKIP;
+
+/** A shape of the project's entity mapping: a v4 shape, or {@link UPGRADE_ENTITY_SKIP}. */
+export type UpgradeEntityMappingShape = UpgradeEntityShape | UpgradeEntitySkip;
+
+/**
  * The v4 shape of an entity, or the shape with the name of the v3 join table of the entity's
  * `channels` relation, for a relation which had `@JoinTable({ name })` or an entity whose table
  * has another name than its class.
@@ -437,21 +450,33 @@ export function defaultChannelJoinTable(entity: string): string {
 }
 
 /**
- * The entity mapping of a project, as in `vendure-v4-entities.json` or the `entities` of
- * `vendure-v4-upgrade.json`: the v4 shape of each entity by its class name. `null` means not
- * decided yet.
+ * The value of an entity in the project's entity mapping: a v4 shape or
+ * {@link UPGRADE_ENTITY_SKIP}, or that with the name of the v3 join table.
  */
-export type UpgradeEntityMapping = Record<string, UpgradeEntityDeclaration | null>;
+export type UpgradeEntityMappingValue =
+    | UpgradeEntityMappingShape
+    | { shape: UpgradeEntityMappingShape; channelJoinTable?: string };
+
+/**
+ * The entity mapping of a project, as in `vendure-v4-entities.json` or the `entities` of
+ * `vendure-v4-upgrade.json`: the v4 shape of each entity by its class name, or `Skip`. `null`
+ * means not decided yet.
+ */
+export type UpgradeEntityMapping = Record<string, UpgradeEntityMappingValue | null>;
 
 /** An entity of the merged entity mapping, and who declared its shape. */
 export interface MergedUpgradeEntity {
     entity: string;
-    shape: UpgradeEntityShape;
+    /** The v4 shape, or `Skip` when the project's mapping skips the entity. */
+    shape: UpgradeEntityMappingShape;
     /** The v3 join table: the one declared, or {@link defaultChannelJoinTable}. */
     channelJoinTable: string;
     /** `project`: the project's own entity mapping. `package`: the package.json of a dependency. */
     source: 'project' | 'package';
-    /** The package that declared it, for `package`. */
+    /**
+     * The package that declared the entity: for `package`, the package of the shape; for an entity
+     * that the project skips, the package whose declaration it skips, if any.
+     */
     package?: string;
     version?: string;
 }
@@ -480,9 +505,14 @@ export interface MergedUpgradeEntityMapping {
     conflicts: UpgradeEntityConflict[];
 }
 
-function entityShapeOf(value: unknown): UpgradeEntityShape | undefined {
+/** Whether the value of an entity mapping is {@link UPGRADE_ENTITY_SKIP}, short or with a join table. */
+export function isSkippedUpgradeEntity(value: unknown): boolean {
+    return (isPlainObject(value) ? value.shape : value) === UPGRADE_ENTITY_SKIP;
+}
+
+function entityShapeOf(value: unknown): UpgradeEntityMappingShape | undefined {
     const shape = isPlainObject(value) ? value.shape : value;
-    return isEntityShape(shape) ? shape : undefined;
+    return isEntityShape(shape) || shape === UPGRADE_ENTITY_SKIP ? shape : undefined;
 }
 
 function joinTableOf(entity: string, value: unknown): string {
@@ -500,9 +530,10 @@ const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The entity mapping of the upgrade: the project's own `mapping`, with the entities that the
- * `packages` declare. The project's mapping wins, entity by entity: an entry with a shape
- * overrides the declaration of a package for the same entity, or for the same join table. An
- * entry `null`, which is not decided yet, takes the shape of a package.
+ * `packages` declare. The project's mapping wins, entity by entity: an entry with a shape, or
+ * `Skip`, overrides the declaration of a package for the same entity, or for the same join table.
+ * An entry `null`, which is not decided yet, takes the shape of a package. An entry `Skip` without
+ * a `channelJoinTable` has the join table that a package declares for the entity.
  *
  * Packages that declare the same entity with different shapes or join tables, or the same join
  * table for different entities, conflict: their declarations are left out, and listed in
@@ -516,7 +547,16 @@ export function mergeUpgradeEntityMapping(
     const project = Object.entries(mapping ?? {});
     const decided = project.filter(([, value]) => entityShapeOf(value) !== undefined);
     const projectNames = new Set(decided.map(([entity]) => entity));
-    const projectTables = new Set(decided.map(([entity, value]) => joinTableOf(entity, value)));
+    // The join table of a skipped entity, which a package may name
+    const projectTableOf = (entity: string, value: unknown) => {
+        const declared = packages.find(p => p.entity === entity);
+        return isSkippedUpgradeEntity(value) &&
+            !(isPlainObject(value) && typeof value.channelJoinTable === 'string' && value.channelJoinTable) &&
+            declared
+            ? joinTableOf(entity, declared)
+            : joinTableOf(entity, value);
+    };
+    const projectTables = new Set(decided.map(([entity, value]) => projectTableOf(entity, value)));
     const overridden: UpgradeEntity[] = [];
     const remaining: UpgradeEntity[] = [];
     for (const entity of packages) {
@@ -572,12 +612,27 @@ export function mergeUpgradeEntityMapping(
     }
     for (const [entity, value] of project) {
         const shape = entityShapeOf(value);
-        if (shape) {
-            merged[entity] = value as UpgradeEntityDeclaration;
+        if (shape === UPGRADE_ENTITY_SKIP) {
+            const channelJoinTable = projectTableOf(entity, value);
+            const declared = overridden.find(p => p.entity === entity);
+            merged[entity] =
+                channelJoinTable === joinTableOf(entity, value)
+                    ? (value as UpgradeEntityMappingValue)
+                    : { shape, channelJoinTable };
+            entities.push({
+                entity,
+                shape,
+                channelJoinTable,
+                source: 'project',
+                ...(declared ? { package: declared.package } : {}),
+                ...(declared?.version !== undefined ? { version: declared.version } : {}),
+            });
+        } else if (shape) {
+            merged[entity] = value as UpgradeEntityMappingValue;
             entities.push({ entity, shape, channelJoinTable: joinTableOf(entity, value), source: 'project' });
         } else if (!(entity in merged)) {
             // Not decided yet, and no package declares it: the preflight and the helper report it
-            merged[entity] = value as UpgradeEntityDeclaration | null;
+            merged[entity] = value as UpgradeEntityMappingValue | null;
         }
     }
     return {
