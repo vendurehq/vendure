@@ -9,8 +9,8 @@ One Vendure instance can run several shops, regions and storefronts. Four entiti
 | Entity | What it is |
 | --- | --- |
 | [`Store`](/reference/typescript-api/entities/store/) | A team with its own order book and catalog. Its Orders, administrators, payment methods and shipping methods belong to it. |
-| [`Market`](/reference/typescript-api/entities/market/) | A region which a Store sells into. It has one currency, a default language and its tax settings. |
-| [`SalesChannel`](/reference/typescript-api/entities/sales-channel/) | A storefront of a Store. It has the token which a storefront sends, and can sell only part of the Store's catalog. |
+| [`Market`](/reference/typescript-api/entities/market/) | The commercial terms a Store sells under: one currency, its prices, languages, tax settings and countries. Usually one per region and currency. |
+| [`SalesChannel`](/reference/typescript-api/entities/sales-channel/) | The place where a sale happens: a web shop, an app or a till. It has the token which a storefront sends, and the Order records it. |
 | [`CustomerPool`](/reference/typescript-api/entities/customer-pool/) | A set of Customers. One or more Stores use a pool. |
 
 Every Store has a default Market and a default SalesChannel. A new installation has one Store, with one Market, one SalesChannel and one CustomerPool.
@@ -21,6 +21,31 @@ This is useful for a number of use-cases, including:
 - **Multi-vendor**: Each vendor is a Seller who sells in a Store. This can be used to implement a marketplace.
 - **Region-specific shops**: Each Market of a Store has its own currency, languages and tax settings. This allows you to sell in several regions from one Store.
 - **Distinct storefronts**: Each SalesChannel of a Store can be a storefront of a single business, with one for the online store, one for selling via Amazon, one for selling via Facebook etc.
+
+## Market or Sales Channel?
+
+A Market and a SalesChannel answer different questions:
+
+- A **Market** holds the money and legal side of a sale: the currency, the prices, the tax settings, the countries and the languages.
+- A **SalesChannel** is the place where the sale happens: a web shop, an app or a till. It carries the token which the storefront sends, and the Order records it.
+
+Either one can narrow what the Store offers, in the same way. An empty list means everything the Store offers.
+
+| What to narrow | On a Market | On a SalesChannel |
+| --- | --- | --- |
+| Products | Its excluded products and variants | Its assortment: all except a list, or only a list |
+| Stock locations | `stockLocations` | `stockLocations` |
+| Payment methods | `PaymentMethod.markets` | `PaymentMethod.salesChannels` |
+| Promotions | The `market` promotion condition | The `sales_channel` promotion condition |
+
+Pick the one that matches the rule you want to express:
+
+- "Cash only at the till": the till is a SalesChannel, so restrict the cash payment method to that SalesChannel.
+- "10% off, only in Germany": Germany is a Market, so give the promotion a `market` condition for the German Market.
+
+A Shop API request is in one Market and one SalesChannel, and its Order records both. A payment method or promotion limited on both is offered only where both allow it.
+
+One deliberate exception: prices belong to the Market. A place of sale that needs its own catalog prices, such as a till with different prices from the web shop, gets its own Market, and its SalesChannel uses that Market.
 
 ## Global and Store scope
 

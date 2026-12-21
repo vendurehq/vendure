@@ -15,13 +15,18 @@ import { Zone } from '../zone/zone.entity';
 
 /**
  * @description
- * A Market is a region which a {@link Store} sells into, with exactly one currency. It holds the
- * languages, the tax settings and the default tax and shipping {@link Zone}s of that region.
- * Selling into one region in two currencies takes two Markets.
+ * A Market holds the commercial terms which a {@link Store} sells under: exactly one currency, the
+ * prices which apply, the languages, the tax settings, the countries it sells into, and the
+ * default tax and shipping {@link Zone}s. A Store usually has one Market per region and currency, so selling into
+ * one region in two currencies takes two Markets.
+ *
+ * Like a {@link SalesChannel}, a Market can narrow what the Store offers: its products (by
+ * excluding some), its stock locations and its payment methods. An empty list means everything
+ * the Store offers. Where a sale happens, such as a web shop, an app or a till, is a SalesChannel.
  *
  * Each Store has a default Market (see `Store.defaultMarket`), and further Markets are created
  * with the {@link MarketService}. Each request is in one Market of its Store, which the
- * {@link MarketResolutionStrategy} picks. Prices and taxes don't read the Market yet.
+ * {@link MarketResolutionStrategy} picks.
  *
  * @docsCategory entities
  * @since 4.0.0
