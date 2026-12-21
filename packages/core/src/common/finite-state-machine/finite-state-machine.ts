@@ -35,8 +35,12 @@ export class FSM<T extends string, Data = any> {
     /**
      * Attempts to transition from the current state to the given state. If this transition is not allowed
      * per the config, then an error will be logged.
+     *
+     * If the `onTransitionStart` callback returns `false`, the current state does not change and the
+     * result has `cancelled: true`. If it returns a string, or the transition is not allowed, `onError`
+     * is called and the result has no `cancelled` property.
      */
-    async transitionTo(state: T, data: Data): Promise<{ finalize: () => Promise<any> }> {
+    async transitionTo(state: T, data: Data): Promise<{ finalize: () => Promise<any>; cancelled?: true }> {
         const finalizeNoop: () => Promise<any> = async () => {
             /**/
         };
@@ -48,7 +52,7 @@ export class FSM<T extends string, Data = any> {
                     this.config.onTransitionStart(this._currentState, state, data),
                 );
                 if (canTransition === false) {
-                    return { finalize: finalizeNoop };
+                    return { finalize: finalizeNoop, cancelled: true };
                 } else if (typeof canTransition === 'string') {
                     await this.onError(this._currentState, state, canTransition);
                     return { finalize: finalizeNoop };

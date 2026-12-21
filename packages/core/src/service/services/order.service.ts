@@ -1352,12 +1352,18 @@ export class OrderService implements OnApplicationBootstrap {
             order.payments = await this.getOrderPayments(txCtx, orderId);
             const fromState = order.state;
             let finalize: () => Promise<any>;
+            let cancelled: true | undefined;
             try {
                 const result = await this.orderStateMachine.transition(txCtx, order, state);
                 finalize = result.finalize;
+                cancelled = result.cancelled;
             } catch (e: any) {
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new OrderStateTransitionError({ transitionError, fromState, toState: state });
+            }
+            if (cancelled) {
+                // An OrderProcess returned `false` from onTransitionStart.
+                return order;
             }
             await this.connection.getRepository(txCtx, Order).save(order, { reload: false });
             await this.eventBus.publish(new OrderStateTransitionEvent(fromState, state, txCtx, order));
@@ -1406,13 +1412,17 @@ export class OrderService implements OnApplicationBootstrap {
             }
             const fromState = refund.state;
             const toState = state;
-            const { finalize } = await this.refundStateMachine.transition(
+            const { finalize, cancelled } = await this.refundStateMachine.transition(
                 txCtx,
                 refund.payment.order,
                 refund,
                 toState,
             );
             await this.connection.getRepository(txCtx, Refund).save(refund);
+            if (cancelled) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return refund;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
@@ -2307,13 +2317,17 @@ export class OrderService implements OnApplicationBootstrap {
             refund.transactionId = input.transactionId;
             const fromState = refund.state;
             const toState = 'Settled';
-            const { finalize } = await this.refundStateMachine.transition(
+            const { finalize, cancelled } = await this.refundStateMachine.transition(
                 txCtx,
                 refund.payment.order,
                 refund,
                 toState,
             );
             await this.connection.getRepository(txCtx, Refund).save(refund);
+            if (cancelled) {
+                // A RefundProcess returned `false` from onTransitionStart.
+                return refund;
+            }
             await finalize();
             await this.eventBus.publish(
                 new RefundStateTransitionEvent(fromState, toState, txCtx, refund, refund.payment.order),
