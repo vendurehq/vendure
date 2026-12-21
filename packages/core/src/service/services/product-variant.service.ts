@@ -1959,10 +1959,6 @@ export class ProductVariantService {
     }
 
     /**
-     * Reads the status of the shop's Listing of each variant in the Store, and returns a function
-     * which reads it again after a change. See `StoreAssignmentService.trackListedValues()`.
-     */
-    /**
      * Reads the shop's Listing of each variant in the Store, and returns a function which reads it
      * again after a change. That resolves to the status of each variant before and after, and the
      * Listing row: the one after the change, or the deleted one.
