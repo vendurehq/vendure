@@ -16,7 +16,8 @@ export type ProjectRootResult =
     | { kind: 'invalid'; dir: string }
     /** A workspace holds several projects and nothing selects one. `candidates` are absolute. */
     | { kind: 'ambiguous'; root: string; candidates: string[] }
-    | { kind: 'not-found' };
+    /** `hints` are the projects that are direct children of the directory, which are not selected. */
+    | { kind: 'not-found'; hints: string[] };
 
 export interface ResolveProjectRootOptions {
     /** The `--project` option: the project directory, resolved against `cwd`. It is not searched for. */
@@ -33,10 +34,13 @@ export interface ResolveProjectRootOptions {
      */
     accept?: 'core' | 'vendure' | ((dir: string) => boolean);
     /**
-     * Whether to look below a directory for the projects of its workspace, as a monorepo root has
-     * several. On by default. Off answers only "is `cwd` inside a project".
+     * Where to look below a directory for the projects of its workspace, as a monorepo root has
+     * several: the workspace members and the packages in the conventional folders. `start` looks
+     * below `cwd` only. `ancestors` also looks below each workspace root and the git root above
+     * `cwd`, as a client of the Developer MCP starts in any folder of the repository. `false`
+     * looks nowhere, which answers only "is `cwd` inside a project". Default `start`.
      */
-    workspaces?: boolean;
+    workspaces?: 'start' | 'ancestors' | false;
     /**
      * Whether the walk up from `cwd` ends at the root of the git working tree. A Developer MCP
      * server starts in whatever folder the client opened, and must not take an unrelated project
@@ -96,7 +100,11 @@ export function resolveProjectRoot(cwd: string, options: ResolveProjectRootOptio
         if (accept(dir)) {
             return { kind: 'found', dir };
         }
-        if (options.workspaces !== false && (dir === start || dir === gitRoot || hasWorkspaceMarker(dir))) {
+        const look =
+            options.workspaces === 'ancestors'
+                ? dir === start || dir === gitRoot || hasWorkspaceMarker(dir)
+                : options.workspaces !== false && dir === start;
+        if (look) {
             const candidates = projectsBelow(dir, accept);
             if (candidates.length === 1) {
                 return { kind: 'found', dir: candidates[0] };
@@ -107,7 +115,10 @@ export function resolveProjectRoot(cwd: string, options: ResolveProjectRootOptio
         }
         const parent = path.dirname(dir);
         if (dir === gitRoot || parent === dir) {
-            return { kind: 'not-found' };
+            return {
+                kind: 'not-found',
+                hints: options.workspaces === false ? [] : childProjects(start, accept),
+            };
         }
         dir = parent;
     }
@@ -162,9 +173,9 @@ export function dependsOnVendure(dir: string): boolean {
 }
 
 /**
- * The directories below `root` that are projects: its workspace members, the packages one level
- * down in the conventional package folders (including scoped folders such as `@acme`), and its
- * direct children. The folders cover workspaces that package.json does not declare, such as pnpm's
+ * The directories below `root` that are projects: its workspace members, and the packages one level
+ * down in the conventional package folders (including scoped folders such as `@acme`). The folders
+ * cover workspaces that package.json does not declare, such as pnpm's
  * `pnpm-workspace.yaml`. Absolute, symlinks resolved, sorted.
  */
 function projectsBelow(root: string, accept: (dir: string) => boolean): string[] {
@@ -185,12 +196,19 @@ function projectsBelow(root: string, accept: (dir: string) => boolean): string[]
             }
         }
     }
-    for (const entry of readDirectories(root)) {
-        if (path.basename(entry) !== 'node_modules' && !path.basename(entry).startsWith('.')) {
-            consider(entry);
-        }
-    }
     return [...projects].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** The direct children of `root` that are projects. They are named in errors, never selected. */
+function childProjects(root: string, accept: (dir: string) => boolean): string[] {
+    return readDirectories(root)
+        .filter(
+            entry =>
+                !['node_modules'].includes(path.basename(entry)) && !path.basename(entry).startsWith('.'),
+        )
+        .filter(entry => isDirectory(entry) && accept(entry))
+        .map(realpath)
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 function acceptor(accept: ResolveProjectRootOptions['accept']): (dir: string) => boolean {

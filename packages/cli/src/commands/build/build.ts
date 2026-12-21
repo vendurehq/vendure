@@ -109,13 +109,13 @@ const workerTsConfigCandidates = ['./tsconfig.worker.json', './tsconfig.build.js
 export async function runBuild(
     target: BuildTarget,
     options: BuildOptions,
-    { io, signal }: { io: BuildIo; signal: AbortSignal },
+    { io, signal, cwd }: { io: BuildIo; signal: AbortSignal; cwd: string },
 ): Promise<BuildRunResult> {
     let processGroups: BuildProcessDefinition[][];
     let projectDir: string;
     let useProgress: boolean;
     try {
-        projectDir = resolveVendureProjectDirectory(process.cwd());
+        projectDir = resolveVendureProjectDirectory(cwd);
         const tsconfigs = resolveBuildTsConfigs(projectDir, options);
 
         const typescriptVersion = getBuildTypeScriptVersion(projectDir);

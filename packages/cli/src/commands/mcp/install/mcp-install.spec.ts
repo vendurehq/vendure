@@ -61,8 +61,8 @@ function spawner(claude: Claude = () => 'missing', calls: string[][] = []) {
     };
 }
 
-function install(input: Record<string, unknown>, claude?: Claude, calls?: string[][]) {
-    return runCommandInHarness(mcpInstallDefinition, input, { spawn: spawner(claude, calls) });
+function install(input: Record<string, unknown>, claude?: Claude, calls?: string[][], cwd?: string) {
+    return runCommandInHarness(mcpInstallDefinition, input, { spawn: spawner(claude, calls), cwd });
 }
 
 const read = (file: string) => fs.readFileSync(file, 'utf-8');
@@ -77,7 +77,12 @@ describe('vendure mcp install', () => {
     it('writes .mcp.json at the git root from a subfolder, with no absolute path', async () => {
         const root = singleProject();
 
-        const result = await install({ client: 'claude', project: path.join(root, 'src/plugins/reviews') });
+        const result = await install(
+            { client: 'claude' },
+            undefined,
+            undefined,
+            path.join(root, 'src/plugins/reviews'),
+        );
 
         expect(result.envelope).toMatchObject({
             status: 'ok',
@@ -91,10 +96,10 @@ describe('vendure mcp install', () => {
 
     it('changes nothing when run again', async () => {
         const root = singleProject();
-        await install({ client: 'claude', project: root });
+        await install({ client: 'claude' }, undefined, undefined, root);
         const before = read(path.join(root, '.mcp.json'));
 
-        const again = await install({ client: 'claude', project: root });
+        const again = await install({ client: 'claude' }, undefined, undefined, root);
 
         expect(again.envelope.output).toMatchObject({ action: 'unchanged' });
         expect(read(path.join(root, '.mcp.json'))).toBe(before);
@@ -107,7 +112,7 @@ describe('vendure mcp install', () => {
             JSON.stringify({ mcpServers: { other: { command: 'o' } } }),
         );
 
-        await install({ client: 'claude', project: root });
+        await install({ client: 'claude' }, undefined, undefined, root);
 
         expect(Object.keys(JSON.parse(read(path.join(root, '.mcp.json'))).mcpServers)).toEqual([
             'other',
@@ -131,7 +136,7 @@ describe('vendure mcp install', () => {
     it('prints the Cursor entry with a notice, and writes nothing', async () => {
         const root = singleProject();
 
-        const result = await install({ client: 'cursor', project: root });
+        const result = await install({ client: 'cursor' }, undefined, undefined, root);
 
         expect(result.envelope.output).toMatchObject({
             action: 'printed',
@@ -158,7 +163,7 @@ describe('vendure mcp install', () => {
             'apps/server/node_modules/@vendure/cli/package.json': cli('4.0.0'),
         });
 
-        const result = await install({ client: 'claude', project: root });
+        const result = await install({ client: 'claude' }, undefined, undefined, root);
 
         expect(result.envelope.error).toMatchObject({
             code: 'mcp.root-cannot-resolve-cli',
@@ -176,7 +181,7 @@ describe('vendure mcp install', () => {
             'apps/server/node_modules/@vendure/cli/package.json': cli('4.0.0'),
         });
 
-        const result = await install({ client: 'cursor', project: root });
+        const result = await install({ client: 'cursor' }, undefined, undefined, root);
 
         expect(result.envelope.error?.code).toBe('mcp.root-cannot-resolve-cli');
     });
@@ -188,7 +193,7 @@ describe('vendure mcp install', () => {
             'apps/server/package.json': vendureProject,
         });
 
-        const result = await install({ client: 'claude', project: root });
+        const result = await install({ client: 'claude' }, undefined, undefined, root);
 
         expect(result.envelope.output).toMatchObject({
             action: 'created',
@@ -224,7 +229,7 @@ describe('vendure mcp install', () => {
             'apps/two/package.json': vendureProject,
         });
 
-        const result = await install({ client: 'vscode', project: root });
+        const result = await install({ client: 'vscode' }, undefined, undefined, root);
 
         expect(result.envelope.error).toMatchObject({ code: 'mcp.project-ambiguous' });
         expect(result.envelope.error?.fixes).toBeUndefined();
@@ -236,7 +241,7 @@ describe('vendure mcp install', () => {
         const root = singleProject();
         fs.writeFileSync(path.join(root, '.mcp.json'), '{ // comment\n}');
 
-        const result = await install({ client: 'claude', project: root });
+        const result = await install({ client: 'claude' }, undefined, undefined, root);
 
         expect(result.envelope.error).toMatchObject({
             code: 'mcp.config-unreadable',
@@ -248,7 +253,7 @@ describe('vendure mcp install', () => {
     it('reports a project without its own @vendure/cli', async () => {
         const root = repo({ 'package.json': vendureProject });
 
-        const result = await install({ client: 'claude', project: root });
+        const result = await install({ client: 'claude' }, undefined, undefined, root);
 
         expect(result.envelope.error).toMatchObject({ code: 'mcp.cli-not-installed' });
     });

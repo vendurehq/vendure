@@ -36,7 +36,12 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
     it('finds the project from a subfolder', () => {
         const root = tree({ 'package.json': vendureProject, 'src/plugins/reviews/x.ts': '' });
 
-        expect(resolveProjectRoot(path.join(root, 'src/plugins/reviews'), { stopAtGitRoot: true })).toEqual({
+        expect(
+            resolveProjectRoot(path.join(root, 'src/plugins/reviews'), {
+                stopAtGitRoot: true,
+                workspaces: 'ancestors',
+            }),
+        ).toEqual({
             kind: 'found',
             dir: root,
         });
@@ -52,7 +57,9 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
         roots.push(worktree);
         git('worktree', 'add', '-q', worktree);
 
-        expect(resolveProjectRoot(path.join(worktree, 'src'), { stopAtGitRoot: true })).toEqual({
+        expect(
+            resolveProjectRoot(path.join(worktree, 'src'), { stopAtGitRoot: true, workspaces: 'ancestors' }),
+        ).toEqual({
             kind: 'found',
             dir: worktree,
         });
@@ -65,12 +72,17 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
             'apps/storefront/package.json': JSON.stringify({ dependencies: { next: '15' } }),
         });
 
-        expect(resolveProjectRoot(root, { stopAtGitRoot: true })).toEqual({
+        expect(resolveProjectRoot(root, { stopAtGitRoot: true, workspaces: 'ancestors' })).toEqual({
             kind: 'found',
             dir: path.join(root, 'apps/server'),
         });
         // From another package of the monorepo, it walks up to the root and finds it from there.
-        expect(resolveProjectRoot(path.join(root, 'apps/storefront'), { stopAtGitRoot: true })).toEqual({
+        expect(
+            resolveProjectRoot(path.join(root, 'apps/storefront'), {
+                stopAtGitRoot: true,
+                workspaces: 'ancestors',
+            }),
+        ).toEqual({
             kind: 'found',
             dir: path.join(root, 'apps/server'),
         });
@@ -83,7 +95,7 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
             'apps/two/package.json': vendureProject,
         });
 
-        expect(resolveProjectRoot(root, { stopAtGitRoot: true })).toEqual({
+        expect(resolveProjectRoot(root, { stopAtGitRoot: true, workspaces: 'ancestors' })).toEqual({
             kind: 'ambiguous',
             root,
             candidates: [path.join(root, 'apps/one'), path.join(root, 'apps/two')],
@@ -97,8 +109,14 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
             'apps/blog/package.json': JSON.stringify({ dependencies: { astro: '5' } }),
         });
 
-        expect(resolveProjectRoot(path.join(root, 'apps/blog'), { stopAtGitRoot: true })).toEqual({
+        expect(
+            resolveProjectRoot(path.join(root, 'apps/blog'), {
+                stopAtGitRoot: true,
+                workspaces: 'ancestors',
+            }),
+        ).toEqual({
             kind: 'not-found',
+            hints: [],
         });
     });
 
@@ -106,8 +124,11 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
         const outer = tree({ 'package.json': vendureProject, 'inner/package.json': JSON.stringify({}) });
         execFileSync('git', ['init', '-q'], { cwd: path.join(outer, 'inner') });
 
-        expect(resolveProjectRoot(path.join(outer, 'inner'), { stopAtGitRoot: true })).toEqual({
+        expect(
+            resolveProjectRoot(path.join(outer, 'inner'), { stopAtGitRoot: true, workspaces: 'ancestors' }),
+        ).toEqual({
             kind: 'not-found',
+            hints: [],
         });
     });
 
@@ -120,7 +141,7 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
             'apps/two/package.json': vendureProject,
         });
 
-        expect(resolveProjectRoot(root, { stopAtGitRoot: true })).toMatchObject({
+        expect(resolveProjectRoot(root, { stopAtGitRoot: true, workspaces: 'ancestors' })).toMatchObject({
             kind: 'ambiguous',
             candidates: [path.join(root, 'apps/one'), path.join(root, 'apps/two')],
         });
@@ -129,7 +150,10 @@ describe('resolveProjectRoot() from where an MCP client starts', () => {
     it('finds nothing outside a Vendure project', () => {
         const root = tree({ 'package.json': JSON.stringify({ dependencies: { express: '5' } }) });
 
-        expect(resolveProjectRoot(root, { stopAtGitRoot: true })).toEqual({ kind: 'not-found' });
+        expect(resolveProjectRoot(root, { stopAtGitRoot: true, workspaces: 'ancestors' })).toEqual({
+            kind: 'not-found',
+            hints: [],
+        });
     });
 });
 
@@ -216,10 +240,13 @@ describe('resolveProjectRoot() options', () => {
         );
     });
 
-    it('finds the one project that is a direct child of the working directory', () => {
-        const root = tree({ 'server/package.json': vendureProject });
+    it('names the projects that are direct children, and selects none of them', () => {
+        const root = tree({ 'server/package.json': vendureProject, 'shop/package.json': vendureProject });
 
-        expect(resolveProjectRoot(root)).toEqual({ kind: 'found', dir: path.join(root, 'server') });
+        expect(resolveProjectRoot(root)).toEqual({
+            kind: 'not-found',
+            hints: [path.join(root, 'server'), path.join(root, 'shop')],
+        });
     });
 
     it('finds a project in a scoped package folder', () => {
@@ -242,7 +269,7 @@ describe('resolveProjectRoot() options', () => {
             kind: 'found',
             dir: plugin,
         });
-        expect(resolveProjectRoot(plugin)).toEqual({ kind: 'not-found' });
-        expect(resolveProjectRoot(root, INSIDE_VENDURE_PROJECT)).toEqual({ kind: 'not-found' });
+        expect(resolveProjectRoot(plugin)).toEqual({ kind: 'not-found', hints: [] });
+        expect(resolveProjectRoot(root, INSIDE_VENDURE_PROJECT)).toEqual({ kind: 'not-found', hints: [] });
     });
 });

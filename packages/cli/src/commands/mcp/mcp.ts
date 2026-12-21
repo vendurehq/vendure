@@ -20,9 +20,10 @@ import { cliNotInstalled, commandsListingFailed, notProjectCli, projectAmbiguous
  * stops the server is written to stderr, with a code.
  */
 export async function runMcpCommand(options: { project?: string; mode?: string }): Promise<number> {
-    const start = path.resolve(options.project ?? process.cwd());
-    if (!fs.existsSync(start) || !fs.statSync(start).isDirectory()) {
-        process.stderr.write(`The project directory "${start}" does not exist.\n`);
+    const start = path.resolve(process.cwd());
+    const selected = options.project === undefined ? undefined : path.resolve(start, options.project);
+    if (selected !== undefined && (!fs.existsSync(selected) || !fs.statSync(selected).isDirectory())) {
+        process.stderr.write(`The project directory "${selected}" does not exist.\n`);
         return 1;
     }
     const mode: McpToolMode = options.mode === 'direct' ? 'direct' : 'discovery';
@@ -33,7 +34,15 @@ export async function runMcpCommand(options: { project?: string; mode?: string }
     const packageRoot = path.join(import.meta.dirname, '..', '..', '..');
     const version = createRequire(import.meta.url)('../../../package.json').version as string;
 
-    const project = resolveProjectRoot(start, { stopAtGitRoot: true });
+    const project = resolveProjectRoot(start, {
+        project: options.project,
+        stopAtGitRoot: true,
+        workspaces: 'ancestors',
+    });
+    if (project.kind === 'invalid') {
+        process.stderr.write(`The project directory "${project.dir}" is not a Vendure project.\n`);
+        return 1;
+    }
     if (project.kind === 'ambiguous') {
         return stop(projectAmbiguous, { root: project.root, candidates: project.candidates });
     }

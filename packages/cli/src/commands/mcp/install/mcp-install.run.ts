@@ -62,10 +62,13 @@ export async function run(input: Input, ctx: CommandContext) {
 
 /** The project to set up, from `--project` or the current directory, and the CLI it installs. */
 function findProject(input: Input, cwd: string): { project: string; local: ResolvedCli } | ErrorResult {
-    const start = path.resolve(cwd, input.project ?? '.');
-    const found = resolveProjectRoot(start, { stopAtGitRoot: true });
+    const found = resolveProjectRoot(cwd, {
+        project: input.project,
+        stopAtGitRoot: true,
+        workspaces: 'ancestors',
+    });
     if (found.kind === 'not-found' || found.kind === 'invalid') {
-        return fail(projectNotFound, { dir: start });
+        return fail(projectNotFound, { dir: found.kind === 'invalid' ? found.dir : path.resolve(cwd) });
     }
     if (found.kind === 'ambiguous') {
         return fail(projectAmbiguous, {
@@ -91,7 +94,7 @@ function writeProjectConfig(
     root: string,
 ) {
     const { project } = result;
-    const fromRoot = resolveProjectRoot(root, { stopAtGitRoot: true });
+    const fromRoot = resolveProjectRoot(root, { stopAtGitRoot: true, workspaces: 'ancestors' });
     if (fromRoot.kind !== 'found' || fromRoot.dir !== project) {
         return fail(rootCannotSelectProject, {
             root,

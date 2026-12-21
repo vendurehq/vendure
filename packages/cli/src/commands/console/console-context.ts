@@ -103,10 +103,9 @@ export function resolveConsoleProject(
         return { projectRoot: resolveConsoleProjectRoot(cwd, project) };
     } catch (error) {
         const found = project ? undefined : resolveProjectRoot(cwd);
-        const candidates =
-            found?.kind === 'ambiguous'
-                ? found.candidates.map(candidate => path.relative(cwd, candidate))
-                : [];
+        const nearby =
+            found?.kind === 'ambiguous' ? found.candidates : found?.kind === 'not-found' ? found.hints : [];
+        const candidates = nearby.map(candidate => path.relative(cwd, candidate));
         return {
             error: fail(consoleErrors.projectNotFound, {
                 message: error instanceof Error ? error.message : String(error),

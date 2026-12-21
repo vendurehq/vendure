@@ -423,7 +423,10 @@ describe('executeCommand', () => {
                     seen.push(ctx.cwd);
                     return {};
                 },
-                { requires: { project: true }, schemas: async () => ({ input: withProject }) },
+                {
+                    requires: { project: true, projectInput: true },
+                    schemas: async () => ({ input: withProject }),
+                },
             );
 
         it('runs a command that needs a project in the project its `project` names', async () => {
@@ -442,6 +445,49 @@ describe('executeCommand', () => {
                 );
                 expect(result.envelope.status).toBe('ok');
                 expect(seen).toEqual([path.join(root, 'apps/server')]);
+            } finally {
+                fs.rmSync(root, { recursive: true, force: true });
+            }
+        });
+
+        it('leaves the working directory of a command that does not declare projectInput', async () => {
+            const seen: string[] = [];
+            const undeclared = makeCommand(
+                async (_input, ctx) => {
+                    seen.push(ctx.cwd);
+                    return {};
+                },
+                { schemas: async () => ({ input: withProject }) },
+            );
+            await runCommandInHarness(undeclared, { project: '/nowhere' }, { cwd: '/work' });
+            expect(seen).toEqual(['/work']);
+        });
+
+        it('resolves the path inputs against the directory the CLI started in', async () => {
+            const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-host-project-')));
+            try {
+                fs.mkdirSync(path.join(root, 'apps/server'), { recursive: true });
+                fs.writeFileSync(
+                    path.join(root, 'apps/server/package.json'),
+                    JSON.stringify({ dependencies: { '@vendure/core': '4.0.0' } }),
+                );
+                let seenOut: unknown;
+                const cmd = makeCommand(
+                    async (given: { out?: string }) => {
+                        seenOut = given.out;
+                        return {};
+                    },
+                    {
+                        requires: { project: true, projectInput: true },
+                        schemas: async () => ({ input: withProject.extend({ out: z.string().optional() }) }),
+                    },
+                );
+                await runCommandInHarness(
+                    cmd,
+                    { project: 'apps/server', out: 'apps/server/src/migrations' },
+                    { cwd: root, projectRoot: undefined },
+                );
+                expect(seenOut).toBe(path.join(root, 'apps/server/src/migrations'));
             } finally {
                 fs.rmSync(root, { recursive: true, force: true });
             }

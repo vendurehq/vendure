@@ -23,7 +23,7 @@ export const upgradeFinishDefinition = defineCommand({
         'it does nothing. It needs the v4 packages in the project.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration', 'rolling', 'legacy tables'],
     behavior: 'destructive',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     consents: {
         [BACKUP_CONSENT]:
             'The database has a backup. The removal drops the v3 tables, and it cannot be reverted.',

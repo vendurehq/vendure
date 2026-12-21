@@ -27,7 +27,7 @@ export const upgradeGenerateDefinition = defineCommand({
         'and none when the folder has upgrade migrations that have not run. It needs the v4 packages in the project.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration'],
     behavior: 'mutating',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./upgrade-generate.schema.js'),
     errors: [
         configUnreadable,

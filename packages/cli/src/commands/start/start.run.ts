@@ -22,6 +22,7 @@ export async function run(input: StartInput, ctx: CommandContext) {
             error: message => ctx.notice('warning', message),
         },
         signal: ctx.signal,
+        cwd: ctx.cwd,
     });
     if (result.startError !== undefined) {
         return fail(startErrors.startFailed, { message: result.startError });

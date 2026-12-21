@@ -164,12 +164,14 @@ describe('Project Link Manifest', () => {
         expect(() => resolveConsoleProjectRoot(workspace)).toThrow('Multiple Vendure projects were found');
     });
 
-    it('resolves the one project that is a direct child of the working directory', () => {
+    it('names the project directory when run from a folder that holds one project', () => {
         const workspace = temporaryDirectory();
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
-        const server = vendureProject(path.join(workspace, 'server'));
+        vendureProject(path.join(workspace, 'server'));
 
-        expect(resolveConsoleProjectRoot(workspace)).toBe(server);
+        expect(() => resolveConsoleProjectRoot(workspace)).toThrow(
+            'Found a Vendure project in `server`. Run the command there, or pass `server` as project.',
+        );
     });
 
     it('resolves the one project of a declared workspace outside the conventional directories', () => {
@@ -180,14 +182,14 @@ describe('Project Link Manifest', () => {
         expect(resolveConsoleProjectRoot(workspace)).toBe(server);
     });
 
-    it('lists several project directories from a workspace root', () => {
+    it('lists several project directories from a folder that holds them', () => {
         const workspace = temporaryDirectory();
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
-        const server = vendureProject(path.join(workspace, 'server'));
-        const shop = vendureProject(path.join(workspace, 'shop'));
+        vendureProject(path.join(workspace, 'server'));
+        vendureProject(path.join(workspace, 'shop'));
 
         expect(() => resolveConsoleProjectRoot(workspace)).toThrow(
-            `Multiple Vendure projects were found:\n   ${server}\n   ${shop}\nPass the path of one of them as project.`,
+            'Found Vendure projects in:\n   server\n   shop\nRun the command in one of them',
         );
     });
 

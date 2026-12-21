@@ -296,7 +296,7 @@ export async function loadSeedConfig(
                     : DEFAULT_CONFIG_FILES.map(file => path.join(projectRoot, file));
                 const configPath = candidates.find(candidate => existsSync(candidate));
                 const config = configPath ? await loadVendureConfigFromPath(configPath) : undefined;
-                return { config: config ?? (await loadSourceConfig({ configFile })).config };
+                return { config: config ?? (await loadSourceConfig({ configFile, cwd: ctx.cwd })).config };
             },
         );
         return loaded.config;

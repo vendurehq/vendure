@@ -10,7 +10,7 @@ export const generateMigrationDefinition = defineCommand({
     description: 'Generate a database migration from the changes to your entities',
     keywords: ['database', 'schema', 'typeorm'],
     behavior: 'mutating',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./generate-migration.schema.js'),
     cli: { positional: ['name'] },
     errors: [configUnreadable, configResolverFailed, generateFailed],

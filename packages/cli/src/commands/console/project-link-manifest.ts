@@ -67,7 +67,8 @@ export function resolveConsoleProjectRoot(cwd: string, selectedProject?: string)
         const found = resolveProjectRoot(resolvedCwd);
         if (found.kind === 'not-found') {
             throw new ConsoleCliError(
-                'Could not find a Vendure project. Run this command from a project that depends on @vendure/core, or pass its path as project.',
+                'Could not find a Vendure project. Run this command from a project that depends on @vendure/core, or pass its path as project.' +
+                    projectDirectoryHint(resolvedCwd, found.hints),
             );
         }
         if (found.kind === 'ambiguous') {
@@ -82,6 +83,19 @@ export function resolveConsoleProjectRoot(cwd: string, selectedProject?: string)
 
     assertNoCrossRootManifest(resolvedCwd, projectRoot);
     return projectRoot;
+}
+
+/** Names the likely project directories, to pass as `project`. Empty when there are none. */
+function projectDirectoryHint(cwd: string, hints: string[]): string {
+    const relative = hints.map(hint => path.relative(cwd, hint));
+    if (relative.length === 0) {
+        return '';
+    }
+    if (relative.length === 1) {
+        return `\nFound a Vendure project in \`${relative[0]}\`. Run the command there, or pass \`${relative[0]}\` as project.`;
+    }
+    const list = relative.map(hint => `   ${hint}`).join('\n');
+    return `\nFound Vendure projects in:\n${list}\nRun the command in one of them, or pass its path as project, for example \`${relative[0]}\`.`;
 }
 
 export function getProjectLinkManifestPath(projectRoot: string): string {

@@ -317,9 +317,9 @@ export async function resolveProjectConfig(
  * the config resolvers. See {@link loadProjectConfig}.
  */
 export async function loadSourceConfig(
-    options: Pick<LoadProjectConfigOptions, 'configFile' | 'openProject'> = {},
+    options: Pick<LoadProjectConfigOptions, 'configFile' | 'openProject' | 'cwd'> = {},
 ): Promise<SourceProjectConfig> {
-    const { project, tsConfigPath } = await (options.openProject ?? openProject)();
+    const { project, tsConfigPath } = await (options.openProject ?? (() => openProject(options.cwd)))();
     const ref = new VendureConfigRef(project, options.configFile);
     const config = await loadVendureConfigFile(ref, tsConfigPath);
     return { config, configPath: ref.sourceFile.getFilePath(), ref };

@@ -40,17 +40,19 @@ export interface RunStartOptions {
     io: Pick<DevIo, 'write' | 'error'>;
     /** Stops the processes with SIGINT when it aborts, as Ctrl+C does. */
     signal: AbortSignal;
+    /** The directory the project is resolved from. */
+    cwd: string;
 }
 
 /** Runs the compiled server and worker of a project until they end or the run is stopped. */
 export async function runStart(
     target: StartTarget,
     options: StartOptions,
-    { io, signal }: RunStartOptions,
+    { io, signal, cwd }: RunStartOptions,
 ): Promise<StartRunResult> {
     let children: ChildProcess[];
     try {
-        const projectDir = resolveVendureProjectDirectory(process.cwd());
+        const projectDir = resolveVendureProjectDirectory(cwd);
         const processes = getStartProcessesForTarget(target, getStartProcessDefinitions(options));
         const prefixOutput = processes.length > 1;
 

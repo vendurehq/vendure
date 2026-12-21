@@ -23,7 +23,7 @@ export async function run(
     let file: string | undefined;
     try {
         file = await withCoreRunningInCli(() =>
-            requireProjectCore().generateMigration(project.config, {
+            requireProjectCore(ctx.cwd).generateMigration(project.config, {
                 name: input.name,
                 outputDir,
                 fromEmpty: input.fromEmpty,

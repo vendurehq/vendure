@@ -36,7 +36,7 @@ export const upgradeRehearseDefinition = defineCommand({
         'stay in the folder, so the upgrade of the real database runs the same files.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration', 'copy', 'timing', 'backfill'],
     behavior: 'destructive',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     consents: {
         [REHEARSE_CONSENT]:
             'The database of --db-url is a copy, not the database of the Vendure config. The rehearsal ' +

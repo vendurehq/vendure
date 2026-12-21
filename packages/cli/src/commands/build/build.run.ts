@@ -24,6 +24,7 @@ export async function run(input: BuildInput, ctx: CommandContext) {
             interactive: ctx.ask !== undefined,
         },
         signal: ctx.signal,
+        cwd: ctx.cwd,
     });
     if (result.startError !== undefined) {
         return fail(buildErrors.startFailed, { message: result.startError });
