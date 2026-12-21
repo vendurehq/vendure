@@ -78,15 +78,15 @@ class IllegalOperationError extends I18nError {
 
 
 </div>
-## NotPurchasableReason
+## NotPurchasableCause
 
 <GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
 
-The reason why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableReason` enum
+The reason why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableCause` enum
 gives it. The Shop API gives fewer reasons.
 
 ```ts title="Signature"
-type NotPurchasableReason = `${AdminNotPurchasableReason}`
+type NotPurchasableCause = `${GqlNotPurchasableCause}`
 ```
 ## UnpurchasableVariantError
 
@@ -94,7 +94,7 @@ type NotPurchasableReason = `${AdminNotPurchasableReason}`
 
 This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
 when it has no price in the Store (`PRICE_MISSING`), or when the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
-gives no price for the buyer of an OrderLine (`NO_BUYER_PRICE`), see
+gives no price for the buyer of an OrderLine (`PRICE_ON_REQUEST`), see
 `ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price is not added.
 An OrderLine that is already in the Order keeps its current price.
 
@@ -105,7 +105,7 @@ shortened: `UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`. Elsewhere, it is
 
 ```ts title="Signature"
 class UnpurchasableVariantError extends IllegalOperationError {
-    constructor(productVariantId: ID, reason: NotPurchasableReason)
+    constructor(productVariantId: ID, reason: NotPurchasableCause)
 }
 ```
 * Extends: [`IllegalOperationError`](/reference/typescript-api/errors/error-types#illegaloperationerror)

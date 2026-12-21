@@ -2305,6 +2305,10 @@ msgstr "이번 달"
 msgid "Undo"
 msgstr "실행 취소"
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose sales channels."
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
 msgstr ""
@@ -9347,6 +9351,10 @@ msgstr "판매 채널을 불러올 수 없습니다"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Leave empty to offer it through every sales channel of the Store."
+msgstr ""
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Pick a Store to choose Markets."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx

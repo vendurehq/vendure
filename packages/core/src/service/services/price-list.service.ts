@@ -15,7 +15,7 @@ import {
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { getGraphQlInputName } from '@vendure/common/lib/shared-utils';
+import { chunk, compareIds, getGraphQlInputName, uniqueIds } from '@vendure/common/lib/shared-utils';
 import DataLoader from 'dataloader';
 import { In, IsNull, Repository } from 'typeorm';
 
@@ -27,6 +27,8 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { isUniqueViolation } from '../../connection/db-errors';
+import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { applyOwnerFilter } from '../../connection/scope/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
@@ -48,7 +50,6 @@ import {
 } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
 import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
-import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { BuyerTargetService } from './buyer-target.service';
@@ -56,7 +57,7 @@ import { ListingService } from './listing.service';
 import { ProductVariantService } from './product-variant.service';
 
 /** Maximum IDs per `IN (...)` query. */
-const ID_CHUNK_SIZE = 500;
+const ID_CHUNK_SIZE = IN_LIST_CHUNK_SIZE;
 /** Maximum changes which `saveEntryChanges()` checks and saves together, as a buyer price preview does. */
 const MAX_ENTRY_CHANGES = 50;
 
@@ -671,7 +672,7 @@ export class PriceListService {
         }
 
         const savedById = new Map<string, PriceListEntry>();
-        for (const idChunk of chunkArray(savedIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(savedIds, ID_CHUNK_SIZE)) {
             for (const entry of await repository.find({ where: { id: In(idChunk) } })) {
                 savedById.set(String(entry.id), entry);
             }
@@ -706,7 +707,7 @@ export class PriceListService {
             const result = await repository.insert(values as any);
             return result.identifiers[0].id;
         } catch (e) {
-            if (isUniqueConstraintViolationError(e)) {
+            if (isUniqueViolation(e)) {
                 throw new EntryInsertConflict(change, e);
             }
             throw e;
@@ -728,7 +729,7 @@ export class PriceListService {
         const changes = toEntryChanges(input);
         const lists = new Map<string, PriceList>();
         // Every list is authorized before any of its entries is read
-        for (const id of deduplicateIds(changes.map(change => change.priceListId)).sort(compareIds)) {
+        for (const id of uniqueIds(changes.map(change => change.priceListId)).sort(compareIds)) {
             lists.set(String(id), await this.getEditableOrThrow(ctx, id));
         }
 
@@ -750,7 +751,7 @@ export class PriceListService {
                 .filter(change => change.entry && idsAreEqual(change.priceListId, list.id))
                 .map(change => change.productVariantId);
             const notAllowed = new Set(
-                (await this.getVariantsNotAllowed(ctx, list, deduplicateIds(variantIds))).map(String),
+                (await this.getVariantsNotAllowed(ctx, list, uniqueIds(variantIds))).map(String),
             );
             if (!notAllowed.size) {
                 continue;
@@ -868,12 +869,12 @@ export class PriceListService {
 
     /** Loads the ProductVariants of the entries in batched queries, as `ProductVariantService.findByIds()` does. */
     private async withVariants(ctx: RequestContext, entries: PriceListEntry[]): Promise<PriceListEntry[]> {
-        const ids = deduplicateIds(entries.map(e => e.productVariantId));
+        const ids = uniqueIds(entries.map(e => e.productVariantId));
         if (!ids.length) {
             return entries;
         }
         const byId = new Map<string, ProductVariant>();
-        for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(ids, ID_CHUNK_SIZE)) {
             const variants = await this.productVariantService.findByIds(ctx, idChunk);
             for (const variant of variants) {
                 byId.set(String(variant.id), variant);
@@ -1031,7 +1032,7 @@ export class PriceListService {
         variantIds: ID[],
     ): Promise<Set<string>> {
         const listed = new Set<string>();
-        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(variantIds, ID_CHUNK_SIZE)) {
             const listings = await this.connection.getRepository(ctx, Listing).find({
                 where: { sellerId, productVariantId: In(idChunk) },
                 select: { id: true, productVariantId: true },
@@ -1056,7 +1057,7 @@ export class PriceListService {
             return [];
         }
         const variantsById = new Map<string, { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
-        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+        for (const idChunk of chunk(variantIds, ID_CHUNK_SIZE)) {
             const variants = await this.connection
                 .getRepository(ctx, ProductVariant)
                 .createQueryBuilder('variant')
@@ -1160,12 +1161,6 @@ function cellKey(cell: { priceListId: ID; productVariantId: ID; minQuantity: num
     return JSON.stringify([String(cell.priceListId), String(cell.productVariantId), cell.minQuantity]);
 }
 
-/** Orders numeric ids numerically, and other ids by their text. */
-function compareIds(a: ID, b: ID): number {
-    const [x, y] = [String(a), String(b)];
-    return x.length - y.length || x.localeCompare(y);
-}
-
 /**
  * A change may state no expectation. An addition expects no entry and gives none of its fields. An
  * edit or a removal expects an entry and gives its id, updatedAt and type, and the price or the
@@ -1261,27 +1256,6 @@ function toFailure(
  */
 function laterThan(previous: Date, now: Date): Date {
     return now.getTime() > previous.getTime() ? now : new Date(previous.getTime() + 1);
-}
-
-function deduplicateIds(ids: ID[]): ID[] {
-    const seen = new Set<string>();
-    const result: ID[] = [];
-    for (const id of ids) {
-        const key = String(id);
-        if (!seen.has(key)) {
-            seen.add(key);
-            result.push(id);
-        }
-    }
-    return result;
-}
-
-function chunkArray<T>(items: T[], size: number): T[][] {
-    const chunks: T[][] = [];
-    for (let i = 0; i < items.length; i += size) {
-        chunks.push(items.slice(i, i + size));
-    }
-    return chunks;
 }
 
 /**

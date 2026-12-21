@@ -4,7 +4,6 @@ import {
     CurrencyCode,
     DeletionResponse,
     DeletionResult,
-    LanguageCode,
     Permission,
     UpdateStoreInput,
 } from '@vendure/common/lib/generated-types';
@@ -15,7 +14,7 @@ import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { DEFAULT_CUSTOMER_POOL_CODE, TRANSACTION_MANAGER_KEY } from '../../common/constants';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../../common/constants';
 import {
     EntityNotFoundError,
     ForbiddenError,
@@ -31,8 +30,10 @@ import {
     CustomerGroupBuyerTargetStrategy,
 } from '../../config/catalog/default-buyer-target-strategies';
 import { ConfigService } from '../../config/config.service';
+import { isWriteConflict } from '../../connection/db-errors';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/owner-metadata';
 import { whereSellerSells } from '../../connection/scope/seller-store-ids';
+import { getTransactionManager } from '../../connection/transaction-context';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
@@ -42,7 +43,6 @@ import { Order } from '../../entity/order/order.entity';
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
-import { Country } from '../../entity/region/country.entity';
 import { Role } from '../../entity/role/role.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
@@ -74,8 +74,8 @@ import {
 } from '../helpers/price-list/base-price-lists';
 import { isVisibleInStore } from '../helpers/scope/owner-scope';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
-import { isWriteConflict } from '../helpers/utils/is-write-conflict';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { assertLanguagesAvailable, checkedCountryCode } from '../helpers/utils/validate-input-codes';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { findMarketIdsWithOrders } from './market-deletion-guards';
@@ -368,8 +368,13 @@ export class StoreService {
         const pool = (await this.getInputCustomerPool(ctx, input.poolId)) ?? (await this.getDefaultPool(ctx));
         const defaultLanguageCode = input.defaultLanguageCode;
         const availableLanguageCodes = unique([defaultLanguageCode, ...(input.availableLanguageCodes ?? [])]);
-        await this.assertLanguagesAvailable(ctx, availableLanguageCodes);
-        const taxCountryCode = await this.validTaxCountryCode(ctx, input.taxCountryCode);
+        await assertLanguagesAvailable(ctx, this.globalSettingsService, availableLanguageCodes);
+        const taxCountryCode = await checkedCountryCode(
+            ctx,
+            this.connection,
+            input.taxCountryCode,
+            'error.tax-country-code-not-valid',
+        );
         // A new Store has no Zones of its own yet, so it takes global Zones only
         const defaultTaxZone = await this.getStoreZoneOrThrow(ctx, input.defaultTaxZoneId);
         const defaultShippingZone = await this.getStoreZoneOrThrow(ctx, input.defaultShippingZoneId);
@@ -446,7 +451,7 @@ export class StoreService {
             await this.assertCustomerPoolCanChange(ctx, store.id, pool.id);
         }
         if (input.defaultLanguageCode) {
-            await this.assertLanguagesAvailable(ctx, [input.defaultLanguageCode]);
+            await assertLanguagesAvailable(ctx, this.globalSettingsService, [input.defaultLanguageCode]);
         }
         const original = new Store(store);
         const { token, poolId, globalCatalog, ...rest } = input;
@@ -852,32 +857,6 @@ export class StoreService {
     }
 
     /**
-     * The tax country is stored as a code, with no foreign key, so it is checked to be the code of
-     * a country Region. `null` or an empty string clears it, and `undefined` leaves it unchanged.
-     * The MarketService checks a Market's tax country with it too.
-     *
-     * @internal
-     */
-    async validTaxCountryCode(
-        ctx: RequestContext,
-        taxCountryCode?: string | null,
-    ): Promise<string | null | undefined> {
-        if (taxCountryCode === undefined) {
-            return undefined;
-        }
-        if (!taxCountryCode) {
-            return null;
-        }
-        const country = await this.connection
-            .getRepository(ctx, Country)
-            .findOne({ where: { code: taxCountryCode } });
-        if (!country) {
-            throw new UserInputError('error.tax-country-code-not-valid', { countryCode: taxCountryCode });
-        }
-        return taxCountryCode;
-    }
-
-    /**
      * A Zone which the given Store may use: a global one, or one owned by that Store. When no
      * `storeId` is given (as for a new Store), only global Zones are allowed.
      *
@@ -976,14 +955,6 @@ export class StoreService {
         }
     }
 
-    private async assertLanguagesAvailable(ctx: RequestContext, languageCodes: LanguageCode[]) {
-        const { availableLanguages } = await this.globalSettingsService.getSettings(ctx);
-        const missing = languageCodes.find(code => !availableLanguages.includes(code));
-        if (missing) {
-            throw new UserInputError('error.market-language-not-available', { languageCode: missing });
-        }
-    }
-
     /**
      * The CustomerPool named by a Store input, if any. A pool is shared by Stores, so only a
      * global context may choose one.
@@ -1078,7 +1049,7 @@ export class StoreService {
     ): Promise<T> {
         const { maxSize = Infinity, missCache, isCacheable } = options;
         const now = Date.now();
-        const transactionManager: EntityManager | undefined = ctx && (ctx as any)[TRANSACTION_MANAGER_KEY];
+        const transactionManager = getTransactionManager(ctx);
         if (transactionManager) {
             if (this.storeWriters.has(transactionManager)) {
                 return load(transactionManager);
@@ -1160,7 +1131,7 @@ export class StoreService {
     }
 
     private clearCache(ctx?: RequestContext) {
-        const transactionManager: EntityManager | undefined = ctx && (ctx as any)[TRANSACTION_MANAGER_KEY];
+        const transactionManager = getTransactionManager(ctx);
         if (transactionManager) {
             this.storeWriters.add(transactionManager);
         }

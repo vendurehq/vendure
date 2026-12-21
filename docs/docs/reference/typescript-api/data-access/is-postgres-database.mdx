@@ -1,0 +1,18 @@
+---
+title: "IsPostgresDatabase"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/connection/database-type.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+
+Whether the driver talks to Postgres, including Aurora Postgres. CockroachDB is not included,
+as it differs from Postgres in more than its SQL syntax; see [isPostgresDialect](/reference/typescript-api/data-access/is-postgres-dialect#ispostgresdialect).
+
+```ts title="Signature"
+function isPostgresDatabase(type: DriverName): boolean
+```
+Parameters
+
+### type
+
+<MemberInfo kind="parameter" type={`DriverName`} />
+

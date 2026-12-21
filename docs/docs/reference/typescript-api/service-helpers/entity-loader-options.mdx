@@ -1,0 +1,30 @@
+---
+title: "EntityLoaderOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/entity-loader/entity-loader.service.ts" sourceLine="18" packageName="@vendure/core" since="4.0.0" />
+
+Options of `EntityLoaderService.byId`.
+
+```ts title="Signature"
+interface EntityLoaderOptions<T extends VendureEntity> {
+    relations?: FindOptionsRelations<T>;
+    withDeleted?: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### relations
+
+<MemberInfo kind="property" type={`FindOptionsRelations<T>`}   />
+
+Relations to load with each entity.
+### withDeleted
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Whether soft-deleted entities are found too. Defaults to `false`.
+
+
+</div>

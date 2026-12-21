@@ -3,6 +3,7 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { compareIds, uniqueIds } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { EntityMetadata, SelectQueryBuilder } from 'typeorm';
 
@@ -638,20 +639,4 @@ export class SlugValidator {
 
 function isGlobalOwner(owner: Partial<OwnerColumnValues>): boolean {
     return owner.ownerStoreId == null && owner.ownerSellerId == null;
-}
-
-function uniqueIds(ids: ID[]): ID[] {
-    return [...new Map(ids.map(id => [String(id), id])).values()];
-}
-
-/**
- * Orders numeric ids numerically and other ids (e.g. UUIDs) as strings.
- */
-function compareIds(a: ID, b: ID): number {
-    const na = Number(a);
-    const nb = Number(b);
-    if (!Number.isNaN(na) && !Number.isNaN(nb)) {
-        return na - nb;
-    }
-    return String(a).localeCompare(String(b));
 }

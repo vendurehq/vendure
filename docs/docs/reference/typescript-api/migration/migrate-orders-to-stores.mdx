@@ -2,7 +2,7 @@
 title: "MigrateOrdersToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="93" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="93" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Gives each v3 Order its Store, Market and SalesChannel. Run it after `migrateChannelsToStores()`.
 
@@ -30,7 +30,7 @@ Market for Orders which had none.
 *Example*
 
 ```ts
-import { migrateChannelsToStores, migrateOrdersToStores } from '@vendure/core';
+import { migrateChannelsToStores, migrateOrdersToStores } from '@vendure/core/upgrade';
 
 // In the v4 migration, after the generated statements
 await migrateChannelsToStores(queryRunner);

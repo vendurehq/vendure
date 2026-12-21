@@ -2,7 +2,7 @@
 title: "StockLevelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="123" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="119" packageName="@vendure/core" since="2.0.0" />
 
 The StockLevelService is responsible for managing the stock levels of ProductVariants.
 Whenever you need to adjust the `stockOnHand` or `stockAllocated` for a ProductVariant,
@@ -148,11 +148,11 @@ are the variants whose StockLevels need locking before a saleable stock check.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>[]>`}  since="3.7.4"  />
 
 Returns every [StockLevel](/reference/typescript-api/entities/stock-level#stocklevel) of the given [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), whatever its
-[StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) or Store, with a write lock (`SELECT ... FOR UPDATE`) held until
-the surrounding transaction commits. Use it when the returned figures decide how much
-stock to allocate and the allocation happens in the same transaction: a second
-transaction for the same variant waits here until the first commits, then reads the
-updated `stockAllocated`.
+[StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) or Store, with the write lock of
+[TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.lockRows()` held until the surrounding transaction
+commits. Use it when the returned figures decide how much stock to allocate and the
+allocation happens in the same transaction: a second transaction for the same variant
+waits here until the first commits, then reads the updated `stockAllocated`.
 
 The rows are read by the locking statement itself. On MySQL and MariaDB a plain SELECT
 under REPEATABLE READ keeps returning the transaction's opening snapshot, while a locking

@@ -24,6 +24,7 @@ query.
 
 ```ts title="Signature"
 class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPriceStrategy {
+    readonly previewsPriceListChanges = true;
     init(injector: Injector) => ;
     destroy() => ;
     calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant, { quantity: requestedQuantity, buyer, order, sellerId }: ProductVariantBuyerPriceArgs) => Promise<PriceCalculationResult | undefined>;
@@ -34,6 +35,11 @@ class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPric
 
 
 <div className="members-wrapper">
+
+### previewsPriceListChanges
+
+<MemberInfo kind="property" type={``}   />
+
 
 ### init
 
@@ -144,7 +150,7 @@ Customer, but the Order has a guest Customer), the tax zone of the Order, or a c
 
 The strategy returns `undefined` when there is no price for this buyer, for example for "price on
 request" or "log in to see prices". The `buyerPrice` query then gives `null`, and the variant's
-`purchasable` field gives the reason `NO_BUYER_PRICE` (`PRICE_ON_REQUEST` in the Shop API). In the cart,
+`purchasable` field gives the reason `PRICE_ON_REQUEST`. In the cart,
 `ProductVariantService.calculateBuyerPriceForOrder()` throws an [UnpurchasableVariantError](/reference/typescript-api/errors/error-types#unpurchasablevarianterror). Then:
 
 * A new OrderLine is not added: the mutation returns a `VariantNotPurchasableError`.
@@ -177,6 +183,7 @@ interface ProductVariantBuyerPriceStrategy extends InjectableStrategy {
         productVariant: ProductVariant,
         args: ProductVariantBuyerPriceArgs,
     ): PriceCalculationResult | undefined | Promise<PriceCalculationResult | undefined>;
+    readonly previewsPriceListChanges?: boolean;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -193,12 +200,23 @@ Returns the price of a single unit, or `undefined` if there is no price for this
 `productVariant` has the catalog price and the tax rate applied: `listPrice`,
 `listPriceIncludesTax`, `listPriceList`, `taxRateApplied` and `currencyCode` are set. `listPrice`
 is `null` when the variant has no catalog price in the currency.
+### previewsPriceListChanges
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether a price preview can show the effect of a changed [PriceList](/reference/typescript-api/entities/price-list#pricelist) or Market price on
+the prices of this strategy: the price comes only from the PriceLists and Market prices that
+apply. When it isn't `true` for both this strategy and the
+[ProductVariantPriceCalculationStrategy](/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy), a preview of such a change returns no price.
+
+A layer over a strategy that sets it has it too, unless the layer sets its own value. A layer
+whose price reads other data sets it to `false`.
 
 
 </div>
 ## ProductVariantBuyerPriceArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="153" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="167" packageName="@vendure/core" since="4.0.0" />
 
 The arguments passed to the `calculateUnitPrice` method of the configured
 [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy).
@@ -252,7 +270,7 @@ is the price of the Seller's lists), and the [DefaultProductVariantBuyerPriceStr
 </div>
 ## Buyer
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="202" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="216" packageName="@vendure/core" since="4.0.0" />
 
 The buyer that a [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) calculates the price for. It loads nothing
 until a method is called, and each Customer is loaded once for each request. The
@@ -291,7 +309,7 @@ entity, so [BuyerIdentityService](/reference/typescript-api/services/buyer-ident
 </div>
 ## BuyerCompany
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="231" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="245" packageName="@vendure/core" since="4.0.0" />
 
 The Company of a [Buyer](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer).
 

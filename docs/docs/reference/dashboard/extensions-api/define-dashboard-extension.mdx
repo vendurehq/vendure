@@ -55,7 +55,7 @@ Parameters
 
 ## DashboardExtension
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="45" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="43" packageName="@vendure/dashboard" since="3.3.0" />
 
 This is the main interface for defining _all_ extensions to the dashboard.
 
@@ -68,7 +68,6 @@ Every type of customisation of the dashboard can be defined here, including:
 - Data tables
 - Detail forms
 - Login page customisation
-- Alerts
 - History entries
 - Toolbar items
 - Command palette entries
@@ -79,7 +78,6 @@ interface DashboardExtension {
     navSections?: DashboardNavSectionDefinition[] | ((config: NavMenuConfig) => NavMenuConfig);
     pageBlocks?: DashboardPageBlockDefinition[];
     actionBarItems?: DashboardActionBarItem[];
-    alerts?: DashboardAlertDefinition[];
     insights?: DashboardInsightsExtensionDefinition;
     customFormComponents?: DashboardCustomFormComponents;
     dataTables?: DashboardDataTableExtensionDefinition[];
@@ -149,11 +147,6 @@ Allows you to define custom page blocks for any page in the dashboard.
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/action-bar#dashboardactionbaritem'>DashboardActionBarItem</a>[]`}   />
 
 Allows you to define custom action bar items for any page in the dashboard.
-### alerts
-
-<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/alerts#dashboardalertdefinition'>DashboardAlertDefinition</a>[]`}   />
-
-Allows you to define custom alerts that can be displayed in the dashboard.
 ### insights
 
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/define-dashboard-extension#dashboardinsightsextensiondefinition'>DashboardInsightsExtensionDefinition</a>`}  since="3.8.0"  />

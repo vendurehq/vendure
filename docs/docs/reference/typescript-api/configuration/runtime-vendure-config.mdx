@@ -2,7 +2,7 @@
 title: "RuntimeVendureConfig"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1775" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1782" packageName="@vendure/core" />
 
 This interface represents the VendureConfig object available at run-time, i.e. the user-supplied
 config values have been merged with the [defaultConfig](/reference/typescript-api/configuration/default-config#defaultconfig) values.
@@ -18,7 +18,7 @@ interface RuntimeVendureConfig extends Required<VendureConfig> {
     importExportOptions: Required<ImportExportOptions>;
     jobQueueOptions: Required<JobQueueOptions>;
     schedulerOptions: Required<Omit<SchedulerOptions, 'timezone'>> & SchedulerOptions;
-    orderOptions: Required<OrderOptions>;
+    orderOptions: Required<Omit<OrderOptions, 'roundingPartLimit'>> & OrderOptions;
     promotionOptions: Required<PromotionOptions>;
     shippingOptions: Required<ShippingOptions>;
     taxOptions: Required<TaxOptions>;
@@ -78,7 +78,7 @@ interface RuntimeVendureConfig extends Required<VendureConfig> {
 
 ### orderOptions
 
-<MemberInfo kind="property" type={`Required<<a href='/reference/typescript-api/orders/order-options#orderoptions'>OrderOptions</a>>`}   />
+<MemberInfo kind="property" type={`Required<Omit<<a href='/reference/typescript-api/orders/order-options#orderoptions'>OrderOptions</a>, 'roundingPartLimit'>> &#38; <a href='/reference/typescript-api/orders/order-options#orderoptions'>OrderOptions</a>`}   />
 
 
 ### promotionOptions

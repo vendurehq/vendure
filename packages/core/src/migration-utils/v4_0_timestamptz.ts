@@ -7,7 +7,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { EntityMetadata } from 'typeorm/metadata/EntityMetadata';
 
-import { isPostgresDatabase, isUtcTimezone } from '../connection/timezone-utils';
+import { isPostgresDatabase } from '../connection/database-type';
+import { isUtcTimezone } from '../connection/timezone-utils';
 import { isConvertedTimestampColumn } from '../entity/set-timestamp-column-types';
 
 import {

@@ -2,7 +2,7 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1047" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1042" packageName="@vendure/core" />
 
 Options related to products and collections.
 
@@ -61,7 +61,7 @@ and the Shop API `buyerPrice` and `buyerPrices` queries use it without an Order.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy'>OfferSelectionStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#defaultofferselectionstrategy'>DefaultOfferSelectionStrategy</a>`}  since="4.0.0"  />
 
 Selects the default offer (the "buy box") for a ProductVariant from the shop's own offer and
-any Seller offers with an `APPROVED` Listing in the Store. The API exposes the selected offer
+any Seller offers with a `LISTED` Listing in the Store. The API exposes the selected offer
 as `ProductVariant.defaultOffer`, while `ProductVariant.price` remains the shop's own offer
 price.
 ### listingApprovalStrategy
@@ -69,7 +69,7 @@ price.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalstrategy'>ListingApprovalStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/listing-approval-strategy#defaultlistingapprovalstrategy'>DefaultListingApprovalStrategy</a>`}  since="4.0.0"  />
 
 Decides the status of a Seller's Listing when it is created: `PENDING`, for an administrator
-of the Store to approve, or `APPROVED`, so that a marketplace can put the offers of trusted
+of the Store to approve, or `LISTED`, so that a marketplace can put the offers of trusted
 Sellers on sale at once.
 ### stockDisplayStrategy
 

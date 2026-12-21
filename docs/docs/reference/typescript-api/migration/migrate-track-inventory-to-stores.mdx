@@ -1,16 +1,17 @@
 ---
-title: "MigrateTrackInventoryToChannels"
+title: "MigrateTrackInventoryToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_track_inventory.ts" sourceLine="56" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_track_inventory.ts" sourceLine="57" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 v4.0 data migration for granular inventory tracking (#2908).
 
 Before v4, `GlobalSettings.trackInventory` was the default for every ProductVariant set to
-`INHERIT`, and `Channel.trackInventory` existed but was never read. From v4 the Channel value
-is the default, and `GlobalSettings.trackInventory` is removed from the API. This helper copies
-the global value to every Channel, so that every variant keeps its current behaviour, then sets
-the `global_settings.trackInventory` column to `NULL` to record that the copy has been done.
+`INHERIT`, and `Channel.trackInventory` existed but was never read. From v4 the value of the
+Store is the default, and `GlobalSettings.trackInventory` is removed from the API. This helper
+copies the global value to every v3 Channel, whose Store takes it over (see
+`migrateChannelsToStores`), so that every variant keeps its current behaviour, then sets the
+`global_settings.trackInventory` column to `NULL` to record that the copy has been done.
 It then fills the new `StockMovement.tracked` for the stock movements recorded before v4.0,
 with the rule that applied when they were recorded (see below).
 The column itself is kept (see `GlobalSettings.legacyTrackInventory`), so neither
@@ -32,7 +33,7 @@ rolling deployment has stopped: the copy is skipped once done, and only stock mo
 `tracked` state is still empty are filled.
 
 ```ts title="Signature"
-function migrateTrackInventoryToChannels(queryRunner: QueryRunner): Promise<TrackInventoryMigrationResult>
+function migrateTrackInventoryToStores(queryRunner: QueryRunner): Promise<TrackInventoryMigrationResult>
 ```
 Parameters
 

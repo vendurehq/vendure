@@ -1,6 +1,8 @@
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner, Table, TableColumn } from 'typeorm';
 
-import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/database-type';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { getExplicitIdClauses, MigrationSql, qualifiedTableName } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
@@ -520,10 +522,10 @@ async function clearFacetValuesInCollectionFilters(sql: CatalogSql, defaultStore
         }
     }
     let cleared = 0;
-    for (const chunk of chunks([...shared])) {
+    for (const idChunk of chunk([...shared], IN_LIST_CHUNK_SIZE)) {
         cleared += await sql.run(
             `UPDATE ${sql.tbl('facet_value')} SET ${e('ownerStoreId')} = NULL WHERE ${e('id')} IN (:...ids)`,
-            { ids: chunk },
+            { ids: idChunk },
         );
     }
     return cleared;
@@ -556,10 +558,10 @@ async function clearOwners(sql: CatalogSql, table: string, idsQuery: string): Pr
     const e = sql.esc;
     const ids = (await sql.rows<{ id: string | number }>(idsQuery)).map(row => row.id);
     let cleared = 0;
-    for (const chunk of chunks(ids)) {
+    for (const idChunk of chunk(ids, IN_LIST_CHUNK_SIZE)) {
         cleared += await sql.run(
             `UPDATE ${sql.tbl(table)} SET ${e('ownerStoreId')} = NULL WHERE ${e('id')} IN (:...ids)`,
-            { ids: chunk },
+            { ids: idChunk },
         );
     }
     return cleared;
@@ -599,10 +601,13 @@ async function setGlobalCatalogs(
         ['ALL_EXCEPT', all],
         ['ONLY', stores.filter(s => !isAll(s))],
     ] as const) {
-        for (const chunk of chunks(list.map(s => s.id))) {
+        for (const idChunk of chunk(
+            list.map(s => s.id),
+            IN_LIST_CHUNK_SIZE,
+        )) {
             await sql.run(
                 `UPDATE ${sql.tbl('store')} SET ${e('globalCatalog')} = :value WHERE ${e('id')} IN (:...ids)`,
-                { value, ids: chunk },
+                { value, ids: idChunk },
             );
         }
     }
@@ -630,7 +635,7 @@ async function hideUnassigned(
             ? ['product_store', 'productId', `c.${e('deletedAt')} IS NULL`]
             : ['collection_store', 'collectionId', `c.${e('isRoot')} = FALSE`];
     let hidden = 0;
-    for (const chunk of chunks(allExceptStoreIds)) {
+    for (const idChunk of chunk(allExceptStoreIds, IN_LIST_CHUNK_SIZE)) {
         hidden += await sql.run(
             `INSERT INTO ${sql.tbl(table)} (${e(idColumn)}, ${e('storeId')}, ${e('enabled')})
              SELECT c.${e('id')}, s.${e('id')}, FALSE
@@ -639,7 +644,7 @@ async function hideUnassigned(
              WHERE ${condition} AND ${sql.isGlobal('c')}
              AND NOT EXISTS (SELECT 1 FROM ${sql.tbl(table)} r
                  WHERE r.${e(idColumn)} = c.${e('id')} AND r.${e('storeId')} = s.${e('id')})`,
-            { ids: chunk },
+            { ids: idChunk },
         );
     }
     return hidden;
@@ -809,12 +814,4 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
          AND ${noShopListing(`pv.${e('id')}`, `s.${e('id')}`)}`,
     );
     return written;
-}
-
-function chunks<T>(values: T[], size = 500): T[][] {
-    const result: T[][] = [];
-    for (let i = 0; i < values.length; i += size) {
-        result.push(values.slice(i, i + size));
-    }
-    return result;
 }

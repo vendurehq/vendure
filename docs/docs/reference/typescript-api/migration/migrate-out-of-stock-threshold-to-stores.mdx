@@ -1,17 +1,18 @@
 ---
-title: "MigrateOutOfStockThresholdToChannels"
+title: "MigrateOutOfStockThresholdToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_out_of_stock_threshold.ts" sourceLine="45" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_out_of_stock_threshold.ts" sourceLine="46" packageName="@vendure/core/upgrade" since="4.0.0" />
 
-v4.0 data migration for the per-Channel out-of-stock threshold.
+v4.0 data migration for the out-of-stock threshold of each Store.
 
 Before v4, `GlobalSettings.outOfStockThreshold` was used by every ProductVariant with
 `useGlobalOutOfStockThreshold`, and `Channel.outOfStockThreshold` existed but was never read.
-From v4 the Channel value is used, and `GlobalSettings.outOfStockThreshold` is removed from the
-API. This helper copies the global value to every Channel, so that every variant keeps its
-current threshold, then sets the `global_settings.outOfStockThreshold` column to `NULL` to record
-that the copy has been done. The column itself is kept (see
+From v4 the value of the Store is used, and `GlobalSettings.outOfStockThreshold` is removed from
+the API. This helper copies the global value to every v3 Channel, whose Store takes it over (see
+`migrateChannelsToStores`), so that every variant keeps its current threshold, then sets the
+`global_settings.outOfStockThreshold` column to `NULL` to record that the copy has been done.
+The column itself is kept (see
 `GlobalSettings.legacyOutOfStockThreshold`), so neither `synchronize` nor a generated migration
 drops the value before it is copied.
 
@@ -26,7 +27,7 @@ Call it from your v4 migration, after the generated statements. Vendure v4 refus
 until it has run. It can be run again: the copy is skipped once done.
 
 ```ts title="Signature"
-function migrateOutOfStockThresholdToChannels(queryRunner: QueryRunner): Promise<OutOfStockThresholdMigrationResult>
+function migrateOutOfStockThresholdToStores(queryRunner: QueryRunner): Promise<OutOfStockThresholdMigrationResult>
 ```
 Parameters
 

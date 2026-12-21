@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { chunkPairs, PRICE_LIST_RESOLUTION_CHUNK, PRICE_LIST_RESOLUTION_QUANTITIES } from './price-resolver';
+import {
+    chunkPairs,
+    dialectOf,
+    PRICE_LIST_RESOLUTION_CHUNK,
+    PRICE_LIST_RESOLUTION_QUANTITIES,
+} from './price-resolver';
 import {
     buildMultiSellerCatalogPriceListResolutionSql,
     buildPriceListResolutionSql,
@@ -172,5 +177,25 @@ describe('chunkPairs()', () => {
 
         expect(chunks.map(c => c.length)).toEqual([PRICE_LIST_RESOLUTION_CHUNK, PRICE_LIST_RESOLUTION_CHUNK]);
         expect(chunks.map(distinctQuantities)).toEqual([1, 1]);
+    });
+});
+
+describe('dialectOf()', () => {
+    const dialect = (type: string) => dialectOf({ options: { type } } as any);
+
+    it('maps each driver family to its SQL dialect', () => {
+        expect(['postgres', 'aurora-postgres', 'cockroachdb'].map(dialect)).toEqual([
+            'postgres',
+            'postgres',
+            'postgres',
+        ]);
+        expect(['mysql', 'mariadb', 'aurora-mysql'].map(dialect)).toEqual(['mysql', 'mysql', 'mysql']);
+        expect(['sqlite', 'sqljs', 'better-sqlite3', 'capacitor', 'cordova', 'expo'].map(dialect)).toEqual(
+            Array(6).fill('sqlite'),
+        );
+    });
+
+    it('throws for a database the resolver has no SQL for', () => {
+        expect(() => dialect('mssql')).toThrow('does not support the database type mssql');
     });
 });

@@ -1,4 +1,4 @@
-import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/database-type';
 
 import { MigrationSql } from './migration-sql';
 

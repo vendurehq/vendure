@@ -32,6 +32,7 @@ import {
     SessionCacheStrategy,
 } from '../../config/session-cache/session-cache-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
+import { getActiveQueryRunner } from '../../connection/transaction-context';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
 import { CustomerImpersonationCode } from '../../entity/customer-impersonation-code/customer-impersonation-code.entity';
@@ -189,20 +190,12 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit, 
         this.takePendingAfterTransaction(this.pendingSessionCacheWrites, event.queryRunner);
     }
 
-    /**
-     * The QueryRunner of the transaction which the context is in, if any.
-     */
-    private getActiveQueryRunner(ctx: RequestContext): QueryRunner | undefined {
-        const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
-        return queryRunner?.isTransactionActive ? queryRunner : undefined;
-    }
-
     private deferUntilTransactionEnds(
         pending: WeakMap<QueryRunner, Set<string>>,
         ctx: RequestContext,
         token: string,
     ): boolean {
-        const queryRunner = this.getActiveQueryRunner(ctx);
+        const queryRunner = getActiveQueryRunner(ctx);
         if (!queryRunner) {
             return false;
         }

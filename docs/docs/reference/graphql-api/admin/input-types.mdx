@@ -20,7 +20,7 @@ generated: true
 {`input AddItemInput {
   productVariantId: ID!
   quantity: Int!
-  """The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
+  """The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
   sellerId: ID
 }`}
 </GraphQLDoc>
@@ -40,7 +40,7 @@ generated: true
 {`input AddItemToDraftOrderInput {
   productVariantId: ID!
   quantity: Int!
-  """The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
+  """The Seller whose offer to buy, which needs its LISTED Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
   sellerId: ID
 }`}
 </GraphQLDoc>
@@ -498,20 +498,21 @@ input BooleanOperators {
   typeName="BuyerPricePreviewInput"
   typeLinks={{
     BuyerPricePreviewSelectionInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewselectioninput',
-    BuyerPricePreviewUpsertInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewupsertinput',
-    BuyerPricePreviewRemovalInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewremovalinput',
+    PriceListEntryUpsertChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryupsertchangeinput',
+    PriceListEntryRemovalChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryremovalchangeinput',
     BuyerPricePreviewMarketPriceInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewmarketpriceinput',
   }}
 >
 {`"""
 One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
 distinct quantities. Up to 50 changes apply together. Each entry can change only once.
-All selections and changes must be accessible to the administrator.
+All selections and changes must be accessible to the administrator. The preview ignores the
+\`expected\` entry of each change.
 """
 input BuyerPricePreviewInput {
   selections: [BuyerPricePreviewSelectionInput!]!
-  upserts: [BuyerPricePreviewUpsertInput!]
-  removals: [BuyerPricePreviewRemovalInput!]
+  upserts: [PriceListEntryUpsertChangeInput!]
+  removals: [PriceListEntryRemovalChangeInput!]
   newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
 }`}
 </GraphQLDoc>
@@ -539,25 +540,6 @@ input BuyerPricePreviewMarketPriceInput {
   productVariantId: ID!
   price: Money!
   pricesIncludeTax: Boolean!
-}`}
-</GraphQLDoc>
-
-<a name="buyerpricepreviewremovalinput"></a>
-
-## BuyerPricePreviewRemovalInput
-
-<GraphQLDoc
-  type="input"
-  typeName="BuyerPricePreviewRemovalInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    Int: '/reference/graphql-api/admin/object-types#int',
-  }}
->
-{`input BuyerPricePreviewRemovalInput {
-  priceListId: ID!
-  productVariantId: ID!
-  minQuantity: Int!
 }`}
 </GraphQLDoc>
 
@@ -591,24 +573,6 @@ input BuyerPricePreviewMarketPriceInput {
   quantity: Int!
   """Shipping country for tax estimation. Omit to use the Market defaults."""
   destinationCountryCode: String
-}`}
-</GraphQLDoc>
-
-<a name="buyerpricepreviewupsertinput"></a>
-
-## BuyerPricePreviewUpsertInput
-
-<GraphQLDoc
-  type="input"
-  typeName="BuyerPricePreviewUpsertInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
-  }}
->
-{`input BuyerPricePreviewUpsertInput {
-  priceListId: ID!
-  entry: CreatePriceListEntryInput!
 }`}
 </GraphQLDoc>
 
@@ -647,8 +611,8 @@ input BuyerPricePreviewMarketPriceInput {
   typeLinks={{
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
-    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
     StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
+    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
     NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
     CollectionFilterParameter: '/reference/graphql-api/admin/input-types#collectionfilterparameter',
   }}
@@ -658,6 +622,12 @@ input BuyerPricePreviewMarketPriceInput {
   ownerSellerId: IDOperators
   isPrivate: BooleanOperators
   inheritFilters: BooleanOperators
+  """
+  How the active Store lists the Collection: set with setCollectionsStoreListing. A \`PAUSED\`
+  Collection stays in the Store, hidden from the Shop API. Null in a context without a Store.
+  Since 4.0.0
+  """
+  storeListingStatus: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -930,7 +900,6 @@ input CreateAddressInput {
   typeName="CreateAdministratorInput"
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
-    ID: '/reference/graphql-api/admin/object-types#id',
     RoleAssignmentInput: '/reference/graphql-api/admin/input-types#roleassignmentinput',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
@@ -941,9 +910,7 @@ input CreateAddressInput {
   emailAddress: String!
   """Leave out to invite the Administrator instead of setting their password."""
   password: String
-  """Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments."""
-  roleIds: [ID!]
-  """The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds."""
+  """The RoleAssignments to create for the new Administrator's User."""
   roleAssignments: [RoleAssignmentInput!]
   customFields: JSON
 }`}
@@ -957,7 +924,6 @@ input CreateAddressInput {
   type="input"
   typeName="CreateApiKeyInput"
   typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
     RoleAssignmentInput: '/reference/graphql-api/admin/input-types#roleassignmentinput',
     CreateApiKeyTranslationInput: '/reference/graphql-api/admin/input-types#createapikeytranslationinput',
     JSON: '/reference/graphql-api/admin/object-types#json',
@@ -969,18 +935,10 @@ which gets determined by the User who does the request.
 """
 input CreateApiKeyInput {
   """
-  Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
-  in a global context, and in the request's Store otherwise.
-  You may only grant roles which you, yourself have.
-  Cannot be combined with roleAssignments.
-  """
-  roleIds: [ID!]
-  """
   Which roles to attach to this ApiKey, each at a scope: global, in a Store or for a Seller. The
   key belongs to no Store, so its scope comes only from these assignments. It cannot hold
   SuperAdmin.
   You may only grant roles which you, yourself have at those scopes.
-  Cannot be combined with roleIds.
   """
   roleAssignments: [RoleAssignmentInput!]
   translations: [CreateApiKeyTranslationInput!]!
@@ -1322,6 +1280,8 @@ input CreateApiKeyInput {
   translations: [PaymentMethodTranslationInput!]!
   """The Markets of the active Store to restrict the method to. Empty means all of them. Since 4.0.0"""
   marketIds: [ID!]
+  """The SalesChannels of the active Store to restrict the method to. Empty means all of them. Since 4.0.0"""
+  salesChannelIds: [ID!]
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -1343,9 +1303,9 @@ input CreateApiKeyInput {
   }}
 >
 {`"""
-An entry of a PriceList, for upsertPriceListEntries. Its custom fields are set on create and on update.
+An entry of a PriceList, which a PriceListEntryUpsertChangeInput writes.
 
-@since 4.0.0
+Since 4.0.0
 """
 input CreatePriceListEntryInput {
   productVariantId: ID!
@@ -1424,8 +1384,6 @@ input CreatePriceListEntryInput {
 {`input CreateProductInput {
   featuredAssetId: ID
   enabled: Boolean
-  """Sets whether it is enabled in the active Store. Defaults to \`true\`."""
-  enabledInChannel: Boolean
   assetIds: [ID!]
   facetValueIds: [ID!]
   translations: [ProductTranslationInput!]!
@@ -1505,8 +1463,6 @@ input CreatePriceListEntryInput {
 {`input CreateProductVariantInput {
   productId: ID!
   enabled: Boolean
-  """Sets whether it is enabled in the active Store. Defaults to \`true\`."""
-  enabledInChannel: Boolean
   translations: [ProductVariantTranslationInput!]!
   facetValueIds: [ID!]
   sku: String!
@@ -1668,7 +1624,7 @@ input CreatePriceListEntryInput {
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
-    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
+    AssortmentMode: '/reference/graphql-api/admin/enums#assortmentmode',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -1686,7 +1642,7 @@ input CreatePriceListEntryInput {
   """Markets of the Store. Empty or not given means every Market of the Store"""
   allowedMarketIds: [ID!]
   """Defaults to ALL_EXCEPT"""
-  assortment: SalesChannelAssortment
+  assortment: AssortmentMode
   """Stock locations of the Store. Empty or not given means all of the Store's"""
   stockLocationIds: [ID!]
   customFields: JSON
@@ -1787,7 +1743,7 @@ input CreatePriceListEntryInput {
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     ID: '/reference/graphql-api/admin/object-types#id',
-    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
+    AssortmentMode: '/reference/graphql-api/admin/enums#assortmentmode',
     Int: '/reference/graphql-api/admin/object-types#int',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
@@ -1809,8 +1765,8 @@ input CreatePriceListEntryInput {
   taxCountryCode: String
   """Defaults to the default CustomerPool"""
   poolId: ID
-  """Defaults to SELECTED"""
-  globalCatalog: StoreGlobalCatalog
+  """Defaults to ONLY"""
+  globalCatalog: AssortmentMode
   """Defaults to true"""
   trackInventory: Boolean
   """Defaults to 0"""
@@ -2871,18 +2827,18 @@ input IDOperators {
 }`}
 </GraphQLDoc>
 
-<a name="marketexclusionsinput"></a>
+<a name="marketassortmentinput"></a>
 
-## MarketExclusionsInput
+## MarketAssortmentInput
 
 <GraphQLDoc
   type="input"
-  typeName="MarketExclusionsInput"
+  typeName="MarketAssortmentInput"
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
   }}
 >
-{`input MarketExclusionsInput {
+{`input MarketAssortmentInput {
   marketId: ID!
   """Products of the Store's catalog, with all their variants"""
   productIds: [ID!]
@@ -2898,14 +2854,19 @@ input IDOperators {
   type="input"
   typeName="MarketFilterParameter"
   typeLinks={{
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
-    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     MarketFilterParameter: '/reference/graphql-api/admin/input-types#marketfilterparameter',
   }}
 >
 {`input MarketFilterParameter {
+  """
+  Which of the Store's products the Market sells. Always ALL_EXCEPT: everything the Store sells
+  except the items of its assortment list
+  """
+  assortment: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -3018,9 +2979,7 @@ input IDOperators {
   refunds: [AdministratorRefundInput!]
   options: ModifyOrderOptions
   couponCodes: [String!]
-  """Added in v2.2"""
-  shippingMethodIds: [ID!]
-  """Like \`shippingMethodIds\`, but can also choose one of each ShippingMethod's options. Cannot be combined with \`shippingMethodIds\`."""
+  """Sets the shipping methods of the Order. Each selection can name one of the options of its ShippingMethod."""
   shippingMethods: [ShippingMethodSelectionInput!]
 }`}
 </GraphQLDoc>
@@ -3171,10 +3130,8 @@ input NumberOperators {
   customerLastName: StringOperators
   transactionId: StringOperators
   aggregateOrderId: IDOperators
-  """The Store the Order belongs to. Since 4.0.0"""
   storeId: IDOperators
   marketId: IDOperators
-  """The SalesChannel the Order was placed through. Since 4.0.0"""
   salesChannelId: IDOperators
   """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
   sellerId: IDOperators
@@ -3304,10 +3261,8 @@ input NumberOperators {
   customerLastName: SortOrder
   transactionId: SortOrder
   aggregateOrderId: SortOrder
-  """The Store the Order belongs to. Since 4.0.0"""
   storeId: SortOrder
   marketId: SortOrder
-  """The SalesChannel the Order was placed through. Since 4.0.0"""
   salesChannelId: SortOrder
   """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
   sellerId: SortOrder
@@ -3365,7 +3320,7 @@ input NumberOperators {
 The owner of an entity being created. When it is not given, the owner comes from the context:
 global in a global context, and the active Store otherwise. Any other owner needs a global admin.
 
-@since 4.0.0
+Since 4.0.0
 """
 input OwnerInput {
   kind: OwnerKind!
@@ -3515,7 +3470,7 @@ input OwnerInput {
 Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
 \`minQuantity\`, and each entry may be changed once. At most 50 changes in total.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryChangesInput {
   upserts: [PriceListEntryUpsertChangeInput!]
@@ -3548,7 +3503,7 @@ entry: \`id\`, \`updatedAt\`, \`type\`, and \`price\` for a \`FIXED_PRICE\` entr
 The values are compared too, because some databases store \`updatedAt\` in whole seconds, so two
 writes in the same second can leave it unchanged.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryExpectationInput {
   exists: Boolean!
@@ -3638,15 +3593,19 @@ input PriceListEntryExpectationInput {
   }}
 >
 {`"""
-Removes an existing entry.
+Removes an existing entry. It fails with ENTRY_MISSING if the list has none.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryRemovalChangeInput {
   priceListId: ID!
   productVariantId: ID!
   minQuantity: Int!
-  expected: PriceListEntryExpectationInput!
+  """
+  The entry which the change is based on. Without it, the change removes whichever entry the list
+  has. A buyer price preview ignores it.
+  """
+  expected: PriceListEntryExpectationInput
 }`}
 </GraphQLDoc>
 
@@ -3691,12 +3650,16 @@ input PriceListEntryRemovalChangeInput {
 {`"""
 Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListEntryUpsertChangeInput {
   priceListId: ID!
   entry: CreatePriceListEntryInput!
-  expected: PriceListEntryExpectationInput!
+  """
+  The entry which the change is based on. Without it, the change creates the entry or replaces
+  whichever entry the list has. A buyer price preview ignores it.
+  """
+  expected: PriceListEntryExpectationInput
 }`}
 </GraphQLDoc>
 
@@ -3810,7 +3773,7 @@ input PriceListEntryUpsertChangeInput {
 {`"""
 A target of a PriceList. \`targetId\` is required for every type but \`public\`.
 
-@since 4.0.0
+Since 4.0.0
 """
 input PriceListTargetInput {
   type: String!
@@ -3846,8 +3809,8 @@ input PriceRangeInput {
   typeLinks={{
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
-    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     ProductFilterParameter: '/reference/graphql-api/admin/input-types#productfilterparameter',
   }}
 >
@@ -3860,10 +3823,11 @@ input PriceRangeInput {
   """Filters by the owning Seller: null for a global or Store-owned Product. Since 4.0.0"""
   ownerSellerId: IDOperators
   """
-  Whether the Product is enabled in the active Store. It is available in the Store only if it is
-  also enabled globally (\`enabled\`).
+  How the active Store lists the Product: set with setProductsStoreListing. It is on sale in the
+  Store only if it is \`LISTED\` there and also enabled globally (\`enabled\`). Null in a context
+  without a Store. Since 4.0.0
   """
-  enabledInChannel: BooleanOperators
+  storeListingStatus: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -4118,11 +4082,6 @@ input PriceRangeInput {
   }}
 >
 {`input ProductSortParameter {
-  """
-  Whether the Product is enabled in the active Store. It is available in the Store only if it is
-  also enabled globally (\`enabled\`).
-  """
-  enabledInChannel: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -4186,10 +4145,11 @@ input PriceRangeInput {
   currencyCode: StringOperators
   enabled: BooleanOperators
   """
-  Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-  also enabled globally (\`enabled\`).
+  How the active Store lists the ProductVariant: set with setProductVariantsStoreListing. It is on sale in the
+  Store only if it is \`LISTED\` there and also enabled globally (\`enabled\`). Null in a context
+  without a Store. Since 4.0.0
   """
-  enabledInChannel: BooleanOperators
+  storeListingStatus: StringOperators
   trackInventory: StringOperators
   """
   Whether stock limits apply to this ProductVariant in the active Store: false when any
@@ -4281,11 +4241,6 @@ input PriceRangeInput {
 >
 {`input ProductVariantSortParameter {
   enabled: SortOrder
-  """
-  Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
-  also enabled globally (\`enabled\`).
-  """
-  enabledInChannel: SortOrder
   """
   Whether stock limits apply to this ProductVariant in the active Store: false when any
   StockLevel the StockLocationStrategy counts does not track inventory, so the variant can be
@@ -5113,7 +5068,7 @@ input RoleAssignmentInput {
 Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
 Seller's own countryCode applies there.
 
-@since 4.0.0
+Since 4.0.0
 """
 input SellerTaxOriginInput {
   marketId: ID!
@@ -5150,13 +5105,13 @@ input SellerTaxOriginInput {
   typeName="SetCollectionsStoreListingInput"
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    StoreListingStatus: '/reference/graphql-api/admin/enums#storelistingstatus',
   }}
 >
 {`input SetCollectionsStoreListingInput {
   collectionIds: [ID!]!
   storeIds: [ID!]!
-  listed: Boolean!
+  status: StoreListingStatus!
 }`}
 </GraphQLDoc>
 
@@ -5558,7 +5513,11 @@ input SellerTaxOriginInput {
   }}
 >
 {`input StoreFilterParameter {
-  """Which globally owned products and collections the Store sells"""
+  """
+  Which global Products and Collections, those without an owner, the Store lists. Under ALL_EXCEPT
+  it lists every one, also those without a row in the Store, and a PAUSED row takes one off sale.
+  Under ONLY it lists those with a row. Products and Collections the Store owns are always listed
+  """
   globalCatalog: StringOperators
   id: IDOperators
   createdAt: DateOperators
@@ -5601,45 +5560,6 @@ input SellerTaxOriginInput {
   filter: StoreFilterParameter
   """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
   filterOperator: LogicalOperator
-}`}
-</GraphQLDoc>
-
-<a name="storelistinglistoptions"></a>
-
-## StoreListingListOptions
-
-<GraphQLDoc
-  type="input"
-  typeName="StoreListingListOptions"
-  typeLinks={{
-    Int: '/reference/graphql-api/admin/object-types#int',
-    String: '/reference/graphql-api/admin/object-types#string',
-  }}
->
-{`input StoreListingListOptions {
-  skip: Int
-  take: Int
-  """Only the Stores whose code contains this text"""
-  storeCode: String
-}`}
-</GraphQLDoc>
-
-<a name="storereadinessmissingpricesoptions"></a>
-
-## StoreReadinessMissingPricesOptions
-
-<GraphQLDoc
-  type="input"
-  typeName="StoreReadinessMissingPricesOptions"
-  typeLinks={{
-    Int: '/reference/graphql-api/admin/object-types#int',
-  }}
->
-{`input StoreReadinessMissingPricesOptions {
-  """Skips the first n variants."""
-  skip: Int
-  """Takes n variants, at most 100. Defaults to 25."""
-  take: Int
 }`}
 </GraphQLDoc>
 
@@ -6099,16 +6019,9 @@ input UpdateAddressInput {
   created are not affected. An Administrator cannot disable themselves, nor the last
   enabled SuperAdmin.
   
-  @since 4.0.0
+  Since 4.0.0
   """
   enabled: Boolean
-  """
-  Replaces the User's Roles in the active Store, or its global Roles in a global context:
-  Roles held there but absent from the list are removed, Roles in the list not yet held are
-  assigned. The active user must be permitted to make each of those changes, including the
-  removals.
-  """
-  roleIds: [ID!]
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6129,13 +6042,6 @@ input UpdateAddressInput {
 {`input UpdateApiKeyInput {
   """ID of the ApiKey"""
   id: ID!
-  """
-  Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
-  a global context, otherwise the request's Store): Roles held there but absent
-  from the list are removed, Roles in the list not yet held are assigned.
-  You may only make changes for roles which you, yourself have, including the removals.
-  """
-  roleIds: [ID!]
   translations: [UpdateApiKeyTranslationInput!]
   customFields: JSON
 }`}
@@ -6529,6 +6435,8 @@ input UpdateAddressInput {
   translations: [PaymentMethodTranslationInput!]
   """The Markets of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0"""
   marketIds: [ID!]
+  """The SalesChannels of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0"""
+  salesChannelIds: [ID!]
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6584,8 +6492,6 @@ input UpdateAddressInput {
 {`input UpdateProductInput {
   id: ID!
   enabled: Boolean
-  """Sets whether it is enabled in the active Store. If not set, it is left unchanged."""
-  enabledInChannel: Boolean
   featuredAssetId: ID
   assetIds: [ID!]
   facetValueIds: [ID!]
@@ -6661,8 +6567,6 @@ input UpdateAddressInput {
 {`input UpdateProductVariantInput {
   id: ID!
   enabled: Boolean
-  """Sets whether it is enabled in the active Store. If not set, it is left unchanged."""
-  enabledInChannel: Boolean
   translations: [ProductVariantTranslationInput!]
   facetValueIds: [ID!]
   optionIds: [ID!]
@@ -6811,7 +6715,7 @@ input UpdateProductVariantPriceInput {
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
-    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
+    AssortmentMode: '/reference/graphql-api/admin/enums#assortmentmode',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -6823,7 +6727,7 @@ input UpdateProductVariantPriceInput {
   """Markets of the Store. Empty means every Market of the Store"""
   allowedMarketIds: [ID!]
   """Changing it empties the assortment list, whose meaning it reverses"""
-  assortment: SalesChannelAssortment
+  assortment: AssortmentMode
   """Stock locations of the Store. Empty means all of the Store's"""
   stockLocationIds: [ID!]
   customFields: JSON
@@ -6939,7 +6843,7 @@ input UpdateProductVariantPriceInput {
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
-    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
+    AssortmentMode: '/reference/graphql-api/admin/enums#assortmentmode',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Int: '/reference/graphql-api/admin/object-types#int',
     JSON: '/reference/graphql-api/admin/object-types#json',
@@ -6955,7 +6859,7 @@ input UpdateProductVariantPriceInput {
   defaultLanguageCode: LanguageCode
   """Only available in a global context"""
   poolId: ID
-  globalCatalog: StoreGlobalCatalog
+  globalCatalog: AssortmentMode
   trackInventory: Boolean
   outOfStockThreshold: Int
   customFields: JSON

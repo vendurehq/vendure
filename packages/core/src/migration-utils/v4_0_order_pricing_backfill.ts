@@ -1,9 +1,10 @@
 import { Adjustment, HistoryEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { compareIds } from '@vendure/common/lib/shared-utils';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { StoredTaxLine } from '../common/tax-utils';
-import { isPostgresDatabase } from '../connection/timezone-utils';
+import { isPostgresDatabase } from '../connection/database-type';
 
 import {
     backfillV3Order,
@@ -333,8 +334,6 @@ const newest = <T extends { id: ID }>(rows: T[], key: (row: T) => number): T | u
     );
 
 /** IDs in a stable order: integers by value, UUIDs as strings. */
-const compareIds = (a: ID, b: ID) => String(a).localeCompare(String(b), undefined, { numeric: true });
-
 const increment = (record: Record<string, number>, key: string) => (record[key] = (record[key] ?? 0) + 1);
 
 /**

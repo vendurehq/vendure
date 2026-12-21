@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { uniqueIds } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
 import { In, LessThan } from 'typeorm';
@@ -425,7 +426,7 @@ export class StockLevelService {
                 new DataLoader<ID, Pick<ProductVariant, 'id' | 'trackInventory'>>(
                     async ids => {
                         const variants = await this.connection.getRepository(ctx, ProductVariant).find({
-                            where: { id: In(this.uniqueIds(ids as ID[])) },
+                            where: { id: In(uniqueIds(ids as ID[])) },
                             select: { id: true, trackInventory: true },
                             loadEagerRelations: false,
                             withDeleted: true,
@@ -448,7 +449,7 @@ export class StockLevelService {
     private async batchLoadStockLevels(ctx: RequestContext, ids: ID[]): Promise<StockLevel[][]> {
         const stockLevels = await this.connection.getRepository(ctx, StockLevel).find({
             where: {
-                productVariantId: In(this.uniqueIds(ids)),
+                productVariantId: In(uniqueIds(ids)),
             },
         });
         return this.groupByVariantId(ids, stockLevels);
@@ -476,7 +477,7 @@ export class StockLevelService {
             .createQueryBuilder('stockLevel')
             .innerJoinAndSelect('stockLevel.stockLocation', 'stockLocation')
             .where('stockLevel.productVariantId IN (:...productVariantIds)', {
-                productVariantIds: this.uniqueIds(ids),
+                productVariantIds: uniqueIds(ids),
             })
             // An IN (...) query gives no row order guarantee, so sort to keep the order of
             // `stockLevels` stable for API clients.
@@ -495,10 +496,6 @@ export class StockLevelService {
         // A global context without a Store sees the levels in every location
         const stockLevels = await qb.getMany();
         return this.groupByVariantId(ids, stockLevels);
-    }
-
-    private uniqueIds(ids: ID[]): ID[] {
-        return [...new Map(ids.map(id => [String(id), id])).values()];
     }
 
     /**

@@ -85,7 +85,6 @@ class AdministratorService {
     resendInvite(ctx: RequestContext, administratorId: ID) => Promise<Administrator>;
     revokeInvite(ctx: RequestContext, administratorId: ID) => Promise<DeletionResponse>;
     getInviteState(administrator: Administrator) => { status: AdministratorInviteStatus; invitedAt: Date; expiresAt: Date } | undefined;
-    assignRole(ctx: RequestContext, administratorId: ID, roleId: ID) => Promise<Administrator>;
     softDelete(ctx: RequestContext, id: ID) => ;
 }
 ```
@@ -111,8 +110,8 @@ Get an Administrator by id.
 
 Resolves to `undefined` if the active user has no authority over the Administrator
 (`RoleAssignmentService.activeUserCanManageUser`), so that a caller cannot
-confirm the existence of an Administrator they are not allowed to see. update(),
-assignRole() and softDelete() look the target up through this method, so the same rule
+confirm the existence of an Administrator they are not allowed to see. update() and
+softDelete() look the target up through this method, so the same rule
 decides who may modify an Administrator.
 ### findOneByUserId
 
@@ -236,16 +235,6 @@ Returns the status and expiry of the Administrator's invite, or `undefined` if t
 pending invite. The expiry is `invitedAt` plus the `verificationTokenDuration` auth option.
 A custom [VerificationTokenStrategy](/reference/typescript-api/auth/verification-token-strategy#verificationtokenstrategy) which uses a different lifetime makes this status
 disagree with whether the token still works.
-### assignRole
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, administratorId: <a href='/reference/typescript-api/common/id#id'>ID</a>, roleId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>>`}   />
-
-Assigns a Role to the Administrator's User in the request's Store, as in v3, or globally in a
-global context (see `RoleAssignmentService.getDeprecatedInputPairs`).
-Any other scope needs `RoleAssignmentService.assign` with an explicit scope. The write
-goes through
-`RoleAssignmentService.assign`, so the active user must be permitted to grant the
-Role at that scope and a [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) is published.
 ### softDelete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}   />
@@ -254,7 +243,7 @@ Soft deletes an Administrator (sets the `deletedAt` field) and removes all of it
 User's RoleAssignments. The rows go because a deleted Administrator holds nothing:
 left in place they would keep counting towards the Stores a Role is assigned on
 (see [RoleService](/reference/typescript-api/services/role-service#roleservice)), and so keep gating the Role for live administrators. One
-`removed` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) listing the removed assignments is published
+`deleted` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) listing the removed assignments is published
 (`RoleAssignmentService.removeAllAssignmentsForUser`).
 
 

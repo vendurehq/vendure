@@ -10,10 +10,12 @@ import {
     ROLE_EDITOR_ROLE_DESCRIPTION,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import { QueryRunner, Table } from 'typeorm';
 
 import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';
@@ -730,7 +732,7 @@ async function getRecordedOption(queryRunner: QueryRunner): Promise<DefaultChann
     return rows[0]?.option === 'global' ? 'global' : 'store';
 }
 
-const DELETE_BATCH_SIZE = 500;
+const DELETE_BATCH_SIZE = IN_LIST_CHUNK_SIZE;
 
 /**
  * Deletes the rows which {@link migrateRoleAssignmentData} copied and the legacy tables no
@@ -754,8 +756,8 @@ async function deleteRevokedRoleAssignments(
     const rows: Array<{ id: string | number }> = await queryRunner.query(
         `SELECT g.${esc('id')} AS ${esc('id')} FROM (${revokedQuery}) g`,
     );
-    for (let i = 0; i < rows.length; i += DELETE_BATCH_SIZE) {
-        const idLiterals = rows.slice(i, i + DELETE_BATCH_SIZE).map(row => toIdLiteral(row.id));
+    for (const batch of chunk(rows, DELETE_BATCH_SIZE)) {
+        const idLiterals = batch.map(row => toIdLiteral(row.id));
         await queryRunner.query(
             `DELETE FROM ${escTable(queryRunner, t.roleAssignment)} WHERE ${esc('id')} IN (${idLiterals.join(', ')})`,
         );

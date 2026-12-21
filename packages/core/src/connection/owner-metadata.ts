@@ -12,8 +12,13 @@ import {
     getScopeKeyColumns,
 } from '../entity/scoped-entity-registry';
 
-import { getDatabaseType, VendureDatabaseType } from './database-type';
-import { isMysqlDatabase, isPostgresDatabase } from './timezone-utils';
+import {
+    VendureDatabaseType,
+    getDatabaseType,
+    isMysqlDatabase,
+    isPostgresDatabase,
+    isSqliteDatabase,
+} from './database-type';
 
 type Escape = (name: string) => string;
 
@@ -55,15 +60,11 @@ export function buildScopeKeyExpression(
         const parts = columns.map(column => `COALESCE(CAST(${escape(column)} AS CHAR), '')`);
         return parts.length === 1 ? parts[0] : `CONCAT(${parts.join(`, ':', `)})`;
     }
-    const textType = isPostgresDatabase(dbType) ? 'VARCHAR' : isSqliteFamily(dbType) ? 'TEXT' : undefined;
+    const textType = isPostgresDatabase(dbType) ? 'VARCHAR' : isSqliteDatabase(dbType) ? 'TEXT' : undefined;
     if (!textType) {
         throw new Error(`Scope key columns are not supported on the "${String(dbType)}" database`);
     }
     return columns.map(column => `COALESCE(CAST(${escape(column)} AS ${textType}), '')`).join(` || ':' || `);
-}
-
-function isSqliteFamily(dbType: VendureDatabaseType): boolean {
-    return dbType === 'sqlite' || dbType === 'better-sqlite3' || dbType === 'sqljs';
 }
 
 /**

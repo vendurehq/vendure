@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, ListingStatus, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { DataSource, EntityMetadata } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
+import { isMysqlDatabase, isPostgresDialect, isSqliteDialect } from '../../../connection/database-type';
 import { escapeTablePath } from '../../../connection/escape-table-path';
+import { IN_LIST_CHUNK_SIZE } from '../../../connection/in-list-chunk-size';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -89,7 +92,7 @@ export interface PriceListBuyerPriceItem {
  *
  * @internal
  */
-export const PRICE_LIST_RESOLUTION_CHUNK = 500;
+export const PRICE_LIST_RESOLUTION_CHUNK = IN_LIST_CHUNK_SIZE;
 
 /**
  * @description
@@ -223,8 +226,8 @@ export class PriceResolver {
         const prices = new Map<string, PriceListResolvedPrice>();
         const sellerListings = new Map<string, Array<{ sellerId: ID; listingId: ID }>>();
         const variantsWithSellers: ID[] = [];
-        for (const chunk of chunkPairs(dedupePairs(items))) {
-            const result = await this.resolveChunk(ctx, chunk, shopScope, [], true, 'catalog');
+        for (const pairChunk of chunkPairs(dedupePairs(items))) {
+            const result = await this.resolveChunk(ctx, pairChunk, shopScope, [], true, 'catalog');
             for (const [key, price] of result.prices) {
                 prices.set(key, price);
             }
@@ -277,8 +280,8 @@ export class PriceResolver {
         kind: PreviewResolutionKind,
     ): Promise<Map<string, PriceListResolvedPrice>> {
         const results = new Map<string, PriceListResolvedPrice>();
-        for (const chunk of chunkPairs(dedupePairs(items))) {
-            const { prices } = await this.resolveChunk(ctx, chunk, scope, targetKeys, false, kind);
+        for (const pairChunk of chunkPairs(dedupePairs(items))) {
+            const { prices } = await this.resolveChunk(ctx, pairChunk, scope, targetKeys, false, kind);
             for (const [key, price] of prices) {
                 results.set(key, price);
             }
@@ -298,8 +301,7 @@ export class PriceResolver {
             names: this.getNames(dataSource),
             targetCount: 1,
         });
-        for (let i = 0; i < variantIds.length; i += PRICE_LIST_RESOLUTION_CHUNK) {
-            const chunkIds = variantIds.slice(i, i + PRICE_LIST_RESOLUTION_CHUNK);
+        for (const chunkIds of chunk(variantIds, PRICE_LIST_RESOLUTION_CHUNK)) {
             const parameters: Record<string, unknown> = {
                 storeId: scope.storeId,
                 listed: ListingStatus.LISTED,
@@ -538,26 +540,17 @@ function dedupeTargets(targets: BuyerTargetKey[]): BuyerTargetKey[] {
     });
 }
 
-function dialectOf(dataSource: DataSource): PriceResolverDialect {
-    switch (dataSource.options.type) {
-        case 'postgres':
-        case 'cockroachdb':
-            return 'postgres';
-        case 'mysql':
-        case 'mariadb':
-        case 'aurora-mysql':
-            return 'mysql';
-        case 'sqljs':
-        case 'better-sqlite3':
-        case 'capacitor':
-        case 'cordova':
-        case 'expo':
-        case 'nativescript':
-        case 'react-native':
-            return 'sqlite';
-        default:
-            throw new Error(
-                `The price-list resolver does not support the database type ${dataSource.options.type}`,
-            );
+/** @internal */
+export function dialectOf(dataSource: DataSource): PriceResolverDialect {
+    const type = dataSource.options.type;
+    if (isPostgresDialect(type)) {
+        return 'postgres';
     }
+    if (isMysqlDatabase(type)) {
+        return 'mysql';
+    }
+    if (isSqliteDialect(type)) {
+        return 'sqlite';
+    }
+    throw new Error(`The price-list resolver does not support the database type ${type}`);
 }

@@ -14,8 +14,7 @@ import {
     NumberOperators,
     StringOperators,
 } from '../../../common/types/common-types';
-import { getDatabaseType, VendureDatabaseType } from '../../../connection/database-type';
-import { isPostgresDatabase } from '../../../connection/timezone-utils';
+import { VendureDatabaseType, getDatabaseType, isPostgresDatabase } from '../../../connection/database-type';
 import { VendureEntity } from '../../../entity/base/base.entity';
 
 import { escapeCalculatedColumnExpression, getColumnMetadata } from './connection-utils';

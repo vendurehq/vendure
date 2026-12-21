@@ -1,6 +1,8 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner, Table } from 'typeorm';
 
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { Market } from '../entity/market/market.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { Store } from '../entity/store/store.entity';
@@ -231,11 +233,11 @@ class SellerChannelConversion {
         const { esc, tbl } = this.sql;
         const productIds = new Set<string>();
         const result: ID[] = [];
-        for (const chunk of chunks(variantIds)) {
+        for (const idChunk of chunk(variantIds, IN_LIST_CHUNK_SIZE)) {
             const rows = await this.sql.rows<{ id: ID }>(
                 `SELECT DISTINCT ${esc('productId')} AS ${esc('id')} FROM ${tbl('product_variant')}
                  WHERE ${esc('id')} IN (:...ids)`,
-                { ids: chunk },
+                { ids: idChunk },
             );
             for (const row of rows.filter(r => !productIds.has(String(r.id)))) {
                 productIds.add(String(row.id));
@@ -276,13 +278,13 @@ class SellerChannelConversion {
         const notPureSellerStore = otherPureSellers.length
             ? `AND b.${esc('channelId')} NOT IN (:...otherPureSellers)`
             : '';
-        for (const chunk of chunks(variantIds)) {
+        for (const idChunk of chunk(variantIds, IN_LIST_CHUNK_SIZE)) {
             this.result.sellerListings += await this.sql.run(
                 `UPDATE ${tbl('listing')} SET ${esc('sellerId')} = :sellerId, ${esc('status')} = 'LISTED'
                  WHERE ${esc('storeId')} <> :storeId AND ${esc('sellerId')} IS NULL
                  ${otherPureSellers.length ? `AND ${esc('storeId')} NOT IN (:...otherPureSellers)` : ''}
                  AND ${esc('productVariantId')} IN (:...ids)`,
-                { ...this.params, ids: chunk, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
+                { ...this.params, ids: idChunk, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
             );
             // Insert missing Seller Listings for storefront Stores (excluding pure Seller Channels,
             // which have no Store of their own) that had the variant in v3 without a shop Listing
@@ -299,7 +301,7 @@ class SellerChannelConversion {
                      WHERE x.${esc('productVariantId')} = b.${esc('productVariantId')}
                      AND x.${esc('storeId')} = b.${esc('channelId')}
                      AND x.${esc('sellerId')} = :sellerId)`,
-                { ...this.params, ids: chunk, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
+                { ...this.params, ids: idChunk, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
             );
         }
     }
@@ -347,9 +349,9 @@ class SellerChannelConversion {
                 { listId, copyId: copy.id, ...params },
             );
         if (variantIds) {
-            for (const chunk of chunks(variantIds)) {
+            for (const idChunk of chunk(variantIds, IN_LIST_CHUNK_SIZE)) {
                 await insertEntries(`AND e.${esc('productVariantId')} IN (:...variantIds)`, {
-                    variantIds: chunk,
+                    variantIds: idChunk,
                 });
             }
         } else {
@@ -529,7 +531,7 @@ class SellerChannelConversion {
     ): Promise<ID[]> {
         const { esc, tbl } = this.sql;
         const differing: ID[] = [];
-        for (const chunk of chunks(variantIds)) {
+        for (const idChunk of chunk(variantIds, IN_LIST_CHUNK_SIZE)) {
             const rows = await this.sql.rows<{ id: ID }>(
                 `SELECT DISTINCT e.${esc('productVariantId')} AS ${esc('id')}
                  FROM ${tbl('price_list_entry')} e
@@ -541,7 +543,7 @@ class SellerChannelConversion {
                      AND s.${esc('productVariantId')} = e.${esc('productVariantId')}
                      AND s.${esc('minQuantity')} = e.${esc('minQuantity')}
                      AND s.${esc('price')} = e.${esc('price')})`,
-                { storeList, currencyCode, sellerId: this.sellerId, ids: chunk },
+                { storeList, currencyCode, sellerId: this.sellerId, ids: idChunk },
             );
             differing.push(...rows.map(row => row.id));
         }
@@ -617,13 +619,13 @@ class SellerChannelConversion {
     /** A "Seller + Store" lists the Products it no longer owns, and its storefront sells them for the Seller. */
     private async listInOwnStore(productIds: ID[]): Promise<void> {
         const { esc, tbl } = this.sql;
-        for (const chunk of chunks(productIds)) {
+        for (const idChunk of chunk(productIds, IN_LIST_CHUNK_SIZE)) {
             await this.sql.run(
                 `INSERT INTO ${tbl('product_store')} (${esc('productId')}, ${esc('storeId')}, ${esc('enabled')})
                  SELECT p.${esc('id')}, :storeId, TRUE FROM ${tbl('product')} p
                  WHERE p.${esc('id')} IN (:...ids) AND NOT EXISTS (SELECT 1 FROM ${tbl('product_store')} r
                      WHERE r.${esc('productId')} = p.${esc('id')} AND r.${esc('storeId')} = :storeId)`,
-                { ...this.params, ids: chunk },
+                { ...this.params, ids: idChunk },
             );
         }
         const ids = await getExplicitIdClauses(this.sql.queryRunner, this.sql.qualified('listing'));
@@ -756,14 +758,6 @@ class SellerChannelConversion {
         }
         return [...blocking].sort((a, b) => a.localeCompare(b));
     }
-}
-
-function chunks<T>(values: T[], size = 500): T[][] {
-    const result: T[][] = [];
-    for (let i = 0; i < values.length; i += size) {
-        result.push(values.slice(i, i + size));
-    }
-    return result;
 }
 
 export {

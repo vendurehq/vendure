@@ -4,7 +4,7 @@ generated: true
 ---
 ## mergeStores
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="258" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="264" packageName="@vendure/core" since="4.0.0" />
 
 Merges several Stores into the Markets or SalesChannels of one target Store, in one transaction:
 the source Stores' Markets or SalesChannels, Orders, customers, role assignments, catalog rows,
@@ -42,7 +42,7 @@ Parameters
 
 ## previewStoreMergeOfDatabase
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="552" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="560" packageName="@vendure/core" since="4.0.0" />
 
 Runs [previewStoreMerge](/reference/typescript-api/migration/merge-stores#previewstoremerge) against the database of the config, as `vendure store merge`
 does without `--apply`. It changes nothing.
@@ -62,7 +62,7 @@ Parameters
 
 ## mergeStoresOfDatabase
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="568" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="576" packageName="@vendure/core" since="4.0.0" />
 
 Runs [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) against the database of the config, as `vendure store merge --apply`
 does.
@@ -276,12 +276,18 @@ interface StoreMergePreview {
          *   rows which referenced it by id, such as those of plugin tables, now reference the kept one.
          * - `limited-to-markets`: markets mode, the kept method is limited to the Markets where a
          *   method of its code was offered.
-         * - `widened`: salesChannels mode, a method which not every merged Store had. A payment method
-         *   cannot be limited to SalesChannels, so it is now offered in every SalesChannel.
+         * - `limited-to-sales-channels`: the kept method is newly limited to the SalesChannels through
+         *   which a method of its code was offered. In salesChannels mode this is how the merge keeps
+         *   each method where it was offered; in markets mode it carries over a SalesChannel limit of
+         *   a method of its code.
          * - `moved`: a source's method, offered as before.
          */
-        action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'widened';
+        action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'limited-to-sales-channels';
         markets?: string[];
+        /**
+         * The codes of the SalesChannels the kept method is limited to, when it is limited to some.
+         */
+        salesChannels?: string[];
         /** For `removed-duplicate`: the rows of other tables which referenced it, re-pointed to the kept method. */
         referencesMoved?: number;
     }>;
@@ -360,7 +366,7 @@ interface StoreMergePreview {
 
 ### paymentMethods
 
-<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         /**          * - \`removed-duplicate\`: the same code (and configuration) as the kept method; deleted. The          *   rows which referenced it by id, such as those of plugin tables, now reference the kept one.          * - \`limited-to-markets\`: markets mode, the kept method is limited to the Markets where a          *   method of its code was offered.          * - \`widened\`: salesChannels mode, a method which not every merged <a href='/reference/typescript-api/entities/store#store'>Store</a> had. A payment method          *   cannot be limited to SalesChannels, so it is now offered in every <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>.          * - \`moved\`: a source's method, offered as before.          */         action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'widened';         markets?: string[];         /** For \`removed-duplicate\`: the rows of other tables which referenced it, re-pointed to the kept method. */         referencesMoved?: number;     }>`}   />
+<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         /**          * - \`removed-duplicate\`: the same code (and configuration) as the kept method; deleted. The          *   rows which referenced it by id, such as those of plugin tables, now reference the kept one.          * - \`limited-to-markets\`: markets mode, the kept method is limited to the Markets where a          *   method of its code was offered.          * - \`limited-to-sales-channels\`: the kept method is newly limited to the SalesChannels through          *   which a method of its code was offered. In salesChannels mode this is how the merge keeps          *   each method where it was offered; in markets mode it carries over a <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> limit of          *   a method of its code.          * - \`moved\`: a source's method, offered as before.          */         action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'limited-to-sales-channels';         markets?: string[];         /**          * The codes of the SalesChannels the kept method is limited to, when it is limited to some.          */         salesChannels?: string[];         /** For \`removed-duplicate\`: the rows of other tables which referenced it, re-pointed to the kept method. */         referencesMoved?: number;     }>`}   />
 
 
 ### stockLocations
@@ -408,7 +414,7 @@ interface StoreMergePreview {
 </div>
 ## previewStoreMerge
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="219" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="225" packageName="@vendure/core" since="4.0.0" />
 
 Shows what [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) would do, without changing anything: it runs the merge in a
 transaction, or a savepoint of the runner's transaction, and rolls it back. Its `blocking` list

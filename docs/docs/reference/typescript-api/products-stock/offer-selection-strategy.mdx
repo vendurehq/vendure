@@ -36,7 +36,7 @@ class DefaultOfferSelectionStrategy implements OfferSelectionStrategy {
 <GenerationInfo sourceFile="packages/core/src/config/catalog/offer-selection-strategy.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
 
 An offer of a ProductVariant in the Store of the request: the shop's own, or a Seller's through
-an `APPROVED` [Listing](/reference/typescript-api/entities/listing#listing), with its catalog price, stock and buyer price in the active Market.
+a `LISTED` [Listing](/reference/typescript-api/entities/listing#listing), with its catalog price, stock and buyer price in the active Market.
 
 ```ts title="Signature"
 interface ProductVariantOffer {
@@ -106,7 +106,7 @@ The API exposes the selected offer as `ProductVariant.defaultOffer`. The `price`
 `purchasable`, and `stockLevel` fields on ProductVariant remain those of the shop's own offer,
 which the cart charges.
 
-The strategy runs only when a Seller has an `APPROVED` Listing of the variant in the Store, so a
+The strategy runs only when a Seller has a `LISTED` Listing of the variant in the Store, so a
 Store without Seller offers uses the shop's price without it.
 
 :::info

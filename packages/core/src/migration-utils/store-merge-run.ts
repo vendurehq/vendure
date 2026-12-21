@@ -1,7 +1,10 @@
 import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
+import { chunk } from '@vendure/common/lib/shared-utils';
 import { QueryRunner } from 'typeorm';
 
+import { isUniqueViolation } from '../connection/db-errors';
+import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { Market } from '../entity/market/market.entity';
 import { Order } from '../entity/order/order.entity';
 import { PaymentMethodTranslation } from '../entity/payment-method/payment-method-translation.entity';
@@ -19,7 +22,7 @@ import { escTable, MigrationSql } from './migration-sql';
 import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import type { StoreMergeMode, StoreMergeOptions, StoreMergePreview } from './store-merge';
 import { CatalogSnapshot, StoreMergeCatalog } from './store-merge-catalog';
-import { chunks, freeCode, isTrue, isUniqueViolation, Junction, normalizeId } from './store-merge-utils';
+import { freeCode, isTrue, Junction, normalizeId } from './store-merge-utils';
 import { findStoreMirrorDrift } from './store-mirror';
 import { findTableReferences, lastSegment, TableReference } from './table-references';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
@@ -850,18 +853,18 @@ export class StoreMergeRun {
                 });
             }
         }
-        for (const chunk of chunks(toDelete)) {
+        for (const idChunk of chunk(toDelete, IN_LIST_CHUNK_SIZE)) {
             this.result.roleAssignments.duplicates += await this.exec(
                 'role_assignment',
                 `DELETE FROM ${tbl('role_assignment')} WHERE ${esc('id')} IN (:...ids)`,
-                { ids: chunk },
+                { ids: idChunk },
             );
         }
-        for (const chunk of chunks(toMove)) {
+        for (const idChunk of chunk(toMove, IN_LIST_CHUNK_SIZE)) {
             this.result.roleAssignments.moved += await this.exec(
                 'role_assignment',
                 `UPDATE ${tbl('role_assignment')} SET ${esc('storeId')} = :targetId WHERE ${esc('id')} IN (:...ids)`,
-                { targetId: this.targetId, ids: chunk },
+                { targetId: this.targetId, ids: idChunk },
             );
         }
     }
@@ -1173,11 +1176,11 @@ export class StoreMergeRun {
             .filter(([key]) => !target.has(key))
             .map(([, e]) => e.id);
         let moved = 0;
-        for (const chunk of chunks(moving)) {
+        for (const idChunk of chunk(moving, IN_LIST_CHUNK_SIZE)) {
             moved += await this.exec(
                 'price_list_entry',
                 `UPDATE ${tbl('price_list_entry')} SET ${esc('priceListId')} = :targetListId WHERE ${esc('id')} IN (:...ids)`,
-                { targetListId, ids: chunk },
+                { targetListId, ids: idChunk },
             );
         }
         await this.exec(
@@ -1826,9 +1829,9 @@ export class StoreMergeRun {
             const values = ids.filter(
                 (id, i) => missing.includes(norm(id)) && ids.findIndex(x => norm(x) === norm(id)) === i,
             );
-            for (const chunk of chunks(values, 200)) {
+            for (const idChunk of chunk(values, 200)) {
                 const parameters: Record<string, unknown> = { ownerId };
-                const rows = chunk.map((id, i) => {
+                const rows = idChunk.map((id, i) => {
                     parameters[`v${i}`] = id;
                     return `(:ownerId, :v${i})`;
                 });
