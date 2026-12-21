@@ -985,7 +985,8 @@ export function upgradeDecisionsProblems(value: unknown): string[] {
         return ['must be a JSON object of upgrade decisions'];
     }
     const checks: Record<string, (value: unknown) => string[]> = UPGRADE_DECISION_CHECKS;
-    const unknownKeys = Object.keys(value).filter(key => !(key in checks));
+    // Own keys only: `in` would accept "constructor" or "toString" from the prototype as known keys
+    const unknownKeys = Object.keys(value).filter(key => !Object.prototype.hasOwnProperty.call(checks, key));
     const problems = unknownKeys.length
         ? [
               `unknown keys ${unknownKeys.map(key => JSON.stringify(key)).join(', ')}. ` +
