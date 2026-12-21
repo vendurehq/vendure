@@ -1,10 +1,9 @@
 type Query {
-    "The active Store. Since 4.0.0"
-    activeStore: Store!
-    "The active Market. Since 4.0.0"
-    activeMarket: Market!
-    "The active SalesChannel. Since 4.0.0"
-    activeSalesChannel: SalesChannel!
+    """
+    The scope of the request: the Store, Market and SalesChannel which its SalesChannel token and
+    Market header select. Since 4.0.0
+    """
+    activeScope: ActiveScope!
     "The active Customer"
     activeCustomer: Customer
     """
@@ -94,6 +93,18 @@ type Query {
     activePaymentMethods: [PublicPaymentMethod]!
     "Get active shipping methods"
     activeShippingMethods: [PublicShippingMethod]!
+}
+
+"""
+The scope of a Shop API request. The Admin API's ActiveScope adds the Seller and the global scope,
+which a Shop API request never has.
+
+@since 4.0.0
+"""
+type ActiveScope {
+    store: Store!
+    market: Market!
+    salesChannel: SalesChannel!
 }
 
 """

@@ -31,6 +31,19 @@ export type ActiveImpersonation = {
 
 export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationError;
 
+/**
+ * The scope of a Shop API request. The Admin API's ActiveScope adds the Seller and the global scope,
+ * which a Shop API request never has.
+ *
+ * @since 4.0.0
+ */
+export type ActiveScope = {
+    __typename?: 'ActiveScope';
+    market: Market;
+    salesChannel: SalesChannel;
+    store: Store;
+};
+
 export type AddItemInput = {
     productVariantId: Scalars['ID']['input'];
     quantity: Scalars['Int']['input'];
@@ -3496,8 +3509,6 @@ export type Query = {
      * in the current session. Null for every other session.
      */
     activeImpersonation?: Maybe<ActiveImpersonation>;
-    /** The active Market. Since 4.0.0 */
-    activeMarket: Market;
     /**
      * The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
      * state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
@@ -3506,12 +3517,13 @@ export type Query = {
     activeOrder?: Maybe<Order>;
     /** Get active payment methods */
     activePaymentMethods: Array<Maybe<PublicPaymentMethod>>;
-    /** The active SalesChannel. Since 4.0.0 */
-    activeSalesChannel: SalesChannel;
+    /**
+     * The scope of the request: the Store, Market and SalesChannel which its SalesChannel token and
+     * Market header select. Since 4.0.0
+     */
+    activeScope: ActiveScope;
     /** Get active shipping methods */
     activeShippingMethods: Array<Maybe<PublicShippingMethod>>;
-    /** The active Store. Since 4.0.0 */
-    activeStore: Store;
     /** An array of supported Countries */
     availableCountries: Array<Country>;
     /**

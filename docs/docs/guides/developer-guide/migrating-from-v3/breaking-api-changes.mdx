@@ -136,7 +136,7 @@ v4.0 removes the `Channel` entity. Its jobs belong to the Store, the Market, the
 | `Channel`, `ChannelService`, `ChannelEvent`, `ChangeChannelEvent` | `Store`, `Market`, `SalesChannel` and their services and events |
 | `ChannelAware` and the `channels` relation of every entity | The Store assignment of the entity, see [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores) |
 | The `assign*ToChannel` and `remove*FromChannel` mutations and service methods | The Store Listing mutations, such as `setProductsStoreListing` and `setCollectionsStoreListing`, and `assignStockLocationsToStores` |
-| `channel`, `channels`, `activeChannel` and `myChannels` (Admin API), `activeChannel` (Shop API) | `store`, `stores`, `activeStore` |
+| `channel`, `channels`, `activeChannel` and `myChannels` (Admin API), `activeChannel` (Shop API) | `store` and `stores` (Admin API), `activeScope` (both APIs) |
 | `CurrentUser.channels` | `CurrentUser.scopes` (`global`, `stores`, `sellers`) |
 | `ctx.channel`, `ctx.channelId`, `RequestContext.copy(channel)` | `ctx.store`, `ctx.market`, `ctx.salesChannel` and their ids; `ctx.copy(scope)` |
 | `RequestContextService.create({ channelOrToken })` | `create({ store })` or `create({ salesChannelToken })` |

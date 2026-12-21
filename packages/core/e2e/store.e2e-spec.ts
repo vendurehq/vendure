@@ -199,58 +199,60 @@ const createCustomerPoolDocument = graphql(`
 
 const shopActiveEnvironmentDocument = shopGraphql(`
     query ShopActiveEnvironment {
-        activeStore {
-            id
-            code
-            defaultLanguageCode
-            trackInventory
-            outOfStockThreshold
-            defaultMarket {
+        activeScope {
+            store {
                 id
                 code
-                currencyCode
-            }
-        }
-        activeMarket {
-            id
-            storeId
-            code
-            isDefault
-            currencyCode
-            defaultLanguageCode
-            availableLanguageCodes
-            pricesIncludeTax
-            defaultTaxZone {
-                id
-                name
-            }
-            defaultShippingZone {
-                id
-                name
-            }
-            countries {
-                id
-                code
-                name
-                translations {
-                    languageCode
-                    name
+                defaultLanguageCode
+                trackInventory
+                outOfStockThreshold
+                defaultMarket {
+                    id
+                    code
+                    currencyCode
                 }
             }
-        }
-        activeSalesChannel {
-            id
-            storeId
-            code
-            token
-            isDefault
-            defaultMarket {
+            market {
                 id
+                storeId
                 code
+                isDefault
+                currencyCode
+                defaultLanguageCode
+                availableLanguageCodes
+                pricesIncludeTax
+                defaultTaxZone {
+                    id
+                    name
+                }
+                defaultShippingZone {
+                    id
+                    name
+                }
+                countries {
+                    id
+                    code
+                    name
+                    translations {
+                        languageCode
+                        name
+                    }
+                }
             }
-            allowedMarkets {
+            salesChannel {
                 id
+                storeId
                 code
+                token
+                isDefault
+                defaultMarket {
+                    id
+                    code
+                }
+                allowedMarkets {
+                    id
+                    code
+                }
             }
         }
     }
@@ -752,16 +754,16 @@ describe('Store Admin API', () => {
             shopClient.setMarketCode(null);
         });
 
-        it('returns activeStore, activeMarket and activeSalesChannel for the targeted Store and Market', async () => {
+        it('returns the active scope for the targeted Store and Market', async () => {
             shopClient.setChannelToken(storeB.token);
             const defaultEnv = await shopClient.query(shopActiveEnvironmentDocument);
-            expect(defaultEnv.activeStore).toMatchObject({
+            expect(defaultEnv.activeScope.store).toMatchObject({
                 id: storeB.storeId,
                 code: 'store-b',
                 defaultLanguageCode: LanguageCode.en,
                 defaultMarket: { code: 'store-b', currencyCode: CurrencyCode.EUR },
             });
-            expect(defaultEnv.activeMarket).toMatchObject({
+            expect(defaultEnv.activeScope.market).toMatchObject({
                 storeId: storeB.storeId,
                 code: 'store-b',
                 isDefault: true,
@@ -772,7 +774,7 @@ describe('Store Admin API', () => {
                 defaultShippingZone: { id: zoneId },
                 countries: [],
             });
-            expect(defaultEnv.activeSalesChannel).toMatchObject({
+            expect(defaultEnv.activeScope.salesChannel).toMatchObject({
                 storeId: storeB.storeId,
                 code: 'store-b',
                 token: storeB.token,
@@ -784,17 +786,17 @@ describe('Store Admin API', () => {
             // Switch Market via market header
             shopClient.setMarketCode('ch');
             const chEnv = await shopClient.query(shopActiveEnvironmentDocument);
-            expect(chEnv.activeStore.id).toBe(storeB.storeId);
-            expect(chEnv.activeMarket).toMatchObject({
+            expect(chEnv.activeScope.store.id).toBe(storeB.storeId);
+            expect(chEnv.activeScope.market).toMatchObject({
                 storeId: storeB.storeId,
                 code: 'ch',
                 isDefault: false,
                 currencyCode: CurrencyCode.CHF,
             });
-            expect(chEnv.activeSalesChannel.token).toBe(storeB.token);
+            expect(chEnv.activeScope.salesChannel.token).toBe(storeB.token);
         });
 
-        it('translates activeMarket.countries across languages without poisoning cached Country instances', async () => {
+        it('translates activeScope.market.countries across languages without poisoning cached Country instances', async () => {
             await adminClient.query(
                 gql`
                     mutation ($input: UpdateGlobalSettingsInput!) {
@@ -882,9 +884,9 @@ describe('Store Admin API', () => {
                 {},
                 { languageCode: LanguageCode.en },
             );
-            expect(enRes.activeMarket.countries).toHaveLength(1);
-            expect(enRes.activeMarket.countries[0].name).toBe('Testland EN');
-            expect(enRes.activeMarket.countries[0].translations).toEqual(
+            expect(enRes.activeScope.market.countries).toHaveLength(1);
+            expect(enRes.activeScope.market.countries[0].name).toBe('Testland EN');
+            expect(enRes.activeScope.market.countries[0].translations).toEqual(
                 expect.arrayContaining([
                     { languageCode: LanguageCode.en, name: 'Testland EN' },
                     { languageCode: LanguageCode.de, name: 'Testland DE' },
@@ -896,7 +898,7 @@ describe('Store Admin API', () => {
                 {},
                 { languageCode: LanguageCode.de },
             );
-            expect(deRes.activeMarket.countries[0].name).toBe('Testland DE');
+            expect(deRes.activeScope.market.countries[0].name).toBe('Testland DE');
 
             // Query in EN again to confirm the cached Country was not mutated to DE
             const enResAgain = await shopClient.query(
@@ -904,7 +906,7 @@ describe('Store Admin API', () => {
                 {},
                 { languageCode: LanguageCode.en },
             );
-            expect(enResAgain.activeMarket.countries[0].name).toBe('Testland EN');
+            expect(enResAgain.activeScope.market.countries[0].name).toBe('Testland EN');
         });
 
         it('exposes public Store custom fields in Shop API and hides private ones', async () => {
@@ -930,23 +932,27 @@ describe('Store Admin API', () => {
             shopClient.setChannelToken(storeB.token);
             const res = await shopClient.query(gql`
                 query {
-                    activeStore {
-                        id
-                        customFields {
-                            publicTag
+                    activeScope {
+                        store {
+                            id
+                            customFields {
+                                publicTag
+                            }
                         }
                     }
                 }
             `);
-            expect(res.activeStore.customFields.publicTag).toBe('flagship');
+            expect(res.activeScope.store.customFields.publicTag).toBe('flagship');
 
             await expect(
                 shopClient.query(gql`
                     query {
-                        activeStore {
-                            id
-                            customFields {
-                                internalNote
+                        activeScope {
+                            store {
+                                id
+                                customFields {
+                                    internalNote
+                                }
                             }
                         }
                     }
@@ -957,49 +963,49 @@ describe('Store Admin API', () => {
         it('does not expose Admin-only fields on Store, Market or SalesChannel in Shop API', async () => {
             shopClient.setChannelToken(storeB.token);
             const forbiddenQueries: Array<[string, string]> = [
-                ['query { activeStore { pool { id } } }', 'Cannot query field "pool" on type "Store"'],
+                ['query { activeScope { store { pool { id } } } }', 'Cannot query field "pool" on type "Store"'],
                 [
-                    'query { activeStore { globalCatalog } }',
+                    'query { activeScope { store { globalCatalog } } }',
                     'Cannot query field "globalCatalog" on type "Store"',
                 ],
                 [
-                    'query { activeStore { defaultSalesChannel { token } } }',
+                    'query { activeScope { store { defaultSalesChannel { token } } } }',
                     'Cannot query field "defaultSalesChannel" on type "Store"',
                 ],
                 [
-                    'query { activeStore { markets { totalItems } } }',
+                    'query { activeScope { store { markets { totalItems } } } }',
                     'Cannot query field "markets" on type "Store"',
                 ],
                 [
-                    'query { activeStore { salesChannels { totalItems } } }',
+                    'query { activeScope { store { salesChannels { totalItems } } } }',
                     'Cannot query field "salesChannels" on type "Store"',
                 ],
                 [
-                    'query { activeMarket { stockLocations { id } } }',
+                    'query { activeScope { market { stockLocations { id } } } }',
                     'Cannot query field "stockLocations" on type "Market"',
                 ],
                 [
-                    'query { activeMarket { excludedProductIds } }',
+                    'query { activeScope { market { excludedProductIds } } }',
                     'Cannot query field "excludedProductIds" on type "Market"',
                 ],
                 [
-                    'query { activeMarket { excludedVariantIds } }',
+                    'query { activeScope { market { excludedVariantIds } } }',
                     'Cannot query field "excludedVariantIds" on type "Market"',
                 ],
                 [
-                    'query { activeSalesChannel { assortment } }',
+                    'query { activeScope { salesChannel { assortment } } }',
                     'Cannot query field "assortment" on type "SalesChannel"',
                 ],
                 [
-                    'query { activeSalesChannel { assortmentProductIds } }',
+                    'query { activeScope { salesChannel { assortmentProductIds } } }',
                     'Cannot query field "assortmentProductIds" on type "SalesChannel"',
                 ],
                 [
-                    'query { activeSalesChannel { assortmentVariantIds } }',
+                    'query { activeScope { salesChannel { assortmentVariantIds } } }',
                     'Cannot query field "assortmentVariantIds" on type "SalesChannel"',
                 ],
                 [
-                    'query { activeSalesChannel { stockLocations { id } } }',
+                    'query { activeScope { salesChannel { stockLocations { id } } } }',
                     'Cannot query field "stockLocations" on type "SalesChannel"',
                 ],
             ];
