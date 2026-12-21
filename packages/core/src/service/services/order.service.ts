@@ -114,8 +114,9 @@ import {
     OrderPricingProblemCode,
     OrderPricingReason,
 } from '../../config/order/order-pricing-strategy';
+import { isDeadlockOrSerializationFailure } from '../../connection/db-errors';
+import { isForeignKeyViolation } from '../../connection/db-errors';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
-import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
 import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
@@ -178,7 +179,6 @@ import {
 } from '../helpers/shipping-calculator/shipping-calculator';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
-import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
 import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reason';
 import { withOtherLinesOfGroups } from '../helpers/utils/order-line-price-entries';
 import {
@@ -3503,7 +3503,7 @@ export class OrderService implements OnApplicationBootstrap {
                             await this.deleteOrder(innerCtx, orderToDelete);
                         });
                     } catch (e: any) {
-                        if (!isForeignKeyViolationError(e)) throw e;
+                        if (!isForeignKeyViolation(e)) throw e;
                         if (!order)
                             throw new Error(
                                 `Cannot complete order merge: active order not found, while cancelling order ${orderToDelete.id}`,
@@ -3645,7 +3645,7 @@ export class OrderService implements OnApplicationBootstrap {
         } catch (e: unknown) {
             // A deadlock has ended the transaction on MySQL and MariaDB, so login cannot carry on
             // without it. Let it through so that the login is retried as a whole.
-            if (isRetriableTransactionError(e)) {
+            if (isDeadlockOrSerializationFailure(e)) {
                 throw e;
             }
             // If the merge fails for any other reason, log the error and return the existing order
