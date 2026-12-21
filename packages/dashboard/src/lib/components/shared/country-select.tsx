@@ -119,6 +119,7 @@ function SingleCountrySelect(props: Readonly<SingleCountrySelectProps | Clearabl
     }
 
     const countries = data?.countries.items ?? [];
+    // A saved value that is not an enabled country stays selectable, labelled by the value itself.
     const options = [
         ...countries.map(country => ({ key: country[valueKey], name: country.name })),
         ...(value && !countries.some(country => country[valueKey] === value)

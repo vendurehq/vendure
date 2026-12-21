@@ -81,6 +81,8 @@ export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesIn
         fetchPage,
         enabled,
         debouncedSearch.trim(),
+        // The key names the kind and the ids, so another kind's items are never shown
+        { keepPreviousItems: false },
     );
 
     const items: ScopeEntityItem[] = useMemo(() => {

@@ -251,6 +251,8 @@
         // folder or from `src/app/common`. The names are the route folders of `routes/_authenticated`:
         // add a name here when a route folder is added. `routes/_authenticated/components` is not
         // checked: keeping shared code out of it is a manual rule.
+        // An import of a GraphQL document (`*.graphql.ts`) is exempt: documents are the one thing route
+        // folders share, and the pages read each other's data through them.
         {
             "files": [
                 "packages/dashboard/src/app/routes/_authenticated/_*/**/*.ts",
