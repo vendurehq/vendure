@@ -268,7 +268,7 @@ describe('rowOutcome() and reviewCounts()', () => {
         amount: price,
         pricesIncludeTax: true,
         price,
-        taxStatus: 'ESTIMATED',
+        taxStatus: 'ESTIMATE',
         taxCountryCode: 'DE',
         includedTaxRate: 19,
         applicableTaxRate: 19,

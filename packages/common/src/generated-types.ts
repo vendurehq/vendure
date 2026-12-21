@@ -613,7 +613,9 @@ export enum BuyerPricePreviewStatus {
 }
 
 export enum BuyerPricePreviewTaxStatus {
-  ESTIMATED = 'ESTIMATED',
+  /** estimatedPriceWithTax applies the tax rate of taxCountryCode. The tax of an Order can differ. */
+  ESTIMATE = 'ESTIMATE',
+  /** The tax could not be worked out, so the result has no price with tax. */
   UNKNOWN = 'UNKNOWN'
 }
 

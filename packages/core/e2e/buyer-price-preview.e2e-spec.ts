@@ -390,7 +390,7 @@ describe('Admin buyer price preview', () => {
         expect(rows[0].current).toMatchObject({
             amount: 9999,
             pricesIncludeTax: true,
-            taxStatus: 'ESTIMATED',
+            taxStatus: 'ESTIMATE',
             taxCountryCode: 'AT',
             includedTaxRate: 19,
             applicableTaxRate: 20,

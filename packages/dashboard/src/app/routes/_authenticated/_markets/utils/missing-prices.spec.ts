@@ -42,7 +42,7 @@ describe('missing prices', () => {
                 status: 'PRICED',
                 price: 1000,
                 estimatedPriceWithTax: 1081,
-                taxStatus: 'ESTIMATED',
+                taxStatus: 'ESTIMATE',
             }),
         ).toEqual({ kind: 'priced', amount: 1081, includesTax: true });
         // Without a tax estimate the gross amount is not shown, only the net price

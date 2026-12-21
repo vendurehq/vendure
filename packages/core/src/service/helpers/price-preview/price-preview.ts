@@ -533,7 +533,7 @@ export class PricePreview {
             }
             if (applicable && (!result.pricesIncludeTax || included)) {
                 result.price = buyerPrice.price;
-                result.taxStatus = BuyerPricePreviewTaxStatus.ESTIMATED;
+                result.taxStatus = BuyerPricePreviewTaxStatus.ESTIMATE;
                 result.estimatedPriceWithTax = buyerPrice.priceWithTax;
             } else if (result.pricesIncludeTax === false) {
                 result.price = buyerPrice.price;

@@ -54,7 +54,7 @@ type PreviewResult = {
     reason?: NotPurchasableCause | null;
     price?: number | null;
     estimatedPriceWithTax?: number | null;
-    taxStatus: 'ESTIMATED' | 'UNKNOWN';
+    taxStatus: 'ESTIMATE' | 'UNKNOWN';
 };
 
 /** What a row shows of the buyer preview. */
@@ -74,7 +74,7 @@ export function previewState(result: PreviewResult | undefined): PreviewState {
         case 'MISSING':
             return { kind: 'missing' };
         case 'PRICED': {
-            const gross = result.taxStatus === 'ESTIMATED' ? result.estimatedPriceWithTax : undefined;
+            const gross = result.taxStatus === 'ESTIMATE' ? result.estimatedPriceWithTax : undefined;
             return gross != null
                 ? { kind: 'priced', amount: gross, includesTax: true }
                 : { kind: 'priced', amount: result.price ?? undefined, includesTax: false };
