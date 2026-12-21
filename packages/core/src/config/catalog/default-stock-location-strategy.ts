@@ -13,6 +13,7 @@ import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Allocation } from '../../entity/stock-movement/allocation.entity';
 import { Release } from '../../entity/stock-movement/release.entity';
+import { Sale } from '../../entity/stock-movement/sale.entity';
 
 import { AvailableStock, LocationWithQuantity, StockLocationStrategy } from './stock-location-strategy';
 
@@ -67,7 +68,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         orderLine: OrderLine,
         quantity: number,
     ): Promise<LocationWithQuantity[]> {
-        return this.getLocationsBasedOnAllocations(ctx, stockLocations, orderLine, quantity);
+        return this.getLocationsBasedOnAllocations(ctx, stockLocations, orderLine, quantity, true);
     }
 
     /**
@@ -145,15 +146,15 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         stockLocations: StockLocation[],
         orderLine: OrderLine,
         quantity: number,
-        excludeReleased = false,
+        excludeConsumed = false,
     ) {
         const allocations = await this.connection.getRepository(ctx, Allocation).find({
             where: {
                 orderLine: { id: orderLine.id },
             },
         });
-        const releasedByLocationId = excludeReleased
-            ? await this.getReleasedQuantityByLocationId(ctx, orderLine)
+        const consumedByLocationId = excludeConsumed
+            ? await this.getConsumedQuantityByLocationId(ctx, orderLine)
             : new Map<ID, number>();
         let unallocated = quantity;
         const quantityByLocationId = new Map<ID, number>();
@@ -161,15 +162,10 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
             if (unallocated <= 0) {
                 break;
             }
-            const released = Math.min(
-                allocation.quantity,
-                releasedByLocationId.get(allocation.stockLocationId) ?? 0,
-            );
-            releasedByLocationId.set(
-                allocation.stockLocationId,
-                (releasedByLocationId.get(allocation.stockLocationId) ?? 0) - released,
-            );
-            const qtyToAdd = Math.min(allocation.quantity - released, unallocated);
+            const consumed = consumedByLocationId.get(allocation.stockLocationId) ?? 0;
+            const used = Math.min(allocation.quantity, consumed);
+            consumedByLocationId.set(allocation.stockLocationId, consumed - used);
+            const qtyToAdd = Math.min(allocation.quantity - used, unallocated);
             if (qtyToAdd <= 0) {
                 continue;
             }
@@ -188,18 +184,20 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         }));
     }
 
-    private async getReleasedQuantityByLocationId(ctx: RequestContext, orderLine: OrderLine) {
-        const releases = await this.connection.getRepository(ctx, Release).find({
-            where: { orderLine: { id: orderLine.id } },
-        });
-        const releasedByLocationId = new Map<ID, number>();
-        for (const release of releases) {
-            releasedByLocationId.set(
-                release.stockLocationId,
-                (releasedByLocationId.get(release.stockLocationId) ?? 0) + release.quantity,
-            );
+    private async getConsumedQuantityByLocationId(ctx: RequestContext, orderLine: OrderLine) {
+        const where = { orderLine: { id: orderLine.id } };
+        const releases = await this.connection.getRepository(ctx, Release).find({ where });
+        const sales = await this.connection.getRepository(ctx, Sale).find({ where });
+        // Releases are positive and sales are negative. Both consume allocated stock.
+        // Cancelling a fulfillment creates a new allocation, so do not undo the sale here.
+        const consumed = new Map<ID, number>();
+        for (const { stockLocationId, quantity } of releases) {
+            consumed.set(stockLocationId, (consumed.get(stockLocationId) ?? 0) + quantity);
         }
-        return releasedByLocationId;
+        for (const { stockLocationId, quantity } of sales) {
+            consumed.set(stockLocationId, (consumed.get(stockLocationId) ?? 0) - quantity);
+        }
+        return consumed;
     }
 }
 

@@ -2018,6 +2018,49 @@ describe('Stock control', () => {
             await expectAllocatedDelta(0, 0);
         });
 
+        // #6578 - a sale consumes allocated stock before the remaining units are released.
+        it.each([1, 2])('releases only the unsold units after a sale of %i', async sold => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(4);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            const movements = server.app.get(StockMovementService);
+
+            const sales = await connection.withTransaction(ctx, txCtx =>
+                movements.createSalesForOrder(txCtx, [{ orderLineId, quantity: sold }]),
+            );
+            await expectAllocatedDelta(0, 4 - sold);
+            expect(sales.map(sale => sale.quantity)).toEqual(sold === 1 ? [-1] : [-1, -1]);
+
+            await connection.withTransaction(ctx, txCtx =>
+                movements.createReleasesForOrderLines(txCtx, [{ orderLineId, quantity: 4 - sold }]),
+            );
+            await expectAllocatedDelta(0, 0);
+            const releases = await getReleaseRows(lineId);
+            expect(releases).toHaveLength(1);
+            expect(String(releases[0].stockLocationId)).toBe(secondLocationId.replace(/^T_/, ''));
+            expect(releases[0].quantity).toBe(4 - sold);
+        });
+
+        it('a second sale uses the remaining allocation and cancellation restores each location', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            const movements = server.app.get(StockMovementService);
+
+            for (const quantity of [1, 2]) {
+                await connection.withTransaction(ctx, txCtx =>
+                    movements.createSalesForOrder(txCtx, [{ orderLineId, quantity }]),
+                );
+            }
+            await expectAllocatedDelta(0, 0);
+            const cancellations = await connection.withTransaction(ctx, txCtx =>
+                movements.createCancellationsForOrderLines(txCtx, [{ orderLineId, quantity: 3 }]),
+            );
+            expect(cancellations.map(row => row.quantity)).toEqual([1, 2]);
+        });
+
         it('modifyOrder releases each removed unit from the location which holds it', async () => {
             const { orderId, lineId } = await placeOrderAllocatedAtTwoLocations();
             const { order } = await adminClient.query(getOrderDocument, { id: orderId });
