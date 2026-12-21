@@ -385,8 +385,8 @@ test.describe('price lists', () => {
         // The price is read as the other price inputs read it
         for (const [typed, saved] of [
             ['12,50', '12.50'],
-            ['1,234.50', '1234.50'],
-            ['1.234,50', '1234.50'],
+            ['1,234.75', '1234.75'],
+            ['2.345,60', '2345.60'],
         ]) {
             await price.fill(typed);
             await page.getByRole('button', { name: 'Update' }).click();
