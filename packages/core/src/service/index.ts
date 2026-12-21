@@ -14,13 +14,7 @@ export * from './helpers/list-query-builder/list-query-builder';
 export * from './helpers/locale-string-hydrator/locale-string-hydrator';
 export * from './helpers/order-merger/order-merger';
 export * from './helpers/order-modifier/order-modifier';
-export { applyRateBasedPrices } from './helpers/order-pricing/arithmetic/price-arithmetic';
-export {
-    reconcileGrossAmounts,
-    ReconcileGrossAmountsOptions,
-} from './helpers/order-pricing/arithmetic/reconcile-gross-amounts';
 export * from './helpers/order-pricing/order-price-snapshot';
-export * from './helpers/order-pricing/order-price-snapshot-types';
 export {
     createPricingWorkingCopy,
     isPricingWorkingCopy,

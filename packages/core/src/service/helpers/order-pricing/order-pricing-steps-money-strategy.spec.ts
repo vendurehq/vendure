@@ -2,13 +2,13 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { orderLinePriceValues } from '../../../common/order-pricing/price-arithmetic';
 import { setConfig } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
 import { DefaultMoneyStrategy } from '../../../config/entity/default-money-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 
-import { orderLinePriceValues } from './arithmetic/price-arithmetic';
 import { distributeOrderDiscount, OrderPricingStepDeps } from './order-pricing-steps';
 
 /** Rounds each unit, so a line price is a multiple of its quantity */

@@ -1,15 +1,10 @@
-import { TaxRateLine } from '../../../common/tax-utils';
-import { OrderTaxRounding } from '../../../config/tax/order-tax-rounding';
-import { Order, OrderLine } from '../../../entity';
+import { OrderTaxRounding } from '../../config/tax/order-tax-rounding';
+import { Order, OrderLine } from '../../entity';
+import { TaxRateLine } from '../tax-utils';
 
-import {
-    lineRateTaxLines,
-    PricedPart,
-    pricingRunTotals,
-    rateTaxAmounts,
-} from './arithmetic/group-rounded-tax';
-import { cachedPriceValues } from './arithmetic/part-price-cache';
-import { orderLinePriceValues, RateBasedOrderTotals } from './arithmetic/price-arithmetic';
+import { lineRateTaxLines, PricedPart, pricingRunTotals, rateTaxAmounts } from './group-rounded-tax';
+import { cachedPriceValues } from './part-price-cache';
+import { orderLinePriceValues, RateBasedOrderTotals } from './price-arithmetic';
 
 /**
  * The totals of the last full recalculation of an Order, with each line's share of `subTotal`,

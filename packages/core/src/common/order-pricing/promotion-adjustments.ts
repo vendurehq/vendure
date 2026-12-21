@@ -1,6 +1,6 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
-import { AdjustmentSource } from '../../../common/types/adjustment-source';
+import { AdjustmentSource } from '../types/adjustment-source';
 
 /**
  * @description

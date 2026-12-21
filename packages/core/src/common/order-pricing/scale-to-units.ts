@@ -1,4 +1,4 @@
-import { roundMoney } from '../../../../common/round-money';
+import { roundMoney } from '../round-money';
 
 /**
  * The part of `value` that `units` of `quantity` units carry, rounded with the

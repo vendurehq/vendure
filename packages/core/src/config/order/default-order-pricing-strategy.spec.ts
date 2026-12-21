@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
+import { recordLoadedLinePrice } from '../../common/order-pricing/loaded-line-price';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -15,7 +16,6 @@ import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-query-builder';
-import { recordLoadedLinePrice } from '../../service/helpers/order-pricing/loaded-line-price';
 import { readStoredPriceResult } from '../../service/helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../../service/helpers/order-pricing/order-price-snapshot';
 import { OrderPricingRunner } from '../../service/helpers/order-pricing/order-pricing-runner';

@@ -1,9 +1,9 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { InternalServerError } from '../../../common/error/errors';
-import type { ExternalLinePrice, OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
-import type { OrderLine } from '../../../entity/order-line/order-line.entity';
+import type { ExternalLinePrice, OrderLinePriceResult } from '../../config/order/order-pricing-strategy';
+import type { OrderLine } from '../../entity/order-line/order-line.entity';
+import { InternalServerError } from '../error/errors';
 
 import { isPromotionAdjustment } from './promotion-adjustments';
 

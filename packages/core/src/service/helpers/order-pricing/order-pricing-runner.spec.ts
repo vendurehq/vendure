@@ -7,6 +7,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -24,7 +25,6 @@ import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 import { storeScopeOf } from '../../../testing/order-test-utils';
 
-import { recordLoadedLinePrice } from './loaded-line-price';
 import { readStoredPriceResult } from './order-cancellation';
 import { OrderPricingValidationError, takeRemovedSurcharges } from './order-price-snapshot';
 import { OrderPricingRunner } from './order-pricing-runner';

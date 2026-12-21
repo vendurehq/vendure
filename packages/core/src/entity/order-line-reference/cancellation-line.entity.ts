@@ -2,7 +2,7 @@ import { Adjustment } from '@vendure/common/lib/generated-types';
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { ChildEntity, Column } from 'typeorm';
 
-import { PricedCharge, PricedTaxLine } from '../../service/helpers/order-pricing/order-price-snapshot-types';
+import { PricedCharge, PricedTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import { Money } from '../money.decorator';
 
 import { OrderLineReference } from './order-line-reference.entity';

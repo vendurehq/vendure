@@ -1,7 +1,7 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { ensureConfigLoaded } from '../../../config/config-helpers';
+import { ensureConfigLoaded } from '../../config/config-helpers';
 
 import { PricedAdjustment, PricedCharge, PricedTaxLine } from './order-price-snapshot-types';
 import {

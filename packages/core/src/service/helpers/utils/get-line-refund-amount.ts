@@ -1,4 +1,4 @@
-import { scaleToUnits } from '../order-pricing/arithmetic/scale-to-units';
+import { scaleToUnits } from '../../../common/order-pricing/scale-to-units';
 
 /**
  * @description

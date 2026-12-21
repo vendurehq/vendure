@@ -1,10 +1,10 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { pricingRunTotals } from '../../common/order-pricing/group-rounded-tax';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
-import { pricingRunTotals } from '../../service/helpers/order-pricing/arithmetic/group-rounded-tax';
 import { defineLivePrices } from '../../service/helpers/order-pricing/order-pricing-working-copy';
 import {
     createOrder,

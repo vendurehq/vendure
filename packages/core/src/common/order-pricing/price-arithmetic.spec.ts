@@ -1,21 +1,21 @@
 import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { roundMoney } from '../../../../common/round-money';
-import { StoredTaxLine } from '../../../../common/tax-utils';
-import { ensureConfigLoaded } from '../../../../config/config-helpers';
-import { OrderLine } from '../../../../entity/order-line/order-line.entity';
-import { Order } from '../../../../entity/order/order.entity';
-import { ShippingLine } from '../../../../entity/shipping-line/shipping-line.entity';
-import { Surcharge } from '../../../../entity/surcharge/surcharge.entity';
+import { ensureConfigLoaded } from '../../config/config-helpers';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
+import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
+import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import {
     v3CalculateOrderTotals,
     V3OrderLine,
     V3ShippingLine,
     V3Surcharge,
-} from '../../../../migration-utils/v4_0_order_pricing_v3_arithmetic';
-import { recordLoadedLinePrice } from '../loaded-line-price';
+} from '../../migration-utils/v4_0_order_pricing_v3_arithmetic';
+import { roundMoney } from '../round-money';
+import { StoredTaxLine } from '../tax-utils';
 
+import { recordLoadedLinePrice } from './loaded-line-price';
 import {
     lineQuoteOf,
     orderLineDiscounts,

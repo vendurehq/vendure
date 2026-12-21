@@ -1,6 +1,6 @@
 import { AdjustmentType, Owner } from '@vendure/common/lib/generated-types';
 
-import { TaxRateLine } from '../../../common/tax-utils';
+import { TaxRateLine } from '../tax-utils';
 
 /**
  * @description

@@ -1,6 +1,6 @@
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common/injector';
-import { isPromotionAdjustment } from '../../service/helpers/order-pricing/promotion-adjustments';
+import { isPromotionAdjustment } from '../../common/order-pricing/promotion-adjustments';
 import { Logger } from '../logger/vendure-logger';
 import { StrategyLayer } from '../strategy-layer/strategy-layer';
 import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';

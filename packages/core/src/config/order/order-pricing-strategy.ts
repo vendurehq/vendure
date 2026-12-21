@@ -2,13 +2,6 @@ import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-t
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Market } from '../../entity/market/market.entity';
-import { Order } from '../../entity/order/order.entity';
-import { Promotion } from '../../entity/promotion/promotion.entity';
-import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
-import { Seller } from '../../entity/seller/seller.entity';
-import { Store } from '../../entity/store/store.entity';
 import {
     OrderPricingStatus,
     PricedAdjustment,
@@ -16,7 +9,14 @@ import {
     PricedTaxLine,
     PricedTaxSummaryEntry,
     SurchargeType,
-} from '../../service/helpers/order-pricing/order-price-snapshot-types';
+} from '../../common/order-pricing/order-price-snapshot-types';
+import { InjectableStrategy } from '../../common/types/injectable-strategy';
+import { Market } from '../../entity/market/market.entity';
+import { Order } from '../../entity/order/order.entity';
+import { Promotion } from '../../entity/promotion/promotion.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 
 /**
  * @description

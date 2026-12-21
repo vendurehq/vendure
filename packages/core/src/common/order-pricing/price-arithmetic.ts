@@ -1,16 +1,10 @@
 import { Adjustment, AdjustmentType, Discount } from '@vendure/common/lib/generated-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 
-import { roundMoney } from '../../../../common/round-money';
-import {
-    convertTaxBasis,
-    grossPriceOf,
-    netPriceOf,
-    StoredTaxLine,
-    TaxRateLine,
-} from '../../../../common/tax-utils';
-import { loadedLinePrice } from '../loaded-line-price';
+import { roundMoney } from '../round-money';
+import { convertTaxBasis, grossPriceOf, netPriceOf, StoredTaxLine, TaxRateLine } from '../tax-utils';
 
+import { loadedLinePrice } from './loaded-line-price';
 import { cachedPriceValues } from './part-price-cache';
 
 /**
