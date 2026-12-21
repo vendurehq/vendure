@@ -6,7 +6,6 @@ import { createTransport } from 'nodemailer';
 import { default as Mail } from 'nodemailer/lib/mailer';
 import { LoggerLevel } from 'nodemailer/lib/shared';
 import path from 'path';
-import { Stream } from 'stream';
 import { format } from 'util';
 
 import { loggerCtx } from '../constants';
@@ -26,7 +25,7 @@ export type StreamTransportInfo = {
         to: string[];
     };
     messageId: string;
-    message: Stream;
+    message: Buffer;
 };
 
 /**
@@ -151,7 +150,7 @@ export class NodemailerEmailSender implements EmailSender {
             buffer: true,
         });
         // With `buffer: true`, nodemailer returns the raw message as a Buffer, not a stream
-        const result = await this.sendMail(email, transporter);
+        const result: StreamTransportInfo = await this.sendMail(email, transporter);
         await fs.writeFile(pathWithoutExt + '.txt', result.message);
     }
 
