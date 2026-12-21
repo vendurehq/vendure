@@ -1,4 +1,4 @@
-import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
+import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-status.js';
 
 import { allowsMarket } from '../../_stores/utils/market-setup.js';
 
@@ -50,7 +50,7 @@ export interface PreviewResult {
     current: {
         status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
         isPurchasable?: boolean | null;
-        reason?: NotPurchasableReason | null;
+        reason?: NotPurchasableCause | null;
     };
 }
 
@@ -70,7 +70,7 @@ export type AvailabilityOutcome =
     | { kind: 'purchasable' }
     | { kind: 'unknown'; cause?: 'price-calculation' | 'sales-channels-not-loaded' }
     | { kind: 'paused' }
-    | { kind: 'reason'; reason: NotPurchasableReason }
+    | { kind: 'reason'; reason: NotPurchasableCause }
     | { kind: 'no-sales-channel' }
     | { kind: 'no-market' };
 

@@ -2220,7 +2220,11 @@ export type Node = {
     id: Scalars['ID']['output'];
 };
 
-/** Why a ProductVariant cannot be bought. Since 4.0.0 */
+/**
+ * Why a ProductVariant cannot be bought. A shopper sees only that a variant is unavailable, has its
+ * price on request, or is out of stock: the Admin API's NotPurchasableCause says which check failed.
+ * Since 4.0.0
+ */
 export enum NotPurchasableReason {
     /** The ProductVariant is out of stock */
     OUT_OF_STOCK = 'OUT_OF_STOCK',

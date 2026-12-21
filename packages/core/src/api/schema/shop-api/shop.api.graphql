@@ -453,7 +453,9 @@ extend type Offer {
 }
 
 """
-Why a ProductVariant cannot be bought. Since 4.0.0
+Why a ProductVariant cannot be bought. A shopper sees only that a variant is unavailable, has its
+price on request, or is out of stock: the Admin API's NotPurchasableCause says which check failed.
+Since 4.0.0
 """
 enum NotPurchasableReason {
     "The ProductVariant cannot be bought in this shop, for example because it has no price"
@@ -462,4 +464,27 @@ enum NotPurchasableReason {
     PRICE_ON_REQUEST
     "The ProductVariant is out of stock"
     OUT_OF_STOCK
+}
+
+extend type PurchasableStatus {
+    "The reason the ProductVariant cannot be bought, or null when it can"
+    reason: NotPurchasableReason
+}
+
+extend type VariantNotPurchasableError {
+    reason: NotPurchasableReason!
+}
+
+extend type UnpurchasableOrderLine {
+    reason: NotPurchasableReason!
+}
+
+extend type OrderLine {
+    """
+    Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+    not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+    in the Order until it is removed, and blocks the checkout with an `OrderLinesNotPurchasableError`.
+    Since 4.0.0
+    """
+    notPurchasableReason: NotPurchasableReason
 }

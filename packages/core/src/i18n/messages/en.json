@@ -179,7 +179,7 @@
     "superadmin-must-have-superadmin-role": "Cannot remove the SuperAdmin role from the sole SuperAdmin",
     "target-customer-not-in-order-pool": "The target Customer is not in the customer pool of the Store { storeId } of the Order",
     "unauthorized": "The credentials did not match. Please check and try again",
-    "variant-not-purchasable": "The ProductVariant with the id \"{ productVariantId }\" cannot be bought: {reason, select, NOT_LISTED {it is not enabled in this Store} PRICE_MISSING {it has no price in this Market} NO_BUYER_PRICE {it has no price for this buyer} OUT_OF_STOCK {it is out of stock} other {{ reason }}}",
+    "variant-not-purchasable": "The ProductVariant with the id \"{ productVariantId }\" cannot be bought: {reason, select, NOT_LISTED {it is not enabled in this Store} PRICE_MISSING {it has no price in this Market} PRICE_ON_REQUEST {its price is on request} OUT_OF_STOCK {it is out of stock} other {{ reason }}}",
     "unverified-external-email-conflict": "Cannot link an unverified external authentication method to an existing account with the same email address",
     "could-not-delete-asset-file": "Could not delete an asset file from storage",
     "could-not-find-matching-orderable-asset": "Could not find the asset join entity for an entity with orderable assets",
@@ -291,7 +291,7 @@
     "REFUND_ORDER_STATE_ERROR": "Cannot refund an Order in the \"{ orderState }\" state",
     "SETTLE_PAYMENT_ERROR": "Settling the payment failed",
     "SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR": "The Order cannot move to the Market \"{ marketCode }\", because it does not ship to \"{ countryCode }\", the country of the shipping address",
-    "VARIANT_NOT_PURCHASABLE_ERROR": "The ProductVariant cannot be bought: {reason, select, NOT_LISTED {it is not enabled in this Store} PRICE_MISSING {it has no price in this Market} NO_BUYER_PRICE {it has no price for this buyer} UNAVAILABLE {it is not available} PRICE_ON_REQUEST {its price is on request} OUT_OF_STOCK {it is out of stock} other {{ reason }}}",
+    "VARIANT_NOT_PURCHASABLE_ERROR": "The ProductVariant cannot be bought: {reason, select, NOT_LISTED {it is not enabled in this Store} PRICE_MISSING {it has no price in this Market} PRICE_ON_REQUEST {its price is on request} UNAVAILABLE {it is not available} OUT_OF_STOCK {it is out of stock} other {{ reason }}}",
     "VERIFICATION_TOKEN_EXPIRED_ERROR": "Verification token has expired. Use refreshCustomerVerification to send a new token.",
     "VERIFICATION_TOKEN_INVALID_ERROR": "Verification token not recognized"
   },

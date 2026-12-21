@@ -1,4 +1,4 @@
-import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
+import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-status.js';
 
 /**
  * Variants per page, the same as the server default (`MISSING_PRICES_DEFAULT_TAKE`). The page
@@ -51,7 +51,7 @@ export function previewSalesChannel<T extends Channel>(channels: T[], marketId: 
 
 type PreviewResult = {
     status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
-    reason?: NotPurchasableReason | null;
+    reason?: NotPurchasableCause | null;
     price?: number | null;
     estimatedPriceWithTax?: number | null;
     taxStatus: 'ESTIMATED' | 'UNKNOWN';
@@ -61,7 +61,7 @@ type PreviewResult = {
 export type PreviewState =
     | { kind: 'missing' }
     | { kind: 'priced'; amount: number | undefined; includesTax: boolean }
-    | { kind: 'unavailable'; reason: NotPurchasableReason | undefined }
+    | { kind: 'unavailable'; reason: NotPurchasableCause | undefined }
     | { kind: 'unknown' };
 
 /**

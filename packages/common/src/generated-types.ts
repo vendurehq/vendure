@@ -570,7 +570,7 @@ export type BuyerPricePreviewResult = {
   priceListId?: Maybe<Scalars['ID']['output']>;
   /** Whether the resolved amount includes tax, taking the Market default into account. */
   pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
-  reason?: Maybe<NotPurchasableReason>;
+  reason?: Maybe<NotPurchasableCause>;
   source: BuyerPricePreviewSource;
   status: BuyerPricePreviewStatus;
   /** The country used to look up the applicable tax rate, if any. */
@@ -5140,10 +5140,11 @@ export type Node = {
 };
 
 /**
- * Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
- * variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
+ * Which check stops a ProductVariant from being bought. The Shop API gives a shopper a
+ * NotPurchasableReason instead: only whether the variant is unavailable, has its price on request, or
+ * is out of stock. Since 4.0.0
  */
-export enum NotPurchasableReason {
+export enum NotPurchasableCause {
   /** The Market of the request excludes the ProductVariant or its Product */
   MARKET_EXCLUDED = 'MARKET_EXCLUDED',
   /** The assortment of the request's SalesChannel does not offer the ProductVariant */
@@ -5152,12 +5153,12 @@ export enum NotPurchasableReason {
   NOT_LISTED = 'NOT_LISTED',
   /** A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0 */
   NOT_VISIBLE_TO_BUYER = 'NOT_VISIBLE_TO_BUYER',
-  /** The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request) */
-  NO_BUYER_PRICE = 'NO_BUYER_PRICE',
   /** The ProductVariant tracks its inventory and has no saleable stock */
   OUT_OF_STOCK = 'OUT_OF_STOCK',
   /** The ProductVariant has a price in the active Store, but not in the active currency */
-  PRICE_MISSING = 'PRICE_MISSING'
+  PRICE_MISSING = 'PRICE_MISSING',
+  /** The ProductVariantBuyerPriceStrategy gives no price for the buyer */
+  PRICE_ON_REQUEST = 'PRICE_ON_REQUEST'
 }
 
 /** Returned if an attempting to refund an Order but neither items nor shipping refund was specified */
@@ -5460,7 +5461,7 @@ export type OrderLine = Node & {
    * in the Order until it is removed, and blocks the checkout with an `OrderLinesNotPurchasableError`.
    * Since 4.0.0
    */
-  notPurchasableReason?: Maybe<NotPurchasableReason>;
+  notPurchasableReason?: Maybe<NotPurchasableCause>;
   order: Order;
   /** The quantity at the time the Order was placed */
   orderPlacedQuantity: Scalars['Int']['output'];
@@ -7429,7 +7430,7 @@ export type PurchasableStatus = {
   detail?: Maybe<Scalars['String']['output']>;
   isPurchasable: Scalars['Boolean']['output'];
   /** The reason the ProductVariant cannot be bought, or null when it can */
-  reason?: Maybe<NotPurchasableReason>;
+  reason?: Maybe<NotPurchasableCause>;
 };
 
 /** Returned if the specified quantity of an OrderLine is greater than the number of items in that line */
@@ -9811,7 +9812,7 @@ export type UnpurchasableOrderLine = {
   __typename?: 'UnpurchasableOrderLine';
   orderLineId: Scalars['ID']['output'];
   productVariantId: Scalars['ID']['output'];
-  reason: NotPurchasableReason;
+  reason: NotPurchasableCause;
 };
 
 export type UpdateActiveAdministratorInput = {
@@ -10289,7 +10290,7 @@ export type VariantNotPurchasableError = ErrorResult & {
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
   productVariantId: Scalars['ID']['output'];
-  reason: NotPurchasableReason;
+  reason: NotPurchasableCause;
 };
 
 export type VerifyCustomerAccountResult = Customer | MissingPasswordError | PasswordAlreadySetError | PasswordValidationError;

@@ -741,7 +741,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             // The Admin API names the reason, and its price stays the catalog price
             expect(productVariant).toEqual({
                 price: channelPrices[3].price,
-                purchasable: { isPurchasable: false, reason: 'NO_BUYER_PRICE' },
+                purchasable: { isPurchasable: false, reason: 'PRICE_ON_REQUEST' },
             });
         });
 
@@ -994,8 +994,8 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             });
             expect(modifyOrder).toEqual({
                 errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
-                message: 'The ProductVariant cannot be bought: it has no price for this buyer',
-                reason: 'NO_BUYER_PRICE',
+                message: 'The ProductVariant cannot be bought: its price is on request',
+                reason: 'PRICE_ON_REQUEST',
             });
         });
 

@@ -63,7 +63,7 @@ import {
     EntityNotFoundError,
     IllegalOperationError,
     InternalServerError,
-    NotPurchasableReason,
+    NotPurchasableCause,
     UnpurchasableOrderLinesError,
     UnpurchasableVariantError,
     UserInputError,
@@ -1042,7 +1042,7 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<OrderLine[]> {
         const lines = options.lines ?? order.lines ?? (await this.getOrderOrThrow(ctx, order.id)).lines;
         const linesToCheck = lines.filter(line => line.quantity > 0 && line.pricingKey == null);
-        const reasons = new Map<OrderLine, NotPurchasableReason | null>(lines.map(line => [line, null]));
+        const reasons = new Map<OrderLine, NotPurchasableCause | null>(lines.map(line => [line, null]));
         if (linesToCheck.length) {
             const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
             const buyer = this.buyerIdentityService.forCustomer(orderCtx, order.customerId);
@@ -1096,7 +1096,7 @@ export class OrderService implements OnApplicationBootstrap {
             });
         }
         // One update for each reason that changes, rather than one for each line
-        const changed = new Map<NotPurchasableReason | null, OrderLine[]>();
+        const changed = new Map<NotPurchasableCause | null, OrderLine[]>();
         for (const [line, reason] of reasons) {
             if ((line.notPurchasableReason ?? null) !== reason) {
                 changed.set(reason, [...(changed.get(reason) ?? []), line]);
