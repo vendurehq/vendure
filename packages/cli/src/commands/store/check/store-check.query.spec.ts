@@ -7,6 +7,7 @@ import {
     setConfig,
     VENDURE_ADMIN_API_TYPE_PATHS,
 } from '@vendure/core';
+import type { GraphQLSchema } from 'graphql';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -19,7 +20,7 @@ const { parse, validate } = createRequire(require.resolve('@vendure/core'))(
 
 // The query is a string, so a renamed field only fails when the document meets the real schema.
 describe('the store readiness query', () => {
-    let schema: Awaited<ReturnType<typeof getFinalVendureSchema>>;
+    let schema: GraphQLSchema;
 
     beforeAll(async () => {
         resetConfig();
