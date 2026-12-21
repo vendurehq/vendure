@@ -13,8 +13,24 @@ describe('StoreService', () => {
         const save = vi.fn(async () => store);
         const findOne = vi.fn(async () => store);
         const exists = vi.fn(async () => true);
+        // The Listing query of sellerSellsInStore()
+        const listingQuery: Record<string, unknown> = { getExists: exists };
+        const where = vi.fn(() => listingQuery);
+        Object.assign(listingQuery, {
+            where,
+            andWhere: where,
+            subQuery: () => ({
+                select: () => listingQuery.subQueryBuilder,
+            }),
+            subQueryBuilder: {
+                from: () => listingQuery.subQueryBuilder,
+                where: () => listingQuery.subQueryBuilder,
+                andWhere: () => listingQuery.subQueryBuilder,
+                getQuery: () => '(SELECT 1)',
+            },
+        });
         const connection = {
-            getRepository: vi.fn(() => ({ save, findOne, exists })),
+            getRepository: vi.fn(() => ({ save, findOne, createQueryBuilder: () => listingQuery })),
         };
         const roleService = {
             getActiveUserVisibleScopes: vi.fn(async () => undefined),
@@ -36,7 +52,7 @@ describe('StoreService', () => {
             {} as any,
             roleService as any,
         );
-        return { service, customFieldRelationService, eventBus, save, exists, store };
+        return { service, customFieldRelationService, eventBus, save, exists, where, store };
     }
 
     it('saves the Store, writes its custom field relations and publishes a StoreEvent on update', async () => {
@@ -70,14 +86,17 @@ describe('StoreService', () => {
     // getStoreIdsOfSeller(), cached per request) must give one answer, so the check is not cached
     // across requests: a Listing paused on another instance takes effect on the next request.
     it('reads whether a Seller sells in a Store on every call', async () => {
-        const { service, exists } = createStoreService();
+        const { service, exists, where } = createStoreService();
         exists.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
         expect(await service.sellerSellsInStore(undefined, 7, 2)).toBe(true);
         expect(await service.sellerSellsInStore(undefined, 7, 2)).toBe(false);
         expect(exists).toHaveBeenCalledTimes(2);
-        expect(exists).toHaveBeenCalledWith({
-            where: { sellerId: 7, storeId: 2, status: ListingStatus.LISTED },
+        const parameters = Object.assign({}, ...where.mock.calls.map((call: unknown[]) => call[1] ?? {}));
+        expect(parameters).toEqual({
+            storeId: 2,
+            listing__sellsSellerId: 7,
+            listing__sellsListed: ListingStatus.LISTED,
         });
     });
 });

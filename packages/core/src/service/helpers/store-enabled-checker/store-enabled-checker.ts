@@ -13,9 +13,8 @@ import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { ProductStore } from '../../../entity/store-assignment/store-assignment.entities';
-import { StoreService } from '../../services/store.service';
 import { carriesCatalogPriceInStore } from '../price-resolver/carried-catalog-prices';
-import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
+import { StoreAssignmentService, storeListingStatusOf } from '../store-assignment/store-assignment.service';
 
 import {
     CatalogGateReason,
@@ -74,6 +73,10 @@ export function isEnabledInStore(enabled: boolean, listedInStore: boolean | unde
  *
  * A Product which the Store lists without a row, such as a global Product in a Store whose
  * `globalCatalog` is `ALL_EXCEPT`, is `LISTED` in the Store.
+ *
+ * The filter checks the shop's own offer only. The Shop API catalog also shows a Product which
+ * only a Seller sells in the Store (see {@link StoreEnabledChecker.isOffered}), so a list of what
+ * customers see uses the Shop API's `enabled` filter and the `offered` catalog condition instead.
  *
  * @docsCategory service-helpers
  * @docsPage StoreEnabledChecker
@@ -134,7 +137,6 @@ export class StoreEnabledChecker {
         private storeAssignmentService: StoreAssignmentService,
         private connection: TransactionalConnection,
         private requestContextCache: RequestContextCacheService,
-        private storeService: StoreService,
     ) {}
 
     /**
@@ -168,10 +170,11 @@ export class StoreEnabledChecker {
             ctx.storeId,
         );
         if (assignment) {
-            const { listedWhen } = this.storeAssignmentService.getMetadataOrThrow(entityType);
+            const { property, listed } =
+                this.storeAssignmentService.getMetadataOrThrow(entityType).listedWhen;
             return isEnabledInStore(
                 entity.enabled,
-                (assignment as any)[listedWhen.property] === listedWhen.listed,
+                storeListingStatusOf((assignment as any)[property], listed) === StoreListingStatus.LISTED,
             );
         }
         // A Product or ProductVariant can be listed in a Store without a row there
@@ -289,7 +292,7 @@ export class StoreEnabledChecker {
     /**
      * @description
      * Restricts the query to entities which pass the gates of the request's Market and
-     * SalesChannel: a ProductVariant which the Market does not exclude and the SalesChannel's
+     * SalesChannel: a ProductVariant which is in the Market's assortment and which the SalesChannel's
      * assortment offers, or a Product with at least one such variant which is also enabled,
      * listed and priced in the Store, as `applyToQuery()` requires of a variant. Adds nothing when neither
      * can hide anything, as with a Market with an empty assortment list and an `ALL_EXCEPT` SalesChannel with
@@ -319,7 +322,7 @@ export class StoreEnabledChecker {
     /**
      * @description
      * Returns why the request's Market or SalesChannel hides the ProductVariant, or undefined if
-     * neither does: `NOT_IN_MARKET` when the Market excludes the variant or its Product, and
+     * neither does: `NOT_IN_MARKET` when the variant or its Product is not in the Market's assortment, and
      * `NOT_IN_SALES_CHANNEL` when the SalesChannel's assortment does not offer it. The Market is
      * checked first. The checks of one tick are batched into one query for each gate.
      *
@@ -340,12 +343,12 @@ export class StoreEnabledChecker {
                 () =>
                     new DataLoader<ID, CatalogGateReason | undefined, string>(
                         async ids => {
-                            const [excluded, notOffered] = await Promise.all([
+                            const [notInMarket, notOffered] = await Promise.all([
                                 this.getIdsFailingGate(ctx, gates, ids, 'NOT_IN_MARKET'),
                                 this.getIdsFailingGate(ctx, gates, ids, 'NOT_IN_SALES_CHANNEL'),
                             ]);
                             return ids.map(id =>
-                                excluded.has(String(id))
+                                notInMarket.has(String(id))
                                     ? 'NOT_IN_MARKET'
                                     : notOffered.has(String(id))
                                       ? 'NOT_IN_SALES_CHANNEL'
@@ -404,14 +407,11 @@ export class StoreEnabledChecker {
     }
 
     // Once for each request: whether the Market has an assortment list, and whether the SalesChannel's
-    // assortment can hide anything. StoreService caches both across requests.
+    // assortment can hide anything. Not cached across requests, so that a list changed on another
+    // server instance applies to the next request on every instance.
     private getCatalogGates(ctx: RequestContext): Promise<CatalogGates> {
         return this.requestContextCache.get(ctx, CacheKey.CatalogGates, () =>
-            findCatalogGates(
-                this.connection.getRepository(ctx, ProductVariant).manager,
-                ctx,
-                (owner, ownerId) => this.storeService.hasCatalogLinks(ctx, owner, ownerId),
-            ),
+            findCatalogGates(this.connection.getRepository(ctx, ProductVariant).manager, ctx),
         );
     }
 

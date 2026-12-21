@@ -267,6 +267,13 @@ describe('Finding #14 — DataLoader batching, caching & IN chunking', () => {
                 return qb;
             }),
             getRawMany: vi.fn().mockResolvedValue([]),
+            subQuery: vi.fn(() => {
+                const sub: Record<string, unknown> = { getQuery: () => '(SELECT 1)' };
+                for (const method of ['select', 'from', 'where', 'andWhere']) {
+                    sub[method] = () => sub;
+                }
+                return sub;
+            }),
         };
         const findChunks: number[] = [];
         const manager = {

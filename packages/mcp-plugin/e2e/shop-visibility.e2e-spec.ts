@@ -9,6 +9,8 @@ import {
     DeepPartial,
     EntityId,
     ID,
+    Listing,
+    ListingStatus,
     mergeConfig,
     PluginCommonModule,
     ProductStore,
@@ -221,7 +223,7 @@ describe('MCP shop product visibility & catalog gates', () => {
     it('hides products excluded from the active Market in get_product and search_products', async () => {
         await adminClient.query(
             gql`
-                mutation AddMarketExclusion($input: MarketAssortmentInput!) {
+                mutation AddToMarketAssortment($input: MarketAssortmentInput!) {
                     addToMarketAssortment(input: $input) {
                         id
                     }
@@ -252,7 +254,7 @@ describe('MCP shop product visibility & catalog gates', () => {
         } finally {
             await adminClient.query(
                 gql`
-                    mutation RemoveMarketExclusion($input: MarketAssortmentInput!) {
+                    mutation RemoveFromMarketAssortment($input: MarketAssortmentInput!) {
                         removeFromMarketAssortment(input: $input) {
                             id
                         }
@@ -391,7 +393,7 @@ describe('MCP shop product visibility & catalog gates', () => {
     });
 
     // v4 channels review #16: a Store lists a Product without a row there, such as a global Product
-    // in an ALL_EXCEPT Store. The storeListingStatus filter of search_products reads it as LISTED.
+    // in an ALL_EXCEPT Store. search_products finds it, as the Shop API does.
     it('search_products finds a Product which the Store lists without a row', async () => {
         const repo = server.app.get(TransactionalConnection).rawConnection.getRepository(ProductStore);
         const storeId = getIdStrategy(server.app.get(ConfigService)).decodeId(defaultStoreGqlId);
@@ -407,6 +409,66 @@ describe('MCP shop product visibility & catalog gates', () => {
         } finally {
             if (row) {
                 await repo.save(row);
+            }
+        }
+    });
+
+    // search_products shows what the Shop API `products` query shows: a Product which the shop has
+    // taken off sale in the Store is hidden, unless a Seller sells one of its variants there.
+    it('search_products agrees with the Shop API for a paused Product and a Seller offer', async () => {
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const idStrategy = getIdStrategy(server.app.get(ConfigService));
+        const storeId = idStrategy.decodeId(defaultStoreGqlId);
+        const productStores = connection.getRepository(ProductStore);
+        const { createSeller } = await adminClient.query(
+            gql`
+                mutation CreateMcpVisibilitySeller($input: CreateSellerInput!) {
+                    createSeller(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { name: 'MCP visibility Seller' } },
+        );
+        const sellerId = idStrategy.decodeId(createSeller.id);
+        const variantId = idStrategy.decodeId(productA.variantGqlIds[0]);
+        const found = async () => {
+            const { products } = await shopClient.query(
+                gql`
+                    query McpVisibilityShopProducts($slug: String!) {
+                        products(options: { filter: { slug: { eq: $slug } } }) {
+                            items {
+                                slug
+                            }
+                        }
+                    }
+                `,
+                { slug: productA.slug },
+            );
+            const search = await callShopTool('search_products', { query: productA.name });
+            return {
+                shopApi: products.items.some((p: { slug: string }) => p.slug === productA.slug),
+                mcp: (search.items as Array<{ slug: string }>).some(p => p.slug === productA.slug),
+            };
+        };
+        // A row which takes the Product off sale in the Store, in place of the row it has, if any
+        const row = await productStores.findOneBy({ productId: productA.dbId, storeId });
+        await productStores.delete({ productId: productA.dbId, storeId });
+        await productStores.insert({ productId: productA.dbId, storeId, enabled: false });
+        try {
+            expect(await found()).toEqual({ shopApi: false, mcp: false });
+
+            await connection
+                .getRepository(Listing)
+                .insert({ productVariantId: variantId, storeId, sellerId, status: ListingStatus.LISTED });
+            expect(await found()).toEqual({ shopApi: true, mcp: true });
+        } finally {
+            await connection
+                .getRepository(Listing)
+                .delete({ productVariantId: variantId, storeId, sellerId });
+            await productStores.delete({ productId: productA.dbId, storeId });
+            if (row) {
+                await productStores.save(row);
             }
         }
     });

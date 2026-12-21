@@ -217,7 +217,8 @@ export class ListingService {
      * @description
      * Deletes a Seller's Listing, which takes the Seller's offer out of the Store. It needs
      * `DeleteListing`: a Store context in its own Store, and a Seller context for its own Listings.
-     * The shop's own Listing is set with `setProductVariantsStoreListing` instead.
+     * The shop's own Listing is not deleted (`NOT_DELETED`): it is set with
+     * `setProductVariantsStoreListing` instead.
      *
      * @since 4.0.0
      */
@@ -227,7 +228,10 @@ export class ListingService {
             throw new EntityNotFoundError('Listing', id);
         }
         if (listing.sellerId == null) {
-            throw new UserInputError('error.listing-shop-status');
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-shop-listing'),
+            };
         }
         if (!canDeleteListing(ctx, listing)) {
             throw new ForbiddenError();

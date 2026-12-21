@@ -50,7 +50,13 @@ describe('owner scope in a Seller context', () => {
                 expect(isReadableOwned(ctx, owned(type, globalOwned))).toBe(true);
                 expect(isReadableOwned(ctx, owned(type, storeOwned))).toBe(false);
                 expect(isReadableOwned(ctx, owned(type, otherSellerOwned))).toBe(false);
+                // The list filters read the same owners as the single reads
+                expect(getReadScope(ctx).ownersOf(type)).toEqual([
+                    { kind: 'seller', sellerId: '7' },
+                    { kind: 'global' },
+                ]);
             }
+            expect(getReadScope(ctx).ownersOf(Store)).toEqual(getReadScope(ctx).owners);
         }
     });
 

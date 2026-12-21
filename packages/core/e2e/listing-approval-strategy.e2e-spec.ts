@@ -61,6 +61,7 @@ const deleteListingDocument = graphql(`
     mutation ListingApprovalDeleteListing($id: ID!) {
         deleteListing(id: $id) {
             result
+            message
         }
     }
 `);
@@ -276,8 +277,18 @@ describe('ListingApprovalStrategy', () => {
             .get(TransactionalConnection)
             .rawConnection.getRepository(Listing)
             .findOneByOrFail({ sellerId: IsNull() });
-        await expect(adminClient.query(deleteListingDocument, { id: `T_${shopListing.id}` })).rejects.toThrow(
-            "The shop's own Listing is set with setProductVariantsStoreListing",
-        );
+        const { deleteListing } = await adminClient.query(deleteListingDocument, {
+            id: `T_${shopListing.id}`,
+        });
+        expect(deleteListing).toEqual({
+            result: DeletionResult.NOT_DELETED,
+            message: "The shop's own Listing cannot be deleted. Set it with setProductVariantsStoreListing",
+        });
+        expect(
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Listing)
+                .existsBy({ id: shopListing.id }),
+        ).toBe(true);
     });
 });

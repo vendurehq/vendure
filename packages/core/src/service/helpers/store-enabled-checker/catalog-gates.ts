@@ -42,34 +42,21 @@ export type CatalogGateReason = 'NOT_IN_MARKET' | 'NOT_IN_SALES_CHANNEL';
 export type CatalogLinkOwner = typeof Market | typeof SalesChannel;
 
 /**
- * Whether the Market or the SalesChannel has an assortment list.
- *
- * @internal
- */
-export type CatalogLinksLookup = (owner: CatalogLinkOwner, ownerId: ID) => Promise<boolean>;
-
-/**
  * @description
  * Finds the gates of the request's Market and SalesChannel. A context with neither, such as one
- * built by hand from a Store, has no gates. Whether the Market and SalesChannel have lists is
- * read with `lookup`, such as `StoreService.hasCatalogLinks()`, which caches it, or else from the
- * database.
+ * built by hand from a Store, has no gates. Whether the Market and SalesChannel have lists is read
+ * from the database each time, so a list changed on another server instance applies at once.
  *
  * @internal
  */
-export async function findCatalogGates(
-    manager: EntityManager,
-    ctx: RequestContext,
-    lookup: CatalogLinksLookup = (owner, ownerId) =>
-        catalogLinksExist(manager, owner, ownerId, ASSORTMENT_LINKS),
-): Promise<CatalogGates> {
+export async function findCatalogGates(manager: EntityManager, ctx: RequestContext): Promise<CatalogGates> {
     const market = ctx.market;
     const salesChannel = ctx.salesChannel;
     const assortment = salesChannel?.assortment ?? AssortmentMode.ALL_EXCEPT;
     const [marketHasRows, salesChannelHasRows] = await Promise.all([
-        market ? lookup(Market, market.id) : false,
+        market ? catalogLinksExist(manager, Market, market.id, ASSORTMENT_LINKS) : false,
         salesChannel && assortment === AssortmentMode.ALL_EXCEPT
-            ? lookup(SalesChannel, salesChannel.id)
+            ? catalogLinksExist(manager, SalesChannel, salesChannel.id, ASSORTMENT_LINKS)
             : true,
     ]);
     return {

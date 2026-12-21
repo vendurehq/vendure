@@ -1,4 +1,4 @@
-import { AssortmentMode, ListingStatus } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { Brackets, EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
@@ -20,6 +20,7 @@ import {
     rowFilterSql,
 } from '../../../entity/store-assignment/store-assignment-registry';
 import { Store } from '../../../entity/store/store.entity';
+import { whereSellerSells } from '../seller-access/seller-store-ids';
 
 /**
  * @description
@@ -466,8 +467,8 @@ function chunkIds(ids: ID[], size: number): ID[][] {
 }
 
 /**
- * The Stores in which a Seller has a `LISTED` Listing of each entity: of the ProductVariant, or
- * of a variant of the Product. Empty for other entities.
+ * The Stores in which a Seller sells each entity (see `whereSellerSells()`): the ProductVariant,
+ * or a variant of the Product. Empty for other entities.
  */
 async function getSellerOfferStores(
     manager: EntityManager,
@@ -480,12 +481,10 @@ async function getSellerOfferStores(
     }
     const results: Array<{ entityId: ID; storeId: ID }> = [];
     for (const storeIds of storeIdChunks) {
-        const qb = manager
-            .getRepository(Listing)
-            .createQueryBuilder('listing')
-            .select('listing.storeId', 'storeId')
-            .where('listing.sellerId IS NOT NULL')
-            .andWhere('listing.status = :listed', { listed: ListingStatus.LISTED });
+        const qb = whereSellerSells(
+            manager.getRepository(Listing).createQueryBuilder('listing').select('listing.storeId', 'storeId'),
+            'listing',
+        );
         if (assignment.sellerOffers === 'variant') {
             qb.addSelect('listing.productVariantId', 'entityId').andWhere(
                 'listing.productVariantId IN (:...entityIds)',
@@ -494,8 +493,7 @@ async function getSellerOfferStores(
         } else {
             qb.innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
                 .addSelect('variant.productId', 'entityId')
-                .andWhere('variant.productId IN (:...entityIds)', { entityIds })
-                .andWhere('variant.deletedAt IS NULL');
+                .andWhere('variant.productId IN (:...entityIds)', { entityIds });
         }
         if (storeIds) {
             qb.andWhere('listing.storeId IN (:...storeIds)', { storeIds });
@@ -629,8 +627,8 @@ function buildCondition(
 }
 
 /**
- * A condition that a Seller sells the entity at `alias` in the Store: a Seller's `LISTED`
- * Listing of the ProductVariant, or of a variant of the Product. Undefined for other entities.
+ * A condition that a Seller sells the entity at `alias` in the Store (see `whereSellerSells()`):
+ * the ProductVariant, or a variant of the Product. Undefined for other entities.
  */
 function sellerOfferCondition(
     qb: SelectQueryBuilder<any>,
@@ -642,21 +640,20 @@ function sellerOfferCondition(
     if (!assignment.sellerOffers) {
         return;
     }
-    const listingAlias = `${alias}__sellerListing${n}`;
-    const approvedParam = `storeCatalog${n}Approved`;
-    qb.setParameter(approvedParam, ListingStatus.LISTED);
+    const listingAlias = `${alias}__sellerlisting${n}`;
     const sub = qb.subQuery().select('1').from(Listing, listingAlias);
     if (assignment.sellerOffers === 'variant') {
         sub.where(`${listingAlias}.productVariantId = ${alias}.id`);
     } else {
         const variantAlias = `${alias}__sellerVariant${n}`;
-        sub.innerJoin(ProductVariant, variantAlias, `${variantAlias}.id = ${listingAlias}.productVariantId`)
-            .where(`${variantAlias}.productId = ${alias}.id`)
-            .andWhere(`${variantAlias}.deletedAt IS NULL`);
+        sub.innerJoin(
+            ProductVariant,
+            variantAlias,
+            `${variantAlias}.id = ${listingAlias}.productVariantId`,
+        ).where(`${variantAlias}.productId = ${alias}.id`);
     }
-    sub.andWhere(`${listingAlias}.storeId = ${storeRef}`)
-        .andWhere(`${listingAlias}.sellerId IS NOT NULL`)
-        .andWhere(`${listingAlias}.status = :${approvedParam}`);
+    sub.andWhere(`${listingAlias}.storeId = ${storeRef}`);
+    whereSellerSells(sub, listingAlias);
     return `EXISTS ${sub.getQuery()}`;
 }
 

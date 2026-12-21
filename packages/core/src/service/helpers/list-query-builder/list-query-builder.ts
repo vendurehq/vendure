@@ -904,7 +904,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         ) {
             return extendedOptions;
         }
-        return { ...extendedOptions, owners: getReadScope(ctx).owners };
+        return { ...extendedOptions, owners: getReadScope(ctx).ownersOf(entity) };
     }
 
     /**
@@ -1068,8 +1068,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      * columns on its rows. When the list is scoped to a Store, it is joined on the assignment row of
      * that Store (see `joinStoreMembers()`), and a filter or sort on such a column is resolved
      * against that row. A column is exposed under its own name,
-     * or as `<name>InStore` if the entity itself has a column of that name (e.g.
-     * `ProductStore.enabled` → `enabledInStore`, since `Product.enabled` is the global value).
+     * or as `<name>InStore` if the entity itself has a column of that name. The column which lists
+     * a Product, ProductVariant or Collection in the Store (`ProductStore.enabled`, a Listing's
+     * `status`) is not exposed: `storeListingStatus` reads it, also for a member without a row.
      *
      * Returns `undefined` if the entity has no Store assignment entity. `columns` maps the
      * per-Store properties used by the filter or sort to their property paths.
@@ -1101,7 +1102,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         ]);
         // Maps the filter/sort property to the column's property path on the assignment entity
         const columns = new Map<string, string>();
+        const listedProperty = getStoreCatalogAssignment(entity) ? assignment.listedWhen.property : undefined;
         for (const column of qb.connection.getMetadata(assignment.target).columns) {
+            if (column.propertyName === listedProperty) {
+                continue;
+            }
             // The foreign key of a Store-scoped single relation custom field (`<name>Id`) is a
             // relation column too, but can be filtered and sorted by
             const isCustomFieldRelation =
@@ -1128,8 +1133,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         }
         // `storeListingStatus` of an entity which a Store can list without a row (a Product,
         // ProductVariant or Collection): `LISTED` or `PAUSED` by its row's own listed column
-        // (`ProductStore.enabled`, a Listing's `status`). A member without a row is `LISTED`, and an
-        // entity which is not a member is `NOT_LISTED`. Null without a Store.
+        // (`ProductStore.enabled`, a Listing's `status`). An entity without a row is `LISTED` if the
+        // Store has it implicitly, and otherwise `NOT_LISTED`, also when a Seller's Listing makes it
+        // a member. Null without a Store.
         const expressions = new Map<string, string>();
         const expressionParameters: Record<string, unknown> = {};
         if (
@@ -1139,7 +1145,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         ) {
             expressions.set(
                 'storeListingStatus',
-                this.storeListingStatusExpression(qb, entity, assignment, { readsDefaults, storeId, ctx }),
+                this.storeListingStatusExpression(qb, entity, assignment, { storeId, ctx }),
             );
             expressionParameters[LISTED_VALUE_PARAM] = assignment.listedWhen.listed;
         }
@@ -1171,35 +1177,31 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     }
 
     /**
-     * The SQL expression of `storeListingStatus` (see `getStoreAssignmentJoin()`). A list of the
-     * Store's members knows that an entity without a row is a member; any other list checks it.
+     * The SQL expression of `storeListingStatus` (see `getStoreAssignmentJoin()`), which gives the
+     * same status as `StoreAssignmentService.getStoreListingStatuses()`. Without a row, the `listed`
+     * condition holds just when the Store has the entity implicitly.
      */
     private storeListingStatusExpression(
         qb: SelectQueryBuilder<any>,
         entity: Type<any>,
         assignment: { listedWhen: { property: string } },
-        {
-            readsDefaults,
-            storeId,
-            ctx,
-        }: { readsDefaults: boolean; storeId: ID | undefined; ctx: RequestContext | undefined },
+        { storeId, ctx }: { storeId: ID | undefined; ctx: RequestContext | undefined },
     ): string {
         if (storeId == null) {
             return 'NULL';
         }
         const column = `${STORE_ASSIGNMENT_ALIAS}.${assignment.listedWhen.property}`;
-        const withoutRow = readsDefaults
-            ? `'${StoreListingStatus.LISTED}'`
-            : `CASE WHEN ${this.storeAssignmentService.storeCatalogConditionOrThrow(
-                  ctx ?? RequestContext.empty(),
-                  qb,
-                  entity,
-                  qb.alias,
-                  storeId,
-                  'member',
-              )} THEN '${StoreListingStatus.LISTED}' ELSE '${StoreListingStatus.NOT_LISTED}' END`;
+        const implicit = this.storeAssignmentService.storeCatalogConditionOrThrow(
+            ctx ?? RequestContext.empty(),
+            qb,
+            entity,
+            qb.alias,
+            storeId,
+            'listed',
+        );
         return (
-            `(CASE WHEN ${column} IS NULL THEN ${withoutRow} ` +
+            `(CASE WHEN ${column} IS NULL THEN ` +
+            `(CASE WHEN ${implicit} THEN '${StoreListingStatus.LISTED}' ELSE '${StoreListingStatus.NOT_LISTED}' END) ` +
             `WHEN ${column} = :${LISTED_VALUE_PARAM} THEN '${StoreListingStatus.LISTED}' ` +
             `ELSE '${StoreListingStatus.PAUSED}' END)`
         );
