@@ -41,7 +41,7 @@ export const input = z.object({
         .describe(
             'Run only this section of the preview. Repeat the flag for more sections. Default: every section',
         ),
-    output: z
+    out: z
         .string()
         .optional()
         .describe(
@@ -52,7 +52,7 @@ export const input = z.object({
         .string()
         .optional()
         .describe(
-            'A preview saved with --output (or the --json output of the command). The command fails when a ' +
+            'A preview saved with --out (or the --json output of the command). The command fails when a ' +
                 'count of a section that both previews ran differs',
         ),
     defaultChannelAssignments: z
@@ -395,7 +395,7 @@ export const output = z.object({
         })
         .optional()
         .describe('The comparison with the preview of --compare'),
-    outputFile: z.string().optional().describe('The file that --output wrote'),
+    outputFile: z.string().optional().describe('The file that --out wrote'),
     pluginEntities: pluginEntitiesSchema,
     decisions: z
         .object({

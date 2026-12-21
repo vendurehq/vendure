@@ -9,7 +9,7 @@ export const input = z.object({
     out: z
         .string()
         .optional()
-        .describe('The directory to write the schema file to. Defaults to the current directory'),
+        .describe('The directory to write the schema file to. Defaults to the directory of the project'),
     fileName: z
         .string()
         .optional()

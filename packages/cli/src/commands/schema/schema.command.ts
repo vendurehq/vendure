@@ -5,22 +5,17 @@ import { configResolverFailed } from '../../shared/config-resolver.errors.js';
 import { schemaErrors } from './schema.errors.js';
 
 /**
- * `vendure schema`. It needs no project at the working directory, because `--project` or the
- * project of `--config` can select one in a monorepo, so the run finds the project itself.
+ * `vendure schema`. The host selects the project: `--project`, the project of `--config`, or the
+ * project of the working directory.
  */
 export const schemaDefinition = defineCommand({
     path: ['schema'],
     description: 'Generate a schema file from your GraphQL APIs',
     keywords: ['graphql', 'sdl', 'introspection', 'codegen'],
     behavior: 'mutating',
+    requires: { project: true, projectInput: true },
     schemas: () => import('./schema.schema.js'),
-    errors: [
-        schemaErrors.noProject,
-        schemaErrors.projectInvalid,
-        schemaErrors.configUnreadable,
-        configResolverFailed,
-        schemaErrors.generateFailed,
-    ],
+    errors: [schemaErrors.configUnreadable, configResolverFailed, schemaErrors.generateFailed],
     cli: {
         flags: {
             api: { short: '-a' },

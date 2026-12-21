@@ -322,8 +322,8 @@ vendure migrate upgrade preview [options]
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
 | `--only <only...>` | array of `"plugin-steps"` or `"channels"` or `"role-assignments"` or `"slug-conflicts"` or `"timestamptz"` or `"order-pricing"` or `"stock-settings"` | Run only this section of the preview. Repeat the flag for more sections. Default: every section. |
-| `--output <output>` | string | Also write the preview as JSON to this file, to compare a later preview with it (--compare). It is the only file the command writes. |
-| `--compare <compare>` | string | A preview saved with --output (or the --json output of the command). The command fails when a count of a section that both previews ran differs. |
+| `--out <out>` | string | Also write the preview as JSON to this file, to compare a later preview with it (--compare). It is the only file the command writes. |
+| `--compare <compare>` | string | A preview saved with --out (or the --json output of the command). The command fails when a count of a section that both previews ran differs. |
 | `--default-channel-assignments <default-channel-assignments>` | `"global"` or `"store"` | Where the role grants on the default Channel go, as you will pass it to migrateChannelsFromV3(): global (the default) or the default Store. Overrides the decisions file. |
 | `--seller <seller...>` | array of string | A Channel code to migrate as a pure Seller, whatever detection finds, as the sellerChannels option of migrateChannelsFromV3() sets it with 'seller'. Repeat the flag for more Channels. The flags replace the sellerChannels of the decisions file. |
 | `--seller-and-store <seller-and-store...>` | array of string | A Channel code to migrate as a Seller which keeps its Store ('seller-and-store'). Repeatable. |
@@ -339,7 +339,7 @@ vendure migrate upgrade preview [options]
 | `findings` | array of object | The preflight findings and those of the preview. A decision that the decisions file does not answer is also a person need. |
 | `counts` | object | The counts of the sections that ran, by name, which --compare compares. |
 | `comparison` (optional) | object | The comparison with the preview of --compare. |
-| `outputFile` (optional) | string | The file that --output wrote. |
+| `outputFile` (optional) | string | The file that --out wrote. |
 | `pluginEntities` | array of object | The plugin entities that the upgrade migrates from their v3 Channels join table, with their v4 shape and who declared it, and those that it skips. The entity mapping of the project wins over the packages. |
 | `decisions` | object | The decisions file the preview read, and where the plugin entity mapping came from: the decisions file, vendure-v4-entities.json or nowhere. |
 
@@ -361,7 +361,7 @@ vendure migrate upgrade preview [options]
 ```bash
 vendure migrate upgrade preview
 vendure migrate upgrade preview --only role-assignments
-vendure migrate upgrade preview --output preview.json
+vendure migrate upgrade preview --out preview.json
 vendure migrate upgrade preview --compare preview.json
 vendure migrate upgrade preview --default-channel-assignments store
 vendure migrate upgrade preview --seller bobs-parts --seller carols-crafts --seller-and-store alices-wares --store wholesale
@@ -598,7 +598,7 @@ vendure migrate upgrade verify [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
-| `--compare <compare>` | string | A preview saved with "vendure migrate upgrade preview --output", whose predicted Stores, Markets, SalesChannels, Seller Listings and Orders of each Store are compared with the database. A count that is lower than predicted fails the run, and a higher one is a warning. |
+| `--compare <compare>` | string | A preview saved with "vendure migrate upgrade preview --out", whose predicted Stores, Markets, SalesChannels, Seller Listings and Orders of each Store are compared with the database. A count that is lower than predicted fails the run, and a higher one is a warning. |
 
 ### Output
 

@@ -105,7 +105,7 @@ The preview only reads the database. It predicts what the upgrade writes, and li
 Save the preview, so that `verify` can compare the result with it later:
 
 ```bash
-npx vendure migrate upgrade preview --output preview.json
+npx vendure migrate upgrade preview --out preview.json
 ```
 
 **Done when:** the preview reports no blocker and no open decision, and you have read each warning.
@@ -194,8 +194,8 @@ npx vendure migrate upgrade finish
 | Flag | Meaning |
 | --- | --- |
 | `--only <section...>` | Run only these sections. |
-| `--output <file>` | Also write the preview as JSON to this file. It is the only file the command writes. |
-| `--compare <file>` | Compare the counts of this run with a preview saved with `--output`, or with the `--json` output of the command. The command exits with 1 when a count of a section that both previews ran differs. |
+| `--out <file>` | Also write the preview as JSON to this file. It is the only file the command writes. |
+| `--compare <file>` | Compare the counts of this run with a preview saved with `--out`, or with the `--json` output of the command. The command exits with 1 when a count of a section that both previews ran differs. |
 | `--default-channel-assignments <value>` | Where the role grants on the default Channel go: `global` or `store`. Overrides the decisions file. |
 | `--seller <code...>`, `--seller-and-store <code...>`, `--store <code...>` | The kind of a Channel by its code, whatever detection finds. The flags replace `sellerChannels` of the decisions file. See [Seller channels](#seller-channels). |
 
@@ -537,7 +537,7 @@ The error codes of the upgrade:
 | `migrate.upgrade-preview-not-v3` | The database is not on v3, so there is nothing to preview. |
 | `migrate.upgrade-preview-failed` | The preview failed. The message gives the cause. |
 | `migrate.upgrade-preview-compare-invalid` | The file of `--compare` cannot be read, or holds no counts. |
-| `migrate.upgrade-preview-output-unwritable` | The file of `--output` cannot be written. |
+| `migrate.upgrade-preview-output-unwritable` | The file of `--out` cannot be written. |
 | `migrate.upgrade-database-empty` | The database has no Vendure tables. |
 | `migrate.upgrade-files-missing` | Part of the upgrade has run, and the migrations that have not run are not in the folder. |
 | `migrate.upgrade-rehearse-same-database` | `rehearse` was given the database of the config as `--db-url`. Restore a backup into another database or file, and pass its URL. |

@@ -81,17 +81,14 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
 
     // A broken plugin must not take down the CLI: the CLI's own commands (including the
     // `plugins` command needed to disable it) stay available.
-    // `vendure dev`, `vendure console` and `vendure schema` select a project directory, whose
-    // plugins are the ones loaded, such as a plugin that extends `dev`. Read it before loading
-    // plugins, and parse the full command only after they have been registered.
-    const pluginOptions: ResolveCliPluginsOptions = {};
-    // Only the flag selects the plugins' project. A `project` inside `--input` is read once the
-    // plugins are loaded, so a caller that passes the input that way passes the flag too, as
+    // `--project`, or the project of `--config`, selects a project directory, whose plugins are the
+    // ones loaded, such as a plugin that extends `dev`. Read it before loading plugins, and parse the
+    // full command only after they have been registered. A `project` inside `--input` is read once
+    // the plugins are loaded, so a caller that passes the input that way passes the flag too, as
     // the Developer MCP does.
-    const projectSelection = readProjectSelection(process.argv.slice(2));
-    if (projectSelection) {
-        pluginOptions.project = projectSelection.project;
-    }
+    const pluginOptions: ResolveCliPluginsOptions = {
+        project: readProjectSelection(process.argv.slice(2)).project,
+    };
     const { loaded, manifests, failures, scopeErrors, projectRoot } = resolveCliPlugins(pluginOptions);
     // The project the plugins came from, so a command that works on another one can say so.
     setPluginProjectRoot(projectRoot);

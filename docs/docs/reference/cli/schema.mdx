@@ -23,7 +23,7 @@ vendure schema [options]
 | ------ | ---- | ----------- |
 | `-a`, `--api <api>` | `"admin"` or `"shop"` | Required. Which GraphQL API to generate a schema for. |
 | `--schema-format <schema-format>` | `"sdl"` or `"json"` | Write the schema as SDL, or as the JSON result of the introspection query. Default: `"sdl"`. |
-| `-o`, `--out <dir>` | string | The directory to write the schema file to. Defaults to the current directory. |
+| `-o`, `--out <dir>` | string | The directory to write the schema file to. Defaults to the directory of the project. |
 | `-n`, `--file-name <name>` | string | File name. Defaults to "schema.graphql" for the Admin API and "schema-shop.graphql" for the Shop API, with ".json" for --schema-format json. |
 | `--config <path>` | string | The path to a custom Vendure config file, relative to the current directory or else to the project. Its project is used unless --project is given. |
 | `--project <dir>` | string | The directory of the Vendure project, for a monorepo with several. Defaults to the project of --config, or the project at the current directory. |
@@ -38,8 +38,6 @@ vendure schema [options]
 
 ### Errors
 
-- `schema.no-project` (exit code 1)
-- `schema.project-invalid` (exit code 1)
 - `schema.config-unreadable` (exit code 1)
 - `config.resolver-failed` (exit code 1)
 - `schema.generate-failed` (exit code 1)

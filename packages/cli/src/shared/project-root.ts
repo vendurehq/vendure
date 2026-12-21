@@ -12,8 +12,8 @@ import { walkUp } from './walk-up.js';
 /** The Vendure project a command works on, or why there is none. */
 export type ProjectRootResult =
     | { kind: 'found'; dir: string }
-    /** `project` names a directory that is not a Vendure project. */
-    | { kind: 'invalid'; dir: string }
+    /** `project` names a directory that is not a Vendure project. `expected` says what the rule asks for. */
+    | { kind: 'invalid'; dir: string; expected: string }
     /** A workspace holds several projects and nothing selects one. `candidates` are absolute. */
     | { kind: 'ambiguous'; root: string; candidates: string[] }
     /** `hints` are the projects that are direct children of the directory, which are not selected. */
@@ -51,6 +51,17 @@ export interface ResolveProjectRootOptions {
 
 const VENDURE_SCOPE = '@vendure/';
 
+/** What the rule `accept` asks of a directory, for the message about one that fails it. */
+function expectedProject(accept: ResolveProjectRootOptions['accept']): string {
+    if (accept === 'vendure') {
+        return 'a package.json with a dependency in the @vendure scope';
+    }
+    if (typeof accept === 'function') {
+        return 'a directory that the command accepts as its project';
+    }
+    return 'a package.json with an @vendure/core dependency';
+}
+
 /**
  * The loose question "is `cwd` anywhere inside a Vendure project", which separates a global CLI run
  * from a home directory from a run inside a project. Any Vendure dependency counts, and it does not
@@ -81,7 +92,7 @@ export function resolveProjectRoot(cwd: string, options: ResolveProjectRootOptio
         const selected = realpath(path.resolve(start, options.project));
         return isDirectory(selected) && accept(selected)
             ? { kind: 'found', dir: selected }
-            : { kind: 'invalid', dir: selected };
+            : { kind: 'invalid', dir: selected, expected: expectedProject(options.accept) };
     }
     if (options.config !== undefined) {
         const configFile = path.resolve(start, options.config);
@@ -136,9 +147,7 @@ export function projectRootOrThrow(result: ProjectRootResult, cwd: string): stri
         case 'found':
             return result.dir;
         case 'invalid':
-            throw new Error(
-                `Invalid --project directory "${result.dir}". Expected a package.json with an @vendure/core dependency.`,
-            );
+            throw new Error(`Invalid --project directory "${result.dir}". Expected ${result.expected}.`);
         case 'ambiguous':
             throw new AmbiguousVendureProjectError(
                 `Multiple Vendure projects found in "${result.root}": ${result.candidates

@@ -365,7 +365,7 @@ needed.
 
 ```bash
 npx vendure migrate upgrade status
-npx vendure migrate upgrade preview --output preview.json
+npx vendure migrate upgrade preview --out preview.json
 npx vendure migrate upgrade run
 npx vendure migrate upgrade verify --compare preview.json
 
@@ -437,12 +437,12 @@ In a monorepo with several Vendure projects, you can run `vendure schema` from t
 project with `--project`, or point `--config` at its config file. The command then uses the project that the config
 file belongs to. Without either option, the command reports the projects it found and asks you to select one.
 
-Every command that works on the project of the working directory (`build`, `start`, `seed`, `migrate`, `devserver` and their subcommands) takes `--project <dir>` too, and runs in that project.
+Every command that works on the project of the working directory (`build`, `start`, `seed`, `migrate`, `schema`, `dev`, `devserver` and their subcommands) takes `--project <dir>` too. The command host runs the command in that project, or else in the project that its `--config` file belongs to, or else in the project it finds from the working directory. The process working directory is that project's directory while the command runs. Paths you give, such as `--out`, `--config` and `--compare`, are relative to the directory you started the CLI in. Only `vendure console`, which also checks the Project Link Manifests above the project and offers a fix for each project found nearby, and `vendure mcp`, which serves the exact directory it is given, select the project themselves.
 
 `--project` is the directory of the Vendure project in every command that takes one, and `--out` is the directory that a
 command writes to.
 
-The schema is written to the directory that you run the command from, unless you set `--out`.
+The schema is written to the directory of the project, unless you set `--out`.
 
 ```bash
 # Select the project by its directory

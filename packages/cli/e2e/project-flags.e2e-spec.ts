@@ -1,7 +1,7 @@
 /*
  * Runs `--help` of every command of the CLI and checks that the three options that name a
  * directory or a file mean one thing in every command: `--project` selects the Vendure project,
- * `--out` names an output directory, and `--config` names the config file. The old spellings are
+ * `--out` names where a command writes its output, and `--config` names the config file. The old spellings are
  * gone.
  */
 import { MergedManifestCommand } from '@vendure/common/lib/command/manifest';
@@ -21,12 +21,12 @@ const TIMEOUT_MS = 60_000;
 /** What the help text of each option must say, so the option cannot drift to another meaning. */
 const MEANING: Record<string, RegExp> = {
     '--project': /Vendure project/,
-    '--out': /\b(directory|folder)\b/i,
+    '--out': /\b(directory|folder|file)\b/i,
     '--config': /config file/i,
 };
 
 /** Spellings that named one of the three before. */
-const REMOVED = ['--dir', '--output-dir', '--outputDir'];
+const REMOVED = ['--dir', '--output-dir', '--outputDir', '--output'];
 
 // `vendure mcp` serves MCP over stdio, so it is not in the manifest, but it selects a project.
 const paths = [...manifest.commands.map(command => command.path), ['mcp']];
@@ -60,6 +60,8 @@ describe('--project, --out and --config in the help of every command', () => {
         { path: ['migrate', 'run'], flags: ['--project', '--config'] },
         { path: ['migrate', 'revert'], flags: ['--project', '--config'] },
         { path: ['migrate', 'upgrade', 'status'], flags: ['--project'] },
+        { path: ['migrate', 'upgrade', 'preview'], flags: ['--project', '--out', '--compare'] },
+        { path: ['migrate', 'upgrade', 'verify'], flags: ['--project', '--compare'] },
         { path: ['migrate', 'upgrade', 'run'], flags: ['--project', '--out'] },
         { path: ['migrate', 'upgrade', 'finish'], flags: ['--project', '--out'] },
     ])(

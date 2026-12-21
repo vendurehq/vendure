@@ -1,5 +1,8 @@
 import { buildCommandManifest, mergeManifests } from '@vendure/common/lib/command/manifest';
 import { Command } from 'commander';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../../command-host/__tests__/command-harness.js';
@@ -81,9 +84,14 @@ describe('vendure dev on the command host', () => {
     it('passes its input to the run, with the project directory and the signal', async () => {
         runDev.mockResolvedValue({ exitCode: 0, stopped: true });
         const signal = new AbortController().signal;
+        const projectDir = realpathSync(mkdtempSync(path.join(tmpdir(), 'vendure-dev-command-')));
+        writeFileSync(
+            path.join(projectDir, 'package.json'),
+            JSON.stringify({ dependencies: { '@vendure/core': '4.0.0' } }),
+        );
         const result = await runCommandInHarness(
             devDefinition,
-            { target: 'server', project: 'apps/server', reload: false },
+            { target: 'server', project: projectDir, reload: false },
             { signal },
         );
 
@@ -93,8 +101,10 @@ describe('vendure dev on the command host', () => {
         });
         const [target, options, runOptions] = runDev.mock.calls[0] as [string, object, RunDevOptions];
         expect(target).toBe('server');
-        expect(options).toMatchObject({ project: 'apps/server', reload: false });
+        expect(options).toMatchObject({ reload: false });
+        expect(runOptions.cwd).toBe(projectDir);
         expect(runOptions.signal).toBe(signal);
+        rmSync(projectDir, { recursive: true, force: true });
     });
 
     // The harness fails a run that writes to stdout or stderr itself.
