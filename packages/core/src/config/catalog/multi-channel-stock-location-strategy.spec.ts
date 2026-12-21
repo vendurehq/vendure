@@ -65,7 +65,7 @@ describe('MultiChannelStockLocationStrategy', () => {
                             ? new ProductVariant({
                                   id: 1,
                                   trackInventory,
-                                  useGlobalOutOfStockThreshold: true,
+                                  useStoreOutOfStockThreshold: true,
                               })
                             : stockLocation,
                     ),

@@ -76,7 +76,7 @@ describe('Stock control (DefaultStockLocationStrategy)', () => {
                     id: variantId,
                     stockOnHand: input.stockOnHand,
                     trackInventory: input.trackInventory,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                     outOfStockThreshold: input.outOfStockThreshold ?? 0,
                 },
             ],

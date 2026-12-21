@@ -58,7 +58,7 @@ type ProductVariant implements Node {
     stockReservations: [StockReservation!]!
     outOfStockThreshold: Int!
     "When true, the `outOfStockThreshold` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings"
-    useGlobalOutOfStockThreshold: Boolean!
+    useStoreOutOfStockThreshold: Boolean!
     prices: [ProductVariantPrice!]!
     """
     The entries of the ProductVariant in every PriceList the context can read, with their lists, so

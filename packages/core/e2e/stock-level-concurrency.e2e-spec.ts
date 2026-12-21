@@ -374,7 +374,7 @@ describe('StockLevelService concurrency', () => {
                         trackInventory: GlobalFlag.TRUE,
                         stockOnHand: 1,
                         outOfStockThreshold: 0,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                 ],
             });
@@ -479,7 +479,7 @@ describe('StockLevelService concurrency', () => {
                         trackInventory: GlobalFlag.TRUE,
                         stockOnHand: 3,
                         outOfStockThreshold: 0,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                 ],
             });
@@ -608,7 +608,7 @@ describe('StockLevelService concurrency', () => {
                     trackInventory,
                     stockOnHand,
                     outOfStockThreshold: 0,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                 })),
             });
             for (const variantId of variantIds) {

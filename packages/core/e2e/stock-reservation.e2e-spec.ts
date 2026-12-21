@@ -318,7 +318,7 @@ describe('Stock reservations', () => {
                     id: variantId,
                     stockOnHand,
                     trackInventory,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                     outOfStockThreshold: 0,
                 },
             ],

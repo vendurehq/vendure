@@ -27,9 +27,9 @@ Each stock movement now records whether it changed the stock figures (`StockMove
 
 ### Out-of-stock threshold
 
-A ProductVariant with `useGlobalOutOfStockThreshold: true` now uses `Store.outOfStockThreshold`. In v3 it used `GlobalSettings.outOfStockThreshold`, and the Channel field existed but Vendure never read it. A variant with `useGlobalOutOfStockThreshold: false` still uses its own `outOfStockThreshold`.
+A ProductVariant with `useStoreOutOfStockThreshold: true` now uses `Store.outOfStockThreshold`. In v3 it used `GlobalSettings.outOfStockThreshold`, and the Channel field existed but Vendure never read it. A variant with `useStoreOutOfStockThreshold: false` still uses its own `outOfStockThreshold`.
 
-`GlobalSettings.outOfStockThreshold` is removed from the Admin API. As with tracking, the Order's own Store decides for anything to do with an Order. The field keeps its name, `useGlobalOutOfStockThreshold`, so API clients and imports do not change.
+`GlobalSettings.outOfStockThreshold` is removed from the Admin API. As with tracking, the Order's own Store decides for anything to do with an Order. The field `useGlobalOutOfStockThreshold` is renamed to `useStoreOutOfStockThreshold`, on the `ProductVariant` type and on the `CreateProductVariantInput` and `UpdateProductVariantInput` inputs. Rename it in API clients and imports. The database column keeps its name.
 
 ## Migrating the data
 
