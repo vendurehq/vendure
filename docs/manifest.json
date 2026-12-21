@@ -195,7 +195,7 @@
           "title": "Email",
           "slug": "email",
           "file": "docs/guides/core-concepts/email/index.mdx",
-          "lastModified": "2026-12-20T10:57:37+01:00"
+          "lastModified": "2026-12-21T12:08:45+01:00"
         },
         {
           "title": "Shipping",
@@ -298,13 +298,13 @@
           "title": "Customer Impersonation",
           "slug": "customer-impersonation",
           "file": "docs/guides/developer-guide/customer-impersonation/index.mdx",
-          "lastModified": "2026-12-21T10:49:56Z"
+          "lastModified": "2026-12-12T23:46:50+01:00"
         },
         {
           "title": "Strategies & Configurable Operations",
           "slug": "strategies-configurable-operations",
           "file": "docs/guides/developer-guide/strategies-configurable-operations/index.mdx",
-          "lastModified": "2026-12-21T10:29:45Z"
+          "lastModified": "2026-11-11T11:15:22+01:00"
         },
         {
           "title": "Testing",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T10:09:13Z"
+              "lastModified": "2026-12-21T12:57:25+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -1010,7 +1010,7 @@
                   "title": "AssetOptions",
                   "slug": "asset-options",
                   "file": "docs/reference/typescript-api/assets/asset-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "AssetPreviewStrategy",
@@ -1060,7 +1060,7 @@
                   "title": "AuthOptions",
                   "slug": "auth-options",
                   "file": "docs/reference/typescript-api/auth/auth-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "BcryptPasswordHashingStrategy",
@@ -1072,7 +1072,7 @@
                   "title": "CookieOptions",
                   "slug": "cookie-options",
                   "file": "docs/reference/typescript-api/auth/cookie-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "CUSTOMER_PERMISSIONS",
@@ -1084,13 +1084,13 @@
                   "title": "CustomerImpersonationOptions",
                   "slug": "customer-impersonation-options",
                   "file": "docs/reference/typescript-api/auth/customer-impersonation-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "CustomerImpersonationStrategy",
                   "slug": "customer-impersonation-strategy",
                   "file": "docs/reference/typescript-api/auth/customer-impersonation-strategy.mdx",
-                  "lastModified": "2026-12-21T10:49:56Z"
+                  "lastModified": "2026-12-07T10:24:16Z"
                 },
                 {
                   "title": "CustomerStoreLinkStrategy",
@@ -1216,7 +1216,7 @@
                   "title": "SuperadminCredentials",
                   "slug": "superadmin-credentials",
                   "file": "docs/reference/typescript-api/auth/superadmin-credentials.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "VerificationTokenStrategy",
@@ -1310,7 +1310,7 @@
                   "title": "Bootstrap",
                   "slug": "bootstrap",
                   "file": "docs/reference/typescript-api/common/bootstrap.mdx",
-                  "lastModified": "2026-12-21T10:09:13Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "CurrencyCode",
@@ -1479,10 +1479,16 @@
               "file": "docs/reference/typescript-api/configuration/index.mdx",
               "children": [
                 {
+                  "title": "AddStrategyToList",
+                  "slug": "add-strategy-to-list",
+                  "file": "docs/reference/typescript-api/configuration/add-strategy-to-list.mdx",
+                  "lastModified": "2026-12-11T15:26:13+01:00"
+                },
+                {
                   "title": "ApiOptions",
                   "slug": "api-options",
                   "file": "docs/reference/typescript-api/configuration/api-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "CollectionFilter",
@@ -1542,7 +1548,7 @@
                   "title": "EntityOptions",
                   "slug": "entity-options",
                   "file": "docs/reference/typescript-api/configuration/entity-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "MergeConfig",
@@ -1554,7 +1560,7 @@
                   "title": "RuntimeVendureConfig",
                   "slug": "runtime-vendure-config",
                   "file": "docs/reference/typescript-api/configuration/runtime-vendure-config.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "SecretAccessStrategy",
@@ -1578,25 +1584,25 @@
                   "title": "StrategyLayer",
                   "slug": "strategy-layer",
                   "file": "docs/reference/typescript-api/configuration/strategy-layer.mdx",
-                  "lastModified": "2026-12-21T10:09:13Z"
+                  "lastModified": "2026-11-11T10:16:09Z"
                 },
                 {
                   "title": "SystemOptions",
                   "slug": "system-options",
                   "file": "docs/reference/typescript-api/configuration/system-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "TrustProxyOptions",
                   "slug": "trust-proxy-options",
                   "file": "docs/reference/typescript-api/configuration/trust-proxy-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "VendureConfig",
                   "slug": "vendure-config",
                   "file": "docs/reference/typescript-api/configuration/vendure-config.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -2150,7 +2156,7 @@
                   "title": "OrderLine",
                   "slug": "order-line",
                   "file": "docs/reference/typescript-api/entities/order-line.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-21T11:58:47Z"
                 },
                 {
                   "title": "OrderLineGroup",
@@ -2644,7 +2650,7 @@
                   "title": "ImportExportOptions",
                   "slug": "import-export-options",
                   "file": "docs/reference/typescript-api/import-export/import-export-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "ImportParser",
@@ -2748,7 +2754,7 @@
                   "title": "JobQueueOptions",
                   "slug": "job-queue-options",
                   "file": "docs/reference/typescript-api/job-queue/job-queue-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "JobQueueService",
@@ -3652,7 +3658,7 @@
                   "title": "ActiveOrderStrategy",
                   "slug": "active-order-strategy",
                   "file": "docs/reference/typescript-api/orders/active-order-strategy.mdx",
-                  "lastModified": "2026-12-21T10:09:13Z"
+                  "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
                   "title": "ApplyRateBasedPrices",
@@ -3808,7 +3814,7 @@
                   "title": "OrderOptions",
                   "slug": "order-options",
                   "file": "docs/reference/typescript-api/orders/order-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "OrderPlacedStrategy",
@@ -3978,7 +3984,7 @@
                   "title": "PaymentOptions",
                   "slug": "payment-options",
                   "file": "docs/reference/typescript-api/payment/payment-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "PaymentProcess",
@@ -4046,7 +4052,7 @@
                   "title": "IsCompatible",
                   "slug": "is-compatible",
                   "file": "docs/reference/typescript-api/plugin/is-compatible.mdx",
-                  "lastModified": "2026-12-21T10:09:13Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "Plugin Utilities",
@@ -4102,7 +4108,7 @@
                   "title": "CatalogOptions",
                   "slug": "catalog-options",
                   "file": "docs/reference/typescript-api/products-stock/catalog-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "CurrencyConversionBuyerPriceLayer",
@@ -4236,7 +4242,7 @@
                   "title": "PromotionOptions",
                   "slug": "promotion-options",
                   "file": "docs/reference/typescript-api/promotions/promotion-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -4384,7 +4390,7 @@
                   "title": "SchedulerOptions",
                   "slug": "scheduler-options",
                   "file": "docs/reference/typescript-api/scheduled-tasks/scheduler-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "SchedulerService",
@@ -4470,7 +4476,7 @@
                   "title": "StoreAssignmentService",
                   "slug": "store-assignment-service",
                   "file": "docs/reference/typescript-api/service-helpers/store-assignment-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-21T11:58:47Z"
                 },
                 {
                   "title": "StoreCatalogCondition",
@@ -5046,7 +5052,7 @@
                   "title": "ShippingOptions",
                   "slug": "shipping-options",
                   "file": "docs/reference/typescript-api/shipping/shipping-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "ShouldRunCheckFn",
@@ -5128,7 +5134,7 @@
                   "title": "TaxOptions",
                   "slug": "tax-options",
                   "file": "docs/reference/typescript-api/tax/tax-options.mdx",
-                  "lastModified": "2026-12-21T10:15:46Z"
+                  "lastModified": "2026-12-18T16:38:04+01:00"
                 },
                 {
                   "title": "TaxRateLine",
@@ -5314,7 +5320,7 @@
                   "title": "BootstrapWorker",
                   "slug": "bootstrap-worker",
                   "file": "docs/reference/typescript-api/worker/bootstrap-worker.mdx",
-                  "lastModified": "2026-12-21T10:09:13Z"
+                  "lastModified": "2026-12-04T18:14:57Z"
                 },
                 {
                   "title": "VendureWorker",
@@ -6722,12 +6728,14 @@
                 {
                   "title": "ListPage",
                   "slug": "list-page",
-                  "file": "docs/reference/dashboard/list-views/list-page.mdx"
+                  "file": "docs/reference/dashboard/list-views/list-page.mdx",
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
-                  "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx"
+                  "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
+                  "lastModified": "2026-12-18T12:18:11Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6816,42 +6824,50 @@
                 {
                   "title": "GrantRefusalReason",
                   "slug": "grant-refusal-reason",
-                  "file": "docs/reference/dashboard/utils/grant-refusal-reason.mdx"
+                  "file": "docs/reference/dashboard/utils/grant-refusal-reason.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ListedEntityIds",
                   "slug": "listed-entity-ids",
-                  "file": "docs/reference/dashboard/utils/listed-entity-ids.mdx"
+                  "file": "docs/reference/dashboard/utils/listed-entity-ids.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "PermissionAppliesAt",
                   "slug": "permission-applies-at",
-                  "file": "docs/reference/dashboard/utils/permission-applies-at.mdx"
+                  "file": "docs/reference/dashboard/utils/permission-applies-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "PermissionsHeldAt",
                   "slug": "permissions-held-at",
-                  "file": "docs/reference/dashboard/utils/permissions-held-at.mdx"
+                  "file": "docs/reference/dashboard/utils/permissions-held-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "RoleScope",
                   "slug": "role-scope",
-                  "file": "docs/reference/dashboard/utils/role-scope.mdx"
+                  "file": "docs/reference/dashboard/utils/role-scope.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ScopeKindOption",
                   "slug": "scope-kind-option",
-                  "file": "docs/reference/dashboard/utils/scope-kind-option.mdx"
+                  "file": "docs/reference/dashboard/utils/scope-kind-option.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ScopeKindOptions",
                   "slug": "scope-kind-options",
-                  "file": "docs/reference/dashboard/utils/scope-kind-options.mdx"
+                  "file": "docs/reference/dashboard/utils/scope-kind-options.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ToRoleScope",
                   "slug": "to-role-scope",
-                  "file": "docs/reference/dashboard/utils/to-role-scope.mdx"
+                  "file": "docs/reference/dashboard/utils/to-role-scope.mdx",
+                  "lastModified": "2026-12-17T21:25:38+01:00"
                 }
               ],
               "lastModified": "2026-12-08T13:57:27+01:00"
@@ -6864,9 +6880,11 @@
                 {
                   "title": "VendureDashboardPlugin",
                   "slug": "vendure-dashboard-plugin",
-                  "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx"
+                  "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx",
+                  "lastModified": "2026-12-10T10:34:34Z"
                 }
-              ]
+              ],
+              "lastModified": "2026-01-28T14:49:21+01:00"
             }
           ],
           "lastModified": "2026-12-08T13:57:27+01:00"
@@ -6887,19 +6905,23 @@
             {
               "title": "Products",
               "slug": "products",
-              "file": "docs/user-guide/catalog/products.mdx"
+              "file": "docs/user-guide/catalog/products.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Facets",
               "slug": "facets",
-              "file": "docs/user-guide/catalog/facets.mdx"
+              "file": "docs/user-guide/catalog/facets.mdx",
+              "lastModified": "2026-02-12T16:47:03+01:00"
             },
             {
               "title": "Collections",
               "slug": "collections",
-              "file": "docs/user-guide/catalog/collections.mdx"
+              "file": "docs/user-guide/catalog/collections.mdx",
+              "lastModified": "2026-02-12T16:47:03+01:00"
             }
-          ]
+          ],
+          "lastModified": "2026-02-12T16:47:03+01:00"
         },
         {
           "title": "Orders",
@@ -6930,7 +6952,8 @@
         {
           "title": "Promotions",
           "slug": "promotions",
-          "file": "docs/user-guide/promotions/index.mdx"
+          "file": "docs/user-guide/promotions/index.mdx",
+          "lastModified": "2026-12-17T19:19:58+01:00"
         },
         {
           "title": "Settings",
@@ -6940,37 +6963,44 @@
             {
               "title": "Global Settings",
               "slug": "global-settings",
-              "file": "docs/user-guide/settings/global-settings.mdx"
+              "file": "docs/user-guide/settings/global-settings.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Administrators & Roles",
               "slug": "administrators-roles",
-              "file": "docs/user-guide/settings/administrators-roles.mdx"
+              "file": "docs/user-guide/settings/administrators-roles.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Stores, Markets and Sales Channels",
               "slug": "stores",
-              "file": "docs/user-guide/settings/stores.mdx"
+              "file": "docs/user-guide/settings/stores.mdx",
+              "lastModified": "2026-12-18T12:18:15+01:00"
             },
             {
               "title": "Countries & Zones",
               "slug": "countries-zones",
-              "file": "docs/user-guide/settings/countries-zones.mdx"
+              "file": "docs/user-guide/settings/countries-zones.mdx",
+              "lastModified": "2026-02-12T16:47:03+01:00"
             },
             {
               "title": "Payment Methods",
               "slug": "payment-methods",
-              "file": "docs/user-guide/settings/payment-methods.mdx"
+              "file": "docs/user-guide/settings/payment-methods.mdx",
+              "lastModified": "2026-12-17T19:19:58+01:00"
             },
             {
               "title": "Shipping Methods",
               "slug": "shipping-methods",
-              "file": "docs/user-guide/settings/shipping-methods.mdx"
+              "file": "docs/user-guide/settings/shipping-methods.mdx",
+              "lastModified": "2026-12-17T20:57:11+01:00"
             },
             {
               "title": "Taxes",
               "slug": "taxes",
-              "file": "docs/user-guide/settings/taxes.mdx"
+              "file": "docs/user-guide/settings/taxes.mdx",
+              "lastModified": "2026-12-17T18:23:40+01:00"
             }
           ],
           "lastModified": "2026-12-18T12:18:15+01:00"
@@ -6978,10 +7008,12 @@
         {
           "title": "Localization",
           "slug": "localization",
-          "file": "docs/user-guide/localization/index.mdx"
+          "file": "docs/user-guide/localization/index.mdx",
+          "lastModified": "2026-12-17T22:09:56+01:00"
         }
       ],
-      "hidden": true
+      "hidden": true,
+      "lastModified": "2026-12-17T22:56:23+01:00"
     }
   ],
   "github": {
