@@ -826,8 +826,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         const filterFields: string[] = [];
         for (const key in filter) {
             if (key === '_and' || key === '_or') {
-                const value = filter[key] as Array<FilterParameter<T>>;
-                for (const condition of value) {
+                const value = filter[key] as Array<FilterParameter<T>> | null;
+                for (const condition of value ?? []) {
                     filterFields.push(...this.getFilterFields(condition));
                 }
             } else if (filter[key as keyof FilterParameter<T>]) {
