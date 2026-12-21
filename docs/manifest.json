@@ -2156,7 +2156,7 @@
                   "title": "OrderLine",
                   "slug": "order-line",
                   "file": "docs/reference/typescript-api/entities/order-line.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-21T11:58:47Z"
                 },
                 {
                   "title": "OrderLineGroup",
@@ -4476,7 +4476,7 @@
                   "title": "StoreAssignmentService",
                   "slug": "store-assignment-service",
                   "file": "docs/reference/typescript-api/service-helpers/store-assignment-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-21T11:58:47Z"
                 },
                 {
                   "title": "StoreCatalogCondition",
