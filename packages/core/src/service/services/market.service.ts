@@ -6,6 +6,7 @@ import {
     DeletionResult,
     LanguageCode,
     MarketAssortmentInput,
+    Permission,
     UpdateMarketInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -29,10 +30,12 @@ import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
+import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     followSoleMarketTaxBasis,
@@ -96,6 +99,7 @@ export class MarketService {
         private stockLocationService: StockLocationService,
         private translator: TranslatorService,
         private listingService: ListingService,
+        private entityLoader: EntityLoaderService,
     ) {}
 
     /**
@@ -111,6 +115,34 @@ export class MarketService {
     ): Promise<PaginatedList<Market>> {
         const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
         return this.findByStore(ctx, id, options, relations);
+    }
+
+    /**
+     * @description
+     * Returns the Markets which the context may list, optionally of one Seller or one Store. A
+     * Seller context lists the Markets of its own Seller only, and any other context needs the
+     * `ReadSettings` or `ReadMarket` permission. Otherwise it fails with a `ForbiddenError`. The
+     * Markets are those of findBySeller() when a `sellerId` is given, and those of findAll() if not.
+     *
+     * @since 4.0.0
+     */
+    async findReadable(
+        ctx: RequestContext,
+        args: { sellerId?: ID | null; storeId?: ID | null },
+        options?: ListQueryOptions<Market>,
+        relations?: RelationPaths<Market>,
+    ): Promise<PaginatedList<Market>> {
+        if (ctx.isSellerContext) {
+            if (args.sellerId == null || !idsAreEqual(args.sellerId, ctx.sellerId)) {
+                throw new ForbiddenError();
+            }
+        } else if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadMarket])) {
+            throw new ForbiddenError();
+        }
+        if (args.sellerId != null) {
+            return this.findBySeller(ctx, args.sellerId, args.storeId, options, relations);
+        }
+        return this.findAll(ctx, args.storeId, options, relations);
     }
 
     /**
@@ -234,6 +266,38 @@ export class MarketService {
             .getRepository(ctx, Store)
             .findOne({ where: { id: market.storeId }, select: { id: true, defaultMarketId: true } });
         return store?.defaultMarketId != null && idsAreEqual(store.defaultMarketId, market.id);
+    }
+
+    /**
+     * @description
+     * Returns the Zone which sets the tax of the Market's prices, if it has one. The Zones of a
+     * list of Markets are loaded with one query.
+     *
+     * @since 4.0.0
+     */
+    async getDefaultTaxZone(ctx: RequestContext, market: Market): Promise<Zone | undefined> {
+        if (market.defaultTaxZone) {
+            return market.defaultTaxZone;
+        }
+        return market.defaultTaxZoneId
+            ? this.entityLoader.byId(ctx, Zone).load(market.defaultTaxZoneId)
+            : undefined;
+    }
+
+    /**
+     * @description
+     * Returns the Zone which sets the shipping of the Market's orders, if it has one. The Zones of
+     * a list of Markets are loaded with one query.
+     *
+     * @since 4.0.0
+     */
+    async getDefaultShippingZone(ctx: RequestContext, market: Market): Promise<Zone | undefined> {
+        if (market.defaultShippingZone) {
+            return market.defaultShippingZone;
+        }
+        return market.defaultShippingZoneId
+            ? this.entityLoader.byId(ctx, Zone).load(market.defaultShippingZoneId)
+            : undefined;
     }
 
     /**

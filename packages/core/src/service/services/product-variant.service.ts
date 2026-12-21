@@ -253,6 +253,30 @@ export class ProductVariantService {
         });
     }
 
+    /**
+     * @description
+     * Returns the translated variants with the given ids, with their price and tax applied, whether
+     * or not a Listing puts them in the context's Store. It skips deleted variants. The caller
+     * checks that the context may read them.
+     *
+     * @since 4.0.0
+     */
+    async findUnlistedByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<ProductVariant>>> {
+        const raws = await this.connection.getRepository(ctx, ProductVariant).find({
+            where: { id: In([...ids]), deletedAt: IsNull() },
+            relations: {
+                product: { featuredAsset: true },
+                featuredAsset: true,
+                taxCategory: true,
+            },
+        });
+        return Promise.all(
+            raws.map(async raw =>
+                this.translator.translate(await this.applyStorePriceAndTax(raw, ctx), ctx, ['product']),
+            ),
+        );
+    }
+
     findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<ProductVariant>>> {
         return findInCatalogOfRead(ctx, this.connection, ProductVariant, ids, {
             relations: [

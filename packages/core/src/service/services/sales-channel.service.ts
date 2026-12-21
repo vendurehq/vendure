@@ -25,6 +25,7 @@ import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { findPaymentMethodsRestrictedTo } from '../helpers/payment-method-restrictions/find-payment-methods-restricted-to';
 import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
@@ -67,6 +68,7 @@ export class SalesChannelService {
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private entityLoader: EntityLoaderService,
     ) {}
 
     /**
@@ -138,6 +140,22 @@ export class SalesChannelService {
         return (
             store?.defaultSalesChannelId != null && idsAreEqual(store.defaultSalesChannelId, salesChannel.id)
         );
+    }
+
+    /**
+     * @description
+     * Returns the Market which requests through the SalesChannel are in when they name none. The
+     * Markets of a list of SalesChannels are loaded with one query.
+     *
+     * @since 4.0.0
+     */
+    async getDefaultMarket(ctx: RequestContext, salesChannel: SalesChannel): Promise<Market | undefined> {
+        if (salesChannel.defaultMarket) {
+            return salesChannel.defaultMarket;
+        }
+        return salesChannel.defaultMarketId
+            ? this.entityLoader.byId(ctx, Market).load(salesChannel.defaultMarketId)
+            : undefined;
     }
 
     /**

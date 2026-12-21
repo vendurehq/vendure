@@ -22,6 +22,7 @@ export {
 export * from './helpers/order-splitter/order-splitter';
 export * from './helpers/order-state-machine/order-state';
 export * from './helpers/order-state-machine/order-state-machine';
+export * from './helpers/entity-loader/entity-loader.service';
 export * from './helpers/owner-access-checker/owner-access-checker';
 export * from './helpers/password-cipher/password-cipher';
 export * from './helpers/payment-state-machine/payment-state';

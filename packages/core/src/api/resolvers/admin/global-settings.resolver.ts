@@ -23,7 +23,6 @@ import {
 } from 'graphql';
 
 import { getAllPermissionsMetadata } from '../../../common/constants';
-import { UserInputError } from '../../../common/error/errors';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
@@ -31,10 +30,7 @@ import {
     StructCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
-import { Market } from '../../../entity/market/market.entity';
-import { Store } from '../../../entity/store/store.entity';
 import { toOwnerKind } from '../../../service/helpers/utils/owner-scope';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
@@ -49,7 +45,6 @@ export class GlobalSettingsResolver {
     constructor(
         private configService: ConfigService,
         private globalSettingsService: GlobalSettingsService,
-        private connection: TransactionalConnection,
         private orderService: OrderService,
         private customerPoolService: CustomerPoolService,
     ) {}
@@ -92,24 +87,6 @@ export class GlobalSettingsResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateGlobalSettingsArgs,
     ): Promise<GlobalSettings> {
-        // The default languages of the Stores and Markets must stay available
-        const { availableLanguages } = args.input;
-        if (availableLanguages) {
-            const holders = [
-                ...(await this.connection.getRepository(ctx, Store).find({
-                    select: { code: true, defaultLanguageCode: true },
-                })),
-                ...(await this.connection.getRepository(ctx, Market).find({
-                    select: { code: true, defaultLanguageCode: true },
-                })),
-            ].filter(holder => !availableLanguages.includes(holder.defaultLanguageCode));
-            if (holders.length) {
-                throw new UserInputError('error.default-language-in-use', {
-                    language: [...new Set(holders.map(h => h.defaultLanguageCode))].join(', '),
-                    codes: [...new Set(holders.map(h => h.code))].join(', '),
-                });
-            }
-        }
         return this.globalSettingsService.updateSettings(ctx, args.input);
     }
 

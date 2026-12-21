@@ -12,6 +12,7 @@ import {
     RequestContextService,
     Store,
     StoreService,
+    TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
 import {
@@ -290,6 +291,35 @@ describe('SalesChannels', () => {
                 ['app', false],
                 [DEFAULT_STORE_CODE, true],
             ]);
+        });
+
+        it('loads the default Markets of a list of SalesChannels with one query', async () => {
+            const dataSource = server.app.get(TransactionalConnection).rawConnection as any;
+            const originalLogger = dataSource.logger;
+            const marketQueries: string[] = [];
+            dataSource.logger = {
+                logQuery: (query: string) => {
+                    if (/FROM "?`?market"?`?/i.test(query)) {
+                        marketQueries.push(query);
+                    }
+                },
+                logQueryError: () => undefined,
+                logQuerySlow: () => undefined,
+                logSchemaBuild: () => undefined,
+                logMigration: () => undefined,
+                log: () => undefined,
+            };
+            let salesChannels: Awaited<ReturnType<typeof adminClient.query>>['salesChannels'];
+            try {
+                ({ salesChannels } = await adminClient.query(salesChannelsDocument, {}));
+            } finally {
+                dataSource.logger = originalLogger;
+            }
+            expect(salesChannels.items.find((s: any) => s.id === app.id)?.defaultMarket?.code).toBe(
+                DEFAULT_STORE_CODE,
+            );
+            // Listing the default Markets takes at most one query, whatever the number of SalesChannels
+            expect(marketQueries.length).toBeLessThanOrEqual(2);
         });
 
         it('gets a generated token when none is given', async () => {
