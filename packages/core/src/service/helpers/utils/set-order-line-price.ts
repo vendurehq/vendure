@@ -2,7 +2,7 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
-import { largestRemainder } from '../../../common/order-pricing/group-rounded-tax';
+import { largestRemainder } from '../../../common/order-pricing/largest-remainder';
 import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { roundMoney } from '../../../common/round-money';
 import { AppliedPriceList, PriceCalculationResult } from '../../../common/types/common-types';

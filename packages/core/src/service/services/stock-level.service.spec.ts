@@ -1,5 +1,4 @@
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
-import { LockNotSupportedOnGivenDriverError, PessimisticLockTransactionRequiredError } from 'typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -20,9 +19,8 @@ import { StockLevelService } from './stock-level.service';
  *
  * 1. The stock level change goes through `Repository.increment()`, which writes an atomic
  *    `column = column + change` SQL expression, never a value computed in JavaScript.
- * 2. The saleable stock check reads the StockLevel rows under a `pessimistic_write` lock,
- *    in a fixed row order, and degrades to an unlocked read on drivers which have no
- *    row locks.
+ * 2. The saleable stock check reads the StockLevel rows with `TransactionalConnection.lockRows()`,
+ *    which locks them in a fixed row order, and warns once when that takes no lock.
  *
  * See GHSA-8ghm-q833-cmgp.
  */
@@ -36,7 +34,8 @@ describe('StockLevelService locking and atomic updates', () => {
 
     let capturedIncrements: Array<{ conditions: any; property: string; value: number }>;
     let capturedSaves: any[];
-    let selectQueryBuilder: any;
+    let lockRows: ReturnType<typeof vi.fn>;
+    let rowLockSkipReason: 'unsupported-database' | 'no-transaction' | undefined;
     let findResult: StockLevel[];
     let findOneResult: StockLevel | null;
     let capturedUpdates: Array<{ criteria: any; partial: any }>;
@@ -73,7 +72,6 @@ describe('StockLevelService locking and atomic updates', () => {
                 capturedUpdates.push({ criteria, partial });
                 return Promise.resolve({ affected: updateAffected });
             }),
-            createQueryBuilder: vi.fn(() => selectQueryBuilder),
         };
     }
 
@@ -83,6 +81,8 @@ describe('StockLevelService locking and atomic updates', () => {
             getRepository: vi.fn((_ctx: any, entity: any) =>
                 entity === ProductVariant ? variantRepository : createRepository(),
             ),
+            lockRows,
+            getRowLockSkipReason: () => rowLockSkipReason,
         };
         const configService: any = {
             catalogOptions: {
@@ -110,12 +110,8 @@ describe('StockLevelService locking and atomic updates', () => {
         ctx = contextWithStoreTracking(storeTrackInventory);
         findResult = [];
         findOneResult = new StockLevel({ id: 42, stockOnHand: 10, stockAllocated: 3 });
-        selectQueryBuilder = {
-            setLock: vi.fn(() => selectQueryBuilder),
-            where: vi.fn(() => selectQueryBuilder),
-            orderBy: vi.fn(() => selectQueryBuilder),
-            getMany: vi.fn(() => Promise.resolve(findResult)),
-        };
+        rowLockSkipReason = undefined;
+        lockRows = vi.fn(() => Promise.resolve(findResult));
     });
 
     describe('atomic stock level updates', () => {
@@ -212,25 +208,22 @@ describe('StockLevelService locking and atomic updates', () => {
 
             const result = await createService().getAvailableStock(ctx, 1);
 
-            expect(selectQueryBuilder.setLock).not.toHaveBeenCalled();
+            expect(lockRows).not.toHaveBeenCalled();
             expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2, hasUntrackedStock: false });
         });
 
-        it('takes a write lock in a fixed row order when asked to', async () => {
+        it('reads the rows with the row lock of the connection when asked to', async () => {
             findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 10, stockAllocated: 2 })];
 
             const result = await createService().getAvailableStock(ctx, 1, { lockStockLevels: true });
 
-            expect(selectQueryBuilder.setLock).toHaveBeenCalledWith('pessimistic_write');
-            expect(selectQueryBuilder.orderBy).toHaveBeenCalledWith('stockLevel.id', 'ASC');
+            expect(lockRows).toHaveBeenCalledWith(ctx, StockLevel, { productVariantId: 1 });
             expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2, hasUntrackedStock: false });
         });
 
-        it('warns and falls back to an unlocked read on drivers without row locks', async () => {
+        it('warns when the driver has no row locks', async () => {
             findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 4, stockAllocated: 1 })];
-            selectQueryBuilder.getMany = vi.fn(() =>
-                Promise.reject(new LockNotSupportedOnGivenDriverError()),
-            );
+            rowLockSkipReason = 'unsupported-database';
             const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
             try {
                 const result = await createService().getAvailableStock(ctx, 1, { lockStockLevels: true });
@@ -245,9 +238,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
         it('warns about missing row lock support only once', async () => {
             findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 4, stockAllocated: 1 })];
-            selectQueryBuilder.getMany = vi.fn(() =>
-                Promise.reject(new LockNotSupportedOnGivenDriverError()),
-            );
+            rowLockSkipReason = 'unsupported-database';
             const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
             try {
                 const service = createService();
@@ -260,11 +251,9 @@ describe('StockLevelService locking and atomic updates', () => {
             }
         });
 
-        it('warns and falls back to an unlocked read when no transaction is open', async () => {
+        it('warns when no transaction is open', async () => {
             findResult = [new StockLevel({ id: 1, stockLocationId: 1, stockOnHand: 6, stockAllocated: 2 })];
-            selectQueryBuilder.getMany = vi.fn(() =>
-                Promise.reject(new PessimisticLockTransactionRequiredError()),
-            );
+            rowLockSkipReason = 'no-transaction';
             const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
             try {
                 const result = await createService().getAvailableStock(ctx, 1, { lockStockLevels: true });
@@ -278,9 +267,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('warns about a missing transaction only once', async () => {
-            selectQueryBuilder.getMany = vi.fn(() =>
-                Promise.reject(new PessimisticLockTransactionRequiredError()),
-            );
+            rowLockSkipReason = 'no-transaction';
             const warnSpy = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
             try {
                 const service = createService();
@@ -299,10 +286,8 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await createService().lockStockLevelsForVariants(ctx, [10, 9, 10, 2]);
 
-            expect(
-                selectQueryBuilder.where.mock.calls.map((call: any[]) => call[1].productVariantId),
-            ).toEqual([2, 9, 10]);
-            expect(selectQueryBuilder.setLock).toHaveBeenCalledTimes(3);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([2, 9, 10]);
+            expect(lockRows).toHaveBeenCalledTimes(3);
         });
 
         it('does not lock variants which do not track inventory', async () => {
@@ -315,9 +300,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await createService().lockStockLevelsForVariants(ctx, [1, 2, 3]);
 
-            expect(
-                selectQueryBuilder.where.mock.calls.map((call: any[]) => call[1].productVariantId),
-            ).toEqual([1]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([1]);
         });
 
         it("locks variants which inherit inventory tracking when the Store's trackInventory is on", async () => {
@@ -329,9 +312,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await createService().lockStockLevelsForVariants(ctx, [2, 3]);
 
-            expect(
-                selectQueryBuilder.where.mock.calls.map((call: any[]) => call[1].productVariantId),
-            ).toEqual([3]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([3]);
         });
 
         it('locks an untracked variant whose only tracked signal is a StockLevel set to TRUE', async () => {
@@ -352,9 +333,7 @@ describe('StockLevelService locking and atomic updates', () => {
 
             await service.lockStockLevelsForVariants(ctx, [1, 2, 3]);
 
-            expect(
-                selectQueryBuilder.where.mock.calls.map((call: any[]) => call[1].productVariantId),
-            ).toEqual([2]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([2]);
         });
 
         it('locks variants which do not track inventory when asked to include them', async () => {
@@ -369,9 +348,7 @@ describe('StockLevelService locking and atomic updates', () => {
                 includeUntrackedVariants: true,
             });
 
-            expect(
-                selectQueryBuilder.where.mock.calls.map((call: any[]) => call[1].productVariantId),
-            ).toEqual([1, 2, 3]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([1, 2, 3]);
         });
 
         it('deduplicates when including untracked variants', async () => {
@@ -379,9 +356,7 @@ describe('StockLevelService locking and atomic updates', () => {
                 includeUntrackedVariants: true,
             });
 
-            expect(
-                selectQueryBuilder.where.mock.calls.map((call: any[]) => call[1].productVariantId),
-            ).toEqual([2, 9, 10]);
+            expect(lockRows.mock.calls.map((call: any[]) => call[2].productVariantId)).toEqual([2, 9, 10]);
         });
 
         it('does not read the ProductVariants at all when including untracked variants', async () => {
@@ -390,6 +365,8 @@ describe('StockLevelService locking and atomic updates', () => {
                 getRepository: vi.fn((_ctx: any, entity: any) =>
                     entity === ProductVariant ? { find: variantRepositoryFind } : createRepository(),
                 ),
+                lockRows,
+                getRowLockSkipReason: () => rowLockSkipReason,
             };
             const service = new StockLevelService(
                 connection,
@@ -437,8 +414,8 @@ describe('StockLevelService locking and atomic updates', () => {
             expect(result).toEqual({ stockOnHand: 10, stockAllocated: 2, hasUntrackedStock: true });
         });
 
-        it('rethrows errors which are not about locking support', async () => {
-            selectQueryBuilder.getMany = vi.fn(() => Promise.reject(new Error('connection lost')));
+        it('rethrows an error of the locking read', async () => {
+            lockRows.mockImplementation(() => Promise.reject(new Error('connection lost')));
 
             await expect(
                 createService().getAvailableStock(ctx, 1, { lockStockLevels: true }),

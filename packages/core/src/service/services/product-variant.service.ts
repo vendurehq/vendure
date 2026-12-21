@@ -48,7 +48,6 @@ import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
-import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -66,6 +65,7 @@ import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 import {
     getFacetValuesHiddenFromContext,
@@ -1310,6 +1310,35 @@ export class ProductVariantService {
 
     /**
      * @description
+     * Returns why the offer of the ProductVariant cannot be bought at any quantity, or undefined
+     * if it passes every such gate. These are the first gates of `getPurchasableStatus()`, which
+     * runs them in the same order: `NOT_LISTED`, then `MARKET_EXCLUDED` and `NOT_IN_SALES_CHANNEL`
+     * for the Market and SalesChannel of the context, then `NOT_VISIBLE_TO_BUYER`. Use it where the
+     * price and the stock depend on more than the variant, such as the quantity and the custom
+     * fields of an OrderLine, and are checked apart.
+     *
+     * The `sellerId`, `buyer` and `fresh` options are those of `getPurchasableStatus()`. With
+     * `allowDisabled`, the shop's own offer of a variant that is not enabled in the Store, or whose
+     * Product is not, passes the listing gate. A Seller's offer still needs its Listing.
+     *
+     * @internal
+     */
+    async getOfferGateReason(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options: { buyer?: Buyer; sellerId?: ID | null; fresh?: boolean; allowDisabled?: boolean } = {},
+    ): Promise<NotPurchasableReason | undefined> {
+        return this.findOfferGateReason(ctx, variant, {
+            buyer: options.buyer ?? this.getDefaultBuyer(ctx),
+            explicitBuyer: !!options.buyer,
+            sellerId: options.sellerId ?? null,
+            fresh: options.fresh,
+            allowDisabled: options.allowDisabled,
+        });
+    }
+
+    /**
+     * @description
      * The offers of the ProductVariant in the Store and Market of the context: the shop's own, if the
      * Store sells it, and one for each Seller with an `APPROVED` Listing of it in the Store. Each has
      * its catalog price, the saleable stock of its stock locations, whether it can be bought, and,
@@ -1457,7 +1486,7 @@ export class ProductVariantService {
         const reasons = new Map<string, NotPurchasableReason>();
         await Promise.all(
             [...variants].map(async ([id, variant]) => {
-                const reason = await this.getOfferGateReason(ctx, variant, sellerId);
+                const reason = await this.getListingGateReason(ctx, variant, sellerId);
                 if (reason) {
                     reasons.set(id, reason);
                 }
@@ -1577,10 +1606,15 @@ export class ProductVariantService {
         );
     }
 
-    private async getOfferGateReason(
+    /**
+     * The listing and catalog gates of `getOfferGateReason()`, without buyer visibility, which
+     * `previewOffers()` checks for a batch of variants at once.
+     */
+    private async getListingGateReason(
         ctx: RequestContext,
         variant: ProductVariant,
         sellerId: ID | null,
+        allowDisabled = false,
     ): Promise<NotPurchasableReason | undefined> {
         // Without an active Store (for example a Seller-only context), there is no Store to buy in.
         if (!ctx.store) {
@@ -1590,7 +1624,7 @@ export class ProductVariantService {
         const overlay = previewOverlayOf(ctx);
         const listed =
             sellerId == null
-                ? await this.isAvailableInActiveStore(ctx, variant)
+                ? allowDisabled || (await this.isAvailableInActiveStore(ctx, variant))
                 : overlay
                   ? overlay.isSellerOfferListed(variant.id)
                   : await this.listingService.isSellerOfferListed(ctx, {
@@ -1607,24 +1641,47 @@ export class ProductVariantService {
         options: { buyer: Buyer; explicitBuyer: boolean; sellerId: ID | null; orderId?: ID; fresh?: boolean },
     ): Promise<PurchasableStatus> {
         const { buyer, explicitBuyer, sellerId, orderId } = options;
-        const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
-        const gateReason = await this.getOfferGateReason(ctx, variant, sellerId);
+        const gateReason = await this.findOfferGateReason(ctx, variant, options);
+        if (gateReason === 'NOT_VISIBLE_TO_BUYER' && explicitBuyer && ctx.apiType !== 'shop') {
+            const detail = await this.buyerVisibilityService.explain(ctx, variant.id, {
+                buyer,
+                fresh: options.fresh,
+            });
+            return { isPurchasable: false, reason: gateReason, ...(detail != null ? { detail } : {}) };
+        }
         if (gateReason) {
-            return notPurchasable(gateReason);
+            return { isPurchasable: false, reason: gateReason };
+        }
+        return (await this.checkOffer(ctx, variant, sellerId, buyer, orderId)).purchasable;
+    }
+
+    private async findOfferGateReason(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options: {
+            buyer: Buyer;
+            explicitBuyer: boolean;
+            sellerId: ID | null;
+            fresh?: boolean;
+            allowDisabled?: boolean;
+        },
+    ): Promise<NotPurchasableReason | undefined> {
+        const { buyer, explicitBuyer, sellerId } = options;
+        const listingReason = await this.getListingGateReason(ctx, variant, sellerId, options.allowDisabled);
+        if (listingReason) {
+            return listingReason;
         }
         // Buyer visibility is per variant, so it hides every offer of the variant or none
         if ((explicitBuyer || ctx.apiType === 'shop') && this.buyerVisibilityService.hasStrategies()) {
-            const visibilityInput = { buyer, fresh: options.fresh };
-            const [visible] = await this.buyerVisibilityService.isVisible(ctx, [variant.id], visibilityInput);
+            const [visible] = await this.buyerVisibilityService.isVisible(ctx, [variant.id], {
+                buyer,
+                fresh: options.fresh,
+            });
             if (visible == null) {
-                const detail =
-                    explicitBuyer && ctx.apiType !== 'shop'
-                        ? await this.buyerVisibilityService.explain(ctx, variant.id, visibilityInput)
-                        : undefined;
-                return { ...notPurchasable('NOT_VISIBLE_TO_BUYER'), ...(detail != null ? { detail } : {}) };
+                return 'NOT_VISIBLE_TO_BUYER';
             }
         }
-        return (await this.checkOffer(ctx, variant, sellerId, buyer, orderId)).purchasable;
+        return undefined;
     }
 
     /**

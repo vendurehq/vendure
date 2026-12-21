@@ -135,6 +135,45 @@ const modifyOrderWithLineCustomFieldsDocument = adminGraphql(`
     }
 `);
 
+const variantPriceDocument = adminGraphql(`
+    query VariantPrice($id: ID!) {
+        productVariant(id: $id) {
+            id
+            price
+        }
+    }
+`);
+const orderMarketDocument = adminGraphql(`
+    query OrderMarket($id: ID!) {
+        order(id: $id) {
+            marketId
+        }
+    }
+`);
+const addMarketExclusionsDocument = adminGraphql(`
+    mutation AddOrderMarketExclusions($input: MarketExclusionsInput!) {
+        addMarketExclusions(input: $input) {
+            id
+        }
+    }
+`);
+const removeMarketExclusionsDocument = adminGraphql(`
+    mutation RemoveOrderMarketExclusions($input: MarketExclusionsInput!) {
+        removeMarketExclusions(input: $input) {
+            id
+        }
+    }
+`);
+const modifyOrderWithReasonDocument = adminGraphql(`
+    mutation ModifyOrderWithReason($input: ModifyOrderInput!) {
+        modifyOrder(input: $input) {
+            ... on VariantNotPurchasableError {
+                errorCode
+                reason
+            }
+        }
+    }
+`);
 // Local document with extended refund fields for testing
 const modifyOrderForTestDocument = adminGraphql(`
     mutation ModifyOrderForTest($input: ModifyOrderInput!) {
@@ -672,6 +711,26 @@ describe('Order modification', () => {
             }
         });
 
+        // A modification adds items in the Market of the Order, as addItemToOrder does
+        it('addItems variant that the Market of the Order excludes', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const { order: withMarket } = await adminClient.query(orderMarketDocument, { id: orderId });
+            const input = { marketId: withMarket!.marketId!, productVariantIds: ['T_4'] };
+            await adminClient.query(addMarketExclusionsDocument, { input });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderWithReasonDocument, {
+                    input: { dryRun: false, orderId, addItems: [{ productVariantId: 'T_4', quantity: 1 }] },
+                });
+                expect(modifyOrder).toEqual({
+                    errorCode: ErrorCode.VARIANT_NOT_PURCHASABLE_ERROR,
+                    reason: 'MARKET_EXCLUDED',
+                });
+                await assertOrderIsUnchanged(order!);
+            } finally {
+                await adminClient.query(removeMarketExclusionsDocument, { input });
+            }
+        });
+
         // A line that an earlier modification added can have no initialListPrice. It is still a
         // line of the Order: without a buyer price it keeps its price, rather than being refused.
         it('adjustOrderLines keeps the price of a line without an initial price that has no buyer price', async () => {
@@ -702,6 +761,40 @@ describe('Order modification', () => {
             } finally {
                 orderOptions.orderItemPriceCalculationStrategy = configured;
                 await lines.update(stored.id, { initialListPrice: stored.initialListPrice });
+            }
+        });
+
+        // A variant without any price in the Store has no buyer price either: its line keeps the
+        // price it was bought at, as a line without a buyer price does
+        it('adjustOrderLines keeps the price of a line whose variant has no price left', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const line = order!.lines[0];
+            const entries = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceListEntry);
+            const prices = await entries.find({
+                where: { productVariantId: line.productVariant.id.replace('T_', '') as any },
+            });
+            expect(prices.length).toBeGreaterThan(0);
+            await entries.remove(prices.map(price => entries.create({ ...price })));
+            try {
+                const { productVariant } = await adminClient.query(variantPriceDocument, {
+                    id: line.productVariant.id,
+                });
+                expect(productVariant?.price).toBeNull();
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        adjustOrderLines: [{ orderLineId: line.id, quantity: line.quantity + 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                const modified = modifyOrder.lines.find(l => l.id === line.id);
+                expect(modified?.quantity).toBe(line.quantity + 1);
+                expect(modified?.unitPriceWithTax).toBe(line.unitPriceWithTax);
+            } finally {
+                await entries.save(prices);
             }
         });
 
@@ -775,6 +868,30 @@ describe('Order modification', () => {
             expect(modifyOrder.totalWithTax).toBe(expectedTotal);
             expect(modifyOrder.lines.length).toBe(order!.lines.length + 1);
             await assertOrderIsUnchanged(order!);
+        });
+
+        // An Administrator may replace an item with a variant that the Store no longer sells
+        it('addItems variant that is disabled in the Store', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_5', enabled: false }],
+            });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        addItems: [{ productVariantId: 'T_5', quantity: 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                expect(modifyOrder.lines.length).toBe(order!.lines.length + 1);
+                expect(modifyOrder.lines.some(l => l.productVariant.id === 'T_5')).toBe(true);
+            } finally {
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [{ id: 'T_5', enabled: true }],
+                });
+            }
         });
 
         it('addItems with existing variant id increments existing OrderLine', async () => {

@@ -20,7 +20,6 @@ export {
     createPricingWorkingCopy,
     isPricingWorkingCopy,
 } from './helpers/order-pricing/order-pricing-working-copy';
-export * from './helpers/order-pricing/prorate';
 export * from './helpers/order-splitter/order-splitter';
 export * from './helpers/order-state-machine/order-state';
 export * from './helpers/order-state-machine/order-state-machine';

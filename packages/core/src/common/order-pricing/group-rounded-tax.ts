@@ -7,6 +7,7 @@ import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
 import { priceReadState } from './frozen-price-reads';
+import { largestRemainder } from './largest-remainder';
 import {
     ChargeTaxLines,
     isTaxedLikeLine,
@@ -315,27 +316,4 @@ export function splitTax(taxLines: readonly TaxRateLine[] | undefined, tax: numb
     const exact = lines.map(t => (totalRate === 0 ? tax / lines.length : (tax * t.taxRate) / totalRate));
     const amounts = largestRemainder(exact, tax);
     return lines.map((t, i) => ({ description: t.description, taxRate: t.taxRate, amount: amounts[i] }));
-}
-
-/**
- * Rounds each value down, then gives the remaining units to the largest remainders, so the
- * results add up to `target`. Works for negative values.
- */
-export function largestRemainder(exact: number[], target: number): number[] {
-    const floors = exact.map(value => Math.floor(value + 1e-9));
-    let remaining = target - floors.reduce((total, value) => total + value, 0);
-    const order = exact
-        .map((value, i) => ({ i, remainder: value - floors[i] }))
-        .sort(
-            (a, b) => (remaining >= 0 ? b.remainder - a.remainder : a.remainder - b.remainder) || a.i - b.i,
-        );
-    const result = [...floors];
-    let k = 0;
-    while (remaining !== 0 && order.length) {
-        const { i } = order[k % order.length];
-        result[i] += remaining > 0 ? 1 : -1;
-        remaining += remaining > 0 ? -1 : 1;
-        k++;
-    }
-    return result;
 }

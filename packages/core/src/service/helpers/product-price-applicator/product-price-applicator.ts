@@ -5,8 +5,6 @@ import DataLoader from 'dataloader';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
-import { CacheKey } from '../../../common/constants';
-import { InternalServerError } from '../../../common/error/errors';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
 import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
@@ -16,7 +14,7 @@ import { TaxRate } from '../../../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { SellerService } from '../../services/seller.service';
 import { TaxRateService } from '../../services/tax-rate.service';
-import { ZoneService } from '../../services/zone.service';
+import { OrderTaxTargetResolver } from '../order-pricing/order-tax-target-resolver';
 import { previewOverlayOf } from '../price-preview/preview-context';
 import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-resolver/carried-catalog-prices';
 import {
@@ -62,7 +60,7 @@ export class ProductPriceApplicator {
     constructor(
         private configService: ConfigService,
         private taxRateService: TaxRateService,
-        private zoneService: ZoneService,
+        private taxTargetResolver: OrderTaxTargetResolver,
         private requestCache: RequestContextCacheService,
         private priceResolver: PriceResolver,
         private sellerService: SellerService,
@@ -257,42 +255,18 @@ export class ProductPriceApplicator {
         origin?: TaxOrigin,
     ): Promise<{ activeTaxZone: Zone; taxRate: TaxRate }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
-        // The search indexer switches the Store of a single context, and each Store has its own Zones and
-        // TaxRates, so the Store is part of the request cache keys
+        // The search indexer switches the Store of a single context, and each Store has its own
+        // TaxRates, so the Store is part of the request cache key
         const storeId = ctx.store?.id ?? '';
-        const zones = await this.requestCache.get(ctx, `${CacheKey.AllZones}:${storeId}`, () =>
-            this.zoneService.getAllWithMembers(ctx),
-        );
-        const market = ctx.requireMarket();
         const preview = previewOverlayOf(ctx)?.taxEstimate(
             taxZoneStrategy.taxZoneSource != null,
             order,
             origin,
         );
-        if (preview) {
-            order = preview.order;
-        }
-        // The Zone of a Seller's origin is not cached: OrderService clears the cached Zone of an Order
-        // by its key when the Order's addresses or Customer change, and a key per Seller would be
-        // left with the Zone of the old address
-        const activeTaxZone = origin
-            ? await taxZoneStrategy.determineTaxZone(ctx, zones, market, order, origin)
-            : await this.requestCache.get(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order?.id), () =>
-                  taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
-              );
-        if (!activeTaxZone) {
-            preview?.unavailable();
-            throw new InternalServerError('error.no-active-tax-zone');
-        }
-        // Not cached on the request, see resolveTaxCountryCode().
-        const countryCode = await resolveTaxCountryCode(
-            taxZoneStrategy,
-            ctx,
-            market,
-            activeTaxZone,
-            order,
-            origin,
-        );
+        const { zone: activeTaxZone, countryCode } = preview
+            ? ((await this.taxTargetResolver.findTaxTarget(ctx, preview.order, origin)) ??
+              preview.unavailable())
+            : await this.taxTargetResolver.determineTaxTarget(ctx, order, origin);
         const taxRate = await this.requestCache.get(
             ctx,
             `applicableTaxRate-${storeId}-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,

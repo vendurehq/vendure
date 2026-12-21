@@ -3,6 +3,7 @@ import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { prorate } from '../../../common/order-pricing/largest-remainder';
 import {
     hasCancelledUnits,
     lineWithTaxBasis,
@@ -25,8 +26,6 @@ import {
     setShippingLineOption,
     ShippingCalculator,
 } from '../shipping-calculator/shipping-calculator';
-
-import { prorate } from './prorate';
 
 /**
  * The services that the promotion and shipping steps of order pricing use. `recalculateTotals`
@@ -614,17 +613,15 @@ export function capShippingDiscounts(order: Order) {
         if (discount <= maxDiscount) {
             continue;
         }
-        const factor = maxDiscount / discount;
-        let remaining = maxDiscount;
+        // The discounts add up to the price exactly, and none is scaled above itself or below 0
+        const scaled = prorate(
+            promotionAdjustments.map(a => -a.amount),
+            maxDiscount,
+        );
         shippingLine.adjustments = shippingLine.adjustments.map(adjustment => {
-            if (adjustment.type !== AdjustmentType.PROMOTION) {
-                return adjustment;
-            }
-            const isLast = adjustment === promotionAdjustments[promotionAdjustments.length - 1];
-            // The last one takes the rounding remainder, so the discount equals the price exactly
-            const amount = isLast ? remaining : Math.round(-adjustment.amount * factor);
-            remaining -= amount;
-            return { ...adjustment, amount: -amount };
+            const i = promotionAdjustments.indexOf(adjustment);
+            // `|| 0`, so that a discount scaled to nothing is 0 rather than -0
+            return i === -1 ? adjustment : { ...adjustment, amount: -scaled[i] || 0 };
         });
     }
 }

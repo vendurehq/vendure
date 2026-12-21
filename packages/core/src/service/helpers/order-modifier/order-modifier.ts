@@ -1428,7 +1428,6 @@ export class OrderModifier {
         if (input.updateShippingAddress || input.updateBillingAddress) {
             // The lines added above were priced with the tax Zone of the old addresses
             this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         }
 
         if (input.couponCodes) {
