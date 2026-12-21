@@ -11,6 +11,13 @@ interface PrefixedProcessDefinition {
 
 interface WaitForChildProcessesOptions {
     onError?: (error: Error) => void;
+    /** Called once when the run is stopped from outside, before the processes are stopped. */
+    onShutdownSignal?: (signal: NodeJS.Signals) => void;
+    /**
+     * Stops the processes when it aborts, as SIGINT does. With it, the run leaves SIGINT and
+     * SIGTERM to its caller, such as the command host, which aborts it on either.
+     */
+    signal?: AbortSignal;
 }
 
 export function resolvePackageBin(
@@ -99,6 +106,7 @@ export function waitForChildProcesses(
         const cleanup = () => {
             process.off('SIGINT', handleSigint);
             process.off('SIGTERM', handleSigterm);
+            options.signal?.removeEventListener('abort', handleSigint);
         };
         const resolveOnce = (code: number) => {
             if (!resolved) {
@@ -129,11 +137,25 @@ export function waitForChildProcesses(
                 resolveOnce(shutdownExitCode ?? exitCode);
             }
         };
-        const handleSigint = () => stopChildren('SIGINT', signalToExitCode('SIGINT'));
-        const handleSigterm = () => stopChildren('SIGTERM', signalToExitCode('SIGTERM'));
+        const handleSignal = (signal: NodeJS.Signals) => {
+            if (!shutdownRequested) {
+                options.onShutdownSignal?.(signal);
+            }
+            stopChildren(signal, signalToExitCode(signal));
+        };
+        const handleSigint = () => handleSignal('SIGINT');
+        const handleSigterm = () => handleSignal('SIGTERM');
 
-        process.once('SIGINT', handleSigint);
-        process.once('SIGTERM', handleSigterm);
+        if (options.signal) {
+            if (options.signal.aborted) {
+                handleSigint();
+            } else {
+                options.signal.addEventListener('abort', handleSigint, { once: true });
+            }
+        } else {
+            process.once('SIGINT', handleSigint);
+            process.once('SIGTERM', handleSigterm);
+        }
 
         for (const child of children) {
             child.once('error', error => {

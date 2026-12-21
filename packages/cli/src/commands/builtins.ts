@@ -11,7 +11,6 @@ import { mcpCommandDef } from './mcp/command.js';
 import { migrateCommandDef } from './migrate/command.js';
 import { pluginsCommandDef } from './plugins/command.js';
 import { schemaCommandDef } from './schema/command.js';
-import { startCommandDef } from './start/command.js';
 
 /**
  * Built-in CLI commands in registration order.
@@ -20,7 +19,6 @@ import { startCommandDef } from './start/command.js';
 export const builtinCommandDefs: CliCommandNode[] = [
     addCommandDef,
     buildCommandDef,
-    startCommandDef,
     migrateCommandDef,
     codemodCommandDef,
     schemaCommandDef,

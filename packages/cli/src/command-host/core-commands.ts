@@ -22,6 +22,7 @@ import { revertMigrationDefinition } from '../commands/migrate/revert-migration/
 import { runMigrationDefinition } from '../commands/migrate/run-migration/run-migration.command.js';
 import { migrateUpgradeDefinitions } from '../commands/migrate/upgrade/upgrade.commands.js';
 import { seedDefinition } from '../commands/seed/seed.command.js';
+import { startDefinition } from '../commands/start/start.command.js';
 import { storeCheckDefinition } from '../commands/store/check/store-check.command.js';
 import { storeMergeDefinition } from '../commands/store/merge/store-merge.command.js';
 import { superadminRestoreDefinition } from '../commands/superadmin/restore/superadmin-restore.command.js';
@@ -53,6 +54,7 @@ export const coreCommandDefinitions: CommandDefinition[] = [
     runMigrationDefinition,
     ...migrateUpgradeDefinitions,
     seedDefinition,
+    startDefinition,
     storeCheckDefinition,
     storeMergeDefinition,
     superadminRestoreDefinition,
