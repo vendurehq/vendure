@@ -640,12 +640,13 @@ function sellerOfferCondition(
     if (!assignment.sellerOffers) {
         return;
     }
-    const listingAlias = `${alias}__sellerlisting${n}`;
+    // Short names, as in whereSellerSells(): Postgres cuts identifiers at 63 characters
+    const listingAlias = `sc${n}_listing`;
     const sub = qb.subQuery().select('1').from(Listing, listingAlias);
     if (assignment.sellerOffers === 'variant') {
         sub.where(`${listingAlias}.productVariantId = ${alias}.id`);
     } else {
-        const variantAlias = `${alias}__sellerVariant${n}`;
+        const variantAlias = `sc${n}_variant`;
         sub.innerJoin(
             ProductVariant,
             variantAlias,

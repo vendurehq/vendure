@@ -69,9 +69,11 @@ function setUp(
             let sellerId: ID | undefined;
             const qb = {
                 select: vi.fn().mockReturnThis(),
-                andWhere: vi.fn((_sql: string, params?: { listing__sellsSellerId?: ID }) => {
-                    if (params?.listing__sellsSellerId != null) {
-                        sellerId = params.listing__sellsSellerId;
+                expressionMap: { parameters: {} },
+                setParameter: vi.fn().mockReturnThis(),
+                andWhere: vi.fn((_sql: string, params?: { sellerSells0Seller?: ID }) => {
+                    if (params?.sellerSells0Seller != null) {
+                        sellerId = params.sellerSells0Seller;
                     }
                     return qb;
                 }),

@@ -17,6 +17,8 @@ describe('StoreService', () => {
         const listingQuery: Record<string, unknown> = { getExists: exists };
         const where = vi.fn(() => listingQuery);
         Object.assign(listingQuery, {
+            expressionMap: { parameters: {} },
+            setParameter: () => listingQuery,
             where,
             andWhere: where,
             subQuery: () => ({
@@ -95,8 +97,8 @@ describe('StoreService', () => {
         const parameters = Object.assign({}, ...where.mock.calls.map((call: unknown[]) => call[1] ?? {}));
         expect(parameters).toEqual({
             storeId: 2,
-            listing__sellsSellerId: 7,
-            listing__sellsListed: ListingStatus.LISTED,
+            sellerSells0Seller: 7,
+            sellerSells0Listed: ListingStatus.LISTED,
         });
     });
 });

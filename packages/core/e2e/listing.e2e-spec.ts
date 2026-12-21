@@ -128,6 +128,27 @@ const createSellerDocument = graphql(`
     }
 `);
 
+const collectionStoreListingStatusesDocument = graphql(`
+    query ListingCollectionStoreListingStatuses($options: CollectionListOptions) {
+        collections(options: $options) {
+            items {
+                id
+                storeListingStatus
+            }
+        }
+    }
+`);
+
+const shopProductIdsDocument = shopGraphql(`
+    query ListingShopProductIds($options: ProductListOptions) {
+        products(options: $options) {
+            items {
+                id
+            }
+        }
+    }
+`);
+
 describe('Listing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -570,7 +591,7 @@ describe('Listing', () => {
     // The storeListingStatus field, the storeListingStatus filter of a list of the Store's members
     // and productStoreListings give each Product the same status. A Product without a row is
     // LISTED only if the Store has it implicitly, also when a Seller's Listing makes it a member.
-    it('gives a Product the same storeListingStatus in the field, the list filter and productStoreListings', async () => {
+    it('gives the same storeListingStatus in the field, the list filter and productStoreListings', async () => {
         const storeId = await createListingStore('listing-agree');
         const connection = server.app.get(TransactionalConnection).rawConnection;
         const expected: Record<string, StoreListingStatus> = {
@@ -633,6 +654,49 @@ describe('Listing', () => {
                     ids: members.filter(id => expected[id] === status).sort(),
                 });
             }
+
+            // The ProductVariant and Collection lists of the Store build the same catalog conditions,
+            // and the Shop API Product list the Seller offer condition inside them, which the
+            // Postgres run of this suite checks
+            const byStatus = (items: Array<{ id: string; storeListingStatus?: string | null }>) =>
+                Object.fromEntries(
+                    Object.values(StoreListingStatus).map(status => [
+                        status,
+                        items
+                            .filter(item => item.storeListingStatus === status)
+                            .map(item => item.id)
+                            .sort(),
+                    ]),
+                );
+            const { productVariants } = await adminClient.query(adminVariantsDocument, {
+                options: { filter: { productId: { in: ids } }, take: 100 },
+            });
+            expect(
+                productVariants.items.find(v => v.id === `T_${String(sellerVariant.id)}`)?.storeListingStatus,
+            ).toBe(StoreListingStatus.NOT_LISTED);
+            for (const status of Object.values(StoreListingStatus)) {
+                const { productVariants: filtered } = await adminClient.query(adminVariantsDocument, {
+                    options: {
+                        filter: { productId: { in: ids }, storeListingStatus: { eq: status } },
+                        take: 100,
+                    },
+                });
+                expect(filtered.items.map(v => v.id).sort()).toEqual(byStatus(productVariants.items)[status]);
+            }
+            const { collections } = await adminClient.query(collectionStoreListingStatusesDocument, {
+                options: { take: 100 },
+            });
+            for (const status of Object.values(StoreListingStatus)) {
+                const { collections: filtered } = await adminClient.query(
+                    collectionStoreListingStatusesDocument,
+                    { options: { filter: { storeListingStatus: { eq: status } }, take: 100 } },
+                );
+                expect(filtered.items.map(c => c.id).sort()).toEqual(byStatus(collections.items)[status]);
+            }
+            const { products: shopProducts } = await shopClient.query(shopProductIdsDocument, {
+                options: { filter: { id: { in: ids } } },
+            });
+            expect(shopProducts.items.map(p => p.id).sort()).toEqual(['T_10', 'T_12', 'T_14']);
         } finally {
             asStore(E2E_DEFAULT_CHANNEL_TOKEN);
             await connection.getRepository(Product).update(12, { ownerStoreId: null });
