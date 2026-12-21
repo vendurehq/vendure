@@ -116,7 +116,7 @@ export class MarketService {
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
         const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
-        return this.findAllOfStore(ctx, id, options, relations);
+        return this.findByStore(ctx, id, options, relations);
     }
 
     /**
@@ -164,7 +164,7 @@ export class MarketService {
      *
      * @since 4.0.0
      */
-    async findAllOfSeller(
+    async findBySeller(
         ctx: RequestContext,
         sellerId: ID,
         storeId?: ID | null,
@@ -202,7 +202,7 @@ export class MarketService {
      *
      * @since 4.0.0
      */
-    findAllOfStore(
+    findByStore(
         ctx: RequestContext,
         storeId: ID,
         options?: ListQueryOptions<Market>,

@@ -86,7 +86,7 @@ export class SalesChannelService {
             storeId,
             'error.sales-channel-store-required',
         );
-        return this.findAllOfStore(ctx, id, options, relations);
+        return this.findByStore(ctx, id, options, relations);
     }
 
     /**
@@ -97,7 +97,7 @@ export class SalesChannelService {
      *
      * @since 4.0.0
      */
-    findAllOfStore(
+    findByStore(
         ctx: RequestContext,
         storeId: ID,
         options?: ListQueryOptions<SalesChannel>,

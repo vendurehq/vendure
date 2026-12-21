@@ -108,12 +108,12 @@ type CacheEntry<T> = { value: Promise<T>; expires: number; resolved?: boolean };
 
 /**
  * @description
- * Options for {@link StoreService}`.findCovered()`.
+ * Options for {@link StoreService}`.findAll()`.
  *
  * @docsCategory services
  * @since 4.0.0
  */
-export interface FindCoveredStoresOptions {
+export interface FindStoresOptions {
     /**
      * @description
      * Only the Stores in which the active user holds one of these permissions. Without it, any
@@ -288,10 +288,10 @@ export class StoreService {
      * as that of a server-side task, covers every Store. With `options.poolId`, only the covered
      * Stores of that CustomerPool are returned.
      */
-    async findCovered(
+    async findAll(
         ctx: RequestContext,
         listOptions?: ListQueryOptions<Store>,
-        options: FindCoveredStoresOptions = {},
+        options: FindStoresOptions = {},
     ): Promise<PaginatedList<Store>> {
         const qb = this.listQueryBuilder.build(Store, listOptions, {
             ctx,
@@ -314,12 +314,12 @@ export class StoreService {
 
     /**
      * @description
-     * Returns the Store if the active user covers it, as findCovered() decides.
+     * Returns the Store if the active user covers it, as findAll() decides.
      */
     async findOne(
         ctx: RequestContext,
         id: ID,
-        options: Omit<FindCoveredStoresOptions, 'poolId'> = {},
+        options: Omit<FindStoresOptions, 'poolId'> = {},
     ): Promise<Store | undefined> {
         const storeIds = await this.getCoveredStoreIds(ctx, options);
         if (storeIds && !storeIds.some(storeId => idsAreEqual(storeId, id))) {
@@ -331,13 +331,13 @@ export class StoreService {
 
     /**
      * @description
-     * Returns the ids of the Stores which the active user covers, as findCovered() decides, or
+     * Returns the ids of the Stores which the active user covers, as findAll() decides, or
      * `undefined` when they cover every Store. Use it to narrow a query of Store-keyed rows (for
      * example a Listing per Store) to the covered Stores without loading them.
      */
     async getCoveredStoreIds(
         ctx: RequestContext,
-        options: Omit<FindCoveredStoresOptions, 'relations' | 'poolId'> = {},
+        options: Omit<FindStoresOptions, 'relations' | 'poolId'> = {},
     ): Promise<ID[] | undefined> {
         const visible = await this.roleService.getActiveUserVisibleScopes(ctx, options.permissions);
         let storeIds: ID[] | undefined = visible && !visible.all ? visible.storeIds : undefined;

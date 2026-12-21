@@ -159,12 +159,12 @@ describe('Scope visibility', () => {
 
         const stores = await server.app
             .get(StoreService)
-            .findCovered(ctx, undefined, { permissions: [Permission.ReadSeller] });
+            .findAll(ctx, undefined, { permissions: [Permission.ReadSeller] });
         // A Seller assignment covers no Store
         expect(stores.items).toEqual([]);
         const sellers = await server.app
             .get(SellerService)
-            .findAllVisible(ctx, undefined, [Permission.ReadSeller]);
+            .findAll(ctx, undefined, { permissions: [Permission.ReadSeller] });
         expect(sellers.items).toHaveLength(1);
         const { entityIdStrategy } = server.app.get(ConfigService).entityOptions;
         expect(idsAreEqual(sellers.items[0].id, entityIdStrategy.decodeId(sellerTwo))).toBe(true);
@@ -184,7 +184,7 @@ describe('Scope visibility', () => {
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', user });
         const sellerStores = await server.app
             .get(StoreService)
-            .findCovered(ctx, undefined, { permissions: [Permission.ReadSeller] });
+            .findAll(ctx, undefined, { permissions: [Permission.ReadSeller] });
         expect(sellerStores.items.map(store => store.code)).toEqual(['visibility-b']);
         const { sellers } = await adminClient.query(SELLERS);
         // A Seller is not linked to the Store, so ReadSeller in Store B shows no Seller

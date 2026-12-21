@@ -65,35 +65,20 @@ export class SellerService {
         await this.ensureDefaultSellerExists();
     }
 
-    findAll(
-        ctx: RequestContext,
-        options?: ListQueryOptions<Seller>,
-    ): Promise<PaginatedList<Translated<Seller>>> {
-        return this.listQueryBuilder
-            .build(Seller, options, { ctx })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({
-                items: items.map(seller => this.translator.translate(seller, ctx)),
-                totalItems,
-            }));
-    }
-
     /**
      * @description
      * Lists the Sellers the active user may see: every Seller for a user who holds one of the
-     * `permissions` globally, and otherwise the Sellers they hold one for, and those of the
-     * Stores they hold one on. The totals and the pagination count only the
-     * visible rows. A context with no active user is not restricted.
-     *
-     * @since 4.0.0
+     * `permissions` globally, and otherwise the Sellers they hold one for. Without `permissions`,
+     * any permission counts. The totals and the pagination count only the visible rows. A context
+     * with no active user is not restricted.
      */
-    async findAllVisible(
+    async findAll(
         ctx: RequestContext,
-        options: ListQueryOptions<Seller> | undefined,
-        permissions: Permission[],
+        options?: ListQueryOptions<Seller>,
+        findOptions: { permissions?: Permission[] } = {},
     ): Promise<PaginatedList<Translated<Seller>>> {
         const qb = this.listQueryBuilder.build(Seller, options, { ctx });
-        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, findOptions.permissions);
         if (visible && !visible.all) {
             qb.andWhere(
                 new Brackets(visibleQb => {
@@ -115,7 +100,7 @@ export class SellerService {
      * Returns the Seller with the given id if visible in the current context.
      *
      * On the Admin API (or when `options.permissions` is specified), visibility follows the same
-     * scope rules as {@link findAllVisible}: global permission or permission on the Seller itself.
+     * scope rules as {@link findAll}: global permission or permission on the Seller itself.
      * Pass `{ includeListedStores: true }`
      * for entity field resolvers (such as `Listing.seller` and `Order.seller`) or Store-scoped
      * `taxOrigins` updates where a Store in which the Seller has a Listing may also read the Seller.
@@ -193,7 +178,7 @@ export class SellerService {
 
     /**
      * Whether the Seller is within the active user's visible scopes for the given permissions.
-     * Matches `findAllVisible()`: global permission or permission on the Seller itself. When `includeListedStores` is true
+     * Matches `findAll()`: global permission or permission on the Seller itself. When `includeListedStores` is true
      * (used by entity field resolvers such as `Listing.seller` and `Order.seller`, and for
      * Store-scoped `taxOrigins` updates), a Store where the Seller has a Listing also counts.
      */
