@@ -9,7 +9,6 @@ import {
     MutationUpdateGlobalSettingsArgs,
     Permission,
     ServerConfig,
-    UpdateGlobalSettingsResult,
 } from '@vendure/common/lib/generated-types';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import {
@@ -24,8 +23,7 @@ import {
 } from 'graphql';
 
 import { getAllPermissionsMetadata } from '../../../common/constants';
-import { ErrorResultUnion } from '../../../common/error/error-result';
-import { DefaultLanguageInUseError } from '../../../common/error/generated-graphql-admin-errors';
+import { UserInputError } from '../../../common/error/errors';
 import { PermissionScope } from '../../../common/permission-definition';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -100,7 +98,7 @@ export class GlobalSettingsResolver {
     async updateGlobalSettings(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateGlobalSettingsArgs,
-    ): Promise<ErrorResultUnion<UpdateGlobalSettingsResult, GlobalSettings>> {
+    ): Promise<GlobalSettings> {
         // The default languages of the Stores and Markets must stay available
         const { availableLanguages } = args.input;
         if (availableLanguages) {
@@ -113,7 +111,7 @@ export class GlobalSettingsResolver {
                 })),
             ].filter(holder => !availableLanguages.includes(holder.defaultLanguageCode));
             if (holders.length) {
-                return new DefaultLanguageInUseError({
+                throw new UserInputError('error.default-language-in-use', {
                     language: [...new Set(holders.map(h => h.defaultLanguageCode))].join(', '),
                     codes: [...new Set(holders.map(h => h.code))].join(', '),
                 });

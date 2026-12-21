@@ -3,23 +3,13 @@ type Query {
 }
 
 type Mutation {
-    updateGlobalSettings(input: UpdateGlobalSettingsInput!): UpdateGlobalSettingsResult!
+    """
+    Update the GlobalSettings. Fails if `availableLanguages` leaves out the default language of a
+    Store or a Market.
+    """
+    updateGlobalSettings(input: UpdateGlobalSettingsInput!): GlobalSettings!
 }
 
 input UpdateGlobalSettingsInput {
     availableLanguages: [LanguageCode!]
 }
-
-"""
-Returned when the default LanguageCode of a Store or a Market is no longer found in the
-`availableLanguages` of the GlobalSettings. Since 4.0.0
-"""
-type DefaultLanguageInUseError implements ErrorResult {
-    errorCode: ErrorCode!
-    message: String!
-    language: String!
-    "The codes of the Stores and Markets whose default language it is"
-    codes: String!
-}
-
-union UpdateGlobalSettingsResult = GlobalSettings | DefaultLanguageInUseError

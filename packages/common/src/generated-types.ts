@@ -2154,19 +2154,6 @@ export type DateTimeStructFieldConfig = StructField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
-/**
- * Returned when the default LanguageCode of a Store or a Market is no longer found in the
- * `availableLanguages` of the GlobalSettings. Since 4.0.0
- */
-export type DefaultLanguageInUseError = ErrorResult & {
-  __typename?: 'DefaultLanguageInUseError';
-  /** The codes of the Stores and Markets whose default language it is */
-  codes: Scalars['String']['output'];
-  errorCode: ErrorCode;
-  language: Scalars['String']['output'];
-  message: Scalars['String']['output'];
-};
-
 export type DeleteAssetInput = {
   assetId: Scalars['ID']['input'];
   force?: InputMaybe<Scalars['Boolean']['input']>;
@@ -2283,7 +2270,6 @@ export enum ErrorCode {
   COUPON_CODE_LIMIT_ERROR = 'COUPON_CODE_LIMIT_ERROR',
   CREATE_FULFILLMENT_ERROR = 'CREATE_FULFILLMENT_ERROR',
   CUSTOMER_HAS_NO_USER_ERROR = 'CUSTOMER_HAS_NO_USER_ERROR',
-  DEFAULT_LANGUAGE_IN_USE_ERROR = 'DEFAULT_LANGUAGE_IN_USE_ERROR',
   DUPLICATE_COUPON_CODE_ERROR = 'DUPLICATE_COUPON_CODE_ERROR',
   DUPLICATE_ENTITY_ERROR = 'DUPLICATE_ENTITY_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
@@ -4019,7 +4005,11 @@ export type Mutation = {
   updateFacetValue: FacetValue;
   /** Update one or more FacetValues */
   updateFacetValues: Array<FacetValue>;
-  updateGlobalSettings: UpdateGlobalSettingsResult;
+  /**
+   * Update the GlobalSettings. Fails if `availableLanguages` leaves out the default language of a
+   * Store or a Market.
+   */
+  updateGlobalSettings: GlobalSettings;
   /** Update a Market. The code of a Store's default Market can't be changed. Since 4.0.0 */
   updateMarket: Market;
   updateOrderNote: HistoryEntry;
@@ -9984,8 +9974,6 @@ export type UpdateGlobalSettingsInput = {
   availableLanguages?: InputMaybe<Array<LanguageCode>>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
 };
-
-export type UpdateGlobalSettingsResult = DefaultLanguageInUseError | GlobalSettings;
 
 export type UpdateMarketInput = {
   availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;

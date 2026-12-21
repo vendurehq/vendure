@@ -85,7 +85,7 @@
         "core.customer-pool-code-required",
         "core.database-not-supported-by-default-search-plugin",
         "core.default-channel-not-found",
-        "core.default-language-in-use-error",
+        "core.default-language-in-use",
         "core.duplicate-coupon-code-error",
         "core.duplicate-entity-error",
         "core.email-address-already-exists-for-administrator",
@@ -346,7 +346,7 @@
     "aliases": {
         "core.api-key-role-channel-not-assigned": "core.role-not-assignable-at-scope",
         "core.cannot-delete-default-channel": "core.cannot-delete-only-store",
-        "core.channel-default-language-error": "core.default-language-in-use-error",
+        "core.channel-default-language-error": "core.default-language-in-use",
         "core.channel-not-found": "core.sales-channel-not-found",
         "core.channel-stock-setting-cannot-be-null": "core.store-stock-setting-cannot-be-null",
         "core.currency-not-available-in-channel": "core.currency-not-in-market",
