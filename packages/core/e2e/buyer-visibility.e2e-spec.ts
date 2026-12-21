@@ -282,7 +282,9 @@ describe('Buyer visibility', () => {
                 input: { streetLine1: '1 Test Street', countryCode: 'GB' },
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            });
 
             await adminClient.query(setCatalogDocument, {
                 input: {
@@ -1134,7 +1136,9 @@ describe('Buyer visibility', () => {
                 input: { streetLine1: '1 Test Street', countryCode: 'GB' },
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            });
             const blocked = await shopClient.query(checkoutDocument, { state: 'ArrangingPayment' });
             expect(blocked.transitionOrderToState).toMatchObject({
                 lines: [{ productVariantId: 'T_6', reason: 'UNAVAILABLE' }],

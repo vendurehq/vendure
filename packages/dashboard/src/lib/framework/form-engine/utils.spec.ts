@@ -1369,10 +1369,10 @@ describe('getChangedCustomFields', () => {
 
 describe('removeStoreScopedCustomFields', () => {
     const config = [
-        { name: 'infoUrl', type: 'string', scope: 'global' },
-        { name: 'storeNote', type: 'string', scope: 'store' },
-        { name: 'storeAsset', type: 'relation', scope: 'store' },
-        { name: 'storeAssets', type: 'relation', scope: 'store' },
+        { name: 'infoUrl', type: 'string', scope: 'GLOBAL' },
+        { name: 'storeNote', type: 'string', scope: 'STORE' },
+        { name: 'storeAsset', type: 'relation', scope: 'STORE' },
+        { name: 'storeAssets', type: 'relation', scope: 'STORE' },
     ];
 
     it('removes the Store-scoped fields, also under the input names of a relation', () => {
@@ -1395,9 +1395,9 @@ describe('removeStoreScopedCustomFields', () => {
 
     it('keeps a field named like the input of a relation when the Store-scoped field is none', () => {
         const brandConfig = [
-            { name: 'brand', type: 'string', scope: 'store' },
-            { name: 'brandId', type: 'string', scope: 'global' },
-            { name: 'brandIds', type: 'string', scope: 'global' },
+            { name: 'brand', type: 'string', scope: 'STORE' },
+            { name: 'brandId', type: 'string', scope: 'GLOBAL' },
+            { name: 'brandIds', type: 'string', scope: 'GLOBAL' },
         ];
         const values = { customFields: { brand: 'Acme', brandId: 'acme-1', brandIds: 'acme-1,acme-2' } };
 

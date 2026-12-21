@@ -24,7 +24,6 @@ import {
     deleteAdministratorDocument,
     getAdministratorsDocument,
     removeRolesFromUserDocument,
-    updateAdministratorDocument,
     updateRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -477,7 +476,7 @@ describe('Role resolver', () => {
                         firstName: 'Dr',
                         lastName: 'Evil',
                         emailAddress: 'drevil@test.com',
-                        roleIds: [superAdminRole.id],
+                        roleAssignments: [{ roleId: superAdminRole.id, scope: globalScope }],
                         password: 'test',
                     },
                 });
@@ -509,7 +508,9 @@ describe('Role resolver', () => {
                         firstName: 'Dr',
                         lastName: 'Evil',
                         emailAddress: 'drevil@test.com',
-                        roleIds: [orderReaderRole.id],
+                        roleAssignments: [
+                            { roleId: orderReaderRole.id, scope: storeScope(secondChannel.storeId) },
+                        ],
                         password: 'test',
                     },
                 });
@@ -535,7 +536,9 @@ describe('Role resolver', () => {
                     firstName: 'Admin',
                     lastName: 'Creator',
                     emailAddress: 'admincreator@test.com',
-                    roleIds: [adminCreatorRole.id],
+                    roleAssignments: [
+                        { roleId: adminCreatorRole.id, scope: storeScope(secondChannel.storeId) },
+                    ],
                     password: 'test',
                 },
             });
@@ -610,10 +613,9 @@ describe('Role resolver', () => {
             ]);
         });
 
-        // assignRoleToAdministrator writes through the same guarded path as
-        // assignRolesToUser: a Role the actor could not grant is refused even when it has
-        // no assignments and is therefore readable.
-        it('limited admin cannot grant a Role it does not hold via assignRoleToAdministrator', async () => {
+        // A Role the actor could not grant is refused even when it has no assignments and is
+        // therefore readable.
+        it('limited admin cannot grant a Role it does not hold via assignRolesToUser', async () => {
             adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             const { createRole } = await adminClient.query(createRoleDocument, {
@@ -624,9 +626,11 @@ describe('Role resolver', () => {
             adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials(limitedAdmin.emailAddress, 'test');
             await assertThrowsWithMessage(async () => {
-                await adminClient.query(assignRoleToAdministratorDocument, {
-                    administratorId: limitedAdmin.id,
-                    roleId: unheldRole.id,
+                await adminClient.query(assignRolesToUserDocument, {
+                    input: {
+                        userId: limitedAdmin.user.id,
+                        assignments: [{ roleId: unheldRole.id, scope: storeScope(secondChannel.storeId) }],
+                    },
                 });
             }, 'Active user does not have sufficient permissions')();
         });
@@ -634,10 +638,12 @@ describe('Role resolver', () => {
         it(
             'limited admin cannot update Administrator with Role containing permissions it itself lacks',
             assertThrowsWithMessage(async () => {
-                await adminClient.query(updateAdministratorDocument, {
+                await adminClient.query(assignRolesToUserDocument, {
                     input: {
-                        id: adminCreatorAdministrator.id,
-                        roleIds: [adminCreatorRole.id, orderReaderRole.id],
+                        userId: adminCreatorAdministrator.user.id,
+                        assignments: [
+                            { roleId: orderReaderRole.id, scope: storeScope(secondChannel.storeId) },
+                        ],
                     },
                 });
             }, 'Active user does not have sufficient permissions'),
@@ -1541,14 +1547,6 @@ export const deleteRoleDocument = graphql(`
         deleteRole(id: $id) {
             result
             message
-        }
-    }
-`);
-
-export const assignRoleToAdministratorDocument = graphql(`
-    mutation AssignRoleToAdministrator($administratorId: ID!, $roleId: ID!) {
-        assignRoleToAdministrator(administratorId: $administratorId, roleId: $roleId) {
-            id
         }
     }
 `);

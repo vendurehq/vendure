@@ -257,7 +257,7 @@ function request(storeId: string, rows: ReviewRow[], drafts: Draft[], precision:
 export function samePrice(a: PreviewResult, b: PreviewResult) {
     return (
         a.status === b.status &&
-        a.isPurchasable === b.isPurchasable &&
+        a.reason === b.reason &&
         a.source === b.source &&
         a.priceListId === b.priceListId &&
         a.amount === b.amount &&

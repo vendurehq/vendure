@@ -197,14 +197,25 @@ export class PriceListService {
 
     /**
      * @description
+     * Returns the Markets that the list names. A list which names none applies in every Market of
+     * its currency.
+     *
+     * @since 4.0.0
+     */
+    async getMarkets(ctx: RequestContext, list: PriceList): Promise<Market[]> {
+        if (list.markets) {
+            return list.markets;
+        }
+        return this.getMarketsLoader(ctx).load(list.id);
+    }
+
+    /**
+     * @description
      * Returns the ids of the Markets that the list names. A list which names none applies in every
      * Market of its currency.
      */
     async getMarketIds(ctx: RequestContext, list: PriceList): Promise<ID[]> {
-        if (list.markets) {
-            return list.markets.map(market => market.id);
-        }
-        return this.getMarketIdsLoader(ctx).load(list.id);
+        return (await this.getMarkets(ctx, list)).map(market => market.id);
     }
 
     /**
@@ -298,21 +309,19 @@ export class PriceListService {
         return entry.priceList ?? (await this.getEntryPriceListLoader(ctx).load(entry.priceListId));
     }
 
-    private getMarketIdsLoader(ctx: RequestContext): DataLoader<ID, ID[], string> {
+    private getMarketsLoader(ctx: RequestContext): DataLoader<ID, Market[], string> {
         return this.requestContextCache.get(
             ctx,
-            'PriceListService.marketIdsLoader',
+            'PriceListService.marketsLoader',
             () =>
-                new DataLoader<ID, ID[], string>(
+                new DataLoader<ID, Market[], string>(
                     async priceListIds => {
                         const lists = await this.connection.getRepository(ctx, PriceList).find({
                             where: { id: In([...priceListIds]) },
                             relations: { markets: true },
-                            select: { id: true, markets: { id: true } },
+                            select: { id: true },
                         });
-                        const byId = new Map(
-                            lists.map(l => [String(l.id), (l.markets ?? []).map(m => m.id)]),
-                        );
+                        const byId = new Map(lists.map(l => [String(l.id), l.markets ?? []]));
                         return priceListIds.map(id => byId.get(String(id)) ?? []);
                     },
                     { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },

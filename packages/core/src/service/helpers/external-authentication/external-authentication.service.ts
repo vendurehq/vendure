@@ -278,12 +278,12 @@ export class ExternalAuthenticationService {
             roleId: role.id,
             scope: { storeId: scope.storeId ?? null, sellerId: scope.sellerId ?? null },
         }));
-        // A Role in `roles` is assigned as the `roleIds` inputs assign a global Role: at the
-        // request's scope, and the SuperAdmin Role globally. A Role owned by a Store or Seller
+        // A global Role in `roles` is assigned at the request's scope, and the SuperAdmin Role
+        // globally. A Role owned by a Store or Seller
         // is assigned there, the only scope it allows.
         const roles = config.roles ?? [];
         pairs.push(
-            ...(await this.roleAssignmentService.getDeprecatedInputPairs(
+            ...(await this.roleAssignmentService.getPairsAtRequestScope(
                 ctx,
                 roles.filter(role => this.roleService.isGlobalRole(role)).map(role => role.id),
             )),

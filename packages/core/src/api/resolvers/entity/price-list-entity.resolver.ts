@@ -29,6 +29,11 @@ export class PriceListAdminEntityResolver {
     }
 
     @ResolveField()
+    markets(@Ctx() ctx: RequestContext, @Parent() priceList: PriceList) {
+        return this.priceListService.getMarkets(ctx, priceList);
+    }
+
+    @ResolveField()
     async targets(@Ctx() ctx: RequestContext, @Parent() priceList: PriceList) {
         const targets = await this.priceListService.getTargets(ctx, priceList);
         return targets.map(({ type, targetId }) => ({

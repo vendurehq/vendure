@@ -221,7 +221,7 @@ test.describe('The Store of a new payment method', () => {
     test.afterAll(async () => {
         if (paymentMethodId) {
             await fixtures.gql(
-                `mutation ($id: ID!) { deletePaymentMethod(id: $id, force: true) { result } }`,
+                `mutation ($id: ID!) { deletePaymentMethod(id: $id) { result } }`,
                 { id: paymentMethodId },
                 storeCode,
             );

@@ -7,7 +7,7 @@ import {
     BuyerPricePreviewSource,
     BuyerPricePreviewStatus,
     BuyerPricePreviewTaxStatus,
-    NotPurchasableReason,
+    NotPurchasableCause,
     Permission,
     PriceListEntryType,
 } from '@vendure/common/lib/generated-types';
@@ -485,16 +485,15 @@ export class PricePreview {
                 continue;
             }
             const { buyerPrice, purchasable } = offer;
-            const reason = purchasable.reason && NotPurchasableReason[purchasable.reason];
+            const reason = purchasable.reason && NotPurchasableCause[purchasable.reason];
             const result: BuyerPricePreviewResult = {
                 ...unknownResult(),
                 status:
-                    reason === NotPurchasableReason.PRICE_MISSING
+                    reason === NotPurchasableCause.PRICE_MISSING
                         ? BuyerPricePreviewStatus.MISSING
                         : reason
                           ? BuyerPricePreviewStatus.UNAVAILABLE
                           : BuyerPricePreviewStatus.PRICED,
-                isPurchasable: purchasable.isPurchasable,
                 reason,
             };
             results.set(key, result);
@@ -533,7 +532,7 @@ export class PricePreview {
             }
             if (applicable && (!result.pricesIncludeTax || included)) {
                 result.price = buyerPrice.price;
-                result.taxStatus = BuyerPricePreviewTaxStatus.ESTIMATED;
+                result.taxStatus = BuyerPricePreviewTaxStatus.ESTIMATE;
                 result.estimatedPriceWithTax = buyerPrice.priceWithTax;
             } else if (result.pricesIncludeTax === false) {
                 result.price = buyerPrice.price;

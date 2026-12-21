@@ -112,7 +112,9 @@ describe('Checkout with a custom OrderPricingStrategy', () => {
         await shopClient.query(setShippingAddressDocument, {
             input: { streetLine1: '1 Test Street', countryCode: 'GB' },
         });
-        await shopClient.query(setShippingMethodDocument, { id: [createShippingMethod.id] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId: createShippingMethod.id }],
+        });
 
         toggledMethodEligible = false;
         const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {

@@ -198,7 +198,10 @@ describe('Multiple shipping orders', () => {
         expect(eligibleShippingMethods.map(m => m.id).includes(greaterThan100MethodId)).toBe(true);
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [lessThan100MethodId, greaterThan100MethodId],
+            shippingMethods: [
+                { shippingMethodId: lessThan100MethodId },
+                { shippingMethodId: greaterThan100MethodId },
+            ],
         });
 
         orderResultGuard.assertSuccess(setOrderShippingMethod);
@@ -214,7 +217,7 @@ describe('Multiple shipping orders', () => {
     // methods that were set
     it('keeps the remaining shipping line when fewer shipping methods are set', async () => {
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [lessThan100MethodId],
+            shippingMethods: [{ shippingMethodId: lessThan100MethodId }],
         });
         orderResultGuard.assertSuccess(setOrderShippingMethod);
 
@@ -229,7 +232,10 @@ describe('Multiple shipping orders', () => {
 
         // Restore both shipping methods for the following tests
         const { setOrderShippingMethod: restored } = await shopClient.query(setShippingMethodDocument, {
-            id: [lessThan100MethodId, greaterThan100MethodId],
+            shippingMethods: [
+                { shippingMethodId: lessThan100MethodId },
+                { shippingMethodId: greaterThan100MethodId },
+            ],
         });
         orderResultGuard.assertSuccess(restored);
         const restoredOrder = await getInternalOrder(restored.id);
@@ -278,13 +284,16 @@ describe('Multiple shipping orders', () => {
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_11', quantity: 1 });
         const { setOrderShippingMethod: both } = await shopClient.query(setShippingMethodDocument, {
-            id: [lessThan100MethodId, greaterThan100MethodId],
+            shippingMethods: [
+                { shippingMethodId: lessThan100MethodId },
+                { shippingMethodId: greaterThan100MethodId },
+            ],
         });
         orderResultGuard.assertSuccess(both);
         expect(both.shippingWithTax).toBe(3000);
 
         const { setOrderShippingMethod: one } = await shopClient.query(setShippingMethodDocument, {
-            id: [greaterThan100MethodId],
+            shippingMethods: [{ shippingMethodId: greaterThan100MethodId }],
         });
         orderResultGuard.assertSuccess(one);
 
@@ -314,7 +323,10 @@ describe('Multiple shipping orders', () => {
             },
         });
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [lessThan100MethodId, greaterThan100MethodId],
+            shippingMethods: [
+                { shippingMethodId: lessThan100MethodId },
+                { shippingMethodId: greaterThan100MethodId },
+            ],
         });
         orderResultGuard.assertSuccess(setOrderShippingMethod);
         await shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' });
@@ -327,7 +339,7 @@ describe('Multiple shipping orders', () => {
         await adminClient.query(adminTransitionToStateDocument, { id: orderId, state: 'Modifying' });
 
         const { modifyOrder: dryRun } = await adminClient.query(modifyOrderDocument, {
-            input: { dryRun: true, orderId, shippingMethodIds: [lessThan100MethodId] },
+            input: { dryRun: true, orderId, shippingMethods: [{ shippingMethodId: lessThan100MethodId }] },
         });
         modificationGuard.assertSuccess(dryRun);
         expect(dryRun.shippingWithTax).toBe(1000);
@@ -337,7 +349,7 @@ describe('Multiple shipping orders', () => {
             input: {
                 dryRun: false,
                 orderId,
-                shippingMethodIds: [lessThan100MethodId],
+                shippingMethods: [{ shippingMethodId: lessThan100MethodId }],
                 refunds: [{ paymentId: placed.payments![0].id, reason: 'removed shipping method' }],
             },
         });
@@ -358,12 +370,15 @@ describe('Multiple shipping orders', () => {
             input: { streetLine1: '12 the street', postalCode: '123456', countryCode: 'US' },
         });
         const { setOrderShippingMethod: both } = await shopClient.query(setShippingMethodDocument, {
-            id: [lessThan100MethodId, greaterThan100MethodId],
+            shippingMethods: [
+                { shippingMethodId: lessThan100MethodId },
+                { shippingMethodId: greaterThan100MethodId },
+            ],
         });
         orderResultGuard.assertSuccess(both);
 
-        await expect(shopClient.query(setShippingMethodDocument, { id: [] })).rejects.toThrow(
-            "Provide exactly one of the 'shippingMethodId' and 'shippingMethods' arguments",
+        await expect(shopClient.query(setShippingMethodDocument, { shippingMethods: [] })).rejects.toThrow(
+            "Provide at least one shipping method in 'shippingMethods'",
         );
 
         const order = await getInternalOrder(both.id);

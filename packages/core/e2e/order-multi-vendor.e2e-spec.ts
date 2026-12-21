@@ -258,9 +258,12 @@ describe('Multi-vendor orders', () => {
         ]);
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [
-                eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id,
-                eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!.id,
+            shippingMethods: [
+                { shippingMethodId: eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id },
+                {
+                    shippingMethodId: eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!
+                        .id,
+                },
             ],
         });
 
@@ -592,7 +595,12 @@ describe('Multi-vendor orders', () => {
             const { setOrderShippingMethod: setSellerOnlyShipping } = await shopClient.query(
                 setShippingMethodDocument,
                 {
-                    id: [sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!.id],
+                    shippingMethods: [
+                        {
+                            shippingMethodId: sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!
+                                .id,
+                        },
+                    ],
                 },
             );
             orderResultGuard.assertSuccess(setSellerOnlyShipping);
@@ -635,7 +643,10 @@ describe('Multi-vendor orders', () => {
             const { setOrderShippingMethod: setMixedShipping } = await shopClient.query(
                 setShippingMethodDocument,
                 {
-                    id: [shopMethod.id, bobMethod.id],
+                    shippingMethods: [
+                        { shippingMethodId: shopMethod.id },
+                        { shippingMethodId: bobMethod.id },
+                    ],
                 },
             );
             orderResultGuard.assertSuccess(setMixedShipping);

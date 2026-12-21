@@ -31,6 +31,19 @@ export type ActiveImpersonation = {
 
 export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationError;
 
+/**
+ * The scope of a Shop API request. The Admin API's ActiveScope adds the Seller and the global scope,
+ * which a Shop API request never has.
+ *
+ * Since 4.0.0
+ */
+export type ActiveScope = {
+    __typename?: 'ActiveScope';
+    market: Market;
+    salesChannel: SalesChannel;
+    store: Store;
+};
+
 export type AddItemInput = {
     productVariantId: Scalars['ID']['input'];
     quantity: Scalars['Int']['input'];
@@ -859,8 +872,8 @@ export type CustomFieldConfig =
 
 /** Where the value of a custom field lives: one value for the entity, or a separate value per Store. */
 export enum CustomFieldScope {
-    global = 'global',
-    store = 'store',
+    GLOBAL = 'GLOBAL',
+    STORE = 'STORE',
 }
 
 export type Customer = Node & {
@@ -1859,7 +1872,7 @@ export enum LogicalOperator {
 /**
  * A region which a Store sells into, with exactly one currency. See the Market entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Market = Node & {
     __typename?: 'Market';
@@ -1878,6 +1891,7 @@ export type Market = Node & {
     /** True for the Store's default Market, the Market of requests which name none */
     isDefault: Scalars['Boolean']['output'];
     pricesIncludeTax: Scalars['Boolean']['output'];
+    store: Store;
     storeId: Scalars['ID']['output'];
     /** The code of the country whose tax rate the Market's tax-inclusive prices include */
     taxCountryCode?: Maybe<Scalars['String']['output']>;
@@ -1992,19 +2006,17 @@ export type Mutation = {
     /** Sets the shipping address for the active Order */
     setOrderShippingAddress: ActiveOrderResult;
     /**
-     * Sets the shipping method by id, which can be obtained with the `eligibleShippingMethods` query.
-     * An Order can have multiple shipping methods, in which case you can pass an array of ids. In this case,
-     * you should configure a custom ShippingLineAssignmentStrategy in order to know which OrderLines each
-     * shipping method will apply to.
-     *
-     * To choose one of the options of a ShippingMethod which offers several (see `ShippingMethodQuote.options`),
-     * pass `shippingMethods` instead of `shippingMethodId`. Exactly one of the two must be given.
+     * Sets the shipping methods of the Order, from those the `eligibleShippingMethods` query returns.
+     * Each selection can name one of the options of its ShippingMethod (see
+     * `ShippingMethodQuote.options`). An Order can have several shipping methods: configure a
+     * ShippingLineAssignmentStrategy to decide which OrderLines each one applies to. At least one
+     * selection must be given.
      */
     setOrderShippingMethod: SetOrderShippingMethodResult;
     /**
      * Exchanges a one-time code from the `createCustomerImpersonationCode` mutation of the Admin API
      * for a session in which an Administrator is logged in as the Customer. The code can be used once.
-     * In the session, the Customer's password and email address cannot be changed.
+     * In the session, the Customer's password and email address cannot be changed. Since 4.0.0
      */
     startImpersonationSession: StartImpersonationSessionResult;
     /** Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates` */
@@ -2134,8 +2146,7 @@ export type MutationSetOrderShippingAddressArgs = {
 };
 
 export type MutationSetOrderShippingMethodArgs = {
-    shippingMethodId?: InputMaybe<Array<Scalars['ID']['input']>>;
-    shippingMethods?: InputMaybe<Array<ShippingMethodSelectionInput>>;
+    shippingMethods: Array<ShippingMethodSelectionInput>;
 };
 
 export type MutationStartImpersonationSessionArgs = {
@@ -2207,7 +2218,11 @@ export type Node = {
     id: Scalars['ID']['output'];
 };
 
-/** Why a ProductVariant cannot be bought. Since 4.0.0 */
+/**
+ * Why a ProductVariant cannot be bought. A shopper sees only that a variant is unavailable, has its
+ * price on request, or is out of stock: the Admin API's NotPurchasableCause says which check failed.
+ * Since 4.0.0
+ */
 export enum NotPurchasableReason {
     /** The ProductVariant is out of stock */
     OUT_OF_STOCK = 'OUT_OF_STOCK',
@@ -3486,18 +3501,16 @@ export type Query = {
      * What the active buyer may see of the catalog. A response cache that keys on the Store, Market
      * and SalesChannel can add the hash, so that buyers who see different catalogs get different
      * cached responses. The response of this query is that of the session: do not serve it from a
-     * shared cache.
+     * shared cache. Since 4.0.0
      */
     activeBuyerVisibility: BuyerVisibility;
     /** The active Customer */
     activeCustomer?: Maybe<Customer>;
     /**
      * Returns the Administrator and the time limit if an Administrator is logged in as the Customer
-     * in the current session. Null for every other session.
+     * in the current session. Null for every other session. Since 4.0.0
      */
     activeImpersonation?: Maybe<ActiveImpersonation>;
-    /** The active Market. Since 4.0.0 */
-    activeMarket: Market;
     /**
      * The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
      * state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
@@ -3506,12 +3519,13 @@ export type Query = {
     activeOrder?: Maybe<Order>;
     /** Get active payment methods */
     activePaymentMethods: Array<Maybe<PublicPaymentMethod>>;
-    /** The active SalesChannel. Since 4.0.0 */
-    activeSalesChannel: SalesChannel;
+    /**
+     * The scope of the request: the Store, Market and SalesChannel which its SalesChannel token and
+     * Market header select. Since 4.0.0
+     */
+    activeScope: ActiveScope;
     /** Get active shipping methods */
     activeShippingMethods: Array<Maybe<PublicShippingMethod>>;
-    /** The active Store. Since 4.0.0 */
-    activeStore: Store;
     /** An array of supported Countries */
     availableCountries: Array<Country>;
     /**
@@ -3533,14 +3547,14 @@ export type Query = {
      * of the Order.
      *
      * The price is that of the shop's own offer, or with `sellerId` that of the Seller's offer (see
-     * `ProductVariant.offers`). It is `null` when that offer doesn't exist in the active Store.
+     * `ProductVariant.offers`). It is `null` when that offer doesn't exist in the active Store. Since 4.0.0
      */
     buyerPrice?: Maybe<BuyerPrice>;
     /**
      * The buyer prices of several ProductVariants in one request, for example for a product list
      * page. Gives one result for each input, in the order of the input. A result is `null` for the
      * same reasons as in the `buyerPrice` query. The number of inputs must not be more than the
-     * `shopListQueryLimit` of the API options.
+     * `shopListQueryLimit` of the API options. Since 4.0.0
      */
     buyerPrices: Array<Maybe<BuyerPrice>>;
     /** Returns a Collection either by its id or slug. If neither 'id' nor 'slug' is specified, an error will result. */
@@ -3767,7 +3781,7 @@ export type RoleList = PaginatedList & {
 /**
  * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type SalesChannel = Node & {
     __typename?: 'SalesChannel';
@@ -3782,6 +3796,7 @@ export type SalesChannel = Node & {
     id: Scalars['ID']['output'];
     /** True for the Store's default SalesChannel */
     isDefault: Scalars['Boolean']['output'];
+    store: Store;
     storeId: Scalars['ID']['output'];
     /** The token which Shop API requests send to name the SalesChannel */
     token: Scalars['String']['output'];
@@ -4027,7 +4042,7 @@ export type ShippingMethodTranslation = {
  */
 export type ShippingOptionQuote = {
     __typename?: 'ShippingOptionQuote';
-    /** Identifies the option within its ShippingMethod. Pass it as `shippingOptionCode` to select this option. */
+    /** Identifies the option within its ShippingMethod. Pass it as the `shippingOptionCode` of a ShippingMethodSelectionInput to select this option. */
     code?: Maybe<Scalars['String']['output']>;
     metadata?: Maybe<Scalars['JSON']['output']>;
     name?: Maybe<Scalars['String']['output']>;
@@ -4053,7 +4068,7 @@ export type StartImpersonationSessionResult = CurrentUser | InvalidImpersonation
  * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
  * entity.
  *
- * @since 4.0.0
+ * Since 4.0.0
  */
 export type Store = Node & {
     __typename?: 'Store';
@@ -4383,7 +4398,7 @@ export type User = Node & {
     /**
      * A disabled User cannot log in. ApiKeys it created are not affected.
      *
-     * @since 4.0.0
+     * Since 4.0.0
      */
     enabled: Scalars['Boolean']['output'];
     id: Scalars['ID']['output'];

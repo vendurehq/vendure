@@ -1,4 +1,4 @@
-import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
+import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-status.js';
 
 /**
  * Variants per page, the same as the server default (`MISSING_PRICES_DEFAULT_TAKE`). The page
@@ -51,17 +51,17 @@ export function previewSalesChannel<T extends Channel>(channels: T[], marketId: 
 
 type PreviewResult = {
     status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
-    reason?: NotPurchasableReason | null;
+    reason?: NotPurchasableCause | null;
     price?: number | null;
     estimatedPriceWithTax?: number | null;
-    taxStatus: 'ESTIMATED' | 'UNKNOWN';
+    taxStatus: 'ESTIMATE' | 'UNKNOWN';
 };
 
 /** What a row shows of the buyer preview. */
 export type PreviewState =
     | { kind: 'missing' }
     | { kind: 'priced'; amount: number | undefined; includesTax: boolean }
-    | { kind: 'unavailable'; reason: NotPurchasableReason | undefined }
+    | { kind: 'unavailable'; reason: NotPurchasableCause | undefined }
     | { kind: 'unknown' };
 
 /**
@@ -74,7 +74,7 @@ export function previewState(result: PreviewResult | undefined): PreviewState {
         case 'MISSING':
             return { kind: 'missing' };
         case 'PRICED': {
-            const gross = result.taxStatus === 'ESTIMATED' ? result.estimatedPriceWithTax : undefined;
+            const gross = result.taxStatus === 'ESTIMATE' ? result.estimatedPriceWithTax : undefined;
             return gross != null
                 ? { kind: 'priced', amount: gross, includesTax: true }
                 : { kind: 'priced', amount: result.price ?? undefined, includesTax: false };

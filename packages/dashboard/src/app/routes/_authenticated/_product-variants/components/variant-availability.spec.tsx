@@ -133,14 +133,14 @@ describe('VariantAvailability', () => {
             }
             if (selections[0].storeId !== 'eu') {
                 return {
-                    previewBuyerPrices: [preview('se', { status: 'PRICED', isPurchasable: true })],
+                    previewBuyerPrices: [preview('se', { status: 'PRICED' })],
                 };
             }
             return {
                 previewBuyerPrices: [
-                    preview('fr', { status: 'PRICED', isPurchasable: true }),
-                    preview('ch', { status: 'MISSING', isPurchasable: false, reason: 'PRICE_MISSING' }),
-                    preview('at', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'MARKET_EXCLUDED' }),
+                    preview('fr', { status: 'PRICED' }),
+                    preview('ch', { status: 'MISSING', reason: 'PRICE_MISSING' }),
+                    preview('at', { status: 'UNAVAILABLE', reason: 'MARKET_EXCLUDED' }),
                 ],
             };
         });
@@ -261,13 +261,12 @@ describe('VariantAvailability', () => {
             ) {
                 return {
                     previewBuyerPrices: [
-                        preview('fr', { status: 'PRICED', isPurchasable: true }),
+                        preview('fr', { status: 'PRICED' }),
                         {
                             marketId: 'fr',
                             salesChannelId: 'app',
                             current: {
-                                status: 'PRICED',
-                                isPurchasable: false,
+                                status: 'UNAVAILABLE',
                                 reason: 'NOT_IN_SALES_CHANNEL',
                             },
                         },
@@ -445,8 +444,8 @@ describe('VariantAvailability', () => {
             }
             return {
                 previewBuyerPrices: [
-                    preview('fr', { status: 'UNKNOWN', isPurchasable: null }),
-                    preview('ch', { status: 'PRICED', isPurchasable: null }),
+                    preview('fr', { status: 'UNKNOWN' }),
+                    preview('ch', { status: 'UNAVAILABLE' }),
                 ],
             };
         });
@@ -494,9 +493,7 @@ describe('VariantAvailability', () => {
                 });
             }
             return Promise.resolve({
-                previewBuyerPrices: [
-                    preview('fr', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'MARKET_EXCLUDED' }),
-                ],
+                previewBuyerPrices: [preview('fr', { status: 'UNAVAILABLE', reason: 'MARKET_EXCLUDED' })],
             });
         });
         await render();
@@ -507,7 +504,7 @@ describe('VariantAvailability', () => {
         );
         await act(async () => {
             answerFromBeforeTheSave({
-                previewBuyerPrices: [preview('fr', { status: 'PRICED', isPurchasable: true })],
+                previewBuyerPrices: [preview('fr', { status: 'PRICED' })],
             });
         });
         expect(previews).toBe(2);

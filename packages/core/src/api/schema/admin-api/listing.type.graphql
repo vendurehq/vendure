@@ -1,0 +1,32 @@
+"""
+The status of a Listing.
+
+Since 4.0.0
+"""
+enum ListingStatus {
+    "Waiting for the Store's approval. Not on sale"
+    PENDING
+    "On sale in the Store, if the variant is enabled too"
+    APPROVED
+    "Taken off sale in the Store"
+    PAUSED
+}
+
+"""
+An offer of a ProductVariant in a Store: the shop's own, or a Seller's. See the Listing entity.
+
+Since 4.0.0
+"""
+type Listing implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    productVariantId: ID!
+    productVariant: ProductVariant
+    store: Store!
+    storeId: ID!
+    "The Seller of the offer. Null for the shop's own offer"
+    sellerId: ID
+    seller: Seller
+    status: ListingStatus!
+}

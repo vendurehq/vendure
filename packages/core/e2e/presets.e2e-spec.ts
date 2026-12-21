@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     applyPreset,
     Country,
@@ -247,7 +247,7 @@ describe('Base-data presets', () => {
                         lastName: 'Reader',
                         emailAddress: 'settings-reader@test.com',
                         password: 'password',
-                        roleIds: [createRole.id],
+                        roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                     },
                 });
                 await adminClient.asUserWithCredentials('settings-reader@test.com', 'password');

@@ -281,7 +281,7 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 | `RoleService.getCustomerRole()`                              | Removed. There is no Customer role.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `RoleService.assertActiveUserCanGrantRoles(ctx, roleIds)`    | Takes `{ roleId, scope }` pairs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `UserService.createApiKeyUser(ctx, identifier, roles)`       | `createApiKeyUser(ctx, identifier)`, then `RoleAssignmentService.assign()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, scope }]` to name the scope of each grant, including a global Role granted globally. `roles` grants a Role owned by a Store in that Store, the SuperAdmin Role globally, and any other global Role at the scope of the active Channel, which the client chooses with the SalesChannel token header, as `roleIds` does: globally in a request to the default Channel, and in the Channel's Store otherwise. A Role is never granted at a scope where it may not be assigned. In v3 the Roles applied on their own Channels. |
+| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, scope }]` to name the scope of each grant, including a global Role granted globally. `roles` grants a Role owned by a Store in that Store, the SuperAdmin Role globally, and any other global Role at the scope of the request, which the client chooses with the SalesChannel token header: globally in a global context, and in the request's Store otherwise. A Role is never granted at a scope where it may not be assigned. In v3 the Roles applied on their own Channels. |
 
 ### Events
 
@@ -301,7 +301,7 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 `RoleAssignmentEvent` has `user`, `assignments` (the `{ roleId, scope }` pairs the write changed) and `type` (`'assigned'` or `'removed'`). It fires in more cases than `RoleChangeEvent` did:
 
 - It is keyed on the User, so it also covers API key Users. To get the Administrator, look it up by `event.user.id`.
-- It fires for every write that changes a grant: `assignRolesToUser`, `removeRolesFromUser`, Administrator and API key creation and updates, and SSO Administrator creation. `RoleChangeEvent` fired only on `updateAdministrator` with `roleIds`.
+- It fires for every write that changes a grant: `assignRolesToUser`, `removeRolesFromUser`, Administrator and API key creation, and SSO Administrator creation. `RoleChangeEvent` fired only on `updateAdministrator` with `roleIds`.
 - Deleting an Administrator, an API key or a Store fires `removed` for the rows it removes.
 - A write that changes nothing fires no event.
 
@@ -362,20 +362,11 @@ enum OwnerKind { GLOBAL STORE SELLER }
 - An Administrator who holds no role assignments, for example one suspended by removing all their Roles, belongs to no Store. Only an actor holding `ReadAdministrator` globally can see them, and `UpdateAdministrator` (or `DeleteAdministrator`) globally to change them, assign them Roles or delete them. Otherwise an Administrator of one Store could take over a suspended Administrator of another.
 - `createRole` and `updateRole` refuse the codes of the system Roles (`__super_admin_role__`, `__role_editor_role__`) and of the v3 Customer role.
 
-#### `roleIds` applies to the active Store only
+#### `roleIds` and `assignRoleToAdministrator` are removed
 
-The `roleIds` input on `createAdministrator`, `updateAdministrator`, `createApiKey` and `updateApiKey`, and the `assignRoleToAdministrator` mutation, still work but are deprecated.
+The `roleIds` input of `createAdministrator`, `updateAdministrator`, `createApiKey` and `updateApiKey`, and the `assignRoleToAdministrator` mutation, are removed. In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. In v4 each Role is assigned at a scope: global, a Store or a Seller.
 
-**They apply to the active Store only**, the one named by the request's Store header or SalesChannel token:
-
-- In a request in a Store they assign the Roles in that Store, and an update replaces the User's assignments in that Store.
-- In a global context they assign the Roles globally, and an update replaces the User's global assignments.
-- The SuperAdmin Role can only be assigned globally, so it is always assigned globally, as it applied everywhere in v3. In a Store, `roleIds` can add it but not remove it.
-- A Role owned by a Store can only be assigned in that Store, so in a global context `roleIds` can't assign it. Use `roleAssignments` or `assignRolesToUser` with `scope: { kind: STORE, storeId }` for it.
-
-In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. If you migrated with `defaultChannelAssignments: 'store'`, set the Roles of the default Store with an explicit `scope`: `roleIds` in a global context assigns globally whichever option the migration ran with.
-
-Clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
+To grant Roles when you create an Administrator or API key, pass `roleAssignments`, with a scope for each Role. To change the Roles of an existing User, use `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
 
 ```diff
 - updateAdministrator(input: { id: "1", roleIds: ["2", "3"] }) { id }
@@ -387,12 +378,6 @@ Clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take
 +     ]
 + }) { id }
 ```
-
-Other changes to these inputs:
-
-- `CreateAdministratorInput.roleIds` is now optional.
-- Passing both `roleIds` and `roleAssignments` to a create mutation is an error.
-- On update, `roleIds` fails as a whole if it would revoke a pair the active user may not revoke.
 
 #### Administrators and Stores
 
@@ -426,7 +411,7 @@ A request without an active user, such as the login mutation, ignores both heade
 
 The `vendure-token` header (`apiOptions.channelTokenKey`) of v3 is not read. The SalesChannel token header (`apiOptions.salesChannelTokenKey`) names the Store of that SalesChannel on the Admin API when no Store header is sent. With a Store header it is not read, and a SalesChannel token must name a SalesChannel of that Store, or the request fails with `error.sales-channel-not-in-store`.
 
-`RequestContext` has a `seller`, a `sellerId` accessor which throws outside a Seller context, as `storeId` does without a Store, and `isSellerContext`. `serialize()`, `copy()` and `RequestContextService.forStore()` keep the Seller, and `RequestContextService.create()` takes a `seller`. In a Seller context, `roleIds` assigns Roles for the Seller, and new entities whose owner is not given are owned by the Seller.
+`RequestContext` has a `seller`, a `sellerId` accessor which throws outside a Seller context, as `storeId` does without a Store, and `isSellerContext`. `serialize()`, `copy()` and `RequestContextService.forStore()` keep the Seller, and `RequestContextService.create()` takes a `seller`. In a Seller context, new entities whose owner is not given are owned by the Seller.
 
 ### Testing
 

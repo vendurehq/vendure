@@ -618,8 +618,8 @@ export const getEligibleShippingMethodsDocument = graphql(`
 
 export const setShippingMethodDocument = graphql(
     `
-        mutation SetShippingMethod($id: [ID!]!) {
-            setOrderShippingMethod(shippingMethodId: $id) {
+        mutation SetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+            setOrderShippingMethod(shippingMethods: $shippingMethods) {
                 ...TestOrderFragment
                 ... on ErrorResult {
                     errorCode

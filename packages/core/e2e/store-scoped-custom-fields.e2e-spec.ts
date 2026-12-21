@@ -374,15 +374,15 @@ describe('Store-scoped custom fields (#490)', () => {
             }
         `);
         const expected = [
-            { name: 'channelNote', scope: 'store' },
-            { name: 'channelFeaturedAsset', scope: 'store' },
-            { name: 'globalNote', scope: 'global' },
-            { name: 'channelPriority', scope: 'store' },
-            { name: 'channelTags', scope: 'store' },
-            { name: 'channelSku', scope: 'store' },
-            { name: 'channelApiKey', scope: 'store' },
-            { name: 'channelSpecs', scope: 'store' },
-            { name: 'channelGallery', scope: 'store' },
+            { name: 'channelNote', scope: 'STORE' },
+            { name: 'channelFeaturedAsset', scope: 'STORE' },
+            { name: 'globalNote', scope: 'GLOBAL' },
+            { name: 'channelPriority', scope: 'STORE' },
+            { name: 'channelTags', scope: 'STORE' },
+            { name: 'channelSku', scope: 'STORE' },
+            { name: 'channelApiKey', scope: 'STORE' },
+            { name: 'channelSpecs', scope: 'STORE' },
+            { name: 'channelGallery', scope: 'STORE' },
         ];
         const { entityCustomFields, customFieldConfig } = globalSettings.serverConfig;
         expect(entityCustomFields.find((e: any) => e.entityName === 'Product').customFields).toEqual(

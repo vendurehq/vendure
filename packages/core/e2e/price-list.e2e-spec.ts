@@ -72,6 +72,9 @@ const priceListFragment = graphql(`
         code
         currencyCode
         marketIds
+        markets {
+            id
+        }
         pricesIncludeTax
         priority
         validFrom
@@ -705,6 +708,7 @@ describe('PriceList', () => {
             });
             expect(updatePriceList).toMatchObject({
                 marketIds: [storeAId],
+                markets: [{ id: storeAId }],
                 validFrom: null,
                 validUntil: null,
             });
@@ -716,6 +720,12 @@ describe('PriceList', () => {
                 input: { id: saleId, targets: [{ type: 'customer', targetId: storeACustomerId }] },
             });
             expect(again.targets).toEqual([{ type: 'customer', targetId: storeACustomerId }]);
+
+            // A list query loads the Markets of each list in one batch
+            const { priceLists } = await adminClient.query(priceListsDocument, {
+                options: { filter: { id: { eq: saleId } } },
+            });
+            expect(priceLists.items[0]).toMatchObject({ marketIds: [storeAId], markets: [{ id: storeAId }] });
         });
 
         it('rejects bad targets, Markets and validity', async () => {

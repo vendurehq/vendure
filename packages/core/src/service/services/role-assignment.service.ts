@@ -31,7 +31,7 @@ import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-even
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
     dedupePairs,
-    getDeprecatedInputPair,
+    getPairAtRequestScope,
     isGlobalScope,
     pairFromInput,
     RoleAssignmentPair,
@@ -590,137 +590,32 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * The pairs a deprecated input which names no scope makes for the given Roles: each Role in
-     * the request's Store, or for the request's Seller in a Seller context, and globally in a
-     * global context. The SuperAdmin Role is always assigned globally (see
-     * `getDeprecatedInputPair()`).
-     * The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
-     * authentication strategy returns all resolve their pairs here.
+     * The pairs which assign the given Roles at the scope of the request: each Role in the
+     * request's Store, or for the request's Seller in a Seller context, and globally in a global
+     * context. The SuperAdmin Role is always assigned globally (see `getPairAtRequestScope()`).
+     * The global Roles which an external authentication strategy returns resolve their pairs here.
      *
      * @since 4.0.0
      */
-    async getDeprecatedInputPairs(ctx: RequestContext, roleIds: ID[]): Promise<RoleAssignmentPair[]> {
+    async getPairsAtRequestScope(ctx: RequestContext, roleIds: ID[]): Promise<RoleAssignmentPair[]> {
         if (!roleIds.length) {
             return [];
         }
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
-        return unique(roleIds).map(roleId => getDeprecatedInputPair(ctx, roleId, superAdminRole.id));
+        return unique(roleIds).map(roleId => getPairAtRequestScope(ctx, roleId, superAdminRole.id));
     }
 
     /**
      * @description
-     * The pairs a create input requests: its `roleAssignments`, or for the deprecated `roleIds`
-     * input (since 4.0.0) the pairs of {@link getDeprecatedInputPairs}. Throws if both are
-     * given, or if a scope does not match its kind. Remove the `roleIds` alternative in v5.0.0.
+     * The pairs the `roleAssignments` of a create input request. Throws if a scope does not match
+     * its kind.
      *
      * @since 4.0.0
      */
-    async getRequestedRoleAssignments(
-        ctx: RequestContext,
-        input: { roleIds?: ID[] | null; roleAssignments?: RoleAssignmentInput[] | null },
-    ): Promise<RoleAssignmentPair[]> {
-        if (input.roleIds && input.roleAssignments) {
-            throw new UserInputError('error.role-ids-and-role-assignments-are-mutually-exclusive');
-        }
-        if (input.roleAssignments) {
-            return input.roleAssignments.map(pairFromInput);
-        }
-        return this.getDeprecatedInputPairs(ctx, input.roleIds ?? []);
-    }
-
-    /**
-     * @description
-     * Implements the deprecated `roleIds` inputs of the administrator and API-key update
-     * mutations, which replace the User's Roles at the scope {@link getDeprecatedInputPairs} assigns
-     * them at: the global assignments in a global context, and those in the
-     * request's Store in a request in a Store. The SuperAdmin Role is held
-     * globally: a global context replaces it with the other global assignments, and a request in
-     * a Store can add it but not remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
-     * {@link assign}, and pairs held but absent from `roleIds` are revoked through {@link remove}, so
-     * every changed pair is authorized by {@link RoleService.canGrant}. A `roleIds` list which omits
-     * a pair the active user may not revoke fails rather than being applied in part.
-     *
-     * The `roleIds` inputs are deprecated since 4.0.0 in favor of the `assignRolesToUser` and
-     * `removeRolesFromUser` mutations. Remove this method in v5.0.0 together with them.
-     *
-     * @since 4.0.0
-     */
-    /**
-     * @description
-     * Validates upfront that the active user holds the subject's update permission
-     * (`UpdateAdministrator` or `UpdateApiKey`) at every scope that
-     * {@link replaceRolesFromRoleIds} would touch (both requested targets and existing assignments
-     * that would be removed). Callers that perform other writes before calling
-     * `replaceRolesFromRoleIds` can call this first so a denied scope leaves no partial changes
-     * behind even outside a transaction.
-     *
-     * @since 4.0.0
-     */
-    async assertCanReplaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
-        const { target, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
-        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
-    }
-
-    async replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
-        const { target, toAdd, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
-        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
-        if (toAdd.length) {
-            await this.assign(ctx, userId, toAdd);
-        }
-        if (toRemove.length) {
-            await this.remove(ctx, userId, toRemove);
-        }
-    }
-
-    private async planReplaceRolesFromRoleIds(
-        ctx: RequestContext,
-        userId: ID,
-        roleIds: ID[],
-    ): Promise<{
-        target: RoleAssignmentPair[];
-        toAdd: RoleAssignmentPair[];
-        toRemove: RoleAssignmentPair[];
-    }> {
-        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
-        const target = await this.getDeprecatedInputPairs(ctx, roleIds);
-        // The pairs the input replaces: the global ones in a global context, and those in
-        // the request's Store elsewhere, where `roleIds` can
-        // add SuperAdmin but never takes it away.
-        const existing = (await this.getAssignmentsForUser(ctx, userId))
-            .map(assignment => ({ roleId: assignment.roleId, scope: scopeOf(assignment) }))
-            .filter(
-                pair =>
-                    (ctx.isGlobal || !idsAreEqual(pair.roleId, superAdminRole.id)) &&
-                    scopesAreEqual(
-                        pair.scope,
-                        getDeprecatedInputPair(ctx, pair.roleId, superAdminRole.id).scope,
-                    ),
-            );
-        const isIn = (pairs: RoleAssignmentPair[], pair: RoleAssignmentPair) =>
-            pairs.some(
-                other => idsAreEqual(other.roleId, pair.roleId) && scopesAreEqual(other.scope, pair.scope),
-            );
-        return {
-            target,
-            toAdd: target.filter(pair => !isIn(existing, pair)),
-            toRemove: existing.filter(pair => !isIn(target, pair)),
-        };
-    }
-
-    private async assertPermissionForRoleReplacement(
-        ctx: RequestContext,
-        userId: ID,
-        checkedPairs: RoleAssignmentPair[],
-    ): Promise<void> {
-        if (!checkedPairs.length) {
-            return;
-        }
-        const updatePermission = await this.getSubjectUpdatePermission(ctx, userId);
-        this.assertActiveUserHasPermissionAtScopes(
-            ctx,
-            updatePermission,
-            checkedPairs.map(pair => pair.scope),
-        );
+    getRequestedRoleAssignments(input: {
+        roleAssignments?: RoleAssignmentInput[] | null;
+    }): RoleAssignmentPair[] {
+        return (input.roleAssignments ?? []).map(pairFromInput);
     }
 
     /**

@@ -2444,13 +2444,13 @@ describe('MCP built-in shop tools', () => {
             `);
             await rival.query(
                 gql`
-                    mutation RivalShippingMethod($id: [ID!]!) {
-                        setOrderShippingMethod(shippingMethodId: $id) {
+                    mutation RivalShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+                        setOrderShippingMethod(shippingMethods: $shippingMethods) {
                             __typename
                         }
                     }
                 `,
-                { id: [eligibleShippingMethods[0].id] },
+                { shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }] },
             );
             const rivalMove = await rival.query(gql`
                 mutation RivalMove {

@@ -377,7 +377,7 @@ required by any physical products in the order.
 ```graphql
 mutation SetShippingMethod {
   setOrderShippingMethod(
-      shippingMethodId: ["3", "1"] # [!code highlight]
+      shippingMethods: [{ shippingMethodId: "3" }, { shippingMethodId: "1" }] # [!code highlight]
     ) {
     ... on Order {
       id

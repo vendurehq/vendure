@@ -20,6 +20,8 @@ For details, see [Storefront changes](/developer-guide/migrating-from-v3/role-as
 
 In v4 a storefront token names a SalesChannel, and through it a Store. The migration turns each v3 Channel token into a SalesChannel token, unchanged, so every token keeps working. See [What a v3 Channel becomes](/developer-guide/migrating-from-v3/channels#what-a-v3-channel-becomes).
 
+The `activeChannel` query is removed. `activeScope` returns the `store`, `market` and `salesChannel` of the request.
+
 - **Send the token in the `vendure-sales-channel-token` header** (`apiOptions.salesChannelTokenKey`), or the query parameter of that name. The `vendure-token` header (`apiOptions.channelTokenKey`) is not read in v4.0. A storefront that cannot change its header yet sets `apiOptions.salesChannelTokenKey` to `'vendure-token'`.
 - **A Store with several SalesChannels needs a token.** A Shop API request without a token gets the only SalesChannel of its Store. When the Store has several, the request fails with `error.sales-channel-token-required`. In a v3 marketplace, the migration adds a SalesChannel to the marketplace Store for each Seller's token, so a storefront which sent no token in v3 must now send its own.
 
@@ -116,7 +118,7 @@ These Shop API fields were deprecated during v3 and are removed in v4:
 | Removed                                                          | Use instead                                                                                                                                      |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SearchInput.facetValueIds` and `SearchInput.facetValueOperator` | `SearchInput.facetValueFilters`. `facetValueIds: [a, b]` with `AND` becomes `[{ and: a }, { and: b }]`; with `OR` it becomes `[{ or: [a, b] }]`. |
-| `Channel.currencyCode`                                           | `Market.currencyCode`, read with `activeMarket`                                                                                                                  |
+| `Channel.currencyCode`                                           | `Market.currencyCode`, read with `activeScope { market { currencyCode } }`                                                                                       |
 | `Fulfillment.summary`                                            | `Fulfillment.lines`                                                                                                                              |
 
 ## Next steps

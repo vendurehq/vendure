@@ -383,7 +383,7 @@ describe('custom ActiveOrderStrategy', () => {
             const { setOrderShippingMethod } = await shopClient.query(
                 setOrderShippingMethodWithTokenDocument,
                 {
-                    shippingMethodId: ['T_1'],
+                    shippingMethods: [{ shippingMethodId: 'T_1' }],
                     // @ts-expect-error
                     activeOrderInput: { orderToken: { token: 'token-2' } },
                 },
@@ -682,8 +682,11 @@ const eligibleShippingMethodsWithTokenDocument = graphql(`
 `);
 
 const setOrderShippingMethodWithTokenDocument = graphql(`
-    mutation SetOrderShippingMethodWithToken($shippingMethodId: [ID!]!, $activeOrderInput: ActiveOrderInput) {
-        setOrderShippingMethod(shippingMethodId: $shippingMethodId, activeOrderInput: $activeOrderInput) {
+    mutation SetOrderShippingMethodWithToken(
+        $shippingMethods: [ShippingMethodSelectionInput!]!
+        $activeOrderInput: ActiveOrderInput
+    ) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods, activeOrderInput: $activeOrderInput) {
             ... on Order {
                 id
                 orderToken

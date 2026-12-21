@@ -292,7 +292,7 @@ describe('computePendingOrder shipping options', () => {
     it('previews the cheapest option when only the ShippingMethod id is given', () => {
         const pending = computePendingOrder(
             order,
-            { orderId: '1', dryRun: true, shippingMethodIds: ['SM1'] },
+            { orderId: '1', dryRun: true, shippingMethods: [{ shippingMethodId: 'SM1' }] },
             new Map(),
             [carrier],
         );

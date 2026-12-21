@@ -434,7 +434,7 @@ describe('Promotion and ShippingMethod owners', () => {
         `);
         await shopClient.query(gql`
             mutation {
-                setOrderShippingMethod(shippingMethodId: ["T_${methodId}"]) {
+                setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "T_${methodId}" }]) {
                     ... on Order {
                         id
                     }

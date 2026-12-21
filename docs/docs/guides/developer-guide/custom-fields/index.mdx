@@ -878,7 +878,8 @@ const config = {
 In the GraphQL APIs, nothing changes for clients: Store-scoped fields are part of the same `customFields` object
 and input as the other custom fields. Queries read, and mutations write, the value in the active Store. List
 queries filter and sort by the value in the active Store. The `scope` property of the custom field config tells a
-client (such as the Dashboard) which fields hold a value per Store.
+client (such as the Dashboard) which fields hold a value per Store: it is `STORE` for them and `GLOBAL` for the
+others.
 
 How the values behave:
 

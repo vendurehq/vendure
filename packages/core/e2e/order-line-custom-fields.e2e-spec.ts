@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
     mergeConfig,
@@ -781,7 +781,7 @@ describe('OrderLine Custom Fields', () => {
                             firstName: 'Limited',
                             lastName: 'Admin',
                             emailAddress: limitedAdminEmail,
-                            roleIds: [createRole.id],
+                            roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                             password: 'test',
                         },
                     });

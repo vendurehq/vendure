@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
     SUPER_ADMIN_USER_IDENTIFIER,
@@ -275,7 +275,9 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             await adminClient.asSuperAdmin();
             const result = await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [await adminReaderRoleId()],
+                    roleAssignments: [
+                        { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
+                    ],
                     translations: [{ languageCode: LanguageCode.en, name: 'Session API type test key' }],
                 },
             });
@@ -608,7 +610,9 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             await adminClient.asSuperAdmin();
             const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [await adminReaderRoleId()],
+                    roleAssignments: [
+                        { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
+                    ],
                     translations: [{ languageCode: LanguageCode.en, name: 'Recovery test key' }],
                 },
             });

@@ -47,7 +47,6 @@ export const marketPriceChannelsDocument = graphql(`
 export const buyerPriceResultFragment = graphql(`
     fragment BuyerPriceResult on BuyerPricePreviewResult {
         status
-        isPurchasable
         reason
         source
         priceListId

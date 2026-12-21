@@ -1,27 +1,22 @@
 type Query {
     """
     Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
-    active user holds ReadSettings, or only the given ones. It writes nothing.
+    active user holds ReadSettings, or only the given ones. It writes nothing. Since 4.0.0
     """
     storeReadiness(storeIds: [ID!]): StoreReadinessReport!
     """
     The product variants that a store.market.missing-prices finding counts: those the Market's
-    Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
-    and the list come from the same query. A converted price or another price from the
-    ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
-    ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+    Store lists without a catalog price in the Market's currency, by Product, then by ID unless the
+    options sort them. A page takes 25 variants unless the options say, and at most 100. Without a
+    filter, the count and the list come from the same query as the finding. A converted price or
+    another price from the ProductVariantBuyerPriceStrategy is not a catalog price:
+    previewBuyerPrices shows it. Needs ReadSettings, and ReadCatalog or ReadProduct, on the Market's
+    Store. It writes nothing. Since 4.0.0
     """
     storeReadinessMissingPrices(
         marketId: ID!
-        options: StoreReadinessMissingPricesOptions
+        options: ProductVariantListOptions
     ): StoreReadinessMissingPriceList!
-}
-
-input StoreReadinessMissingPricesOptions {
-    "Skips the first n variants."
-    skip: Int
-    "Takes n variants, at most 100. Defaults to 25."
-    take: Int
 }
 
 enum StoreReadinessSeverity {

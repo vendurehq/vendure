@@ -89,7 +89,6 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
                 firstName: 'Locked',
                 lastName: 'Out',
                 password: 'old-password',
-                roleIds: [],
             },
         });
         if (superAdmin) {

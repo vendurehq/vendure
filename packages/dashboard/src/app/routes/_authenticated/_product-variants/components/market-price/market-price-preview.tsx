@@ -44,7 +44,7 @@ export function BuyerPrice({
     const country = result.taxCountryCode;
     let amount: string | undefined;
     let basis: string | undefined;
-    if (result.taxStatus === 'ESTIMATED' && result.estimatedPriceWithTax != null) {
+    if (result.taxStatus === 'ESTIMATE' && result.estimatedPriceWithTax != null) {
         amount = formatCurrency(result.estimatedPriceWithTax, currencyCode);
         basis =
             rate != null && country

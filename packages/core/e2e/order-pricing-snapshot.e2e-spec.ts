@@ -1226,7 +1226,9 @@ describe('Order pricing snapshot', () => {
             await shopClient.query(setShippingAddressDocument, {
                 input: { streetLine1: '12 the street', countryCode: 'US' },
             });
-            await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
+            });
             const orderId = (addItemToOrder as any).id as string;
             cartId = orderId;
             const orderService = server.app.get(OrderService);

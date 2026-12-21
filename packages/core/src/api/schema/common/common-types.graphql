@@ -296,7 +296,7 @@ One priced option offered by a ShippingMethod, such as a carrier service ("UPS G
 "UPS Next Day Air") returned by a carrier API.
 """
 type ShippingOptionQuote {
-    "Identifies the option within its ShippingMethod. Pass it as `shippingOptionCode` to select this option."
+    "Identifies the option within its ShippingMethod. Pass it as the `shippingOptionCode` of a ShippingMethodSelectionInput to select this option."
     code: String
     name: String
     price: Money!

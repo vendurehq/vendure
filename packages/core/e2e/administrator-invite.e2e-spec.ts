@@ -2,7 +2,12 @@
 import { OnModuleInit } from '@nestjs/common';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { AdministratorInviteStatus, DeletionResult, ErrorCode } from '@vendure/common/lib/generated-types';
+import {
+    AdministratorInviteStatus,
+    DeletionResult,
+    ErrorCode,
+    OwnerKind,
+} from '@vendure/common/lib/generated-types';
 import {
     AccountRegistrationEvent,
     AdministratorInvitedEvent,
@@ -214,7 +219,12 @@ describe('Administrator invites', () => {
     async function invite(emailAddress: string) {
         const eventPromise = nextEvent(AdministratorInvitedEvent);
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-            input: { emailAddress, firstName: 'Ana', lastName: 'Novak', roleIds: ['1'] },
+            input: {
+                emailAddress,
+                firstName: 'Ana',
+                lastName: 'Novak',
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
+            },
         });
         const event = await eventPromise;
         return { administrator: createAdministrator, event, token: inviteToken(event) };
@@ -375,7 +385,7 @@ describe('Administrator invites', () => {
                     firstName: 'Sam',
                     lastName: 'Lee',
                     password: 'sam-password-1',
-                    roleIds: ['1'],
+                    roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
             expect(createAdministrator.invite).toBeNull();
@@ -730,7 +740,7 @@ describe('Administrator invites', () => {
                                 emailAddress: 'no-strategy@shop.example',
                                 firstName: 'No',
                                 lastName: 'Strategy',
-                                roleIds: ['1'],
+                                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                             },
                         }),
                     'A password is required',
@@ -748,7 +758,7 @@ describe('Administrator invites', () => {
                             emailAddress: 'not-an-email',
                             firstName: 'No',
                             lastName: 'Email',
-                            roleIds: ['1'],
+                            roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
                         },
                     }),
                 'An administrator can only be invited with an email address',

@@ -29,7 +29,7 @@ export async function proceedToArrangingPayment(
     const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
 
     await shopClient.query(setShippingMethodDocument, {
-        id: [eligibleShippingMethods[shippingMethodIdx].id],
+        shippingMethods: [{ shippingMethodId: eligibleShippingMethods[shippingMethodIdx].id }],
     });
 
     const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {

@@ -2,6 +2,7 @@ import { Args, Info, Mutation, Query, ResolveField, Resolver } from '@nestjs/gra
 import {
     EntityCustomFields,
     CustomFieldConfig as GraphQLCustomFieldConfig,
+    CustomFieldScope as GraphQLCustomFieldScope,
     CustomFields as GraphQLCustomFields,
     PermissionScope as GraphQLPermissionScope,
     RelationCustomFieldConfig as GraphQLRelationCustomFieldConfig,
@@ -9,7 +10,6 @@ import {
     MutationUpdateGlobalSettingsArgs,
     Permission,
     ServerConfig,
-    UpdateGlobalSettingsResult,
 } from '@vendure/common/lib/generated-types';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import {
@@ -24,13 +24,11 @@ import {
 } from 'graphql';
 
 import { getAllPermissionsMetadata } from '../../../common/constants';
-import { ErrorResultUnion } from '../../../common/error/error-result';
-import { DefaultLanguageInUseError } from '../../../common/error/generated-graphql-admin-errors';
+import { UserInputError } from '../../../common/error/errors';
 import { PermissionScope } from '../../../common/permission-definition';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
-    CustomFields,
     RelationCustomFieldConfig,
     StructCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
@@ -100,7 +98,7 @@ export class GlobalSettingsResolver {
     async updateGlobalSettings(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateGlobalSettingsArgs,
-    ): Promise<ErrorResultUnion<UpdateGlobalSettingsResult, GlobalSettings>> {
+    ): Promise<GlobalSettings> {
         // The default languages of the Stores and Markets must stay available
         const { availableLanguages } = args.input;
         if (availableLanguages) {
@@ -113,7 +111,7 @@ export class GlobalSettingsResolver {
                 })),
             ].filter(holder => !availableLanguages.includes(holder.defaultLanguageCode));
             if (holders.length) {
-                return new DefaultLanguageInUseError({
+                throw new UserInputError('error.default-language-in-use', {
                     language: [...new Set(holders.map(h => h.defaultLanguageCode))].join(', '),
                     codes: [...new Set(holders.map(h => h.code))].join(', '),
                 });
@@ -124,12 +122,14 @@ export class GlobalSettingsResolver {
 
     // TODO: Remove in v3
     private generateCustomFieldConfig(info: GraphQLResolveInfo): GraphQLCustomFields {
-        const exposedCustomFieldConfig: CustomFields = {};
+        // The GraphQL shape differs from the config: the relation entity is a name, and the scope
+        // is the upper-case enum
+        const exposedCustomFieldConfig: Partial<Omit<GraphQLCustomFields, '__typename'>> = {};
         for (const [entityType, customFields] of Object.entries(this.configService.customFields)) {
-            exposedCustomFieldConfig[entityType as keyof CustomFields] = customFields
+            exposedCustomFieldConfig[entityType as keyof typeof exposedCustomFieldConfig] = customFields
                 // Do not expose custom fields marked as "internal".
                 ?.filter(c => !c.internal)
-                .map(c => ({ ...c, list: !!c.list as any, scope: c.scope ?? 'global' }))
+                .map(c => ({ ...c, list: !!c.list as any, scope: toGraphQLCustomFieldScope(c.scope) }))
                 .map((c: any) => {
                     // In the VendureConfig, the relation entity is specified
                     // as the class, but the GraphQL API exposes it as a string.
@@ -156,7 +156,7 @@ export class GlobalSettingsResolver {
                 const customFieldsConfig = customFields
                     // Do not expose custom fields marked as "internal" or hidden from the dashboard.
                     .filter(c => !c.internal && (c as any).ui?.dashboard !== false)
-                    .map(c => ({ ...c, list: !!c.list as any, scope: c.scope ?? 'global' }))
+                    .map(c => ({ ...c, list: !!c.list as any, scope: toGraphQLCustomFieldScope(c.scope) }))
                     .map(c => {
                         const { requiresPermission, deprecated } = c;
                         const result: any = { ...c };
@@ -243,4 +243,12 @@ export class GlobalSettingsResolver {
             return type;
         }
     }
+}
+
+/**
+ * The config option says `scope: 'store'`, as the other string options of a custom field do; the
+ * GraphQL enum is upper case, as every enum of the schema is.
+ */
+function toGraphQLCustomFieldScope(scope: CustomFieldConfig['scope']): GraphQLCustomFieldScope {
+    return scope === 'store' ? GraphQLCustomFieldScope.STORE : GraphQLCustomFieldScope.GLOBAL;
 }

@@ -411,7 +411,7 @@ describe('StockLevelService concurrency', () => {
                 });
                 const { eligibleShippingMethods } = await client.query(getEligibleShippingMethodsDocument);
                 await client.query(setShippingMethodDocument, {
-                    id: [eligibleShippingMethods[0].id],
+                    shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
                 });
                 clients.push(client);
             }

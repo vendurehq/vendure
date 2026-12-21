@@ -502,7 +502,7 @@ describe('PaymentMethod resolver', () => {
             expect(checkDefault.totalItems).toBe(3);
         });
 
-        // The method's owner Store decides where it is used, so `force` has no effect
+        // The method's owner Store decides where it is used
         it('delete from a global context deletes a method of another Store', async () => {
             adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { createPaymentMethod } = await adminClient.query(createPaymentMethodDocument, {
@@ -585,7 +585,7 @@ describe('PaymentMethod resolver', () => {
         // Cleanup: Remove all existing payment methods
         const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
         for (const method of paymentMethods.items) {
-            await adminClient.query(deletePaymentMethodDocument, { id: method.id, force: true });
+            await adminClient.query(deletePaymentMethodDocument, { id: method.id });
         }
 
         // Arrange: Create both enabled and disabled payment methods
@@ -810,8 +810,8 @@ export const getPaymentMethodListDocument = graphql(
 );
 
 export const deletePaymentMethodDocument = graphql(`
-    mutation DeletePaymentMethod($id: ID!, $force: Boolean) {
-        deletePaymentMethod(id: $id, force: $force) {
+    mutation DeletePaymentMethod($id: ID!) {
+        deletePaymentMethod(id: $id) {
             message
             result
         }

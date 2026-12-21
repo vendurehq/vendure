@@ -129,7 +129,7 @@ import { MultivendorPluginOptions } from './types';
  *
  * ```graphql
  * mutation {
- *   setOrderShippingMethod(shippingMethodId: ["3", "4"]) {
+ *   setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "3" }, { shippingMethodId: "4" }]) {
  *     ... on Order {
  *       id
  *     }
