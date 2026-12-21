@@ -8,7 +8,7 @@ Contains methods relating to [ProductOptionGroup](/reference/typescript-api/enti
 
 ```ts title="Signature"
 class ProductOptionGroupService {
-    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, customFieldRelationService: CustomFieldRelationService, productOptionService: ProductOptionService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, storeEnabledChecker: StoreEnabledChecker, buyerVisibilityService: BuyerVisibilityService)
+    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, customFieldRelationService: CustomFieldRelationService, productOptionService: ProductOptionService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker, storeAssignmentService: StoreAssignmentService, storeEnabledChecker: StoreEnabledChecker, buyerVisibilityService: BuyerVisibilityService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<ProductOptionGroup>, relations?: RelationPaths<ProductOptionGroup>) => Promise<PaginatedList<Translated<ProductOptionGroup>>>;
     findOne(ctx: RequestContext, id: ID, relations?: RelationPaths<ProductOptionGroup>, findOneOptions?: { includeSoftDeleted: boolean }) => Promise<Translated<ProductOptionGroup> | undefined>;
     findGroupOfReadableOption(ctx: RequestContext, groupId: ID) => Promise<Translated<ProductOptionGroup> | undefined>;

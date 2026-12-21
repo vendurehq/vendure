@@ -11,11 +11,11 @@ default, [DefaultListingApprovalStrategy](/reference/typescript-api/products-sto
 administrator of the Store approves it. A marketplace can approve the Listings of trusted Sellers
 at once instead.
 
-The strategy is the marketplace's approval policy, so a Listing it creates `APPROVED` needs no
+The strategy is the marketplace's approval policy, so a Listing it creates `LISTED` needs no
 permission of the Store. Approving a Listing later, with `setListingStatus`, still needs
 `ApproveListing` in its Store.
 
-A Listing which is created `APPROVED` is checked as an approval with `setListingStatus` is: it
+A Listing which is created `LISTED` is checked as an approval with `setListingStatus` is: it
 fails when the variant's Product is not yet in the Store and one of its slugs is taken there.
 
 :::info
@@ -39,7 +39,7 @@ import {
 // `boolean` custom field of the Seller, declared in `CustomSellerFields`.
 export class TrustedSellerListingApprovalStrategy implements ListingApprovalStrategy {
     getInitialStatus(ctx: RequestContext, input: ListingApprovalInput) {
-        return input.seller.customFields.trusted ? ListingStatus.APPROVED : ListingStatus.PENDING;
+        return input.seller.customFields.trusted ? ListingStatus.LISTED : ListingStatus.PENDING;
     }
 }
 ```
@@ -49,10 +49,7 @@ interface ListingApprovalStrategy extends InjectableStrategy {
     getInitialStatus(
         ctx: RequestContext,
         input: ListingApprovalInput,
-    ):
-        | ListingStatus.PENDING
-        | ListingStatus.APPROVED
-        | Promise<ListingStatus.PENDING | ListingStatus.APPROVED>;
+    ): ListingStatus.PENDING | ListingStatus.LISTED | Promise<ListingStatus.PENDING | ListingStatus.LISTED>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -63,10 +60,10 @@ interface ListingApprovalStrategy extends InjectableStrategy {
 
 ### getInitialStatus
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalinput'>ListingApprovalInput</a>) => | <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.PENDING         | <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.APPROVED         | Promise<<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.PENDING | <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.APPROVED>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalinput'>ListingApprovalInput</a>) => ListingStatus.PENDING | ListingStatus.LISTED | Promise<ListingStatus.PENDING | ListingStatus.LISTED>`}   />
 
 Returns the status of the new Listing: `PENDING`, to wait for an administrator of the Store,
-or `APPROVED`, to put the Seller's offer on sale at once.
+or `LISTED`, to put the Seller's offer on sale at once.
 
 
 </div>
@@ -90,7 +87,7 @@ class DefaultListingApprovalStrategy implements ListingApprovalStrategy {
 
 ### getInitialStatus
 
-<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.PENDING`}   />
+<MemberInfo kind="method" type={`() => ListingStatus.PENDING`}   />
 
 
 

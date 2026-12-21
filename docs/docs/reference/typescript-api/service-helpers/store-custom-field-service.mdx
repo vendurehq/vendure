@@ -48,9 +48,9 @@ class StoreCustomFieldService implements OnApplicationBootstrap, OnApplicationSh
 
 Writes Store-scoped custom field values to the entity's assignment row in the given Store.
 Relation fields take the related entity (or `{ id }`), or
-`null`. A global entity in a Store whose `globalCatalog` is `ALL` has no row there: the
+`null`. A global entity in a Store whose `globalCatalog` is `ALL_EXCEPT` has no row there: the
 first write inserts one (an override row), which makes it an explicit member of the Store,
-so it stays in the Store if `globalCatalog` later becomes `SELECTED`.
+so it stays in the Store if `globalCatalog` later becomes `ONLY`.
 ### getCustomFieldValues
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityName: string, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> } | undefined, fieldNames: string[]) => Promise<Record<string, unknown>>`}   />
@@ -70,7 +70,7 @@ Returns the values of the entity's Store-scoped custom fields in a Store (the ac
 default; `options.storeId` is the id of the Store), or `undefined` if the entity is not in
 that Store. An entity which
 is in the Store without a row there, as a global Product is in a Store whose `globalCatalog`
-is `ALL`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
+is `ALL_EXCEPT`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
 in `options.relations`. A context without a Store, such as `RequestContext.empty()`, reads
 `undefined` unless a Store is given.
 

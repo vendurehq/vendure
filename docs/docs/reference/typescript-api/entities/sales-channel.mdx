@@ -2,12 +2,16 @@
 title: "SalesChannel"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/sales-channel/sales-channel.entity.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/sales-channel/sales-channel.entity.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
 
 A SalesChannel is where a sale happens, such as a web storefront, an app or a point of sale. It
 belongs to one [Store](/reference/typescript-api/entities/store#store), carries the public token which storefront requests send, and has a
 default [Market](/reference/typescript-api/entities/market#market). A SalesChannel never owns data. A Store can have several SalesChannels,
-each with its own token.
+each with its own token. The Order records the SalesChannel it was placed through.
+
+Like a [Market](/reference/typescript-api/entities/market#market), a SalesChannel can narrow what the Store offers: its products (its
+assortment), its stock locations and its payment methods. An empty list means everything the
+Store offers. The commercial terms of a sale, such as currency, prices and tax, are a Market.
 
 Each Store has a default SalesChannel (see [Store](/reference/typescript-api/entities/store#store)). Further SalesChannels are created
 with the [SalesChannelService](/reference/typescript-api/services/sales-channel-service#saleschannelservice).
@@ -31,8 +35,8 @@ class SalesChannel extends VendureEntity implements HasCustomFields {
     @ManyToMany(type => Market)
     @JoinTable()
     allowedMarkets: Market[];
-    @Column('varchar', { default: SalesChannelAssortment.ALL_EXCEPT })
-    assortment: SalesChannelAssortment;
+    @Column('varchar', { default: AssortmentMode.ALL_EXCEPT })
+    assortment: AssortmentMode;
     @ManyToMany(type => Product)
     @JoinTable()
     assortmentProducts: Product[];
@@ -94,9 +98,16 @@ the DE Market for a till in Berlin. Empty means every Market of the Store. The d
 Market is one of them.
 ### assortment
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel-assortment#saleschannelassortment'>SalesChannelAssortment</a>`}   />
+<MemberInfo kind="property" type={`AssortmentMode`} default={`ALL_EXCEPT`}   />
 
-Which of the Store's products the SalesChannel offers. See [SalesChannelAssortment](/reference/typescript-api/entities/sales-channel-assortment#saleschannelassortment).
+Which of the Store's products the SalesChannel offers. The Products and ProductVariants of
+its assortment list (`assortmentProducts`, `assortmentVariants`) are:
+
+- `ALL_EXCEPT`: the ones it does not offer. It offers everything else the Store sells,
+  including new products.
+- `ONLY`: the only ones it offers, like a publication. A new product waits until it is added.
+
+A Product in the list stands for all of its variants, including new ones.
 ### assortmentProducts
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}  since="4.0.0"  />

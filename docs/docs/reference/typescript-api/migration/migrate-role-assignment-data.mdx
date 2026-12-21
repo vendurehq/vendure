@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateRoleAssignmentData
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="177" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="159" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The first step of the role assignment migration. Populates the `role_assignment` table
 from the pre-v4 `user_roles_role` and `role_channels_channel` join tables. In v3 a User
@@ -84,7 +84,7 @@ import {
     migrateRoleAssignmentData,
     narrowApiKeyRoleAssignments,
     removeLegacyRoleData,
-} from '@vendure/core';
+} from '@vendure/core/upgrade';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -121,29 +121,9 @@ Parameters
 
 <MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#roleassignmentmigrationoptions'>RoleAssignmentMigrationOptions</a>`} />
 
-## DefaultChannelAssignments
-
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
-
-Where [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) puts the v3 grants on the default Channel:
-
-- `'global'`: as global assignments, which hold in every Store, including Stores created
-  later, and for the operations which apply only globally, such as editing global entities.
-  In v3 the default Channel saw the data of every Channel, so this is the closest match. It
-  widens those Administrators to the Stores their Roles were not granted in. This is the
-  default.
-- `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
-  Administrator keeps exactly the Stores they had, but loses the operations which apply only
-  globally.
-
-[previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration) lists the Administrators this applies to.
-
-```ts title="Signature"
-type DefaultChannelAssignments = 'store' | 'global'
-```
 ## RoleAssignmentMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="39" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 Options of [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
 
@@ -163,3 +143,23 @@ Where the grants on the default Channel go, see [DefaultChannelAssignments](/ref
 
 
 </div>
+## DefaultChannelAssignments
+
+<GenerationInfo sourceFile="packages/common/src/upgrade-steps.ts" sourceLine="798" packageName="@vendure/core/upgrade" since="4.0.0" />
+
+Where `migrateRoleAssignmentData()` puts the v3 grants on the default Channel:
+
+- `'global'`: as global assignments, which hold in every Store, including Stores created
+  later, and for the operations which apply only globally, such as editing global entities.
+  In v3 the default Channel saw the data of every Channel, so this is the closest match. It
+  widens those Administrators to the Stores their Roles were not granted in. This is the
+  default.
+- `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
+  Administrator keeps exactly the Stores they had, but loses the operations which apply only
+  globally.
+
+`previewRoleAssignmentMigration()` lists the Administrators this applies to.
+
+```ts title="Signature"
+type DefaultChannelAssignments = (typeof DEFAULT_CHANNEL_ASSIGNMENTS)[number]
+```

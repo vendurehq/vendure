@@ -2,7 +2,7 @@
 title: "StoreService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="150" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="143" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Store](/reference/typescript-api/entities/store#store) entities.
 
@@ -16,9 +16,9 @@ cached per process, for `entityOptions.storeCacheTtl`.
 ```ts title="Signature"
 class StoreService {
     constructor(connection: TransactionalConnection, configService: ConfigService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, roleAssignmentService: RoleAssignmentService, roleService: RoleService)
-    findCovered(ctx: RequestContext, listOptions?: ListQueryOptions<Store>, options: FindCoveredStoresOptions = {}) => Promise<PaginatedList<Store>>;
-    findOne(ctx: RequestContext, id: ID, options: Omit<FindCoveredStoresOptions, 'poolId'> = {}) => Promise<Store | undefined>;
-    getCoveredStoreIds(ctx: RequestContext, options: Omit<FindCoveredStoresOptions, 'relations' | 'poolId'> = {}) => Promise<ID[] | undefined>;
+    findAll(ctx: RequestContext, listOptions?: ListQueryOptions<Store>, options: FindStoresOptions = {}) => Promise<PaginatedList<Store>>;
+    findOne(ctx: RequestContext, id: ID, options: Omit<FindStoresOptions, 'poolId'> = {}) => Promise<Store | undefined>;
+    getCoveredStoreIds(ctx: RequestContext, options: Omit<FindStoresOptions, 'relations' | 'poolId'> = {}) => Promise<ID[] | undefined>;
     getDefaultMarket(ctx: RequestContext, store: Store) => Promise<Market>;
     getDefaultSalesChannel(ctx: RequestContext, store: Store) => Promise<SalesChannel>;
     create(ctx: RequestContext, input: CreateStoreInput) => Promise<Store>;
@@ -29,9 +29,9 @@ class StoreService {
 
 <div className="members-wrapper">
 
-### findCovered
+### findAll
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, listOptions?: ListQueryOptions<<a href='/reference/typescript-api/entities/store#store'>Store</a>>, options: <a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a> = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/store#store'>Store</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, listOptions?: ListQueryOptions<<a href='/reference/typescript-api/entities/store#store'>Store</a>>, options: <a href='/reference/typescript-api/services/find-stores-options#findstoresoptions'>FindStoresOptions</a> = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/store#store'>Store</a>>>`}   />
 
 Returns a page of the Stores which the active user covers: those in which they hold any
 permission (or one of `options.permissions`), and every Store when they hold it globally.
@@ -41,14 +41,14 @@ as that of a server-side task, covers every Store. With `options.poolId`, only t
 Stores of that CustomerPool are returned.
 ### findOne
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: Omit<<a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: Omit<<a href='/reference/typescript-api/services/find-stores-options#findstoresoptions'>FindStoresOptions</a>, 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined>`}   />
 
-Returns the Store if the active user covers it, as findCovered() decides.
+Returns the Store if the active user covers it, as findAll() decides.
 ### getCoveredStoreIds
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: Omit<<a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'relations' | 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[] | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: Omit<<a href='/reference/typescript-api/services/find-stores-options#findstoresoptions'>FindStoresOptions</a>, 'relations' | 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[] | undefined>`}   />
 
-Returns the ids of the Stores which the active user covers, as findCovered() decides, or
+Returns the ids of the Stores which the active user covers, as findAll() decides, or
 `undefined` when they cover every Store. Use it to narrow a query of Store-keyed rows (for
 example a Listing per Store) to the covered Stores without loading them.
 ### getDefaultMarket

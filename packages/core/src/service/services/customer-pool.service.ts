@@ -15,6 +15,7 @@ import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound } from '../../common/utils';
+import { isUniqueViolation } from '../../connection/db-errors';
 import { isPoolScoped } from '../../connection/scope/pool-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
@@ -23,7 +24,6 @@ import { EventBus } from '../../event-bus/event-bus';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
-import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 
 const POOL_COUNT_CACHE_KEY = 'CustomerPoolService.count';
 const POOL_COUNT_CACHE_TTL_MS = 60_000;
@@ -214,7 +214,7 @@ export class CustomerPoolService {
         try {
             return await this.connection.getRepository(ctx, CustomerPool).save(pool);
         } catch (e) {
-            if (isUniqueConstraintViolationError(e)) {
+            if (isUniqueViolation(e)) {
                 throw new UserInputError('error.customer-pool-code-not-unique', { code: pool.code });
             }
             throw e;

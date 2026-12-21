@@ -267,18 +267,16 @@ class CollectionModificationEvent extends VendureEvent {
 </div>
 ## CollectionStoreEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/collection-store-event.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/collection-store-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
 
 This event is fired when a [Collection](/reference/typescript-api/entities/collection#collection) is assigned to a [Store](/reference/typescript-api/entities/store#store), or removed from
-it. `listed` says whether the Store lists the Collection before and after the change (see
-[StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Collection in the request, also when nothing
-changes: assigning a Collection which the Store already lists gives
-`{ before: true, after: true }`, and removing one which it does not list gives
-`{ before: false, after: false }`.
+it, or listed or paused there. `status` says how the Store lists the Collection before and after
+the change (see [StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Collection in the request,
+also when nothing changes.
 
 ```ts title="Signature"
 class CollectionStoreEvent extends VendureEvent {
-    constructor(ctx: RequestContext, collection: Collection, store: Store, listed: StoreListingChange)
+    constructor(ctx: RequestContext, collection: Collection, store: Store, status: StoreListingChange)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -687,12 +685,12 @@ class InitializerEvent extends VendureEvent {
 </div>
 ## ListingStatusChange
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
 
 The status of a [Listing](/reference/typescript-api/entities/listing#listing) before and after a change, as reported by [ListingEvent](/reference/typescript-api/events/event-types#listingevent).
 `null` means that the Store does not list the variant. A variant which the Store lists without a
-row (see [Listing](/reference/typescript-api/entities/listing#listing)) has the status `APPROVED`. The two values can be equal: assigning a
-variant which the Store already lists gives `APPROVED` for both.
+row (see [Listing](/reference/typescript-api/entities/listing#listing)) has the status `LISTED`. The two values can be equal: assigning a
+variant which the Store already lists gives `LISTED` for both.
 
 ```ts title="Signature"
 interface ListingStatusChange {
@@ -705,12 +703,12 @@ interface ListingStatusChange {
 
 ### before
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a> | null`}   />
+<MemberInfo kind="property" type={`ListingStatus | null`}   />
 
 
 ### after
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a> | null`}   />
+<MemberInfo kind="property" type={`ListingStatus | null`}   />
 
 
 
@@ -718,31 +716,35 @@ interface ListingStatusChange {
 </div>
 ## ListingEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
 
 This event is fired when the [Listing](/reference/typescript-api/entities/listing#listing) of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) in a [Store](/reference/typescript-api/entities/store#store) is
 written: when the variant is created, assigned to the Store or removed from it, or when its
-`enabledInChannel` changes, and when a Seller's Listing is created or its status is set
-(`ListingService`). `seller` is the Seller of the Listing, or `null` for the shop's own.
-`status` gives the Listing's status before and after the change (see
-[ListingStatusChange](/reference/typescript-api/events/event-types#listingstatuschange)). It is fired for every variant in the request, also when nothing
-changes.
+Store listing status is set (`setProductVariantsStoreListing`), and when a Seller's Listing is
+created, its status is set or it is deleted (`ListingService`). `seller` is the Seller of the
+Listing, or `null` for the shop's own. `status` gives the Listing's status before and after the
+change (see [ListingStatusChange](/reference/typescript-api/events/event-types#listingstatuschange)). It is fired for every variant in the request, also when
+nothing changes.
+
+The `type` follows the listing rather than the row: `created` when the Store starts to list the
+variant (listed or paused), `deleted` when it no longer does, and `updated` otherwise. A Store
+lists some variants without a row (see [Listing](/reference/typescript-api/entities/listing#listing)): for those, `entity` is an unsaved
+Listing, whose `id` is undefined, with the status after the change, or before it when the
+Store no longer lists the variant.
 
 `variantCreated` is `true` when the Listing is written as the variant is created. Creating a
 variant publishes it only for the Stores in which the variant gets a Listing row: the active
 Store, the default Store, the other Stores of its Product and the Product's owner Store. It is not
-published for the `ALL` Stores which list a new global variant without a row. The
+published for the `ALL_EXCEPT` Stores which list a new global variant without a row. The
 [ProductVariantEvent](/reference/typescript-api/events/event-types#productvariantevent) of type `created` covers the variant in all its Stores, so a
 subscriber which reacts to both can skip these.
 
-It replaces the `ProductVariantChannelEvent`.
-
 ```ts title="Signature"
-class ListingEvent extends VendureEvent {
-    constructor(ctx: RequestContext, productVariant: ProductVariant, store: Store, seller: Seller | null, status: ListingStatusChange, variantCreated:  = false)
+class ListingEvent extends VendureEntityEvent<Listing, CreateListingInput | ID> {
+    constructor(ctx: RequestContext, entity: Listing, productVariant: ProductVariant, store: Store, seller: Seller | null, status: ListingStatusChange, variantCreated:  = false, input?: CreateListingInput | ID)
 }
 ```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Listing`](/reference/typescript-api/entities/listing#listing), CreateListingInput | [`ID`](/reference/typescript-api/common/id#id)`>`
 
 
 
@@ -1217,17 +1219,16 @@ class ProductOptionGroupEvent extends VendureEntityEvent<
 </div>
 ## ProductStoreEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-store-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-store-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
 
-This event is fired when a [Product](/reference/typescript-api/entities/product#product) is assigned to a [Store](/reference/typescript-api/entities/store#store), or removed from it.
-`listed` says whether the Store lists the Product before and after the change (see
-[StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Product in the request, also when nothing
-changes: assigning a Product which the Store already lists gives `{ before: true, after: true }`,
-and removing one which it does not list gives `{ before: false, after: false }`.
+This event is fired when a [Product](/reference/typescript-api/entities/product#product) is assigned to a [Store](/reference/typescript-api/entities/store#store), or removed from
+it, or listed or paused there. `status` says how the Store lists the Product before and after
+the change (see [StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Product in the request,
+also when nothing changes.
 
 ```ts title="Signature"
 class ProductStoreEvent extends VendureEvent {
-    constructor(ctx: RequestContext, product: Product, store: Store, listed: StoreListingChange)
+    constructor(ctx: RequestContext, product: Product, store: Store, status: StoreListingChange)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -1343,31 +1344,36 @@ class RefundStateTransitionEvent extends VendureEvent {
 </div>
 ## RoleAssignmentEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/role-assignment-event.ts" sourceLine="29" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/role-assignment-event.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
 
-This event is fired whenever [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) rows of a [User](/reference/typescript-api/entities/user#user) change, i.e. when
-a Role is granted to or revoked from the User at a scope: globally, in a Store or for a Seller.
-The `assignments` property contains only the `(roleId, scope)` pairs which were added (`'assigned'`) or removed
-(`'removed'`) by the write; unchanged pairs are not included. A write which changes nothing
-emits no event.
+This event is fired whenever [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) rows of a [User](/reference/typescript-api/entities/user#user) are created or
+deleted, i.e. when a Role is granted to or revoked from the User at a scope: globally, in a
+Store or for a Seller. One event covers one write for one User: the `entity` contains only
+the rows which were added (`'created'`) or removed (`'deleted'`) by the write, and unchanged
+assignments are not included. A write which changes nothing emits no event. The `input`
+contains the `(roleId, scope)` pairs which were asked for, when the write named them.
 
 The event is keyed on the User rather than the Administrator, so it also covers API-key Users
 and Administrators created via external authentication. It is emitted for grants made by an
 actor or an authentication strategy (`assignRolesToUser` / `removeRolesFromUser`, the
-`roleAssignments` and deprecated `roleIds` inputs of the administrator and API-key mutations,
-SSO administrator creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API
-key, a Store or a Seller emits `'removed'` for the rows it removes. Rows written by
+`roleAssignments` input of the administrator and API-key create mutations, SSO administrator
+creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API key, a Store, a
+Seller or a Role emits `'deleted'` for the rows it removes. Rows written by
 [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) are not reported.
+
+Unlike most entity events, `entity` is an array, with one or more rows of the one User. A
+write grants or revokes its Roles together, so it is one change of the User's permissions, and
+subscribers such as the session cache react to it once and not once per row.
 
 This event replaces the `RoleChangeEvent` removed in v4.0.0, which was keyed on the
 Administrator and could not express where a Role was granted.
 
 ```ts title="Signature"
-class RoleAssignmentEvent extends VendureEvent {
-    constructor(ctx: RequestContext, user: User, assignments: RoleAssignmentPair[], type: 'assigned' | 'removed')
+class RoleAssignmentEvent extends VendureEntityEvent<RoleAssignment[], RoleAssignmentPair[]> {
+    constructor(ctx: RequestContext, entity: RoleAssignment[], type: 'created' | 'deleted', user: User, input?: RoleAssignmentPair[])
 }
 ```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`RoleAssignment`](/reference/typescript-api/entities/role-assignment#roleassignment)[], [`RoleAssignmentPair`](/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair)`[]>`
 
 
 
@@ -1641,11 +1647,11 @@ class StoreEvent extends VendureEntityEvent<Store, StoreInputTypes> {
 </div>
 ## StoreGlobalCatalogEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-global-catalog-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-global-catalog-event.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
 
 This event is fired when the `globalCatalog` setting of a [Store](/reference/typescript-api/entities/store#store) changes. The setting
-decides which global Products the Store lists without a row of its own: all of them (`ALL`), or
-only those it has a row for (`SELECTED`). So the change can list or unlist every global Product
+decides which global Products the Store lists without a row of its own: all of them (`ALL_EXCEPT`), or
+only those it has a row for (`ONLY`). So the change can list or unlist every global Product
 in the Store at once, and no [ListingEvent](/reference/typescript-api/events/event-types#listingevent) or [ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) is fired for
 them. Search plugins subscribe to it to reindex the Store.
 
@@ -1654,7 +1660,7 @@ the old one.
 
 ```ts title="Signature"
 class StoreGlobalCatalogEvent extends VendureEvent {
-    constructor(ctx: RequestContext, store: Store, previous: StoreGlobalCatalog)
+    constructor(ctx: RequestContext, store: Store, previous: AssortmentMode)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -1693,17 +1699,17 @@ class StoreLinkEvent extends VendureEvent {
 </div>
 ## StoreListingChange
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-listing-change.ts" sourceLine="12" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-listing-change.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
 
-Whether a [Store](/reference/typescript-api/entities/store#store) lists an entity before and after a change, as reported by
-[ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) and [CollectionStoreEvent](/reference/typescript-api/events/event-types#collectionstoreevent). The two values can be equal:
-assigning an entity which the Store already lists gives `true` for both, and removing one which
-it does not list gives `false` for both.
+How a [Store](/reference/typescript-api/entities/store#store) lists an entity before and after a change, as reported by
+[ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) and [CollectionStoreEvent](/reference/typescript-api/events/event-types#collectionstoreevent): `LISTED`, `PAUSED` or `NOT_LISTED`.
+The two values can be equal: assigning an entity which the Store already lists gives `LISTED`
+for both, and removing one which it does not list gives `NOT_LISTED` for both.
 
 ```ts title="Signature"
 interface StoreListingChange {
-    before: boolean;
-    after: boolean;
+    before: StoreListingStatus;
+    after: StoreListingStatus;
 }
 ```
 
@@ -1711,12 +1717,12 @@ interface StoreListingChange {
 
 ### before
 
-<MemberInfo kind="property" type={`boolean`}   />
+<MemberInfo kind="property" type={`StoreListingStatus`}   />
 
 
 ### after
 
-<MemberInfo kind="property" type={`boolean`}   />
+<MemberInfo kind="property" type={`StoreListingStatus`}   />
 
 
 

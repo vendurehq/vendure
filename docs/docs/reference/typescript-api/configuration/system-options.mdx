@@ -2,7 +2,7 @@
 title: "SystemOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1590" packageName="@vendure/core" since="1.6.0" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1585" packageName="@vendure/core" since="1.6.0" />
 
 Options relating to system functions.
 
@@ -13,6 +13,7 @@ interface SystemOptions {
     instrumentationStrategy?: InstrumentationStrategy;
     encryptionStrategy?: EncryptionStrategy;
     secretAccessStrategy?: SecretAccessStrategy;
+    storeReadinessChecks?: StoreReadinessCheck[];
 }
 ```
 
@@ -47,6 +48,15 @@ rest.
 
 Defines the strategy used to determine whether the current user may read the decrypted value
 of a `secret` custom field or config arg.
+### storeReadinessChecks
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/configuration/store-readiness-check#storereadinesscheck'>StoreReadinessCheck</a>[]`} default={`the core checks`}  since="4.0.0"  />
+
+The checks of the store readiness report, which the `storeReadiness` Admin API query returns.
+They run in the order of the array. A plugin adds a [StoreReadinessCheck](/reference/typescript-api/configuration/store-readiness-check#storereadinesscheck) by appending
+to the array, and removes one by filtering on its `name`. An array set in your VendureConfig
+replaces the core checks: spread `defaultConfig.systemOptions.storeReadinessChecks` into it to
+keep them.
 
 
 </div>

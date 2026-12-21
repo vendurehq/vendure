@@ -2,9 +2,9 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
+import { isUniqueViolation } from '../../connection/db-errors';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
-import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 
 /**
  * A SalesChannel's code is unique in its Store, and its token in the installation.
@@ -56,7 +56,7 @@ export async function saveWithSalesChannelValueErrors<T>(
     try {
         return await save();
     } catch (e: unknown) {
-        if (!isUniqueConstraintViolationError(e)) {
+        if (!isUniqueViolation(e)) {
             throw e;
         }
         const err = e as { message?: string; driverError?: { message?: string } };

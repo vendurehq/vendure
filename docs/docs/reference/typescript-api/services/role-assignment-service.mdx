@@ -38,10 +38,10 @@ class RoleAssignmentService {
     assertManageableSubject(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
     assertActiveUserHasPermissionAtScopes(ctx: RequestContext, permission: Permission, scopes: EntityOwner[]) => void;
     assertValidApiKeyGrants(ctx: RequestContext, pairs: RoleAssignmentPair[]) => Promise<void>;
-    getDeprecatedInputPairs(ctx: RequestContext, roleIds: ID[]) => Promise<RoleAssignmentPair[]>;
-    getRequestedRoleAssignments(ctx: RequestContext, input: { roleIds?: ID[] | null; roleAssignments?: RoleAssignmentInput[] | null }) => Promise<RoleAssignmentPair[]>;
-    assertCanReplaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]) => Promise<void>;
-    replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]) => Promise<void>;
+    getPairsAtRequestScope(ctx: RequestContext, roleIds: ID[]) => Promise<RoleAssignmentPair[]>;
+    getRequestedRoleAssignments(input: {
+        roleAssignments?: RoleAssignmentInput[] | null;
+    }) => RoleAssignmentPair[];
     createAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
     deleteAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
     removeAllAssignmentsForUser(ctx: RequestContext, userId: ID) => Promise<void>;
@@ -154,7 +154,7 @@ permitted to grant every pair (`RoleService.canGrant`), pairs the User already
 holds included; those are then left as-is and not reported, so a write which changes
 nothing publishes nothing.
 
-Publishes an `assigned` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the pairs actually added, and
+Publishes a `created` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the rows actually added, and
 returns the User's assignments after the write.
 ### remove
 
@@ -166,7 +166,7 @@ for `assign`: the active user must be permitted to grant every pair
 hand out. Pairs the User does not hold pass the same check and are then left as-is and not
 reported. The sole SuperAdmin cannot have the SuperAdmin Role taken away.
 
-Publishes a `removed` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the pairs actually removed, and
+Publishes a `deleted` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the rows actually removed, and
 returns the User's assignments after the write.
 ### assertManageableSubject
 
@@ -212,44 +212,26 @@ which already hold it, e.g. after migrating from v3, keep it until it is removed
 
 `assign` applies this to the User of an existing API key. Call it directly for a
 key which is still being created.
-### getDeprecatedInputPairs
+### getPairsAtRequestScope
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]>`}  since="4.0.0"  />
 
-The pairs a deprecated input which names no scope makes for the given Roles: each Role in
-the request's Store, or for the request's Seller in a Seller context, and globally in a
-global context. The SuperAdmin Role is always assigned globally (see
-`getDeprecatedInputPair()`).
-The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
-authentication strategy returns all resolve their pairs here.
+The pairs which assign the given Roles at the scope of the request: each Role in the
+request's Store, or for the request's Seller in a Seller context, and globally in a global
+context. The SuperAdmin Role is always assigned globally (see `getPairAtRequestScope()`).
+The global Roles which an external authentication strategy returns resolve their pairs here.
 ### getRequestedRoleAssignments
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: { roleIds?: <a href='/reference/typescript-api/common/id#id'>ID</a>[] | null; roleAssignments?: RoleAssignmentInput[] | null }) => Promise<<a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(input: {         roleAssignments?: RoleAssignmentInput[] | null;     }) => <a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]`}  since="4.0.0"  />
 
-The pairs a create input requests: its `roleAssignments`, or for the deprecated `roleIds`
-input (since 4.0.0) the pairs of `getDeprecatedInputPairs`. Throws if both are
-given, or if a scope does not match its kind. Remove the `roleIds` alternative in v5.0.0.
-### assertCanReplaceRolesFromRoleIds
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}  since="4.0.0"  />
-
-Validates upfront that the active user holds the subject's update permission
-(`UpdateAdministrator` or `UpdateApiKey`) at every scope that
-`replaceRolesFromRoleIds` would touch (both requested targets and existing assignments
-that would be removed). Callers that perform other writes before calling
-`replaceRolesFromRoleIds` can call this first so a denied scope leaves no partial changes
-behind even outside a transaction.
-### replaceRolesFromRoleIds
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
-
-
+The pairs the `roleAssignments` of a create input request. Throws if a scope does not match
+its kind.
 ### createAssignments
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, pairs: <a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]) => Promise<void>`}   />
 
 Creates a RoleAssignment for each of the given `(roleId, scope)` pairs the User does not
-already hold, and publishes one `assigned` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the pairs
+already hold, and publishes one `created` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the rows
 added. Nothing is published when nothing changes.
 
 Performs no authorization: this is the row primitive beneath `assign`, for writes
@@ -263,7 +245,7 @@ anywhere but globally.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, pairs: <a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]) => Promise<void>`}   />
 
 Deletes the User's RoleAssignments matching the given `(roleId, scope)` pairs, and
-publishes one `removed` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the pairs removed. Pairs the User
+publishes one `deleted` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for the rows removed. Pairs the User
 does not hold are ignored, and nothing is published when nothing changes.
 
 Performs no authorization and no sole-SuperAdmin guard: this is the row primitive beneath
@@ -272,7 +254,7 @@ Performs no authorization and no sole-SuperAdmin guard: this is the row primitiv
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
 
-Deletes every RoleAssignment of the User at every scope, and publishes one `removed`
+Deletes every RoleAssignment of the User at every scope, and publishes one `deleted`
 [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) for them. Nothing is published for a User holding no
 assignments.
 
@@ -285,7 +267,7 @@ assigned at (see [RoleService](/reference/typescript-api/services/role-service#r
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, scope: Exclude<<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>, { kind: 'global' }>) => Promise<void>`}  since="4.0.0"  />
 
 Deletes every RoleAssignment in the given Store, or for the given Seller, and publishes
-one `removed` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) per affected User. Call it before the Store or
+one `deleted` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) per affected User. Call it before the Store or
 Seller row is deleted, which the foreign key would otherwise refuse.
 
 Performs no authorization and no sole-SuperAdmin guard: this is the primitive behind the
@@ -295,7 +277,7 @@ SuperAdmin row is removed here.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, roleId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
 
-Deletes every RoleAssignment of the given Role, and publishes one `removed`
+Deletes every RoleAssignment of the given Role, and publishes one `deleted`
 [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) per affected User. Call it before the Role row is deleted:
 the foreign key would otherwise cascade the rows away with no event.
 

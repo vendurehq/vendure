@@ -2,7 +2,7 @@
 title: "DefaultOrderPricingStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="130" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="133" packageName="@vendure/core" since="4.0.0" />
 
 The default [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy). It runs six steps over the working copy, each calling
 a strategy configured under the same key:
@@ -32,13 +32,14 @@ the calculator gets the Seller's TaxOrigin, so it can rate from it.
 
 ```ts title="Signature"
 class DefaultOrderPricingStrategy implements OrderPricingStrategy {
+    readonly reportsShippingProblems = true;
     constructor(options: DefaultOrderPricingStrategyOptions = {})
     init(injector: Injector) => ;
     destroy() => ;
     priceOrder(ctx: RequestContext, input: OrderPricingInput) => Promise<OrderPriceResult>;
     priceLine(line: OrderLine, tax?: LineTax) => OrderLinePriceResult;
-    priceShippingLine(shippingLine: ShippingLine, providedTaxLines?: SnapshotTaxLine[]) => ShippingLinePriceResult;
-    priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]) => SurchargePriceResult;
+    priceShippingLine(shippingLine: ShippingLine, providedTaxLines?: PricedTaxLine[]) => ShippingLinePriceResult;
+    priceSurcharge(surcharge: Surcharge, providedTaxLines?: PricedTaxLine[]) => SurchargePriceResult;
 }
 ```
 * Implements: [`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)
@@ -46,6 +47,11 @@ class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
 
 <div className="members-wrapper">
+
+### reportsShippingProblems
+
+<MemberInfo kind="property" type={``}   />
+
 
 ### init
 
@@ -59,22 +65,22 @@ class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
 ### priceOrder
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OrderPricingInput) => Promise<OrderPriceResult>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/orders/order-pricing-strategy#orderpricinginput'>OrderPricingInput</a>) => Promise<<a href='/reference/typescript-api/orders/order-pricing-strategy#orderpriceresult'>OrderPriceResult</a>>`}   />
 
 
 ### priceLine
 
-<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, tax?: LineTax) => OrderLinePriceResult`}   />
+<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, tax?: LineTax) => <a href='/reference/typescript-api/orders/order-pricing-strategy#orderlinepriceresult'>OrderLinePriceResult</a>`}   />
 
 
 ### priceShippingLine
 
-<MemberInfo kind="method" type={`(shippingLine: <a href='/reference/typescript-api/entities/shipping-line#shippingline'>ShippingLine</a>, providedTaxLines?: SnapshotTaxLine[]) => ShippingLinePriceResult`}   />
+<MemberInfo kind="method" type={`(shippingLine: <a href='/reference/typescript-api/entities/shipping-line#shippingline'>ShippingLine</a>, providedTaxLines?: <a href='/reference/typescript-api/orders/order-pricing-strategy#pricedtaxline'>PricedTaxLine</a>[]) => <a href='/reference/typescript-api/orders/order-pricing-strategy#shippinglinepriceresult'>ShippingLinePriceResult</a>`}   />
 
 
 ### priceSurcharge
 
-<MemberInfo kind="method" type={`(surcharge: <a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>, providedTaxLines?: SnapshotTaxLine[]) => SurchargePriceResult`}   />
+<MemberInfo kind="method" type={`(surcharge: <a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>, providedTaxLines?: <a href='/reference/typescript-api/orders/order-pricing-strategy#pricedtaxline'>PricedTaxLine</a>[]) => <a href='/reference/typescript-api/orders/order-pricing-strategy#surchargepriceresult'>SurchargePriceResult</a>`}   />
 
 
 

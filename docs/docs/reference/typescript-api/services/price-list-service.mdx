@@ -2,7 +2,7 @@
 title: "PriceListService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="154" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="153" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [PriceList](/reference/typescript-api/entities/price-list#pricelist) and [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) entities.
 
@@ -12,9 +12,10 @@ Store, never through this service, and their base flag can't be changed.
 
 ```ts title="Signature"
 class PriceListService {
-    constructor(buyerTargetService: BuyerTargetService, connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, ownerAccessChecker: OwnerAccessChecker, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, productVariantService: ProductVariantService, listingService: ListingService, requestContextCache: RequestContextCacheService, configService: ConfigService)
+    constructor(buyerTargetService: BuyerTargetService, connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, ownerAccessChecker: OwnerAccessChecker, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, productVariantService: ProductVariantService, listingService: ListingService, requestContextCache: RequestContextCacheService, entityLoader: EntityLoaderService, configService: ConfigService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<PriceList>, relations?: RelationPaths<PriceList>) => Promise<PaginatedList<PriceList>>;
     findOne(ctx: RequestContext, id: ID) => Promise<PriceList | undefined>;
+    getMarkets(ctx: RequestContext, list: PriceList) => Promise<Market[]>;
     getMarketIds(ctx: RequestContext, list: PriceList) => Promise<ID[]>;
     getTargets(ctx: RequestContext, list: PriceList) => Promise<PriceListTarget[]>;
     getEntryVariant(ctx: RequestContext, entry: PriceListEntry) => Promise<ProductVariant | undefined>;
@@ -25,8 +26,6 @@ class PriceListService {
     update(ctx: RequestContext, input: UpdatePriceListInput) => Promise<PriceList>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
     deleteMany(ctx: RequestContext, ids: ID[]) => Promise<DeletionResponse[]>;
-    upsertEntries(ctx: RequestContext, priceListId: ID, inputs: CreatePriceListEntryInput[]) => Promise<PriceListEntry[]>;
-    deleteEntries(ctx: RequestContext, priceListId: ID, ids: ID[]) => Promise<DeletionResponse>;
     validateEntryChanges(ctx: RequestContext, input: PriceListEntryChangesInput, validateCustomFields?: PriceListEntryCustomFieldsValidator) => Promise<ValidatedPriceListEntryChanges>;
     saveEntryChanges(ctx: RequestContext, input: PriceListEntryChangesInput, validateCustomFields?: PriceListEntryCustomFieldsValidator) => Promise<SavedPriceListEntryChanges>;
 }
@@ -45,6 +44,12 @@ Markets and targets are always loaded.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a> | undefined>`}   />
 
 Returns the list, with its Markets and targets, if the context can read it.
+### getMarkets
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, list: <a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>[]>`}  since="4.0.0"  />
+
+Returns the Markets that the list names. A list which names none applies in every Market of
+its currency.
 ### getMarketIds
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, list: <a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
@@ -101,20 +106,6 @@ Deletes a list with its entries. A base list or a global default list is not del
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<DeletionResponse[]>`}   />
 
 Deletes the lists, as `delete()` does for each, and returns a response per id.
-### upsertEntries
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, priceListId: <a href='/reference/typescript-api/common/id#id'>ID</a>, inputs: CreatePriceListEntryInput[]) => Promise<<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>[]>`}   />
-
-Creates or updates entries of a list. An entry is identified by its variant and
-`minQuantity`: an existing one is updated, and any other is created. Each variant must be one
-that the list's owner can price: a global variant, or, for a Store's list, one of the Store's
-own.
-### deleteEntries
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, priceListId: <a href='/reference/typescript-api/common/id#id'>ID</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<DeletionResponse>`}   />
-
-Deletes the entries of the list with the given ids. Ids of other lists' entries are ignored,
-and if none is the list's, nothing is deleted.
 ### validateEntryChanges
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: PriceListEntryChangesInput, validateCustomFields?: <a href='/reference/typescript-api/services/price-list-entry-custom-fields-validator#pricelistentrycustomfieldsvalidator'>PriceListEntryCustomFieldsValidator</a>) => Promise<<a href='/reference/typescript-api/services/validated-price-list-entry-changes#validatedpricelistentrychanges'>ValidatedPriceListEntryChanges</a>>`}  since="4.0.0"  />
@@ -126,16 +117,19 @@ the lists. A later save checks everything again, because the entries can change 
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: PriceListEntryChangesInput, validateCustomFields?: <a href='/reference/typescript-api/services/price-list-entry-custom-fields-validator#pricelistentrycustomfieldsvalidator'>PriceListEntryCustomFieldsValidator</a>) => Promise<<a href='/reference/typescript-api/services/saved-price-list-entry-changes#savedpricelistentrychanges'>SavedPriceListEntryChanges</a>>`}  since="4.0.0"  />
 
-Saves changes to the entries of one or more lists together: every change, or none. There
-are at most 50 changes, each to another entry, which is identified by its list, variant and
-`minQuantity`. An upsert writes the entry's type and amount, and the custom fields which it
-gives. A removal deletes the entry.
+Saves changes to the entries of one or more lists together: every change, or none. This is
+how the Admin API creates, updates and removes entries. There are at most 50 changes, each to
+another entry, which is identified by its list, variant and `minQuantity`. An upsert writes
+the entry's type and amount, and the custom fields which it gives. A removal deletes the entry,
+and fails if there is none.
 
-Each change states the entry it is based on: none, or the `id`, `updatedAt`, `type` and
-amount of the entry as it was read. The entries are locked and checked in the transaction which writes them. If
-a change breaks a rule of its list, or an entry differs from what its change expects, nothing
-is saved and the failures are returned. An insert never overwrites an entry which another
-transaction created after the check: it fails, and nothing is saved.
+A change may state the entry it is based on: none, or the `id`, `updatedAt`, `type` and
+amount of the entry as it was read. A change which states none, as an import does, writes
+whatever entry the cell holds. The entries are locked and checked in the transaction which
+writes them. If a change breaks a rule of its list, or an entry differs from what its change
+expects, nothing is saved and the failures are returned. An insert never overwrites an entry
+which another transaction created after the check: a change which expected no entry fails,
+and nothing is saved. A change which stated no entry is saved again once, as an update.
 
 It throws, and saves nothing, if the context may not edit one of the lists. Once everything
 is written, it publishes a [PriceListEntryEvent](/reference/typescript-api/events/event-types#pricelistentryevent) with the upserted entries of each list,

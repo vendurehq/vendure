@@ -27,6 +27,7 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { isUniqueViolation } from '../../connection/db-errors';
 import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { applyOwnerFilter } from '../../connection/scope/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -49,7 +50,6 @@ import {
 } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
 import { getReadScope, isReadableOwned, isVisibleInStore } from '../helpers/scope/owner-scope';
-import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 import { BuyerTargetService } from './buyer-target.service';
@@ -707,7 +707,7 @@ export class PriceListService {
             const result = await repository.insert(values as any);
             return result.identifiers[0].id;
         } catch (e) {
-            if (isUniqueConstraintViolationError(e)) {
+            if (isUniqueViolation(e)) {
                 throw new EntryInsertConflict(change, e);
             }
             throw e;

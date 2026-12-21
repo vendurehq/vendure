@@ -2,30 +2,22 @@
 title: "StoreReadinessService"
 generated: true
 ---
-## STORE_READINESS_FIX_TOOLS
-
-<GenerationInfo sourceFile="packages/core/src/service/helpers/store-readiness/store-readiness-types.ts" sourceLine="76" packageName="@vendure/core" since="4.0.0" />
-
-The MCP admin tools that store readiness fixes name, without the `admin_` prefix that `vendure mcp`
-adds. They are defined by the MCP plugin, so this list is the one place core names them.
-
-## StoreReadinessService
-
-<GenerationInfo sourceFile="packages/core/src/service/services/store-readiness.service.ts" sourceLine="84" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/store-readiness.service.ts" sourceLine="70" packageName="@vendure/core" since="4.0.0" />
 
 Reports the setup gaps that stop a Store from taking an order, such as a missing tax rate, no
 shipping method that is eligible for a Zone, or no payment method. Each gap is a coded
-`StoreReadinessFinding` with the MCP admin tool calls that fix it.
+`StoreReadinessFinding` with the changes that fix it. The checks are the
+[StoreReadinessCheck](/reference/typescript-api/configuration/store-readiness-check#storereadinesscheck)s of `systemOptions.storeReadinessChecks`.
 
 The check writes nothing and publishes no events, so it is safe to run on a live store. It checks
 shipping for one sample country per Zone, with an order built in memory by
 [OrderTestingService](/reference/typescript-api/services/order-testing-service#ordertestingservice).
 
-The same report backs the Admin API `storeReadiness` query and the `check_store` MCP tool.
+The report backs the Admin API `storeReadiness` query.
 
 ```ts title="Signature"
 class StoreReadinessService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, zoneService: ZoneService, taxRateService: TaxRateService, shippingMethodService: ShippingMethodService, paymentMethodService: PaymentMethodService, stockLocationService: StockLocationService, orderTestingService: OrderTestingService, requestContextService: RequestContextService, roleService: RoleService, passwordCipher: PasswordCipher, priceResolver: PriceResolver, productVariantService: ProductVariantService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, zoneService: ZoneService, requestContextService: RequestContextService, roleService: RoleService, productVariantService: ProductVariantService, listQueryBuilder: ListQueryBuilder)
     check(ctx: RequestContext, options: { storeIds?: ID[] } = {}) => Promise<StoreReadinessReport>;
     findMissingPrices(ctx: RequestContext, input: MissingPricesInput) => Promise<MissingPricesPage>;
 }
@@ -49,11 +41,14 @@ Authorization:
   thrown before querying any Stores (avoiding full-table scans and `storeIds` existence probing).
 - Any Store requested by `options.storeIds` that does not exist throws [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror),
   and any that the user may not read throws [ForbiddenError](/reference/typescript-api/errors/error-types#forbiddenerror).
-- Unscoped global Zone and Tax overlap checks run only when the caller holds `ReadSettings`
-  in the active context (or has no active user, e.g. server-side/CLI).
+- The checks of the setup that no Store owns, such as the global Zones and tax rates, run only
+  when the caller holds `ReadSettings` in the active context (or has no active user, e.g.
+  server-side/CLI).
 
-A check that throws is reported as a `store.check.failed` finding, so one broken check does
-not hide the others.
+Each check runs once for the setup that no Store owns, when the caller may read the settings
+of its context, and then once per Store, in a context of the Store's default Market. A check
+that throws is reported as a `store.check.failed` finding, so one broken check does not hide
+the others.
 ### findMissingPrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: MissingPricesInput) => Promise<MissingPricesPage>`}  since="4.0.0"  />
@@ -61,7 +56,8 @@ not hide the others.
 A page of the variants which a `store.market.missing-prices` finding counts: those the
 Market's Store lists without a catalog price in the Market's currency, from the same query as
 the count. Needs `ReadSettings`, and `ReadCatalog` or `ReadProduct`, on the Market's Store. A
-page takes at most 100 variants, and 25 by default.
+page takes at most 100 variants, and 25 by default. The options filter and sort the variants
+as `ProductVariantListOptions` do.
 
 
 </div>

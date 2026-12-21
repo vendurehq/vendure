@@ -1,11 +1,11 @@
 /* eslint-disable no-console */
 import { QueryRunner } from 'typeorm';
 
+import { isWriteConflict } from '../connection/db-errors';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Market } from '../entity/market/market.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { Store } from '../entity/store/store.entity';
-import { isWriteConflict } from '../service/helpers/utils/is-write-conflict';
 
 import { qualifiedTableName } from './migration-sql';
 import {

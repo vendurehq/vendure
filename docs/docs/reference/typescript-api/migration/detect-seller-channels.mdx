@@ -4,7 +4,7 @@ generated: true
 ---
 ## detectSellerChannels
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="108" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="93" packageName="@vendure/core" since="4.0.0" />
 
 Detects, reading only, which v3 Channels are Sellers of a marketplace. Detection is based on
 behaviour, never on `Channel.sellerId` alone, because every Channel has a Seller:
@@ -34,7 +34,7 @@ Parameters
 
 ## SellerChannelConversionResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="24" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="26" packageName="@vendure/core/upgrade" since="4.0.0" />
 
 The result of the Seller conversion of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3).
 
@@ -108,24 +108,9 @@ interface SellerChannelConversionResult {
 
 
 </div>
-## SellerChannelKind
-
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
-
-What a v3 Channel becomes in v4:
-
-- `store`: a Store, like every Channel which is not a Seller.
-- `seller`: a Seller which sells in the Stores of the marketplace. It gets no Store. Its token
-  becomes a SalesChannel of the Store where it sells, which offers only the Seller's products.
-- `seller-and-store`: a Seller which also had a storefront of its own. It becomes a Seller and
-  keeps its Store, with its token, its customers and its own Orders.
-
-```ts title="Signature"
-type SellerChannelKind = 'store' | 'seller' | 'seller-and-store'
-```
 ## SellerChannelSignals
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
 
 What [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels) found about one Channel.
 
@@ -177,7 +162,7 @@ interface SellerChannelSignals {
 </div>
 ## SellerChannelClassification
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="44" packageName="@vendure/core" since="4.0.0" />
 
 The kind of one Channel, with the signals it was detected from.
 
@@ -229,7 +214,7 @@ interface SellerChannelClassification {
 </div>
 ## SellerChannelDetectionOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="78" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
 
 Options of [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels).
 
@@ -251,3 +236,18 @@ Seller other than the default Channel's.
 
 
 </div>
+## SellerChannelKind
+
+<GenerationInfo sourceFile="packages/common/src/upgrade-steps.ts" sourceLine="817" packageName="@vendure/core/upgrade" since="4.0.0" />
+
+What a v3 Channel becomes in v4:
+
+- `store`: a Store, like every Channel which is not a Seller.
+- `seller`: a Seller which sells in the Stores of the marketplace. It gets no Store. Its token
+  becomes a SalesChannel of the Store where it sells, which offers only the Seller's products.
+- `seller-and-store`: a Seller which also had a storefront of its own. It becomes a Seller and
+  keeps its Store, with its token, its customers and its own Orders.
+
+```ts title="Signature"
+type SellerChannelKind = (typeof SELLER_CHANNEL_KINDS)[number]
+```

@@ -30,6 +30,7 @@ import {
     CustomerGroupBuyerTargetStrategy,
 } from '../../config/catalog/default-buyer-target-strategies';
 import { ConfigService } from '../../config/config.service';
+import { isWriteConflict } from '../../connection/db-errors';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/owner-metadata';
 import { whereSellerSells } from '../../connection/scope/seller-store-ids';
 import { getTransactionManager } from '../../connection/transaction-context';
@@ -73,7 +74,6 @@ import {
 } from '../helpers/price-list/base-price-lists';
 import { isVisibleInStore } from '../helpers/scope/owner-scope';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
-import { isWriteConflict } from '../helpers/utils/is-write-conflict';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { assertLanguagesAvailable, checkedCountryCode } from '../helpers/utils/validate-input-codes';
 
