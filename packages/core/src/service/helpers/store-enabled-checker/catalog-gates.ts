@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { nextQuerySuffix } from '../../../connection/next-query-suffix';
 import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
@@ -239,18 +240,8 @@ export function getJunction(
     };
 }
 
-// Like the suffix of the Store catalog conditions: unique within the whole query, so that the
-// aliases and parameters of several conditions, also nested ones, never clash.
+// Unique within the whole query, so that the aliases and parameters of several conditions, also
+// nested ones, never clash.
 function nextSuffix(qb: SelectQueryBuilder<any>): number {
-    let root: any = qb;
-    while (root.parentQueryBuilder) {
-        root = root.parentQueryBuilder;
-    }
-    const parameters = root.expressionMap.parameters as Record<string, unknown>;
-    let n = 0;
-    while (`catalogGate${n}Reserved` in parameters) {
-        n++;
-    }
-    root.setParameter(`catalogGate${n}Reserved`, true);
-    return n;
+    return nextQuerySuffix(qb, n => `catalogGate${n}Reserved`, true);
 }

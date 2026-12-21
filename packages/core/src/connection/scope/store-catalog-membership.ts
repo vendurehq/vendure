@@ -20,6 +20,7 @@ import {
 } from '../../entity/store-assignment/store-assignment-registry';
 import { Store } from '../../entity/store/store.entity';
 import { IN_LIST_CHUNK_SIZE } from '../in-list-chunk-size';
+import { nextQuerySuffix } from '../next-query-suffix';
 import { EntityOwner } from '../types';
 
 import { applyOwnerFilter, buildOwnerCondition } from './owner-filter';
@@ -653,23 +654,8 @@ function sellerOfferCondition(
     return `EXISTS ${sub.getQuery()}`;
 }
 
-/**
- * A number for the parameter and alias names of one condition, so that several conditions can be
- * added to one query. It is the lowest number not yet used by the query, or by the queries it is a
- * subquery of, whose parameters TypeORM shares. A counter would give different SQL text on every
- * call; this gives the same text for the same query.
- */
+// Unique within the whole query, so that the aliases and parameters of several conditions, also
+// nested ones, never clash.
 function nextSuffix(qb: SelectQueryBuilder<any>): number {
-    let root: any = qb;
-    while (root.parentQueryBuilder) {
-        root = root.parentQueryBuilder;
-    }
-    const parameters = root.expressionMap.parameters as Record<string, unknown>;
-    let n = 0;
-    while (`storeCatalog${n}All` in parameters) {
-        n++;
-    }
-    // Reserved at once, so that a nested condition built before this one sets it gets its own
-    root.setParameter(`storeCatalog${n}All`, AssortmentMode.ALL_EXCEPT);
-    return n;
+    return nextQuerySuffix(qb, n => `storeCatalog${n}All`, AssortmentMode.ALL_EXCEPT);
 }

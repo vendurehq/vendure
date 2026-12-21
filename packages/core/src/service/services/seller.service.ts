@@ -34,6 +34,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { canAccessStore } from '../helpers/scope/store-of-input';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { checkedCountryCode } from '../helpers/utils/validate-input-codes';
 
 import { MarketService } from './market.service';
 import { RoleAssignmentService } from './role-assignment.service';
@@ -135,7 +136,9 @@ export class SellerService {
 
     async create(ctx: RequestContext, input: CreateSellerInput): Promise<Translated<Seller>> {
         const { taxOrigins, countryCode, ...rest } = input;
-        const validCountryCode = (await this.validCountryCode(ctx, countryCode)) ?? null;
+        const validCountryCode =
+            (await checkedCountryCode(ctx, this.connection, countryCode, 'error.country-code-not-valid')) ??
+            null;
         const seller = await this.translatableSaver.create({
             ctx,
             input: { ...rest, translations: this.withoutBlankTranslations(input.translations) },
@@ -156,7 +159,12 @@ export class SellerService {
         await this.assertCanUpdate(ctx, input.id, input);
         const existing = await this.connection.getEntityOrThrow(ctx, Seller, input.id);
         const { taxOrigins, countryCode, ...rest } = input;
-        const validCountryCode = await this.validCountryCode(ctx, countryCode);
+        const validCountryCode = await checkedCountryCode(
+            ctx,
+            this.connection,
+            countryCode,
+            'error.country-code-not-valid',
+        );
         const seller = await this.translatableSaver.update({
             ctx,
             input: {
@@ -407,7 +415,12 @@ export class SellerService {
                 throw new UserInputError('error.seller-tax-origin-market-repeated', { marketId: market.id });
             }
             seen.add(String(market.id));
-            const countryCode = await this.validCountryCode(ctx, input.countryCode);
+            const countryCode = await checkedCountryCode(
+                ctx,
+                this.connection,
+                input.countryCode,
+                'error.country-code-not-valid',
+            );
             const existing = await repository.findOne({ where: { sellerId, marketId: market.id } });
             if (!countryCode) {
                 if (existing) {
@@ -421,29 +434,6 @@ export class SellerService {
                 );
             }
         }
-    }
-
-    /**
-     * A country code is stored with no foreign key, so it is checked to be the code of a Country.
-     * `null` or an empty string clears it, and `undefined` leaves it unchanged.
-     */
-    private async validCountryCode(
-        ctx: RequestContext,
-        countryCode?: string | null,
-    ): Promise<string | null | undefined> {
-        if (countryCode === undefined) {
-            return undefined;
-        }
-        if (!countryCode) {
-            return null;
-        }
-        const country = await this.connection
-            .getRepository(ctx, Country)
-            .findOne({ where: { code: countryCode } });
-        if (!country) {
-            throw new UserInputError('error.country-code-not-valid', { countryCode });
-        }
-        return countryCode;
     }
 
     // Needed only because a SellerTranslation holds nothing but custom field values for now. A row with

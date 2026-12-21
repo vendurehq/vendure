@@ -39,6 +39,14 @@ export function chunk<T>(items: readonly T[], size: number): T[][] {
     return result;
 }
 
+/**
+ * Whether the value is a non-null object which is not an array, narrowed so its keys can be
+ * read. Unlike {@link isObject} it returns a boolean, and it accepts class instances too.
+ */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function isClassInstance(item: any): boolean {
     // Even if item is an object, it might not have a constructor as in the
     // case when it is a null-prototype object, i.e. created using `Object.create(null)`.

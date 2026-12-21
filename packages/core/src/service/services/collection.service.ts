@@ -41,6 +41,7 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/scope/seller-read-scope';
+import { getActiveQueryRunner } from '../../connection/transaction-context';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
@@ -1090,8 +1091,8 @@ export class CollectionService implements OnModuleInit {
         ctx: RequestContext,
         options?: { collectionIds?: ID[]; applyToChangedVariantsOnly?: boolean },
     ) {
-        const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
-        if (!queryRunner?.isTransactionActive) {
+        const queryRunner = getActiveQueryRunner(ctx);
+        if (!queryRunner) {
             await this.addApplyFiltersJob(ctx, options);
             return;
         }

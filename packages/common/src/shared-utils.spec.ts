@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chunk, generateAllCombinations, isClassInstance } from './shared-utils';
+import { chunk, generateAllCombinations, isClassInstance, isRecord } from './shared-utils';
 
 describe('generateAllCombinations()', () => {
     it('works with an empty input array', () => {
@@ -66,5 +66,17 @@ describe('chunk()', () => {
     it('rejects sizes that would never advance', () => {
         expect(() => chunk([1], 0)).toThrow(RangeError);
         expect(() => chunk([1], Infinity)).toThrow(RangeError);
+    });
+});
+
+describe('isRecord()', () => {
+    it('accepts plain objects and class instances', () => {
+        expect(isRecord({})).toBe(true);
+        expect(isRecord(new Date())).toBe(true);
+    });
+    it('rejects null, arrays and primitives', () => {
+        for (const value of [null, undefined, [], 'a', 1, true]) {
+            expect(isRecord(value)).toBe(false);
+        }
     });
 });

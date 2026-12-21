@@ -8,6 +8,8 @@
  * has run is recorded in the database, not here.
  */
 
+import { isRecord } from './shared-utils';
+
 /**
  * The path of the record, relative to the project directory.
  */
@@ -94,7 +96,7 @@ export type ParseCreateRecordResult =
  * are ignored and left out of the returned record.
  */
 export function parseCreateRecord(json: unknown): ParseCreateRecordResult {
-    if (!isObject(json)) {
+    if (!isRecord(json)) {
         return invalid(undefined, 'The record is not a JSON object');
     }
     const { version } = json;
@@ -151,7 +153,7 @@ function parsePreset(value: unknown): CreateRecordPreset | null | typeof INVALID
     if (value === null) {
         return null;
     }
-    if (!isObject(value) || typeof value.name !== 'string' || !value.name || !isObject(value.options)) {
+    if (!isRecord(value) || typeof value.name !== 'string' || !value.name || !isRecord(value.options)) {
         return INVALID;
     }
     const options: Record<string, string> = {};
@@ -169,7 +171,7 @@ function parseScenario(value: unknown): CreateRecordScenario | null | typeof INV
         return null;
     }
     if (
-        !isObject(value) ||
+        !isRecord(value) ||
         typeof value.name !== 'string' ||
         !value.name ||
         typeof value.package !== 'string' ||
@@ -184,10 +186,6 @@ function parseScenario(value: unknown): CreateRecordScenario | null | typeof INV
 
 function invalid(field: string | undefined, message: string): ParseCreateRecordResult {
     return { result: 'invalid', field, message };
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isStringArray(value: unknown): value is string[] {

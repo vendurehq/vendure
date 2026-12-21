@@ -12,6 +12,7 @@ import { MimeTypeError } from '../../../common/error/generated-graphql-admin-err
 import { getAssetType } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { getActiveQueryRunner } from '../../../connection/transaction-context';
 import {
     TransactionSubscriber,
     TransactionSubscriberError,
@@ -195,7 +196,7 @@ export class StoredMediaService {
             cleanedUp = true;
             await this.delete(media);
         };
-        const queryRunner = this.getActiveQueryRunner(ctx);
+        const queryRunner = getActiveQueryRunner(ctx);
         if (queryRunner) {
             void this.transactionSubscriber
                 .awaitRollback(queryRunner)
@@ -207,7 +208,7 @@ export class StoredMediaService {
 
     /** @internal */
     async deleteOnCommit(ctx: RequestContext, media: Pick<StoredMedia, 'source' | 'preview'>): Promise<void> {
-        const queryRunner = this.getActiveQueryRunner(ctx);
+        const queryRunner = getActiveQueryRunner(ctx);
         if (!queryRunner) {
             await this.delete(media);
             return;
@@ -258,12 +259,6 @@ export class StoredMediaService {
             return contentMimeType;
         }
         return extensionMimeType || declaredMimeType;
-    }
-
-    private getActiveQueryRunner(ctx: RequestContext) {
-        const transactionManager = (ctx as any)[TRANSACTION_MANAGER_KEY] as EntityManager | undefined;
-        const queryRunner = transactionManager?.queryRunner;
-        return queryRunner?.isTransactionActive ? queryRunner : undefined;
     }
 
     private ignoreOppositeTransactionOutcome(error: unknown) {

@@ -21,6 +21,7 @@ import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
+import { getActiveQueryRunner } from '../../connection/transaction-context';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
@@ -534,8 +535,8 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         ];
         const tagsToClear = tags.length ? tags : [CACHE_TAG];
         await this.cacheService.invalidateTags(tagsToClear);
-        const queryRunner = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner as QueryRunner | undefined;
-        if (queryRunner?.isTransactionActive) {
+        const queryRunner = getActiveQueryRunner(ctx);
+        if (queryRunner) {
             this.runInBackground(
                 this.transactionSubscriber
                     .awaitRelease(queryRunner)
