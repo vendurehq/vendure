@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    chunkPairs,
-    PRICE_LIST_RESOLUTION_CHUNK,
-    PRICE_LIST_RESOLUTION_QUANTITIES,
-} from './price-resolver';
+import { chunkPairs, PRICE_LIST_RESOLUTION_CHUNK, PRICE_LIST_RESOLUTION_QUANTITIES } from './price-resolver';
 import {
     buildMultiSellerCatalogPriceListResolutionSql,
     buildPriceListResolutionSql,

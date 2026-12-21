@@ -55,7 +55,6 @@ import { Job } from '../../job-queue/job';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -65,6 +64,7 @@ import {
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';

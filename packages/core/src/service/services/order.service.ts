@@ -151,7 +151,6 @@ import { OrderStateTransitionEvent } from '../../event-bus/events/order-state-tr
 import { RefundEvent } from '../../event-bus/events/refund-event';
 import { RefundStateTransitionEvent } from '../../event-bus/events/refund-state-transition-event';
 import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-event';
-import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -177,6 +176,7 @@ import {
     ShippingCalculator,
     toShippingMethodQuote,
 } from '../helpers/shipping-calculator/shipping-calculator';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
@@ -4545,7 +4545,7 @@ export class OrderService implements OnApplicationBootstrap {
      * Only Orders in the `AddingItems` state are eligible; no-ops (returning the Order unchanged)
      * otherwise. Invoked on the active-order read path.
      *
-     * @since 3.8.0
+     * @since 4.0.0 - Named `applyPriceAdjustmentsIfStale()` in 3.8.0
      */
     async repriceOrderIfStale(ctx: RequestContext, order: Order): Promise<Order> {
         if (!order.active || order.state !== 'AddingItems') {

@@ -19,6 +19,7 @@ import { Zone } from '../../../entity/zone/zone.entity';
 import { SellerService } from '../../services/seller.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
+import { previewOverlayOf } from '../price-preview/preview-context';
 import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-resolver/carried-catalog-prices';
 import {
     appliedPriceListOf,
@@ -28,7 +29,6 @@ import {
     PriceResolver,
 } from '../price-resolver/price-resolver';
 import { priceScopeOf } from '../price-resolver/price-scope';
-import { previewOverlayOf } from '../price-preview/preview-context';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**

@@ -38,11 +38,11 @@ import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-op
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { StoreListingChange } from '../../event-bus/events/store-listing-change';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';

@@ -1,6 +1,7 @@
 import { CallExpression, Node, SourceFile, SyntaxKind, Type } from 'ts-morph';
 
 import { getCoreSymbolName, isCoreSymbol, isDeclaredInVendure } from '../shared/core-symbols.js';
+import { findGraphqlTemplates } from '../shared/graphql-templates.js';
 
 import { PlannedFlag } from './entity-shapes.js';
 import {
@@ -248,6 +249,64 @@ export function planRestrictToChannelRenames(sourceFile: SourceFile): TextEdit[]
         ) {
             const name = callee.getNameNode();
             edits.push({ start: name.getStart(), end: name.getEnd(), text: 'restrictToStoreMembers' });
+        }
+    }
+    return edits;
+}
+
+/** The methods renamed with the Channel to Store rename, by the service that has them. */
+const PRICE_API_RENAMES = new Map<string, { services: string[]; to: string }>([
+    [
+        'applyChannelPriceAndTax',
+        { services: ['ProductPriceApplicator', 'ProductVariantService'], to: 'applyStorePriceAndTax' },
+    ],
+    ['applyPriceAdjustmentsIfStale', { services: ['OrderService'], to: 'repriceOrderIfStale' }],
+]);
+
+/** The field of a ProductVariant which takes the out-of-stock threshold of the Store. */
+export const OUT_OF_STOCK_FIELD_RENAME = {
+    from: 'useGlobalOutOfStockThreshold',
+    to: 'useStoreOutOfStockThreshold',
+};
+const OUT_OF_STOCK_FIELD = new RegExp(`\\b${OUT_OF_STOCK_FIELD_RENAME.from}\\b`, 'g');
+
+/** Replaces the old name of the ProductVariant field in a GraphQL document or any text of one. */
+export function renameOutOfStockField(text: string): string {
+    return text.replace(OUT_OF_STOCK_FIELD, OUT_OF_STOCK_FIELD_RENAME.to);
+}
+
+/**
+ * Renames `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()`
+ * to `applyStorePriceAndTax()`, `OrderService.applyPriceAdjustmentsIfStale()` to `repriceOrderIfStale()`, and the
+ * `useGlobalOutOfStockThreshold` field of a ProductVariant to `useStoreOutOfStockThreshold`: as a property of an
+ * object literal or a read, and in `gql` and `graphql` templates.
+ */
+export function planPriceApiRenames(sourceFile: SourceFile): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
+        const name = access.getName();
+        const rename = PRICE_API_RENAMES.get(name);
+        const service = rename ? getCoreSymbolName(access.getExpression().getType()) : undefined;
+        if (rename && service && rename.services.includes(service)) {
+            const node = access.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: rename.to });
+        } else if (name === OUT_OF_STOCK_FIELD_RENAME.from) {
+            const node = access.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAssignment)) {
+        const node = assignment.getNameNode();
+        if (node.getText() === OUT_OF_STOCK_FIELD_RENAME.from) {
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    for (const template of findGraphqlTemplates(sourceFile)) {
+        const start = template.getStart() + 1;
+        const source = sourceFile.getFullText().slice(start, template.getEnd() - 1);
+        for (const match of source.matchAll(OUT_OF_STOCK_FIELD)) {
+            const from = start + (match.index ?? 0);
+            edits.push({ start: from, end: from + match[0].length, text: OUT_OF_STOCK_FIELD_RENAME.to });
         }
     }
     return edits;

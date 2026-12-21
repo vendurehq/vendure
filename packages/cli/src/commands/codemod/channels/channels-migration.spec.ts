@@ -81,6 +81,10 @@ export declare class RoleService {
     userHasAnyPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
     userHasAllPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
 }
+export declare class ProductPriceApplicator { applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext): Promise<ProductVariant> }
+export declare class ProductVariantService { applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext): Promise<ProductVariant> }
+export declare class OrderService { applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order): Promise<Order> }
+export declare function gql(strings: TemplateStringsArray, ...values: any[]): any;
 export declare class ConfigService { defaultLanguageCode: string }
 export declare class VendureEvent {}
 export declare class ProductChannelEvent extends VendureEvent { channelId: ID }
@@ -195,6 +199,52 @@ channelAssignmentService.getChannelsOfMembers(ctx, Product, [1]);
         expect(text).toContain(
             todo(ApiMessages.getChannelsOfMembers) + '\nchannelAssignmentService.getChannelsOfMembers(',
         );
+    });
+});
+
+describe('the price API renames', () => {
+    const DECLARE = `import { gql, Order, OrderService, ProductPriceApplicator, ProductVariantService } from '@vendure/core';
+declare const productPriceApplicator: ProductPriceApplicator;
+declare const productVariantService: ProductVariantService;
+declare const orderService: OrderService;
+declare const order: Order;
+`;
+
+    it('renames applyChannelPriceAndTax on both services', () => {
+        const { text } = transform(`${DECLARE}
+productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+productVariantService.applyChannelPriceAndTax(variant, ctx);
+`);
+        expect(text).toContain('productPriceApplicator.applyStorePriceAndTax(variant, ctx);');
+        expect(text).toContain('productVariantService.applyStorePriceAndTax(variant, ctx);');
+        expect(text).not.toContain('applyChannelPriceAndTax');
+    });
+
+    it('renames applyPriceAdjustmentsIfStale on the OrderService', () => {
+        const { text } = transform(`${DECLARE}
+orderService.applyPriceAdjustmentsIfStale(ctx, order);
+`);
+        expect(text).toContain('orderService.repriceOrderIfStale(ctx, order);');
+    });
+
+    it('leaves a method of the same name on another class alone', () => {
+        const { text } = transform(`${DECLARE}
+const own = { applyPriceAdjustmentsIfStale(a: number) { return a; } };
+own.applyPriceAdjustmentsIfStale(1);
+`);
+        expect(text).toContain('own.applyPriceAdjustmentsIfStale(1);');
+    });
+
+    it('renames useGlobalOutOfStockThreshold in objects, reads and gql templates', () => {
+        const { text } = transform(`${DECLARE}
+const input = { id: '1', useGlobalOutOfStockThreshold: false };
+const used = (input as any).useGlobalOutOfStockThreshold;
+const doc = gql\`query { product(id: 1) { variants { useGlobalOutOfStockThreshold } } }\`;
+`);
+        expect(text).toContain('useStoreOutOfStockThreshold: false };');
+        expect(text).toContain('(input as any).useStoreOutOfStockThreshold;');
+        expect(text).toContain('variants { useStoreOutOfStockThreshold }');
+        expect(text).not.toContain('useGlobalOutOfStockThreshold');
     });
 });
 

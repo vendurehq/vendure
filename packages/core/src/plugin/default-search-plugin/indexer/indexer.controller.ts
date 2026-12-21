@@ -35,15 +35,15 @@ import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { variantOfferedInStoreCondition } from '../../../service/helpers/channel-assignment/store-catalog-membership';
+import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
+import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import {
     catalogGateFailsCondition,
     findCatalogGates,
 } from '../../../service/helpers/store-enabled-checker/catalog-gates';
 import { isEnabledInChannel } from '../../../service/helpers/store-enabled-checker/store-enabled-checker';
-import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
-import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
-import { StoreService } from '../../../service/services/store.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
+import { StoreService } from '../../../service/services/store.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
 import { SearchItemFacet } from '../entities/search-item-facet.entity';

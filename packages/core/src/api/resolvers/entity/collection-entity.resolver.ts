@@ -191,7 +191,7 @@ export class CollectionEntityResolver {
                 .filter((_, i) => readable[i])
                 .sort((a, b) => a.position - b.position);
         } else {
-            children = (await this.collectionService.getChildren(ctx, collection.id));
+            children = await this.collectionService.getChildren(ctx, collection.id);
         }
         return children.filter(c => (apiType === 'shop' ? !c.isPrivate : true));
     }

@@ -16,16 +16,16 @@ import { PriceListTarget } from '../../entity/price-list/price-list-target.entit
 import type { PriceList } from '../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import type { EventBus } from '../../event-bus/event-bus';
+import {
+    sellerPriceListCondition,
+    storePriceListCondition,
+} from '../../service/helpers/price-list/store-price-lists';
 import type {
     PriceListResolutionScope,
     PriceListResolvedPrice,
     PriceResolver,
 } from '../../service/helpers/price-resolver/price-resolver';
 import { priceScopeOf } from '../../service/helpers/price-resolver/price-scope';
-import {
-    sellerPriceListCondition,
-    storePriceListCondition,
-} from '../../service/helpers/price-list/store-price-lists';
 import type { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import type { BuyerTargetService } from '../../service/services/buyer-target.service';
 
@@ -77,8 +77,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
         const { TransactionalConnection } = await import('../../connection/transactional-connection.js');
         const { CacheService } = await import('../../cache/cache.service.js');
         const { RequestContextCacheService } = await import('../../cache/request-context-cache.service.js');
-        const { PriceResolver } =
-            await import('../../service/helpers/price-resolver/price-resolver.js');
+        const { PriceResolver } = await import('../../service/helpers/price-resolver/price-resolver.js');
         const { ProductPriceApplicator } =
             await import('../../service/helpers/product-price-applicator/product-price-applicator.js');
         const { BuyerTargetService } = await import('../../service/services/buyer-target.service.js');
@@ -336,11 +335,9 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
                 new DataLoader<
                     { productVariantId: ID; quantity: number },
                     PriceListResolvedPrice | undefined
-                >(
-                    items =>
-                        this.priceResolver.resolveBuyerPrices(ctx, [...items], { ...scope, targetKeys }),
-                    { cache: false },
-                ),
+                >(items => this.priceResolver.resolveBuyerPrices(ctx, [...items], { ...scope, targetKeys }), {
+                    cache: false,
+                }),
         );
     }
 }

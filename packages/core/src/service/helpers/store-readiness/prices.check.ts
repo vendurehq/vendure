@@ -14,9 +14,9 @@ import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
-import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
-import { PriceListResolutionScope, PriceResolver } from '../price-resolver/price-resolver';
 import { sellerPriceListCondition } from '../price-list/store-price-lists';
+import { PriceListResolutionScope, PriceResolver } from '../price-resolver/price-resolver';
+import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
 
 import {
     StoreReadinessFinding,

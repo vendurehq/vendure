@@ -1,4 +1,5 @@
 import { log, spinner } from '@clack/prompts';
+import fs from 'fs-extra';
 import path from 'node:path';
 import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
@@ -8,7 +9,12 @@ import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
 import { transformFiles } from '../shared/transform-files.js';
 
-import { planApiBreaks, planRestrictToChannelRenames } from './api-breaks.js';
+import {
+    planApiBreaks,
+    planPriceApiRenames,
+    planRestrictToChannelRenames,
+    renameOutOfStockField,
+} from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
 import {
     EntityMessages,
@@ -170,6 +176,14 @@ export async function channelsMigration(targetPath?: string) {
     }
 
     for (const filePath of graphqlFiles) {
+        const source = await fs.readFile(filePath, 'utf-8');
+        const renamed = renameOutOfStockField(source);
+        if (renamed !== source) {
+            await fs.writeFile(filePath, renamed, 'utf-8');
+            rewritten++;
+            filesRewritten++;
+            log.info(`Updated: ${filePath} (useGlobalOutOfStockThreshold renamed)`);
+        }
         const added = await flagCurrentUserChannelsInFile(filePath).catch((e: unknown) => {
             log.warn(`Error processing ${filePath}: ${e instanceof Error ? e.message : String(e)}`);
             return 0;
@@ -365,7 +379,7 @@ export function transformSourceFile(
         });
     }
 
-    edits.push(...planRestrictToChannelRenames(sourceFile));
+    edits.push(...planRestrictToChannelRenames(sourceFile), ...planPriceApiRenames(sourceFile));
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }

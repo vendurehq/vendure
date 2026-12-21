@@ -11,10 +11,7 @@ import type { Order } from '../../../entity/order/order.entity';
 import type { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import type { PriceList } from '../../../entity/price-list/price-list.entity';
 import type { Zone } from '../../../entity/zone/zone.entity';
-import type {
-    PriceListCatalogOffers,
-    PriceListResolvedPrice,
-} from '../price-resolver/price-resolver';
+import type { PriceListCatalogOffers, PriceListResolvedPrice } from '../price-resolver/price-resolver';
 
 /** @internal */
 export interface EntryChange {

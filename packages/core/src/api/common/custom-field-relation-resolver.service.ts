@@ -18,7 +18,6 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
-import { StoreEnabledChecker } from '../../service/helpers/store-enabled-checker/store-enabled-checker';
 import {
     getRelationTargetScope,
     isScopedRelationTarget,
@@ -26,6 +25,7 @@ import {
     restrictToReadableOwnersAndCustomers,
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
+import { StoreEnabledChecker } from '../../service/helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
 import { getCatalogStoreIdOfRead } from '../../service/helpers/utils/owner-scope';
