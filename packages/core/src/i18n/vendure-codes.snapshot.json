@@ -283,7 +283,6 @@
         "core.role-assignment-scope-invalid",
         "core.role-code-is-reserved",
         "core.role-editor-role-not-found",
-        "core.role-ids-and-role-assignments-are-mutually-exclusive",
         "core.role-not-assignable-at-scope",
         "core.role-not-assignable-on-channel",
         "core.sales-channel-code-taken",

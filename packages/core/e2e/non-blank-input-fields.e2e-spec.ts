@@ -201,7 +201,7 @@ describe('@nonBlank input fields', () => {
                                     lastName: ""
                                     emailAddress: "blank-5080@test.com"
                                     password: "test"
-                                    roleIds: ["1"]
+                                    roleAssignments: [{ roleId: "1", scope: { kind: GLOBAL } }]
                                 }
                             ) {
                                 id

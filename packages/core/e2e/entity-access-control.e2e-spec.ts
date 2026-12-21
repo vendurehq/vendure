@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import {
     DefaultEntityAccessControlStrategy,
@@ -269,7 +269,7 @@ describe('EntityAccessControlStrategy', () => {
                     lastName: 'Admin',
                     emailAddress: 'restricted@admin.com',
                     password: 'restricted',
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
 
@@ -446,7 +446,7 @@ describe('EntityAccessControlStrategy', () => {
                     lastName: 'Admin',
                     emailAddress: 'nocatalog@admin.com',
                     password: 'nocatalog',
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
                 },
             });
 

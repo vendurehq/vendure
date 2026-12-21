@@ -39,7 +39,7 @@ The codemods do not change the code below. Search your project for each pattern 
 rg -n "RoleChangeEvent|getCustomerRole|getChannelsForRole|assignRoleToChannel|assertActiveUserCanGrantRoles"
 rg -n "CUSTOMER_ROLE_CODE|CUSTOMER_ROLE_DESCRIPTION|user_roles_role|role_channels_channel"
 rg -n "createApiKeyUser\(|createAdministratorAndUser\(|implements SessionCacheStrategy"
-rg -n "roleIds" -g "*.graphql" -g "*.ts" -g "*.tsx"
+rg -n "roleIds|assignRoleToAdministrator" -g "*.graphql" -g "*.ts" -g "*.tsx"
 rg -n "trackInventory|outOfStockThreshold|StockLocationStrategy|getAvailableStock\(|createCancellationsForOrderLines"
 rg -n "ApiPlayground|ApiDebug|healthChecks|HealthCheck|HealthIndicator|TaxRateModificationEvent|TtlCache"
 rg -n "customFulfillmentProcess|customPaymentProcess|Custom(Order|Payment|Fulfillment|Refund)(Process|States)"
@@ -57,7 +57,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | `getChannelsForRole`, `assignRoleToChannel`, `assertActiveUserCanGrantRoles`, `createApiKeyUser(`, `createAdministratorAndUser(` | See [Services](/developer-guide/migrating-from-v3/role-assignments#services).                                                                                        |
 | `user_roles_role`, `role_channels_channel` in SQL                                                                                | Query the `role_assignment` table. See [Entities](/developer-guide/migrating-from-v3/role-assignments#entities).                                                     |
 | `implements SessionCacheStrategy`                                                                                                | Check that it stores `globalPermissions`. See [Sessions and permission checks](/developer-guide/migrating-from-v3/role-assignments#sessions-and-permission-checks).  |
-| `roleIds` in Admin API calls                                                                                                     | Works in the active Store only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
+| `roleIds` and `assignRoleToAdministrator` in Admin API calls                                                                     | Removed. Pass `roleAssignments` on create, and use `assignRolesToUser` to change Roles. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
 | `useChannel`, `ChannelProvider`, `activeChannelId`, `setActiveChannelId`, `channelTokenKey` in Dashboard code | See [The Dashboard works in a Store or Seller scope](#the-dashboard-works-in-a-store-or-seller-scope). |
@@ -76,7 +76,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 - `RoleChangeEvent` is replaced by `RoleAssignmentEvent`. The codemod does not rewrite it.
 - `RoleService.getCustomerRole()` is removed. There is no Customer role.
 - Every Role has an owner: global, a Store or a Seller. A global Role can be assigned globally, in any Store and for any Seller. A Role owned by a Store or Seller can be assigned only at that scope.
-- In the Admin API, `Role.channels` and `channelIds` on the Role inputs are removed, and `Role.owner` returns the owner. `createRole` creates the Role with the owner of the request's scope. The deprecated `roleIds` inputs apply to the active Store only. Use `assignRolesToUser` and `removeRolesFromUser` instead.
+- In the Admin API, `Role.channels` and `channelIds` on the Role inputs are removed, and `Role.owner` returns the owner. `createRole` creates the Role with the owner of the request's scope. The `roleIds` inputs and `assignRoleToAdministrator` are removed: pass `roleAssignments` on create, and use `assignRolesToUser` and `removeRolesFromUser`.
 - Role CRUD needs the new `CreateRole`, `ReadRole`, `UpdateRole` and `DeleteRole` permissions at the scope that owns the Role.
 - An API key cannot be granted the SuperAdmin Role, or Roles at scopes it does not belong to.
 - An Administrator cannot delete themselves or remove their own last role assignment.

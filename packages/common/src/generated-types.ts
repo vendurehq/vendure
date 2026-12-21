@@ -991,13 +991,8 @@ export type CreateAdministratorInput = {
   lastName: Scalars['String']['input'];
   /** Leave out to invite the Administrator instead of setting their password. */
   password?: InputMaybe<Scalars['String']['input']>;
-  /** The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds. */
+  /** The RoleAssignments to create for the new Administrator's User. */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
-  /**
-   * Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments.
-   * @deprecated Use roleAssignments instead. roleIds grants the Roles in the active Store only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 /**
@@ -1011,17 +1006,8 @@ export type CreateApiKeyInput = {
    * key belongs to no Store, so its scope comes only from these assignments. It cannot hold
    * SuperAdmin.
    * You may only grant roles which you, yourself have at those scopes.
-   * Cannot be combined with roleIds.
    */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
-  /**
-   * Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
-   * in a global context, and in the request's Store otherwise.
-   * You may only grant roles which you, yourself have.
-   * Cannot be combined with roleAssignments.
-   * @deprecated Use roleAssignments instead. roleIds grants the Roles at the scope of the request only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations: Array<CreateApiKeyTranslationInput>;
 };
 
@@ -3572,11 +3558,6 @@ export type Mutation = {
   /** Applies the given coupon code to the draft Order */
   applyCouponCodeToDraftOrder: ApplyCouponCodeResult;
   /**
-   * Assign a Role to an Administrator
-   * @deprecated Use assignRolesToUser instead. assignRoleToAdministrator assigns the Role in the active Store only.
-   */
-  assignRoleToAdministrator: Administrator;
-  /**
    * Grants the User each Role at the given scope: global, a Store or a Seller. The active user
    * must hold every permission of the Role at that scope, be able to grant every assignment the
    * User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
@@ -4151,12 +4132,6 @@ export type MutationAdjustDraftOrderLineGroupArgs = {
 export type MutationApplyCouponCodeToDraftOrderArgs = {
   couponCode: Scalars['String']['input'];
   orderId: Scalars['ID']['input'];
-};
-
-
-export type MutationAssignRoleToAdministratorArgs = {
-  administratorId: Scalars['ID']['input'];
-  roleId: Scalars['ID']['input'];
 };
 
 
@@ -9847,28 +9822,12 @@ export type UpdateAdministratorInput = {
   id: Scalars['ID']['input'];
   lastName?: InputMaybe<Scalars['String']['input']>;
   password?: InputMaybe<Scalars['String']['input']>;
-  /**
-   * Replaces the User's Roles in the active Store, or its global Roles in a global context:
-   * Roles held there but absent from the list are removed, Roles in the list not yet held are
-   * assigned. The active user must be permitted to make each of those changes, including the
-   * removals.
-   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles in the active Store only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 export type UpdateApiKeyInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /** ID of the ApiKey */
   id: Scalars['ID']['input'];
-  /**
-   * Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
-   * a global context, otherwise the request's Store): Roles held there but absent
-   * from the list are removed, Roles in the list not yet held are assigned.
-   * You may only make changes for roles which you, yourself have, including the removals.
-   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles at the scope of the request only.
-   */
-  roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations?: InputMaybe<Array<UpdateApiKeyTranslationInput>>;
 };
 

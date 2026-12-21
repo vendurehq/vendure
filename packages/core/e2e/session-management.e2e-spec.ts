@@ -2,6 +2,7 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { OwnerKind } from '@vendure/common/lib/generated-types';
 import {
     CachedSession,
     mergeConfig,
@@ -152,7 +153,7 @@ describe('Session caching', () => {
                 firstName: 'Disabled',
                 lastName: 'Session',
                 password: 'test',
-                roleIds: ['1'],
+                roleAssignments: [{ roleId: '1', scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
         await adminClient.asUserWithCredentials('disabled-session@test.com', 'test');

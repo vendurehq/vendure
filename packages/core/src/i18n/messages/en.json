@@ -162,7 +162,6 @@
     "request-context-scope-not-set": "This RequestContext has no { field }, so ctx.{ accessor } cannot be read. Run this work in a context which has a { field }",
     "role-code-is-reserved": "The role code \"{ roleCode }\" is reserved for a system role",
     "role-editor-role-not-found": "The RoleEditor role could not be found",
-    "role-ids-and-role-assignments-are-mutually-exclusive": "The roleIds and roleAssignments inputs cannot be used together",
     "role-assignment-scope-invalid": "A role assignment scope of kind { kind } needs a storeId for STORE, a sellerId for SELLER, and neither for GLOBAL",
     "role-not-assignable-at-scope": "The role \"{ roleCode }\" can only be assigned at the scope which owns it, and the SuperAdmin role only globally",
     "secret-custom-field-value-required": "A value must be provided for the secret field \"{ name }\"",

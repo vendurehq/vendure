@@ -204,7 +204,14 @@ test.describe('Administrators', () => {
             );
             await client.gql(
                 `mutation ($input: CreateAdministratorInput!) { createAdministrator(input: $input) { id } }`,
-                { input: { firstName: 'Ana', lastName, emailAddress, roleIds: [roles.items[0].id] } },
+                {
+                    input: {
+                        firstName: 'Ana',
+                        lastName,
+                        emailAddress,
+                        roleAssignments: [{ roleId: roles.items[0].id, scope: { kind: 'GLOBAL' } }],
+                    },
+                },
             );
             return client;
         }

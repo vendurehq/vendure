@@ -14,8 +14,8 @@ import { VendureEvent } from '../vendure-event';
  * The event is keyed on the User rather than the Administrator, so it also covers API-key Users
  * and Administrators created via external authentication. It is emitted for grants made by an
  * actor or an authentication strategy (`assignRolesToUser` / `removeRolesFromUser`, the
- * `roleAssignments` and deprecated `roleIds` inputs of the administrator and API-key mutations,
- * SSO administrator creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API
+ * `roleAssignments` input of the administrator and API-key create mutations, SSO administrator
+ * creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API
  * key, a Store or a Seller emits `'removed'` for the rows it removes. Rows written by
  * {@link migrateRoleAssignmentData} are not reported.
  *
