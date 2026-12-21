@@ -29,6 +29,10 @@ function readDecimal(
     const dots = value.split('.').length - 1;
     const grouped = (integer: string, separator: ',' | '.') =>
         THOUSANDS[separator].test(integer) ? integer.split(separator).join('') : undefined;
+    // Without decimals, one separator and exactly three digits after it can only group thousands
+    if (decimals === 0 && /^\d{1,3}[,.]\d{3}$/.test(value)) {
+        return { text: value.replace(/[,.]/, '') };
+    }
     if (commas && dots) {
         const point = value.lastIndexOf(',') > value.lastIndexOf('.') ? ',' : '.';
         const at = value.lastIndexOf(point);

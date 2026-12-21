@@ -84,9 +84,16 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
     // everywhere. Text that is not an amount is reported as no value, so the form cannot keep a
     // stale one.
     const read = (text: string) => parsePriceText(text, percentage ? 'percentage' : 'price', precision);
+    // Text that is not an amount is reported as no value only by an input that can hold none
+    // (`allowEmpty`). A required input never sends `undefined` to its form: it marks itself
+    // invalid, keeps the last amount, and returns to it on blur.
     const report = (text: string) => {
         const parsed = read(text);
-        onChange(parsed.ok ? parsed.amount : undefined);
+        if (parsed.ok) {
+            onChange(parsed.amount);
+        } else if (allowEmpty) {
+            onChange(undefined);
+        }
     };
     const [displayValue, setDisplayValue] = useState(formatValue(value, precision));
     const isFocused = useRef(false);
@@ -140,8 +147,10 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
         if (parsed.ok) {
             onChange(parsed.amount);
             setDisplayValue(formatValue(parsed.amount, precision));
-        } else {
+        } else if (allowEmpty) {
             onChange(undefined);
+        } else {
+            setDisplayValue(formatValue(value, precision));
         }
     };
 
@@ -157,9 +166,9 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
             }}
             onChange={e => {
                 const inputValue = e.target.value;
-                // Allow empty input
-                if (inputValue === '') {
-                    setDisplayValue('');
+                // Allow empty input, and treat spaces alone as empty
+                if (inputValue.trim() === '') {
+                    setDisplayValue(inputValue);
                     onChange(emptyValue);
                     return;
                 }
