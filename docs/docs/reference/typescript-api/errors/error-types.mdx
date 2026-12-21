@@ -215,7 +215,7 @@ This error should be thrown when no [SalesChannel](/reference/typescript-api/ent
 
 ```ts title="Signature"
 class SalesChannelNotFoundError extends I18nError {
-    constructor(token: string)
+    constructor(token: string, header: string)
 }
 ```
 * Extends: [`I18nError`](/reference/typescript-api/errors/i18n-error#i18nerror)
