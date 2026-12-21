@@ -4,17 +4,24 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+    assertUpgradeDecisions,
     defaultChannelJoinTable,
     findUpgradeDeclarations,
     findUpgradeSteps,
+    InvalidUpgradeDecisionsError,
     mergeUpgradeEntityMapping,
+    readProjectUpgradeEntityMapping,
+    readUpgradeDecisionsFile,
     readUpgradeDeclarations,
+    readUpgradeEntityMappingFile,
     readUpgradeStepDeclarations,
     unknownUpgradeStepDecisions,
     UpgradeStepDeclarationError,
     upgradeStepDecisionsProblems,
     upgradeStepOptions,
     UpgradeEntityShape,
+    upgradeDecisionsProblems,
+    upgradeEntityMappingProblems,
     upgradeStepsOfPhase,
 } from './upgrade-steps';
 
@@ -495,5 +502,167 @@ describe('the options of a step', () => {
                 '@acme/other': { x: {} },
             }),
         ).toEqual(['@acme/quotes-plugin moveQuote', '@acme/other x']);
+    });
+});
+
+describe('upgradeDecisionsProblems()', () => {
+    it('accepts every decision', () => {
+        expect(
+            upgradeDecisionsProblems({
+                $schema: './schema.json',
+                customerPools: 'per-channel',
+                defaultChannelAssignments: 'store',
+                defaultChannelIsStorefront: false,
+                sellerChannels: { brand: 'seller-and-store' },
+                entities: {
+                    Quote: 'StoreRecord',
+                    Note: null,
+                    Legacy: { shape: 'Skip', channelJoinTable: 'x' },
+                },
+                importedOrders: 'none',
+                v38RescaleRan: true,
+                rolling: false,
+                pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { batchSize: 10 } } },
+            }),
+        ).toEqual([]);
+    });
+
+    it('refuses an unknown key, such as a typo, which would generate the defaults', () => {
+        expect(upgradeDecisionsProblems({ customerPool: 'per-seller', rollling: true })).toEqual([
+            'unknown keys "customerPool", "rollling". The known keys are customerPools, ' +
+                'defaultChannelAssignments, defaultChannelIsStorefront, sellerChannels, entities, ' +
+                'importedOrders, v38RescaleRan, rolling, pluginSteps',
+        ]);
+    });
+
+    it('lists every value of the wrong type', () => {
+        expect(
+            upgradeDecisionsProblems({
+                customerPools: 'per-brand',
+                rolling: 'yes',
+                sellerChannels: { brand: 'seller-and-stor' },
+                pluginSteps: { '@acme/quotes-plugin': { moveQuotes: 10 } },
+                $schema: 1,
+            }),
+        ).toEqual([
+            '"$schema" must be a string',
+            '"customerPools" must be one of "shared", "per-channel", "per-seller", but is "per-brand"',
+            '"sellerChannels": the kind of Channel "brand" must be one of "store", "seller", "seller-and-store", ' +
+                'but is "seller-and-stor"',
+            '"rolling" must be true or false, but is "yes"',
+            '"pluginSteps": "@acme/quotes-plugin"."moveQuotes" must be an object of options',
+        ]);
+        expect(upgradeDecisionsProblems([])).toEqual(['must be a JSON object of upgrade decisions']);
+    });
+
+    it('names the source of the decisions when it throws', () => {
+        expect(() => assertUpgradeDecisions({ rolling: 'yes' }, 'the v4Upgrade option')).toThrow(
+            'the v4Upgrade option is not valid: "rolling" must be true or false, but is "yes"',
+        );
+        expect(assertUpgradeDecisions({ rolling: true }, 'the v4Upgrade option')).toEqual({ rolling: true });
+    });
+});
+
+describe('upgradeEntityMappingProblems()', () => {
+    it('accepts a shape, Skip, an entry with a join table, and null', () => {
+        expect(
+            upgradeEntityMappingProblems({
+                Quote: 'Owned',
+                Legacy: 'Skip',
+                QuoteTemplate: { shape: 'StoreAware', channelJoinTable: 'qt_channels' },
+                Note: null,
+            }),
+        ).toEqual([]);
+    });
+
+    it('refuses an unknown shape, an unknown key of an entry and a join table which is not a string', () => {
+        expect(
+            upgradeEntityMappingProblems({
+                Quote: 'Pool',
+                Offer: { shape: 'Owned', table: 'offer' },
+                Brand: { shape: 'Owned', channelJoinTable: 1 },
+            }),
+        ).toEqual([
+            expect.stringContaining('the entity "Quote" must have one of "StoreAware"'),
+            expect.stringContaining('the entity "Offer"'),
+            expect.stringContaining('the entity "Brand"'),
+        ]);
+        expect(upgradeEntityMappingProblems('Owned')).toEqual([
+            'must be an object of entity names and their v4 shapes',
+        ]);
+    });
+});
+
+describe('the upgrade files of a project', () => {
+    let dir: string;
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-upgrade-files-'));
+    });
+    afterEach(() => {
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+    const write = (file: string, content: unknown) =>
+        fs.writeFileSync(
+            path.join(dir, file),
+            typeof content === 'string' ? content : JSON.stringify(content),
+        );
+
+    it('reads the decisions file, and gives no decisions without one', () => {
+        expect(readUpgradeDecisionsFile(dir)).toEqual({
+            file: path.join(dir, 'vendure-v4-upgrade.json'),
+            exists: false,
+            decisions: {},
+        });
+        write('vendure-v4-upgrade.json', { customerPools: 'per-channel', rolling: true });
+        expect(readUpgradeDecisionsFile(dir)).toEqual({
+            file: path.join(dir, 'vendure-v4-upgrade.json'),
+            exists: true,
+            decisions: { customerPools: 'per-channel', rolling: true },
+        });
+    });
+
+    it('refuses a named file that does not exist, invalid JSON, and invalid decisions', () => {
+        expect(() => readUpgradeDecisionsFile(dir, 'other.json')).toThrow(
+            `${path.join(dir, 'other.json')} is not valid: the file does not exist`,
+        );
+        write('vendure-v4-upgrade.json', '{');
+        expect(() => readUpgradeDecisionsFile(dir)).toThrow(InvalidUpgradeDecisionsError);
+        write('vendure-v4-upgrade.json', { rolling: 'yes' });
+        let error: InvalidUpgradeDecisionsError | undefined;
+        try {
+            readUpgradeDecisionsFile(dir);
+        } catch (e) {
+            error = e as InvalidUpgradeDecisionsError;
+        }
+        expect(error?.source).toBe(path.join(dir, 'vendure-v4-upgrade.json'));
+        expect(error?.problems).toEqual(['"rolling" must be true or false, but is "yes"']);
+    });
+
+    it('reads the entity mapping file without checking its entries', () => {
+        expect(readUpgradeEntityMappingFile(dir)).toEqual({
+            file: path.join(dir, 'vendure-v4-entities.json'),
+            exists: false,
+            mapping: {},
+        });
+        write('vendure-v4-entities.json', { Quote: 'Pool' });
+        expect(readUpgradeEntityMappingFile(dir).mapping).toEqual({ Quote: 'Pool' });
+        write('vendure-v4-entities.json', '["Quote"]');
+        expect(() => readUpgradeEntityMappingFile(dir)).toThrow('must be a JSON object');
+    });
+
+    it('takes the entities of the decisions, or else the checked entity mapping file', () => {
+        expect(readProjectUpgradeEntityMapping(dir, {})).toBeUndefined();
+        write('vendure-v4-entities.json', { Review: 'PoolScoped' });
+        // An empty mapping in the decisions says nothing, so the file is read
+        expect(readProjectUpgradeEntityMapping(dir, { entities: {} })).toEqual({
+            mapping: { Review: 'PoolScoped' },
+            source: 'entities-file',
+        });
+        expect(readProjectUpgradeEntityMapping(dir, { entities: { Brand: 'StoreAware' } })).toEqual({
+            mapping: { Brand: 'StoreAware' },
+            source: 'decisions',
+        });
+        write('vendure-v4-entities.json', { Review: 'Pool' });
+        expect(() => readProjectUpgradeEntityMapping(dir, {})).toThrow(InvalidUpgradeDecisionsError);
     });
 });

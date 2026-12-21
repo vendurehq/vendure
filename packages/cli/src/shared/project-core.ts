@@ -77,6 +77,14 @@ export function requireProjectCore(cwd?: string): typeof import('@vendure/core')
     return requireFromProject<typeof import('@vendure/core')>('@vendure/core', cwd);
 }
 
+/**
+ * The project's `@vendure/core/upgrade`, the entry point of the upgrade from v3, which only a v4
+ * core has. See {@link requireProjectCore}.
+ */
+export function requireProjectCoreUpgrade(cwd?: string): typeof import('@vendure/core/upgrade') {
+    return requireFromProject<typeof import('@vendure/core/upgrade')>('@vendure/core/upgrade', cwd);
+}
+
 let runningInCliDepth = 0;
 let runningInCliBefore: string | undefined;
 

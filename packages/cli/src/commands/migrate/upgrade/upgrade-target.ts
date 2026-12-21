@@ -1,6 +1,7 @@
 import { CommandContext, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import {
     findUpgradeDeclarations,
+    InvalidUpgradeDecisionsError,
     UpgradeStep,
     UpgradeStepDeclarationError,
 } from '@vendure/common/lib/upgrade-steps';
@@ -11,7 +12,7 @@ import { requireFromProject } from '../../../shared/project-core.js';
 import { findVendureProjectRoot } from '../../../shared/project-validation.js';
 import { openMigrationProject } from '../migration-project.js';
 
-import { InvalidDecisionsFileError, LoadedUpgradeDecisions, readUpgradeDecisions } from './decisions-file.js';
+import { LoadedUpgradeDecisions, loadUpgradeDecisions } from './decisions-file.js';
 import { PreflightInput } from './preflight.js';
 import {
     connectionOptionsFromUrl,
@@ -81,10 +82,10 @@ export async function openUpgradeTarget(
 ): Promise<UpgradeTarget | ErrorResult> {
     let decisions: LoadedUpgradeDecisions;
     try {
-        decisions = readUpgradeDecisions(ctx.cwd, input.decisions);
+        decisions = loadUpgradeDecisions(ctx.cwd, input.decisions);
     } catch (e) {
-        if (e instanceof InvalidDecisionsFileError) {
-            return fail(decisionsInvalid, { file: e.file, problems: e.problems });
+        if (e instanceof InvalidUpgradeDecisionsError) {
+            return fail(decisionsInvalid, { file: e.source, problems: e.problems });
         }
         throw e;
     }

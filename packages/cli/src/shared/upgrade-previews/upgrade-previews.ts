@@ -1,4 +1,4 @@
-import type { UpgradePreviewOptions, UpgradePreviews } from '@vendure/core';
+import type { UpgradePreviewOptions, UpgradePreviews } from '@vendure/core/upgrade';
 
 import { withReadOnlyConnection } from './read-only-connection.js';
 
@@ -9,7 +9,7 @@ import { withReadOnlyConnection } from './read-only-connection.js';
  * v3 database, with the v3 project's own dependencies, before the project has v4 packages.
  */
 export type UpgradePreviewModule = Pick<
-    typeof import('@vendure/core'),
+    typeof import('@vendure/core/upgrade'),
     | 'UPGRADE_PREVIEW_NAMES'
     | 'assertV3Database'
     | 'buildChannelsMigrationReport'

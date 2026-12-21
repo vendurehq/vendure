@@ -1,3 +1,4 @@
+import { UPGRADE_ENTITY_MAPPING_FILE } from '@vendure/common/lib/upgrade-steps';
 import path from 'node:path';
 import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
@@ -19,7 +20,7 @@ import {
     updateCoreImports,
 } from './entity-shapes.js';
 import { findChannelExtensionPoints } from './extension-points.js';
-import { EntityShape, MAPPING_FILE_NAME, readMappingFile, writeStarterMapping } from './mapping-file.js';
+import { EntityShape, readMappingFile, writeStarterMapping } from './mapping-file.js';
 import {
     ChannelReadIntent,
     decideChannelRead,
@@ -131,7 +132,7 @@ export async function channelsMigration(targetPath?: string) {
     warnIfRequestContextLacksScopes(project, projectDir);
     for (const name of mapping.invalid) {
         report.warn(
-            `${MAPPING_FILE_NAME}: "${name}" has no valid shape, so it is treated as unmapped. ` +
+            `${UPGRADE_ENTITY_MAPPING_FILE}: "${name}" has no valid shape, so it is treated as unmapped. ` +
                 'Use StoreAware, StoreRecord, Owned, PoolScoped or Child.',
         );
     }
@@ -183,8 +184,8 @@ export async function channelsMigration(targetPath?: string) {
     const addedToMapping = writeStarterMapping(projectDir, mapping, unmapped);
     if (addedToMapping.length) {
         report.warn(
-            `${mapping.exists ? 'Added' : `Wrote ${MAPPING_FILE_NAME} with`} ${addedToMapping.length} unmapped ` +
-                `ChannelAware entities (${addedToMapping.join(', ')}). Set the shape of each in ${MAPPING_FILE_NAME}, ` +
+            `${mapping.exists ? 'Added' : `Wrote ${UPGRADE_ENTITY_MAPPING_FILE} with`} ${addedToMapping.length} unmapped ` +
+                `ChannelAware entities (${addedToMapping.join(', ')}). Set the shape of each in ${UPGRADE_ENTITY_MAPPING_FILE}, ` +
                 'then run the codemod again.',
         );
     }

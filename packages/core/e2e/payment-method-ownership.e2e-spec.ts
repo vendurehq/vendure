@@ -6,13 +6,13 @@ import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/
 import {
     DefaultOrderPlacedStrategy,
     mergeConfig,
-    migratePaymentMethodOwners,
     Payment,
     PaymentMethod,
     PaymentMethodHandler,
     Refund,
     TransactionalConnection,
 } from '@vendure/core';
+import { migratePaymentMethodOwners } from '@vendure/core/upgrade';
 import {
     createMarket,
     createStore,

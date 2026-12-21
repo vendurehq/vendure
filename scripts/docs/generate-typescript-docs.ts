@@ -1,8 +1,60 @@
 /* eslint-disable no-console */
 
-import { generateTypescriptDocs, type DocsSectionConfig } from '@vendure-io/docs-generator';
+import {
+    generateTypescriptDocs,
+    TypescriptDocsParser,
+    type DocsSectionConfig,
+} from '@vendure-io/docs-generator';
 import fs from 'node:fs';
 import path, { extname } from 'path';
+
+const repoRoot = path.join(__dirname, '../../');
+const outputRoot = path.join(repoRoot, 'docs/docs/reference');
+const watchMode = !!process.argv.find(arg => arg === '--watch' || arg === '-w');
+
+/**
+ * The generator names the package of a declaration after the folder of its source file. The upgrade
+ * code of core is imported from the entry point `@vendure/core/upgrade`, not `@vendure/core`, so
+ * the declarations that `packages/core/src/upgrade.ts` exports get that package name instead.
+ */
+const UPGRADE_ENTRY = 'packages/core/src/upgrade.ts';
+const UPGRADE_PACKAGE = '@vendure/core/upgrade';
+
+/** The names that the upgrade entry exports, by the repo-relative path of the file that declares them. */
+function readUpgradeExports(): Map<string, Set<string>> {
+    const entryPath = path.join(repoRoot, UPGRADE_ENTRY);
+    const source = fs.readFileSync(entryPath, 'utf-8');
+    const exportsByFile = new Map<string, Set<string>>();
+    for (const [, names, specifier] of source.matchAll(
+        /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'(\.[^']+)'/g,
+    )) {
+        const file = path.posix.join(path.posix.dirname(UPGRADE_ENTRY), `${specifier}.ts`);
+        const fileNames = exportsByFile.get(file) ?? new Set<string>();
+        for (const name of names
+            .split(',')
+            .map(n => n.trim())
+            .filter(Boolean)) {
+            fileNames.add(name);
+        }
+        exportsByFile.set(file, fileNames);
+    }
+    if (!exportsByFile.size) {
+        throw new Error(`Found no re-exports in ${UPGRADE_ENTRY}`);
+    }
+    return exportsByFile;
+}
+
+const upgradeExports = readUpgradeExports();
+const parse = TypescriptDocsParser.prototype.parse;
+TypescriptDocsParser.prototype.parse = function (filePaths) {
+    const pages = parse.call(this, filePaths);
+    for (const declaration of pages.flatMap(page => page.declarations)) {
+        if (upgradeExports.get(declaration.sourceFile)?.has(declaration.title)) {
+            declaration.packageName = UPGRADE_PACKAGE;
+        }
+    }
+    return pages;
+};
 
 const sections: DocsSectionConfig[] = [
     {
@@ -47,10 +99,6 @@ const sections: DocsSectionConfig[] = [
         outputPath: 'dashboard',
     },
 ];
-
-const repoRoot = path.join(__dirname, '../../');
-const outputRoot = path.join(repoRoot, 'docs/docs/reference');
-const watchMode = !!process.argv.find(arg => arg === '--watch' || arg === '-w');
 
 generateTypescriptDocs(sections, {
     packagePrefix: '@vendure',

@@ -3,17 +3,16 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
-    backfillOrderPricingSnapshot,
     DefaultLogger,
     EntityMetadataModifier,
     LogLevel,
     mergeConfig,
     Order,
-    previewOrderPricingBackfill,
     ProductVariant,
     TransactionalConnection,
     UuidIdStrategy,
 } from '@vendure/core';
+import { backfillOrderPricingSnapshot, previewOrderPricingBackfill } from '@vendure/core/upgrade';
 import { createTestEnvironment } from '@vendure/testing';
 import { execSync } from 'child_process';
 import fs from 'fs';

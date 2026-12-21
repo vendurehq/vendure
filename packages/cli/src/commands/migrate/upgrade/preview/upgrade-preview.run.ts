@@ -6,8 +6,12 @@ import {
     incomplete,
     isErrorResult,
 } from '@vendure/common/lib/command';
-import { MergedUpgradeEntity, UPGRADE_ENTITY_SKIP } from '@vendure/common/lib/upgrade-steps';
-import type { SellerChannelKind, UpgradePreviewOptions } from '@vendure/core';
+import {
+    MergedUpgradeEntity,
+    UPGRADE_ENTITY_SKIP,
+    type SellerChannelKind,
+} from '@vendure/common/lib/upgrade-steps';
+import type { UpgradePreviewOptions } from '@vendure/core/upgrade';
 import fs from 'node:fs';
 import path from 'node:path';
 

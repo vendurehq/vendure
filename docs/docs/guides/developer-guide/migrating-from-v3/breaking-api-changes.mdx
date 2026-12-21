@@ -228,8 +228,8 @@ An OrderLine records the PriceList that its price comes from, as `appliedPriceLi
 
 Inventory tracking is resolved per stock level, then per variant, then per Store. The main breaks:
 
-- `GlobalSettings.trackInventory` and `UpdateGlobalSettingsInput.trackInventory` are removed from the Admin API. Use `Store.trackInventory`. The value is copied by the `migrateTrackInventoryToChannels` migration helper.
-- `GlobalSettings.outOfStockThreshold` and `UpdateGlobalSettingsInput.outOfStockThreshold` are removed from the Admin API. A variant with `useGlobalOutOfStockThreshold` uses `Store.outOfStockThreshold`. The value is copied by the `migrateOutOfStockThresholdToChannels` migration helper.
+- `GlobalSettings.trackInventory` and `UpdateGlobalSettingsInput.trackInventory` are removed from the Admin API. Use `Store.trackInventory`. The value is copied by the `migrateTrackInventoryToStores` migration helper.
+- `GlobalSettings.outOfStockThreshold` and `UpdateGlobalSettingsInput.outOfStockThreshold` are removed from the Admin API. A variant with `useGlobalOutOfStockThreshold` uses `Store.outOfStockThreshold`. The value is copied by the `migrateOutOfStockThresholdToStores` migration helper.
 - `ProductVariant.trackInventory` is the variant's default, not the final answer: a `StockLevel.trackInventory` can override it. Use `StockLevelService.isInventoryTracked()` or the resolved `tracksInventory` fields of the Admin API.
 - `StockLocationStrategy.getAvailableStock()` takes the variant as an optional fourth argument and should report `hasUntrackedStock`. `DefaultStockLocationStrategy.getAvailableStock()` returns a Promise when called with three arguments.
 - `StockMovementEvent` subscribers can receive a movement split into a tracked and an untracked row.

@@ -1,15 +1,9 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import {
-    Customer,
-    CustomerStore,
-    migrateCustomerStoreLinks,
-    Order,
-    removeLegacyCustomerChannelTable,
-    TransactionalConnection,
-} from '@vendure/core';
+import { Customer, CustomerStore, Order, TransactionalConnection } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
+import { migrateCustomerStoreLinks, removeLegacyCustomerChannelTable } from '@vendure/core/upgrade';
 import { DataSource, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

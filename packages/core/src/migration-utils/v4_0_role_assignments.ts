@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
-// This one-time v4.0 migration helper must remain exported indefinitely: user migrations
-// import it directly, so removing the export would break compilation of any committed
-// migration that calls it. The guards against the already-migrated state make it a safe no-op
+// This one-time v4.0 migration helper is exported from `@vendure/core/upgrade` for all of 4.x:
+// user migrations import it directly, so removing the export would break compilation of any
+// committed migration that calls it. It is removed in 5.0. The guards against the already-migrated state make it a safe no-op
 // once the migration has run. The InitializerService also runs its checks on bootstrap, to
 // refuse to start on a database which still holds unmigrated grants.
 import {
@@ -10,6 +10,7 @@ import {
     ROLE_EDITOR_ROLE_DESCRIPTION,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
+import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import { QueryRunner, Table } from 'typeorm';
 
 import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
@@ -24,27 +25,6 @@ export { escTable, qualifiedTableName };
 
 const MIGRATION_GUIDE_URL =
     'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/role-assignments';
-
-/**
- * @description
- * Where {@link migrateRoleAssignmentData} puts the v3 grants on the default Channel:
- *
- * - `'global'`: as global assignments, which hold in every Store, including Stores created
- *   later, and for the operations which apply only globally, such as editing global entities.
- *   In v3 the default Channel saw the data of every Channel, so this is the closest match. It
- *   widens those Administrators to the Stores their Roles were not granted in. This is the
- *   default.
- * - `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
- *   Administrator keeps exactly the Stores they had, but loses the operations which apply only
- *   globally.
- *
- * {@link previewRoleAssignmentMigration} lists the Administrators this applies to.
- *
- * @docsCategory migration
- * @docsPage migrateRoleAssignmentData
- * @since 4.0.0
- */
-export type DefaultChannelAssignments = 'store' | 'global';
 
 /**
  * @description
@@ -144,7 +124,7 @@ export interface RoleAssignmentMigrationOptions {
  *     migrateRoleAssignmentData,
  *     narrowApiKeyRoleAssignments,
  *     removeLegacyRoleData,
- * } from '\@vendure/core';
+ * } from '\@vendure/core/upgrade';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -272,7 +252,7 @@ export async function migrateRoleAssignmentData(
  *
  * ```ts
  * import { MigrationInterface, QueryRunner } from 'typeorm';
- * import { removeLegacyRoleData } from '\@vendure/core';
+ * import { removeLegacyRoleData } from '\@vendure/core/upgrade';
  *
  * export class RemoveLegacyRoleData1234567891 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {

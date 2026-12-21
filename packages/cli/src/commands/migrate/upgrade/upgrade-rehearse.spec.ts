@@ -1,5 +1,5 @@
+import type { V4UpgradeVerification } from '@vendure/core/upgrade';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import type { V4UpgradeVerification } from '@vendure/core';
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -45,7 +45,17 @@ vi.mock('../../../shared/project-core.js', () => ({
         }
         throw new Error(`Cannot find module '${name}'`);
     },
-    requireProjectCore: () => project.core,
+    // Each module of the project's core has only its own functions
+    requireProjectCore: () => ({
+        runMigrations: project.core.runMigrations,
+        generateMigration: project.core.generateMigration,
+    }),
+    requireProjectCoreUpgrade: () =>
+        Object.fromEntries(
+            Object.entries(project.core).filter(
+                ([name]) => !['runMigrations', 'generateMigration'].includes(name),
+            ),
+        ),
     withCoreRunningInCli: (fn: () => Promise<unknown>) => fn(),
 }));
 

@@ -48,7 +48,17 @@ vi.mock('../../../shared/project-core.js', () => ({
         }
         throw new Error(`Cannot find module '${name}'`);
     },
-    requireProjectCore: () => project.core,
+    // Each module of the project's core has only its own functions
+    requireProjectCore: () => ({
+        runMigrations: project.core.runMigrations,
+        generateMigration: project.core.generateMigration,
+    }),
+    requireProjectCoreUpgrade: () =>
+        Object.fromEntries(
+            Object.entries(project.core).filter(
+                ([name]) => !['runMigrations', 'generateMigration'].includes(name),
+            ),
+        ),
     withCoreRunningInCli: (fn: () => Promise<unknown>) => fn(),
 }));
 

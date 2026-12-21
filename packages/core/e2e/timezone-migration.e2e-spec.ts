@@ -9,17 +9,17 @@
  */
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { mergeConfig } from '@vendure/core';
+import { preBootstrapConfig } from '@vendure/core/dist/bootstrap';
+import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
 import {
     findTimestampColumnsToMigrate,
-    mergeConfig,
     migrateTimestampColumnsToTimestamptz,
     previewTimestamptzMigration,
     previewTimestamptzMigrationFromSchema,
     revertTimestamptzMigration,
     TimestampColumnToMigrate,
-} from '@vendure/core';
-import { preBootstrapConfig } from '@vendure/core/dist/bootstrap';
-import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
+} from '@vendure/core/upgrade';
 import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';

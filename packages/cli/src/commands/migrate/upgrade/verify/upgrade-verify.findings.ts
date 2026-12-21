@@ -1,4 +1,4 @@
-import type { V4UpgradeVerification } from '@vendure/core';
+import type { V4UpgradeVerification } from '@vendure/core/upgrade';
 
 import { SELLER_CHANNEL_TABLE, UpgradeState } from '../phase.js';
 import { Finding, isChannelsJoinTable } from '../preflight.js';
