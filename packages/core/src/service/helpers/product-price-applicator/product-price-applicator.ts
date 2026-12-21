@@ -9,8 +9,6 @@ import { CacheKey } from '../../../common/constants';
 import { InternalServerError } from '../../../common/error/errors';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
-import { AddressBasedTaxZoneStrategy } from '../../../config/tax/address-based-tax-zone-strategy';
-import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -267,8 +265,7 @@ export class ProductPriceApplicator {
         );
         const market = ctx.requireMarket();
         const preview = previewOverlayOf(ctx)?.taxEstimate(
-            taxZoneStrategy.constructor === AddressBasedTaxZoneStrategy ||
-                taxZoneStrategy.constructor === DefaultTaxZoneStrategy,
+            taxZoneStrategy.taxZoneSource != null,
             order,
             origin,
         );

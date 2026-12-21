@@ -168,7 +168,7 @@ const strategyListOptions = [['orderOptions', 'activeOrderStrategy']] as const;
 export function findStrategyLists(config: RuntimeVendureConfig): Map<string, object[]> {
     const result = new Map<string, object[]>();
     for (const [optionsKey, key] of strategyListOptions) {
-        const value = (config[optionsKey] as Record<string, unknown> | undefined)?.[key];
+        const value = (config[optionsKey] as unknown as Record<string, unknown> | undefined)?.[key];
         if (value) {
             const list = toArray(value);
             result.set(`${optionsKey}.${key}`, withRemovalsOf(list, [...list]));
@@ -225,7 +225,7 @@ export function warnOnDroppedListEntries(
  */
 export function sortStrategyLists(config: RuntimeVendureConfig) {
     for (const [optionsKey, key] of strategyListOptions) {
-        const options = config[optionsKey] as Record<string, unknown> | undefined;
+        const options = config[optionsKey] as unknown as Record<string, unknown> | undefined;
         const value = options?.[key];
         if (!options || !Array.isArray(value)) {
             continue;

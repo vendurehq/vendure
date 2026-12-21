@@ -2,11 +2,9 @@ import { SurchargeSource } from '@vendure/common/lib/generated-types';
 
 import type { RequestContext } from '../../api/common/request-context';
 import { OrderPricingProblemCode, SurchargePriceResult } from '../../config/order/order-pricing-strategy';
-import type { OrderOptions } from '../../config/vendure-config';
+import type { OrderPricingStrategy } from '../../config/order/order-pricing-strategy';
 import type { Order } from '../../entity/order/order.entity';
 import type { OrderPriceSnapshot } from '../../service/helpers/order-pricing/order-price-snapshot';
-
-type RoundingPartLimit = NonNullable<OrderOptions['roundingPartLimit']>;
 
 /**
  * One of the currency's smallest units, in stored money units: 10^(money precision − the
@@ -60,26 +58,33 @@ export function countTaxLines(
  * Checks the size of the strategy's own `rounding` parts against the limit: the sum of each
  * part's absolute `priceWithTax`, so parts of opposite sign don't cancel out. Over it, the
  * snapshot becomes an `estimate` with a `ROUNDING_LIMIT_EXCEEDED` problem, and the message is
- * returned for the log. `limit` gets the default limit: one smallest unit of the Order's currency
- * per tax line, and at least one. `order` is the Order as priced, so its currency is the one the
- * snapshot is in, which on a placed Order can differ from `ctx.currencyCode`.
+ * returned for the log. The limit is `options.limit`, or when it isn't set, one smallest unit of
+ * the Order's currency per tax line, and at least one; the strategy's `roundingPartLimit()` gets it
+ * and returns the limit that applies. `order` is the Order as priced, so its currency is the one
+ * the snapshot is in, which on a placed Order can differ from `ctx.currencyCode`.
  */
 export async function applyRoundingPartLimit(
     ctx: RequestContext,
     order: Order,
     snapshot: OrderPriceSnapshot,
-    options: { moneyPrecision: () => number; limit: RoundingPartLimit },
+    options: {
+        moneyPrecision: () => number;
+        limit?: number;
+        strategy?: Pick<OrderPricingStrategy, 'roundingPartLimit'>;
+    },
 ): Promise<string | undefined> {
     const parts = snapshot.surcharges.filter(isCountedRoundingPart);
     if (!parts.length) {
         return undefined;
     }
     const total = parts.reduce((sum, part) => sum + Math.abs(part.priceWithTax), 0);
-    const defaultLimit =
+    const configuredLimit =
+        options.limit ??
         Math.max(countTaxLines(snapshot), 1) *
-        smallestCurrencyUnit(options.moneyPrecision(), order.currencyCode);
-    const limit =
-        typeof options.limit === 'function' ? await options.limit(ctx, order, defaultLimit) : options.limit;
+            smallestCurrencyUnit(options.moneyPrecision(), order.currencyCode);
+    const limit = options.strategy?.roundingPartLimit
+        ? await options.strategy.roundingPartLimit(ctx, order, configuredLimit)
+        : configuredLimit;
     if (total <= limit) {
         return undefined;
     }

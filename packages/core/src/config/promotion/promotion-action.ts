@@ -354,8 +354,8 @@ export abstract class PromotionAction<
  * Represents a PromotionAction which applies to individual {@link OrderLine}s.
  *
  * Return the amount in the tax basis of the Order's Market, as set by `ctx.requireMarket().pricesIncludeTax`.
- * If the OrderLine has a price from `OrderItemPriceCalculationStrategy.calculateLinePrices` in the
- * other tax basis, Vendure converts the amount to the basis of that price.
+ * If the OrderLine has a line price from `OrderPricingInput.linePrices` in the other tax basis,
+ * Vendure converts the amount to the basis of that price.
  *
  * @example
  * ```ts
@@ -415,8 +415,8 @@ export class PromotionItemAction<
  * The difference from PromotionItemAction is that it applies regardless of the Quantity of the OrderLine.
  *
  * Return the amount in the tax basis of the Order's Market, as set by `ctx.requireMarket().pricesIncludeTax`.
- * If the OrderLine has a price from `OrderItemPriceCalculationStrategy.calculateLinePrices` in the
- * other tax basis, Vendure converts the amount to the basis of that price.
+ * If the OrderLine has a line price from `OrderPricingInput.linePrices` in the other tax basis,
+ * Vendure converts the amount to the basis of that price.
  *
  * @example
  * ```ts

@@ -35,6 +35,7 @@ import {
     ShippingLine,
     StockLevelService,
     TransactionalConnection,
+    UnpurchasableVariantError,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -668,6 +669,39 @@ describe('Order modification', () => {
             } finally {
                 recording = false;
                 await entries.save(prices);
+            }
+        });
+
+        // A line that an earlier modification added can have no initialListPrice. It is still a
+        // line of the Order: without a buyer price it keeps its price, rather than being refused.
+        it('adjustOrderLines keeps the price of a line without an initial price that has no buyer price', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const line = order!.lines[0];
+            const lines = server.app.get(TransactionalConnection).rawConnection.getRepository(OrderLine);
+            const stored = await lines.findOneOrFail({ where: { id: line.id.replace('T_', '') } });
+            await lines.update(stored.id, { initialListPrice: null as any });
+            const { orderOptions } = server.app.get(ConfigService);
+            const configured = orderOptions.orderItemPriceCalculationStrategy;
+            orderOptions.orderItemPriceCalculationStrategy = {
+                calculateUnitPrice: (ctx, variant) => {
+                    throw new UnpurchasableVariantError(variant.id, 'NO_BUYER_PRICE');
+                },
+            };
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        adjustOrderLines: [{ orderLineId: line.id, quantity: line.quantity + 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                expect(modifyOrder.lines.find(l => l.id === line.id)?.unitPriceWithTax).toBe(
+                    line.unitPriceWithTax,
+                );
+            } finally {
+                orderOptions.orderItemPriceCalculationStrategy = configured;
+                await lines.update(stored.id, { initialListPrice: stored.initialListPrice });
             }
         });
 

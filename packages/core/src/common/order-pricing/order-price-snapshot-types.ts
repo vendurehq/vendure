@@ -51,6 +51,15 @@ export interface PricedAdjustment {
      */
     source?: PricedPartSource;
     /**
+     * Set by the strategy on a non-promotion adjustment that stays on its line or shipping line,
+     * such as an external system's discount on a line it priced. Such a part belongs to the line
+     * once it is stored: the next run's input has it, and it stays until the strategy returns the
+     * line without it. See {@link PricedPartSource}.
+     *
+     * @since 4.0.0
+     */
+    keep?: true;
+    /**
      * For an adjustment that the strategy adds: its share of the tax lines of its line, by tax
      * line, adding up to `amountWithTax - amount`. Required when that isn't 0. See
      * {@link PricedPartSource}.
@@ -60,21 +69,25 @@ export interface PricedAdjustment {
 
 /**
  * @description
- * Who owns a charge or a non-promotion adjustment of an OrderLine, or a non-promotion discount of
- * a ShippingLine. Vendure sets `PRICING` on a part that the {@link OrderPricingStrategy} added to
- * its result, such as a deposit that a strategy layer adds: one that the line didn't have when
- * the run started, nor got from a quote of `calculateLinePrices` during the run. Such a part is an
- * output of the run. The next run's input leaves it out, and the strategy returns it again on every
- * run, as it does its `PRICING` surcharges. A strategy adds its parts to its result, not to the
- * lines of its input.
+ * Who owns a charge or a non-promotion adjustment of an OrderLine, or a non-promotion discount of a
+ * ShippingLine. Vendure sets `PRICING` on a part that the {@link OrderPricingStrategy} added to its
+ * result, such as a deposit that a strategy layer adds: one that the line didn't have when the run
+ * started, and that the strategy didn't mark `keep`. Such a part is an output of the run. The next
+ * run's input leaves it out, and the strategy returns it again on every run, as it does its
+ * `PRICING` surcharges. A strategy adds its parts to its result, not to the lines of its input.
  *
  * A part that the strategy adds keeps its tax apart from the rest of its line, so that the next
  * run can take it off exactly: a charge in its own `taxLines`, or, for an adjustment or a charge
  * taxed like its line, as its share of the line's tax lines in `lineTaxLines`. A charge or
  * adjustment may be on a line once.
  *
- * A part without a source belongs to the line: a quote's charges and discounts from
- * `calculateLinePrices`. The input of the next run has it.
+ * A part without a source belongs to the line. The input of the next run has it. A strategy marks
+ * a part it adds with `keep` to store it so, for example the discounts and charges that an external
+ * system gave a line, which must stay on the line in a later run that doesn't price the line
+ * again, such as an order modification that doesn't change it. Vendure doesn't store the `keep`
+ * flag: once stored, the part is the line's own. A strategy removes it by returning the line
+ * without it. {@link DefaultOrderPricingStrategy} marks the parts of `OrderPricingInput.linePrices`
+ * so, and replaces them when it prices the line again.
  *
  * @docsCategory Orders
  * @docsPage OrderPricingStrategy
@@ -99,6 +112,15 @@ export interface PricedCharge {
     taxLines?: SnapshotTaxLine[];
     /** `PRICING` for a charge that the strategy added to its result. See {@link PricedPartSource}. */
     source?: PricedPartSource;
+    /**
+     * Set by the strategy on a charge that stays on its line, such as an external system's deposit
+     * on a line it priced. Such a charge belongs to the line once it is stored: the next run's
+     * input has it, and it stays until the strategy returns the line without it. See
+     * {@link PricedPartSource}.
+     *
+     * @since 4.0.0
+     */
+    keep?: true;
     /**
      * For a charge that the strategy adds and that is taxed like its line: its share of the line's
      * tax lines, by tax line, adding up to `amountWithTax - amount`. Required when that isn't 0.

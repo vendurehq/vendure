@@ -6,6 +6,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
+import { linePriceMap } from '../../common/order-pricing/external-line-prices';
 import {
     groupRoundedTax,
     largestRemainder,
@@ -33,6 +34,7 @@ import {
     recalculatePricingRunLine,
     recalculatePricingRunTotals,
 } from '../../common/order-pricing/pricing-run-totals';
+import { isPromotionAdjustment } from '../../common/order-pricing/promotion-adjustments';
 import {
     reconcileGrossAmounts,
     spreadTaxOverLevels,
@@ -44,6 +46,7 @@ import { idsAreEqual } from '../../common/utils';
 import type { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -59,6 +62,7 @@ import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import type { OrderItemPriceCalculationStrategy } from './order-item-price-calculation-strategy';
 import {
+    ExternalLinePrice,
     OrderLevelDiscount,
     OrderLinePriceResult,
     OrderPriceResult,
@@ -128,6 +132,8 @@ export interface DefaultOrderPricingStrategyOptions {
  * @since 4.0.0
  */
 export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
+    /** The `checkout` run reports an ineligible method and a withdrawn option, see step 4. */
+    readonly reportsShippingProblems = true;
     private configService: ConfigService;
     private connection: TransactionalConnection;
     private orderTaxTargetResolver: OrderTaxTargetResolver;
@@ -201,10 +207,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         const storedCharges = new Map(order.lines.map(line => [line, line.charges ?? []]));
         // Before step 1, which prices a Seller's lines again when the Seller's target changed
         const sellerTargets = await this.resolveSellerTaxTargets(ctx, order);
-        // Step 1: line prices
-        if (input.priceLines !== false) {
-            await this.priceLines(ctx, order, input.changedLineIds, sellerTargets);
-        }
+        // Step 1: line prices. The lines priced from `input.linePrices` keep the parts it gives them.
+        const quotedLines = await this.priceLines(ctx, order, input, sellerTargets);
         const taxTarget = await this.resolveTaxTarget(ctx, order);
         // Read before step 2 sets the rates of every part without their amounts.
         const paidParts = this.keepsPaidTax(input, taxTarget) ? paidPartTaxes(order) : new Map();
@@ -230,7 +234,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         priced.lines = priced.lines.map(result => {
             const line = order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
             const kept = line && keptLines.get(line);
-            return kept && kept.adjustments === adjustmentsKey(line) ? structuredClone(kept.result) : result;
+            if (kept && kept.adjustments === adjustmentsKey(line)) {
+                return structuredClone(kept.result);
+            }
+            return line && quotedLines.includes(line) ? withKeptParts(result) : result;
         });
 
         // Step 6: the tax summary is left to Vendure, which groups the tax lines.
@@ -548,10 +555,16 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     /**
-     * Step 1. When the strategy implements `calculateLinePrices`, it gets every line of an active
-     * Order on every run, because a change anywhere, such as to the shipping address or the
-     * customer, can change an external system's price of any line. On a placed Order it gets every
-     * line whenever a line changes. Otherwise only the changed lines are priced.
+     * Step 1. A `split` run prices no line: a seller Order keeps the list prices of its aggregate
+     * Order. A `modification` run prices only the lines it changes, see
+     * {@link DefaultOrderPricingStrategy.priceModifiedLines}.
+     *
+     * Otherwise, when the input has `linePrices`, every line of an active Order is priced on every
+     * run, because a change anywhere, such as to the shipping address or the customer, can change an
+     * external system's price of any line. On a placed Order every line is priced whenever a line
+     * changes. Otherwise only the changed lines are priced.
+     *
+     * Returns the lines priced from `linePrices`, or none when the input has no `linePrices`.
      *
      * In a Market whose prices include tax, a change of the tax target turns a tax-inclusive
      * price into a net price, or back, so the shop's lines are priced again when the Order's
@@ -560,16 +573,26 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     private async priceLines(
         ctx: RequestContext,
         order: Order,
-        changedLineIds: ID[],
+        { reason, changedLineIds, linePrices }: OrderPricingInput,
         sellerTargets: SellerTaxTargets,
-    ) {
+    ): Promise<OrderLine[]> {
+        if (reason === 'split') {
+            return [];
+        }
+        const quotes =
+            linePrices &&
+            linePriceMap(
+                linePrices,
+                order.lines.map(line => line.id),
+            );
+        if (reason === 'modification') {
+            return this.priceModifiedLines(ctx, order, changedLineIds, quotes);
+        }
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
         const { getOrderLinePriceEntries, withOtherLinesOfGroups } =
             await import('../../service/helpers/utils/order-line-price-entries.js');
         const { changedPriceHandlingStrategy } = this.configService.orderOptions;
-        const orderItemPriceCalculationStrategy =
-            this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
-            this.configService.orderOptions.orderItemPriceCalculationStrategy;
+        const orderItemPriceCalculationStrategy = this.orderItemPriceCalculationStrategy();
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
         if (currencyChanged) {
             order.currencyCode = ctx.requireCurrencyCode();
@@ -585,24 +608,18 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         let lines = order.lines.filter(
             line => changedLineIds.some(id => idsAreEqual(id, line.id)) || taxTargetChanged(line),
         );
-        const quotesEveryLine =
-            (lines.length > 0 || !order.orderPlacedAt) &&
-            !!orderItemPriceCalculationStrategy?.calculateLinePrices;
+        const quotesEveryLine = (lines.length > 0 || !order.orderPlacedAt) && quotes != null;
         if (currencyChanged || quotesEveryLine) {
             lines = order.lines;
         }
         if (!lines.length) {
-            return;
+            return [];
         }
-        // A Seller's line is priced with the Seller's offer
         const entries = await getOrderLinePriceEntries(
             ctx,
             this.connection,
             withOtherLinesOfGroups(order, lines),
-            (variant, sellerId) =>
-                sellerId == null
-                    ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
-                    : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order),
+            (variant, sellerId) => this.applyOfferPrice(ctx, order, variant, sellerId),
             line => line.initialListPrice == null,
         );
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
@@ -615,7 +632,66 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                           await this.orderTaxTargetResolver.convertInitialListPrice(ctx, line, price);
                       }
                   },
+            linePrices: quotes,
         });
+        return quotes ? entries.map(entry => entry.line) : [];
+    }
+
+    /**
+     * Step 1 of a `modification` run: the lines that the modification adds or changes, with the
+     * other lines of their kits. The other lines keep the list prices that the Order was placed
+     * with, even when an address change moves the tax target: they are only taxed again. A placed
+     * Order has no changed-price handling. A line that was priced before keeps its price when its
+     * buyer has no price now, unless the currency changed; a new line is refused.
+     */
+    private async priceModifiedLines(
+        ctx: RequestContext,
+        order: Order,
+        changedLineIds: ID[],
+        quotes: ReadonlyMap<string, ExternalLinePrice> | undefined,
+    ): Promise<OrderLine[]> {
+        const lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
+        if (!lines.length) {
+            return [];
+        }
+        const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
+        const { getOrderLinePriceEntries, withOtherLinesOfGroups } =
+            await import('../../service/helpers/utils/order-line-price-entries.js');
+        const entries = await getOrderLinePriceEntries(
+            ctx,
+            this.connection,
+            withOtherLinesOfGroups(order, lines),
+            (variant, sellerId) => this.applyOfferPrice(ctx, order, variant, sellerId),
+            line => line.initialListPrice == null,
+        );
+        await setOrderLinePrices(ctx, this.orderItemPriceCalculationStrategy(), order, entries, {
+            currencyChanged: ctx.currencyCode !== order.currencyCode,
+            linePrices: quotes,
+        });
+        // Marks the new lines as priced, so a later modification doesn't refuse them
+        for (const { line } of entries) {
+            line.initialListPrice ??= line.listPrice;
+        }
+        return quotes ? entries.map(entry => entry.line) : [];
+    }
+
+    /** The variant with the price of the line's offer: the Seller's offer, or the shop's own. */
+    private applyOfferPrice(
+        ctx: RequestContext,
+        order: Order,
+        variant: ProductVariant,
+        sellerId: ID | null | undefined,
+    ) {
+        return sellerId == null
+            ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
+            : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order);
+    }
+
+    private orderItemPriceCalculationStrategy(): OrderItemPriceCalculationStrategy {
+        return (
+            this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
+            this.configService.orderOptions.orderItemPriceCalculationStrategy
+        );
     }
 
     /**
@@ -708,6 +784,18 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]): SurchargePriceResult {
         return priceSurchargeFromRates(surcharge, providedTaxLines);
     }
+}
+
+/**
+ * The result of a line priced from `linePrices`, with its own discounts and charges marked
+ * `keep`, so they stay on the line until it is priced again.
+ */
+function withKeptParts(result: OrderLinePriceResult): OrderLinePriceResult {
+    return {
+        ...result,
+        adjustments: result.adjustments.map(a => (isPromotionAdjustment(a) ? a : { ...a, keep: true })),
+        charges: result.charges.map(c => ({ ...c, keep: true })),
+    };
 }
 
 /**

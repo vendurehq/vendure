@@ -162,10 +162,10 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The line total that `OrderItemPriceCalculationStrategy.calculateLinePrices` returned in this
-     * request, in the same tax basis as `listPrice`, for `quotedQuantity` units. While the line has
-     * that quantity, its prices derive from this total rather than from `listPrice`, which then holds
-     * the rounded unit price. It isn't stored: a line read from the database is priced from its
+     * The line total that `OrderPricingInput.linePrices` gave the line in this request, in the same
+     * tax basis as `listPrice`, for `quotedQuantity` units. While the line has that quantity, its
+     * prices derive from this total rather than from `listPrice`, which then holds the rounded unit
+     * price. It isn't stored: a line read from the database is priced from its
      * stored line price.
      *
      * @internal
@@ -183,7 +183,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * The {@link PriceList} that `listPrice` comes from, as the `metadata.appliedPriceList` of the
-     * price calculation that set it. A quote from `calculateLinePrices` records the
+     * price calculation that set it. A line price from `OrderPricingInput.linePrices` records the
      * `metadata.appliedPriceList` of the quote. `null` when the price comes from no list, for
      * example a price that an outer layer replaced without naming a list, or a line priced before
      * v4.0. It names the list by its ID and code with no foreign key, so it stays after the list is
@@ -455,9 +455,8 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Converts a promotion amount in the tax basis of the Store to the tax basis of the quote from
-     * `calculateLinePrices`, rounded once on the line total. Lines without a quote return the amount
-     * unchanged.
+     * Converts a promotion amount in the tax basis of the Store to the tax basis of the line's quote,
+     * rounded once on the line total. Lines without a quote return the amount unchanged.
      *
      * @internal
      */
@@ -542,8 +541,8 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Whether the line is priced from a quote returned by
-     * `OrderItemPriceCalculationStrategy.calculateLinePrices`, rather than from its unit price.
+     * Whether the line is priced from a quote, a line total such as one from
+     * `OrderPricingInput.linePrices`, rather than from its unit price.
      *
      * @internal
      */
@@ -554,11 +553,11 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * The unit price that a promotion should discount, in the requested tax basis: the line price
-     * divided by the quantity, before rounding. For a line priced by
-     * `OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
-     * quantity. For other lines it is the `listPrice` converted to the requested tax basis. Since it
-     * is not rounded, a percentage discount on the unit price matches the same discount on the line
-     * total. It can differ by a fraction of a cent from `unitPrice` or `unitPriceWithTax`.
+     * divided by the quantity, before rounding. For a line priced from a quote this is the quote
+     * divided by its quantity. For other lines it is the `listPrice` converted to the requested tax
+     * basis. Since it is not rounded, a percentage discount on the unit price matches the same
+     * discount on the line total. It can differ by a fraction of a cent from `unitPrice` or
+     * `unitPriceWithTax`.
      *
      * @example
      * ```ts

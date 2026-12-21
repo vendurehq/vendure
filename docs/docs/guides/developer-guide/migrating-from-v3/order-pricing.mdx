@@ -38,7 +38,7 @@ rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
 |---|---|
 | `orderTaxCalculationStrategy`, `OrderTaxCalculationStrategy`, `calculateOrderTotals(`, `calculateTaxSummary(` | See [Order totals and tax strategies](#order-totals-and-tax-strategies). Vendure refuses to start until it is changed. |
 | `calculateShippingLineTaxLines`, `calculateSurchargeTaxLines`, an `amount` returned from `TaxLineCalculationStrategy.calculate()` | See [Tax amounts from 3.9](#tax-amounts-from-39). |
-| `calculateLinePrices(` | It is now called with every line of the Order. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system). |
+| `calculateLinePrices(` | Move it into an `OrderPricingStrategy` layer that passes the prices to the default strategy as `linePrices`. See [Line prices from an external system](#line-prices-from-an-external-system). |
 | Writes to `listPrice`, `adjustments` or a price field, `addAdjustment(`, `clearAdjustments(` | See [Code that writes prices](#code-that-writes-prices). |
 | `itemDistribution`, `OrderCalculator`, `ApplyPriceAdjustmentsOptions` | See [Promotions](/developer-guide/migrating-from-v3/breaking-api-changes#promotions) and [Order totals](/developer-guide/migrating-from-v3/breaking-api-changes#order-totals). |
 | `applyPriceAdjustments(` | `OrderService.applyPriceAdjustments()` still works, but is deprecated. Call `OrderService.repriceOrder()` with the reason for the run, as in [Code that writes prices](#code-that-writes-prices). |
@@ -176,10 +176,24 @@ Change what the customer asked for instead, and let Vendure price the Order:
 | v3 code | v4 |
 |---|---|
 | Sets `line.listPrice` to a custom price | Return the price from an [`OrderItemPriceCalculationStrategy`](/reference/typescript-api/orders/order-item-price-calculation-strategy/), for example from a custom field of the line. |
-| Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or return the discount from `calculateLinePrices()` as a line adjustment. |
-| Adds a fee or a deposit to a line | Return it as a charge from `calculateLinePrices()`, or add it from an `OrderPricingStrategy` layer. |
+| Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or pass the discount as an adjustment of the line's entry in `linePrices`. |
+| Adds a fee or a deposit to a line | Pass it as a charge of the line's entry in `linePrices`, or add it from an `OrderPricingStrategy` layer. |
 | Adds a fee to the Order | `OrderService.addSurchargeToOrder()`, before the Order moves to `ArrangingPayment`. |
 | Changes an input and saves the Order | Change the input, then call `OrderService.repriceOrder(ctx, order, { reason: 'cart' })`, which prices the Order and saves it. |
+
+## Line prices from an external system
+
+In 3.9, an OrderItemPriceCalculationStrategy could implement `calculateLinePrices()` to price whole lines in an external system. v4 removes that method, with its types `LinePriceCalculationInput`, `LinePriceResult`, `LinePriceAdjustment` and `LinePriceCharge`. The OrderItemPriceCalculationStrategy prices units only. Ask the external system in an `OrderPricingStrategy` layer instead, and pass its answers to the default strategy as `OrderPricingInput.linePrices`:
+
+| 3.9 | v4 |
+|---|---|
+| `calculateLinePrices(ctx, order, lines)` | `priceOrder(ctx, input)` of a layer, which calls `this.inner.priceOrder(ctx, { ...input, linePrices })` |
+| A result per line, in the order of `lines`, or `undefined` | An [`ExternalLinePrice`](/reference/typescript-api/orders/external-line-price/) per line that the system prices, with the `orderLineId` of the line. A line without one is priced by `calculateUnitPrice()`. |
+| `LinePriceResult` with `adjustments` and `charges` | The same fields on `ExternalLinePrice` |
+
+The default strategy decides which lines it prices: every line of an Order that isn't placed, every line of a placed Order whenever a line changes, and only the changed lines in an order modification. A layer can pass the prices of every line. Pass `linePrices` on every run, an empty array when the system has no prices. The discounts and charges of an entry stay on the line until the line is priced again, also through a modification that doesn't change the line.
+
+The orders that 3.9 priced keep their line prices. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system) for an example.
 
 ## Checkout
 

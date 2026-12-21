@@ -4352,7 +4352,6 @@ export class OrderService implements OnApplicationBootstrap {
         // the checked snapshot is written to the Order.
         const run: OrderPricingRun = {
             changedLineIds: (changedLines ?? []).map(line => line.id),
-            ...(isSellerOrder ? { priceLines: false } : {}),
             reason,
             options,
             promotions,

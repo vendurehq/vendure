@@ -1,10 +1,8 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Buyer } from '../catalog/product-variant-buyer-price-strategy';
@@ -110,8 +108,9 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      * When Vendure reprices multiple lines of an Order, it may call `calculateUnitPrice`
      * concurrently for those lines against the pre-mutation `order.lines` so that DataLoader-backed
      * lookups batch into a single query, and then apply the returned prices sequentially. Pricing
-     * that depends on the updated prices of other lines in the Order should use
-     * {@link OrderItemPriceCalculationStrategy.calculateLinePrices}.
+     * that depends on the other lines of the Order, or that an external system gives for whole
+     * lines, belongs in a layer over the {@link OrderPricingStrategy}, which passes the prices of
+     * whole lines to the default strategy as `OrderPricingInput.linePrices`.
      */
     calculateUnitPrice(
         ctx: RequestContext,
@@ -121,159 +120,4 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         quantity: number,
         options?: { buyer?: Buyer; sellerId?: ID | null },
     ): PriceCalculationResult | Promise<PriceCalculationResult>;
-
-    /**
-     * @description
-     * Optionally returns the price of whole lines, for their quantities, as integers in the
-     * smallest unit of the configured {@link MoneyStrategy} precision. Use this when an external
-     * system such as an ERP prices a line as a total that no whole unit price reproduces.
-     *
-     * For example, at precision 2 an ERP may price 20 units at 1.235 each as 24.70. Return
-     * `{ price: 2470, priceIncludesTax: true }` for that line. The line total is then exactly 24.70,
-     * and the unit price shown for the line is the rounded 1.24.
-     *
-     * Vendure calls this once each time it prices an Order that is not placed, such as an active or
-     * a draft Order, with every line of the Order, so
-     * that an ERP can price them in a single request and a change to one line, or to the Order,
-     * can change the price of another. Identical pricing runs within a request are priced once. On
-     * a placed Order it is called with every line whenever a line is added or changed. Return an
-     * array with one entry per line, in the same order. An entry of `undefined` prices that line
-     * with `calculateUnitPrice` instead.
-     *
-     * Vendure applies tax and promotions to the line total. A partial cancellation keeps the paid
-     * value of the remaining units without calling this method. The line total is stored on the
-     * OrderLine, so placed Orders keep their prices if this method is later removed.
-     *
-     * A result can also carry the line's own discounts and charges, as an ERP returns them, so
-     * that they are stored as separate parts rather than folded into the price. See
-     * {@link LinePriceResult}.
-     *
-     * @example
-     * ```ts
-     * import {
-     *     LinePriceCalculationInput,
-     *     Order,
-     *     OrderItemPriceCalculationStrategy,
-     *     PriceCalculationResult,
-     *     ProductVariant,
-     *     RequestContext,
-     * } from '\@vendure/core';
-     *
-     * export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStrategy {
-     *     calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant): PriceCalculationResult {
-     *         return { price: productVariant.listPrice, priceIncludesTax: productVariant.listPriceIncludesTax };
-     *     }
-     *
-     *     async calculateLinePrices(ctx: RequestContext, order: Order, lines: LinePriceCalculationInput[]) {
-     *         const quotes = await erpClient.priceLines(
-     *             lines.map(line => ({ sku: line.productVariant.sku, quantity: line.quantity })),
-     *         );
-     *         return quotes.map(quote => ({ price: quote.totalInCents, priceIncludesTax: quote.grossPrices }));
-     *     }
-     * }
-     * ```
-     *
-     * @since 3.9.0
-     */
-    calculateLinePrices?(
-        ctx: RequestContext,
-        order: Order,
-        lines: LinePriceCalculationInput[],
-    ): Array<LinePriceResult | undefined> | Promise<Array<LinePriceResult | undefined>>;
-}
-
-/**
- * @description
- * The price of a whole line, returned by `OrderItemPriceCalculationStrategy.calculateLinePrices`.
- * `price` is the line total before any discount. The optional `adjustments` and `charges` are the
- * line's own discounts and charges, such as an ERP's discount conditions and its freight or
- * deposit surcharges. Vendure stores them as separate parts, as they are given, and each answer
- * replaces the parts of the previous one. A line priced without a quote has none.
- *
- * Every amount is a line total, an integer in the smallest unit of the configured
- * {@link MoneyStrategy} precision, in the same basis as `price`: it includes tax when
- * `priceIncludesTax` is `true`.
- *
- * @docsCategory Orders
- * @docsPage OrderItemPriceCalculationStrategy
- * @since 4.0.0
- */
-export interface LinePriceResult extends PriceCalculationResult {
-    /**
-     * @description
-     * Discounts on the line, each zero or negative. A `PROMOTION` adjustment is a discount on the
-     * line, which counts towards its discounted price. A `DISTRIBUTED_ORDER_PROMOTION` adjustment is
-     * the line's share of an order-level discount, which counts towards its prorated price only.
-     *
-     * The `adjustmentSource` names the discount in the external system, for example `erp:HB00`.
-     * It must not start with `PROMOTION:`, which marks the adjustments of Vendure's own
-     * promotions. The promotions are applied after these discounts, so the order totals that their
-     * conditions test include them.
-     */
-    adjustments?: LinePriceAdjustment[];
-    /**
-     * @description
-     * Positive amounts on the line that are not part of its price, such as a deposit or a freight
-     * charge spread over the items. They count towards the line's prorated price, not its
-     * discounted price, and are left out of the order totals that promotions test and discount.
-     * Each `adjustmentSource` must be unique within the line.
-     */
-    charges?: LinePriceCharge[];
-}
-
-/**
- * @description
- * A discount in a {@link LinePriceResult}.
- *
- * @docsCategory Orders
- * @docsPage OrderItemPriceCalculationStrategy
- * @since 4.0.0
- */
-export interface LinePriceAdjustment {
-    adjustmentSource: string;
-    type: AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION;
-    description: string;
-    amount: number;
-}
-
-/**
- * @description
- * A charge in a {@link LinePriceResult}. Without `taxLines` it is taxed like its line, and its tax
- * is part of the line's tax lines. With `taxLines` it is taxed on its own at those rates, such as
- * a deposit with a different rate. Its tax amounts come from the rates, or from
- * `TaxLineCalculationStrategy.calculateOrderTaxLines` when that returns them for the charge.
- *
- * @docsCategory Orders
- * @docsPage OrderItemPriceCalculationStrategy
- * @since 4.0.0
- */
-export interface LinePriceCharge {
-    adjustmentSource: string;
-    description: string;
-    amount: number;
-    /**
-     * @description
-     * The charge's own tax rates. Each rate must be a finite number, zero or more. Without them,
-     * the charge is taxed like its line; an empty array means the charge has no tax.
-     */
-    taxLines?: Array<{ description: string; taxRate: number }>;
-}
-
-/**
- * @description
- * One OrderLine passed to `OrderItemPriceCalculationStrategy.calculateLinePrices`.
- *
- * @docsCategory Orders
- * @since 3.9.0
- */
-export interface LinePriceCalculationInput {
-    orderLine: OrderLine;
-    productVariant: ProductVariant;
-    /**
-     * @description
-     * The OrderLine custom fields. Relation custom fields are only included if they are
-     * `eager: true`. Values that `calculateLinePrices` writes here are stored on the OrderLine.
-     */
-    orderLineCustomFields: { [key: string]: any };
-    quantity: number;
 }

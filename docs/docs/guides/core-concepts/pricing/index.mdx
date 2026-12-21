@@ -327,34 +327,55 @@ To change how a whole order is priced, for example to add a rounding difference 
 
 An external system such as an ERP sometimes prices a line as a total that no unit price reproduces. For example, it can price 20 units at €1.235 each as €24.70. At two decimal places Vendure would store the unit price as €1.24, and 20 × €1.24 is €24.80.
 
-For these cases, implement the optional `calculateLinePrices()` method of your OrderItemPriceCalculationStrategy. Vendure calls it once each time it prices an order that isn't placed, with every line of the order, so that the external system can price them in a single request, and a change to one line can change the price of another. It returns the price of each whole line for its quantity, such as `2470` for 20 units, in the same order as the lines. Vendure then uses that total as the line price. The unit price that the line shows is the rounded €1.24, for display only. An entry of `undefined` prices that line with `calculateUnitPrice()` instead.
+For these cases, write a [layer](/core-concepts/pricing/order-pricing/#layers) over the `DefaultOrderPricingStrategy` that asks the external system for the prices of the lines and passes them to the default strategy as `linePrices`. Each entry is an [`ExternalLinePrice`](/reference/typescript-api/orders/external-line-price/): the ID of the line and the price of the whole line for its quantity, such as `2470` for 20 units. The default strategy uses that total as the line price, and then applies the promotions and the tax to it. The unit price that the line shows is the rounded €1.24, for display only. A line without an entry is priced by the OrderItemPriceCalculationStrategy.
 
 ```ts
-import { OrderItemPriceCalculationStrategy, PriceCalculationResult } from '@vendure/core';
+import {
+    composeStrategy,
+    DefaultOrderPricingStrategy,
+    OrderPriceResult,
+    OrderPricingInput,
+    OrderPricingStrategy,
+    RequestContext,
+    StrategyLayer,
+} from '@vendure/core';
 
-export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStrategy {
-    calculateUnitPrice(ctx, productVariant): PriceCalculationResult {
-        return { price: productVariant.listPrice, priceIncludesTax: productVariant.listPriceIncludesTax };
-    }
+export class ErpLinePriceLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+    static priority = 400;
 
-    async calculateLinePrices(ctx, order, lines) {
+    async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
+        // One request for every line, so that a change to one line can change the price of another
+        const lines = input.order.lines.filter(line => line.quantity > 0);
         const quotes = await erpClient.priceLines(
             lines.map(line => ({ sku: line.productVariant.sku, quantity: line.quantity })),
         );
-        return quotes.map(quote => ({ price: quote.totalInCents, priceIncludesTax: quote.grossPrices }));
+        return this.inner.priceOrder(ctx, {
+            ...input,
+            linePrices: quotes.map((quote, i) => ({
+                orderLineId: lines[i].id,
+                price: quote.totalInCents,
+                priceIncludesTax: quote.grossPrices,
+            })),
+        });
     }
 }
+
+// In the VendureConfig
+export const config = {
+    orderOptions: {
+        orderPricingStrategy: composeStrategy(ErpLinePriceLayer, new DefaultOrderPricingStrategy()),
+    },
+};
 ```
 
 Vendure behaves as follows with a line price:
 
-- It asks for new line prices on every pricing run of an order that isn't placed, including the move to `ArrangingPayment`, which prices the order once. On a placed order it asks whenever a line is added or changed. Within a request an order is priced at most once for the same inputs. Across requests, cache the external system's answers in your strategy.
+- The default strategy prices every line of an order that isn't placed on each run with `linePrices`, including the move to `ArrangingPayment`, which prices the order once. On a placed order it prices every line whenever a line is added or changed, and an order modification prices only the lines it adds or changes. Within a request an order is priced at most once for the same inputs. Across requests, cache the external system's answers in your layer.
 - Promotions apply to the line price. Promotion actions should use `orderLine.getUnitPriceForPromotion()` as the unit price they discount, so that a percentage discount matches the line price exactly. The built-in actions do this.
 - A partial cancellation keeps the paid value of the remaining units without asking for a new line price. Vendure records the value of the cancelled units, and refunds of those units use it.
-- A line price holds for the quantity it was given for. If the quantity of a line changes and Vendure doesn't ask for a new line price, for example when a line of a placed order is repriced without `calculateLinePrices()`, the line is priced at its unit price times the new quantity.
-- Placed orders keep their line prices if you later remove `calculateLinePrices()`.
-
-- The result can also carry the line's own discounts and charges, as the external system returns them, so that they are stored as separate parts rather than folded into the price.
+- A line price holds for the quantity it was given for. If the quantity of a line changes and the line is priced without an entry, the line is priced at its unit price times the new quantity.
+- Placed orders keep their line prices if you later remove the layer.
+- An entry can also carry the line's own discounts and charges, as the external system returns them, so that they are stored as separate parts rather than folded into the price. They stay on the line until the line is priced again: an untouched line keeps them through an order modification, a new run of a placed order and the split of a multi-vendor order. A run with `linePrices` replaces them on each line it prices, and removes them from a line priced without an entry. Pass `linePrices` on every run, an empty array when the external system has no prices, so that a line that gets a new unit price never keeps the parts of an old line price.
 
 If the external system also calculates the tax, return its tax amounts from your [TaxLineCalculationStrategy](/core-concepts/taxes/#tax-amounts-from-an-external-system). If it can be unavailable, see [When an external system is down](/core-concepts/pricing/order-pricing/#when-an-external-system-is-down).
 
