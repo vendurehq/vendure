@@ -13,7 +13,8 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
 import {
     Asset,
-    ChannelAssignmentService,
+    StoreAssignmentService,
+    StoreCustomFieldService,
     Collection,
     CollectionService,
     ConfigService,
@@ -374,15 +375,15 @@ describe('Store-scoped custom fields (#490)', () => {
             }
         `);
         const expected = [
-            { name: 'channelNote', scope: 'store' },
-            { name: 'channelFeaturedAsset', scope: 'store' },
-            { name: 'globalNote', scope: 'global' },
-            { name: 'channelPriority', scope: 'store' },
-            { name: 'channelTags', scope: 'store' },
-            { name: 'channelSku', scope: 'store' },
-            { name: 'channelApiKey', scope: 'store' },
-            { name: 'channelSpecs', scope: 'store' },
-            { name: 'channelGallery', scope: 'store' },
+            { name: 'channelNote', scope: 'STORE' },
+            { name: 'channelFeaturedAsset', scope: 'STORE' },
+            { name: 'globalNote', scope: 'GLOBAL' },
+            { name: 'channelPriority', scope: 'STORE' },
+            { name: 'channelTags', scope: 'STORE' },
+            { name: 'channelSku', scope: 'STORE' },
+            { name: 'channelApiKey', scope: 'STORE' },
+            { name: 'channelSpecs', scope: 'STORE' },
+            { name: 'channelGallery', scope: 'STORE' },
         ];
         const { entityCustomFields, customFieldConfig } = globalSettings.serverConfig;
         expect(entityCustomFields.find((e: any) => e.entityName === 'Product').customFields).toEqual(
@@ -571,7 +572,7 @@ describe('Store-scoped custom fields (#490)', () => {
             .get(RequestContextService)
             .create({ apiType: 'admin', salesChannelToken: CHANNEL_B_TOKEN });
         const product = await server.app.get(ProductService).findOne(ctxB, 2);
-        const values: any = await product!.getChannelCustomFields(ctxB, {
+        const values: any = await product!.getStoreCustomFields(ctxB, {
             relations: ['channelGallery'] as any,
         });
         expect(values?.channelGallery.map((a: any) => a.id)).toEqual([3]);
@@ -903,7 +904,7 @@ describe('Store-scoped custom fields (#490)', () => {
         expect(await priority(E2E_DEFAULT_SALES_CHANNEL_TOKEN, createProduct.id)).toBeUndefined();
     });
 
-    it('product.getChannelCustomFields(ctx) reads the values of the ctx channel', async () => {
+    it('product.getStoreCustomFields(ctx) reads the values of the ctx Store', async () => {
         const requestContextService = server.app.get(RequestContextService);
         const productService = server.app.get(ProductService);
         const ctxDefault = await requestContextService.create({
@@ -918,17 +919,17 @@ describe('Store-scoped custom fields (#490)', () => {
         // A translated entity from a service, as plugin code would get it
         const inDefault = await productService.findOne(ctxDefault, 1);
         // Like ordinary relation custom fields, the foreign key is exposed as `<name>Id`
-        expect(await inDefault!.getChannelCustomFields(ctxDefault)).toEqual({
+        expect(await inDefault!.getStoreCustomFields(ctxDefault)).toEqual({
             channelNote: 'default note',
             channelPriority: 5,
             channelFeaturedAssetId: 1,
             channelTags: null,
             channelSku: 'SKU-1',
-            // Decrypted: getChannelCustomFields() is for server-side code, like entity.customFields
+            // Decrypted: getStoreCustomFields() is for server-side code, like entity.customFields
             channelApiKey: 'key in default',
             channelSpecs: null,
         });
-        expect(await inDefault!.getChannelCustomFields(ctxB)).toEqual({
+        expect(await inDefault!.getStoreCustomFields(ctxB)).toEqual({
             channelNote: 'B note',
             channelPriority: 5,
             channelFeaturedAssetId: null,
@@ -937,7 +938,7 @@ describe('Store-scoped custom fields (#490)', () => {
             channelApiKey: 'key in B',
             channelSpecs: null,
         });
-        expect(await inDefault!.getChannelCustomFields(ctxDefault, { channelId: ctxB.storeId })).toEqual({
+        expect(await inDefault!.getStoreCustomFields(ctxDefault, { storeId: ctxB.storeId })).toEqual({
             channelNote: 'B note',
             channelPriority: 5,
             channelFeaturedAssetId: null,
@@ -948,20 +949,20 @@ describe('Store-scoped custom fields (#490)', () => {
         });
 
         // Relation fields on request
-        const withAsset = await inDefault!.getChannelCustomFields(ctxDefault, {
+        const withAsset = await inDefault!.getStoreCustomFields(ctxDefault, {
             relations: ['channelFeaturedAsset'] as any,
         });
         expect((withAsset as any)?.channelFeaturedAsset).toEqual(expect.objectContaining({ id: 1 }));
         await expect(
             // The type only accepts relation fields; this checks the error for untyped callers
-            inDefault!.getChannelCustomFields(ctxDefault, { relations: ['channelNote'] as any }),
+            inDefault!.getStoreCustomFields(ctxDefault, { relations: ['channelNote'] as any }),
         ).rejects.toThrow('is not a Store-scoped relation custom field');
 
         // Not assigned to channel B
         const notInB = await productService.findOne(ctxDefault, 3);
-        expect(await notInB!.getChannelCustomFields(ctxB)).toBeUndefined();
+        expect(await notInB!.getStoreCustomFields(ctxB)).toBeUndefined();
 
-        const getAssignments = vi.spyOn(server.app.get(ChannelAssignmentService), 'getAssignments');
+        const getAssignments = vi.spyOn(server.app.get(StoreAssignmentService), 'getAssignments');
         // The spy is on a singleton, which background work also calls: e.g. the
         // apply-collection-filters job started by the createProduct calls of earlier tests loads
         // Collections with its own RequestContext. So only the Product reads made with ctxB count.
@@ -971,7 +972,7 @@ describe('Store-scoped custom fields (#490)', () => {
             // Loaded with a RequestContext, the rows of that channel are joined, so no query
             const products = await productService.findByIds(ctxB, [1, 2]);
             getAssignments.mockClear();
-            const values = await Promise.all(products.map(p => p.getChannelCustomFields(ctxB)));
+            const values = await Promise.all(products.map(p => p.getStoreCustomFields(ctxB)));
             const notesById = Object.fromEntries(
                 products.map((p, i) => [p.id, (values[i] as any)?.channelNote]),
             );
@@ -983,7 +984,7 @@ describe('Store-scoped custom fields (#490)', () => {
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Product)
                 .findBy({ id: In([1, 2]) });
-            const rawValues = await Promise.all(raw.map(p => p.getChannelCustomFields(ctxB)));
+            const rawValues = await Promise.all(raw.map(p => p.getStoreCustomFields(ctxB)));
             expect(rawValues.map((v: any) => v?.channelNote).sort()).toEqual(['B note', 'B note 2']);
             expect(productReadsInB()).toHaveLength(1);
         } finally {
@@ -991,7 +992,7 @@ describe('Store-scoped custom fields (#490)', () => {
         }
     });
 
-    it('entity.customFields holds the values of the ctx channel when loaded with a RequestContext', async () => {
+    it('entity.customFields holds the values of the ctx Store when loaded with a RequestContext', async () => {
         const requestContextService = server.app.get(RequestContextService);
         const productService = server.app.get(ProductService);
         const ctxDefault = await requestContextService.create({
@@ -1038,7 +1039,7 @@ describe('Store-scoped custom fields (#490)', () => {
         expect(Object.keys(raw.customFields)).not.toContain('channelNote');
     });
 
-    it('saving an entity with the TransactionalConnection writes its changed values to the ctx channel', async () => {
+    it('saving an entity with the TransactionalConnection writes its changed values to the ctx Store', async () => {
         const requestContextService = server.app.get(RequestContextService);
         const ctxDefault = await requestContextService.create({
             apiType: 'admin',
@@ -1058,7 +1059,7 @@ describe('Store-scoped custom fields (#490)', () => {
         // spy is on a singleton which background work also calls (e.g. the apply-collection-filters
         // job started by the createProduct calls of earlier tests), so only those calls count.
         const { target: assignmentEntity } = server.app
-            .get(ChannelAssignmentService)
+            .get(StoreAssignmentService)
             .getMetadataOrThrow(Product);
         const getRepository = vi.spyOn(connection, 'getRepository');
         const assignmentRepositoriesInB = () =>
@@ -1067,11 +1068,11 @@ describe('Store-scoped custom fields (#490)', () => {
             await repo.save(product);
             expect(assignmentRepositoriesInB().length).toBeGreaterThan(0);
 
-            const inB = await product.getChannelCustomFields(ctxB);
+            const inB = await product.getStoreCustomFields(ctxB);
             expect(inB).toEqual(
                 expect.objectContaining({ channelNote: 'saved in B', channelFeaturedAssetId: 2 }),
             );
-            const inDefault = await product.getChannelCustomFields(ctxDefault);
+            const inDefault = await product.getStoreCustomFields(ctxDefault);
             expect(inDefault).toEqual(
                 expect.objectContaining({ channelNote: 'default note', channelFeaturedAssetId: 1 }),
             );
@@ -1088,7 +1089,7 @@ describe('Store-scoped custom fields (#490)', () => {
         product.customFields.channelNote = 'B note';
         product.customFields.channelFeaturedAssetId = null;
         await repo.save(product);
-        expect(await product.getChannelCustomFields(ctxB)).toEqual(
+        expect(await product.getStoreCustomFields(ctxB)).toEqual(
             expect.objectContaining({ channelNote: 'B note', channelFeaturedAssetId: null }),
         );
     });
@@ -1153,7 +1154,7 @@ describe('Store-scoped custom fields (#490)', () => {
             .get(RequestContextService)
             .create({ apiType: 'admin', salesChannelToken: CHANNEL_B_TOKEN });
         const values = await server.app
-            .get(ChannelAssignmentService)
+            .get(StoreCustomFieldService)
             .getCustomFieldValues(ctxB, 'Product', 3, ['channelNote']);
         expect(values).toEqual({ channelNote: null });
     });
@@ -1190,7 +1191,7 @@ describe('Store-scoped custom fields (#490)', () => {
         expect((stockLocation!.customFields as any).channelLabel).toBe('updated');
     });
 
-    it('EntityHydrator rejects Store-scoped custom fields and points to getChannelCustomFields()', async () => {
+    it('EntityHydrator rejects Store-scoped custom fields and points to getStoreCustomFields()', async () => {
         const ctx = await server.app.get(RequestContextService).create({
             apiType: 'admin',
             salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
@@ -1208,7 +1209,7 @@ describe('Store-scoped custom fields (#490)', () => {
         await expect(
             hydrator.hydrate(ctx, variant!, { relations: ['product.customFields.channelFeaturedAsset'] }),
         ).rejects.toThrow(
-            "getChannelCustomFields(ctx, { relations: ['channelFeaturedAsset'] }) on the Product",
+            "getStoreCustomFields(ctx, { relations: ['channelFeaturedAsset'] }) on the Product",
         );
     });
 
@@ -1253,19 +1254,19 @@ describe('Store-scoped custom fields (#490)', () => {
             ctxB,
         );
         const values = await server.app
-            .get(ChannelAssignmentService)
+            .get(StoreCustomFieldService)
             .getCustomFieldValues(ctxB, 'Product', productId, ['channelNote']);
         expect(values).toEqual({ channelNote: 'imported' });
         const product = await server.app
             .get(TransactionalConnection)
             .getRepository(ctxB, Product)
             .findOne({ where: { id: productId } });
-        const withRelations: any = await product!.getChannelCustomFields(ctxB, {
+        const withRelations: any = await product!.getStoreCustomFields(ctxB, {
             relations: ['channelGallery'] as any,
         });
-        expect((withRelations)?.channelFeaturedAssetId).toBe(1);
+        expect(withRelations?.channelFeaturedAssetId).toBe(1);
         expect(withRelations?.channelGallery?.map((a: any) => a.id).sort()).toEqual([1, 2]);
-        expect(server.app.get(ChannelAssignmentService).getMetadata(Product)?.dataProperties).toContain(
+        expect(server.app.get(StoreAssignmentService).getMetadata(Product)?.dataProperties).toContain(
             'customFields',
         );
     });
@@ -1283,9 +1284,9 @@ describe('Store-scoped custom fields (#490)', () => {
             .rawConnection.getRepository(Product)
             .findOne({ where: { id: 1 } });
         const job = new Job({ queueName: 'test', data: { loaded, raw } as any });
-        expect((job.data).loaded.customFields.channelNote).toBe('B note');
-        expect((job.data).raw.customFields).not.toHaveProperty('channelNote');
-        expect((job.data).raw.customFields.globalNote).toBe('shared');
+        expect(job.data.loaded.customFields.channelNote).toBe('B note');
+        expect(job.data.raw.customFields).not.toHaveProperty('channelNote');
+        expect(job.data.raw.customFields.globalNote).toBe('shared');
     });
 
     it('createCustomer for a Customer registered in another channel saves its Store-scoped values', async () => {
@@ -1613,16 +1614,14 @@ describe('Store-scoped custom fields (#490)', () => {
             .rawConnection.getRepository(Product)
             .findOne({ where: { id: 1 } });
         // A read in a context without a Store has no values, as entity reads do
-        await expect(product!.getChannelCustomFields(RequestContext.empty())).resolves.toBeUndefined();
+        await expect(product!.getStoreCustomFields(RequestContext.empty())).resolves.toBeUndefined();
         await expect(
             server.app
-                .get(ChannelAssignmentService)
+                .get(StoreCustomFieldService)
                 .updateCustomFields(RequestContext.empty(), Product, 1, undefined as any, {
                     channelNote: 'x',
                 }),
-        ).rejects.toThrow(
-            'Assignment rows are read and written for a Store (or Channel), but no id was given',
-        );
+        ).rejects.toThrow('Assignment rows are read and written for a Store, but no id was given');
     });
 
     // #5793 — unknown ids in relation input are rejected, also for Store-scoped relations
@@ -1640,7 +1639,7 @@ describe('Store-scoped custom fields (#490)', () => {
         ).rejects.toThrow('No Asset with the id "999" could be found');
     });
 
-    describe('in a Store whose globalCatalog is ALL', () => {
+    describe('in a Store whose globalCatalog is ALL_EXCEPT', () => {
         const rowsOf = (
             table: 'ProductStore' | 'Listing' | 'CollectionStore',
             where: Record<string, unknown>,
@@ -1653,7 +1652,7 @@ describe('Store-scoped custom fields (#490)', () => {
             await adminClient.query(
                 gql`
                     mutation ($id: ID!) {
-                        updateStore(input: { id: $id, globalCatalog: ALL }) {
+                        updateStore(input: { id: $id, globalCatalog: ALL_EXCEPT }) {
                             id
                         }
                     }
@@ -1735,11 +1734,11 @@ describe('Store-scoped custom fields (#490)', () => {
             );
             expect(updateProductVariants[0].customFields.channelBarcode).toBe('barcode in C');
             expect(await rowsOf('Listing', { productVariantId, storeId: storeC })).toEqual([
-                expect.objectContaining({ sellerId: null, status: 'APPROVED' }),
+                expect.objectContaining({ sellerId: null, status: 'LISTED' }),
             ]);
         });
         // A member without a row reads the defaultValue on every read path
-        it('getChannelCustomFields() and getCustomFieldValues() read the defaultValue without a row', async () => {
+        it('getStoreCustomFields() and getCustomFieldValues() read the defaultValue without a row', async () => {
             expect(await rowsOf('ProductStore', { productId: 8, storeId: storeC })).toEqual([]);
             const ctxC = await server.app
                 .get(RequestContextService)
@@ -1748,11 +1747,11 @@ describe('Store-scoped custom fields (#490)', () => {
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Product)
                 .findOne({ where: { id: 8 } });
-            expect(await product!.getChannelCustomFields(ctxC)).toEqual(
+            expect(await product!.getStoreCustomFields(ctxC)).toEqual(
                 expect.objectContaining({ channelNote: null, channelPriority: 5 }),
             );
             const values = await server.app
-                .get(ChannelAssignmentService)
+                .get(StoreCustomFieldService)
                 .getCustomFieldValues(ctxC, 'Product', 8, ['channelNote', 'channelPriority']);
             expect(values).toEqual({ channelNote: null, channelPriority: 5 });
         });
@@ -1805,9 +1804,9 @@ describe('Store-scoped custom fields (#490)', () => {
             const globalNoteBefore = (loaded!.customFields as any).globalNote;
             // T_5 has a value in channel C's Store, but this context has no Store
             expect((loaded!.customFields as any).channelNote).toBeNull();
-            expect(await loaded!.getChannelCustomFields(ctx)).toBeUndefined();
+            expect(await loaded!.getStoreCustomFields(ctx)).toBeUndefined();
             const values = await server.app
-                .get(ChannelAssignmentService)
+                .get(StoreCustomFieldService)
                 .getCustomFieldValues(ctx, 'Product', 5, ['channelNote']);
             expect(values).toEqual({ channelNote: null });
             // A list filtered by a Store-scoped field reads no Store's rows, as the reads above
@@ -1894,14 +1893,14 @@ describe('Store-scoped custom fields (#490)', () => {
             expect((second.customFields as any).channelLabels).toEqual(['new']);
             const reloaded = await repo.findOne({ where: { id: ids[0] } });
             expect((reloaded!.customFields as any).channelLabels).toEqual(['new']);
-            // getChannelCustomFields() returns a copy too
-            const read = await first.getChannelCustomFields(ctxC);
+            // getStoreCustomFields() returns a copy too
+            const read = await first.getStoreCustomFields(ctxC);
             (read as any).channelLabels.push('changed');
-            expect(((await second.getChannelCustomFields(ctxC)) as any).channelLabels).toEqual(['new']);
+            expect(((await second.getStoreCustomFields(ctxC)) as any).channelLabels).toEqual(['new']);
             // Callers in the same tick, whose reads are batched, get a copy each
             const [one, other] = await Promise.all([
-                second.getChannelCustomFields(ctxC),
-                second.getChannelCustomFields(ctxC),
+                second.getStoreCustomFields(ctxC),
+                second.getStoreCustomFields(ctxC),
             ]);
             (one as any).channelLabels.push('changed');
             expect((other as any).channelLabels).toEqual(['new']);

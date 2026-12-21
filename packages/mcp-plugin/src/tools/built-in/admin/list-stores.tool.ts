@@ -35,7 +35,7 @@ export class ListStoresTool implements McpToolHandler<ListStoresInput> {
     ) {}
 
     async execute(ctx: RequestContext, input: ListStoresInput) {
-        const result = await this.storeService.findCovered(ctx, listOptions<Store>(input), {
+        const result = await this.storeService.findAll(ctx, listOptions<Store>(input), {
             relations: ['defaultSalesChannel'],
         });
         return page(

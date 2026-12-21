@@ -501,8 +501,11 @@ Refunds the selected payment.
 ### `check_store`
 
 - Runs the same check as the Admin API `storeReadiness` query and returns the same report: `ready`, and a list of
-  findings. Each finding has a code such as `store.tax.no-rate`, a severity, the store, zone, country or tax
-  category it is about, and fixes given as admin tool calls with their input.
+  findings. Each finding has a code such as `store.tax.no-rate`, a severity, the store, the entity, country or
+  tax category it is about, and fixes. The report names each fix by an id such as `tax-rate.create`, and the
+  tool gives it as the admin tool call that makes it, with its input. A fix that no tool makes, such as one of a
+  plugin's check, keeps its id and has no tool. For a finding about another store, the fixes start with a call
+  to `set_active_store`.
 - `ready` is false when any finding has the severity `ERROR`. Warnings, such as the default superadmin password,
   do not stop an order.
 - It writes nothing. For each zone, it checks shipping with one sample order to one country, built in memory.

@@ -7,14 +7,16 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { MarketService } from '../../../service/services/market.service';
+import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
 /**
  * A Seller context reads a Market for its own price lists: its identity, currency and countries.
- * The Store's Zones, stock locations and catalog exclusions stay hidden from it, also when it
+ * The Store's Zones, stock locations and assortment lists stay hidden from it, also when it
  * reaches the Market through a price list.
  */
 function assertNotSellerContext(ctx: RequestContext): void {
@@ -27,8 +29,14 @@ function assertNotSellerContext(ctx: RequestContext): void {
 export class MarketEntityResolver {
     constructor(
         private marketService: MarketService,
+        private storeService: StoreService,
         private connection: TransactionalConnection,
     ) {}
+
+    @ResolveField()
+    async store(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<Store | undefined> {
+        return (await this.storeService.getStoreScope(ctx, market.storeId)).store;
+    }
 
     @ResolveField()
     isDefault(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<boolean> {
@@ -85,14 +93,14 @@ export class MarketAdminEntityResolver {
     }
 
     @ResolveField()
-    async excludedProductIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+    async assortmentProductIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
         assertNotSellerContext(ctx);
-        return (await this.marketService.getExclusions(ctx, market)).productIds;
+        return (await this.marketService.getAssortment(ctx, market)).productIds;
     }
 
     @ResolveField()
-    async excludedVariantIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+    async assortmentVariantIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
         assertNotSellerContext(ctx);
-        return (await this.marketService.getExclusions(ctx, market)).productVariantIds;
+        return (await this.marketService.getAssortment(ctx, market)).productVariantIds;
     }
 }

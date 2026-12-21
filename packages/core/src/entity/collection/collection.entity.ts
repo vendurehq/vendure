@@ -19,15 +19,12 @@ import { LocaleString, Translatable, Translation } from '../../common/types/loca
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { CustomCollectionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
 import { Seller } from '../seller/seller.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { Store } from '../store/store.entity';
 
 import { CollectionAsset } from './collection-asset.entity';
@@ -39,7 +36,7 @@ import { CollectionTranslation } from './collection-translation.entity';
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 @Tree('closure-table')
 export class Collection extends VendureEntity implements Translatable, HasCustomFields, Owned, Orderable {
@@ -95,16 +92,16 @@ export class Collection extends VendureEntity implements Translatable, HasCustom
      * @description
      * Returns the values of the Collection's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. A Collection loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomCollectionFields>,
+        options?: StoreCustomFieldsOptions<CustomCollectionFields>,
     ): Promise<Partial<CustomCollectionFields> | undefined> {
-        return readChannelCustomFields(ctx, Collection, this, options);
+        return readStoreCustomFields(ctx, Collection, this, options);
     }
 
     @TreeChildren()

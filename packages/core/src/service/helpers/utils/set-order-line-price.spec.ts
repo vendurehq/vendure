@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { UnpurchasableVariantError } from '../../../common/error/errors';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { OrderItemPriceCalculationStrategy } from '../../../config/order/order-item-price-calculation-strategy';
+import { ExternalLinePrice } from '../../../config/order/order-pricing-strategy';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -18,65 +19,56 @@ describe('setOrderLinePrices()', () => {
         await ensureConfigLoaded();
     });
 
+    let nextLineId = 1;
     function entry(quantity: number) {
         const variant = new ProductVariant({ listPrice: 124, listPriceIncludesTax: false });
-        return { line: new OrderLine({ quantity, adjustments: [], taxLines: [] }), variant };
+        const line = new OrderLine({ id: nextLineId++, quantity, adjustments: [], taxLines: [] });
+        return { line, variant };
     }
+    const unitPrice: OrderItemPriceCalculationStrategy = {
+        calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
+    };
+    const linePrices = (
+        ...prices: Array<Omit<ExternalLinePrice, 'priceIncludesTax'> & { priceIncludesTax?: boolean }>
+    ) => new Map(prices.map(p => [String(p.orderLineId), { priceIncludesTax: false, ...p }]));
 
-    // OSS-1507: an ERP prices the whole document in one request
-    it('quotes every line it reprices in a single call', async () => {
-        const calculateLinePrices = vi.fn((ctx, order, lines: Array<{ quantity: number }>) =>
-            lines.map(({ quantity }) =>
-                quantity === 20 ? { price: 2470, priceIncludesTax: false } : undefined,
-            ),
-        );
+    it('quotes the lines that have a line price, and prices the others by unit price', async () => {
         const calculateUnitPrice = vi.fn(() => ({ price: 500, priceIncludesTax: false }));
-        const strategy: OrderItemPriceCalculationStrategy = { calculateUnitPrice, calculateLinePrices };
         const entries = [entry(20), entry(3), entry(20)];
 
         await setOrderLinePrices(
             createRequestContext({ pricesIncludeTax: false }),
-            strategy,
+            { calculateUnitPrice },
             new Order(),
             entries,
+            {
+                linePrices: linePrices(
+                    { orderLineId: entries[0].line.id, price: 2470 },
+                    { orderLineId: entries[2].line.id, price: 2470 },
+                ),
+            },
         );
 
-        expect(calculateLinePrices).toHaveBeenCalledTimes(1);
-        expect(calculateLinePrices.mock.calls[0][2]).toHaveLength(3);
         expect(entries.map(({ line }) => line.quotedLinePrice)).toEqual([2470, null, 2470]);
         expect(entries.map(({ line }) => line.listPrice)).toEqual([124, 500, 124]);
         expect(calculateUnitPrice).toHaveBeenCalledTimes(1);
     });
 
-    it('rejects a result that does not have one entry per line', async () => {
-        const strategy: OrderItemPriceCalculationStrategy = {
-            calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
-            calculateLinePrices: () => [{ price: 2470, priceIncludesTax: false }],
-        };
-
-        await expect(
-            setOrderLinePrices(createRequestContext({ pricesIncludeTax: false }), strategy, new Order(), [
-                entry(20),
-                entry(3),
-            ]),
-        ).rejects.toThrow('one result, or undefined, for each line');
-    });
-
     it('does not quote a fully cancelled line again', async () => {
-        const calculateLinePrices = vi.fn(() => []);
-        const strategy: OrderItemPriceCalculationStrategy = {
-            calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
-            calculateLinePrices,
-        };
         const cancelled = entry(0);
         cancelled.line.quotedLinePrice = 2470;
         cancelled.line.quotedQuantity = 20;
 
-        await setOrderLinePrices(createRequestContext({ pricesIncludeTax: false }), strategy, new Order(), [
-            cancelled,
-        ]);
+        await setOrderLinePrices(
+            createRequestContext({ pricesIncludeTax: false }),
+            unitPrice,
+            new Order(),
+            [cancelled],
+            {
+                linePrices: linePrices({ orderLineId: cancelled.line.id, price: 999 }),
+            },
+        );
 
-        expect(calculateLinePrices).not.toHaveBeenCalled();
         expect(cancelled.line.quotedLinePrice).toBe(2470);
     });
 
@@ -91,15 +83,11 @@ describe('setOrderLinePrices()', () => {
         };
         const erpDiscount = {
             adjustmentSource: 'erp:ZGRP',
-            type: AdjustmentType.PROMOTION,
+            type: AdjustmentType.PROMOTION as const,
             description: 'Group scale',
             amount: -100,
         };
         const erpCharge = { adjustmentSource: 'erp:HM00', description: 'Freight', amount: 50 };
-        const quoting = (result: any): OrderItemPriceCalculationStrategy => ({
-            calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
-            calculateLinePrices: (c, o, lines) => lines.map(() => result),
-        });
 
         it('stores the discounts and charges of a quote, keeping the promotion adjustments', async () => {
             const e = entry(20);
@@ -111,17 +99,14 @@ describe('setOrderLinePrices()', () => {
                 taxLines: [{ description: 'Deposit tax', taxRate: 0 }],
             };
 
-            await setOrderLinePrices(
-                ctx(),
-                quoting({
+            await setOrderLinePrices(ctx(), unitPrice, new Order(), [e], {
+                linePrices: linePrices({
+                    orderLineId: e.line.id,
                     price: 2470,
-                    priceIncludesTax: false,
                     adjustments: [erpDiscount],
                     charges: [erpCharge, deposit],
                 }),
-                new Order(),
-                [e],
-            );
+            });
 
             expect(e.line.adjustments).toEqual([promotionAdjustment, { ...erpDiscount, data: {} }]);
             expect(e.line.charges).toEqual([
@@ -130,54 +115,38 @@ describe('setOrderLinePrices()', () => {
             ]);
         });
 
-        it('removes the parts of the previous answer when a line is priced without a quote', async () => {
+        it('removes the parts of the previous quote when a line is priced without one', async () => {
             const e = entry(3);
             e.line.adjustments = [promotionAdjustment, { ...erpDiscount, data: {} }];
             e.line.charges = [{ ...erpCharge, amountWithTax: 60 }];
 
-            await setOrderLinePrices(ctx(), quoting(undefined), new Order(), [e]);
+            await setOrderLinePrices(ctx(), unitPrice, new Order(), [e], { linePrices: new Map() });
 
             expect(e.line.adjustments).toEqual([promotionAdjustment]);
             expect(e.line.charges).toEqual([]);
         });
 
-        it('leaves the parts alone when the strategy has no calculateLinePrices', async () => {
+        it('removes only the parts of an earlier quote when a line is priced without line prices', async () => {
             const e = entry(3);
-            e.line.charges = [{ ...erpCharge, amountWithTax: 60 }];
-            const strategy: OrderItemPriceCalculationStrategy = {
-                calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
-            };
+            e.line.adjustments = [promotionAdjustment, { ...erpDiscount, data: {}, keep: true } as any];
+            e.line.charges = [
+                { ...erpCharge, amountWithTax: 60, keep: true },
+                { adjustmentSource: 'gift-wrap', description: 'Gift wrap', amount: 100, amountWithTax: 100 },
+            ];
 
-            await setOrderLinePrices(ctx(), strategy, new Order(), [e]);
+            await setOrderLinePrices(ctx(), unitPrice, new Order(), [e]);
 
-            expect(e.line.charges).toEqual([{ ...erpCharge, amountWithTax: 60 }]);
+            expect(e.line.adjustments).toEqual([promotionAdjustment]);
+            expect(e.line.charges.map(c => c.adjustmentSource)).toEqual(['gift-wrap']);
         });
 
-        it.each([
-            [{ adjustments: [{ ...erpDiscount, adjustmentSource: 'PROMOTION:7' }] }, "a promotion's source"],
-            [{ adjustments: [{ ...erpDiscount, type: AdjustmentType.OTHER }] }, 'of type PROMOTION or'],
-            [{ adjustments: [{ ...erpDiscount, amount: 10 }] }, 'zero or negative integer adjustments'],
-            [{ adjustments: [{ ...erpDiscount, amount: -0.5 }] }, 'zero or negative integer adjustments'],
-            [{ charges: [{ ...erpCharge, amount: -1 }] }, 'positive integer charges'],
-            [{ charges: [{ ...erpCharge, amount: 0 }] }, 'positive integer charges'],
-            [
-                { charges: [{ ...erpCharge, taxLines: [{ description: 'VAT', taxRate: NaN }] }] },
-                'non-negative tax rates',
-            ],
-            [
-                { charges: [{ ...erpCharge, taxLines: [{ description: 'VAT', taxRate: -7 }] }] },
-                'non-negative tax rates',
-            ],
-            [{ charges: [erpCharge, erpCharge] }, 'more than once'],
-        ])('rejects invalid parts %#', async (parts, message) => {
-            await expect(
-                setOrderLinePrices(
-                    ctx(),
-                    quoting({ price: 2470, priceIncludesTax: false, ...parts }),
-                    new Order(),
-                    [entry(20)],
-                ),
-            ).rejects.toThrow(message);
+        it('leaves the parts alone when there are no line prices', async () => {
+            const e = entry(3);
+            e.line.charges = [{ ...erpCharge, amountWithTax: 60 }];
+
+            await setOrderLinePrices(ctx(), unitPrice, new Order(), [e]);
+
+            expect(e.line.charges).toEqual([{ ...erpCharge, amountWithTax: 60 }]);
         });
     });
 
@@ -202,17 +171,19 @@ describe('setOrderLinePrices()', () => {
         });
 
         it('records the list of a quote', async () => {
-            const strategy: OrderItemPriceCalculationStrategy = {
-                calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
-                calculateLinePrices: () => [
-                    { price: 2470, priceIncludesTax: false, metadata: { appliedPriceList: groupList } },
-                    { price: 2470, priceIncludesTax: false },
-                ],
-            };
             const entries = [entry(20), entry(20)];
             entries[1].line.appliedPriceList = baseList;
 
-            await setOrderLinePrices(ctx(), strategy, new Order(), entries);
+            await setOrderLinePrices(ctx(), unitPrice, new Order(), entries, {
+                linePrices: linePrices(
+                    {
+                        orderLineId: entries[0].line.id,
+                        price: 2470,
+                        metadata: { appliedPriceList: groupList },
+                    },
+                    { orderLineId: entries[1].line.id, price: 2470 },
+                ),
+            });
 
             expect(entries.map(({ line }) => line.appliedPriceList)).toEqual([groupList, null]);
         });
@@ -220,7 +191,7 @@ describe('setOrderLinePrices()', () => {
         it('keeps the list of a line that keeps its price', async () => {
             const strategy: OrderItemPriceCalculationStrategy = {
                 calculateUnitPrice: () => {
-                    throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                    throw new UnpurchasableVariantError(1, 'PRICE_ON_REQUEST');
                 },
             };
             const existing = entry(1);
@@ -356,7 +327,7 @@ describe('setOrderLinePrices()', () => {
                 calculateUnitPrice: async (_ctx, variant) => {
                     if (variant.id === 1) {
                         await new Promise(resolve => setTimeout(resolve, 20));
-                        throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                        throw new UnpurchasableVariantError(1, 'PRICE_ON_REQUEST');
                     }
                     if (variant.id === 2) {
                         // Rejects faster than variant 1, but variant 1 must still win
@@ -391,7 +362,7 @@ describe('setOrderLinePrices()', () => {
                 }),
             ).rejects.toMatchObject({
                 productVariantId: 1,
-                reason: 'NO_BUYER_PRICE',
+                reason: 'PRICE_ON_REQUEST',
             });
 
             // line0 was applied sequentially before line1's error was thrown

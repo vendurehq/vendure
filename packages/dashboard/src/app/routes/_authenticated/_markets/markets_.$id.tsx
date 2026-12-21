@@ -58,7 +58,7 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
                 { column: 'main', blockId: 'tax', rows: 2, title: true },
                 { column: 'main', blockId: 'reach', title: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Market' },
-                { column: 'main', blockId: 'exclusions', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'assortment', content: 'list', rows: 2, title: true },
                 { column: 'side', blockId: 'store', content: 'list', rows: 1, title: true },
             ],
         },
@@ -98,7 +98,7 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
     const navigate = Route.useNavigate();
     const { variantId } = search;
     const { hasPermissions } = usePermissions();
-    const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, exclusions } =
+    const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, assortment } =
         useMarketDetail(params.id, settingsStore.storeId, variantId);
     const availableLanguageCodes = form.watch('availableLanguageCodes');
 
@@ -257,9 +257,9 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Market" control={form.control} />
                 {entity ? (
-                    <PageBlock column="main" blockId="exclusions" title={<Trans>Exclusions</Trans>}>
+                    <PageBlock column="main" blockId="assortment" title={<Trans>Assortment list</Trans>}>
                         <CatalogItemLists
-                            {...exclusions}
+                            {...assortment}
                             canUpdate={canUpdate}
                             description={
                                 <Trans>

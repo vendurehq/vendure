@@ -73,7 +73,6 @@ export const variantAvailabilityPreviewDocument = graphql(`
             salesChannelId
             current {
                 status
-                isPurchasable
                 reason
             }
         }

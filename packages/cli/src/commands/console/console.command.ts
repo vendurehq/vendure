@@ -18,7 +18,6 @@ export const consoleLinkDefinition = defineCommand({
     },
     schemas: async () => (await import('./console.schema.js')).link,
     errors: [
-        consoleErrors.projectIsDirectory,
         consoleErrors.projectNotFound,
         consoleErrors.linkChanged,
         consoleErrors.linkFailed,
@@ -26,14 +25,14 @@ export const consoleLinkDefinition = defineCommand({
     ],
     cli: {
         flags: {
-            project: { placeholder: 'id|slug' },
+            consoleProject: { placeholder: 'id|slug' },
             organization: { placeholder: 'account' },
         },
     },
     examples: [
         'vendure console link',
-        'vendure console link --project storefront',
-        'vendure console link --dir apps/server --project storefront --json',
+        'vendure console link --console-project storefront',
+        'vendure console link --project apps/server --console-project storefront --json',
     ],
     plan: () => import('./console-link.plan.js'),
     run: () => import('./console-link.run.js'),
@@ -48,7 +47,7 @@ export const consoleStatusDefinition = defineCommand({
     behavior: 'readonly',
     schemas: async () => (await import('./console.schema.js')).status,
     errors: [consoleErrors.projectNotFound, consoleErrors.manifestInvalid, consoleErrors.statusFailed],
-    examples: ['vendure console status', 'vendure console status --dir apps/server --json'],
+    examples: ['vendure console status', 'vendure console status --project apps/server --json'],
     run: () => import('./console-status.run.js'),
     render: () => import('./console-status.run.js'),
 });

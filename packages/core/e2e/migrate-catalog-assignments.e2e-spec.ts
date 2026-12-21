@@ -3,11 +3,8 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     Market,
-    migrateCatalogAssignmentsToStores,
-    migrateChannelsToStores,
     PriceList,
     Promotion,
-    removeLegacyCatalogAssignmentTables,
     SalesChannel,
     ShippingMethod,
     StockLocation,
@@ -15,6 +12,11 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { writeStoresOfNewChannels } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
+import {
+    migrateCatalogAssignmentsToStores,
+    migrateChannelsToStores,
+    removeLegacyCatalogAssignmentTables,
+} from '@vendure/core/upgrade';
 import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
@@ -146,7 +148,7 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         });
         collectionId = collection.id;
         await adminClient.query(listCollections, {
-            input: { storeIds: [channelBId], collectionIds: [collection.id], listed: true },
+            input: { storeIds: [channelBId], collectionIds: [collection.id], status: 'LISTED' },
         });
         // A per-Store value, which the copy keeps
         await queryRunner.query(

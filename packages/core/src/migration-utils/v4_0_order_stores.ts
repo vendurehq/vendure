@@ -80,7 +80,7 @@ const BATCH_SIZE = 500;
  *
  * @example
  * ```ts
- * import { migrateChannelsToStores, migrateOrdersToStores } from '\@vendure/core';
+ * import { migrateChannelsToStores, migrateOrdersToStores } from '\@vendure/core/upgrade';
  *
  * // In the v4 migration, after the generated statements
  * await migrateChannelsToStores(queryRunner);

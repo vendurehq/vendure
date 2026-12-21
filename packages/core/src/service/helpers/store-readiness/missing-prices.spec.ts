@@ -1,37 +1,52 @@
-import { CurrencyCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, Permission, SortOrder } from '@vendure/common/lib/generated-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 
 import { findMissingPrices, MISSING_PRICES_MAX_TAKE } from './missing-prices';
-import { unpricedVariants } from './prices.check';
+import { unpricedVariants } from './variant-queries';
 
 // The query itself is the one the finding counts. The e2e tests cover its SQL.
-vi.mock('./prices.check', () => ({ unpricedVariants: vi.fn() }));
+vi.mock('./variant-queries', () => ({ unpricedVariants: vi.fn() }));
 
 const market = { id: 5, storeId: 2, code: 'switzerland', currencyCode: CurrencyCode.CHF };
 
-/** A query builder that records the page it was asked for. */
+/** The list query of variants, which records the options it was built with and its conditions. */
 function page(total: number, ids: number[]) {
-    const calls: Record<string, unknown[]> = {};
-    const builder: any = new Proxy(
-        {},
-        {
-            get: (_target, prop: string) => {
-                if (prop === 'getCount') return () => Promise.resolve(total);
-                if (prop === 'getRawMany') return () => Promise.resolve(ids.map(id => ({ id })));
-                return (...args: unknown[]) => {
-                    calls[prop] = args;
-                    return builder;
-                };
-            },
+    const calls: { build?: unknown[]; andWhere?: unknown[]; parameters?: unknown } = {};
+    const qb = {
+        alias: 'productvariant',
+        andWhere: (...args: unknown[]) => {
+            calls.andWhere = args;
+            return qb;
         },
-    );
-    vi.mocked(unpricedVariants).mockReturnValue(builder);
-    return calls;
+        setParameters: (parameters: unknown) => {
+            calls.parameters = parameters;
+            return qb;
+        },
+        getCount: () => Promise.resolve(total),
+        getManyAndCount: () => Promise.resolve([ids.map(id => ({ id })), total]),
+    };
+    const listQueryBuilder = {
+        build: vi.fn((...args: unknown[]) => {
+            calls.build = args;
+            return qb;
+        }),
+    };
+    const unpriced = {
+        select: () => unpriced,
+        getQuery: () => 'SELECT unpriced',
+        getParameters: () => ({ marketId: market.id }),
+    };
+    vi.mocked(unpricedVariants).mockReturnValue(unpriced as any);
+    return { calls, listQueryBuilder };
 }
 
-function deps(permissions: Permission[] = [Permission.ReadSettings, Permission.ReadCatalog]) {
+function deps(
+    permissions: Permission[] = [Permission.ReadSettings, Permission.ReadCatalog],
+    listQueryBuilder?: unknown,
+) {
     const holds = (wanted: Permission[]) => wanted.some(p => permissions.includes(p));
     return {
         connection: {
@@ -41,19 +56,18 @@ function deps(permissions: Permission[] = [Permission.ReadSettings, Permission.R
             }),
         },
         roleService: {
-            userHasPermissionOn: vi.fn((_ctx, _target, permission: Permission) =>
-                Promise.resolve(holds([permission])),
-            ),
-            userHasAnyPermissionsOn: vi.fn((_ctx, _target, wanted: Permission[]) =>
+            userHasPermissionsFresh: vi.fn((_ctx, wanted: Permission[], _target) =>
                 Promise.resolve(holds(wanted)),
             ),
         },
         productVariantService: {
+            getListFilterMapping: vi.fn(() => ({ relations: [], customPropertyMap: {} })),
             // In another order than asked, as the database returns them
             findByIds: vi.fn((_ctx, ids: number[]) =>
                 Promise.resolve([...ids].reverse().map(id => ({ id, name: `Variant ${id}` }))),
             ),
         },
+        listQueryBuilder,
     } as any;
 }
 
@@ -65,11 +79,10 @@ describe('findMissingPrices', () => {
     });
 
     it('returns a page of the variants the finding counts, in the order of the query', async () => {
-        const calls = page(30, [11, 12, 13]);
-        const result = await findMissingPrices(globalCtx, deps(), {
+        const { calls, listQueryBuilder } = page(30, [11, 12, 13]);
+        const result = await findMissingPrices(globalCtx, deps(undefined, listQueryBuilder), {
             marketId: 5,
-            skip: 25,
-            take: 25,
+            options: { skip: 25, take: 25 },
         });
         expect(result).toMatchObject({
             totalItems: 30,
@@ -85,35 +98,66 @@ describe('findMissingPrices', () => {
             marketId: 5,
             currencyCode: CurrencyCode.CHF,
         });
-        expect(calls.orderBy).toEqual(['variant.productId', 'ASC']);
-        expect(calls.addOrderBy).toEqual(['variant.id', 'ASC']);
-        expect(calls.offset).toEqual([25]);
-        expect(calls.limit).toEqual([25]);
+        expect(calls.build).toEqual([
+            ProductVariant,
+            { skip: 25, take: 25 },
+            {
+                ctx: globalCtx,
+                relations: [],
+                customPropertyMap: {},
+                orderBy: { productId: 'ASC', id: 'ASC' },
+            },
+        ]);
+        expect(calls.andWhere).toEqual(['productvariant.id IN (SELECT unpriced)']);
+        expect(calls.parameters).toEqual({ marketId: 5 });
+    });
+
+    it('sorts as the options say, then by ID', async () => {
+        const { calls, listQueryBuilder } = page(30, [13, 12, 11]);
+        const sort = { name: SortOrder.DESC };
+        const result = await findMissingPrices(globalCtx, deps(undefined, listQueryBuilder), {
+            marketId: 5,
+            options: { sort },
+        });
+        expect(result.items.map(item => item.id)).toEqual([13, 12, 11]);
+        expect(calls.build).toEqual([
+            ProductVariant,
+            { sort, take: 25 },
+            { ctx: globalCtx, relations: [], customPropertyMap: {}, orderBy: { id: 'ASC' } },
+        ]);
     });
 
     it('takes 25 variants by default and refuses more than 100', async () => {
-        const calls = page(0, []);
-        await findMissingPrices(globalCtx, deps(), { marketId: 5 });
-        expect(calls.limit).toEqual([25]);
-        expect(calls.offset).toEqual([0]);
+        const { calls, listQueryBuilder } = page(0, []);
+        await findMissingPrices(globalCtx, deps(undefined, listQueryBuilder), { marketId: 5 });
+        expect(calls.build?.[1]).toEqual({ take: 25 });
         await expect(
-            findMissingPrices(globalCtx, deps(), {
+            findMissingPrices(globalCtx, deps(undefined, listQueryBuilder), {
                 marketId: 5,
-                take: MISSING_PRICES_MAX_TAKE + 1,
+                options: { take: MISSING_PRICES_MAX_TAKE + 1 },
             }),
         ).rejects.toBeInstanceOf(UserInputError);
     });
 
+    it('only counts for a take of 0', async () => {
+        const { listQueryBuilder } = page(30, [11]);
+        const result = await findMissingPrices(globalCtx, deps(undefined, listQueryBuilder), {
+            marketId: 5,
+            options: { take: 0 },
+        });
+        expect(result).toMatchObject({ items: [], totalItems: 30 });
+    });
+
     it('accepts a Store administrator who reads the Market only through the Store', async () => {
-        page(1, [11]);
+        const { listQueryBuilder } = page(1, [11]);
         const storeCtx = { isGlobal: false, isSellerContext: false, store: { id: 2 } } as any;
-        const d = deps([Permission.ReadSettings, Permission.ReadProduct]);
+        const d = deps([Permission.ReadSettings, Permission.ReadProduct], listQueryBuilder);
         const result = await findMissingPrices(storeCtx, d, { marketId: 5 });
         expect(result.items.map(item => item.id)).toEqual([11]);
-        expect(d.roleService.userHasPermissionOn).toHaveBeenCalledWith(
+        expect(d.roleService.userHasPermissionsFresh).toHaveBeenCalledWith(
             storeCtx,
-            { storeId: 2 },
-            Permission.ReadSettings,
+            [Permission.ReadSettings],
+            { kind: 'store', storeId: 2 },
         );
     });
 

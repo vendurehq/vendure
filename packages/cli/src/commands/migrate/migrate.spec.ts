@@ -1,95 +1,76 @@
-import { log, outro, select } from '@clack/prompts';
+import type { CommandAsk, CommandContext } from '@vendure/common/lib/command';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCoreCommand } from '../../command-host/run-core-command.js';
 
-import { migrateCommandDef } from './command.js';
-import { migrateCommand } from './migrate.js';
-
-vi.mock('@clack/prompts', () => ({
-    cancel: vi.fn(),
-    intro: vi.fn(),
-    isCancel: vi.fn(() => false),
-    log: { error: vi.fn(), info: vi.fn() },
-    outro: vi.fn(),
-    select: vi.fn(),
-}));
-
-vi.mock('../../utilities/utils.js', () => ({
-    abortIfNonInteractive: vi.fn(() => false),
-    withInteractiveTimeout: vi.fn((fn: () => Promise<any>) => fn()),
-}));
+import { migrateDefinition } from './migrate.command.js';
+import { run } from './migrate.run.js';
 
 vi.mock('../../command-host/run-core-command.js', () => ({
     runCoreCommand: vi.fn(() => Promise.resolve({ exitCode: 0, envelope: { status: 'ok' } })),
 }));
 
-describe('migrateCommand()', () => {
+const select = vi.fn<CommandAsk['select']>();
+
+function context(withPerson = true): CommandContext {
+    return {
+        cwd: process.cwd(),
+        signal: new AbortController().signal,
+        mcp: false,
+        ask: withPerson ? { select, confirm: vi.fn(), text: vi.fn() } : undefined,
+    } as unknown as CommandContext;
+}
+
+describe('vendure migrate', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        select.mockReset();
     });
 
-    it('runs `migrate generate` through the host for --generate', async () => {
-        await migrateCommand({ generate: 'AddReviews', outputDir: './migrations', fromEmpty: true });
+    it('runs the chosen command through the host, with the config file', async () => {
+        select.mockResolvedValueOnce('migrate run');
 
-        expect(runCoreCommand).toHaveBeenCalledWith(['migrate', 'generate'], {
-            name: 'AddReviews',
-            outputDir: './migrations',
-            fromEmpty: true,
-            config: undefined,
-        });
+        await expect(run({ config: './c.ts' }, context())).resolves.toEqual({ command: ['migrate', 'run'] });
+
+        expect(runCoreCommand).toHaveBeenCalledWith(
+            ['migrate', 'run'],
+            { config: './c.ts' },
+            expect.anything(),
+        );
     });
 
-    it('runs `migrate run` through the host for --run, with the config file', async () => {
-        await migrateCommand({ run: true, config: './custom-vendure-config.ts' });
+    it('checks the upgrade of a v3 database with migrate upgrade status', async () => {
+        select.mockResolvedValueOnce('migrate upgrade status');
 
-        expect(runCoreCommand).toHaveBeenCalledWith(['migrate', 'run'], {
-            config: './custom-vendure-config.ts',
-        });
+        await run({}, context());
+
+        expect(runCoreCommand).toHaveBeenCalledWith(['migrate', 'upgrade', 'status'], {}, expect.anything());
     });
 
-    it.each(['generate', 'run', 'revert'])(
-        'runs `migrate %s` through the host from the menu',
-        async action => {
-            vi.mocked(select).mockResolvedValueOnce(action);
-
-            await migrateCommand({ config: './custom-vendure-config.ts' });
-
-            expect(runCoreCommand).toHaveBeenCalledWith(['migrate', action], {
-                config: './custom-vendure-config.ts',
-            });
-            expect(outro).toHaveBeenCalledWith('✅ Done!');
-        },
-    );
-
-    it('returns the exit code of the host command', async () => {
+    it('fails when the chosen command fails', async () => {
+        select.mockResolvedValueOnce('migrate generate');
         vi.mocked(runCoreCommand).mockResolvedValueOnce({
             exitCode: 1,
             envelope: { status: 'error' },
         } as any);
 
-        await expect(migrateCommandDef.action({ run: true })).resolves.toBe(1);
+        await expect(run({}, context())).resolves.toMatchObject({ vendureResult: 'failed' });
     });
 
-    it('rejects conflicting operations instead of silently picking one', async () => {
-        await expect(migrateCommandDef.action({ generate: 'TestMigration', run: true })).resolves.toBe(1);
+    it('chooses nothing when the person cancels the menu', async () => {
+        select.mockResolvedValueOnce(undefined);
 
-        expect(log.error).toHaveBeenCalledWith(
-            'The migrate command accepts only one operation at a time. Received: --generate, --run.',
-        );
+        await expect(run({}, context())).resolves.toEqual({ command: null });
         expect(runCoreCommand).not.toHaveBeenCalled();
     });
 
-    it('rejects --from-empty without --generate', async () => {
-        await expect(migrateCommandDef.action({ run: true, fromEmpty: true })).resolves.toBe(1);
+    it('names the migration commands when no person can choose', async () => {
+        const result = await run({}, context(false));
 
-        expect(runCoreCommand).not.toHaveBeenCalled();
+        expect(result).toMatchObject({ vendureResult: 'error', code: 'migrate.no-command' });
     });
 
-    it('has no --revert flag, which `vendure migrate revert` replaces', () => {
-        expect(migrateCommandDef.options?.map(option => option.long)).not.toContainEqual(
-            expect.stringMatching(/^--revert\b/),
-        );
+    it('is not an MCP tool, because only a person can use the menu', () => {
+        expect(migrateDefinition.expose).toEqual({ mcp: false });
     });
 });

@@ -12,7 +12,6 @@ import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createRoleDocument,
@@ -24,14 +23,6 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
-
-const assignRoleToAdministratorDocument = graphql(`
-    mutation AssignRoleToAdministrator($administratorId: ID!, $roleId: ID!) {
-        assignRoleToAdministrator(administratorId: $administratorId, roleId: $roleId) {
-            id
-        }
-    }
-`);
 
 /**
  * An Administrator must only be visible to an active user who may grant every RoleAssignment
@@ -260,17 +251,6 @@ describe('Administrator visibility', () => {
             assertThrowsWithMessage(async () => {
                 await adminClient.query(updateAdministratorDocument, {
                     input: { id: channelBStaffId, firstName: 'Pwned' },
-                });
-            }, 'could be found'),
-        );
-
-        // assignRoleToAdministrator is deprecated (since 4.0.0) and assigns on the active Channel.
-        it(
-            'assignRoleToAdministrator reports an Administrator of another Channel as not found',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(assignRoleToAdministratorDocument, {
-                    administratorId: channelBStaffId,
-                    roleId: staffRoleId,
                 });
             }, 'could be found'),
         );

@@ -496,27 +496,6 @@ class CustomerPoolEvent extends VendureEntityEvent<CustomerPool, CustomerPoolInp
 
 
 </div>
-## CustomerStoreEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-store-event.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
-
-This event is fired whenever a [Customer](/reference/typescript-api/entities/customer#customer) is linked to a [Store](/reference/typescript-api/entities/store#store), or unlinked from
-it. See [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore).
-
-```ts title="Signature"
-class CustomerStoreEvent extends VendureEvent {
-    constructor(ctx: RequestContext, customerId: ID, storeId: ID, type: 'linked' | 'unlinked')
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
 ## FacetEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/facet-event.ts" sourceLine="18" packageName="@vendure/core" since="1.4" />
@@ -1691,9 +1670,9 @@ class StoreGlobalCatalogEvent extends VendureEvent {
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/store-link-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
 
-This event is fired by the [StoreLinkService](/reference/typescript-api/service-helpers/store-link-service#storelinkservice) whenever a root is linked to a
+This event is fired by the [StoreLinkService](/reference/typescript-api/service-helpers/store-link-service#storelinkservice) whenever a root, such as a Customer, is linked to a
 [Store](/reference/typescript-api/entities/store#store), or unlinked from it. `linkEntity` is the [StoreLink](/reference/typescript-api/entities/store-link#storelink) subclass, which tells
-the kinds of root apart. Customer links publish a [CustomerStoreEvent](/reference/typescript-api/events/event-types#customerstoreevent) instead.
+the kinds of root apart: a Customer's link is a [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore).
 
 It can be published twice for one change, by two concurrent requests, so subscribers must
 tolerate a repeat.
@@ -1760,7 +1739,7 @@ type StoreStockSetting = 'trackInventory' | 'outOfStockThreshold'
 This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a
 [Store](/reference/typescript-api/entities/store#store) changes. `trackInventory` is the default for every ProductVariant and StockLevel
 set to `INHERIT`, and `outOfStockThreshold` is used by every ProductVariant with
-`useGlobalOutOfStockThreshold`, so which of the Store's variants are in stock can change.
+`useStoreOutOfStockThreshold`, so which of the Store's variants are in stock can change.
 Search plugins subscribe to it to reindex the Store.
 
 It is only fired when a value actually changes. `changed` lists the settings which changed;

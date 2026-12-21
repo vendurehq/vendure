@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-sel
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
+    CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
@@ -51,6 +52,12 @@ export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/
                 { column: 'side', blockId: 'owner', content: 'list', rows: 1, title: true },
                 { column: 'main', blockId: 'main-form', rows: 3 },
                 { column: 'main', blockId: 'targets', content: 'list', rows: 2, title: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'PriceList',
+                },
                 { column: 'main', blockId: 'entries', content: 'table', rows: 5 },
             ],
         },
@@ -314,6 +321,12 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                         }
                     />
                 </PageBlock>
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="PriceList"
+                    control={form.control}
+                    disabled={!canEdit}
+                />
                 {entity && (
                     <PageBlock column="main" blockId="entries" layout="bare">
                         <PriceListEntriesTable

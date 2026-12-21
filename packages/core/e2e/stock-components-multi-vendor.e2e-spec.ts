@@ -212,7 +212,9 @@ describe('Kits in multi-vendor orders', () => {
         });
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods.find(m => m.code === 'bobs-kits-shipping')!.id],
+            shippingMethods: [
+                { shippingMethodId: eligibleShippingMethods.find(m => m.code === 'bobs-kits-shipping')!.id },
+            ],
         });
         const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
             state: 'ArrangingPayment',

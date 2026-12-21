@@ -32,7 +32,7 @@ const result = (
     salesChannelId: string,
     current: PreviewResult['current'],
 ): PreviewResult => ({ marketId, salesChannelId, current });
-const priced = { status: 'PRICED', isPurchasable: true } as const;
+const priced = { status: 'PRICED' } as const;
 
 // OSS-2004: the variant page explains why a variant cannot sell in each Market
 describe('previewSelections', () => {
@@ -101,7 +101,7 @@ describe('availabilityRows', () => {
     it('shows the server reason of each Market', () => {
         const rows = availabilityRows(store(), [
             result('fr', 'web', priced),
-            result('ch', 'web', { status: 'MISSING', isPurchasable: false, reason: 'PRICE_MISSING' }),
+            result('ch', 'web', { status: 'MISSING', reason: 'PRICE_MISSING' }),
         ]);
         expect(rows.map(row => [row.market?.code, row.outcome])).toEqual([
             ['fr', { kind: 'purchasable' }],
@@ -111,15 +111,15 @@ describe('availabilityRows', () => {
 
     it('names a paused listing as the fix for NOT_LISTED', () => {
         const rows = availabilityRows(store({ status: 'PAUSED' }), [
-            result('fr', 'web', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'NOT_LISTED' }),
-            result('ch', 'web', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'NOT_LISTED' }),
+            result('fr', 'web', { status: 'UNAVAILABLE', reason: 'NOT_LISTED' }),
+            result('ch', 'web', { status: 'UNAVAILABLE', reason: 'NOT_LISTED' }),
         ]);
         expect(rows.map(row => row.outcome)).toEqual([{ kind: 'paused' }, { kind: 'paused' }]);
     });
 
     it('keeps NOT_LISTED in a listed Store', () => {
         const [row] = availabilityRows(store(), [
-            result('fr', 'web', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'NOT_LISTED' }),
+            result('fr', 'web', { status: 'UNAVAILABLE', reason: 'NOT_LISTED' }),
         ]);
         expect(row.outcome).toEqual({ kind: 'reason', reason: 'NOT_LISTED' });
     });
@@ -153,7 +153,6 @@ describe('availabilityRows', () => {
         });
         const notOffered = {
             status: 'UNAVAILABLE',
-            isPurchasable: false,
             reason: 'NOT_IN_SALES_CHANNEL',
         } as const;
         const rows = availabilityRows(eu, [
@@ -179,9 +178,7 @@ describe('availabilityRows', () => {
     });
 
     it('never reads an answer it did not get as purchasable', () => {
-        const rows = availabilityRows(store(), [
-            result('fr', 'web', { status: 'UNKNOWN', isPurchasable: null }),
-        ]);
+        const rows = availabilityRows(store(), [result('fr', 'web', { status: 'UNKNOWN' })]);
         expect(rows.map(row => row.outcome.kind)).toEqual(['unknown', 'unknown']);
     });
 
@@ -191,8 +188,8 @@ describe('availabilityRows', () => {
             markets: { items: [market('fr'), market('ch', 'CHF'), market('at')], totalItems: 3 },
         });
         const rows = availabilityRows(eu, [
-            result('fr', 'web', { status: 'UNKNOWN', isPurchasable: null }),
-            result('ch', 'web', { status: 'PRICED', isPurchasable: null }),
+            result('fr', 'web', { status: 'UNKNOWN' }),
+            result('ch', 'web', { status: 'UNAVAILABLE' }),
         ]);
         expect(rows.map(row => [row.market?.code, row.outcome])).toEqual([
             ['fr', { kind: 'unknown', cause: 'price-calculation' }],
@@ -207,8 +204,8 @@ describe('availabilityRows', () => {
             salesChannels: { items: [channel('web', [], true), channel('app')], totalItems: 2 },
         });
         const rows = availabilityRows(eu, [
-            result('fr', 'web', { status: 'UNKNOWN', isPurchasable: null }),
-            result('fr', 'app', { status: 'PRICED', isPurchasable: null }),
+            result('fr', 'web', { status: 'UNKNOWN' }),
+            result('fr', 'app', { status: 'UNAVAILABLE' }),
         ]);
         expect(rows.map(row => [row.channels.map(c => c.code), row.outcome])).toEqual([
             [['web'], { kind: 'unknown', cause: 'price-calculation' }],

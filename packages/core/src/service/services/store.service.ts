@@ -8,6 +8,7 @@ import {
     Permission,
     UpdateStoreInput,
 } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
@@ -34,7 +35,7 @@ import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
@@ -48,12 +49,11 @@ import { Session } from '../../entity/session/session.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { StoreLink } from '../../entity/store-link/store-link.entity';
 import { STORE_STOCK_DEFAULTS } from '../../entity/store/store-stock-defaults';
-import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CountryEvent } from '../../event-bus/events/country-event';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
-import { ListingEvent } from '../../event-bus/events/listing-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
@@ -64,11 +64,6 @@ import {
     StoreStockSetting,
     StoreStockSettingsEvent,
 } from '../../event-bus/events/store-stock-settings-event';
-import {
-    CatalogLinkOwner,
-    catalogLinkPropertiesOf,
-    catalogLinksExist,
-} from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -76,6 +71,7 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../helpers/price-list/base-price-lists';
+import { whereSellerSells } from '../helpers/seller-access/seller-store-ids';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isWriteConflict } from '../helpers/utils/is-write-conflict';
 import { findMarketIdsWithOrders } from '../helpers/utils/market-deletion-guards';
@@ -108,12 +104,12 @@ type CacheEntry<T> = { value: Promise<T>; expires: number; resolved?: boolean };
 
 /**
  * @description
- * Options for {@link StoreService}`.findCovered()`.
+ * Options for {@link StoreService}`.findAll()`.
  *
  * @docsCategory services
  * @since 4.0.0
  */
-export interface FindCoveredStoresOptions {
+export interface FindStoresOptions {
     /**
      * @description
      * Only the Stores in which the active user holds one of these permissions. Without it, any
@@ -164,9 +160,6 @@ export class StoreService {
     private onlyStoreCache = new Map<string, CacheEntry<ID | undefined>>();
     private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
     private sellerMissCache = new Map<string, CacheEntry<Seller | undefined>>();
-    private catalogLinksCache = new Map<string, CacheEntry<boolean>>();
-    private sellerStoreCache = new Map<string, CacheEntry<true | undefined>>();
-    private sellerStoreMissCache = new Map<string, CacheEntry<true | undefined>>();
     /**
      * Transactions which have written a Store, Market or SalesChannel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -197,10 +190,7 @@ export class StoreService {
         this.eventBus.ofType(SellerEvent).subscribe(() => {
             this.sellerCache.clear();
             this.sellerMissCache.clear();
-            this.clearSellerStoreCache();
         });
-        // A Listing's status decides in which Stores its Seller sells
-        this.eventBus.ofType(ListingEvent).subscribe(() => this.clearSellerStoreCache());
     }
 
     /**
@@ -243,7 +233,7 @@ export class StoreService {
                 poolId: pool.id,
                 defaultLanguageCode,
                 // The first Store of a new install sells the whole global catalog
-                globalCatalog: StoreGlobalCatalog.ALL,
+                globalCatalog: AssortmentMode.ALL_EXCEPT,
                 trackInventory: STORE_STOCK_DEFAULTS.trackInventory,
                 outOfStockThreshold: STORE_STOCK_DEFAULTS.outOfStockThreshold,
             }),
@@ -288,10 +278,10 @@ export class StoreService {
      * as that of a server-side task, covers every Store. With `options.poolId`, only the covered
      * Stores of that CustomerPool are returned.
      */
-    async findCovered(
+    async findAll(
         ctx: RequestContext,
         listOptions?: ListQueryOptions<Store>,
-        options: FindCoveredStoresOptions = {},
+        options: FindStoresOptions = {},
     ): Promise<PaginatedList<Store>> {
         const qb = this.listQueryBuilder.build(Store, listOptions, {
             ctx,
@@ -314,12 +304,12 @@ export class StoreService {
 
     /**
      * @description
-     * Returns the Store if the active user covers it, as findCovered() decides.
+     * Returns the Store if the active user covers it, as findAll() decides.
      */
     async findOne(
         ctx: RequestContext,
         id: ID,
-        options: Omit<FindCoveredStoresOptions, 'poolId'> = {},
+        options: Omit<FindStoresOptions, 'poolId'> = {},
     ): Promise<Store | undefined> {
         const storeIds = await this.getCoveredStoreIds(ctx, options);
         if (storeIds && !storeIds.some(storeId => idsAreEqual(storeId, id))) {
@@ -331,13 +321,13 @@ export class StoreService {
 
     /**
      * @description
-     * Returns the ids of the Stores which the active user covers, as findCovered() decides, or
+     * Returns the ids of the Stores which the active user covers, as findAll() decides, or
      * `undefined` when they cover every Store. Use it to narrow a query of Store-keyed rows (for
      * example a Listing per Store) to the covered Stores without loading them.
      */
     async getCoveredStoreIds(
         ctx: RequestContext,
-        options: Omit<FindCoveredStoresOptions, 'relations' | 'poolId'> = {},
+        options: Omit<FindStoresOptions, 'relations' | 'poolId'> = {},
     ): Promise<ID[] | undefined> {
         const visible = await this.roleService.getActiveUserVisibleScopes(ctx, options.permissions);
         let storeIds: ID[] | undefined = visible && !visible.all ? visible.storeIds : undefined;
@@ -395,9 +385,7 @@ export class StoreService {
                 code: input.code,
                 poolId: pool.id,
                 defaultLanguageCode,
-                globalCatalog: input.globalCatalog
-                    ? StoreGlobalCatalog[input.globalCatalog]
-                    : StoreGlobalCatalog.SELECTED,
+                globalCatalog: input.globalCatalog ? input.globalCatalog : AssortmentMode.ONLY,
                 trackInventory: input.trackInventory ?? STORE_STOCK_DEFAULTS.trackInventory,
                 outOfStockThreshold: input.outOfStockThreshold ?? STORE_STOCK_DEFAULTS.outOfStockThreshold,
                 customFields: (input as { customFields?: any }).customFields,
@@ -421,6 +409,8 @@ export class StoreService {
                 .getRepository(ctx, SalesChannel)
                 .save(new SalesChannel({ storeId: store.id, code: input.code, token })),
         );
+        store.defaultMarketId = market.id;
+        store.defaultSalesChannelId = salesChannel.id;
         await storeRepository.update(store.id, {
             defaultMarketId: market.id,
             defaultSalesChannelId: salesChannel.id,
@@ -430,11 +420,10 @@ export class StoreService {
         // No assignment rows are written for the new Store: global assignments, such as
         // SuperAdmin, cover it at check time (see RoleAssignment).
         this.clearCache(ctx);
-        const result = await assertFound(this.findOne(ctx, store.id));
-        await this.eventBus.publish(new StoreEvent(ctx, result, 'created', input));
+        await this.eventBus.publish(new StoreEvent(ctx, store, 'created', input));
         await this.eventBus.publish(new MarketEvent(ctx, market, 'created'));
         await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'created'));
-        return result;
+        return assertFound(this.findOne(ctx, store.id));
     }
 
     /**
@@ -470,7 +459,7 @@ export class StoreService {
             store.pool = pool;
         }
         if (globalCatalog) {
-            store.globalCatalog = StoreGlobalCatalog[globalCatalog];
+            store.globalCatalog = globalCatalog;
         }
         await storeRepository.save(store, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Store, input, store);
@@ -479,8 +468,7 @@ export class StoreService {
             updatedSalesChannel = await this.setDefaultSalesChannelToken(ctx, store, token);
         }
         this.clearCache(ctx);
-        const result = await assertFound(this.findOne(ctx, store.id));
-        await this.eventBus.publish(new StoreEvent(ctx, result, 'updated', input));
+        await this.eventBus.publish(new StoreEvent(ctx, store, 'updated', input));
         if (updatedSalesChannel) {
             await this.eventBus.publish(
                 new SalesChannelEvent(ctx, updatedSalesChannel, 'updated', {
@@ -489,16 +477,16 @@ export class StoreService {
                 }),
             );
         }
-        if (original.globalCatalog !== result.globalCatalog) {
-            await this.eventBus.publish(new StoreGlobalCatalogEvent(ctx, result, original.globalCatalog));
+        if (original.globalCatalog !== store.globalCatalog) {
+            await this.eventBus.publish(new StoreGlobalCatalogEvent(ctx, store, original.globalCatalog));
         }
         const changedStockSettings: StoreStockSetting[] = (
             ['trackInventory', 'outOfStockThreshold'] as const
-        ).filter(field => original[field] !== result[field]);
+        ).filter(field => original[field] !== store[field]);
         if (changedStockSettings.length) {
-            await this.eventBus.publish(new StoreStockSettingsEvent(ctx, result, changedStockSettings));
+            await this.eventBus.publish(new StoreStockSettingsEvent(ctx, store, changedStockSettings));
         }
-        return result;
+        return assertFound(this.findOne(ctx, store.id));
     }
 
     private async setDefaultSalesChannelToken(
@@ -600,7 +588,7 @@ export class StoreService {
         const deletedStore = new Store(store);
         const orders = await this.deleteUnplacedOrders(ctx, id);
         await this.connection.getRepository(ctx, Session).delete({ activeStoreId: id });
-        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { kind: 'store', storeId: id });
         await this.roleService.deleteRolesOwnedByStore(ctx, id);
         await this.connection.getRepository(ctx, Store).update(id, {
             defaultMarketId: null,
@@ -699,52 +687,22 @@ export class StoreService {
 
     /**
      * @description
-     * Returns whether the Market excludes any Product or ProductVariant, or whether the
-     * SalesChannel names any in its assortment list. The catalog gates are left out of a request's
-     * SQL when they cannot hide anything, which this decides on every Shop API request, so it is
-     * cached per process like the Store's Markets. The cache is cleared whenever a Market or
-     * SalesChannel is written through its service, which also writes these lists.
+     * Returns whether the Seller sells in the Store: whether it has a `LISTED` Listing there of a
+     * ProductVariant which is not deleted (see `whereSellerSells()`).
+     * A Seller's Admin API request is checked against it. It is not cached across requests, so
+     * that a Listing paused or approved on one instance changes the Seller's access on the next
+     * request on every instance, and it reads from the same database as
+     * {@link ListingService}`.getStoreIdsOfSeller()`, which the reads of the request use, so the
+     * two agree. An index of the Listing table covers the query.
      *
      * @internal
      */
-    async hasCatalogLinks(
-        ctx: RequestContext | undefined,
-        owner: CatalogLinkOwner,
-        ownerId: ID,
-    ): Promise<boolean> {
-        const properties = catalogLinkPropertiesOf(owner);
-        return this.cached(
-            ctx,
-            this.catalogLinksCache,
-            `${owner.name}:${String(ownerId)}`,
-            manager => catalogLinksExist(manager, owner, ownerId, properties),
-            { maxSize: TOKEN_CACHE_SIZE },
-        );
-    }
-
-    /**
-     * @description
-     * Returns whether the Seller sells in the Store: whether it has an `APPROVED` Listing there.
-     * A Seller's Admin API request is checked against it, so it is cached per process. The cache is
-     * cleared when a Listing's status changes through the `ListingService`, and when a Seller or
-     * Store is written. Another instance clears it only after `storeCacheTtl`, so a Listing paused
-     * there keeps the Seller's access to the Store for up to that long.
-     *
-     * @internal
-     */
-    async sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
-        const sells = await this.cached(
-            ctx,
-            this.sellerStoreCache,
-            `${String(sellerId)}:${String(storeId)}`,
-            // A miss is undefined rather than false, so that it goes to the bounded miss cache
-            async manager =>
-                (await manager.getRepository(Listing).exists({
-                    where: { sellerId, storeId, status: ListingStatus.APPROVED },
-                })) || undefined,
-            { maxSize: TOKEN_CACHE_SIZE, missCache: this.sellerStoreMissCache },
-        );
-        return sells === true;
+    sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
+        const qb = this.connection
+            .getRepository(ctx, Listing)
+            .createQueryBuilder('listing')
+            .where('listing.storeId = :storeId', { storeId });
+        return whereSellerSells(qb, 'listing', sellerId).getExists();
     }
 
     /**
@@ -1001,7 +959,9 @@ export class StoreService {
         if (ctx.userHasPermissions([Permission.SuperAdmin])) {
             return;
         }
-        if (!permissions.some(permission => ctx.userHasPermissions([permission], storeId))) {
+        if (
+            !permissions.some(permission => ctx.userHasPermissions([permission], { kind: 'store', storeId }))
+        ) {
             throw new ForbiddenError();
         }
     }
@@ -1216,12 +1176,5 @@ export class StoreService {
         this.onlyStoreCache.clear();
         this.sellerCache.clear();
         this.sellerMissCache.clear();
-        this.catalogLinksCache.clear();
-        this.clearSellerStoreCache();
-    }
-
-    private clearSellerStoreCache() {
-        this.sellerStoreCache.clear();
-        this.sellerStoreMissCache.clear();
     }
 }

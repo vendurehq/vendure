@@ -12,7 +12,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
-    ChannelAssignmentService,
+    StoreAssignmentService,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
@@ -998,7 +998,7 @@ describe('Default search plugin', () => {
                     productVariant(id: $id) {
                         id
                         tracksInventory
-                        useGlobalOutOfStockThreshold
+                        useStoreOutOfStockThreshold
                     }
                 }
             `);
@@ -1019,7 +1019,7 @@ describe('Default search plugin', () => {
             const keptInStock: string[] = [];
             for (const id of before) {
                 const { productVariant } = await adminClient.query(getVariantThresholdSettings, { id });
-                if (!productVariant!.tracksInventory || !productVariant!.useGlobalOutOfStockThreshold) {
+                if (!productVariant!.tracksInventory || !productVariant!.useStoreOutOfStockThreshold) {
                     keptInStock.push(id);
                 }
             }
@@ -1075,12 +1075,12 @@ describe('Default search plugin', () => {
             await awaitRunningJobs(adminClient);
             // The indexer reads the Stores of the variants with the job's context before it
             // switches the context to each of those Stores
-            const channelAssignmentService = server.app.get(ChannelAssignmentService);
+            const storeAssignmentService = server.app.get(StoreAssignmentService);
             const seen: Array<Record<string, unknown>> = [];
             const getStoreIdsOfMembers =
-                channelAssignmentService.getStoreIdsOfMembers.bind(channelAssignmentService);
+                storeAssignmentService.getStoreIdsOfMembers.bind(storeAssignmentService);
             const spy = vi
-                .spyOn(channelAssignmentService, 'getStoreIdsOfMembers')
+                .spyOn(storeAssignmentService, 'getStoreIdsOfMembers')
                 .mockImplementation((ctx: any, ...args: any[]) => {
                     seen.push({
                         isGlobal: ctx.isGlobal,

@@ -1,4 +1,4 @@
-import { customerPoolPreset, runUpgradePreviews } from '@vendure/core';
+import { customerPoolPreset, runUpgradePreviews } from '@vendure/core/upgrade';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -424,14 +424,14 @@ describe('vendure migrate upgrade preview', () => {
         expect(fs.readFileSync(file).equals(before)).toBe(true);
     });
 
-    it('writes the preview with --output, and compares the counts with --compare', async () => {
+    it('writes the preview with --out, and compares the counts with --compare', async () => {
         await createV3Database(file);
         writeJson('vendure-v4-upgrade.json', {
             defaultChannelAssignments: 'global',
             customerPools: 'shared',
         });
 
-        const saved = await preview({ output: 'previews/before.json' });
+        const saved = await preview({ out: 'previews/before.json' });
         expect((saved.envelope.output as UpgradePreviewOutput).outputFile).toBe(
             path.join(project.dir, 'previews/before.json'),
         );
@@ -468,7 +468,7 @@ describe('vendure migrate upgrade preview', () => {
             defaultChannelAssignments: 'global',
             customerPools: 'shared',
         });
-        await preview({ only: ['role-assignments'], output: 'roles.json' });
+        await preview({ only: ['role-assignments'], out: 'roles.json' });
 
         const { envelope, exitCode } = await preview({ only: ['stock-settings'], compare: 'roles.json' });
 

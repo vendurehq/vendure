@@ -273,7 +273,9 @@ describe('OrderRecalculationStrategy — checkout gate', () => {
             input: { firstName: 'Test', lastName: 'User', emailAddress: 'test@test.com' },
         });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddress });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         // Admin raises the minimum so the current order total no longer qualifies.
         await adminClient.query(updateShippingMethodDocument, {
@@ -348,7 +350,9 @@ describe('OrderRecalculationStrategy — checkout gate', () => {
             input: { firstName: 'Test', lastName: 'User', emailAddress: 'test2@test.com' },
         });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddress });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         // Admin changes the variant price — should be picked up at checkout.
         await adminClient.query(updateProductVariantsDocument, {
@@ -476,7 +480,9 @@ describe('OrderRecalculationStrategy — shipping promotions on read', () => {
 
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddressInput });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         const before = await shopClient.query(getActiveOrderShippingDocument);
         expect(before.activeOrder.shippingWithTax).toBe(0);
@@ -552,7 +558,9 @@ describe('OrderRecalculationStrategy — checkout gate with default strategy', (
             input: { firstName: 'Test', lastName: 'User', emailAddress: 'swap@test.com' },
         });
         await shopClient.query(setShippingAddressDocument, { input: shippingAddressInput });
-        await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+        await shopClient.query(setShippingMethodDocument, {
+            shippingMethods: [{ shippingMethodId }],
+        });
 
         // Admin slashes the price. With the default strategy there is no read-time recalc, so the
         // persisted Order still holds the stale (high) totals when the checkout gate runs.

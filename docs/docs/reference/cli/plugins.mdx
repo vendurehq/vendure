@@ -1,0 +1,114 @@
+---
+title: "vendure plugins"
+generated: true
+---
+
+
+<a name="plugins"></a>
+
+## vendure plugins
+
+List the CLI plugins of this project and this machine.
+
+```bash
+vendure plugins
+```
+
+- **Behavior:** `readonly`. Read-only. It changes nothing.
+- **Developer MCP tool:** `plugins`
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `plugins` | array of object |  |
+
+### Examples
+
+```bash
+vendure plugins
+vendure plugins --json
+```
+
+<a name="plugins-add"></a>
+
+## vendure plugins add
+
+Enable a CLI plugin for this project, or with --global for this machine.
+
+```bash
+vendure plugins add [package-name] [options]
+```
+
+- **Behavior:** `mutating`. Changes files, the database or the dev server.
+- **Developer MCP tool:** `plugins_add`
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `[package-name]`, `--package-name <package-name>` | string | Required. The npm package of the CLI plugin, such as @vendure/cloud. |
+| `-g`, `--global`, `--no-global` | boolean | Change the list of this machine rather than the list of the project. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `packageName` | string |  |
+| `scope` | `"global"` or `"project"` | The list that was changed. |
+| `enabled` | boolean | Whether the package is in that list now. |
+| `file` | string | The file the list is kept in, which was written. |
+
+### Errors
+
+- `plugins.no-package-json` (exit code 1)
+- `plugins.cannot-enable` (exit code 1)
+
+### Examples
+
+```bash
+vendure plugins add @vendure/cloud
+vendure plugins add --global @vendure/cloud
+```
+
+<a name="plugins-remove"></a>
+
+## vendure plugins remove
+
+Disable a CLI plugin for this project, or with --global for this machine.
+
+```bash
+vendure plugins remove [package-name] [options]
+```
+
+- **Behavior:** `mutating`. Changes files, the database or the dev server.
+- **Developer MCP tool:** `plugins_remove`
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `[package-name]`, `--package-name <package-name>` | string | Required. The npm package of the CLI plugin, such as @vendure/cloud. |
+| `-g`, `--global`, `--no-global` | boolean | Change the list of this machine rather than the list of the project. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `packageName` | string |  |
+| `scope` | `"global"` or `"project"` | The list that was changed. |
+| `enabled` | boolean | Whether the package is in that list now. |
+| `file` | string | The file the list is kept in, which was written. |
+
+### Errors
+
+- `plugins.no-package-json` (exit code 1)
+- `plugins.enabled-by-environment` (exit code 1)
+- `plugins.not-enabled` (exit code 1)
+
+### Examples
+
+```bash
+vendure plugins remove @vendure/cloud
+vendure plugins remove --global @vendure/cloud
+```

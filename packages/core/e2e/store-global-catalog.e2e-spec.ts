@@ -4,11 +4,11 @@ import {
     CreateCollectionInput,
     CurrencyCode,
     LanguageCode,
-    StoreGlobalCatalog as StoreGlobalCatalogInput,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
-    ChannelAssignmentService,
+    StoreAssignmentService,
     Collection,
     CollectionModificationEvent,
     CollectionService,
@@ -25,7 +25,6 @@ import {
     RequestContext,
     RequestContextService,
     Store,
-    StoreGlobalCatalog,
     StoreGlobalCatalogEvent,
     TransactionalConnection,
 } from '@vendure/core';
@@ -61,7 +60,7 @@ const adminProductDocument = graphql(`
     query GlobalCatalogAdminProduct($id: ID!) {
         product(id: $id) {
             id
-            enabledInChannel
+            storeListingStatus
             variants {
                 id
             }
@@ -74,7 +73,7 @@ const adminProductsDocument = graphql(`
         products(options: { take: 100 }) {
             items {
                 id
-                enabledInChannel
+                storeListingStatus
             }
         }
     }
@@ -243,8 +242,8 @@ const storeNoteDocument = gql`
     }
 `;
 
-// A Store with globalCatalog ALL lists every global Product and Collection, also without a row.
-// A row with enabled false takes it off sale. A Store with SELECTED lists only those with a row.
+// A Store with globalCatalog ALL_EXCEPT lists every global Product and Collection, also without a row.
+// A row with enabled false takes it off sale. A Store with ONLY lists only those with a row.
 describe('Store globalCatalog', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -339,7 +338,7 @@ describe('Store globalCatalog', () => {
         selectedChannelId = await createChannel('selected-store');
         allChannelId = await createChannel('all-store');
         await adminClient.query(updateStoreDocument, {
-            input: { id: allChannelId, globalCatalog: StoreGlobalCatalogInput.ALL },
+            input: { id: allChannelId, globalCatalog: AssortmentMode.ALL_EXCEPT },
         });
         const { createCollection } = await createGlobalCollection({
             filters: [],
@@ -359,12 +358,12 @@ describe('Store globalCatalog', () => {
         productEvents.length = 0;
     });
 
-    it('the first Store of a new install is ALL, and a new Store is SELECTED', async () => {
+    it('the first Store of a new install is ALL_EXCEPT, and a new Store is ONLY', async () => {
         const stores = await repository(Store).find({ order: { id: 'ASC' } });
         expect(stores.map(s => [s.code, s.globalCatalog])).toEqual([
-            ['default-store', StoreGlobalCatalog.ALL],
-            ['selected-store', StoreGlobalCatalog.SELECTED],
-            ['all-store', StoreGlobalCatalog.ALL],
+            ['default-store', AssortmentMode.ALL_EXCEPT],
+            ['selected-store', AssortmentMode.ONLY],
+            ['all-store', AssortmentMode.ALL_EXCEPT],
         ]);
         // The Admin API shows the value of each Store
         const { stores: storeList } = await adminClient.query(storesGlobalCatalogDocument);
@@ -378,10 +377,10 @@ describe('Store globalCatalog', () => {
             await repository(ProductStore).delete({ productId: 1, storeId: 1 });
         });
 
-        it('is found and listed by the Admin API of an ALL Store, enabled', async () => {
+        it('is found and listed by the Admin API of an ALL_EXCEPT Store, enabled', async () => {
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_1' });
-            expect(product?.enabledInChannel).toBe(true);
-            // A global context sees every Store which lists a Product: here the two ALL Stores
+            expect(product?.storeListingStatus).toBe(StoreListingStatus.LISTED);
+            // A global context sees every Store which lists a Product: here the two ALL_EXCEPT Stores
             adminClient.setSalesChannelToken(null);
             const { productStoreListings } = await adminClient.query(storeListingsDocument, {
                 productId: 'T_1',
@@ -394,7 +393,9 @@ describe('Store globalCatalog', () => {
                     .sort(),
             ).toEqual(['T_1', allChannelId].sort());
             const { products } = await adminClient.query(adminProductsDocument);
-            expect(products.items.find(p => p.id === 'T_1')?.enabledInChannel).toBe(true);
+            expect(products.items.find(p => p.id === 'T_1')?.storeListingStatus).toBe(
+                StoreListingStatus.LISTED,
+            );
         });
 
         it('is on sale in the Shop API and in search', async () => {
@@ -408,7 +409,7 @@ describe('Store globalCatalog', () => {
 
         // Its variants are listed there too, without Listings, and sold at their global prices
         // until the Store sets its own. So the shop can buy them and find them in search.
-        it('is listed in another ALL Store, which it was never assigned to, with variants at their global prices', async () => {
+        it('is listed in another ALL_EXCEPT Store, which it was never assigned to, with variants at their global prices', async () => {
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
@@ -419,7 +420,7 @@ describe('Store globalCatalog', () => {
             expect(await searchProductIds('laptop')).toContain('T_1');
         });
 
-        it('is not in a SELECTED Store', async () => {
+        it('is not in an ONLY Store', async () => {
             asChannel('selected-store');
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(product).toBeNull();
@@ -437,16 +438,18 @@ describe('Store globalCatalog', () => {
             expect(await shopProductIds()).not.toContain('T_4');
         });
 
-        it('updateProduct with enabledInChannel false writes a row which takes it off sale', async () => {
+        it('pausing it writes a row which takes it off sale', async () => {
             await deleteDefaultStoreRow(5);
-            await adminClient.query(updateProductDocument, { input: { id: 'T_5', enabledInChannel: false } });
+            await listProductsInStores(adminClient, ['T_5'], ['T_1'], StoreListingStatus.PAUSED);
 
             expect((await productRow(5, 'T_1'))?.enabled).toBe(false);
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_5' });
-            expect(product?.enabledInChannel).toBe(false);
+            expect(product?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
             // The list loads the row with the Products
             const { products } = await adminClient.query(adminProductsDocument);
-            expect(products.items.find(p => p.id === 'T_5')?.enabledInChannel).toBe(false);
+            expect(products.items.find(p => p.id === 'T_5')?.storeListingStatus).toBe(
+                StoreListingStatus.PAUSED,
+            );
             const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: 'T_5' });
             expect(shopProduct).toBeNull();
         });
@@ -462,8 +465,8 @@ describe('Store globalCatalog', () => {
         });
     });
 
-    // The default Store refuses removals, so these run in the other ALL Store.
-    describe('removing a global Product from an ALL Store', () => {
+    // The default Store refuses removals, so these run in the other ALL_EXCEPT Store.
+    describe('removing a global Product from an ALL_EXCEPT Store', () => {
         beforeAll(async () => {
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await listProductsInStores(adminClient, ['T_2'], [allChannelId]);
@@ -483,13 +486,15 @@ describe('Store globalCatalog', () => {
                 storeId: numericId(allChannelId),
             });
             expect(row?.enabled).toBe(false);
-            expect(productEvents.map(e => e.listed)).toEqual([{ before: true, after: false }]);
+            expect(productEvents.map(e => e.status)).toEqual([
+                { before: StoreListingStatus.LISTED, after: StoreListingStatus.PAUSED },
+            ]);
         });
 
         it('keeps it in the Admin API of the Store, disabled', async () => {
             asChannel('all-store');
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_2' });
-            expect(product?.enabledInChannel).toBe(false);
+            expect(product?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
         });
 
         it('leaves it out of the Shop API and search', async () => {
@@ -503,7 +508,9 @@ describe('Store globalCatalog', () => {
         it('listing it again puts it on sale again', async () => {
             await listProductsInStores(adminClient, ['T_2'], [allChannelId]);
             await eventsReceived(1);
-            expect(productEvents.map(e => e.listed)).toEqual([{ before: false, after: true }]);
+            expect(productEvents.map(e => e.status)).toEqual([
+                { before: StoreListingStatus.PAUSED, after: StoreListingStatus.LISTED },
+            ]);
             // Unlisting a Product also unlists its variants, and listing the Product again,
             // which now has a row, only puts it on sale. The variants are listed on their own.
             await listVariantsInStores(adminClient, ['T_5', 'T_6'], [allChannelId]);
@@ -515,7 +522,7 @@ describe('Store globalCatalog', () => {
         });
     });
 
-    describe('removing the last variant of a global Product from an ALL Store', () => {
+    describe('removing the last variant of a global Product from an ALL_EXCEPT Store', () => {
         let variantIds: string[];
 
         beforeAll(async () => {
@@ -566,7 +573,7 @@ describe('Store globalCatalog', () => {
 
             asChannel('selected-store');
             const { product } = await adminClient.query(adminProductDocument, { id });
-            expect(product?.enabledInChannel).toBe(true);
+            expect(product?.storeListingStatus).toBe(StoreListingStatus.LISTED);
             const { product: shopProduct } = await shopClient.query(shopProductDocument, { id });
             expect(shopProduct?.id).toBe(id);
             asChannel('all-store');
@@ -580,14 +587,14 @@ describe('Store globalCatalog', () => {
 
             expect((await productRow(numericId(ownedId), selectedChannelId))?.enabled).toBe(false);
             const { product } = await adminClient.query(adminProductDocument, { id: ownedId });
-            expect(product?.enabledInChannel).toBe(false);
+            expect(product?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
             const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: ownedId });
             expect(shopProduct).toBeNull();
         });
     });
 
-    describe('enabledInChannel in an ALL Store', () => {
-        it('assigning a Product with enabledInChannel false takes it off sale', async () => {
+    describe('a PAUSED listing in an ALL_EXCEPT Store', () => {
+        it('assigning a Product as PAUSED takes it off sale', async () => {
             await listProductsInStores(adminClient, ['T_3'], [allChannelId], StoreListingStatus.PAUSED);
             const row = await repository(ProductStore).findOneBy({
                 productId: 3,
@@ -597,7 +604,7 @@ describe('Store globalCatalog', () => {
 
             asChannel('all-store');
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_3' });
-            expect(product?.enabledInChannel).toBe(false);
+            expect(product?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
             const { product: shopProduct } = await shopClient.query(shopProductDocument, { id: 'T_3' });
             expect(shopProduct).toBeNull();
         });
@@ -615,7 +622,7 @@ describe('Store globalCatalog', () => {
             expect(shopProduct).toBeNull();
         });
 
-        it('assigning the Product again without enabledInChannel puts it on sale', async () => {
+        it('assigning the Product again as LISTED puts it on sale', async () => {
             await listProductsInStores(adminClient, ['T_3'], [allChannelId]);
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_3' });
@@ -623,7 +630,7 @@ describe('Store globalCatalog', () => {
         });
     });
 
-    describe('a global Collection in an ALL Store', () => {
+    describe('a global Collection in an ALL_EXCEPT Store', () => {
         it('is listed without a row', async () => {
             asChannel('all-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
@@ -633,7 +640,12 @@ describe('Store globalCatalog', () => {
         });
 
         it('removing it writes a row with enabled false, which hides it in the Shop API only', async () => {
-            await listCollectionsInStores(adminClient, [collectionId], [allChannelId], false);
+            await listCollectionsInStores(
+                adminClient,
+                [collectionId],
+                [allChannelId],
+                StoreListingStatus.NOT_LISTED,
+            );
             const row = await repository(CollectionStore).findOneBy({
                 collectionId: numericId(collectionId),
                 storeId: numericId(allChannelId),
@@ -658,7 +670,7 @@ describe('Store globalCatalog', () => {
             expect(collection?.id).toBe(collectionId);
         });
 
-        it('is not in a SELECTED Store', async () => {
+        it('is not in an ONLY Store', async () => {
             asChannel('selected-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
             expect(collection).toBeNull();
@@ -698,7 +710,7 @@ describe('Store globalCatalog', () => {
                 ],
             });
             childId = child.id;
-            // A Collection of the SELECTED Store, holding the same variants
+            // A Collection of the ONLY Store, holding the same variants
             await listProductsInStores(adminClient, ['T_11'], [selectedChannelId]);
             asChannel('selected-store');
             const { createCollection: owned } = await adminClient.query(createCollectionDocument, {
@@ -750,13 +762,23 @@ describe('Store globalCatalog', () => {
             });
             expect(listed?.children.map(c => c.id)).toContain(childId);
 
-            await listCollectionsInStores(adminClient, [collectionId], [allChannelId], false);
+            await listCollectionsInStores(
+                adminClient,
+                [collectionId],
+                [allChannelId],
+                StoreListingStatus.NOT_LISTED,
+            );
             const { collection: child } = await shopClient.query(shopCollectionTreeDocument, { id: childId });
             expect(child?.id).toBe(childId);
             expect(child?.parent).toBeNull();
 
             await listCollectionsInStores(adminClient, [collectionId], [allChannelId]);
-            await listCollectionsInStores(adminClient, [childId], [allChannelId], false);
+            await listCollectionsInStores(
+                adminClient,
+                [childId],
+                [allChannelId],
+                StoreListingStatus.NOT_LISTED,
+            );
             const { collection: parent } = await shopClient.query(shopCollectionTreeDocument, {
                 id: collectionId,
             });
@@ -813,7 +835,7 @@ describe('Store globalCatalog', () => {
                 true,
             ],
             [
-                'a global Product in a SELECTED Store, without a row',
+                'a global Product in an ONLY Store, without a row',
                 () => Promise.resolve({ productId: 1, storeId: numericId(selectedChannelId) }),
                 false,
             ],
@@ -824,11 +846,20 @@ describe('Store globalCatalog', () => {
             id: number,
             storeId: number,
         ) {
-            const service = server.app.get(ChannelAssignmentService);
+            const service = server.app.get(StoreAssignmentService);
             const qb = repository<any>(entityType)
                 .createQueryBuilder('entity')
                 .where('entity.id = :id', { id });
-            qb.andWhere(service.storeCatalogConditionOrThrow(qb, entityType, 'entity', storeId, 'member'));
+            qb.andWhere(
+                service.storeCatalogConditionOrThrow(
+                    RequestContext.empty(),
+                    qb,
+                    entityType,
+                    'entity',
+                    storeId,
+                    'member',
+                ),
+            );
             const bySql = (await qb.getCount()) === 1;
             const storeIds = await service.getStoreIdsOfMembers(RequestContext.empty(), entityType, [id]);
             const byCode = (storeIds.get(String(id)) ?? []).includes(String(storeId));
@@ -864,7 +895,7 @@ describe('Store globalCatalog', () => {
                     true,
                 ],
                 [
-                    'a variant of a global Product in a SELECTED Store, without a Listing',
+                    'a variant of a global Product in an ONLY Store, without a Listing',
                     () => Promise.resolve({ variantId: 10, storeId: numericId(selectedChannelId) }),
                     false,
                 ],
@@ -1016,18 +1047,18 @@ describe('Store globalCatalog', () => {
             expect(await searchCollectionProductIds(curvy.id)).toEqual(['T_2']);
             asChannel('all-store');
             expect(await searchCollectionProductIds(curvy.id)).toEqual(['T_2']);
-            // Neither the Collection nor the Product is in the SELECTED Store
+            // Neither the Collection nor the Product is in the ONLY Store
             asChannel('selected-store');
             expect(await searchCollectionProductIds(curvy.id)).toEqual([]);
         });
 
         // One filters job publishes the events of a Store's Collection in the Store's context and
         // those of a global Collection in a global context. The search plugin indexes the batch
-        // with the first event's context, here the SELECTED Store's, which doesn't list the global
+        // with the first event's context, here the ONLY Store's, which doesn't list the global
         // Collection's Product. The indexer still writes each variant's rows in its own Stores.
         // The events are published as the job does, but in one tick (see indexJobsOfOneBatch).
         it("indexes a Store's and a global Collection of one job in a batch", async () => {
-            // Product T_8 is in the SELECTED Store (see the membership rules above)
+            // Product T_8 is in the ONLY Store (see the membership rules above)
             const storeCollectionId = await createCollection('selected-store', 'own-collection', 'T_8');
             const globalCollectionId = await createCollection(
                 E2E_DEFAULT_SALES_CHANNEL_TOKEN,
@@ -1094,7 +1125,7 @@ describe('Store globalCatalog', () => {
         // The indexer loads each Product in the Stores which its rows are written for, not in the
         // Store of the job's context: a global context loads in the default Store, which doesn't
         // need to have a Store's own Product.
-        it('indexes a global Collection which matches a Product owned by a SELECTED Store', async () => {
+        it('indexes a global Collection which matches a Product owned by an ONLY Store', async () => {
             asChannel('selected-store');
             const { createProduct: product } = await adminClient.query(createProductDocument, {
                 input: {
@@ -1208,7 +1239,7 @@ describe('Store globalCatalog', () => {
                 .subscribe(event => events.push(event));
         });
 
-        async function setGlobalCatalog(globalCatalog: StoreGlobalCatalogInput) {
+        async function setGlobalCatalog(globalCatalog: AssortmentMode) {
             events.length = 0;
             await adminClient.query(updateStoreDocument, { input: { id: switchChannelId, globalCatalog } });
         }
@@ -1216,11 +1247,11 @@ describe('Store globalCatalog', () => {
         it('to ALL publishes the change and reindexes the Store, so its global Products are found', async () => {
             asChannel('switch-store');
             expect(await searchProductIds('laptop')).not.toContain('T_1');
-            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await setGlobalCatalog(AssortmentMode.ALL_EXCEPT);
             await vi.waitFor(() => expect(events.length).toBe(1));
             expect(String(events[0].store.id)).toBe(switchChannelId.replace(/^T_/, ''));
-            expect(events[0].store.globalCatalog).toBe(StoreGlobalCatalog.ALL);
-            expect(events[0].previous).toBe(StoreGlobalCatalog.SELECTED);
+            expect(events[0].store.globalCatalog).toBe(AssortmentMode.ALL_EXCEPT);
+            expect(events[0].previous).toBe(AssortmentMode.ONLY);
             // The plugin adds the reindex job after the event, so awaitRunningJobs may run before it exists
             await vi.waitFor(async () => expect(await searchProductIds('laptop')).toContain('T_1'), {
                 timeout: 10_000,
@@ -1228,16 +1259,16 @@ describe('Store globalCatalog', () => {
         });
 
         it('to the same value publishes nothing', async () => {
-            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await setGlobalCatalog(AssortmentMode.ALL_EXCEPT);
             await new Promise(resolve => setTimeout(resolve, 100));
             expect(events).toEqual([]);
         });
 
-        it('back to SELECTED takes them out of its search', async () => {
+        it('back to ONLY takes them out of its search', async () => {
             asChannel('switch-store');
-            await setGlobalCatalog(StoreGlobalCatalogInput.SELECTED);
+            await setGlobalCatalog(AssortmentMode.ONLY);
             await vi.waitFor(() => expect(events.length).toBe(1));
-            expect(events[0].previous).toBe(StoreGlobalCatalog.ALL);
+            expect(events[0].previous).toBe(AssortmentMode.ALL_EXCEPT);
             await vi.waitFor(async () => expect(await searchProductIds('laptop')).not.toContain('T_1'), {
                 timeout: 10_000,
             });

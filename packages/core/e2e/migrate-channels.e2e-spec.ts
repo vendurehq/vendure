@@ -1,5 +1,5 @@
 import { testConfig } from '@tools/e2e/test-config';
-import { ChannelsMigrationReport } from '@vendure/core';
+import { ChannelsMigrationReport } from '@vendure/core/upgrade';
 import { Table } from 'typeorm';
 import { describe, expect } from 'vitest';
 
@@ -56,7 +56,7 @@ describe('migrateChannelsFromV3()', () => {
                     'API key "integration"',
                     'orders@example.com',
                 ]);
-                expect(result.steps.storeCatalog?.listings).toEqual({ approved: 0, paused: 0 });
+                expect(result.steps.storeCatalog?.listings).toEqual({ listed: 0, paused: 0 });
                 // The API key's grant on the default Channel is copied as global, then narrowed to
                 // the default Store, where a v3 key worked. removeLegacyChannelTables() keeps it.
                 const e = (name: string) => queryRunner.connection.driver.escape(name);

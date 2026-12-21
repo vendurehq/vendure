@@ -1,22 +1,25 @@
 import { CallExpression, Node, SourceFile, SyntaxKind, Type } from 'ts-morph';
 
 import { getCoreSymbolName, isCoreSymbol, isDeclaredInVendure } from '../shared/core-symbols.js';
+import { findGraphqlTemplates } from '../shared/graphql-templates.js';
 
 import { PlannedFlag } from './entity-shapes.js';
 import {
     CHANNEL_PERMISSION_CHECKS,
     CONTEXT_PERMISSION_CHECKS,
     isRequestContextType,
+    rewriteRoleServiceCheck,
+    storeTarget,
     TextEdit,
 } from './rules.js';
 
 export const ApiMessages = {
     permissionTarget: (text: string) =>
-        `${text} was a Channel id. It is read as a Store id, since the Store of a Channel has its id. ` +
-        'For a Seller, pass { sellerId } instead.',
+        `${text} was a Channel id. It is now the id of a Store, since the Store of a Channel has its id. ` +
+        "For a Seller, pass { kind: 'seller', sellerId } instead.",
     unknownPermissionTarget:
-        'The permission target is a Store, a Seller or global in v4: pass { storeId }, { sellerId } or ' +
-        "'global'. A plain id is deprecated and read as a Store id.",
+        "The permission target is an EntityOwner in v4: pass { kind: 'store', storeId }, " +
+        "{ kind: 'seller', sellerId } or { kind: 'global' }.",
     currentUserChannels:
         'CurrentUser.channels was removed in v4. Use scopes, which lists global, stores { storeId permissions } ' +
         'and sellers { sellerId permissions }.',
@@ -33,9 +36,6 @@ export const ApiMessages = {
     channelOrToken:
         'The channelOrToken of RequestContextService.create() was removed in v4. Pass a SalesChannel token as ' +
         'salesChannelToken, or the Store (or its id) as store.',
-    getChannelsOfMembers:
-        'ChannelAssignmentService.getChannelsOfMembers() was removed in v4, since Channels no longer exist. ' +
-        'getStoreIdsOfMembers() returns the ids of the Stores of each member, and the Stores can be loaded from them.',
     sessionCacheStrategy:
         'A SessionCacheStrategy must store the whole CachedSession: v4 adds user.globalPermissions, ' +
         'storePermissions, sellerPermissions and customerPoolId, and impersonatingAdministratorId and ' +
@@ -52,8 +52,9 @@ export interface ApiBreakPlan {
  * Plans the rewrites and flags of the role and permission APIs v4 changed, which a read of
  * `ctx.channel` does not reach:
  * - a plain id as the target of `ctx.userHasPermissions()` or `userHasAllPermissions()`, or of the
- *   `RoleService.userHas*OnChannel()` checks, becomes `{ storeId }`. It is flagged unless the id
- *   is clearly a Store's;
+ *   `RoleService.userHas*OnChannel()` checks, becomes `{ kind: 'store', storeId }`, and the
+ *   RoleService checks become `userHasPermissionsFresh()` or `userHasAllPermissionsFresh()`. It is
+ *   flagged unless the id is clearly a Store's;
  * - `CurrentUser.channels`, `SplitOrderContents.channelId`, `setOrderLineSellerChannel()`, the
  *   `roles` of `createAdministratorAndUser()` and `implements SessionCacheStrategy` are flagged.
  *
@@ -65,7 +66,6 @@ export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
         planPermissionCheck(call, plan);
         flagExternalAuthRoles(call, plan);
         planRequestContextCreate(call, plan);
-        flagChannelsOfMembers(call, plan);
     }
     for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
         const name = access.getName();
@@ -127,15 +127,12 @@ function planPermissionCheck(call: CallExpression, plan: ApiBreakPlan) {
         return;
     }
     plan.rewritten++;
-    if (isRoleServiceCheck) {
-        plan.edits.push({
-            start: callee.getNameNode().getStart(),
-            end: callee.getNameNode().getEnd(),
-            text: method.replace(/Channel$/, ''),
-        });
-    }
     const text = target.getText();
-    plan.edits.push({ start: target.getStart(), end: target.getEnd(), text: `{ storeId: ${text} }` });
+    plan.edits.push(
+        ...(isRoleServiceCheck
+            ? rewriteRoleServiceCheck(call, method, text)
+            : [{ start: target.getStart(), end: target.getEnd(), text: storeTarget(text) }]),
+    );
     if (!/store(Id|\??!?\.id)$/i.test(text)) {
         plan.flags.push({ position: target.getStart(), message: ApiMessages.permissionTarget(text) });
     }
@@ -219,35 +216,144 @@ function planRequestContextCreate(call: CallExpression, plan: ApiBreakPlan) {
     }
 }
 
-function flagChannelsOfMembers(call: CallExpression, plan: ApiBreakPlan) {
-    const callee = call.getExpression();
-    if (
-        Node.isPropertyAccessExpression(callee) &&
-        callee.getName() === 'getChannelsOfMembers' &&
-        getCoreSymbolName(callee.getExpression().getType()) === 'ChannelAssignmentService'
-    ) {
-        plan.flags.push({
-            position: callee.getNameNode().getStart(),
-            message: ApiMessages.getChannelsOfMembers,
-        });
-    }
+/** The methods renamed with the Channel to Store rename, by the service that has them. */
+const PRICE_API_RENAMES = new Map<string, { services: string[]; to: string }>([
+    [
+        'applyChannelPriceAndTax',
+        { services: ['ProductPriceApplicator', 'ProductVariantService'], to: 'applyStorePriceAndTax' },
+    ],
+    ['applyPriceAdjustmentsIfStale', { services: ['OrderService'], to: 'repriceOrderIfStale' }],
+]);
+
+/** The field of a ProductVariant which takes the out-of-stock threshold of the Store. */
+export const OUT_OF_STOCK_FIELD_RENAME = {
+    from: 'useGlobalOutOfStockThreshold',
+    to: 'useStoreOutOfStockThreshold',
+};
+const OUT_OF_STOCK_FIELD = new RegExp(`\\b${OUT_OF_STOCK_FIELD_RENAME.from}\\b`, 'g');
+
+/** Replaces the old name of the ProductVariant field in a GraphQL document or any text of one. */
+export function renameOutOfStockField(text: string): string {
+    return text.replace(OUT_OF_STOCK_FIELD, OUT_OF_STOCK_FIELD_RENAME.to);
 }
 
 /**
- * `ChannelAssignmentService.restrictToChannel()` is `restrictToStoreMembers()`, with the same
- * arguments. The rename comes after the read rules, which recognise the call by its old name.
+ * Renames `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()`
+ * to `applyStorePriceAndTax()`, `OrderService.applyPriceAdjustmentsIfStale()` to `repriceOrderIfStale()`, and the
+ * `useGlobalOutOfStockThreshold` field of a ProductVariant to `useStoreOutOfStockThreshold`: as a property of an
+ * object literal or a read, and in `gql` and `graphql` templates. The field is matched by name only, since the
+ * type of an input object is rarely known. `MultiChannelStockLocationStrategy` imported from `@vendure/core` becomes
+ * `MultiStoreStockLocationStrategy`.
  */
-export function planRestrictToChannelRenames(sourceFile: SourceFile): TextEdit[] {
+export function planPriceApiRenames(sourceFile: SourceFile, onNameOnlyRename?: () => void): TextEdit[] {
     const edits: TextEdit[] = [];
-    for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
-        const callee = call.getExpression();
+    for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
+        const name = access.getName();
+        const rename = PRICE_API_RENAMES.get(name);
+        const service = rename ? getCoreSymbolName(access.getExpression().getType()) : undefined;
+        if (rename && service && rename.services.includes(service)) {
+            const node = access.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: rename.to });
+        } else if (name === OUT_OF_STOCK_FIELD_RENAME.from) {
+            const node = access.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAssignment)) {
+        const node = assignment.getNameNode();
+        if (node.getText() === OUT_OF_STOCK_FIELD_RENAME.from) {
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    for (const shorthand of sourceFile.getDescendantsOfKind(SyntaxKind.ShorthandPropertyAssignment)) {
+        const node = shorthand.getNameNode();
+        if (node.getText() === OUT_OF_STOCK_FIELD_RENAME.from) {
+            // Keeps the local variable of the old name, which the shorthand read
+            edits.push({
+                start: node.getStart(),
+                end: node.getEnd(),
+                text: `${OUT_OF_STOCK_FIELD_RENAME.to}: ${OUT_OF_STOCK_FIELD_RENAME.from}`,
+            });
+        }
+    }
+    edits.push(...planRenamedImports(sourceFile));
+    for (const template of findGraphqlTemplates(sourceFile)) {
+        const start = template.getStart() + 1;
+        const source = sourceFile.getFullText().slice(start, template.getEnd() - 1);
+        for (const match of source.matchAll(OUT_OF_STOCK_FIELD)) {
+            const from = start + (match.index ?? 0);
+            edits.push({ start: from, end: from + match[0].length, text: OUT_OF_STOCK_FIELD_RENAME.to });
+        }
+    }
+    if (edits.some(edit => edit.text.includes(OUT_OF_STOCK_FIELD_RENAME.to))) {
+        onNameOnlyRename?.();
+    }
+    return edits;
+}
+
+/**
+ * Names imported from `@vendure/core` or `@vendure/common` which v4 renames. When a file imports
+ * one, the import specifier and each use of it are renamed. An aliased import (`X as Y`) keeps its
+ * alias, and only the imported name changes.
+ */
+const RENAMED_IMPORTS = new Map<string, string>([
+    ['MultiChannelStockLocationStrategy', 'MultiStoreStockLocationStrategy'],
+    ['DEFAULT_CHANNEL_TOKEN_KEY', 'DEFAULT_SALES_CHANNEL_TOKEN_KEY'],
+]);
+
+function planRenamedImports(sourceFile: SourceFile): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const declaration of sourceFile.getImportDeclarations()) {
+        const module = declaration.getModuleSpecifierValue();
+        if (module !== '@vendure/core' && !module.startsWith('@vendure/common')) {
+            continue;
+        }
+        for (const specifier of declaration.getNamedImports()) {
+            const from = specifier.getName();
+            const to = RENAMED_IMPORTS.get(from);
+            if (!to) {
+                continue;
+            }
+            const nameNode = specifier.getNameNode();
+            edits.push({ start: nameNode.getStart(), end: nameNode.getEnd(), text: to });
+            if (specifier.getAliasNode()) {
+                continue;
+            }
+            for (const identifier of sourceFile.getDescendantsOfKind(SyntaxKind.Identifier)) {
+                if (
+                    identifier.getText() === from &&
+                    !specifier.containsRange(identifier.getPos(), identifier.getEnd())
+                ) {
+                    edits.push({ start: identifier.getStart(), end: identifier.getEnd(), text: to });
+                }
+            }
+        }
+    }
+    return edits;
+}
+
+/**
+ * Renames the `channelTokenKey` of the `apiOptions` of a config to `salesChannelTokenKey`, which
+ * takes the same value. A config which already sets `salesChannelTokenKey` is left alone and reported with
+ * `onLeft`, since the two cannot both be set.
+ */
+export function planApiOptionsRenames(sourceFile: SourceFile, onLeft?: (line: number) => void): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAssignment)) {
+        const options = assignment.getParent();
+        const owner = options.getParent();
         if (
-            Node.isPropertyAccessExpression(callee) &&
-            callee.getName() === 'restrictToChannel' &&
-            getCoreSymbolName(callee.getExpression().getType()) === 'ChannelAssignmentService'
+            assignment.getName() === 'channelTokenKey' &&
+            Node.isObjectLiteralExpression(options) &&
+            Node.isPropertyAssignment(owner) &&
+            owner.getName() === 'apiOptions'
         ) {
-            const name = callee.getNameNode();
-            edits.push({ start: name.getStart(), end: name.getEnd(), text: 'restrictToStoreMembers' });
+            if (options.getProperty('salesChannelTokenKey')) {
+                onLeft?.(assignment.getStartLineNumber());
+                continue;
+            }
+            const node = assignment.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: 'salesChannelTokenKey' });
         }
     }
     return edits;

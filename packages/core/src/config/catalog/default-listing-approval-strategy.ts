@@ -1,4 +1,4 @@
-import { ListingStatus } from '../../entity/listing/listing.entity';
+import { ListingStatus } from '@vendure/common/lib/generated-types';
 
 import { ListingApprovalStrategy } from './listing-approval-strategy';
 

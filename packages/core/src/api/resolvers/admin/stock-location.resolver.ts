@@ -1,8 +1,10 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
+    MutationAssignStockLocationsToStoresArgs,
     MutationCreateStockLocationArgs,
     MutationDeleteStockLocationArgs,
     MutationDeleteStockLocationsArgs,
+    MutationRemoveStockLocationsFromStoresArgs,
     MutationUpdateStockLocationArgs,
     Permission,
     QueryStockLocationArgs,
@@ -63,5 +65,25 @@ export class StockLocationResolver {
             results.push(await this.stockLocationService.delete(ctx, input));
         }
         return results;
+    }
+
+    @Mutation()
+    @Transaction()
+    @Allow(Permission.UpdateStockLocation)
+    assignStockLocationsToStores(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationAssignStockLocationsToStoresArgs,
+    ) {
+        return this.stockLocationService.assignStockLocationsToStores(ctx, args.input);
+    }
+
+    @Mutation()
+    @Transaction()
+    @Allow(Permission.DeleteStockLocation)
+    removeStockLocationsFromStores(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationRemoveStockLocationsFromStoresArgs,
+    ) {
+        return this.stockLocationService.removeStockLocationsFromStores(ctx, args.input);
     }
 }

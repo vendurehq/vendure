@@ -44,7 +44,7 @@ const storeOwnedProductFragment = graphql(`
     fragment StoreOwnedProduct on Product {
         id
         name
-        enabledInChannel
+        storeListingStatus
         owner {
             kind
             storeId
@@ -212,7 +212,7 @@ const dashboardProductDocument = graphql(`
         product(id: $id) {
             id
             enabled
-            enabledInChannel
+            storeListingStatus
             featuredAsset {
                 id
             }
@@ -232,7 +232,7 @@ const dashboardProductDocument = graphql(`
             variants {
                 id
                 enabled
-                enabledInChannel
+                storeListingStatus
                 sku
                 options {
                     id
@@ -257,7 +257,7 @@ const dashboardProductDocument = graphql(`
                 }
                 trackInventory
                 outOfStockThreshold
-                useGlobalOutOfStockThreshold
+                useStoreOutOfStockThreshold
                 stockLevels {
                     stockOnHand
                     stockLocation {
@@ -500,9 +500,13 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     let storeOptionId: string;
 
     // Lists a Product in a Store, as a global administrator
-    async function listProduct(productId: string, storeId: string) {
+    async function listProduct(
+        productId: string,
+        storeId: string,
+        status: StoreListingStatus = StoreListingStatus.LISTED,
+    ) {
         await adminClient.query(setProductsStoreListingDocument, {
-            input: { productIds: [productId], storeIds: [storeId], status: StoreListingStatus.LISTED },
+            input: { productIds: [productId], storeIds: [storeId], status },
         });
     }
 
@@ -687,13 +691,14 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             }, FORBIDDEN),
         );
 
-        it('a Store admin may set the per-Store values of a global product', async () => {
+        it('a Store admin may pause a global product and set its per-Store values', async () => {
             await asStoreAdmin();
-            const { updateProduct } = await adminClient.query(updateStoreOwnedProductDocument, {
-                input: { id: globalProductId, enabledInChannel: false },
+            await listProduct(globalProductId, SECOND_STORE_ID, StoreListingStatus.PAUSED);
+            const { product } = await adminClient.query(getStoreOwnedProductDocument, {
+                id: globalProductId,
             });
-            expect(updateProduct.enabledInChannel).toBe(false);
-            expect(updateProduct.name).toBe('Global Lamp');
+            expect(product?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
+            expect(product?.name).toBe('Global Lamp');
 
             const { updateProductVariants } = await adminClient.query(updateVariantsDocument, {
                 input: [{ id: globalVariantId, price: 1500 }],
@@ -893,11 +898,12 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 }),
             ).rejects.toThrow(FORBIDDEN);
 
-            // The listing Store sets its own per-Store values.
-            const { updateProduct } = await adminClient.query(updateStoreOwnedProductDocument, {
-                input: { id: storeProductId, enabledInChannel: false },
+            // The listing Store pauses it there.
+            await listProduct(storeProductId, THIRD_STORE_ID, StoreListingStatus.PAUSED);
+            const { product: paused } = await adminClient.query(getStoreOwnedProductDocument, {
+                id: storeProductId,
             });
-            expect(updateProduct.enabledInChannel).toBe(false);
+            expect(paused?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
         });
 
         it(
@@ -916,7 +922,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 await asStoreAdmin();
                 await adminClient.query(updateVariantsDocument, {
                     input: [
-                        { id: globalVariantId, outOfStockThreshold: 5, useGlobalOutOfStockThreshold: false },
+                        { id: globalVariantId, outOfStockThreshold: 5, useStoreOutOfStockThreshold: false },
                     ],
                 });
             }, FORBIDDEN),
@@ -941,7 +947,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             await listProduct(fixtureProductId, SECOND_STORE_ID);
         });
 
-        it('a Store admin saves the full product form with only enabledInChannel changed', async () => {
+        it('a Store admin saves the full product form unchanged', async () => {
             await asStoreAdmin();
             const { product } = await adminClient.query(dashboardProductDocument, { id: fixtureProductId });
             if (!product) {
@@ -951,7 +957,6 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 input: {
                     id: product.id,
                     enabled: product.enabled,
-                    enabledInChannel: false,
                     featuredAssetId: product.featuredAsset?.id,
                     assetIds: product.assets.map(a => a.id),
                     facetValueIds: product.facetValues.map(fv => fv.id),
@@ -964,7 +969,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     })),
                 },
             });
-            expect(updateProduct.enabledInChannel).toBe(false);
+            expect(updateProduct.id).toBe(product.id);
         });
 
         it('a Store admin saves the full variant form with only the price changed', async () => {
@@ -979,7 +984,6 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     {
                         id: variant.id,
                         enabled: variant.enabled,
-                        enabledInChannel: variant.enabledInChannel,
                         sku: variant.sku,
                         optionIds: variant.options.map(o => o.id),
                         featuredAssetId: variant.featuredAsset?.id,
@@ -989,7 +993,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                         price: variant.priceWithTax + 100,
                         trackInventory: variant.trackInventory,
                         outOfStockThreshold: variant.outOfStockThreshold,
-                        useGlobalOutOfStockThreshold: variant.useGlobalOutOfStockThreshold,
+                        useStoreOutOfStockThreshold: variant.useStoreOutOfStockThreshold,
                         stockLevels: variant.stockLevels.map(sl => ({
                             stockOnHand: sl.stockOnHand,
                             stockLocationId: sl.stockLocation.id,

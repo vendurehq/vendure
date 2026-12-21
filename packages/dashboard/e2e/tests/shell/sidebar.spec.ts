@@ -119,7 +119,7 @@ test.describe('Dashboard shell sidebar', () => {
                     page.reload(),
                 ]);
                 expect(request.headers()['vendure-store']).toBe(storeId);
-                expect(request.headers()['vendure-token']).toBeUndefined();
+                expect(request.headers()['vendure-sales-channel-token']).toBeUndefined();
                 // The scope is still covered, so it is kept rather than replaced by the first Store
                 await expect(switcher(page)).toContainText(storeCode);
                 await page.waitForLoadState('networkidle');

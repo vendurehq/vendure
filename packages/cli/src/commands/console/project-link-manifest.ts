@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import * as fsPromises from 'node:fs/promises';
 import path from 'node:path';
 
-import { findProjectDirectoryHints, MONOREPO_PACKAGE_DIRS } from '../../utilities/monorepo-utils.js';
+import { findGitRoot, projectRootOrThrow, resolveProjectRoot } from '../../shared/project-root.js';
 
 import { ConsoleCliError } from './console-cli-error.js';
 import {
@@ -47,51 +47,55 @@ const defaultFileOperations: AtomicFileOperations = {
     unlink: fsPromises.unlink,
 };
 
-export function resolveProjectRoot(cwd: string, selectedProject?: string): string {
+/**
+ * The Vendure project a `vendure console` command works on: the one `project` names, or else the
+ * one found from `cwd`. Refuses a project when a Project Link Manifest above it belongs to another.
+ */
+export function resolveConsoleProjectRoot(cwd: string, selectedProject?: string): string {
     const resolvedCwd = realDirectory(cwd, 'Current working directory');
     let projectRoot: string;
 
     if (selectedProject) {
         projectRoot = realDirectory(path.resolve(resolvedCwd, selectedProject), 'Selected project');
-        assertVendureProject(projectRoot);
-    } else {
-        const nearest = findNearestVendureProject(resolvedCwd);
-        if (nearest) {
-            projectRoot = nearest;
-        } else {
-            const candidates = findWorkspaceVendureProjects(resolvedCwd);
-            if (candidates.length === 0) {
-                throw new ConsoleCliError(
-                    'Could not find a Vendure project. Run this command from a project that depends on @vendure/core, or pass its path as dir.' +
-                        projectDirectoryHint(resolvedCwd),
-                );
-            }
-            if (candidates.length > 1) {
-                throw new ConsoleCliError(
-                    `Multiple Vendure projects were found:\n${candidates
-                        .map(candidate => `   ${candidate}`)
-                        .join('\n')}\nPass the path of one of them as dir.`,
-                );
-            }
-            projectRoot = candidates[0];
+        const selected = resolveProjectRoot(resolvedCwd, { project: selectedProject });
+        if (selected.kind !== 'found') {
+            throw new ConsoleCliError(
+                `${projectRoot} is not a Vendure project with a direct @vendure/core dependency.`,
+            );
         }
+    } else {
+        const found = resolveProjectRoot(resolvedCwd);
+        if (found.kind === 'not-found') {
+            throw new ConsoleCliError(
+                'Could not find a Vendure project. Run this command from a project that depends on @vendure/core, or pass its path as project.' +
+                    projectDirectoryHint(resolvedCwd, found.hints),
+            );
+        }
+        if (found.kind === 'ambiguous') {
+            throw new ConsoleCliError(
+                `Multiple Vendure projects were found:\n${found.candidates
+                    .map(candidate => `   ${candidate}`)
+                    .join('\n')}\nPass the path of one of them as project.`,
+            );
+        }
+        projectRoot = projectRootOrThrow(found, resolvedCwd);
     }
 
     assertNoCrossRootManifest(resolvedCwd, projectRoot);
     return projectRoot;
 }
 
-/** Names the likely project directories, to pass as `dir`. Empty when there are none. */
-function projectDirectoryHint(cwd: string): string {
-    const hints = findProjectDirectoryHints(cwd);
-    if (hints.length === 0) {
+/** Names the likely project directories, to pass as `project`. Empty when there are none. */
+function projectDirectoryHint(cwd: string, hints: string[]): string {
+    const relative = hints.map(hint => path.relative(cwd, hint));
+    if (relative.length === 0) {
         return '';
     }
-    if (hints.length === 1) {
-        return `\nFound a Vendure project in \`${hints[0]}\`. Run the command there, or pass \`${hints[0]}\` as dir.`;
+    if (relative.length === 1) {
+        return `\nFound a Vendure project in \`${relative[0]}\`. Run the command there, or pass \`${relative[0]}\` as project.`;
     }
-    const list = hints.map(hint => `   ${hint}`).join('\n');
-    return `\nFound Vendure projects in:\n${list}\nRun the command in one of them, or pass its path as dir, for example \`${hints[0]}\`.`;
+    const list = relative.map(hint => `   ${hint}`).join('\n');
+    return `\nFound Vendure projects in:\n${list}\nRun the command in one of them, or pass its path as project, for example \`${relative[0]}\`.`;
 }
 
 export function getProjectLinkManifestPath(projectRoot: string): string {
@@ -221,52 +225,6 @@ export function removeProjectLinkManifest(projectRoot: string): void {
     fs.unlinkSync(getProjectLinkManifestPath(projectRoot));
 }
 
-function findNearestVendureProject(start: string): string | undefined {
-    let current = start;
-    while (true) {
-        if (hasVendureCoreDependency(current)) {
-            return current;
-        }
-        const parent = path.dirname(current);
-        if (parent === current) {
-            return undefined;
-        }
-        current = parent;
-    }
-}
-
-function findWorkspaceVendureProjects(root: string): string[] {
-    const candidates = new Set<string>();
-    for (const packageDir of MONOREPO_PACKAGE_DIRS) {
-        const container = path.join(root, packageDir);
-        if (!fs.existsSync(container)) {
-            continue;
-        }
-        for (const entry of fs.readdirSync(container, { withFileTypes: true })) {
-            if (!entry.isDirectory()) {
-                continue;
-            }
-            const candidate = path.join(container, entry.name);
-            if (hasVendureCoreDependency(candidate)) {
-                candidates.add(fs.realpathSync(candidate));
-                continue;
-            }
-            if (entry.name.startsWith('@')) {
-                for (const scopedEntry of fs.readdirSync(candidate, { withFileTypes: true })) {
-                    if (!scopedEntry.isDirectory()) {
-                        continue;
-                    }
-                    const scopedCandidate = path.join(candidate, scopedEntry.name);
-                    if (hasVendureCoreDependency(scopedCandidate)) {
-                        candidates.add(fs.realpathSync(scopedCandidate));
-                    }
-                }
-            }
-        }
-    }
-    return [...candidates].sort((a, b) => a.localeCompare(b));
-}
-
 function assertNoCrossRootManifest(cwd: string, projectRoot: string): void {
     const targetManifest = getProjectLinkManifestPath(projectRoot);
     const boundary = findManifestSearchBoundary(cwd, projectRoot);
@@ -307,20 +265,6 @@ function findManifestSearchBoundary(cwd: string, projectRoot: string): string {
     return cwd;
 }
 
-export function findGitRoot(start: string): string | undefined {
-    let current = start;
-    while (true) {
-        if (fs.existsSync(path.join(current, '.git'))) {
-            return current;
-        }
-        const parent = path.dirname(current);
-        if (parent === current) {
-            return undefined;
-        }
-        current = parent;
-    }
-}
-
 function pathsOverlap(first: string, second: string): boolean {
     return isPathWithin(first, second) || isPathWithin(second, first);
 }
@@ -331,31 +275,6 @@ function isPathWithin(parent: string, candidate: string): boolean {
         relative === '' ||
         (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
     );
-}
-
-function assertVendureProject(projectRoot: string): void {
-    if (!hasVendureCoreDependency(projectRoot)) {
-        throw new ConsoleCliError(
-            `${projectRoot} is not a Vendure project with a direct @vendure/core dependency.`,
-        );
-    }
-}
-
-function hasVendureCoreDependency(projectRoot: string): boolean {
-    const packageJsonPath = path.join(projectRoot, 'package.json');
-    if (!fs.existsSync(packageJsonPath)) {
-        return false;
-    }
-    try {
-        const packageJson = fs.readJsonSync(packageJsonPath);
-        return Boolean(
-            packageJson.dependencies?.['@vendure/core'] ??
-            packageJson.devDependencies?.['@vendure/core'] ??
-            packageJson.optionalDependencies?.['@vendure/core'],
-        );
-    } catch {
-        return false;
-    }
 }
 
 function realDirectory(directory: string, label: string): string {

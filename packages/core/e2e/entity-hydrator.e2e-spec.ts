@@ -470,7 +470,9 @@ describe('Entity hydration', () => {
                 quantity: 1,
             });
             orderResultGuard.assertSuccess(addItemToOrder);
-            await shopClient.query(setShippingMethodDocument, { id: ['T_1'] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: 'T_1' }],
+            });
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const order = await server.app
                 .get(OrderService)

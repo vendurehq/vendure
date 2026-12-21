@@ -4,7 +4,7 @@ import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
+import { getScopedEntities } from '../entity/scoped-entity-registry';
 
 import { escTable, MigrationSql, withSqliteForeignKeysOff } from './migration-sql';
 import {
@@ -212,7 +212,7 @@ function storeRecordColumns(
     dataSource: DataSource,
 ): Array<{ metadata: EntityMetadata; column: ColumnMetadata }> {
     const result: Array<{ metadata: EntityMetadata; column: ColumnMetadata }> = [];
-    for (const target of getStoreRecordEntities()) {
+    for (const target of getScopedEntities('storeRecord')) {
         if (!dataSource.hasMetadata(target)) {
             continue;
         }

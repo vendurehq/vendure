@@ -641,9 +641,9 @@ describe('@vendure/email', () => {
             );
             const methods = await shop(`query { eligibleShippingMethods { id } }`);
             await shop(
-                `mutation ($id: [ID!]!) { setOrderShippingMethod(shippingMethodId: $id) { ${fragment} } }`,
+                `mutation ($shippingMethods: [ShippingMethodSelectionInput!]!) { setOrderShippingMethod(shippingMethods: $shippingMethods) { ${fragment} } }`,
                 {
-                    id: [methods[0].id],
+                    shippingMethods: [{ shippingMethodId: methods[0].id }],
                 },
             );
             await shop(`mutation { transitionOrderToState(state: "ArrangingPayment") { ${fragment} } }`);
@@ -880,8 +880,8 @@ describe('@vendure/email', () => {
             );
             const methods = await shop(`query { eligibleShippingMethods { id } }`);
             await shop(
-                `mutation ($id: [ID!]!) { setOrderShippingMethod(shippingMethodId: $id) { ${fragment} } }`,
-                { id: [methods[0].id] },
+                `mutation ($shippingMethods: [ShippingMethodSelectionInput!]!) { setOrderShippingMethod(shippingMethods: $shippingMethods) { ${fragment} } }`,
+                { shippingMethods: [{ shippingMethodId: methods[0].id }] },
             );
             await shop(`mutation { transitionOrderToState(state: "ArrangingPayment") { ${fragment} } }`);
             // A declined payment is an error result, but the Payment is stored

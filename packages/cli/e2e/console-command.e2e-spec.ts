@@ -35,8 +35,8 @@ describe('CLI Console Command E2E', () => {
 
         const link = await testProject.runCliCommand(['console', 'link', '--help']);
         expect(link.exitCode).toBe(0);
-        expect(link.stdout).toContain('--dir');
-        expect(link.stdout).toContain('--project <id|slug>');
+        expect(link.stdout).toContain('--project');
+        expect(link.stdout).toContain('--console-project <id|slug>');
         expect(link.stdout).toContain('--organization');
         expect(link.stdout).toContain('--replace-link');
         expect(link.stdout).not.toContain('--force');
@@ -79,8 +79,8 @@ describe('CLI Console Command E2E', () => {
         expect(testProject.readFile('.vendure/credentials.json')).toBe('machine-local');
     });
 
-    // The plugins of the project that --dir names load, also from a working directory outside it.
-    it("runs the afterConsoleLink hook of the --dir project's plugin, from outside the project", () => {
+    // The plugins of the project that --project names load, also from a working directory outside it.
+    it("runs the afterConsoleLink hook of the --project project's plugin, from outside the project", () => {
         testProject = createTestProject('console-hook');
         installCliPluginFixture(testProject, 'console-hook-cli-plugin');
         testProject.writeFile('.vendure/project.json', MANIFEST);
@@ -93,7 +93,7 @@ describe('CLI Console Command E2E', () => {
                     join(import.meta.dirname, '..', 'dist', 'cli.js'),
                     'console',
                     'link',
-                    '--dir',
+                    '--project',
                     testProject.projectDir,
                     '--json',
                 ],
@@ -120,25 +120,11 @@ describe('CLI Console Command E2E', () => {
             });
             expect(JSON.parse(testProject.readFile('console-hook-ran.json'))).toEqual({
                 outcome: 'repaired',
-                options: { dir: testProject.projectDir },
+                options: { project: testProject.projectDir },
             });
         } finally {
             rmSync(outside, { recursive: true, force: true });
             rmSync(configDir, { recursive: true, force: true });
         }
-    });
-
-    it('refuses a --project that is a directory, and points to --dir', async () => {
-        testProject = createTestProject('console-project-dir');
-
-        const result = await testProject.runCliCommand(['console', 'link', '--project', '.', '--json'], {
-            expectError: true,
-        });
-
-        expect(result.exitCode).toBe(1);
-        expect(envelopeOf(result.stdout)).toMatchObject({
-            status: 'error',
-            error: { code: 'console.project-is-directory' },
-        });
     });
 });

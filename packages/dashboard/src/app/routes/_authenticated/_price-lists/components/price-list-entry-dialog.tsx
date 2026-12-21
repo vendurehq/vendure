@@ -25,7 +25,10 @@ export interface PriceListEntryDialogProps {
     /** False for base and global lists, which have no percentage entries. */
     allowPercentage: boolean;
     isSaving: boolean;
-    onSave: (entry: PriceListEntryFormValue) => Promise<unknown>;
+    /** Why the last save was refused because another admin changed the entry meanwhile. */
+    conflict?: string;
+    /** Resolves true when the entry is saved, which closes the dialog. */
+    onSave: (entry: PriceListEntryFormValue) => Promise<boolean>;
 }
 
 const emptyEntry: PriceListEntryFormValue = {
@@ -49,6 +52,7 @@ export function PriceListEntryDialog({
     currencyCode,
     allowPercentage,
     isSaving,
+    conflict,
     onSave,
 }: Readonly<PriceListEntryDialogProps>) {
     const { t } = useLingui();
@@ -159,13 +163,19 @@ export function PriceListEntryDialog({
                         />
                     </Field>
                 </FieldGroup>
+                {conflict && (
+                    <p className="text-sm text-destructive" data-testid="price-list-entry-conflict">
+                        {conflict}
+                    </p>
+                )}
                 <DialogFooter>
                     <Button
                         type="button"
                         disabled={!value.productVariantId || isSaving}
                         onClick={async () => {
-                            await onSave(value);
-                            onOpenChange(false);
+                            if (await onSave(value)) {
+                                onOpenChange(false);
+                            }
                         }}
                     >
                         <Trans>Save price</Trans>

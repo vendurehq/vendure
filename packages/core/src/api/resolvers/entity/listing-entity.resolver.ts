@@ -10,9 +10,11 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { TranslatorService } from '../../../service/helpers/translator/translator.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { SellerService } from '../../../service/services/seller.service';
+import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -21,10 +23,16 @@ export class ListingEntityResolver {
     constructor(
         private productVariantService: ProductVariantService,
         private sellerService: SellerService,
+        private storeService: StoreService,
         private connection: TransactionalConnection,
         private translator: TranslatorService,
         private requestContextCache: RequestContextCacheService,
     ) {}
+
+    @ResolveField()
+    async store(@Ctx() ctx: RequestContext, @Parent() listing: Listing): Promise<Store | undefined> {
+        return (await this.storeService.getStoreScope(ctx, listing.storeId)).store;
+    }
 
     @ResolveField()
     async productVariant(
@@ -100,7 +108,7 @@ export class ListingEntityResolver {
                         const translated = await Promise.all(
                             raws.map(async raw =>
                                 this.translator.translate(
-                                    await this.productVariantService.applyChannelPriceAndTax(raw, ctx),
+                                    await this.productVariantService.applyStorePriceAndTax(raw, ctx),
                                     ctx,
                                     ['product'],
                                 ),

@@ -59,7 +59,7 @@ describe('Stock control (multi-location)', () => {
     async function setFirstEligibleShippingMethod() {
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         await shopClient.query(setShippingMethodDocument, {
-            id: [eligibleShippingMethods[0].id],
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
         });
     }
 
@@ -251,7 +251,7 @@ describe('Stock control (multi-location)', () => {
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
             await shopClient.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods[0].id],
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
             });
             await shopClient.query(transitionToStateDocument, {
                 state: 'ArrangingPayment',

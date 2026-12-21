@@ -1,7 +1,7 @@
-import { log } from '@clack/prompts';
 import { SourceFile, SyntaxKind } from 'ts-morph';
 
 import { addImportsToFile } from '../../../../utilities/ast-utils.js';
+import { report } from '../../shared/report.js';
 
 /**
  * Radix namespace → flat component name mapping.
@@ -250,7 +250,7 @@ function rewriteNamespaceUsages(sourceFile: SourceFile, namespaceName: string): 
         if (suffix === undefined) {
             // Unknown member — use NamespaceMember as the flat name and warn
             flatName = `${namespaceName}${memberName}`;
-            log.warn(
+            report.warn(
                 `${sourceFile.getFilePath()}:${pa.getStartLineNumber()} — ` +
                     `Unknown namespace member ${namespaceName}.${memberName}, mapped to ${flatName}`,
             );

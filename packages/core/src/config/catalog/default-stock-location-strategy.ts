@@ -10,13 +10,13 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { OrderLineStockLedger } from '../../service/helpers/utils/order-line-stock-ledger';
+import { resolveOutOfStockThreshold } from '../../service/helpers/utils/out-of-stock-threshold';
+import { getStockSettings } from '../../service/helpers/utils/stock-settings';
+import { resolveTrackInventory } from '../../service/helpers/utils/track-inventory';
 import type { GlobalSettingsService, StockLevelService } from '../../service/index';
 import { Logger } from '../logger/vendure-logger';
 
-import { resolveOutOfStockThreshold } from './out-of-stock-threshold';
 import { AvailableStock, LocationWithQuantity, StockLocationStrategy } from './stock-location-strategy';
-import { getStockSettings } from './stock-settings';
-import { resolveTrackInventory } from './track-inventory';
 
 const loggerCtx = 'StockLocationStrategy';
 
@@ -337,7 +337,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
 /**
  * @description
  * The DefaultStockLocationStrategy was the default implementation of the {@link StockLocationStrategy}
- * prior to the introduction of the {@link MultiChannelStockLocationStrategy}.
+ * prior to the introduction of the {@link MultiStoreStockLocationStrategy}.
  * It assumes only a single StockLocation and that all stock is allocated from that location. When
  * more than one StockLocation or Store is used, it will not behave as expected.
  *

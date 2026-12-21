@@ -22,7 +22,7 @@ export const upgradeVerifyDefinition = defineCommand({
         'in the project. A blocker fails the run.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration', 'check'],
     behavior: 'readonly',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./upgrade-verify.schema.js'),
     errors: [
         configUnreadable,

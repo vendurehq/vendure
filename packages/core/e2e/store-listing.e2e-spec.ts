@@ -5,7 +5,8 @@ import {
     LanguageCode,
     OwnerKind,
     Permission,
-    StoreGlobalCatalog,
+    SortOrder,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -26,6 +27,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createCollectionDocument,
@@ -59,7 +61,7 @@ const listingsWithVariantDocument = graphql(`
 `);
 
 const productStoreListingsDocument = graphql(`
-    query StoreListingProductListings($productId: ID!, $options: StoreListingListOptions) {
+    query StoreListingProductListings($productId: ID!, $options: StoreListOptions) {
         productStoreListings(productId: $productId, options: $options) {
             totalItems
             items {
@@ -85,7 +87,7 @@ const productStoreListingsDocument = graphql(`
 `);
 
 const variantStoreListingsDocument = graphql(`
-    query StoreListingVariantListings($productVariantId: ID!, $options: StoreListingListOptions) {
+    query StoreListingVariantListings($productVariantId: ID!, $options: StoreListOptions) {
         productVariantStoreListings(productVariantId: $productVariantId, options: $options) {
             totalItems
             items {
@@ -166,7 +168,7 @@ const productStoreIdsDocument = graphql(`
 `);
 
 const setGlobalCatalogDocument = graphql(`
-    mutation StoreListingSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+    mutation StoreListingSetGlobalCatalog($id: ID!, $globalCatalog: AssortmentMode!) {
         updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
             id
         }
@@ -182,10 +184,27 @@ const createVariantsWithoutCurrencyDocument = graphql(`
     }
 `);
 
+const collectionStoreListingStatusDocument = graphql(`
+    query CollectionStoreListingStatus($id: ID!) {
+        collection(id: $id) {
+            id
+            storeListingStatus
+        }
+    }
+`);
+
+const shopCollectionDocument = shopGraphql(`
+    query ShopCollection($id: ID!) {
+        collection(id: $id) {
+            id
+        }
+    }
+`);
+
 const FORBIDDEN = 'You are not currently authorized to perform this action';
 
 describe('Store listing API', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
     const productEvents: ProductStoreEvent[] = [];
     const storeAdmin = { emailAddress: 'selected-admin@test.com', password: 'test' };
     // T_1 (Laptop) has four variants. Both are global Products.
@@ -196,6 +215,19 @@ describe('Store listing API', () => {
     let marketplace: MarketplaceFixture;
 
     const numericId = (id: string) => Number(id.replace('T_', ''));
+
+    // How the ONLY Store lists the Collection, as its Admin API and its Shop API see it
+    async function collectionInSelectedStore(id: string) {
+        adminClient.setStoreHeader(selectedStoreId);
+        try {
+            const { collection } = await adminClient.query(collectionStoreListingStatusDocument, { id });
+            shopClient.setSalesChannelToken('listing-selected');
+            const { collection: shopCollection } = await shopClient.query(shopCollectionDocument, { id });
+            return { status: collection?.storeListingStatus, inShop: shopCollection != null };
+        } finally {
+            adminClient.setStoreHeader(undefined);
+        }
+    }
 
     function repository<T extends object>(entity: new (...args: any[]) => T) {
         return server.app.get(TransactionalConnection).rawConnection.getRepository(entity);
@@ -215,9 +247,10 @@ describe('Store listing API', () => {
     }
 
     async function listingsByCode(options?: { storeCode?: string; skip?: number; take?: number }) {
+        const { storeCode, ...page } = options ?? {};
         const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
             productId,
-            options,
+            options: { ...page, filter: storeCode ? { code: { contains: storeCode } } : undefined },
         });
         return new Map(productStoreListings.items.map(item => [item.storeCode, item]));
     }
@@ -237,10 +270,10 @@ describe('Store listing API', () => {
         allStoreId = await createStore('listing-all');
         await adminClient.query(setGlobalCatalogDocument, {
             id: allStoreId,
-            globalCatalog: StoreGlobalCatalog.ALL,
+            globalCatalog: AssortmentMode.ALL_EXCEPT,
         });
 
-        // An administrator of the SELECTED Store only, with a Role that Store owns
+        // An administrator of the ONLY Store only, with a Role that Store owns
         adminClient.setSalesChannelToken('listing-selected');
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
@@ -268,11 +301,11 @@ describe('Store listing API', () => {
     });
 
     describe('reading', () => {
-        it('a global context reads every Store, with the implicit listings of an ALL Store', async () => {
+        it('a global context reads every Store, with the implicit listings of an ALL_EXCEPT Store', async () => {
             const rows = await listingsByCode();
             expect(rows.get('listing-all')).toEqual({
                 productId,
-                store: { id: allStoreId, code: 'listing-all', globalCatalog: StoreGlobalCatalog.ALL },
+                store: { id: allStoreId, code: 'listing-all', globalCatalog: AssortmentMode.ALL_EXCEPT },
                 storeId: allStoreId,
                 storeCode: 'listing-all',
                 status: StoreListingStatus.LISTED,
@@ -294,7 +327,7 @@ describe('Store listing API', () => {
         it('a variant reads the same way', async () => {
             const { productVariantStoreListings } = await adminClient.query(variantStoreListingsDocument, {
                 productVariantId: variantIds[0],
-                options: { storeCode: 'listing-' },
+                options: { filter: { code: { contains: 'listing-' } } },
             });
             expect(productVariantStoreListings.totalItems).toBe(2);
             expect(productVariantStoreListings.items).toEqual([
@@ -335,11 +368,11 @@ describe('Store listing API', () => {
             });
             const { productVariantStoreListings } = await adminClient.query(variantStoreListingsDocument, {
                 productVariantId: kettle.variantId,
-                options: { storeCode: 'megamart' },
+                options: { filter: { code: { contains: 'megamart' } } },
             });
             expect(productVariantStoreListings.items[0].sellerListings).toEqual([
-                { sellerId: acme.id, status: ListingStatus.APPROVED },
-                { sellerId: marketplace.bolt.id, status: ListingStatus.APPROVED },
+                { sellerId: acme.id, status: ListingStatus.LISTED },
+                { sellerId: marketplace.bolt.id, status: ListingStatus.LISTED },
             ]);
             const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
                 productId: kettle.productId,
@@ -394,7 +427,7 @@ describe('Store listing API', () => {
                 if (store === megaMart) {
                     await adminClient.query(setListingStatusDocument, {
                         id: createListing.id,
-                        status: ListingStatus.APPROVED,
+                        status: ListingStatus.LISTED,
                     });
                 }
             }
@@ -420,7 +453,7 @@ describe('Store listing API', () => {
             ]);
             const page = await adminClient.query(productStoreListingsDocument, {
                 productId: sellerProductId,
-                options: { storeCode: 'OUT' },
+                options: { filter: { code: { contains: 'OUT' } } },
             });
             expect(page.productStoreListings.items.map(i => i.storeId)).toEqual([outlet.id]);
         });
@@ -528,7 +561,7 @@ describe('Store listing API', () => {
                 input: {
                     code: 'acme-seller-only',
                     description: 'Acme seller only',
-                    permissions: [Permission.ReadCatalog, Permission.ReadProduct, Permission.UpdateListing],
+                    permissions: [Permission.ReadCatalog, Permission.ReadProduct, Permission.CreateListing],
                 },
             });
             const email = 'acme-seller-only@test.com';
@@ -592,7 +625,7 @@ describe('Store listing API', () => {
             }
         });
 
-        it('forbids a Seller-only admin with an APPROVED Listing in selectedStore from listing its private Store-owned variant with the Store header', async () => {
+        it('forbids a Seller-only admin with a LISTED Listing in selectedStore from listing its private Store-owned variant with the Store header', async () => {
             const { acme } = marketplace;
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
@@ -606,7 +639,7 @@ describe('Store listing API', () => {
             });
             await adminClient.query(setListingStatusDocument, {
                 id: `T_${ownListingRow.id}`,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
 
             const { createProduct: storeProduct } = await adminClient.query(createProductDocument, {
@@ -687,14 +720,14 @@ describe('Store listing API', () => {
                 adminClient.setSalesChannelToken(null);
                 adminClient.setSellerHeader(acme.id);
 
-                // Store without an APPROVED Listing rejects the Store header with ForbiddenError
+                // Store without a LISTED Listing rejects the Store header with ForbiddenError
                 adminClient.setStoreHeader(allStoreId);
                 await assertThrowsWithMessage(
                     () => adminClient.query(listingsWithVariantDocument, { options: { take: 10 } }),
                     FORBIDDEN,
                 )();
 
-                // Store with an APPROVED Listing accepts the Store header (ctx.store is populated)
+                // Store with a LISTED Listing accepts the Store header (ctx.store is populated)
                 adminClient.setStoreHeader(selectedStoreId);
                 const { listings } = await adminClient.query(listingsWithVariantDocument, {
                     options: { take: 50 },
@@ -753,7 +786,7 @@ describe('Store listing API', () => {
     });
 
     describe('writing', () => {
-        it('pausing in an ALL Store writes one row, and resuming puts it back on sale', async () => {
+        it('pausing in an ALL_EXCEPT Store writes one row, and resuming puts it back on sale', async () => {
             productEvents.length = 0;
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: { productIds: [productId], storeIds: [allStoreId], status: StoreListingStatus.PAUSED },
@@ -773,7 +806,10 @@ describe('Store listing API', () => {
             ]);
             expect(await repository(Listing).countBy({ productVariantId: 1, storeId })).toBe(0);
             await vi.waitFor(() => expect(productEvents.length).toBe(1));
-            expect(productEvents[0].listed).toEqual({ before: true, after: false });
+            expect(productEvents[0].status).toEqual({
+                before: StoreListingStatus.LISTED,
+                after: StoreListingStatus.PAUSED,
+            });
 
             const { setProductsStoreListing: resumed } = await adminClient.query(
                 setProductsStoreListingDocument,
@@ -789,7 +825,7 @@ describe('Store listing API', () => {
             expect(await repository(ProductStore).countBy({ productId: 1, storeId })).toBe(1);
         });
 
-        it('lists a Product and its variants in a SELECTED Store', async () => {
+        it('lists a Product and its variants in an ONLY Store', async () => {
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [productId],
@@ -833,7 +869,7 @@ describe('Store listing API', () => {
             expect(rows.get('listing-selected')?.variants).toEqual({ listed: 3, paused: 1, notListed: 0 });
         });
 
-        it('unlisting removes a Product from a SELECTED Store', async () => {
+        it('unlisting removes a Product from an ONLY Store', async () => {
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [productId],
@@ -849,7 +885,7 @@ describe('Store listing API', () => {
             expect(product?.storeIds).not.toContain(selectedStoreId);
         });
 
-        it('unlisting in an ALL Store pauses the Product, which stays in the Store', async () => {
+        it('unlisting in an ALL_EXCEPT Store pauses the Product, which stays in the Store', async () => {
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [productId],
@@ -866,7 +902,7 @@ describe('Store listing API', () => {
             });
         });
 
-        it('lists and unlists Collections in a Store', async () => {
+        it('lists, pauses and unlists Collections in a Store', async () => {
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
                     filters: [],
@@ -878,17 +914,87 @@ describe('Store listing API', () => {
             const collectionId = numericId(createCollection.id);
             const storeId = numericId(selectedStoreId);
             await adminClient.query(setCollectionsStoreListingDocument, {
-                input: { collectionIds: [createCollection.id], storeIds: [selectedStoreId], listed: true },
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
             });
-            expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(1);
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: true }),
+            ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.LISTED,
+                inShop: true,
+            });
+            // A paused Collection keeps its row in the Store, hidden
             await adminClient.query(setCollectionsStoreListingDocument, {
-                input: { collectionIds: [createCollection.id], storeIds: [selectedStoreId], listed: false },
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.PAUSED,
+                },
+            });
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: false }),
+            ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.PAUSED,
+                inShop: false,
+            });
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
+            });
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: true }),
+            ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.LISTED,
+                inShop: true,
+            });
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
             });
             expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(0);
+            // Out of the Store, the Store's Admin API does not find it either
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: undefined,
+                inShop: false,
+            });
+            // Pausing a Collection which is not in the Store adds it, hidden
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.PAUSED,
+                },
+            });
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: false }),
+            ]);
+            expect(await collectionInSelectedStore(createCollection.id)).toEqual({
+                status: StoreListingStatus.PAUSED,
+                inShop: false,
+            });
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
+            });
         });
 
         // The default Store is an ordinary Store: the Store listing API unlists from it too. It
-        // lists the whole global catalog (ALL), so unlisting pauses, as in any ALL Store.
+        // lists the whole global catalog (ALL_EXCEPT), so unlisting pauses, as in any ALL_EXCEPT Store.
         it('unlists Products, variants and Collections in the default Store', async () => {
             const defaultStoreId = 'T_1';
             const storeId = numericId(defaultStoreId);
@@ -938,7 +1044,11 @@ describe('Store listing API', () => {
             });
             const collectionId = numericId(createCollection.id);
             await adminClient.query(setCollectionsStoreListingDocument, {
-                input: { collectionIds: [createCollection.id], storeIds: [defaultStoreId], listed: false },
+                input: {
+                    collectionIds: [createCollection.id],
+                    storeIds: [defaultStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
             });
             expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
                 expect.objectContaining({ enabled: false }),
@@ -989,7 +1099,7 @@ describe('Store listing API', () => {
     });
 
     describe('a Store administrator', () => {
-        // A SELECTED Store which does not have the Product
+        // An ONLY Store which does not have the Product
         let otherStoreId: string;
 
         beforeAll(async () => {
@@ -1085,7 +1195,11 @@ describe('Store listing API', () => {
             assertThrowsWithMessage(
                 () =>
                     adminClient.query(setCollectionsStoreListingDocument, {
-                        input: { collectionIds: ['T_2'], storeIds: [selectedStoreId], listed: false },
+                        input: {
+                            collectionIds: ['T_2'],
+                            storeIds: [selectedStoreId],
+                            status: StoreListingStatus.NOT_LISTED,
+                        },
                     }),
                 FORBIDDEN,
             ),
@@ -1169,7 +1283,7 @@ describe('Store listing API', () => {
         it('pages the Stores by code', async () => {
             const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
                 productId,
-                options: { storeCode: 'page-', skip: 3, take: 3 },
+                options: { filter: { code: { contains: 'page-' } }, skip: 3, take: 3 },
             });
             expect(productStoreListings.totalItems).toBe(46);
             expect(productStoreListings.items.map(i => i.storeCode)).toEqual([
@@ -1179,17 +1293,20 @@ describe('Store listing API', () => {
             ]);
         });
 
-        it('matches the Store code without case, and takes % and _ literally', async () => {
-            const totalFor = async (storeCode: string) => {
-                const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
-                    productId,
-                    options: { storeCode },
-                });
-                return productStoreListings.totalItems;
-            };
-            expect(await totalFor('PAGE-')).toBe(46);
-            expect(await totalFor('page_')).toBe(0);
-            expect(await totalFor('page%')).toBe(0);
+        it('matches the Store code without case', async () => {
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId,
+                options: { filter: { code: { contains: 'PAGE-' } } },
+            });
+            expect(productStoreListings.totalItems).toBe(46);
+        });
+
+        it('sorts the Stores as the options say', async () => {
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId,
+                options: { filter: { code: { contains: 'page-' } }, sort: { code: SortOrder.DESC }, take: 2 },
+            });
+            expect(productStoreListings.items.map(i => i.storeCode)).toEqual(['page-45', 'page-44']);
         });
 
         it('reads a page of 50 Stores with as many queries as a page of 5', async () => {

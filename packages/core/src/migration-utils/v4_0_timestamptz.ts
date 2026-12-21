@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 // One-time v4.0 migration helper: converts Postgres `timestamp` columns to `timestamptz`.
-// It must stay exported: user migrations import it directly. Every function is a no-op on a
+// It is exported from `@vendure/core/upgrade` for all of 4.x, because user migrations import it
+// directly, and removed in 5.0. Every function is a no-op on a
 // database that has already been migrated, and on databases other than Postgres.
 import { DataSource, QueryRunner } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
@@ -257,7 +258,7 @@ function isTimestamptz(column: ColumnMetadata) {
  *
  * @example
  * ```ts
- * import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '\@vendure/core';
+ * import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '\@vendure/core/upgrade';
  *
  * export class Timestamptz1700000000000 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner) {

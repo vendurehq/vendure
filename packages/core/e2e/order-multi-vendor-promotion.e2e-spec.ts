@@ -308,9 +308,12 @@ describe('Multi-vendor order promotions', () => {
 
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [
-                eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id,
-                eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!.id,
+            shippingMethods: [
+                { shippingMethodId: eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id },
+                {
+                    shippingMethodId: eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!
+                        .id,
+                },
             ],
         });
         orderResultGuard.assertSuccess(setOrderShippingMethod);
@@ -426,9 +429,16 @@ describe('Multi-vendor order promotions', () => {
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
             await shopClient.query(setShippingMethodDocument, {
-                id: [
-                    eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id,
-                    eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!.id,
+                shippingMethods: [
+                    {
+                        shippingMethodId: eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!
+                            .id,
+                    },
+                    {
+                        shippingMethodId: eligibleShippingMethods.find(
+                            m => m.code === 'alices-wares-shipping',
+                        )!.id,
+                    },
                 ],
             });
             const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {

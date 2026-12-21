@@ -233,10 +233,6 @@ msgstr "Loyihani o'chirish"
 msgid "Projects"
 msgstr "Loyihalar"
 
-#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
-#~ msgid "shipping methods"
-#~ msgstr "yetkazib berish usuli"
-
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #~ msgid "New store"
@@ -254,7 +250,6 @@ msgstr "Savdo kanalining standart bozori boshqa bo'lishi mumkin."
 msgid "Updated"
 msgstr "Yangilandi"
 
-#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Failed to update global settings"
 msgstr "Global sozlamalarni yangilab bo'lmadi"
@@ -438,6 +433,10 @@ msgstr "{0, plural, one {{1} ta ombor joylashuvini o'chirib bo'lmadi: {messages}
 msgid "Shared"
 msgstr ""
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select sales channels"
+msgstr ""
+
 #. placeholder {0}: store.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
@@ -597,7 +596,7 @@ msgstr "Buyurtmani simulyatsiya qilib, ushbu yetkazib berish usuli mosligini va 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Stock Locations"
-msgstr ""
+msgstr "Zaxira joylashuvlari"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
@@ -1417,6 +1416,7 @@ msgstr ""
 msgid "{0} sells to {names}"
 msgstr "{0} savdo hududi: {names}"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Assortment list"
 msgstr ""
@@ -1562,13 +1562,9 @@ msgstr "To'lov muvofiqligi tekshiruvchisi"
 msgid "Default tax zone"
 msgstr "Standart soliq hududi"
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
-#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-#~ msgid "Sales channels"
-#~ msgstr ""
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Sales channels"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Close without copying"
@@ -1586,6 +1582,7 @@ msgstr "Buyurtma qoralamasi yakunlashga tayyor"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -1788,10 +1785,6 @@ msgstr ""
 msgid "Enter the transaction ID for this refund settlement"
 msgstr "Ushbu pul qaytarish uchun tranzaksiya ID raqamini kiriting"
 
-#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
-#~ msgid "Your API Key"
-#~ msgstr "Sizning API kalitingiz"
-
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
 msgstr "Ushbu qoralama buyurtma o'chirilsinmi?"
@@ -1878,8 +1871,8 @@ msgstr "Keyin ustun qo'shish"
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Approved"
-msgstr ""
+#~ msgid "Approved"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1924,6 +1917,10 @@ msgstr "Narxlarni moslash"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this Market"
 msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
@@ -2504,10 +2501,6 @@ msgstr "Eni"
 msgid "a global admin"
 msgstr ""
 
-#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-#~ msgid "facets"
-#~ msgstr "faset"
-
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each Store has its own value."
 msgstr ""
@@ -2571,6 +2564,9 @@ msgstr "Rasmlar"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr ""
@@ -2908,7 +2904,7 @@ msgstr "Qo'shimcha to'lov"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "Payment Methods"
-msgstr ""
+msgstr "To'lov usullari"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -3138,10 +3134,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "Qoralama buyurtmani o'chirish"
-
-#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
-#~ msgid "collections"
-#~ msgstr "to'plam"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -3716,6 +3708,10 @@ msgstr "Soliq bilan"
 msgid "Out of stock"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Someone else set it to {amount} while you were editing. Save price saves your change."
+msgstr ""
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "New tax category"
@@ -3783,7 +3779,7 @@ msgstr "Maxsus maydonlarni o'rnatish"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collections"
-msgstr ""
+msgstr "to'plam"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/data-input/struct-form-input.tsx
@@ -4278,9 +4274,9 @@ msgstr "Optsiya guruhlarini olib tashlab bo'lmadi"
 msgid "Order delivered"
 msgstr "Buyurtma yetkazib berildi"
 
-#: src/app/routes/_authenticated/_markets/markets.tsx
-#~ msgid "Search markets..."
-#~ msgstr ""
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Search markets..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Transfer to {name}"
@@ -4351,10 +4347,6 @@ msgstr "Zaxira joylashuvi yangilandi"
 #: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
 msgid "Created a copy of the price list"
 msgstr ""
-
-#: src/lib/components/data-table/data-table-bulk-action-item.tsx
-#~ msgid "Confirm Action"
-#~ msgstr "Amalni tasdiqlash"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Successfully updated country"
@@ -5132,6 +5124,7 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Failed to delete the price"
 msgstr "Narxni o‘chirib bo‘lmadi"
 
@@ -5142,7 +5135,7 @@ msgstr "Narxni o‘chirib bo‘lmadi"
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Facets"
-msgstr ""
+msgstr "faset"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 #~ msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
@@ -5385,8 +5378,8 @@ msgid "Changed by someone else since you opened it"
 msgstr "Siz ochganingizdan keyin boshqa kishi tomonidan o‘zgartirilgan"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "Exclusions"
-msgstr ""
+#~ msgid "Exclusions"
+#~ msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied view \"{viewName}\""
@@ -5964,10 +5957,6 @@ msgstr "Hududdan mamlakatlarni olib tashlab boʻlmadi"
 msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
 msgstr ""
 
-#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
-#~ msgid "promotions"
-#~ msgstr "aksiya"
-
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Failed to create promotion"
@@ -6019,7 +6008,7 @@ msgstr "{columnName} ustuni uchun filtr mezonlarini belgilang"
 #~ msgid "Link href"
 #~ msgstr "Havola href"
 
-#. placeholder {0}: row.original.percentage
+#. placeholder {0}: entry.percentage
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "{0}% off"
 msgstr ""
@@ -6188,7 +6177,7 @@ msgstr "Yetkazib berish usuli sinovdan oʻtkazilmoqda..."
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "API key"
-msgstr ""
+msgstr "API kaliti"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
@@ -6380,10 +6369,6 @@ msgstr "Parolni tiklash tasdiqlandi"
 msgid "These languages will be available for all Stores to use"
 msgstr ""
 
-#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-#~ msgid "option groups"
-#~ msgstr "optsiya guruhi"
-
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Koʻrinishni oʻchirib boʻlmadi"
@@ -6413,7 +6398,7 @@ msgstr "Bu narxni faqat {0} mamlakatidagi xaridorlar to‘laydi. Boshqa bozorlar
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
-msgstr ""
+msgstr "Amalni tasdiqlash"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header column"
@@ -6497,8 +6482,8 @@ msgid "Restore {0}"
 msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "Excluded in this Market"
-msgstr ""
+#~ msgid "Excluded in this Market"
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
@@ -6872,8 +6857,8 @@ msgid "Drag to reorder"
 msgstr "Qayta tartiblash uchun torting"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr "Variant yoki uning mahsuloti bu do'konda yoqilmagan yoki bu yerda narxi yo'q."
+#~ msgid "The variant or its product is not enabled in this Store, or has no price here."
+#~ msgstr "Variant yoki uning mahsuloti bu do'konda yoqilmagan yoki bu yerda narxi yo'q."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7118,7 +7103,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 msgid "Shipping Methods"
-msgstr ""
+msgstr "yetkazib berish usuli"
 
 #~ msgid "Select an address"
 #~ msgstr "Manzilni tanlang"
@@ -7395,6 +7380,10 @@ msgstr "API kalitlarini qidirish..."
 msgid "Passwords do not match"
 msgstr "Parollar mos kelmaydi"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Pass a getStorefrontUrl function to the customer impersonation strategy in the auth options."
+msgstr ""
+
 #: src/lib/components/data-input/datetime-input.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
@@ -7508,6 +7497,7 @@ msgstr ""
 msgid "Assigned"
 msgstr "Tayinlangan"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Availability"
 msgstr "Mavjudlik"
@@ -7571,6 +7561,10 @@ msgstr "Qoralama buyurtma holati"
 msgid "Expired"
 msgstr "Muddati tugagan"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Someone else removed this price while you were editing. Save price adds it again."
+msgstr ""
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -7596,6 +7590,10 @@ msgstr "To'lov usulini yaratib bo'lmadi"
 msgid "Successfully created facet value"
 msgstr "Faset qiymati yaratildi"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#~ msgid "Implement getStorefrontUrl() in the customer impersonation strategy of the auth options."
+#~ msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Marketing"
@@ -7604,6 +7602,10 @@ msgstr "Marketing"
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Markets"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Someone else changed or removed it while you were viewing it. Check the table and delete it again if needed."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
@@ -7747,6 +7749,10 @@ msgstr "Ko'rsatiladigan vidjetlar yo'q. Vidjet qo'shish uchun \"Tartibni tahrirl
 msgid "{0} variants"
 msgstr "{0} ta variant"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this Market does not offer the variant."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
@@ -7767,9 +7773,9 @@ msgstr ""
 msgid "No billing address"
 msgstr "Hisob-kitob manzili yo'q"
 
-#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
-#~ msgid "Search sales channels..."
-#~ msgstr ""
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Search sales channels..."
+msgstr ""
 
 #: src/app/common/relation-multi-selectors.tsx
 msgid "Select stock locations"
@@ -7948,7 +7954,7 @@ msgstr "Bajarish holati yangilandi"
 #: src/app/routes/_authenticated/_products/products.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Products"
-msgstr ""
+msgstr "mahsulot"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
@@ -8036,6 +8042,10 @@ msgstr "Shunda xaridorlar “Olib tashlangandan keyin” ustunidagi narxni to‘
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "To'lov bekor qilindi"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant or its product is not listed in this Store, or has no price here."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected product} other {# selected products}} in."
@@ -8688,10 +8698,6 @@ msgstr ""
 msgid "Updated the price list"
 msgstr ""
 
-#: src/lib/framework/layout-engine/page-layout.tsx
-#~ msgid "Entity Information"
-#~ msgstr "Obyekt ma'lumotlari"
-
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Standart"
@@ -8957,6 +8963,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Unit price"
 msgstr "Birlik narxi"
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it in every Market of the Store."
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
@@ -9228,10 +9238,6 @@ msgstr ""
 msgid "Removed coupon codes"
 msgstr "Kupon kodlari olib tashlandi"
 
-#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
-#~ msgid "products"
-#~ msgstr "mahsulot"
-
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Other Market, not changed"
 msgstr "Boshqa bozor, o‘zgarmagan"
@@ -9270,6 +9276,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Could not load Sales Channels"
 msgstr "Savdo kanallarini yuklab bo'lmadi"
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it through every sales channel of the Store."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -9476,8 +9486,8 @@ msgid "Failed to set billing address for order: {0}"
 msgstr "Buyurtma uchun hisob-kitob manzilini o'rnatib bo'lmadi: {0}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
-msgstr ""
+#~ msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
@@ -9570,7 +9580,7 @@ msgstr "Buyurtma uchun kupon kodi o'rnatildi"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Your API key"
-msgstr ""
+msgstr "Sizning API kalitingiz"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "The customers stay in the shop. Only the group membership is removed."
@@ -10290,8 +10300,8 @@ msgid "Search customer groups"
 msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "This Market excludes the variant or its product."
-msgstr "Bu bozor variantni yoki uning mahsulotini istisno qiladi."
+#~ msgid "This Market excludes the variant or its product."
+#~ msgstr "Bu bozor variantni yoki uning mahsulotini istisno qiladi."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -10883,6 +10893,10 @@ msgstr "Global ko'rinishni o'chirib bo'lmadi"
 msgid "Default language"
 msgstr "Standart til"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "This list already has a price of {amount} for this variant and quantity. Save price replaces it."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -11084,7 +11098,7 @@ msgstr "{totalItems, plural, one {# variantning {marketCode} uchun {currencyCode
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
-msgstr ""
+msgstr "Obyekt ma'lumotlari"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "An additional payment of {formattedDiff} will be required."
@@ -11400,7 +11414,7 @@ msgstr "Yetishmayotgan narxlarni tekshirish"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option Groups"
-msgstr ""
+msgstr "optsiya guruhi"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -11593,6 +11607,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "Toggle columns"
 msgstr "Ustunlarni ko'rsatish/yashirish"
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select markets"
+msgstr ""
 
 #. placeholder {0}: roleLabel(group)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
@@ -12104,7 +12122,7 @@ msgstr "Davom etish"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "Promotions"
-msgstr ""
+msgstr "aksiya"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
@@ -12641,10 +12659,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
 msgstr "Pul qaytarish hisoblashildi"
-
-#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
-#~ msgid "API Key"
-#~ msgstr "API kaliti"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Target"

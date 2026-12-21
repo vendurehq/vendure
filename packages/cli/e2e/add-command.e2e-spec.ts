@@ -218,35 +218,29 @@ describe('vendure add subcommands', { timeout: 120_000 }, () => {
         expect(existingFile.envelope.error).toMatchObject({ code: 'add.file-exists' });
     });
 
-    it('still runs the subcommands for the older flags', async () => {
+    it('names the add commands when no person can choose one', async () => {
+        const { envelope, exitCode } = await add();
+
+        expect(exitCode).toBe(1);
+        expect(envelope.error).toMatchObject({ code: 'add.no-command' });
+        expect(envelope.error.fixes.map((fix: { path: string[] }) => fix.path.join(' '))).toContain(
+            'add entity',
+        );
+    });
+
+    // The add commands replace the flags of `vendure add` itself, such as `-e` for `add entity`.
+    it('refuses the flags that the add commands replace', async () => {
         const { exitCode, stderr } = await runCli(dir, [
             'add',
             '-e',
-            'ReviewVote',
+            'Review',
             '--selected-plugin',
             'ReviewsPlugin',
         ]);
 
-        expect(exitCode, stderr).toBe(0);
-        expect(existsSync(join(dir, pluginDir, 'entities', 'review-vote.entity.ts'))).toBe(true);
-    });
-
-    // The CLI guide shows `vendure add -p MyPlugin`, a name `add plugin` would not take as typed.
-    it('takes the plugin names the older flag took', async () => {
-        const { exitCode, stderr } = await runCli(dir, ['add', '-p', 'ExtraPlugin']);
-
-        expect(exitCode, stderr).toBe(0);
-        expect(existsSync(join(dir, 'src/plugins/extra/extra.plugin.ts'))).toBe(true);
-        expect(read('src/plugins/extra/extra.plugin.ts')).toContain('class ExtraPlugin');
-    });
-
-    // On `vendure add`, `--plugin` creates a plugin, so the text names the subcommand to run.
-    it('names the subcommand to run when an older flag lacks an input', async () => {
-        const { exitCode, stderr } = await runCli(dir, ['add', '-e', 'Review']);
-
-        expect(exitCode).toBe(COMMAND_EXIT_CODES.incomplete);
-        expect(stderr).toContain('vendure add entity --name "Review"');
-        expect(stderr).toContain('--plugin');
+        expect(exitCode).toBe(1);
+        expect(stderr).toContain("unknown option '-e'");
+        expect(existsSync(join(dir, pluginDir, 'entities', 'review.entity.ts'))).toBe(false);
     });
 });
 

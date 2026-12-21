@@ -1,17 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import {
-    Customer,
-    CustomerGroup,
-    CustomerPool,
-    CustomerPoolsMigrationResult,
-    CustomerSplit,
-    CustomerStore,
-    migrateCustomersToPools,
-    Store,
-    V3Channel,
-} from '@vendure/core';
+import { Customer, CustomerGroup, CustomerPool, CustomerStore, Store } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
     assertCustomerPoolsMigrated,
@@ -19,6 +9,12 @@ import {
     runCustomerPoolsMigration,
 } from '@vendure/core/dist/migration-utils/v4_0_customer_pools';
 import { SplitStopPoint } from '@vendure/core/dist/migration-utils/v4_0_customer_pools_split';
+import {
+    CustomerPoolsMigrationResult,
+    CustomerSplit,
+    migrateCustomersToPools,
+    V3Channel,
+} from '@vendure/core/upgrade';
 import { E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';

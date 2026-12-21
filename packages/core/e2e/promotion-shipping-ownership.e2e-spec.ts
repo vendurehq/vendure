@@ -3,15 +3,8 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import {
-    ID,
-    mergeConfig,
-    migratePromotionAndShippingOwners,
-    Order,
-    Promotion,
-    ShippingMethod,
-    TransactionalConnection,
-} from '@vendure/core';
+import { ID, mergeConfig, Order, Promotion, ShippingMethod, TransactionalConnection } from '@vendure/core';
+import { migratePromotionAndShippingOwners } from '@vendure/core/upgrade';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -434,7 +427,7 @@ describe('Promotion and ShippingMethod owners', () => {
         `);
         await shopClient.query(gql`
             mutation {
-                setOrderShippingMethod(shippingMethodId: ["T_${methodId}"]) {
+                setOrderShippingMethod(shippingMethods: [{ shippingMethodId: "T_${methodId}" }]) {
                     ... on Order {
                         id
                     }

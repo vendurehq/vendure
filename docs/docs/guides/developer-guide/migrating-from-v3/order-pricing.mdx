@@ -28,7 +28,7 @@ Search your project and plugins for each pattern:
 rg -n "orderTaxCalculationStrategy|OrderTaxCalculationStrategy|calculateOrderTotals\(|calculateTaxSummary\("
 rg -n "calculateShippingLineTaxLines|calculateSurchargeTaxLines|calculateLinePrices\("
 rg -n "\.listPrice =|\.listPriceIncludesTax =|addAdjustment\(|clearAdjustments\(|\.adjustments ="
-rg -n "itemDistribution|OrderCalculator|ApplyPriceAdjustmentsOptions|applyPriceAdjustments\("
+rg -n "itemDistribution|OrderCalculator|ApplyPriceAdjustmentsOptions|applyPriceAdjustments\(|applyPriceAdjustmentsIfStale"
 rg -n "subTotal|surcharges" -g "*.ts" -g "*.sql" -g "*.graphql"
 rg -n "shippingMethod\." -g "*.ts" -g "*.tsx" -g "*.graphql"
 rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
@@ -38,10 +38,11 @@ rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
 |---|---|
 | `orderTaxCalculationStrategy`, `OrderTaxCalculationStrategy`, `calculateOrderTotals(`, `calculateTaxSummary(` | See [Order totals and tax strategies](#order-totals-and-tax-strategies). Vendure refuses to start until it is changed. |
 | `calculateShippingLineTaxLines`, `calculateSurchargeTaxLines`, an `amount` returned from `TaxLineCalculationStrategy.calculate()` | See [Tax amounts from 3.9](#tax-amounts-from-39). |
-| `calculateLinePrices(` | It is now called with every line of the Order. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system). |
+| `calculateLinePrices(` | Move it into an `OrderPricingStrategy` layer that passes the prices to the default strategy as `linePrices`. See [Line prices from an external system](#line-prices-from-an-external-system). |
 | Writes to `listPrice`, `adjustments` or a price field, `addAdjustment(`, `clearAdjustments(` | See [Code that writes prices](#code-that-writes-prices). |
 | `itemDistribution`, `OrderCalculator`, `ApplyPriceAdjustmentsOptions` | See [Promotions](/developer-guide/migrating-from-v3/breaking-api-changes#promotions) and [Order totals](/developer-guide/migrating-from-v3/breaking-api-changes#order-totals). |
 | `applyPriceAdjustments(` | `OrderService.applyPriceAdjustments()` still works, but is deprecated. Call `OrderService.repriceOrder()` with the reason for the run, as in [Code that writes prices](#code-that-writes-prices). |
+| `applyPriceAdjustmentsIfStale(` | Renamed to `OrderService.repriceOrderIfStale()`, with the same arguments. |
 | `subTotal` in code, reports or SQL on Orders with surcharges | See [`subTotal` no longer includes surcharges](#subtotal-no-longer-includes-surcharges). |
 | `shippingMethod.` on a ShippingLine | It can be `null`. See [Shipping options](/developer-guide/migrating-from-v3/breaking-api-changes#shipping-options). |
 | An `OrderProcess` that refuses `ArrangingPayment` for a tax line without an `amount` | Remove it. See [Checkout](#checkout). |
@@ -169,17 +170,31 @@ Code that sums the adjustments or the tax of a line keeps working. If you show a
 
 ## Code that writes prices
 
-In v3, setting `line.listPrice` or calling `line.addAdjustment()` and then saving changed the line's price, because the price getters computed it from those inputs on the next read. In v4 the prices are stored, and nothing recomputes them on read. Such a write does nothing until the Order is priced again, and the next pricing run replaces the price with what the strategy returns. TypeScript doesn't catch this, so search for it as shown in [How to tell if you're affected](#how-to-tell-if-youre-affected).
+In v3, setting `line.listPrice` or calling `line.addAdjustment()` and then saving changed the line's price, because the price getters computed it from those inputs on the next read. In v4 the prices are stored, and nothing recomputes them on read. Such a write does nothing until the Order is priced again, and the next pricing run replaces the price with what the strategy returns. `OrderLine.addAdjustment()` and `ShippingLine.addAdjustment()` are removed in v4, so a call to them fails to compile. TypeScript doesn't catch a write to a field such as `listPrice` or `adjustments`, so search for it as shown in [How to tell if you're affected](#how-to-tell-if-youre-affected).
 
 Change what the customer asked for instead, and let Vendure price the Order:
 
 | v3 code | v4 |
 |---|---|
 | Sets `line.listPrice` to a custom price | Return the price from an [`OrderItemPriceCalculationStrategy`](/reference/typescript-api/orders/order-item-price-calculation-strategy/), for example from a custom field of the line. |
-| Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or return the discount from `calculateLinePrices()` as a line adjustment. |
-| Adds a fee or a deposit to a line | Return it as a charge from `calculateLinePrices()`, or add it from an `OrderPricingStrategy` layer. |
+| Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or pass the discount as an adjustment of the line's entry in `linePrices`. |
+| Adds a fee or a deposit to a line | Pass it as a charge of the line's entry in `linePrices`, or add it from an `OrderPricingStrategy` layer. |
 | Adds a fee to the Order | `OrderService.addSurchargeToOrder()`, before the Order moves to `ArrangingPayment`. |
 | Changes an input and saves the Order | Change the input, then call `OrderService.repriceOrder(ctx, order, { reason: 'cart' })`, which prices the Order and saves it. |
+
+## Line prices from an external system
+
+In 3.9, an OrderItemPriceCalculationStrategy could implement `calculateLinePrices()` to price whole lines in an external system. v4 removes that method, with its types `LinePriceCalculationInput`, `LinePriceResult`, `LinePriceAdjustment` and `LinePriceCharge`. The OrderItemPriceCalculationStrategy prices units only. Ask the external system in an `OrderPricingStrategy` layer instead, and pass its answers to the default strategy as `OrderPricingInput.linePrices`:
+
+| 3.9 | v4 |
+|---|---|
+| `calculateLinePrices(ctx, order, lines)` | `priceOrder(ctx, input)` of a layer, which calls `this.inner.priceOrder(ctx, { ...input, linePrices })` |
+| A result per line, in the order of `lines`, or `undefined` | An [`ExternalLinePrice`](/reference/typescript-api/orders/external-line-price/) per line that the system prices, with the `orderLineId` of the line. A line without one is priced by `calculateUnitPrice()`. |
+| `LinePriceResult` with `adjustments` and `charges` | The same fields on `ExternalLinePrice` |
+
+The default strategy decides which lines it prices: every line of an Order that isn't placed, every line of a placed Order whenever a line changes, and only the changed lines in an order modification. A layer can pass the prices of every line. The discounts and charges of an entry stay on the line until the line is priced again, also through a modification that doesn't change the line. A line priced again without an entry, for example while the system is unavailable, loses them.
+
+The orders that 3.9 priced keep their line prices. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system) for an example.
 
 ## Checkout
 
@@ -237,7 +252,7 @@ To preview the backfill itself, run [`previewOrderPricingBackfill`](/reference/t
 The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, run `npx vendure migrate upgrade generate`, then change the generated backfill migration to call the preview and stop:
 
 ```ts
-import { previewOrderPricingBackfill } from '@vendure/core';
+import { previewOrderPricingBackfill } from '@vendure/core/upgrade';
 
 // In the up() of <timestamp>-v4-upgrade-order-pricing-backfill.ts, on the copy only
 const preview = await previewOrderPricingBackfill(queryRunner, { v38RescaleRan: true });

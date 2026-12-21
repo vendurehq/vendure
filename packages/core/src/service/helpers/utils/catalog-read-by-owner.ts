@@ -7,7 +7,7 @@ import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
-import { getStoreValuesAssignment } from '../channel-assignment/store-catalog-membership';
+import { getStoreValuesAssignment } from '../store-assignment/store-catalog-membership';
 
 import { isOptionGroupReadable } from './option-group-readability';
 import { isReadableOwned } from './owner-scope';

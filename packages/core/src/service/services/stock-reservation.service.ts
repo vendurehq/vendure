@@ -9,8 +9,6 @@ import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
-import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
-import { getStockSettings } from '../../config/catalog/stock-settings';
 import { ConfigService } from '../../config/config.service';
 import { NoStockReservationStrategy } from '../../config/order/no-stock-reservation-strategy';
 import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
@@ -21,7 +19,9 @@ import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockReservation } from '../../entity/stock-reservation/stock-reservation.entity';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
+import { getReadScope } from '../helpers/utils/owner-scope';
+import { getStockSettings } from '../helpers/utils/stock-settings';
 
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 
@@ -441,6 +441,10 @@ export class StockReservationService {
      * To turn a hold into an Order, release the hold with {@link StockReservationService.releaseHold}
      * before the lines are added to the Order, in the same transaction. Otherwise the new Order
      * competes with the hold for the same units.
+     *
+     * A reservation is short-lived bookkeeping that changes with every cart change and that expires
+     * on its own, so no event is published for it: a hold, a release and an expiry are not
+     * observable. {@link StockMovementEvent} reports the stock that is allocated and sold.
      */
     async holdStock(ctx: RequestContext, input: HoldStockInput): Promise<HeldStock[]> {
         return this.connection.withTransaction(ctx, async txCtx => {
@@ -568,7 +572,7 @@ export class StockReservationService {
             ctx,
             ProductVariant,
             reservation.productVariantId,
-            getStoreIdOfRead(ctx),
+            getReadScope(ctx).storeId,
         );
         return variant ? reservation : undefined;
     }

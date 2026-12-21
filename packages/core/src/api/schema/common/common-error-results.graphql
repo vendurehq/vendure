@@ -115,7 +115,6 @@ type VariantNotPurchasableError implements ErrorResult {
     errorCode: ErrorCode!
     message: String!
     productVariantId: ID!
-    reason: NotPurchasableReason!
 }
 
 """
@@ -125,7 +124,6 @@ Since 4.0.0
 type UnpurchasableOrderLine {
     orderLineId: ID!
     productVariantId: ID!
-    reason: NotPurchasableReason!
 }
 
 """

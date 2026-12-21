@@ -260,7 +260,6 @@ describe('reviewRequests()', () => {
 describe('rowOutcome() and reviewCounts()', () => {
     const priced = (price: number, priceListId: string): PreviewResult => ({
         status: 'PRICED',
-        isPurchasable: true,
         reason: null,
         source: 'PRICE_LIST_ENTRY',
         priceListId,
@@ -268,7 +267,7 @@ describe('rowOutcome() and reviewCounts()', () => {
         amount: price,
         pricesIncludeTax: true,
         price,
-        taxStatus: 'ESTIMATED',
+        taxStatus: 'ESTIMATE',
         taxCountryCode: 'DE',
         includedTaxRate: 19,
         applicableTaxRate: 19,

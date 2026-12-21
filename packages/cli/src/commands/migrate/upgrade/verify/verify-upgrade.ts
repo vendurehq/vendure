@@ -1,5 +1,5 @@
 import { ErrorResult, fail } from '@vendure/common/lib/command';
-import type { V4UpgradeVerification } from '@vendure/core';
+import type { V4UpgradeVerification } from '@vendure/core/upgrade';
 
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';
 import { detectUpgradeState, isBeforeSchema, UpgradeState } from '../phase.js';

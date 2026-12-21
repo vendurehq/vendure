@@ -1,9 +1,10 @@
 /**
- * Per-channel `enabled` for Products and ProductVariants (#3777).
+ * Per-Store listing of Products and ProductVariants (#3777).
  *
- * `Product.enabled` / `ProductVariant.enabled` stay global. `enabledInChannel` is the per-channel
- * value, `true` by default. They combine as a master switch (see `ChannelEnabledChecker`):
- * available in a Channel = enabled globally AND enabled in that Channel.
+ * `Product.enabled` / `ProductVariant.enabled` stay global. `storeListingStatus` is how the active
+ * Store lists the entity, `LISTED` by default, and set with `set…StoreListing`. They combine as a
+ * master switch (see `StoreEnabledChecker`): available in a Store = enabled globally AND listed
+ * in that Store.
  *
  * The tests run in order and share the state they set up, like the other e2e specs.
  */
@@ -38,7 +39,6 @@ import {
     createCollectionDocument,
     createProductDocument,
     updateProductDocument,
-    updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -56,48 +56,48 @@ const CHANNEL_B_TOKEN = 'channel_b_token';
 const CHANNEL_C_TOKEN = 'channel_c_token';
 
 const adminProductDocument = graphql(`
-    query AdminProductEnabledInChannel($id: ID!) {
+    query AdminProductStoreListingStatus($id: ID!) {
         product(id: $id) {
             id
             enabled
-            enabledInChannel
+            storeListingStatus
             variants {
                 id
                 enabled
-                enabledInChannel
+                storeListingStatus
             }
         }
     }
 `);
 
 const adminProductsDocument = graphql(`
-    query AdminProductsEnabledInChannel($options: ProductListOptions) {
+    query AdminProductsStoreListingStatus($options: ProductListOptions) {
         products(options: $options) {
             totalItems
             items {
                 id
                 enabled
-                enabledInChannel
+                storeListingStatus
             }
         }
     }
 `);
 
 const adminVariantsDocument = graphql(`
-    query AdminVariantsEnabledInChannel($options: ProductVariantListOptions) {
+    query AdminVariantsStoreListingStatus($options: ProductVariantListOptions) {
         productVariants(options: $options) {
             totalItems
             items {
                 id
                 enabled
-                enabledInChannel
+                storeListingStatus
             }
         }
     }
 `);
 
 const adminCollectionVariantsDocument = graphql(`
-    query AdminCollectionVariantsEnabledInChannel($id: ID!, $options: ProductVariantListOptions) {
+    query AdminCollectionVariantsStoreListingStatus($id: ID!, $options: ProductVariantListOptions) {
         collection(id: $id) {
             productVariants(options: $options) {
                 items {
@@ -109,7 +109,7 @@ const adminCollectionVariantsDocument = graphql(`
 `);
 
 const shopProductDocument = shopGraphql(`
-    query ShopProductEnabledInChannel($id: ID!) {
+    query ShopProductStoreListingStatus($id: ID!) {
         product(id: $id) {
             id
             enabled
@@ -121,7 +121,7 @@ const shopProductDocument = shopGraphql(`
 `);
 
 const shopProductsDocument = shopGraphql(`
-    query ShopProductsEnabledInChannel($options: ProductListOptions) {
+    query ShopProductsStoreListingStatus($options: ProductListOptions) {
         products(options: $options) {
             items {
                 id
@@ -131,7 +131,7 @@ const shopProductsDocument = shopGraphql(`
 `);
 
 const shopCollectionVariantsDocument = shopGraphql(`
-    query ShopCollectionVariantsEnabledInChannel($id: ID!) {
+    query ShopCollectionVariantsStoreListingStatus($id: ID!) {
         collection(id: $id) {
             productVariants {
                 items {
@@ -226,50 +226,63 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
     });
 
     describe('product', () => {
-        it('is enabled in every channel by default', async () => {
+        it('is listed in every channel by default', async () => {
             for (const token of [E2E_DEFAULT_CHANNEL_TOKEN, CHANNEL_B_TOKEN]) {
                 asChannel(token);
                 const product = await adminProduct('T_1');
                 expect(product.enabled).toBe(true);
-                expect(product.enabledInChannel).toBe(true);
+                expect(product.storeListingStatus).toBe(StoreListingStatus.LISTED);
             }
         });
 
-        it('disabling in channel B leaves the global value and the default channel alone', async () => {
+        it('is null in a context without a Store', async () => {
+            adminClient.setSalesChannelToken(null);
+            try {
+                const product = await adminProduct('T_1');
+                expect(product.storeListingStatus).toBeNull();
+                expect(product.variants.map(v => v.storeListingStatus)).toEqual([null, null, null, null]);
+            } finally {
+                asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+        });
+
+        it('pausing in channel B leaves the global value and the default channel alone', async () => {
             asChannel(CHANNEL_B_TOKEN);
-            await adminClient.query(updateProductDocument, {
-                input: { id: 'T_1', enabledInChannel: false },
-            });
+            await listProductsInStores(adminClient, ['T_1'], ['T_2'], StoreListingStatus.PAUSED);
             const inB = await adminProduct('T_1');
             expect(inB.enabled).toBe(true);
-            expect(inB.enabledInChannel).toBe(false);
+            expect(inB.storeListingStatus).toBe(StoreListingStatus.PAUSED);
 
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const inDefault = await adminProduct('T_1');
             expect(inDefault.enabled).toBe(true);
-            expect(inDefault.enabledInChannel).toBe(true);
+            expect(inDefault.storeListingStatus).toBe(StoreListingStatus.LISTED);
         });
 
         it('Admin products list filters on the active channel value', async () => {
             asChannel(CHANNEL_B_TOKEN);
             const { products: inB } = await adminClient.query(adminProductsDocument, {
-                options: { filter: { enabledInChannel: { eq: false } } },
+                options: { filter: { storeListingStatus: { eq: StoreListingStatus.PAUSED } } },
             });
             expect(inB.items.map(p => p.id)).toEqual(['T_1']);
-            expect(inB.items.map(p => p.enabledInChannel)).toEqual([false]);
+            expect(inB.items.map(p => p.storeListingStatus)).toEqual([StoreListingStatus.PAUSED]);
+            const { products: listedInB } = await adminClient.query(adminProductsDocument, {
+                options: { filter: { storeListingStatus: { eq: StoreListingStatus.LISTED } } },
+            });
+            expect(listedInB.items.map(p => p.id)).toEqual(['T_2']);
 
-            // Each item resolves `enabledInChannel` from the row loaded by the list query
+            // Each item resolves `storeListingStatus` from the row loaded by the list query
             const { products: allInB } = await adminClient.query(adminProductsDocument, {
                 options: { sort: { id: SortOrder.ASC }, take: 2 },
             });
-            expect(allInB.items.map(p => [p.id, p.enabledInChannel])).toEqual([
-                ['T_1', false],
-                ['T_2', true],
+            expect(allInB.items.map(p => [p.id, p.storeListingStatus])).toEqual([
+                ['T_1', StoreListingStatus.PAUSED],
+                ['T_2', StoreListingStatus.LISTED],
             ]);
 
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const { products: inDefault } = await adminClient.query(adminProductsDocument, {
-                options: { filter: { enabledInChannel: { eq: false } } },
+                options: { filter: { storeListingStatus: { eq: StoreListingStatus.PAUSED } } },
             });
             expect(inDefault.totalItems).toBe(0);
         });
@@ -308,22 +321,16 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             expect(await searchVariantIds('laptop')).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
         });
 
-        it('omitting enabledInChannel, or passing null, leaves the channel value unchanged', async () => {
+        it('updateProduct leaves the Store listing unchanged', async () => {
             asChannel(CHANNEL_B_TOKEN);
             await adminClient.query(updateProductDocument, { input: { id: 'T_1' } });
-            expect((await adminProduct('T_1')).enabledInChannel).toBe(false);
-            await adminClient.query(updateProductDocument, {
-                input: { id: 'T_1', enabledInChannel: null },
-            });
-            expect((await adminProduct('T_1')).enabledInChannel).toBe(false);
+            expect((await adminProduct('T_1')).storeListingStatus).toBe(StoreListingStatus.PAUSED);
         });
 
-        it('enabling it in channel B again makes it visible there', async () => {
+        it('listing it in channel B again makes it visible there', async () => {
             asChannel(CHANNEL_B_TOKEN);
-            await adminClient.query(updateProductDocument, {
-                input: { id: 'T_1', enabledInChannel: true },
-            });
-            expect((await adminProduct('T_1')).enabledInChannel).toBe(true);
+            await listProductsInStores(adminClient, ['T_1'], ['T_2']);
+            expect((await adminProduct('T_1')).storeListingStatus).toBe(StoreListingStatus.LISTED);
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_1' });
             expect(product?.id).toBe('T_1');
         });
@@ -333,8 +340,8 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             await adminClient.query(updateProductDocument, { input: { id: 'T_2', enabled: false } });
             expect(await shopProductIds()).not.toContain('T_2');
             asChannel(CHANNEL_B_TOKEN);
-            // enabledInChannel: true in B does not override the global switch
-            expect((await adminProduct('T_2')).enabledInChannel).toBe(true);
+            // LISTED in B does not override the global switch
+            expect((await adminProduct('T_2')).storeListingStatus).toBe(StoreListingStatus.LISTED);
             expect(await shopProductIds()).not.toContain('T_2');
 
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -345,30 +352,32 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
     });
 
     describe('variant', () => {
-        it('disabling a variant in the default channel leaves it available in channel B', async () => {
+        it('pausing a variant in the default channel leaves it available in channel B', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { updateProductVariants } = await adminClient.query(updateProductVariantsDocument, {
-                input: [{ id: 'T_2', enabledInChannel: false }],
-            });
-            expect(updateProductVariants[0]?.enabled).toBe(true);
+            await listVariantsInStores(adminClient, ['T_2'], ['T_1'], StoreListingStatus.PAUSED);
             const inDefault = await adminProduct('T_1');
-            expect(inDefault.variants.find(v => v.id === 'T_2')?.enabledInChannel).toBe(false);
+            expect(inDefault.variants.find(v => v.id === 'T_2')?.enabled).toBe(true);
+            expect(inDefault.variants.find(v => v.id === 'T_2')?.storeListingStatus).toBe(
+                StoreListingStatus.PAUSED,
+            );
 
             asChannel(CHANNEL_B_TOKEN);
             const inB = await adminProduct('T_1');
-            expect(inB.variants.find(v => v.id === 'T_2')?.enabledInChannel).toBe(true);
+            expect(inB.variants.find(v => v.id === 'T_2')?.storeListingStatus).toBe(
+                StoreListingStatus.LISTED,
+            );
         });
 
         it('Admin productVariants list filters on the active channel value', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const { productVariants: inDefault } = await adminClient.query(adminVariantsDocument, {
-                options: { filter: { enabledInChannel: { eq: false } } },
+                options: { filter: { storeListingStatus: { eq: StoreListingStatus.PAUSED } } },
             });
             expect(inDefault.items.map(v => v.id)).toEqual(['T_2']);
 
             asChannel(CHANNEL_B_TOKEN);
             const { productVariants: inB } = await adminClient.query(adminVariantsDocument, {
-                options: { filter: { enabledInChannel: { eq: false } } },
+                options: { filter: { storeListingStatus: { eq: StoreListingStatus.PAUSED } } },
             });
             expect(inB.totalItems).toBe(0);
         });
@@ -392,7 +401,7 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             expect(result.lines.map(l => l.productVariant.id)).toContain('T_2');
         });
 
-        it('addItemToOrder rejects a variant disabled in the active channel', async () => {
+        it('addItemToOrder rejects a variant paused in the active channel', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             expect(await addItemToOrder('T_2')).toEqual(
                 expect.objectContaining({
@@ -439,7 +448,7 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
                 });
                 return collection?.productVariants.items.map(v => v.id).sort();
             };
-            // T_2 is disabled in the default channel only
+            // T_2 is paused in the default channel only
             expect(await shopVariantIds()).toEqual(['T_1', 'T_3', 'T_4']);
             // In the Admin API, `enabled` filters on the global value
             const { collection: adminCollection } = await adminClient.query(adminCollectionVariantsDocument, {
@@ -458,11 +467,10 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
     });
 
     describe('creating and assigning', () => {
-        it('createProduct with enabledInChannel: false sets only the active channel', async () => {
+        it('createProduct lists the Product in the active channel', async () => {
             asChannel(CHANNEL_B_TOKEN);
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
-                    enabledInChannel: false,
                     translations: [
                         { languageCode: LanguageCode.en, name: 'B only', slug: 'b-only', description: '' },
                     ],
@@ -470,32 +478,33 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             });
             const inB = await adminProduct(createProduct.id);
             expect(inB.enabled).toBe(true);
-            expect(inB.enabledInChannel).toBe(false);
+            expect(inB.storeListingStatus).toBe(StoreListingStatus.LISTED);
 
             // A Product of another Store is not in the default Store until it is listed there
-            asChannel(CHANNEL_B_TOKEN);
-            await listProductsInStores(adminClient, [createProduct.id], ['T_1']);
+            await listProductsInStores(adminClient, [createProduct.id], ['T_1'], StoreListingStatus.PAUSED);
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            expect((await adminProduct(createProduct.id)).enabledInChannel).toBe(true);
+            expect((await adminProduct(createProduct.id)).storeListingStatus).toBe(StoreListingStatus.PAUSED);
         });
 
-        it('listing a Product as PAUSED sets enabledInChannel to false', async () => {
+        it('listing a Product as PAUSED pauses it and its variants', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             await listProductsInStores(adminClient, ['T_1'], [channelCId], StoreListingStatus.PAUSED);
             asChannel(CHANNEL_C_TOKEN);
             const product = await adminProduct('T_1');
-            expect(product.enabledInChannel).toBe(false);
-            expect(product.variants.every(v => v.enabledInChannel === false)).toBe(true);
+            expect(product.storeListingStatus).toBe(StoreListingStatus.PAUSED);
+            expect(product.variants.every(v => v.storeListingStatus === StoreListingStatus.PAUSED)).toBe(
+                true,
+            );
         });
 
-        it('listing a variant as PAUSED sets enabledInChannel to false', async () => {
+        it('listing a variant as PAUSED pauses it', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             await listVariantsInStores(adminClient, ['T_7'], [channelCId], StoreListingStatus.PAUSED);
             asChannel(CHANNEL_C_TOKEN);
             const { productVariants } = await adminClient.query(adminVariantsDocument, {
                 options: { filter: { id: { eq: 'T_7' } } },
             });
-            expect(productVariants.items[0]?.enabledInChannel).toBe(false);
+            expect(productVariants.items[0]?.storeListingStatus).toBe(StoreListingStatus.PAUSED);
         });
     });
 

@@ -1,6 +1,7 @@
-import { log } from '@clack/prompts';
 import { Project, QuoteKind, ScriptKind } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { report } from '../shared/report.js';
 
 import { transformAccordionProps } from './transforms/accordion-props.js';
 import { transformAsChildToRender } from './transforms/as-child-to-render.js';
@@ -8,18 +9,8 @@ import { transformFormComponents } from './transforms/form-components.js';
 import { transformImportConsolidation } from './transforms/import-consolidation.js';
 import { transformSelectItemsProp } from './transforms/select-items-prop.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: {
-        warn: vi.fn(),
-        info: vi.fn(),
-        error: vi.fn(),
-        success: vi.fn(),
-        step: vi.fn(),
-        message: vi.fn(),
-    },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-    intro: vi.fn(),
-    outro: vi.fn(),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 // Share a single Project instance across all tests to avoid repeated TypeScript compiler init
@@ -42,7 +33,7 @@ function createSourceFile(code: string) {
 
 describe('transformAsChildToRender', () => {
     beforeEach(() => {
-        vi.mocked(log.warn).mockClear();
+        vi.mocked(report.warn).mockClear();
     });
 
     it('should transform Button with asChild wrapping Link', () => {
@@ -190,7 +181,7 @@ const el = (
         const changes = transformAsChildToRender(sf);
         // Cannot convert — multiple children
         expect(changes).toBe(0);
-        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('expected exactly 1'));
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('expected exactly 1'));
     });
 
     it('should skip asChild with JSX expression child and warn', () => {
@@ -203,7 +194,7 @@ const el = (
 `);
         const changes = transformAsChildToRender(sf);
         expect(changes).toBe(0);
-        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('non-element child'));
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('non-element child'));
     });
 
     it('should skip unconvertible asChild and still process valid ones after it', () => {
@@ -235,7 +226,7 @@ function App() {
 
 describe('transformFormComponents', () => {
     beforeEach(() => {
-        vi.mocked(log.warn).mockClear();
+        vi.mocked(report.warn).mockClear();
     });
 
     it('should transform a basic FormField with label, description, and control', () => {
@@ -334,7 +325,7 @@ const el = (
         expect(text).toContain('migrate manually');
         // Tag should be renamed to FormFieldWrapper to prevent re-matching
         expect(text).toContain('FormFieldWrapper');
-        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('no FormControl found'));
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('no FormControl found'));
     });
 
     it('should add TODO when FormLabel contains complex JSX and warn', () => {
@@ -360,7 +351,7 @@ const el = (
         expect(changes).toBe(1);
         const text = sf.getFullText();
         expect(text).toContain('TODO');
-        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('complex JSX label'));
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('complex JSX label'));
     });
 
     it('should not infinite loop when multiple FormFields cannot be converted', () => {
@@ -877,7 +868,7 @@ const el = <Accordion type="single" collapsible />;
 
 describe('transformSelectItemsProp', () => {
     beforeEach(() => {
-        vi.mocked(log.warn).mockClear();
+        vi.mocked(report.warn).mockClear();
     });
 
     it('should auto-add items prop from static SelectItem children', () => {
@@ -919,7 +910,7 @@ const el = (
 `);
         const changes = transformSelectItemsProp(sf);
         expect(changes).toBe(0);
-        expect(log.warn).not.toHaveBeenCalled();
+        expect(report.warn).not.toHaveBeenCalled();
     });
 
     it('should warn when SelectItem values are dynamic expressions', () => {
@@ -934,8 +925,8 @@ const el = (
 `);
         const changes = transformSelectItemsProp(sf);
         expect(changes).toBe(0);
-        expect(log.warn).toHaveBeenCalledTimes(1);
-        expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('dynamic'));
+        expect(report.warn).toHaveBeenCalledTimes(1);
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('dynamic'));
     });
 
     it('should warn when no SelectItem children are found', () => {
@@ -953,7 +944,7 @@ const el = (
 `);
         const changes = transformSelectItemsProp(sf);
         expect(changes).toBe(0);
-        expect(log.warn).toHaveBeenCalledTimes(1);
+        expect(report.warn).toHaveBeenCalledTimes(1);
     });
 
     it('should warn for self-closing Select without items', () => {
@@ -962,7 +953,7 @@ const el = <Select value={value} />;
 `);
         const changes = transformSelectItemsProp(sf);
         expect(changes).toBe(0);
-        expect(log.warn).toHaveBeenCalledTimes(1);
+        expect(report.warn).toHaveBeenCalledTimes(1);
     });
 
     it('should return 0 for non-Select elements', () => {
@@ -971,6 +962,6 @@ const el = <Input value="hello" />;
 `);
         const changes = transformSelectItemsProp(sf);
         expect(changes).toBe(0);
-        expect(log.warn).not.toHaveBeenCalled();
+        expect(report.warn).not.toHaveBeenCalled();
     });
 });

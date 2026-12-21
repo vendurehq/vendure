@@ -1,8 +1,8 @@
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import {
     PurchasableStatus,
-    useNotPurchasableReasonHelp,
-    useNotPurchasableReasonLabels,
+    useNotPurchasableCauseHelp,
+    useNotPurchasableCauseLabels,
     type PurchasableStatusProps,
 } from '@/vdb/components/shared/purchasable-status.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -369,7 +369,7 @@ function AvailabilityListRow({
 
 function OutcomeBadge({ outcome }: Readonly<{ outcome: AvailabilityOutcome }>) {
     const { t } = useLingui();
-    const labels = useNotPurchasableReasonLabels();
+    const labels = useNotPurchasableCauseLabels();
     const label = (() => {
         switch (outcome.kind) {
             case 'purchasable':
@@ -402,7 +402,7 @@ function Explanation({
     productId,
 }: Readonly<{ row: AvailabilityRow; store: AvailabilityStore; variantId: string; productId: string }>) {
     const { outcome } = row;
-    const help = useNotPurchasableReasonHelp();
+    const help = useNotPurchasableCauseHelp();
     const sentence = (() => {
         switch (outcome.kind) {
             case 'purchasable':
@@ -501,7 +501,7 @@ function ReasonFix({
                     .
                 </Trans>
             );
-        case 'MARKET_EXCLUDED':
+        case 'NOT_IN_MARKET':
             return market ? (
                 <Trans>
                     <TextLink
@@ -552,7 +552,7 @@ function ReasonFix({
                 </Trans>
             );
         case 'NOT_VISIBLE_TO_BUYER':
-        case 'NO_BUYER_PRICE':
+        case 'PRICE_ON_REQUEST':
             return null;
     }
 }

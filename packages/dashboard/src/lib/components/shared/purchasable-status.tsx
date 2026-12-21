@@ -3,19 +3,19 @@ import { useLingui } from '@lingui/react/macro';
 
 /**
  * @description
- * Why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableReason` names it.
+ * Why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableCause` names it.
  *
  * @docsCategory components
  * @docsPage PurchasableStatus
  * @since 4.0.0
  */
-export type NotPurchasableReason =
+export type NotPurchasableCause =
     | 'NOT_LISTED'
-    | 'MARKET_EXCLUDED'
+    | 'NOT_IN_MARKET'
     | 'NOT_IN_SALES_CHANNEL'
     | 'NOT_VISIBLE_TO_BUYER'
     | 'PRICE_MISSING'
-    | 'NO_BUYER_PRICE'
+    | 'PRICE_ON_REQUEST'
     | 'OUT_OF_STOCK';
 
 /**
@@ -27,51 +27,51 @@ export type NotPurchasableReason =
  * @since 4.0.0
  */
 export interface PurchasableStatusProps {
-    status: { isPurchasable: boolean; reason?: NotPurchasableReason | null } | null | undefined;
+    status: { isPurchasable: boolean; reason?: NotPurchasableCause | null } | null | undefined;
     /** Shows the badge only, without the line of help, as in a table cell. */
     compact?: boolean;
 }
 
 /**
  * @description
- * The short, translated label of each {@link NotPurchasableReason}, as the badge of
+ * The short, translated label of each {@link NotPurchasableCause}, as the badge of
  * {@link PurchasableStatus} shows it.
  *
  * @docsCategory components
  * @docsPage PurchasableStatus
  * @since 4.0.0
  */
-export function useNotPurchasableReasonLabels(): Record<NotPurchasableReason, string> {
+export function useNotPurchasableCauseLabels(): Record<NotPurchasableCause, string> {
     const { t } = useLingui();
     return {
         NOT_LISTED: t`Not listed`,
-        MARKET_EXCLUDED: t`Excluded in this Market`,
+        NOT_IN_MARKET: t`Not in this Market`,
         NOT_IN_SALES_CHANNEL: t`Not in this Sales Channel`,
         NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
         PRICE_MISSING: t`Price missing`,
-        NO_BUYER_PRICE: t`Price on request`,
+        PRICE_ON_REQUEST: t`Price on request`,
         OUT_OF_STOCK: t`Out of stock`,
     };
 }
 
 /**
  * @description
- * One sentence for each {@link NotPurchasableReason} in the active language, which says what stops
+ * One sentence for each {@link NotPurchasableCause} in the active language, which says what stops
  * the sale in this Store and Market. {@link PurchasableStatus} shows it under its badge.
  *
  * @docsCategory components
  * @docsPage PurchasableStatus
  * @since 4.0.0
  */
-export function useNotPurchasableReasonHelp(): Record<NotPurchasableReason, string> {
+export function useNotPurchasableCauseHelp(): Record<NotPurchasableCause, string> {
     const { t } = useLingui();
     return {
-        NOT_LISTED: t`The variant or its product is not enabled in this Store, or has no price here.`,
-        MARKET_EXCLUDED: t`This Market excludes the variant or its product.`,
+        NOT_LISTED: t`The variant or its product is not listed in this Store, or has no price here.`,
+        NOT_IN_MARKET: t`The assortment of this Market does not offer the variant.`,
         NOT_IN_SALES_CHANNEL: t`The assortment of this Sales Channel does not offer the variant.`,
         NOT_VISIBLE_TO_BUYER: t`The buyer cannot see the variant or its product.`,
         PRICE_MISSING: t`The variant has a price in this Store, but not in the currency of this Market.`,
-        NO_BUYER_PRICE: t`The price strategy gives no price for the buyer.`,
+        PRICE_ON_REQUEST: t`The price strategy gives no price for the buyer.`,
         OUT_OF_STOCK: t`The variant tracks its inventory and has no saleable stock.`,
     };
 }
@@ -87,8 +87,8 @@ export function useNotPurchasableReasonHelp(): Record<NotPurchasableReason, stri
  */
 export function PurchasableStatus({ status, compact }: Readonly<PurchasableStatusProps>) {
     const { t } = useLingui();
-    const labels = useNotPurchasableReasonLabels();
-    const help = useNotPurchasableReasonHelp();
+    const labels = useNotPurchasableCauseLabels();
+    const help = useNotPurchasableCauseHelp();
     if (!status) {
         return null;
     }

@@ -3,12 +3,7 @@ import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
-import {
-    In,
-    LessThan,
-    LockNotSupportedOnGivenDriverError,
-    PessimisticLockTransactionRequiredError,
-} from 'typeorm';
+import { In, LessThan } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
@@ -17,8 +12,6 @@ import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
 import { AvailableStock } from '../../config/catalog/stock-location-strategy';
-import { getStockSettings } from '../../config/catalog/stock-settings';
-import { resolveTrackInventory } from '../../config/catalog/track-inventory';
 import { VariantComponent } from '../../config/catalog/variant-component-strategy';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -26,7 +19,9 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
+import { getStockSettings } from '../helpers/utils/stock-settings';
 import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
+import { resolveTrackInventory } from '../helpers/utils/track-inventory';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { StockLocationService } from './stock-location.service';
@@ -51,7 +46,7 @@ export interface StockLevelReadOptions {
      * The lock covers every StockLevel row of the ProductVariant, whatever its
      * {@link StockLocation} or Store, because that is the set the figures are derived from.
      * Two checkouts of the same variant therefore wait for each other even when they draw on
-     * different stock locations, which {@link MultiChannelStockLocationStrategy} otherwise
+     * different stock locations, which {@link MultiStoreStockLocationStrategy} otherwise
      * treats as independent.
      *
      * @default false
@@ -710,11 +705,11 @@ export class StockLevelService {
     /**
      * @description
      * Returns every {@link StockLevel} of the given {@link ProductVariant}, whatever its
-     * {@link StockLocation} or Store, with a write lock (`SELECT ... FOR UPDATE`) held until
-     * the surrounding transaction commits. Use it when the returned figures decide how much
-     * stock to allocate and the allocation happens in the same transaction: a second
-     * transaction for the same variant waits here until the first commits, then reads the
-     * updated `stockAllocated`.
+     * {@link StockLocation} or Store, with the write lock of
+     * {@link TransactionalConnection}`.lockRows()` held until the surrounding transaction
+     * commits. Use it when the returned figures decide how much stock to allocate and the
+     * allocation happens in the same transaction: a second transaction for the same variant
+     * waits here until the first commits, then reads the updated `stockAllocated`.
      *
      * The rows are read by the locking statement itself. On MySQL and MariaDB a plain SELECT
      * under REPEATABLE READ keeps returning the transaction's opening snapshot, while a locking
@@ -729,67 +724,39 @@ export class StockLevelService {
      * @since 3.7.4
      */
     async getLockedStockLevelsForVariant(ctx: RequestContext, productVariantId: ID): Promise<StockLevel[]> {
-        try {
-            return await this.connection
-                .getRepository(ctx, StockLevel)
-                .createQueryBuilder('stockLevel')
-                .setLock('pessimistic_write')
-                .where('stockLevel.productVariantId = :productVariantId', { productVariantId })
-                .orderBy('stockLevel.id', 'ASC')
-                .getMany();
-        } catch (e: any) {
-            // Only the two lock-support errors below are recoverable. Everything else must
-            // propagate, in particular MariaDB 11.6+ ER_CHECKREAD ("Record has changed since last
-            // read"), which `innodb_snapshot_isolation` raises when this locking read meets a row
-            // that changed after the transaction's snapshot. MariaDB has already aborted the
-            // transaction at that point, so failing here is the only outcome which is safe for the
-            // stock figures: swallowing it and falling back to an unlocked read would hand the
-            // caller a stale figure and allow the over-allocation this lock exists to prevent. It is
-            // not safe for payments: if a payment was already captured in this transaction, the
-            // abort rolls back the order while the charge stands.
-            if (
-                !(e instanceof LockNotSupportedOnGivenDriverError) &&
-                !(e instanceof PessimisticLockTransactionRequiredError)
-            ) {
-                throw e;
-            }
-            if (e instanceof PessimisticLockTransactionRequiredError) {
-                // The driver supports row locks but no transaction is open, so the lock cannot be
-                // taken. The caller may act on the unlocked figure, so say so rather than degrading
-                // in silence, but only once: a caller which does this does it on every request.
-                if (!this.hasWarnedAboutMissingTransaction) {
-                    this.hasWarnedAboutMissingTransaction = true;
-                    Logger.warn(
-                        'Could not lock the StockLevel rows for ProductVariant ' +
-                            `${String(productVariantId)} because no transaction is in progress. ` +
-                            'Wrap the call with the @Transaction() resolver decorator, or start a ' +
-                            'transaction via TransactionalConnection.withTransaction(). Further ' +
-                            'occurrences are not logged.',
-                        loggerCtx,
-                    );
-                }
-            } else if (!this.hasWarnedAboutMissingRowLockSupport) {
-                // A driver without row locks is a property of the deployment, so this branch is
-                // taken for the whole life of the server. Warn once rather than on every checkout.
-                this.hasWarnedAboutMissingRowLockSupport = true;
-                Logger.warn(
-                    'The configured database driver does not support row locking, so the saleable ' +
-                        'stock check cannot be held across the allocation which follows it. ' +
-                        'Concurrent checkouts of the same ProductVariant can still allocate more ' +
-                        'units than are in stock. This is expected on SQLite and SQL.js. Use ' +
-                        'PostgreSQL, MySQL or MariaDB in production.',
-                    loggerCtx,
-                );
-            }
-            // SQLite and SQL.js have no row locks. Fall back to an unlocked read: on SQLite writes
-            // are serialized by the engine itself, and without a transaction there is nothing for
-            // the lock to be held for.
-            return this.connection.getRepository(ctx, StockLevel).find({
-                where: {
-                    productVariantId,
-                },
-            });
+        const skipReason = this.connection.getRowLockSkipReason(ctx);
+        if (skipReason === 'no-transaction' && !this.hasWarnedAboutMissingTransaction) {
+            // The driver supports row locks but no transaction is open, so the lock cannot be
+            // taken. The caller may act on the unlocked figure, so say so rather than degrading
+            // in silence, but only once: a caller which does this does it on every request.
+            this.hasWarnedAboutMissingTransaction = true;
+            Logger.warn(
+                'Could not lock the StockLevel rows for ProductVariant ' +
+                    `${String(productVariantId)} because no transaction is in progress. ` +
+                    'Wrap the call with the @Transaction() resolver decorator, or start a ' +
+                    'transaction via TransactionalConnection.withTransaction(). Further ' +
+                    'occurrences are not logged.',
+                loggerCtx,
+            );
+        } else if (skipReason === 'unsupported-database' && !this.hasWarnedAboutMissingRowLockSupport) {
+            // A driver without row locks is a property of the deployment, so this branch is
+            // taken for the whole life of the server. Warn once rather than on every checkout.
+            this.hasWarnedAboutMissingRowLockSupport = true;
+            Logger.warn(
+                'The configured database driver does not support row locking, so the saleable ' +
+                    'stock check cannot be held across the allocation which follows it. ' +
+                    'Concurrent checkouts of the same ProductVariant can still allocate more ' +
+                    'units than are in stock. This is expected on SQLite and SQL.js. Use ' +
+                    'PostgreSQL, MySQL or MariaDB in production.',
+                loggerCtx,
+            );
         }
+        // An error of the locking read propagates, in particular MariaDB 11.6+ ER_CHECKREAD
+        // ("Record has changed since last read"), which `innodb_snapshot_isolation` raises when
+        // the read meets a row that changed after the transaction's snapshot. MariaDB has already
+        // aborted the transaction then, and an unlocked read would hand the caller a stale figure
+        // and allow the over-allocation this lock exists to prevent.
+        return this.connection.lockRows(ctx, StockLevel, { productVariantId });
     }
 }
 

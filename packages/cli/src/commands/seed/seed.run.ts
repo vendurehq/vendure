@@ -27,7 +27,7 @@ import {
 } from '../../shared/load-project-config.js';
 import { loadVendureConfigFromPath } from '../../shared/load-vendure-config-file.js';
 import { requireProjectCore, withCoreRunningInCli } from '../../shared/project-core.js';
-import { findVendureProjectRoot } from '../../shared/project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../../shared/project-root.js';
 
 import { readSeedState, SeedState } from './seed-state.js';
 import {
@@ -75,7 +75,7 @@ export async function run(input: SeedInput, ctx: CommandContext): Promise<Comman
     return withApp(core, config, async app => {
         const result = await core.applyPreset(app, input.preset as string, options);
         result.notices.forEach(notice => ctx.notice('info', notice));
-        return { preset: { status: 'applied', name: result.preset, created: result.created } };
+        return { preset: { status: 'applied', name: result.preset, created: { ...result.created } } };
     });
 }
 
@@ -85,7 +85,7 @@ export async function run(input: SeedInput, ctx: CommandContext): Promise<Comman
  * seeded returns without bootstrapping Vendure.
  */
 async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<CommandRunResult<SeedOutput>> {
-    const projectRoot = findVendureProjectRoot(ctx.cwd) ?? ctx.cwd;
+    const projectRoot = projectRootDir(resolveProjectRoot(ctx.cwd, INSIDE_VENDURE_PROJECT)) ?? ctx.cwd;
     const record = await readCreateRecord(projectRoot, ctx);
     if (isErrorResult(record)) {
         return record;
@@ -125,7 +125,7 @@ async function runFirstRun(input: SeedInput, ctx: CommandContext): Promise<Comma
             try {
                 const result = await core.applyPreset(app, record.preset.name, record.preset.options);
                 result.notices.forEach(notice => ctx.notice('info', notice));
-                presetStep = { status: 'applied', name: result.preset, created: result.created };
+                presetStep = { status: 'applied', name: result.preset, created: { ...result.created } };
             } catch (e) {
                 // The database filled up since the sentinels were read, without a preset.
                 if (
@@ -287,7 +287,7 @@ export async function loadSeedConfig(
     configFile?: string,
 ): Promise<VendureConfig | ErrorResult> {
     try {
-        const projectRoot = findVendureProjectRoot(ctx.cwd) ?? ctx.cwd;
+        const projectRoot = projectRootDir(resolveProjectRoot(ctx.cwd, INSIDE_VENDURE_PROJECT)) ?? ctx.cwd;
         const loaded = await loadProjectConfigWith(
             { cwd: ctx.cwd, projectDir: projectRoot, configFile, signal: ctx.signal },
             async () => {
@@ -296,7 +296,7 @@ export async function loadSeedConfig(
                     : DEFAULT_CONFIG_FILES.map(file => path.join(projectRoot, file));
                 const configPath = candidates.find(candidate => existsSync(candidate));
                 const config = configPath ? await loadVendureConfigFromPath(configPath) : undefined;
-                return { config: config ?? (await loadSourceConfig({ configFile })).config };
+                return { config: config ?? (await loadSourceConfig({ configFile, cwd: ctx.cwd })).config };
             },
         );
         return loaded.config;

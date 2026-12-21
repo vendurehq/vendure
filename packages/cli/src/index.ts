@@ -2,9 +2,8 @@
  * Public API for extending the Vendure CLI with plugins.
  *
  * A plugin package adds commands with `defineCommand` from `@vendure/common/lib/command`, and
- * lists the command manifest it builds from them in its `package.json`. A CLI plugin adds shared
- * options, extends the built-in commands that are not declared with `defineCommand`, and runs a
- * hook after `vendure console link`.
+ * extends the CLI's commands with `defineCommandExtension`. It lists the command manifest it
+ * builds from them in its `package.json`. A CLI plugin runs a hook after `vendure console link`.
  *
  * @example
  * ```ts
@@ -12,18 +11,6 @@
  *
  * export default defineCliPlugin({
  *   id: '@example/vendure-cli-plugin',
- *   rootOptions: [{ long: '--token <token>', description: 'API token' }],
- *   extendCommands: [
- *     {
- *       // Adds to the built-in start command, so other plugins can wrap it too
- *       command: 'start',
- *       options: [{ long: '--rotate-credential', description: 'Replace the credential' }],
- *       decorate: ({ next }) => async (...args) => {
- *         // optional setup...
- *         return next(...args);
- *       },
- *     },
- *   ],
  *   // Runs once `vendure console link` has written the Project Link Manifest.
  *   afterConsoleLink: async ({ projectRoot, manifest, reporter }) => {
  *     reporter.info(`Set up ${manifest.project.name} in ${projectRoot}`);
@@ -92,7 +79,6 @@ export type {
 export type { AskInputOptions, HostResult, Prompter, SpawnFn, WriteSecretFn } from './command-host/host.js';
 export { testCommand } from './command-host/test-command.js';
 export type { TestCommandOptions, TestCommandResult } from './command-host/test-command.js';
-export { builtinCommands } from './commands/builtins.js';
 export type {
     ConsoleLinkContext,
     ConsoleLinkEndpoints,
@@ -113,23 +99,6 @@ export type {
 } from './commands/console/console-result.js';
 export { consolePersonSteps } from './commands/console/console.errors.js';
 export type { ProjectLinkManifest } from './commands/console/project-link-manifest.js';
-export { readCommandContext, readCommandOptions } from './shared/cli-command-definition.js';
-export type {
-    CliCommandAction,
-    CliCommandArgument,
-    CliCommandContext,
-    CliCommandDecorator,
-    CliCommandDecoratorInput,
-    CliCommandDefinition,
-    CliCommandExtension,
-    CliCommandGroupDefinition,
-    CliCommandNode,
-    CliCommandOption,
-    ProjectCliPluginConfig,
-} from './shared/cli-command-definition.js';
-export type {
-    CliPluginExtensionAccessor,
-    RegisteredCliPluginExtension,
-} from './shared/cli-plugin-extension.js';
 export { CLI_PLUGIN_EXTENSION_POINTS, defineCliPlugin } from './shared/cli-plugin.js';
 export type { CliPlugin } from './shared/cli-plugin.js';
+export type { ProjectCliPluginConfig } from './shared/resolve-cli-plugins.js';

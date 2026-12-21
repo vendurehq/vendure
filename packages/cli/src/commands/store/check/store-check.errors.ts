@@ -5,10 +5,10 @@ export const storeCheckErrors = {
         code: 'store.check.not-authorized',
         exit: 1,
         message: () =>
-            'The Admin API did not accept the credential of the vendure dev run. Only the McpPlugin ' +
-            'accepts it, with its local trust on. Most often the Vendure config has no ' +
-            '`McpPlugin.init({})` from `@vendure/mcp-plugin`, or passes `localTrust: false` to ' +
-            '`McpPlugin.init()`. When the McpPlugin turns local trust off, it logs why at startup.',
+            'The Store MCP did not accept the credential of the vendure dev run. Only the McpPlugin ' +
+            'accepts it, with its local trust on. Most often the Vendure config passes ' +
+            '`localTrust: false` to `McpPlugin.init()`. When the McpPlugin turns local trust off, it ' +
+            'logs why at startup.',
         fix: () => [
             {
                 path: ['devserver', 'logs'],
@@ -17,26 +17,31 @@ export const storeCheckErrors = {
             },
         ],
     }),
-    notSupported: defineError<Record<string, never>>({
+    notSupported: defineError<{ message: string }>({
         code: 'store.check.not-supported',
         exit: 1,
-        message: () =>
-            'The dev server has no storeReadiness query. It runs a version of @vendure/core without the store check.',
+        message: ({ message }) =>
+            `The Store MCP of the dev server did not run the check_store tool: ${message}. Either ` +
+            'its @vendure/mcp-plugin has no store check, or the tool is disabled or refused for ' +
+            'this caller.',
+        fix: () => [
+            {
+                path: ['devserver', 'logs'],
+                input: {},
+                description: 'Read the server logs',
+            },
+        ],
     }),
-    queryFailed: defineError<{ message: string; requestId?: string }>({
+    queryFailed: defineError<{ message: string }>({
         code: 'store.check.query-failed',
         exit: 1,
-        message: ({ message, requestId }) =>
-            `The storeReadiness query failed: ${message}${requestId ? ` (request ID ${requestId})` : ''}`,
-        fix: ({ requestId }) =>
-            requestId
-                ? [
-                      {
-                          path: ['devserver', 'logs'],
-                          input: { request: requestId },
-                          description: 'Read the server logs of the request',
-                      },
-                  ]
-                : [],
+        message: ({ message }) => `The check_store call failed: ${message}`,
+        fix: () => [
+            {
+                path: ['devserver', 'logs'],
+                input: {},
+                description: 'Read the server logs',
+            },
+        ],
     }),
 };

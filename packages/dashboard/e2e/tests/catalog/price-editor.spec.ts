@@ -64,12 +64,9 @@ test.describe('price editor', () => {
             storeCode,
         );
         eurBaseId = priceLists.items.find((list: any) => list.owner?.storeId === storeId).id;
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-            {
-                id: eurBaseId,
-                entries: [{ productVariantId: variantIds[0], type: 'FIXED_PRICE', price: 123456 }],
-            },
+        await fixtures.upsertPriceListEntries(
+            eurBaseId,
+            [{ productVariantId: variantIds[0], type: 'FIXED_PRICE', price: 123456 }],
             storeCode,
         );
         const { createPriceList } = await fixtures.gql(
@@ -104,12 +101,9 @@ test.describe('price editor', () => {
             );
             extraIds.push(extra.id);
         }
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-            {
-                id: contractId,
-                entries: [{ productVariantId: variantIds[0], type: 'PERCENTAGE_DISCOUNT', percentage: 15 }],
-            },
+        await fixtures.upsertPriceListEntries(
+            contractId,
+            [{ productVariantId: variantIds[0], type: 'PERCENTAGE_DISCOUNT', percentage: 15 }],
             storeCode,
         );
     });
@@ -430,12 +424,9 @@ test.describe('price editor', () => {
     test('marks a price someone else changed, and saves it after a reload', async ({ page }) => {
         await openVariants(page, [eurBaseId]);
         await expect(cell(page, 0, 0)).toContainText('1,234.56');
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-            {
-                id: eurBaseId,
-                entries: [{ productVariantId: variantIds[0], type: 'FIXED_PRICE', price: 111111 }],
-            },
+        await fixtures.upsertPriceListEntries(
+            eurBaseId,
+            [{ productVariantId: variantIds[0], type: 'FIXED_PRICE', price: 111111 }],
             storeCode,
         );
         await cell(page, 0, 0).click();
@@ -608,16 +599,13 @@ test.describe('price editor', () => {
 
     /** Prices variants of the Laptop in a list, from the first variant on, in minor units. */
     const setPrices = (listId: string, code: string, prices: number[]) =>
-        fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-            {
-                id: listId,
-                entries: prices.map((price, index) => ({
-                    productVariantId: variantIds[index],
-                    type: 'FIXED_PRICE',
-                    price,
-                })),
-            },
+        fixtures.upsertPriceListEntries(
+            listId,
+            prices.map((price, index) => ({
+                productVariantId: variantIds[index],
+                type: 'FIXED_PRICE',
+                price,
+            })),
             code,
         );
     const adjustDialog = (page: Page) => page.getByTestId('adjust-prices-dialog');
@@ -714,15 +702,11 @@ test.describe('price editor', () => {
     const firstVariantEntries = (listId: string) => entriesOf(variantIds[0], listId);
     /** Deletes the quantity tiers of the first variant in a list, which the other suites share. */
     const deleteTiers = async (listId: string) => {
-        const ids = (await firstVariantEntries(listId))
+        const tiers = (await firstVariantEntries(listId))
             .filter(entry => entry.minQuantity > 1)
-            .map(entry => entry.id);
-        if (ids.length) {
-            await fixtures.gql(
-                `mutation ($id: ID!, $ids: [ID!]!) { deletePriceListEntries(priceListId: $id, ids: $ids) { result } }`,
-                { id: listId, ids },
-                storeCode,
-            );
+            .map(entry => ({ productVariantId: variantIds[0], minQuantity: entry.minQuantity }));
+        if (tiers.length) {
+            await fixtures.removePriceListEntries(listId, tiers, storeCode);
         }
     };
 
@@ -733,19 +717,16 @@ test.describe('price editor', () => {
         await deleteTiers(eurBaseId);
         await setPrices(eurBaseId, storeCode, [200000, 99950]);
         try {
-            await fixtures.gql(
-                `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-                {
-                    id: eurBaseId,
-                    entries: [
-                        {
-                            productVariantId: variantIds[0],
-                            type: 'FIXED_PRICE',
-                            price: 190000,
-                            minQuantity: 10,
-                        },
-                    ],
-                },
+            await fixtures.upsertPriceListEntries(
+                eurBaseId,
+                [
+                    {
+                        productVariantId: variantIds[0],
+                        type: 'FIXED_PRICE',
+                        price: 190000,
+                        minQuantity: 10,
+                    },
+                ],
                 storeCode,
             );
             await openVariants(page, [eurBaseId]);
@@ -829,15 +810,18 @@ test.describe('price editor', () => {
 
     /** Deletes the prices of variants in a list. */
     const deletePrices = async (listId: string, ids: string[]) => {
-        const entryIds = (await Promise.all(ids.map(id => entriesOf(id, listId))))
-            .flat()
-            .map(entry => entry.id);
-        if (entryIds.length) {
-            await fixtures.gql(
-                `mutation ($id: ID!, $ids: [ID!]!) { deletePriceListEntries(priceListId: $id, ids: $ids) { result } }`,
-                { id: listId, ids: entryIds },
-                storeCode,
-            );
+        const entries = (
+            await Promise.all(
+                ids.map(async productVariantId =>
+                    (await entriesOf(productVariantId, listId)).map(({ minQuantity }) => ({
+                        productVariantId,
+                        minQuantity,
+                    })),
+                ),
+            )
+        ).flat();
+        if (entries.length) {
+            await fixtures.removePriceListEntries(listId, entries, storeCode);
         }
     };
     const rowFilter = (page: Page) => page.getByRole('group', { name: 'Show rows' });

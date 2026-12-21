@@ -1,8 +1,8 @@
+import { ListingStatus } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { ListingStatus } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 
@@ -39,11 +39,11 @@ export interface ListingApprovalInput {
  * administrator of the Store approves it. A marketplace can approve the Listings of trusted Sellers
  * at once instead.
  *
- * The strategy is the marketplace's approval policy, so a Listing it creates `APPROVED` needs no
+ * The strategy is the marketplace's approval policy, so a Listing it creates `LISTED` needs no
  * permission of the Store. Approving a Listing later, with `setListingStatus`, still needs
  * `ApproveListing` in its Store.
  *
- * A Listing which is created `APPROVED` is checked as an approval with `setListingStatus` is: it
+ * A Listing which is created `LISTED` is checked as an approval with `setListingStatus` is: it
  * fails when the variant's Product is not yet in the Store and one of its slugs is taken there.
  *
  * :::info
@@ -66,7 +66,7 @@ export interface ListingApprovalInput {
  * // `boolean` custom field of the Seller, declared in `CustomSellerFields`.
  * export class TrustedSellerListingApprovalStrategy implements ListingApprovalStrategy {
  *     getInitialStatus(ctx: RequestContext, input: ListingApprovalInput) {
- *         return input.seller.customFields.trusted ? ListingStatus.APPROVED : ListingStatus.PENDING;
+ *         return input.seller.customFields.trusted ? ListingStatus.LISTED : ListingStatus.PENDING;
  *     }
  * }
  * ```
@@ -80,13 +80,10 @@ export interface ListingApprovalStrategy extends InjectableStrategy {
     /**
      * @description
      * Returns the status of the new Listing: `PENDING`, to wait for an administrator of the Store,
-     * or `APPROVED`, to put the Seller's offer on sale at once.
+     * or `LISTED`, to put the Seller's offer on sale at once.
      */
     getInitialStatus(
         ctx: RequestContext,
         input: ListingApprovalInput,
-    ):
-        | ListingStatus.PENDING
-        | ListingStatus.APPROVED
-        | Promise<ListingStatus.PENDING | ListingStatus.APPROVED>;
+    ): ListingStatus.PENDING | ListingStatus.LISTED | Promise<ListingStatus.PENDING | ListingStatus.LISTED>;
 }

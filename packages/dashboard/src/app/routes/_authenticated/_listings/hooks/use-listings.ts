@@ -117,7 +117,7 @@ export function useListings() {
         [mode.isSellerScope, mode.showPendingPreset, pendingOnly],
     );
 
-    const canCreateListing = mode.isSellerScope && !!mode.sellerId && hasPermissions(['UpdateListing']);
+    const canCreateListing = mode.isSellerScope && !!mode.sellerId && hasPermissions(['CreateListing']);
 
     return {
         ...mode,

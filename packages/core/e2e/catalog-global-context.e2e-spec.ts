@@ -77,7 +77,7 @@ const GET_VARIANT_DETAIL = gql`
                 trackInventory
                 tracksInventory
                 outOfStockThreshold
-                useGlobalOutOfStockThreshold
+                useStoreOutOfStockThreshold
                 stockReserved
                 stockOnHand
                 stockAllocated
@@ -550,7 +550,7 @@ describe('Catalog in a global context without a Store', () => {
             },
         ]);
         for (const storeCtx of stores) {
-            await server.app.get(ProductService).addProductsToStore(ctx, [product.id], storeCtx.store!);
+            await server.app.get(ProductService).assignProductsToStore(ctx, [product.id], storeCtx.store!);
         }
         const setStockOnHand = (stockOnHand: number) =>
             server.app

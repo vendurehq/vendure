@@ -9,7 +9,7 @@ import { initializeDataSource } from '../../../connection/initialize-data-source
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { coreEntitiesMap } from '../../../entity/entities';
-import { registerPoolScopedEntity } from '../../../entity/pool/pool-scoped-registry';
+import { registerScopedEntity } from '../../../entity/scoped-entity-registry';
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 import { Store } from '../../../entity/store/store.entity';
 import { searchIndexEntities } from '../../../plugin/default-search-plugin/entities/search-index-entities';
@@ -18,7 +18,7 @@ import { getActivePoolId, getReadPoolId, isInReadPool, isPoolScoped, restrictToR
 
 class TestPoolRoot {}
 class TestPoolRootSubclass extends TestPoolRoot {}
-registerPoolScopedEntity(TestPoolRoot);
+registerScopedEntity('poolScoped', TestPoolRoot);
 
 function metadata(target: any) {
     return {

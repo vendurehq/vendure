@@ -173,7 +173,7 @@ describe('SearchIndexScopeMapper', () => {
             expect(scope.memberPrices.productIds).toEqual([100]);
         });
 
-        it('enabling a global Product re-prices it in every Store, and enabledInChannel in the active Store', async () => {
+        it('enabling a global Product re-prices it in every Store', async () => {
             const enabled = await mapper.forProductEvent({
                 ctx,
                 type: 'updated',
@@ -181,14 +181,6 @@ describe('SearchIndexScopeMapper', () => {
                 input: { id: 100, enabled: false },
             } as any);
             expect(enabled.memberPrices.productIds).toEqual([100]);
-            const inStore = await mapper.forProductEvent({
-                ctx: { store: { id: 2 } },
-                type: 'updated',
-                entity: { id: 100, ownerStoreId: null },
-                input: { id: 100, enabledInChannel: false },
-            } as any);
-            expect(inStore.memberPrices.productIds).toEqual([]);
-            expect(priceRows(inStore)).toEqual([[21, ['p100']]]);
         });
 
         it('a deleted Product removes its rows', async () => {
@@ -231,17 +223,6 @@ describe('SearchIndexScopeMapper', () => {
                 } as any);
                 expect(scope.memberPrices.variantIds).toEqual([1001]);
             }
-        });
-
-        it('enabledInChannel re-prices a global variant in the active Store only', async () => {
-            const scope = await mapper.forVariantEvent({
-                ctx: { store: { id: 2 } },
-                type: 'updated',
-                entity: [{ id: 1001 }],
-                input: [{ id: 1001, enabledInChannel: false }],
-            } as any);
-            expect(scope.memberPrices.variantIds).toEqual([]);
-            expect(priceRows(scope)).toEqual([[21, [1001]]]);
         });
 
         it('a variant update with no input counts as a price change', async () => {
@@ -302,7 +283,7 @@ describe('SearchIndexScopeMapper', () => {
                 productVariant: { id: 1001 },
                 store: { id: 2 },
                 seller: { id: 7 },
-                status: { before: 'PENDING', after: 'APPROVED' },
+                status: { before: 'PENDING', after: 'LISTED' },
                 variantCreated: false,
             } as any);
             expect(priceRows(scope)).toEqual([[21, [1001]]]);
@@ -314,7 +295,7 @@ describe('SearchIndexScopeMapper', () => {
                 productVariant: { id: 1001 },
                 store: { id: 2 },
                 seller: null,
-                status: { before: null, after: 'APPROVED' },
+                status: { before: null, after: 'LISTED' },
                 variantCreated: true,
             } as any);
             expect(isEmptySearchIndexScope(scope)).toBe(true);
@@ -537,7 +518,7 @@ describe('SearchIndexScopeMapper', () => {
     });
 
     describe('Markets', () => {
-        it('an exclusion re-prices the named Products and variants in that Market', async () => {
+        it('a change to the assortment list re-prices the named Products and variants in that Market', async () => {
             const scope = mapper.forMarketEvent({
                 ctx,
                 type: 'updated',
@@ -655,7 +636,7 @@ describe('SearchIndexScopeMapper', () => {
         const scope = mapper.forStoreGlobalCatalogEvent({
             ctx,
             store: { id: 3 },
-            previous: 'SELECTED',
+            previous: 'ONLY',
         } as any);
         expect(scope.stores).toEqual([3]);
     });

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * #2908: granular `trackInventory` controls with the DefaultStockLocationStrategy, the strategy
- * core configures by default. The MultiChannelStockLocationStrategy is covered by
+ * core configures by default. The MultiStoreStockLocationStrategy is covered by
  * stock-control-granular-tracking.e2e-spec.ts.
  */
 import { initialData } from '@tools/e2e/e2e-initial-data';
@@ -115,8 +115,8 @@ const ELIGIBLE_SHIPPING = graphqlShop(`
 `);
 
 const SET_SHIPPING = graphqlShop(`
-    mutation GranularDefaultSetShipping($id: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $id) {
+    mutation GranularDefaultSetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             ... on Order {
                 id
             }
@@ -221,7 +221,9 @@ describe('Stock control: granular trackInventory (DefaultStockLocationStrategy)'
         });
         await shopClient.query(SET_ADDRESS, { input: { streetLine1: '1 Test St', countryCode: 'GB' } });
         const { eligibleShippingMethods } = await shopClient.query(ELIGIBLE_SHIPPING);
-        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(SET_SHIPPING, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
         const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
             input: { method: testSuccessfulPaymentMethod.code, metadata: {} },

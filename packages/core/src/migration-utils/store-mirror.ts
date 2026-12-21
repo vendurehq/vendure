@@ -2,9 +2,9 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, EntityMetadata, In } from 'typeorm';
 
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { InternalServerError } from '../common/error/errors';
 import { idsAreEqual } from '../common/utils';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { Logger } from '../config/logger/vendure-logger';
 import { escapeTablePath } from '../connection/escape-table-path';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../connection/owner-metadata';
@@ -14,25 +14,19 @@ import { Order } from '../entity/order/order.entity';
 import { PriceList } from '../entity/price-list/price-list.entity';
 import { RoleAssignment } from '../entity/role-assignment/role-assignment.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
-import {
-    MirroredChannel,
-    mirroredColumns,
-    MirrorEntityName,
-    mirrorValues,
-} from './store-mirror-columns';
 import { Store } from '../entity/store/store.entity';
-import { escTable, qualifiedTableName } from './migration-sql';
-import { loadMirroredChannels } from './v3-channels';
-import { copyLegacyCatalogAssignmentsOfChannels } from './v4_0_stores_catalog_rows';
-
 import {
     deletePriceListsOfStores,
     findBaseListDrift,
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../service/helpers/price-list/base-price-lists';
-import { withoutPureSellerChannels } from './seller-channel-record';
 
+import { escTable, qualifiedTableName } from './migration-sql';
+import { withoutPureSellerChannels } from './seller-channel-record';
+import { MirroredChannel, mirroredColumns, MirrorEntityName, mirrorValues } from './store-mirror-columns';
+import { loadMirroredChannels } from './v3-channels';
+import { copyLegacyCatalogAssignmentsOfChannels } from './v4_0_stores_catalog_rows';
 
 /**
  * The fields of the Channel inputs which a mirrored column takes its value from. An update of a
@@ -366,7 +360,7 @@ export function formatDeletedOrphans(orphans: DeletedStoreMirrorOrphan[]): strin
  * the values of their custom fields. Returns the deleted rows, which writeStoreMirror() logs.
  *
  * Only the orphans' own values, such as custom field values, are lost. An orphaned Store which
- * owns entities (see {@link OwnerColumns}) is kept, because deleting it would fail on the owner
+ * owns entities (see {@link OwnedColumns}) is kept, because deleting it would fail on the owner
  * foreign keys, and it is logged with the tables which hold its entities. The Channel's own Store
  * then cannot be written until those entities get another owner.
  */

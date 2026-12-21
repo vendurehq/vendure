@@ -26,7 +26,7 @@ export interface SellerChannelConversionResult {
     converted: string[];
     /** The catalog rows (Products, Facets, FacetValues, Assets and option groups) given to their Seller. */
     catalogRowsReowned: number;
-    /** The shop Listings which became APPROVED Listings of the Seller, and those written in a "Seller + Store" Store. */
+    /** The shop Listings which became LISTED Listings of the Seller, and those written in a "Seller + Store" Store. */
     sellerListings: number;
     /** The PriceLists moved or copied to the Seller. */
     priceLists: number;
@@ -262,7 +262,7 @@ class SellerChannelConversion {
     }
 
     /**
-     * The shop Listings of the Seller's ProductVariants in the other Stores become APPROVED
+     * The shop Listings of the Seller's ProductVariants in the other Stores become LISTED
      * Listings of the Seller: in v3 the marketplace sold them for the Seller. A pure Seller's own
      * Listings go with its Store.
      */
@@ -278,7 +278,7 @@ class SellerChannelConversion {
             : '';
         for (const chunk of chunks(variantIds)) {
             this.result.sellerListings += await this.sql.run(
-                `UPDATE ${tbl('listing')} SET ${esc('sellerId')} = :sellerId, ${esc('status')} = 'APPROVED'
+                `UPDATE ${tbl('listing')} SET ${esc('sellerId')} = :sellerId, ${esc('status')} = 'LISTED'
                  WHERE ${esc('storeId')} <> :storeId AND ${esc('sellerId')} IS NULL
                  ${otherPureSellers.length ? `AND ${esc('storeId')} NOT IN (:...otherPureSellers)` : ''}
                  AND ${esc('productVariantId')} IN (:...ids)`,
@@ -286,10 +286,10 @@ class SellerChannelConversion {
             );
             // Insert missing Seller Listings for storefront Stores (excluding pure Seller Channels,
             // which have no Store of their own) that had the variant in v3 without a shop Listing
-            // row (e.g. a globalCatalog = 'ALL' Store or a variant shared with another Seller).
+            // row (e.g. a globalCatalog = 'ALL_EXCEPT' Store or a variant shared with another Seller).
             this.result.sellerListings += await this.sql.run(
                 `INSERT INTO ${tbl('listing')} (${ids.columns}${esc('productVariantId')}, ${esc('storeId')}, ${esc('sellerId')}, ${esc('status')})
-                 SELECT ${ids.select}b.${esc('productVariantId')}, b.${esc('channelId')}, :sellerId, 'APPROVED'
+                 SELECT ${ids.select}b.${esc('productVariantId')}, b.${esc('channelId')}, :sellerId, 'LISTED'
                  FROM ${tbl('product_variant_channels_channel')} b
                  INNER JOIN ${tbl('store')} s ON s.${esc('id')} = b.${esc('channelId')}
                  WHERE b.${esc('channelId')} <> :storeId
@@ -629,7 +629,7 @@ class SellerChannelConversion {
         const ids = await getExplicitIdClauses(this.sql.queryRunner, this.sql.qualified('listing'));
         this.result.sellerListings += await this.sql.run(
             `INSERT INTO ${tbl('listing')} (${ids.columns}${esc('productVariantId')}, ${esc('storeId')}, ${esc('sellerId')}, ${esc('status')})
-             SELECT ${ids.select}a.${esc('productVariantId')}, :storeId, :sellerId, 'APPROVED'
+             SELECT ${ids.select}a.${esc('productVariantId')}, :storeId, :sellerId, 'LISTED'
              FROM ${tbl('product_variant_channels_channel')} a
              INNER JOIN ${tbl('product_variant')} pv ON pv.${esc('id')} = a.${esc('productVariantId')}
              WHERE a.${esc('channelId')} = :storeId AND pv.${esc('deletedAt')} IS NULL
@@ -773,6 +773,5 @@ export {
     resolveSellerChannelKind,
     type SellerChannelClassification,
     type SellerChannelDetectionOptions,
-    type SellerChannelKind,
     type SellerChannelSignals,
 } from './v4_0_seller_channels_detect';

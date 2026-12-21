@@ -11,7 +11,6 @@ import {
     SortOrder,
 } from '@vendure/common/lib/generated-types';
 import {
-    BasePriceService,
     Buyer,
     ConfigService,
     DefaultOfferSelectionStrategy,
@@ -47,11 +46,12 @@ import {
     User,
     Zone,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import { MultivendorSellerStrategy } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-seller-strategy';
 import { multivendorShippingEligibilityChecker } from 'dev-server/example-plugins/multivendor-plugin/config/mv-shipping-eligibility-checker';
 import { MULTIVENDOR_PLUGIN_OPTIONS } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import gql from 'graphql-tag';
+import { createRequire } from 'node:module';
 import path from 'path';
 import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -78,7 +78,13 @@ import {
     setListingStatusDocument,
     setUpMarketplace,
 } from './utils/marketplace-fixture';
+import { upsertPriceListEntries } from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
+
+// Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is
+// the same class which the server registered.
+const requireCore = createRequire(import.meta.url);
+const { BasePriceService } = requireCore('@vendure/core/dist/service/helpers/price-list/base-price.service');
 
 /** Runs the operation, and fails unless it throws an error containing the message */
 async function expectThrows(operation: () => Promise<unknown>, message: string): Promise<void> {
@@ -99,6 +105,9 @@ const listingsDocument = graphql(`
             items {
                 id
                 storeId
+                store {
+                    id
+                }
                 sellerId
                 status
                 productVariant {
@@ -125,6 +134,14 @@ const listingCustomFieldsDocument = gql`
         }
     }
 `;
+
+const createCustomerPoolDocument = graphql(`
+    mutation MarketplaceCreateCustomerPool($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+        }
+    }
+`);
 
 const storeDefaultSalesChannelDocument = graphql(`
     query MarketplaceStoreDefaultSalesChannel($id: ID!) {
@@ -171,7 +188,7 @@ const updateProductEnabledDocument = graphql(`
     mutation MarketplaceUpdateProductEnabled($input: UpdateProductInput!) {
         updateProduct(input: $input) {
             id
-            enabledInChannel
+            enabled
         }
     }
 `);
@@ -235,15 +252,6 @@ const createPriceListDocument = graphql(`
                 kind
                 sellerId
             }
-        }
-    }
-`);
-
-const upsertEntriesDocument = graphql(`
-    mutation MarketplaceUpsert($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-            price
         }
     }
 `);
@@ -627,8 +635,8 @@ const shopEligibleShippingMethodsDocument = shopGraphql(`
 `);
 
 const shopSetShippingMethodDocument = shopGraphql(`
-    mutation MarketplaceSetShippingMethod($ids: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $ids) {
+    mutation MarketplaceSetShippingMethod($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             __typename
             ... on Order {
                 id
@@ -821,7 +829,8 @@ describe('Marketplace', () => {
                 expect.objectContaining({
                     id: m.acme.kettleListingId,
                     storeId: m.megaMart.id,
-                    status: ListingStatus.APPROVED,
+                    store: { id: m.megaMart.id },
+                    status: ListingStatus.LISTED,
                     productVariant: { id: m.kettle.variantId, sku: 'KETTLE' },
                     seller: { id: m.acme.id, name: 'Acme' },
                 }),
@@ -835,7 +844,7 @@ describe('Marketplace', () => {
                 {
                     store: String(numericId(m.megaMart.id)),
                     seller: 'Acme',
-                    status: { before: ListingStatus.PENDING, after: ListingStatus.APPROVED },
+                    status: { before: ListingStatus.PENDING, after: ListingStatus.LISTED },
                 },
             ]);
         });
@@ -862,7 +871,7 @@ describe('Marketplace', () => {
             expect(createListing.status).toBe(ListingStatus.PENDING);
             const statuses = (await listingsOf(m.acme.id)).map(l => [l.storeId, l.status]);
             expect(statuses).toEqual([
-                [m.megaMart.id, ListingStatus.APPROVED],
+                [m.megaMart.id, ListingStatus.LISTED],
                 [m.outlet.id, ListingStatus.PENDING],
             ]);
         });
@@ -898,7 +907,7 @@ describe('Marketplace', () => {
                 () =>
                     adminClient.query(setListingStatusDocument, {
                         id: outletListing.id,
-                        status: ListingStatus.APPROVED,
+                        status: ListingStatus.LISTED,
                     }),
                 'No Listing with the id',
             );
@@ -906,12 +915,12 @@ describe('Marketplace', () => {
             asStore(m.outlet.token);
             const { setListingStatus } = await adminClient.query(setListingStatusDocument, {
                 id: outletListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
-            expect(setListingStatus.status).toBe(ListingStatus.APPROVED);
+            expect(setListingStatus.status).toBe(ListingStatus.LISTED);
         });
 
-        it('UpdateListing pauses and resumes an approved Listing, but does not approve', async () => {
+        it('UpdateListing pauses and resumes a LISTED Listing, but does not approve', async () => {
             await asStoreAdmin('updater@megamart.test', [Permission.UpdateListing], m.megaMart.id);
             asStore(m.megaMart.token);
             const { setListingStatus: paused } = await adminClient.query(setListingStatusDocument, {
@@ -921,9 +930,9 @@ describe('Marketplace', () => {
             expect(paused.status).toBe(ListingStatus.PAUSED);
             const { setListingStatus: resumed } = await adminClient.query(setListingStatusDocument, {
                 id: m.bolt.kettleListingId,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
-            expect(resumed.status).toBe(ListingStatus.APPROVED);
+            expect(resumed.status).toBe(ListingStatus.LISTED);
             await expectThrows(
                 () =>
                     adminClient.query(setListingStatusDocument, {
@@ -951,7 +960,7 @@ describe('Marketplace', () => {
                         id: `T_${shopListing.id}`,
                         status: ListingStatus.PAUSED,
                     }),
-                "The shop's own Listing is set with the ProductVariant's enabledInChannel",
+                "The shop's own Listing is set with setProductVariantsStoreListing",
             );
         });
 
@@ -974,7 +983,7 @@ describe('Marketplace', () => {
                     productVariantId: numericId(m.kettle.variantId),
                     storeId: numericId(m.megaMart.id),
                     sellerId,
-                    status: ListingEntityStatus.APPROVED,
+                    status: ListingEntityStatus.LISTED,
                 });
             await expect(insert(numericId(m.acme.id))).rejects.toThrow();
             await expect(insert(null)).rejects.toThrow();
@@ -1091,13 +1100,13 @@ describe('Marketplace', () => {
                 storeId: null,
                 sellerId: m.acme.id,
             });
-            // Until it has an approved Listing, the default Store cannot even see the Product, so it cannot enable it
+            // Until it has a LISTED Listing, the default Store cannot even see the Product, so it cannot update it
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             try {
                 await expectThrows(
                     () =>
                         adminClient.query(updateProductEnabledDocument, {
-                            input: { id: createProduct.id, enabledInChannel: true },
+                            input: { id: createProduct.id, enabled: true },
                         }),
                     'No Product with the id',
                 );
@@ -1186,7 +1195,7 @@ describe('Marketplace', () => {
             });
         });
 
-        it('a Seller sells its own Product in a Store through its approved Listing alone', async () => {
+        it('a Seller sells its own Product in a Store through its LISTED Listing alone', async () => {
             asGlobal();
             await adminClient.asSuperAdmin();
             const { createListing } = await adminClient.query(createListingDocument, {
@@ -1217,7 +1226,7 @@ describe('Marketplace', () => {
             asGlobal();
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             asStore(m.megaMart.token);
             expect(await shopCatalog()).toEqual({
@@ -1284,7 +1293,7 @@ describe('Marketplace', () => {
                 () =>
                     adminClient.query(setListingStatusDocument, {
                         id: createListing.id,
-                        status: ListingStatus.APPROVED,
+                        status: ListingStatus.LISTED,
                     }),
                 'The target Store already uses these slugs: acme-lamp',
             );
@@ -1297,7 +1306,7 @@ describe('Marketplace', () => {
             });
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             // Without a price of the Seller, the offer cannot be bought, so the Shop API leaves it out
             asStore(m.megaMart.token);
@@ -1319,10 +1328,9 @@ describe('Marketplace', () => {
             expect(unpricedProduct).toEqual(expect.objectContaining({ id: createProduct.id, variants: [] }));
 
             asGlobal();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.acme.baseListId,
-                entries: [{ productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 }],
-            });
+            await upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                { productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 },
+            ]);
             asStore(m.megaMart.token);
             expect(await variantsInShop()).toEqual([variantId]);
         });
@@ -1526,16 +1534,13 @@ describe('Marketplace', () => {
             });
             await expectThrows(
                 () =>
-                    adminClient.query(upsertEntriesDocument, {
-                        priceListId: m.acme.baseListId,
-                        entries: [
-                            {
-                                productVariantId: requireItem(createProductVariants[0]).id,
-                                type: PriceListEntryType.FIXED_PRICE,
-                                price: 100,
-                            },
-                        ],
-                    }),
+                    upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                        {
+                            productVariantId: requireItem(createProductVariants[0]).id,
+                            type: PriceListEntryType.FIXED_PRICE,
+                            price: 100,
+                        },
+                    ]),
                 'cannot be priced by this price list',
             );
         });
@@ -1568,9 +1573,31 @@ describe('Marketplace', () => {
             asGlobal();
             const customerId = (createCustomer as { id: string }).id;
             await sellerList('acme-buyer', m.acme.id, 'customer', customerId);
-            // The default Store's customer is not in a Store Acme sells in
+            // A Customer is in reach of every Store of its CustomerPool. The default Store's
+            // customer shares the pool of MegaMart, though it is not linked to MegaMart.
+            await sellerList('acme-pool-buyer', m.acme.id, 'customer', 'T_1');
+            // A customer of a Store on another pool is not in reach of Acme
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'other-pool' },
+            });
+            await createStore(adminClient, {
+                code: 'other-pool-store',
+                token: 'other-pool-store',
+                customerPoolId: createCustomerPool.id,
+            });
+            asStore('other-pool-store');
+            const { createCustomer: otherPoolCustomer } = await adminClient.query(createCustomerDocument, {
+                input: { firstName: 'Other', lastName: 'Buyer', emailAddress: 'buyer@other-pool.test' },
+            });
+            asGlobal();
             await expectThrows(
-                () => sellerList('acme-default-buyer', m.acme.id, 'customer', 'T_1'),
+                () =>
+                    sellerList(
+                        'acme-other-pool-buyer',
+                        m.acme.id,
+                        'customer',
+                        (otherPoolCustomer as { id: string }).id,
+                    ),
                 'is not within reach',
             );
         });
@@ -1696,17 +1723,16 @@ describe('Marketplace', () => {
             });
             // The partner is Acme: its base price is 95, with stock
             asGlobal();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.acme.baseListId,
-                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 }],
-            });
+            await upsertPriceListEntries(adminClient, m.acme.baseListId, [
+                { productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 },
+            ]);
             await setStock(drillId, m.acme.stockLocationId, 10);
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: drillId, storeId: m.megaMart.id, sellerId: m.acme.id },
             });
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             // The contract: a list of Acme which targets the buyer
             asStore(m.megaMart.token);
@@ -1726,10 +1752,9 @@ describe('Marketplace', () => {
                     targets: [{ type: 'customer', targetId: customerId }],
                 },
             });
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: createPriceList.id,
-                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 8000 }],
-            });
+            await upsertPriceListEntries(adminClient, createPriceList.id, [
+                { productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 8000 },
+            ]);
 
             // Anonymous: the buy box is the partner's catalog price
             asStore(m.megaMart.token);
@@ -1772,19 +1797,16 @@ describe('Marketplace', () => {
             // buyer's contract price of 80 with Acme
             asGlobal();
             await adminClient.asSuperAdmin();
-            await adminClient.query(upsertEntriesDocument, {
-                priceListId: m.bolt.baseListId,
-                entries: [
-                    { productVariantId: drill.variantId, type: PriceListEntryType.FIXED_PRICE, price: 9000 },
-                ],
-            });
+            await upsertPriceListEntries(adminClient, m.bolt.baseListId, [
+                { productVariantId: drill.variantId, type: PriceListEntryType.FIXED_PRICE, price: 9000 },
+            ]);
             await setStock(drill.variantId, m.bolt.stockLocationId, 10);
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: drill.variantId, storeId: m.megaMart.id, sellerId: m.bolt.id },
             });
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
 
             asStore(m.megaMart.token);
@@ -1981,7 +2003,7 @@ describe('Marketplace', () => {
             );
             await adminClient.query(setListingStatusDocument, {
                 id: outletListing.id,
-                status: ListingStatus.APPROVED,
+                status: ListingStatus.LISTED,
             });
             asStore(m.outlet.token);
             await shopClient.asAnonymousUser();
@@ -2346,7 +2368,10 @@ describe('Marketplace', () => {
                 expect(priceOf('megamart-origin-rate')).toBe(1200);
 
                 const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                    ids: [storeMethod.id, acmeMethod.id],
+                    shippingMethods: [
+                        { shippingMethodId: storeMethod.id },
+                        { shippingMethodId: acmeMethod.id },
+                    ],
                 });
                 if (setOrderShippingMethod.__typename !== 'Order') {
                     throw new Error(JSON.stringify(setOrderShippingMethod));
@@ -2428,7 +2453,9 @@ describe('Marketplace', () => {
             const ids = ['megamart-shipping', 'acme-shipping'].map(
                 code => requireItem(methods.find(sm => sm.code === code)).id,
             );
-            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));
             }
@@ -2475,7 +2502,7 @@ describe('Marketplace', () => {
                     const methods = await newCart([m.acme.id]);
                     const ids = order.map(code => requireItem(methods.find(sm => sm.code === code)).id);
                     const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                        ids,
+                        shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
                     });
                     if (setOrderShippingMethod.__typename !== 'Order') {
                         throw new Error(JSON.stringify(setOrderShippingMethod));
@@ -2803,7 +2830,9 @@ describe('Marketplace', () => {
             const ids = ['megamart-shipping', 'acme-mv-shipping', 'bolt-mv-shipping'].map(
                 code => requireItem(eligibleShippingMethods.find(sm => sm.code === code)).id,
             );
-            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                shippingMethods: ids.map(shippingMethodId => ({ shippingMethodId })),
+            });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));
             }
@@ -2843,7 +2872,13 @@ describe('Marketplace', () => {
             expect(codes).not.toContain('acme-mv-shipping');
 
             const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
-                ids: [requireItem(eligibleShippingMethods.find(sm => sm.code === 'megamart-mv-shipping')).id],
+                shippingMethods: [
+                    {
+                        shippingMethodId: requireItem(
+                            eligibleShippingMethods.find(sm => sm.code === 'megamart-mv-shipping'),
+                        ).id,
+                    },
+                ],
             });
             if (setOrderShippingMethod.__typename !== 'Order') {
                 throw new Error(JSON.stringify(setOrderShippingMethod));

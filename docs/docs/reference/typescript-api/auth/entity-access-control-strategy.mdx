@@ -4,7 +4,7 @@ generated: true
 ---
 ## EntityAccessControlStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/auth/entity-access-control-strategy.ts" sourceLine="110" packageName="@vendure/core" since="3.6.0" experimental="true" />
+<GenerationInfo sourceFile="packages/core/src/config/auth/entity-access-control-strategy.ts" sourceLine="114" packageName="@vendure/core" since="3.6.0" experimental="true" />
 
 An EntityAccessControlStrategy provides three layers of access control:
 
@@ -37,8 +37,12 @@ a Proxy when a strategy with `applyAccessControl` is configured:
   `getCount`, `getExists`, `getRawMany`, `getRawOne`, `getRawAndEntities`, and `stream`.
 
 This covers all standard data access paths including `ListQueryBuilder.build()`,
-`findOneInChannel()`, and `findByIdsInChannel()`, which all use `getRepository(ctx, ...)`
+`findOneInStore()`, and `findByIdsInStore()`, which all use `getRepository(ctx, ...)`
 internally.
+
+The query builder which `applyAccessControl()` gets already has Vendure's own Store, owner,
+pool and Seller filters. Add conditions with `andWhere()`, so that they narrow what a read
+returns: `where()` replaces those filters, and `orWhere()` widens the read past them.
 
 *Example*
 

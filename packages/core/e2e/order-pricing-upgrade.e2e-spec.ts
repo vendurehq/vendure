@@ -2,21 +2,19 @@
 
 import { testConfig } from '@tools/e2e/test-config';
 import { V3_FIXTURE_BUILD_TIMEOUT_MS, V3_FIXTURE_CUSTOM_FIELDS } from '@tools/e2e/v3-fixtures';
+import { Market, mergeConfig, Order } from '@vendure/core';
+import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
+import { writeMigrationFiles } from '@vendure/core/dist/migrate';
+import { findV38RescaledLines } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill';
+import { assertNoV3OrdersToSynchronize } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_upgrade';
 import {
     backfillOrderPricingSnapshot,
     detectSellerChannels,
     findTimestampColumnsToMigrate,
     finishOrderPricingSnapshotColumns,
-    Market,
-    mergeConfig,
-    Order,
     previewOrderPricingUpgrade,
     revertOrderPricingSnapshotColumns,
-} from '@vendure/core';
-import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
-import { writeMigrationFiles } from '@vendure/core/dist/migrate';
-import { findV38RescaledLines } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill';
-import { assertNoV3OrdersToSynchronize } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_upgrade';
+} from '@vendure/core/upgrade';
 import fs from 'fs-extra';
 import path from 'path';
 import { MigrationInterface } from 'typeorm';

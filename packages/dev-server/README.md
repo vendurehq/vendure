@@ -202,7 +202,7 @@ DB=sqlite VENDURE_SCENARIO=marketplace bun run dev
 
 Available scenarios (see [`./scenarios/README.md`](./scenarios/README.md) for credentials, tokens, and details):
 - `omnichannel-markets` — Single Store with 3 Markets (EUR/GBP/USD) and 3 SalesChannels (Web, Mobile, Berlin POS)
-- `multi-brand-pools` — 3 Stores across 2 CustomerPools, ALL vs. SELECTED catalogs, and scoped RoleAssignments
+- `multi-brand-pools` — 3 Stores across 2 CustomerPools, ALL_EXCEPT vs. ONLY catalogs, and scoped RoleAssignments
 - `marketplace` — Multi-vendor marketplace (`MultivendorPlugin`), Sellers, Listings, SellerTaxOrigins, and split Orders
 - `b2b-pricing-visibility` — Hierarchical PriceLists, `BuyerVisibilityStrategy`, and `VariantComponentStrategy` kits
 - `readiness-and-scale` — StoreReadiness gaps (`broken-store`, `warning-only-store`) + 21 Stores & 12 Sellers for pagination/scale testing

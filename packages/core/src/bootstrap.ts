@@ -23,15 +23,17 @@ import { writeStartupErrorEvent } from './common/error/startup-error-event';
 import { VendureStartupError } from './common/error/vendure-startup-error';
 import { writeReadyEvent } from './common/ready-event';
 import { getConfig, setConfig } from './config/config-helpers';
+import {
+    assertActiveOrderStrategyList,
+    findListOptionEntries,
+    warnOnDroppedListEntries,
+} from './config/config-list-checks';
 import { DefaultLogger } from './config/logger/default-logger';
 import { Logger } from './config/logger/vendure-logger';
 import {
     findStrategyChains,
-    findStrategyLists,
     logStrategyChains,
-    sortStrategyLists,
     warnOnDroppedLayers,
-    warnOnDroppedListEntries,
 } from './config/strategy-layer/strategy-chain-checks';
 import { RuntimeVendureConfig, VendureConfig } from './config/vendure-config';
 import { checkBinaryLogFormat } from './connection/check-binary-log-format';
@@ -541,20 +543,21 @@ export async function runPluginConfigurations(config: RuntimeVendureConfig): Pro
             config.customFields[entityName] = [];
         }
     }
+    assertActiveOrderStrategyList(config);
     for (const plugin of config.plugins) {
         const configFn = getConfigurationFunction(plugin);
         if (typeof configFn === 'function') {
             const chainsBefore = findStrategyChains(config);
-            const listsBefore = findStrategyLists(config);
+            const listsBefore = findListOptionEntries(config);
             const result = await configFn(config);
             Object.assign(config, result);
             const pluginName = typeof plugin === 'function' ? plugin.name : plugin.module.name;
             warnOnDroppedLayers(chainsBefore, findStrategyChains(config), pluginName);
-            warnOnDroppedListEntries(listsBefore, findStrategyLists(config), pluginName);
+            warnOnDroppedListEntries(listsBefore, findListOptionEntries(config), pluginName);
+            assertActiveOrderStrategyList(config, pluginName);
         }
     }
     logStrategyChains(findStrategyChains(config));
-    sortStrategyLists(config);
     return config;
 }
 

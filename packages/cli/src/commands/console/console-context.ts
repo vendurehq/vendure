@@ -14,7 +14,7 @@ import path from 'node:path';
 import { authEnvironment } from '../../auth/startup-environment.js';
 import { hostErrors } from '../../command-host/host-errors.js';
 import { getPluginExtensions, getPluginProjectRoot } from '../../shared/plugin-extensions.js';
-import { findProjectDirectoryHints } from '../../utilities/monorepo-utils.js';
+import { resolveProjectRoot } from '../../shared/project-root.js';
 
 import { ConsoleLinkHookRegistration, RegisteredConsoleLinkHook } from './console-link-hook.js';
 import { ConsoleReporter } from './console-reporter.js';
@@ -27,7 +27,7 @@ import {
     previewConsoleChange,
 } from './console.js';
 import { openConsoleBrowser } from './open-browser.js';
-import { resolveProjectRoot } from './project-link-manifest.js';
+import { resolveConsoleProjectRoot } from './project-link-manifest.js';
 
 /** A reporter that says nothing, for the lookups of a preview: the run reports what they find. */
 export const silentReporter: ConsoleReporter = {
@@ -89,57 +89,23 @@ export function consoleDependencies(
 }
 
 /**
- * `--project` names a Console Project. A value that is a Vendure project directory is the
- * `--project <dir>` of earlier versions, which is `--dir` now. With `--dir` given, the caller has
- * already chosen the directory, so `--project` is the Console Project whatever its name.
- */
-export function projectIsDirectory(
-    { project, dir, organization }: { project?: string; dir?: string; organization?: string },
-    cwd: string,
-): ErrorResult | undefined {
-    const value = project?.trim();
-    if (!value || dir?.trim()) {
-        return undefined;
-    }
-    // Only a Vendure project directory, which is what `--project` named in 3.x. A slug that happens
-    // to match another directory, such as `storefront` in a monorepo, is still a slug.
-    try {
-        const packageJson = JSON.parse(fs.readFileSync(path.resolve(cwd, value, 'package.json'), 'utf8')) as {
-            dependencies?: Record<string, string>;
-            devDependencies?: Record<string, string>;
-        } | null;
-        if (packageJson?.dependencies?.['@vendure/core'] || packageJson?.devDependencies?.['@vendure/core']) {
-            return fail(consoleErrors.projectIsDirectory, {
-                project: value,
-                ...(organization ? { organization } : {}),
-            });
-        }
-    } catch {
-        // Not a directory with a package.json, so it is an id or a slug.
-    }
-    return undefined;
-}
-
-/**
  * The Vendure project the command works on, or the coded error that says why there is none, with a
  * fix for each project directory found nearby.
  */
 export function resolveConsoleProject(
     command: string[],
     cwd: string,
-    dir: string | undefined,
+    project: string | undefined,
     /** The rest of the caller's input, which each fix keeps. */
     input: Record<string, unknown> = {},
 ): { projectRoot: string } | { error: ErrorResult } {
     try {
-        return { projectRoot: resolveProjectRoot(cwd, dir) };
+        return { projectRoot: resolveConsoleProjectRoot(cwd, project) };
     } catch (error) {
-        let candidates: string[] = [];
-        try {
-            candidates = dir ? [] : findProjectDirectoryHints(cwd);
-        } catch {
-            // The hints only add fixes.
-        }
+        const found = project ? undefined : resolveProjectRoot(cwd);
+        const nearby =
+            found?.kind === 'ambiguous' ? found.candidates : found?.kind === 'not-found' ? found.hints : [];
+        const candidates = nearby.map(candidate => path.relative(cwd, candidate));
         return {
             error: fail(consoleErrors.projectNotFound, {
                 message: error instanceof Error ? error.message : String(error),
@@ -259,7 +225,7 @@ export function reportErrors<Result>(ctx: CommandContext, errors: string[], resu
 
 /**
  * Why the plugin setup of this run is not that of `projectRoot`: the CLI loaded the plugins of
- * another project, because `dir` came only in the input, which the CLI reads after it loads them.
+ * another project, because `project` came only in the input, which the CLI reads after it loads them.
  */
 export function pluginProjectMismatch(projectRoot: string): string | undefined {
     const loadedFor = getPluginProjectRoot();
@@ -268,7 +234,7 @@ export function pluginProjectMismatch(projectRoot: string): string | undefined {
     }
     return (
         `The CLI plugins of ${loadedFor} were loaded, so their setup runs, not that of ${projectRoot}. ` +
-        `To run the plugin setup of ${projectRoot}, pass --dir ${projectRoot} on the command line.`
+        `To run the plugin setup of ${projectRoot}, pass --project ${projectRoot} on the command line.`
     );
 }
 

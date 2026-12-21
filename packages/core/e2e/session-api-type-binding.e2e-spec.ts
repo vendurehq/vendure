@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
     SUPER_ADMIN_USER_IDENTIFIER,
@@ -83,7 +83,7 @@ function postJson(url: string, headers: Record<string, string>, query: string) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'vendure-token': E2E_DEFAULT_CHANNEL_TOKEN,
+            'vendure-sales-channel-token': E2E_DEFAULT_CHANNEL_TOKEN,
             ...headers,
         },
         body: JSON.stringify({ query }),
@@ -275,7 +275,9 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             await adminClient.asSuperAdmin();
             const result = await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [await adminReaderRoleId()],
+                    roleAssignments: [
+                        { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
+                    ],
                     translations: [{ languageCode: LanguageCode.en, name: 'Session API type test key' }],
                 },
             });
@@ -593,7 +595,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             for (const channelToken of [E2E_DEFAULT_CHANNEL_TOKEN, 'shop-key-channel-token']) {
                 const result = await postJson(
                     shopApiUrl(),
-                    { [DEFAULT_APIKEY_HEADER_KEY]: apiKey, 'vendure-token': channelToken },
+                    { [DEFAULT_APIKEY_HEADER_KEY]: apiKey, 'vendure-sales-channel-token': channelToken },
                     '{ me { identifier } }',
                 );
                 expect(result.errors).toBeUndefined();
@@ -608,7 +610,9 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             await adminClient.asSuperAdmin();
             const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
                 input: {
-                    roleIds: [await adminReaderRoleId()],
+                    roleAssignments: [
+                        { roleId: await adminReaderRoleId(), scope: { kind: OwnerKind.GLOBAL } },
+                    ],
                     translations: [{ languageCode: LanguageCode.en, name: 'Recovery test key' }],
                 },
             });

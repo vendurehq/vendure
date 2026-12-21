@@ -11,10 +11,7 @@ import type { Order } from '../../../entity/order/order.entity';
 import type { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import type { PriceList } from '../../../entity/price-list/price-list.entity';
 import type { Zone } from '../../../entity/zone/zone.entity';
-import type {
-    PriceListCatalogOffers,
-    PriceListResolvedPrice,
-} from '../price-list-resolver/price-list-resolver';
+import type { PriceListCatalogOffers, PriceListResolvedPrice } from '../price-resolver/price-resolver';
 
 /** @internal */
 export interface EntryChange {
@@ -160,20 +157,20 @@ export class PreviewOverlay {
         return priced;
     }
 
-    /** A Seller's offer is listed by its approved Listing, loaded when the preview was authorized. */
+    /** A Seller's offer is listed by its LISTED Listing, loaded when the preview was authorized. */
     isSellerOfferListed(variantId: ID): boolean {
         return this.input.listings.has(String(variantId));
     }
 
     /**
-     * The tax estimate for the selected destination. Only the built-in tax zone strategies have
-     * a known address-only contract. A custom strategy may need the full Order, its lines or its
-     * billing address, so it makes the estimate unavailable.
+     * The tax estimate for the selected destination. Only a tax zone strategy that sets
+     * `taxZoneSource` reads nothing of the Order but its shipping country. Another strategy may
+     * need the full Order, its lines or its billing address, so it makes the estimate unavailable.
      */
-    taxEstimate(taxZoneStrategyIsBuiltIn: boolean, order: Order | undefined, origin?: TaxOrigin) {
+    taxEstimate(taxZoneFromShippingCountry: boolean, order: Order | undefined, origin?: TaxOrigin) {
         const destination = this.input.destinationCountryCode;
         if (destination && !order) {
-            if (!taxZoneStrategyIsBuiltIn) {
+            if (!taxZoneFromShippingCountry) {
                 throw new PreviewTaxUnavailableError();
             }
             // Both the zone and country selectors read shippingAddress.countryCode. This

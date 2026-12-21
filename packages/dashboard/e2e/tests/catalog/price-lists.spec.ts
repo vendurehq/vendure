@@ -74,12 +74,9 @@ test.describe('price lists', () => {
             storeCode,
         );
         const eurBase = priceLists.items.find((l: any) => l.owner?.storeId === storeId);
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-            {
-                id: eurBase.id,
-                entries: [{ productVariantId: variantId, type: 'FIXED_PRICE', price: 123456 }],
-            },
+        await fixtures.upsertPriceListEntries(
+            eurBase.id,
+            [{ productVariantId: variantId, type: 'FIXED_PRICE', price: 123456 }],
             storeCode,
         );
     });
@@ -215,6 +212,35 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toHaveCount(1);
     });
 
+    // An edit states the entry it is based on, so it never overwrites what another admin saved meanwhile
+    test('keeps a price that another admin saved while the entry was being edited', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        const table = entriesTable(page);
+        const dialog = page.getByTestId('price-list-entry-dialog');
+        const percentageRow = table.getByRole('row').filter({ hasText: 'Percentage off' });
+        await expect(percentageRow).toContainText('20% off');
+
+        await percentageRow.getByTestId('dt-row-actions-trigger').click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+        await dialog.getByLabel('Percentage off').fill('30');
+        await fixtures.upsertPriceListEntries(
+            priceListId,
+            [{ productVariantId: variantId, type: 'PERCENTAGE_DISCOUNT', percentage: 25, minQuantity: 10 }],
+            storeCode,
+        );
+
+        await dialog.getByRole('button', { name: 'Save price' }).click();
+        await expect(dialog.getByTestId('price-list-entry-conflict')).toContainText(
+            'Someone else set it to 25% off',
+        );
+        await saveScreenshot(page, 'c2-entry-conflict');
+
+        // The second save is based on the price the other admin saved
+        await dialog.getByRole('button', { name: 'Save price' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(percentageRow).toContainText('30% off');
+    });
+
     // OSS-2003 — the variants of a list open in the price editor, next to the Store's base prices
     test('opens the variants of the list in the price editor', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
@@ -324,7 +350,7 @@ test.describe('price lists', () => {
         await expect(price).toHaveValue('1234.56');
         const contract = lists.filter({ hasText: 'E2E contract' }).filter({ hasText: storeCode });
         const discount = contract.getByRole('textbox', { name: /Percentage off.*quantity 10/ });
-        await expect(discount).toHaveValue('20');
+        await expect(discount).toHaveValue('30');
         await block.scrollIntoViewIfNeeded();
         await saveScreenshot(page, 'c2-variant-prices-across-markets');
 
@@ -333,7 +359,7 @@ test.describe('price lists', () => {
         await expect(page.getByText('Successfully updated product variant')).toBeVisible();
         await page.reload();
         await expect(price).toHaveValue('1300.00');
-        await expect(discount).toHaveValue('20');
+        await expect(discount).toHaveValue('30');
     });
 
     // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
@@ -374,7 +400,7 @@ test.describe('price lists', () => {
 
 /**
  * A Seller's administrator names the Markets of a price list of its Seller: those of the Stores in
- * which the Seller has an approved Listing.
+ * which the Seller has a LISTED Listing.
  */
 test.describe('price lists of a Seller', () => {
     const suffix = Date.now();
@@ -407,7 +433,7 @@ test.describe('price lists of a Seller', () => {
         await fixtures.gql(createListing, {
             input: { productVariantId: variantId, storeId: otherStoreId, sellerId },
         });
-        await fixtures.gql(`mutation ($id: ID!) { setListingStatus(id: $id, status: APPROVED) { id } }`, {
+        await fixtures.gql(`mutation ($id: ID!) { setListingStatus(id: $id, status: LISTED) { id } }`, {
             id: approved.id,
         });
         adminEmail = await fixtures.createAdministratorWithRole(
@@ -421,7 +447,7 @@ test.describe('price lists of a Seller', () => {
         await fixtures.cleanUp();
     });
 
-    test('offers the Markets of the Stores where the Seller has an approved Listing', async ({ browser }) => {
+    test('offers the Markets of the Stores where the Seller has a LISTED Listing', async ({ browser }) => {
         const { page, close } = await fixtures.signIn(browser, adminEmail);
         try {
             await setDashboardScope(page, { kind: 'SELLER', sellerId });

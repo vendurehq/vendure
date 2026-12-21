@@ -11,6 +11,7 @@ import {
     Permission,
     PreviewCollectionVariantsInput,
     ProductVariantFilterParameter,
+    StoreListingStatus,
     UpdateCollectionInput,
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
@@ -44,6 +45,7 @@ import { VendureFindOneOptions } from '../../connection/types';
 import { CollectionTranslation } from '../../entity/collection/collection-translation.entity';
 import { Collection } from '../../entity/collection/collection.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { CollectionStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CollectionEvent } from '../../event-bus/events/collection-event';
@@ -54,8 +56,6 @@ import { ProductVariantEvent } from '../../event-bus/events/product-variant-even
 import { Job } from '../../job-queue/job';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -65,16 +65,14 @@ import {
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import {
-    getDefaultCreateOwner,
-    getCatalogStoreIdOfRead,
-    isOwnedBySameOwnerOrGlobal,
-} from '../helpers/utils/owner-scope';
-import { getReadStoreId } from '../helpers/utils/store-scope';
+import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import { getReadScope } from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -181,9 +179,9 @@ export class CollectionService implements OnModuleInit {
         private requestContextService: RequestContextService,
         private transactionSubscriber: TransactionSubscriber,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
-        private channelEnabledChecker: ChannelEnabledChecker,
+        private storeEnabledChecker: StoreEnabledChecker,
     ) {}
 
     /**
@@ -314,7 +312,7 @@ export class CollectionService implements OnModuleInit {
     ): Promise<PaginatedList<Translated<Collection>>> {
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent'],
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { isRoot: false },
             orderBy: { position: 'ASC' },
             ctx,
@@ -328,13 +326,13 @@ export class CollectionService implements OnModuleInit {
         if (ctx.apiType === 'shop') {
             // The Shop API leaves out a Collection which is hidden in the Store by a row with
             // `enabled: false`. The Admin API lists it, as a member of the Store.
-            const listed = this.channelAssignmentService.storeCatalogConditionOrThrow(
+            const listed = this.storeAssignmentService.storeCatalogConditionOrThrow(
+                ctx,
                 qb,
                 Collection,
                 qb.alias,
                 ctx.storeId,
                 'listed',
-                ctx,
             );
             qb.andWhere(listed);
         }
@@ -363,7 +361,7 @@ export class CollectionService implements OnModuleInit {
             return;
         }
         if (ctx.apiType === 'shop') {
-            const listed = await this.channelAssignmentService.getIdsListedInStore(
+            const listed = await this.storeAssignmentService.getIdsListedInStore(
                 ctx,
                 Collection,
                 [collection.id],
@@ -386,7 +384,7 @@ export class CollectionService implements OnModuleInit {
             loadEagerRelations: true,
         });
         if (ctx.apiType === 'shop' && collections.length) {
-            const listed = await this.channelAssignmentService.getIdsListedInStore(
+            const listed = await this.storeAssignmentService.getIdsListedInStore(
                 ctx,
                 Collection,
                 collections.map(c => c.id),
@@ -462,7 +460,7 @@ export class CollectionService implements OnModuleInit {
         if (ctx.apiType === 'shop') {
             // Only the variants which the Shop API shows and the active buyer may see, as in
             // Collection.productVariants. This also restricts the query to the active Store.
-            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'productvariant');
+            await this.storeEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'productvariant');
             await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'productvariant');
         } else if (readsSellerRowsOnly(ctx)) {
             if (!restrictToSellerRows(qb, ctx, 'productvariant')) {
@@ -470,9 +468,9 @@ export class CollectionService implements OnModuleInit {
             }
         } else {
             // A global context without a Store counts the variants of every Store
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId != null) {
-                this.channelAssignmentService.restrictToStoreMembers(
+                this.storeAssignmentService.restrictToStoreMembers(
                     qb,
                     ProductVariant,
                     'productvariant',
@@ -657,7 +655,7 @@ export class CollectionService implements OnModuleInit {
      */
     async filterReadable<T extends Collection>(ctx: RequestContext, collections: T[]): Promise<T[]> {
         const ids = unique(collections.filter(c => !c.isRoot).map(c => c.id));
-        const storeId = getReadStoreId(ctx);
+        const storeId = getReadScope(ctx).filterStoreId;
         // A global context outside the Shop API reads every Store's Collections
         if (!ids.length || (storeId == null && !ctx.isSellerContext)) {
             return collections;
@@ -667,7 +665,7 @@ export class CollectionService implements OnModuleInit {
             loadEagerRelations: false,
         });
         if (ctx.apiType === 'shop' && readable.length) {
-            const listed = await this.channelAssignmentService.getIdsListedInStore(
+            const listed = await this.storeAssignmentService.getIdsListedInStore(
                 ctx,
                 Collection,
                 readable.map(c => c.id),
@@ -869,7 +867,7 @@ export class CollectionService implements OnModuleInit {
         }
         let qb = this.listQueryBuilder.build(ProductVariant, options, {
             relations: relations ?? ['taxCategory'],
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,
@@ -938,7 +936,7 @@ export class CollectionService implements OnModuleInit {
         });
         if (ctx.store) {
             // The row in the Store of the context holds the Collection's per-Store data
-            await this.channelAssignmentService.insertRows(ctx, Collection, collection.id, [ctx.store.id]);
+            await this.storeAssignmentService.insertRows(ctx, Collection, collection.id, [ctx.store.id]);
         }
         await this.assetService.updateEntityAssets(ctx, collection, input);
         const collectionWithRelations = await this.customFieldRelationService.updateRelations(
@@ -1544,16 +1542,19 @@ export class CollectionService implements OnModuleInit {
     /**
      * @description
      * Lists the Collections in the Store. A Collection which the Store lists without a row and
-     * which was unlisted there is listed again. The Collections must be readable in the context;
-     * those which are not are ignored. It checks no permission: the caller must have checked the
-     * `UpdateCatalog` or `UpdateCollection` permission in the Store.
+     * which was unlisted there is listed again. A `status` sets each Collection's row in the Store:
+     * `LISTED` shows a paused one again, and `PAUSED` keeps it in the Store but hidden there
+     * (`enabled: false`). Without one, a paused row stays paused. The Collections must be
+     * readable in the context; those which are not are ignored. It checks no permission: the
+     * caller must have checked the `UpdateCatalog` or `UpdateCollection` permission in the Store.
      *
      * @internal
      */
-    async addCollectionsToStore(
+    async assignCollectionsToStore(
         ctx: RequestContext,
         collectionIds: ID[],
         store: Store,
+        options: { status?: StoreListingStatus.LISTED | StoreListingStatus.PAUSED } = {},
     ): Promise<Array<Translated<Collection>>> {
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const collectionsToAssign = await findInCatalogOfRead(
@@ -1575,7 +1576,7 @@ export class CollectionService implements OnModuleInit {
             store.id,
         );
 
-        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+        const listingChanges = await this.storeAssignmentService.trackStoreListing(
             ctx,
             Collection,
             collectionsToAssign.map(c => c.id),
@@ -1583,17 +1584,26 @@ export class CollectionService implements OnModuleInit {
         );
         await Promise.all(
             collectionsToAssign.map(collection =>
-                this.channelAssignmentService.assignToStores(ctx, Collection, collection.id, [store.id]),
+                this.storeAssignmentService.assignRowsToStores(ctx, Collection, collection.id, [store.id]),
             ),
         );
         // Assigning a Collection which was removed from a Store that lists it without a row lists it
-        // there again (see ChannelAssignmentService.relistInStore).
-        await this.channelAssignmentService.relistInStore(
+        // there again (see StoreAssignmentService.relistInStore).
+        await this.storeAssignmentService.relistInStore(
             ctx,
             Collection,
             collectionsToAssign.map(c => c.id),
             store.id,
         );
+        if (options.status) {
+            await this.storeAssignmentService.update<CollectionStore>(
+                ctx,
+                Collection,
+                collectionsToAssign.map(c => c.id),
+                [store.id],
+                { enabled: options.status === StoreListingStatus.LISTED },
+            );
+        }
 
         const changeOf = await listingChanges();
         // Filters match the same variants in every Store, and each Store's reads keep only the ones
@@ -1618,7 +1628,7 @@ export class CollectionService implements OnModuleInit {
     /**
      * @description
      * Unlists the Collections in the Store. A Collection which the Store lists without a row, as
-     * its owner Store or an `ALL` Store does, gets a row which unlists it. The Collections must be
+     * its owner Store or an `ALL_EXCEPT` Store does, gets a row which unlists it. The Collections must be
      * readable in the context; those which are not are ignored. It checks no permission: the
      * caller must have checked the `DeleteCatalog` or `DeleteCollection` permission in the Store.
      *
@@ -1637,7 +1647,7 @@ export class CollectionService implements OnModuleInit {
             collectionIds,
         );
 
-        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+        const listingChanges = await this.storeAssignmentService.trackStoreListing(
             ctx,
             Collection,
             collectionsToRemove.map(c => c.id),
@@ -1646,7 +1656,7 @@ export class CollectionService implements OnModuleInit {
         await Promise.all(
             collectionsToRemove.map(async collection => {
                 const affectedVariantIds = await this.getCollectionProductVariantIds(collection);
-                await this.channelAssignmentService.removeFromStores(ctx, Collection, collection.id, [
+                await this.storeAssignmentService.removeRowsFromStores(ctx, Collection, collection.id, [
                     store.id,
                 ]);
                 await this.eventBus.publish(

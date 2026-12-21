@@ -5,10 +5,10 @@ import { RelationPaths } from '../../../api/decorators/relations.decorator';
 import {
     PricedAdjustment,
     PricedCharge,
-    SnapshotTaxLine,
+    PricedTaxLine,
 } from '../../../common/order-pricing/order-price-snapshot-types';
+import { scaleToUnits } from '../../../common/order-pricing/scale-to-units';
 import { lineTaxShares, rescaledStrategyPartUnitPrices } from '../../../common/order-pricing/strategy-parts';
-import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import {
     CancelledOrderLine,
@@ -33,7 +33,7 @@ export interface CancellationValue {
     linePriceWithTax: number;
     adjustments: PricedAdjustment[];
     charges: PricedCharge[];
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
     /** The prorated net of the cancelled units. */
     price: number;
     /** The prorated gross of the cancelled units. */
@@ -70,7 +70,7 @@ export function readStoredLinePriceResult(line: OrderLine): OrderLinePriceResult
             return line.quantity === 0 ? { ...priced, amount: 0, amountWithTax: 0 } : priced;
         }),
         charges: line.charges ?? [],
-        taxLines: (line.taxLines ?? []).map(toSnapshotTaxLine),
+        taxLines: (line.taxLines ?? []).map(toPricedTaxLine),
         unitPrice: line.unitPrice,
         unitPriceWithTax: line.unitPriceWithTax,
         discountedUnitPrice: line.discountedUnitPrice,
@@ -93,7 +93,7 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
         price: shippingLine.price,
         priceWithTax: shippingLine.priceWithTax,
         discounts: (shippingLine.adjustments ?? []).map(toPricedAdjustment),
-        taxLines: (shippingLine.taxLines ?? []).map(toSnapshotTaxLine),
+        taxLines: (shippingLine.taxLines ?? []).map(toPricedTaxLine),
     }));
     return {
         lines,
@@ -106,7 +106,7 @@ export function readStoredPriceResult(order: Order): OrderPriceResult {
             sku: surcharge.sku,
             price: surcharge.price,
             priceWithTax: surcharge.priceWithTax,
-            taxLines: (surcharge.taxLines ?? []).map(toSnapshotTaxLine),
+            taxLines: (surcharge.taxLines ?? []).map(toPricedTaxLine),
         })),
         promotions: order.promotions ?? [],
         status: order.pricingStatus ?? 'final',
@@ -256,8 +256,7 @@ export function cancellationIncrease(
 }
 
 function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: number): OrderLinePriceResult {
-    const scale = (base: number) =>
-        remaining <= 0 || quantity <= 0 ? 0 : roundMoney((base * remaining) / quantity);
+    const scale = (base: number) => scaleToUnits(base, remaining, quantity);
     // Cumulative rounding over the running totals, so the parts add up to the rounded total
     const scaleRunning = (start: number, steps: number[]) => {
         let running = start;
@@ -282,7 +281,7 @@ function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: numb
     ]);
     const adjustmentCount = line.adjustments.length;
     // A strategy's part keeps its share of the line's tax lines, scaled as its amounts are
-    const lineTax = (part: { lineTaxLines?: SnapshotTaxLine[] }, step: number) =>
+    const lineTax = (part: { lineTaxLines?: PricedTaxLine[] }, step: number) =>
         part.lineTaxLines
             ? {
                   lineTaxLines: scaleTaxLines(part.lineTaxLines, scale, gross.steps[step] - net.steps[step]),
@@ -350,12 +349,12 @@ function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: numb
  * difference, so that gross - net = tax: the last one, unless `spreadDifference` spreads it.
  */
 function scaleTaxLines(
-    taxLines: SnapshotTaxLine[],
+    taxLines: PricedTaxLine[],
     scale: (base: number) => number,
     total?: number,
     spreadDifference: (amounts: number[], difference: number) => number[] = (values, difference) =>
         values.map((amount, i) => (i === values.length - 1 ? amount + difference : amount)),
-): SnapshotTaxLine[] {
+): PricedTaxLine[] {
     let running = 0;
     let previousScaled = 0;
     const scaled = taxLines.map(t => {
@@ -407,11 +406,11 @@ export function spreadRemainderDifference(
     return result;
 }
 
-function zeroTaxLine(taxLine: SnapshotTaxLine): SnapshotTaxLine {
+function zeroTaxLine(taxLine: PricedTaxLine): PricedTaxLine {
     return taxLine.taxBase != null ? { ...taxLine, amount: 0, taxBase: 0 } : { ...taxLine, amount: 0 };
 }
 
-function diffTaxLines(before: SnapshotTaxLine[], after: SnapshotTaxLine[]): SnapshotTaxLine[] {
+function diffTaxLines(before: PricedTaxLine[], after: PricedTaxLine[]): PricedTaxLine[] {
     return before.map((t, i) => {
         const counterpart = matchByKey(after, before, i, taxLineKey);
         const amount = t.amount - (counterpart?.amount ?? 0);
@@ -446,7 +445,7 @@ function cancelShippingLine(shippingLine: ShippingLinePriceResult): ShippingLine
 
 const adjustmentKey = (a: PricedAdjustment) => `${a.type}:${a.adjustmentSource}`;
 const chargeKey = (c: PricedCharge) => c.adjustmentSource;
-const taxLineKey = (t: SnapshotTaxLine) => `${t.description}:${t.taxRate}:${t.code ?? ''}`;
+const taxLineKey = (t: PricedTaxLine) => `${t.description}:${t.taxRate}:${t.code ?? ''}`;
 
 /**
  * Finds the counterpart of `list[index]` in `items`: the item with the same key and the same
@@ -483,9 +482,9 @@ function toPricedAdjustment(adjustment: StoredAdjustment | PricedAdjustment): Pr
 }
 
 /** A tax line as stored: rows written before 4.0 have no `taxBase`. */
-type StoredTaxLine = TaxLine & Partial<Pick<SnapshotTaxLine, 'taxBase' | 'code'>>;
+type StoredTaxLine = TaxLine & Partial<Pick<PricedTaxLine, 'taxBase' | 'code'>>;
 
-function toSnapshotTaxLine(taxLine: StoredTaxLine | SnapshotTaxLine): SnapshotTaxLine {
+function toPricedTaxLine(taxLine: StoredTaxLine | PricedTaxLine): PricedTaxLine {
     return {
         description: taxLine.description,
         taxRate: taxLine.taxRate,

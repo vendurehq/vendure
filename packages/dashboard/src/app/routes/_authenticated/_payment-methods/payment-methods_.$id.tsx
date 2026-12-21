@@ -1,3 +1,4 @@
+import { MarketInput, SalesChannelInput } from '@/vdb/components/data-input/market-sales-channel-inputs.js';
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
@@ -50,6 +51,7 @@ export const Route = createFileRoute('/_authenticated/_payment-methods/payment-m
             pageId,
             blocks: [
                 { column: 'side', blockId: 'enabled', content: 'list', rows: 2 },
+                { column: 'side', blockId: 'availability', content: 'list', rows: 2, title: true },
                 { column: 'main', blockId: 'main-form', editor: true, translated: true },
                 {
                     column: 'main',
@@ -122,6 +124,8 @@ function PaymentMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }
                           arguments: entity.handler?.args,
                       }
                     : null,
+                marketIds: entity.markets.map(market => market.id),
+                salesChannelIds: entity.salesChannels.map(salesChannel => salesChannel.id),
                 translations: entity.translations.map(translation => ({
                     id: translation.id,
                     languageCode: translation.languageCode,
@@ -197,6 +201,32 @@ function PaymentMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }
                             <Switch checked={field.value ?? false} onCheckedChange={field.onChange} />
                         )}
                     />
+                </PageBlock>
+                <PageBlock column="side" blockId="availability" title={<Trans>Availability</Trans>}>
+                    <OwnerStoreScope owner={entity?.owner}>
+                        <div className="space-y-4">
+                            <FormFieldWrapper
+                                control={form.control}
+                                name="marketIds"
+                                label={<Trans>Markets</Trans>}
+                                description={
+                                    <Trans>Leave empty to offer it in every Market of the Store.</Trans>
+                                }
+                                render={({ field }) => <MarketInput {...field} />}
+                            />
+                            <FormFieldWrapper
+                                control={form.control}
+                                name="salesChannelIds"
+                                label={<Trans>Sales channels</Trans>}
+                                description={
+                                    <Trans>
+                                        Leave empty to offer it through every sales channel of the Store.
+                                    </Trans>
+                                }
+                                render={({ field }) => <SalesChannelInput {...field} />}
+                            />
+                        </div>
+                    </OwnerStoreScope>
                 </PageBlock>
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>

@@ -13,48 +13,22 @@ type Mutation {
     """
     Create the Listing of a Seller for a ProductVariant in a Store. It starts as PENDING, and is on
     sale once the Store approves it with setListingStatus, unless the ListingApprovalStrategy
-    approves it at once. Since 4.0.0
+    approves it at once. Needs CreateListing. Since 4.0.0
     """
     createListing(input: CreateListingInput!): Listing!
     """
     Set the status of a Seller's Listing. A change to or from PENDING, such as approving it, needs
-    the ApproveListing permission in its Store. Pausing an approved Listing and putting it back on
-    sale needs UpdateListing. The shop's own Listing is set with the variant's enabledInChannel.
+    the ApproveListing permission in its Store. Pausing a LISTED Listing and putting it back on
+    sale needs UpdateListing. The shop's own Listing is set with setProductVariantsStoreListing.
     Since 4.0.0
     """
     setListingStatus(id: ID!, status: ListingStatus!): Listing!
-}
-
-"""
-The status of a Listing.
-
-@since 4.0.0
-"""
-enum ListingStatus {
-    "Waiting for the Store's approval. Not on sale"
-    PENDING
-    "On sale in the Store, if the variant is enabled too"
-    APPROVED
-    "Taken off sale in the Store"
-    PAUSED
-}
-
-"""
-An offer of a ProductVariant in a Store: the shop's own, or a Seller's. See the Listing entity.
-
-@since 4.0.0
-"""
-type Listing implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    productVariantId: ID!
-    productVariant: ProductVariant
-    storeId: ID!
-    "The Seller of the offer. Null for the shop's own offer"
-    sellerId: ID
-    seller: Seller
-    status: ListingStatus!
+    """
+    Delete a Seller's Listing, which takes the Seller's offer out of its Store. Needs DeleteListing
+    in the Listing's Store, or for a Seller its own Listing. The shop's own Listing is set with
+    setProductVariantsStoreListing. Since 4.0.0
+    """
+    deleteListing(id: ID!): DeletionResponse!
 }
 
 type ListingList implements PaginatedList {

@@ -4,7 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext, RequestContextScope } from '../api/common/request-context';
 import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
-import { SnapshotTaxLine, TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
+import { PricedTaxLine, TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
 import { StoredTaxLine } from '../common/tax-utils';
 import type { OrderTaxRounding } from '../config/tax/order-tax-rounding';
 import type { TaxOrigin } from '../config/tax/tax-zone-strategy';
@@ -312,7 +312,7 @@ export function withRateAmounts(order: Order, taxRounding: OrderTaxRounding = 'l
  */
 export function rateTaxSummary(order: Order, taxRounding: OrderTaxRounding = 'line') {
     withRateAmounts(order, taxRounding);
-    const amounts = (taxLines: readonly TaxLine[] | undefined): SnapshotTaxLine[] =>
+    const amounts = (taxLines: readonly TaxLine[] | undefined): PricedTaxLine[] =>
         (taxLines ?? []).map(t => ({
             description: t.description,
             taxRate: t.taxRate,

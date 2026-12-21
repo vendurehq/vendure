@@ -99,12 +99,9 @@ import {
 import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
-import { getOrderLinePriceEntries, withOtherLinesOfGroups } from '../utils/order-line-price-entries';
 import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
-import { getStoreIdOfRead } from '../utils/owner-scope';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
-import { setOrderLinePrices } from '../utils/set-order-line-price';
 
 /**
  * @description
@@ -269,7 +266,7 @@ export class OrderModifier {
      * Returns the OrderLine containing the given {@link ProductVariant}, taking into account any custom field values. If no existing
      * OrderLine is found, a new OrderLine will be created. A new line is of the offer of the given
      * Seller, or of the shop's own offer when `sellerId` is `null`: the caller checks that the
-     * Seller has an approved Listing of the variant in the Store.
+     * Seller has a LISTED Listing of the variant in the Store.
      *
      * A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
      * relations, can pass it as `productVariant`, so that it is not loaded again. Its price is still
@@ -872,10 +869,19 @@ export class OrderModifier {
 
     /**
      * @description
+     * Cancels the given units.
+     */
+    cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[]) {
+        return this.cancelPricedOrderByOrderLines(ctx, input, lineInputs);
+    }
+
+    /**
      * Cancels the given units. `pricedCancellation` is the pricing of the same cancellation, when
      * the caller has priced it already.
+     *
+     * @internal
      */
-    async cancelOrderByOrderLines(
+    async cancelPricedOrderByOrderLines(
         ctx: RequestContext,
         input: CancelOrderInput,
         lineInputs: OrderLineInput[],
@@ -1055,9 +1061,6 @@ export class OrderModifier {
     > {
         // The Order is priced in its own Market, whichever Market the request is in
         const ctx = await this.requestContextService.forOrderMarket(requestCtx, order);
-        if (input.shippingMethods && input.shippingMethodIds) {
-            throw new UserInputError('error.modify-order-shipping-method-arguments-conflict');
-        }
         const { dryRun } = input;
         const modification = new OrderModification({
             order,
@@ -1101,7 +1104,12 @@ export class OrderModifier {
             // A coupon code only has an effect through its Promotion, which a freeze does not apply
             throw new UserInputError('error.modify-order-freeze-promotions-coupon-codes-conflict');
         }
-        const existingOrderLineIds = new Set(order.lines.map(line => String(line.id)));
+        // The pricing strategy treats a line without an initialListPrice as new, and refuses it
+        // when it has no buyer price. A line that an earlier modification added may have none, so
+        // every line the Order has before this one is marked as priced.
+        for (const line of order.lines) {
+            line.initialListPrice ??= line.listPrice;
+        }
         let currentItemsCount = summate(order.lines, 'quantity');
         const updatedOrderLineIds: ID[] = [];
         const refundInputArray = Array.isArray(input.refunds)
@@ -1263,7 +1271,7 @@ export class OrderModifier {
             }
         }
         if (reductions.length) {
-            const cancelResult = await this.cancelOrderByOrderLines(
+            const cancelResult = await this.cancelPricedOrderByOrderLines(
                 ctx,
                 { orderId: order.id },
                 reductions,
@@ -1425,7 +1433,6 @@ export class OrderModifier {
         if (input.updateShippingAddress || input.updateBillingAddress) {
             // The lines added above were priced with the tax Zone of the old addresses
             this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         }
 
         if (input.couponCodes) {
@@ -1481,7 +1488,7 @@ export class OrderModifier {
         const updatedOrderLines = order.lines.filter(l => updatedOrderLineIds.includes(l.id));
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
         const promotions = await this.getPromotionCandidates(ctx, order, activePromotionsPre);
-        const shippingMethodSelections = input.shippingMethods ?? input.shippingMethodIds;
+        const shippingMethodSelections = input.shippingMethods;
         // An empty list is no shipping change, as noChangesSpecified() treats it
         let shippingMethodsSet: SetShippingMethodsResult | undefined;
         if (shippingMethodSelections?.length) {
@@ -1492,22 +1499,6 @@ export class OrderModifier {
             }
             shippingMethodsSet = result;
         }
-        // Unlike an active Order, the lines a modification does not touch keep the prices the Order
-        // was placed with, even when an address change moves the tax Zone or country. They are only
-        // taxed again.
-        const { orderItemPriceCalculationStrategy } = this.configService.orderOptions;
-        const entries = await getOrderLinePriceEntries(
-            ctx,
-            this.connection,
-            withOtherLinesOfGroups(order, updatedOrderLines),
-            (variant, sellerId) =>
-                this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId ?? null, order),
-            line => !existingOrderLineIds.has(String(line.id)),
-        );
-        await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
-            currencyChanged: ctx.currencyCode !== order.currencyCode,
-        });
-
         if (freezePromotions) {
             // The Promotions recorded on the Order are the ones the customer agreed to when they
             // paid, so they are carried over verbatim rather than re-tested. These entities come
@@ -1519,14 +1510,14 @@ export class OrderModifier {
             // non-nullable `Promotion.name`.
             order.promotions = activePromotionsPre;
         }
-        // The lines were priced above, so the strategy keeps their list prices. The changed lines
-        // are rated again; the other lines keep the rates they were paid with, unless
+        // The strategy prices the changed lines. Unlike an active Order, the lines a modification
+        // does not touch keep the prices the Order was placed with, even when an address change
+        // moves the tax Zone or country, and the rates they were paid with, unless
         // `recalculateTax` is set.
         const shippingRecalculated = input.options?.recalculateShipping !== false;
         const pricingRun: OrderPricingRun = {
             changedLineIds: updatedOrderLines.map(line => line.id),
             shippingSelectionChanged: !!shippingMethodsSet,
-            priceLines: false,
             reason: 'modification',
             keptLines,
             options: {
@@ -1771,7 +1762,6 @@ export class OrderModifier {
             !input.updateBillingAddress &&
             !input.couponCodes &&
             !(input as any).customFields &&
-            (!input.shippingMethodIds || input.shippingMethodIds.length === 0) &&
             (!input.shippingMethods || input.shippingMethods.length === 0);
         return noChanges;
     }
@@ -1890,7 +1880,7 @@ export class OrderModifier {
 
     /**
      * The variant of a new line, with the price of its offer. The shop's offer needs the variant in
-     * the Store. A Seller's offer is listed by the Seller's own Listing, which OrderService checks,
+     * the Store of the Order. A Seller's offer is listed by the Seller's own Listing, which OrderService checks,
      * so its variant need not be in the Store.
      */
     private async getProductVariantOrThrow(
@@ -1910,7 +1900,7 @@ export class OrderModifier {
                       ctx,
                       ProductVariant,
                       productVariantId,
-                      getStoreIdOfRead(ctx),
+                      order.storeId,
                       options,
                   )
                 : await this.connection.getRepository(ctx, ProductVariant).findOne({

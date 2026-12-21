@@ -98,7 +98,7 @@ function createService(
                     : undefined,
             ),
         ),
-        // Seller 7 has an approved Listing in Store 2, and Seller 8 none
+        // Seller 7 has a LISTED Listing in Store 2, and Seller 8 none
         sellerSellsInStore: vi.fn((_ctx: unknown, sellerId: unknown, storeId: unknown) =>
             Promise.resolve(String(sellerId) === '7' && String(storeId) === '2'),
         ),
@@ -107,7 +107,6 @@ function createService(
         defaultLanguageCode: LanguageCode.fr,
         apiOptions: {
             salesChannelTokenKey: 'vsc',
-            channelTokenKey: 'vt',
             marketCodeKey: 'vm',
             storeHeaderKey: 'vs',
             sellerHeaderKey: 'vsl',
@@ -378,17 +377,26 @@ describe('RequestContextService', () => {
             expect(ctx.storeId).toBe('1');
         });
 
-        it('reads the deprecated Channel token header when the SalesChannel header is not sent', async () => {
+        it('does not read the vendure-token header of v3', async () => {
             const { service } = createService(fullMirror(), 1, undefined, undefined, [], [app()]);
-            expect((await service.fromRequest(request({ vt: 'app-token' }), shopInfo)).salesChannelId).toBe(
-                '9',
-            );
-            expect((await service.fromRequest(request({ vt: 'token-2' }), shopInfo)).salesChannelId).toBe(
-                '2',
-            );
-            // The SalesChannel header wins over the alias
-            const both = await service.fromRequest(request({ vsc: 'app-token', vt: 'token-2' }), shopInfo);
-            expect(both.salesChannelId).toBe('9');
+            await expect(
+                service.fromRequest(
+                    { query: {}, headers: { 'vendure-token': 'app-token' } } as any,
+                    shopInfo,
+                ),
+            ).rejects.toThrow('error.sales-channel-token-required');
+        });
+
+        it('warns once per process of a request which sends the vendure-token header only', async () => {
+            const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const { service } = createService(fullMirror());
+            const v3Request = () => ({ query: {}, headers: { 'vendure-token': 'app-token' } }) as any;
+            await service.fromRequest(v3Request(), shopInfo);
+            await service.fromRequest(v3Request(), shopInfo);
+            const hints = warn.mock.calls.filter(([message]) => String(message).includes('"vendure-token"'));
+            expect(hints).toHaveLength(1);
+            expect(String(hints[0][0])).toContain('"vsc"');
+            warn.mockRestore();
         });
 
         it("is the Store's only SalesChannel when a Shop API request sends no token", async () => {
@@ -412,9 +420,12 @@ describe('RequestContextService', () => {
             await expect(service.fromRequest(request({ vsc: 'nope' }), shopInfo)).rejects.toThrow(
                 'error.sales-channel-not-found',
             );
-            // The deprecated header and create() keep the single-Store fallback of v3
-            expect((await service.fromRequest(request({ vt: 'nope' }), shopInfo)).storeId).toBe('1');
-            expect((await service.create({ apiType: 'admin', salesChannelToken: 'nope' })).storeId).toBe('1');
+            await expect(service.fromRequest(request({ vsc: 'nope' }), shopInfo)).rejects.toMatchObject({
+                variables: { token: 'nope', header: 'vsc' },
+            });
+            await expect(service.create({ apiType: 'admin', salesChannelToken: 'nope' })).rejects.toThrow(
+                'error.sales-channel-not-found',
+            );
         });
 
         it('reads the header when the query parameter is not a single value', async () => {
@@ -967,7 +978,7 @@ describe('RequestContextService', () => {
         let warn: ReturnType<typeof vi.spyOn>;
 
         function request(token?: string) {
-            return { query: {}, headers: token ? { vt: token } : {} } as any;
+            return { query: {}, headers: token ? { vsc: token } : {} } as any;
         }
 
         beforeEach(() => {
@@ -1106,7 +1117,7 @@ describe('RequestContextService', () => {
                 expect(ctx.storeId).toBe('2');
             });
 
-            it('a token which names no SalesChannel is rejected, also in the deprecated header', async () => {
+            it('a token which names no SalesChannel is rejected', async () => {
                 const { service } = createService(fullMirror(), 2);
                 await expect(
                     service.fromRequest({ query: {}, headers: { vsc: 'unknown' } } as any),
@@ -1178,7 +1189,7 @@ describe('RequestContextService', () => {
             const store1Ctx = await service.fromRequest(request({ vs: '1' }), adminInfo, [], globalAdmin());
             expect(store1Ctx.storeId).toBe('1');
             expect(store1Ctx.isGlobal).toBe(false);
-            expect(store1Ctx.permissionTarget).toEqual({ storeId: '1' });
+            expect(store1Ctx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
         });
 
         it('gives an admin without global permissions no Store without a header, with several Stores', async () => {
@@ -1218,17 +1229,17 @@ describe('RequestContextService', () => {
                 store1Admin,
             );
             expect(noHeader.isGlobal).toBe(false);
-            expect(noHeader.permissionTarget).toEqual({ storeId: '1' });
+            expect(noHeader.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(noHeader.userHasPermissions([Permission.ReadOrder])).toBe(true);
 
             const withDefaultToken = await service.fromRequest(
-                request({ vt: 'token-1' }),
+                request({ vsc: 'token-1' }),
                 adminInfo,
                 [Permission.ReadOrder],
                 store1Admin,
             );
             expect(withDefaultToken.isGlobal).toBe(false);
-            expect(withDefaultToken.permissionTarget).toEqual({ storeId: '1' });
+            expect(withDefaultToken.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
         });
 
         it('gives a mixed admin isGlobal: false when the requested permission is held in Store 1 only', async () => {
@@ -1244,7 +1255,7 @@ describe('RequestContextService', () => {
                 mixedAdmin,
             );
             expect(orderCtx.isGlobal).toBe(true);
-            expect(orderCtx.permissionTarget).toBe('global');
+            expect(orderCtx.permissionTarget).toEqual({ kind: 'global' });
 
             const productCtx = await service.fromRequest(
                 request(),
@@ -1253,29 +1264,29 @@ describe('RequestContextService', () => {
                 mixedAdmin,
             );
             expect(productCtx.isGlobal).toBe(false);
-            expect(productCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(productCtx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(productCtx.userHasPermissions([Permission.UpdateProduct])).toBe(true);
         });
 
         it('gives a Shop API request isGlobal: false, whatever the permissions of its user', async () => {
             const shopInfo = { schema: { getQueryType: () => ({ getFields: () => ({}) }) } } as any;
             const { service } = createService(fullMirror(), 2);
-            const ctx = await service.fromRequest(request({ vt: 'token-1' }), shopInfo, [], globalAdmin());
+            const ctx = await service.fromRequest(request({ vsc: 'token-1' }), shopInfo, [], globalAdmin());
             expect(ctx.isGlobal).toBe(false);
             expect(ctx.storeId).toBe('1');
-            expect(ctx.permissionTarget).toEqual({ storeId: '1' });
+            expect(ctx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
         });
 
         it('refuses an Admin request with a Channel/SalesChannel token for a Store the user does not cover', async () => {
             const { service } = createService(fullMirror(), 2);
             await expect(
-                service.fromRequest(request({ vt: 'token-1' }), adminInfo, [], storeAdmin()),
+                service.fromRequest(request({ vsc: 'token-1' }), adminInfo, [], storeAdmin()),
             ).rejects.toThrow('error.forbidden');
             const store1Admin = session({
                 storePermissions: [{ storeId: '1', permissions: [Permission.ReadOrder] }],
             });
             await expect(
-                service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], store1Admin),
+                service.fromRequest(request({ vsc: 'token-2' }), adminInfo, [], store1Admin),
             ).rejects.toThrow('error.forbidden');
             await expect(
                 service.fromRequest(request({ vsc: 'token-2' }), adminInfo, [], store1Admin),
@@ -1318,9 +1329,9 @@ describe('RequestContextService', () => {
             expect(ctx.storeId).toBe('1');
         });
 
-        it('reads the deprecated token header when no Store header is sent', async () => {
+        it('reads the SalesChannel token header when no Store header is sent', async () => {
             const { service } = createService(fullMirror(), 2);
-            const ctx = await service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], storeAdmin());
+            const ctx = await service.fromRequest(request({ vsc: 'token-2' }), adminInfo, [], storeAdmin());
             expect(ctx.storeId).toBe('2');
         });
 
@@ -1331,12 +1342,11 @@ describe('RequestContextService', () => {
                 service.fromRequest(request({ vs: '2', vsc: 'app-token' }), adminInfo, [], globalAdmin()),
             ).rejects.toThrow('error.sales-channel-not-in-store');
             const ctx = await service.fromRequest(
-                request({ vs: '1', vsc: 'app-token', vt: 'token-2' }),
+                request({ vs: '1', vsc: 'app-token' }),
                 adminInfo,
                 [],
                 globalAdmin(),
             );
-            // The deprecated token header is not read with the Store header
             expect(ctx.storeId).toBe('1');
             expect(ctx.salesChannelId).toBe('9');
         });
@@ -1353,7 +1363,7 @@ describe('RequestContextService', () => {
             expect(ctx.isGlobal).toBe(false);
             expect(ctx.store).toBeUndefined();
             expect(ctx.market).toBeUndefined();
-            expect(ctx.permissionTarget).toEqual({ sellerId: '7' });
+            expect(ctx.permissionTarget).toEqual({ kind: 'seller', sellerId: '7' });
             expect(ctx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
         });
 
@@ -1461,24 +1471,24 @@ describe('RequestContextService', () => {
                 service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('8')),
             ).rejects.toThrow('error.forbidden');
             await expect(
-                service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], sellerAdmin('8')),
+                service.fromRequest(request({ vsc: 'token-2' }), adminInfo, [], sellerAdmin('8')),
             ).rejects.toThrow('error.forbidden');
             // Also for a global admin: the Seller decides, not the user's coverage
             await expect(
                 service.fromRequest(request({ vsl: '8', vs: '2' }), adminInfo, [], globalAdmin()),
             ).rejects.toThrow('error.forbidden');
             await expect(
-                service.fromRequest(request({ vt: 'token-1' }), adminInfo, [], sellerAdmin('8')),
+                service.fromRequest(request({ vsc: 'token-1' }), adminInfo, [], sellerAdmin('8')),
             ).rejects.toThrow('error.forbidden');
         });
 
-        it('gives a Seller context a Store in which the Seller has an approved Listing', async () => {
+        it('gives a Seller context a Store in which the Seller has a LISTED Listing', async () => {
             const { service, storeService } = createService(fullMirror(), 2);
             const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('7'));
             expect(ctx.sellerId).toBe('7');
             expect(ctx.storeId).toBe('2');
             const byToken = await service.fromRequest(
-                request({ vt: 'token-2' }),
+                request({ vsc: 'token-2' }),
                 adminInfo,
                 [],
                 sellerAdmin('7'),
@@ -1580,7 +1590,7 @@ describe('RequestContextService', () => {
             );
             expect(customerCtx.apiType).toBe('custom');
             expect(customerCtx.isGlobal).toBe(false);
-            expect(customerCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(customerCtx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(customerCtx.userHasPermissions([Permission.Authenticated])).toBe(true);
             expect(customerCtx.serialize()._isAuthorized).toBe(true);
 
@@ -1593,7 +1603,7 @@ describe('RequestContextService', () => {
                 }),
             );
             expect(storeAdminCtx.isGlobal).toBe(false);
-            expect(storeAdminCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(storeAdminCtx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(storeAdminCtx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
             expect(storeAdminCtx.serialize()._isAuthorized).toBe(true);
 
@@ -1604,7 +1614,7 @@ describe('RequestContextService', () => {
                 session({ globalPermissions: [Permission.ReadCatalog] }),
             );
             expect(globalAdminCtx.isGlobal).toBe(true);
-            expect(globalAdminCtx.permissionTarget).toBe('global');
+            expect(globalAdminCtx.permissionTarget).toEqual({ kind: 'global' });
             expect(globalAdminCtx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
             expect(globalAdminCtx.serialize()._isAuthorized).toBe(true);
         });

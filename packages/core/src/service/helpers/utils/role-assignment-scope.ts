@@ -5,19 +5,9 @@ import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
+import { EntityOwner } from '../../../connection/types';
 
-/**
- * @description
- * The scope of a {@link RoleAssignment} as its column values: both null for a global
- * assignment, `storeId` for a Store assignment, and `sellerId` for a Seller assignment.
- *
- * @docsCategory auth
- * @since 4.0.0
- */
-export interface RoleAssignmentScope {
-    storeId: ID | null;
-    sellerId: ID | null;
-}
+import { getOwnerOf, isSameOwner } from './owner-scope';
 
 /**
  * @description
@@ -29,16 +19,9 @@ export interface RoleAssignmentScope {
  */
 export interface RoleAssignmentPair {
     roleId: ID;
-    scope: RoleAssignmentScope;
+    /** The scope of the assignment: global, a Store or a Seller */
+    scope: EntityOwner;
 }
-
-/**
- * @description
- * The global scope: an assignment with neither a Store nor a Seller.
- *
- * @internal
- */
-export const GLOBAL_SCOPE: Readonly<RoleAssignmentScope> = Object.freeze({ storeId: null, sellerId: null });
 
 /**
  * @description
@@ -47,16 +30,16 @@ export const GLOBAL_SCOPE: Readonly<RoleAssignmentScope> = Object.freeze({ store
  *
  * @internal
  */
-export function scopeFromInput(input: OwnerInput): RoleAssignmentScope {
+export function scopeFromInput(input: OwnerInput): EntityOwner {
     const { kind, storeId, sellerId } = input;
     if (kind === OwnerKind.GLOBAL && storeId == null && sellerId == null) {
-        return { ...GLOBAL_SCOPE };
+        return { kind: 'global' };
     }
     if (kind === OwnerKind.STORE && storeId != null && sellerId == null) {
-        return { storeId, sellerId: null };
+        return { kind: 'store', storeId };
     }
     if (kind === OwnerKind.SELLER && sellerId != null && storeId == null) {
-        return { storeId: null, sellerId };
+        return { kind: 'seller', sellerId };
     }
     throw new UserInputError('error.role-assignment-scope-invalid', { kind });
 }
@@ -73,68 +56,27 @@ export function pairFromInput(input: RoleAssignmentInput): RoleAssignmentPair {
 
 /**
  * @description
- * The scope as the Admin API `Owner` type describes it.
- *
- * @internal
- */
-export function scopeToOwner(scope: RoleAssignmentScope): {
-    kind: OwnerKind;
-    storeId: ID | null;
-    sellerId: ID | null;
-} {
-    if (scope.sellerId != null) {
-        return { kind: OwnerKind.SELLER, storeId: null, sellerId: scope.sellerId };
-    }
-    if (scope.storeId != null) {
-        return { kind: OwnerKind.STORE, storeId: scope.storeId, sellerId: null };
-    }
-    return { kind: OwnerKind.GLOBAL, storeId: null, sellerId: null };
-}
-
-/**
- * @description
- * The pair a deprecated input which names no scope makes for a Role: the `roleIds` inputs,
- * `assignRoleToAdministrator`, and the global Roles in the `roles` an external authentication
- * strategy returns. In a global context the Role is assigned globally. In a request in a Store it is assigned
+ * The pair which assigns a Role at the scope of the request, as for the global Roles in the
+ * `roles` an external authentication strategy returns. In a global context the Role is assigned
+ * globally. In a request in a Store it is assigned
  * in that Store, and in a Seller context for its Seller. The SuperAdmin Role is always assigned
  * globally, the only scope it may be assigned at. A Role owned by a Store can only be assigned in
  * that Store, so in a global context it needs the explicit `scope` input.
  *
  * @internal
  */
-export function getDeprecatedInputPair(
+export function getPairAtRequestScope(
     ctx: RequestContext,
     roleId: ID,
     superAdminRoleId: ID,
 ): RoleAssignmentPair {
     if (ctx.isGlobal || idsAreEqual(roleId, superAdminRoleId)) {
-        return { roleId, scope: { ...GLOBAL_SCOPE } };
+        return { roleId, scope: { kind: 'global' } };
     }
     if (ctx.isSellerContext) {
-        return { roleId, scope: { storeId: null, sellerId: ctx.sellerId } };
+        return { roleId, scope: { kind: 'seller', sellerId: ctx.sellerId } };
     }
-    return { roleId, scope: { storeId: ctx.storeId, sellerId: null } };
-}
-
-/**
- * @description
- * True if both scopes are the same: both global, the same Store, or the same Seller.
- *
- * @internal
- */
-export function scopesAreEqual(a: RoleAssignmentScope, b: RoleAssignmentScope): boolean {
-    const same = (x: ID | null, y: ID | null) => (x == null ? y == null : y != null && idsAreEqual(x, y));
-    return same(a.storeId, b.storeId) && same(a.sellerId, b.sellerId);
-}
-
-/**
- * @description
- * True if the scope is global.
- *
- * @internal
- */
-export function isGlobalScope(scope: RoleAssignmentScope): boolean {
-    return scope.storeId == null && scope.sellerId == null;
+    return { roleId, scope: { kind: 'store', storeId: ctx.storeId } };
 }
 
 /**
@@ -144,22 +86,22 @@ export function isGlobalScope(scope: RoleAssignmentScope): boolean {
  *
  * @internal
  */
-export function ownerAllowsScope(role: Owned, scope: RoleAssignmentScope): boolean {
-    if (role.ownerStoreId == null && role.ownerSellerId == null) {
-        return true;
-    }
-    return scopesAreEqual({ storeId: role.ownerStoreId, sellerId: role.ownerSellerId }, scope);
+export function ownerAllowsScope(role: Owned, scope: EntityOwner): boolean {
+    const owner = getOwnerOf(role);
+    return owner.kind === 'global' || isSameOwner(owner, scope);
 }
 
 /**
  * @description
- * The owner of a Role as a scope: the scope at which the Role CRUD permissions gate reading,
- * updating and deleting it.
+ * The scope of a role assignment, from its `storeId` and `sellerId` columns.
  *
  * @internal
  */
-export function getRoleOwnerScope(role: Owned): RoleAssignmentScope {
-    return { storeId: role.ownerStoreId, sellerId: role.ownerSellerId };
+export function getAssignmentScope(assignment: { storeId?: ID | null; sellerId?: ID | null }): EntityOwner {
+    return getOwnerOf({
+        ownerStoreId: assignment.storeId ?? null,
+        ownerSellerId: assignment.sellerId ?? null,
+    });
 }
 
 /**
@@ -172,7 +114,7 @@ export function dedupePairs(pairs: RoleAssignmentPair[]): RoleAssignmentPair[] {
     return pairs.filter(
         (pair, index) =>
             pairs.findIndex(
-                other => idsAreEqual(other.roleId, pair.roleId) && scopesAreEqual(other.scope, pair.scope),
+                other => idsAreEqual(other.roleId, pair.roleId) && isSameOwner(other.scope, pair.scope),
             ) === index,
     );
 }

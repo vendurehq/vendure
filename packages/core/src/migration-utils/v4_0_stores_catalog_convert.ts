@@ -88,7 +88,7 @@ class CatalogSql extends MigrationSql {
         const e = this.esc;
         return `(${productAlias}.${e('ownerStoreId')} = ${storeRef} OR (${this.isGlobal(productAlias)}
              AND EXISTS (SELECT 1 FROM ${this.tbl('store')} ims WHERE ims.${e('id')} = ${storeRef}
-                 AND ims.${e('globalCatalog')} = 'ALL')))`;
+                 AND ims.${e('globalCatalog')} = 'ALL_EXCEPT')))`;
     }
 
     /**
@@ -113,7 +113,7 @@ class CatalogSql extends MigrationSql {
 /**
  * The condition that an assignment row (`rowAlias`, whose Store or Channel id is in
  * `scopeIdColumn`) of a Product, Collection or ProductVariant is for a Store which lists the
- * entity without a row: the Store owns it, or it is global and the Store is `ALL`.
+ * entity without a row: the Store owns it, or it is global and the Store is `ALL_EXCEPT`.
  *
  * @internal
  */
@@ -198,7 +198,7 @@ export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunne
 
 /**
  * Undoes what an earlier run which stopped part-way wrote, so that the conversion starts from the
- * v3 assignments again: every Store `SELECTED`, no Store owners, no shop Listings, and no
+ * v3 assignments again: every Store `ONLY`, no Store owners, no shop Listings, and no
  * `product_store` or `collection_store` row without a v3 row. The caller then copies the v3 rows
  * again. Before the first run this changes nothing.
  *
@@ -207,7 +207,7 @@ export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunne
 export async function resetStoreCatalogConversion(queryRunner: QueryRunner): Promise<void> {
     const sql = new CatalogSql(queryRunner);
     const e = sql.esc;
-    await sql.run(`UPDATE ${sql.tbl('store')} SET ${e('globalCatalog')} = 'SELECTED'`);
+    await sql.run(`UPDATE ${sql.tbl('store')} SET ${e('globalCatalog')} = 'ONLY'`);
     for (const t of ownedCatalogTables) {
         await sql.run(
             `UPDATE ${sql.tbl(t.table)} SET ${e('ownerStoreId')} = NULL WHERE ${e('ownerStoreId')} IS NOT NULL`,
@@ -249,26 +249,26 @@ export async function recordStoreCatalogMigration(queryRunner: QueryRunner): Pro
  */
 export async function convertStoreCatalog(
     queryRunner: QueryRunner,
-    options: Required<Pick<StoreCatalogMigrationOptions, 'allStores'>>,
+    options: Required<Pick<StoreCatalogMigrationOptions, 'allExceptStores'>>,
 ): Promise<StoreCatalogConversion> {
     const sql = new CatalogSql(queryRunner);
     const defaultStoreId = await findDefaultStoreId(sql);
     const owned = await deriveOwners(sql, defaultStoreId);
     const madeGlobal = await makeSharedOwnersGlobal(sql, defaultStoreId);
-    const { allStores, selectedStores, allStoreIds } = await setGlobalCatalogs(
+    const { allExceptStores, onlyStores, allExceptStoreIds } = await setGlobalCatalogs(
         sql,
         defaultStoreId,
-        options.allStores,
+        options.allExceptStores,
     );
     // The hidden rows first: the cleanup below removes rows which only repeat what ALL lists
-    const productsHidden = await hideUnassigned(sql, allStoreIds, 'product');
-    const hidden = await hideUnassigned(sql, allStoreIds, 'collection');
+    const productsHidden = await hideUnassigned(sql, allExceptStoreIds, 'product');
+    const hidden = await hideUnassigned(sql, allExceptStoreIds, 'collection');
     const productRowsRemoved = await removeImplicitRows(sql, 'product_store');
     const collectionRowsRemoved = await removeImplicitRows(sql, 'collection_store');
     const listings = await writeListings(sql);
     return {
-        allStores,
-        selectedStores,
+        allExceptStores,
+        onlyStores,
         owned,
         madeGlobal,
         productStoreRows: { hidden: productsHidden, removed: productRowsRemoved },
@@ -566,16 +566,16 @@ async function clearOwners(sql: CatalogSql, table: string, idsQuery: string): Pr
 }
 
 /**
- * The default Channel's Store becomes `ALL`. With `'detect'`, so does every other Store whose
- * Channel had every global Product which is in some Channel. The others become `SELECTED`. With no
- * such global Product, only the default Channel's Store becomes `ALL`, so that the others do not
+ * The default Channel's Store becomes `ALL_EXCEPT`. With `'detect'`, so does every other Store whose
+ * Channel had every global Product which is in some Channel. The others become `ONLY`. With no
+ * such global Product, only the default Channel's Store becomes `ALL_EXCEPT`, so that the others do not
  * start listing global Products which are created later.
  */
 async function setGlobalCatalogs(
     sql: CatalogSql,
     defaultStoreId: string,
-    allStores: 'detect' | 'defaultOnly',
-): Promise<{ allStores: string[]; selectedStores: string[]; allStoreIds: string[] }> {
+    allExceptStores: 'detect' | 'defaultOnly',
+): Promise<{ allExceptStores: string[]; onlyStores: string[]; allExceptStoreIds: string[] }> {
     const e = sql.esc;
     const v3Products = sql.tbl('product_channels_channel');
     const assignedGlobalProduct = `p.${e('deletedAt')} IS NULL AND ${sql.isGlobal('p')}
@@ -593,11 +593,11 @@ async function setGlobalCatalogs(
     );
     const isAll = (store: (typeof stores)[number]) =>
         String(store.id) === defaultStoreId ||
-        (allStores === 'detect' && Number(store.missing) === 0 && Number(count) > 0);
+        (allExceptStores === 'detect' && Number(store.missing) === 0 && Number(count) > 0);
     const all = stores.filter(isAll);
     for (const [value, list] of [
-        ['ALL', all],
-        ['SELECTED', stores.filter(s => !isAll(s))],
+        ['ALL_EXCEPT', all],
+        ['ONLY', stores.filter(s => !isAll(s))],
     ] as const) {
         for (const chunk of chunks(list.map(s => s.id))) {
             await sql.run(
@@ -608,20 +608,20 @@ async function setGlobalCatalogs(
     }
     const codes = (list: typeof stores) => list.map(s => s.code).sort((a, b) => a.localeCompare(b));
     return {
-        allStores: codes(all),
-        selectedStores: codes(stores.filter(s => !isAll(s))),
-        allStoreIds: all.map(s => String(s.id)),
+        allExceptStores: codes(all),
+        onlyStores: codes(stores.filter(s => !isAll(s))),
+        allExceptStoreIds: all.map(s => String(s.id)),
     };
 }
 
 /**
- * In each `ALL` Store, writes a row with `enabled: false` for every global Product or Collection
+ * In each `ALL_EXCEPT` Store, writes a row with `enabled: false` for every global Product or Collection
  * which its Channel did not have, so that the Store does not start showing it: a Product the
  * default Channel lacked, a Product in no Channel, or a Collection.
  */
 async function hideUnassigned(
     sql: CatalogSql,
-    allStoreIds: string[],
+    allExceptStoreIds: string[],
     entity: 'product' | 'collection',
 ): Promise<number> {
     const e = sql.esc;
@@ -630,7 +630,7 @@ async function hideUnassigned(
             ? ['product_store', 'productId', `c.${e('deletedAt')} IS NULL`]
             : ['collection_store', 'collectionId', `c.${e('isRoot')} = FALSE`];
     let hidden = 0;
-    for (const chunk of chunks(allStoreIds)) {
+    for (const chunk of chunks(allExceptStoreIds)) {
         hidden += await sql.run(
             `INSERT INTO ${sql.tbl(table)} (${e(idColumn)}, ${e('storeId')}, ${e('enabled')})
              SELECT c.${e('id')}, s.${e('id')}, FALSE
@@ -749,7 +749,7 @@ export async function redundantRow(
 }
 
 /**
- * Writes the shop Listings of the v3 ProductVariant assignments: an `APPROVED` Listing for each
+ * Writes the shop Listings of the v3 ProductVariant assignments: a `LISTED` Listing for each
  * variant which is not in its Store without a row, and a `PAUSED` one for each variant which is
  * in its Store without a row but was not in the Channel, unless its Product is hidden in the
  * Store. Values of a later v4 table, an `enabled`
@@ -772,15 +772,15 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
         ', ',
     );
     const redundant = await redundantRow(sql.queryRunner, 'listing', LEGACY_VARIANT_TABLE, 'l', 'channelId');
-    // An APPROVED Listing per v3 row, or PAUSED for a later v4 enabled: false
-    const written = { approved: 0, paused: 0 };
+    // A LISTED Listing per v3 row, or PAUSED for a later v4 enabled: false
+    const written = { listed: 0, paused: 0 };
     for (const [status, condition] of hasEnabled
         ? ([
-              ['APPROVED', `l.${e('enabled')} = TRUE`],
+              ['LISTED', `l.${e('enabled')} = TRUE`],
               ['PAUSED', `l.${e('enabled')} = FALSE`],
           ] as const)
-        : ([['APPROVED', '1 = 1']] as const)) {
-        written[status === 'APPROVED' ? 'approved' : 'paused'] += await sql.run(
+        : ([['LISTED', '1 = 1']] as const)) {
+        written[status === 'LISTED' ? 'listed' : 'paused'] += await sql.run(
             `INSERT INTO ${listing} (${idInsert.columns}${insertColumns})
              SELECT ${idInsert.select}l.${e('productVariantId')}, l.${e('channelId')}, '${status}'
                  ${customFields.map(name => `, l.${e(name)}`).join('')}
@@ -800,7 +800,7 @@ async function writeListings(sql: CatalogSql): Promise<StoreCatalogConversion['l
          FROM ${sql.tbl('product_variant')} pv
          INNER JOIN ${sql.tbl('product')} p ON p.${e('id')} = pv.${e('productId')}
          INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} = p.${e('ownerStoreId')}
-             OR (${sql.isGlobal('p')} AND s.${e('globalCatalog')} = 'ALL')
+             OR (${sql.isGlobal('p')} AND s.${e('globalCatalog')} = 'ALL_EXCEPT')
          WHERE pv.${e('deletedAt')} IS NULL AND p.${e('deletedAt')} IS NULL
          AND NOT EXISTS (SELECT 1 FROM ${legacy} l
              WHERE l.${e('productVariantId')} = pv.${e('id')} AND l.${e('channelId')} = s.${e('id')})

@@ -2,7 +2,7 @@
 title: "CustomerStoreLinkService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/customer-store-link/customer-store-link.service.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/customer-store-link/customer-store-link.service.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
 
 Links Customers to the Stores of their pool. See [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore).
 
@@ -40,7 +40,8 @@ Whether the Customer is linked to the Store.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = ctx.store?.id) => `}   />
 
-Links the Customer to the Store, by default the Store of the context. It does nothing when the
+Links the Customer to the Store, by default the Store of the context, and publishes a
+[StoreLinkEvent](/reference/typescript-api/events/event-types#storelinkevent) whose `linkEntity` is [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore). It does nothing when the
 Customer is linked already, or when the context has no Store, as a global context in an
 installation with several Stores. Throws a `UserInputError` when the Store is in another
 pool than the Customer.
@@ -50,7 +51,7 @@ pool than the Customer.
 
 Removes the link of the Customer to the Store. The Customer loses the `Authenticated`
 permission there, and the Store's administrators no longer see it unless they may read the
-whole pool.
+whole pool. Publishes a [StoreLinkEvent](/reference/typescript-api/events/event-types#storelinkevent) as `linkToStore()` does.
 ### isServedByActiveStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}   />

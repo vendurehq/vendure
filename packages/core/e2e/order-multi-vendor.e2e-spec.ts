@@ -2,7 +2,13 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { ErrorCode, ListingStatus, OrderType, Permission } from '@vendure/common/lib/generated-types';
+import {
+    CurrencyCode,
+    ErrorCode,
+    ListingStatus,
+    OrderType,
+    Permission,
+} from '@vendure/common/lib/generated-types';
 import {
     Injector,
     Logger,
@@ -12,6 +18,7 @@ import {
     OrderService,
     OrderState,
     OrderStateTransitionError,
+    PaymentMethod,
     PriceList,
     RequestContext,
     RequestContextService,
@@ -23,6 +30,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createMarket,
     createTestEnvironment,
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -258,9 +266,12 @@ describe('Multi-vendor orders', () => {
         ]);
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-            id: [
-                eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id,
-                eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!.id,
+            shippingMethods: [
+                { shippingMethodId: eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id },
+                {
+                    shippingMethodId: eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!
+                        .id,
+                },
             ],
         });
 
@@ -306,6 +317,43 @@ describe('Multi-vendor orders', () => {
             [order?.storeId, order?.marketId, alicesWares.sellerId],
         ]);
         expect(order?.lines.map(l => l.sellerId)).toEqual([bobsParts.sellerId, alicesWares.sellerId]);
+    });
+
+    it('offers a seller Order the payment methods restricted to the Market and SalesChannel of its aggregate', async () => {
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const aggregate = await connection
+            .getRepository(Order)
+            .findOneOrFail({ where: { id: toNumericId(orderId) }, relations: { sellerOrders: true } });
+        const [sellerOrder] = aggregate.sellerOrders;
+        expect(sellerOrder.marketId).toBe(aggregate.marketId);
+        expect(sellerOrder.salesChannelId).toBe(aggregate.salesChannelId);
+        const other = await createMarket(adminClient, {
+            code: 'seller-order-other',
+            currencyCode: CurrencyCode.USD,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
+        });
+
+        const methods = connection.getRepository(PaymentMethod);
+        const method = await methods.findOneOrFail({ where: { code: CONNECTED_PAYMENT_METHOD_CODE } });
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
+        const offeredCodes = async (marketId: string | number) => {
+            await methods.save({
+                id: method.id,
+                markets: [{ id: marketId }],
+                salesChannels: [{ id: aggregate.salesChannelId! }],
+            });
+            const quotes = await server.app.get(OrderService).getEligiblePaymentMethods(ctx, sellerOrder.id);
+            return quotes.map(q => q.code);
+        };
+        try {
+            expect(await offeredCodes(aggregate.marketId!)).toContain(CONNECTED_PAYMENT_METHOD_CODE);
+            expect(await offeredCodes(toNumericId(other.id))).not.toContain(CONNECTED_PAYMENT_METHOD_CODE);
+        } finally {
+            await methods.save({ id: method.id, markets: [], salesChannels: [] });
+        }
     });
 
     it('names the Seller of each seller Order, and of a seller Order in a list', async () => {
@@ -592,7 +640,12 @@ describe('Multi-vendor orders', () => {
             const { setOrderShippingMethod: setSellerOnlyShipping } = await shopClient.query(
                 setShippingMethodDocument,
                 {
-                    id: [sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!.id],
+                    shippingMethods: [
+                        {
+                            shippingMethodId: sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!
+                                .id,
+                        },
+                    ],
                 },
             );
             orderResultGuard.assertSuccess(setSellerOnlyShipping);
@@ -635,7 +688,10 @@ describe('Multi-vendor orders', () => {
             const { setOrderShippingMethod: setMixedShipping } = await shopClient.query(
                 setShippingMethodDocument,
                 {
-                    id: [shopMethod.id, bobMethod.id],
+                    shippingMethods: [
+                        { shippingMethodId: shopMethod.id },
+                        { shippingMethodId: bobMethod.id },
+                    ],
                 },
             );
             orderResultGuard.assertSuccess(setMixedShipping);
@@ -702,7 +758,7 @@ describe('Multi-vendor orders', () => {
         ]);
         await adminClient.query(setListingStatusDocument, {
             id: listings.items[0].id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
 
         // The price is copied once the approval's event is handled

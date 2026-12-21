@@ -49,7 +49,7 @@ The command prints the role assignments the migration writes and for how many Us
 For a longer report in code, which explains each section and estimates the run time, call [`previewRoleAssignmentMigration`](/reference/typescript-api/migration/preview-role-assignment-migration) from your own script:
 
 ```ts
-import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '@vendure/core';
+import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '@vendure/core/upgrade';
 
 const queryRunner = dataSource.createQueryRunner();
 // Pass the defaultChannelAssignments option you will migrate with, see below
@@ -124,7 +124,7 @@ import {
     migrateRoleAssignmentData,
     narrowApiKeyRoleAssignments,
     removeLegacyRoleData,
-} from '@vendure/core';
+} from '@vendure/core/upgrade';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -281,7 +281,7 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 | `RoleService.getCustomerRole()`                              | Removed. There is no Customer role.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `RoleService.assertActiveUserCanGrantRoles(ctx, roleIds)`    | Takes `{ roleId, scope }` pairs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `UserService.createApiKeyUser(ctx, identifier, roles)`       | `createApiKeyUser(ctx, identifier)`, then `RoleAssignmentService.assign()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, scope }]` to name the scope of each grant, including a global Role granted globally. `roles` grants a Role owned by a Store in that Store, the SuperAdmin Role globally, and any other global Role at the scope of the active Channel, which the client chooses with the `vendure-token` header, as `roleIds` does: globally in a request to the default Channel, and in the Channel's Store otherwise. A Role is never granted at a scope where it may not be assigned. In v3 the Roles applied on their own Channels. |
+| `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, scope }]` to name the scope of each grant, including a global Role granted globally. `roles` grants a Role owned by a Store in that Store, the SuperAdmin Role globally, and any other global Role at the scope of the request, which the client chooses with the SalesChannel token header: globally in a global context, and in the request's Store otherwise. A Role is never granted at a scope where it may not be assigned. In v3 the Roles applied on their own Channels. |
 
 ### Events
 
@@ -292,17 +292,17 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 -     const roleIds = event.roleIds;
 -     const administrator = event.admin;
 + this.eventBus.ofType(RoleAssignmentEvent).subscribe(event => {
-+     const roleIds = event.assignments.map(a => a.roleId);
++     const roleIds = event.entity.map(assignment => assignment.roleId);
 +     const userId = event.user.id;
       // ...
   });
 ```
 
-`RoleAssignmentEvent` has `user`, `assignments` (the `{ roleId, scope }` pairs the write changed) and `type` (`'assigned'` or `'removed'`). It fires in more cases than `RoleChangeEvent` did:
+`RoleAssignmentEvent` is an entity event. Its `entity` is the list of `RoleAssignment` rows the write created or deleted, each with its `roleId`, `storeId` and `sellerId`, and its `type` is `'created'` or `'deleted'`. It also has the `user` whose rows changed, and in `input` the `{ roleId, scope }` pairs the write asked for. It fires in more cases than `RoleChangeEvent` did:
 
 - It is keyed on the User, so it also covers API key Users. To get the Administrator, look it up by `event.user.id`.
-- It fires for every write that changes a grant: `assignRolesToUser`, `removeRolesFromUser`, Administrator and API key creation and updates, and SSO Administrator creation. `RoleChangeEvent` fired only on `updateAdministrator` with `roleIds`.
-- Deleting an Administrator, an API key or a Store fires `removed` for the rows it removes.
+- It fires for every write that changes a grant: `assignRolesToUser`, `removeRolesFromUser`, Administrator and API key creation, and SSO Administrator creation. `RoleChangeEvent` fired only on `updateAdministrator` with `roleIds`.
+- Deleting an Administrator, an API key, a Store, a Seller or a Role fires `deleted` for the rows it removes.
 - A write that changes nothing fires no event.
 
 `AdministratorEvent` still fires as before, but `event.entity.user.roles` is gone with the relation.
@@ -318,9 +318,9 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 Permissions are resolved per scope. A global assignment grants every permission of its Role, in every Store and for every Seller, including Stores created later. A Store or Seller assignment grants only the permissions of its Role which apply at that scope: a permission tagged for the global scope only, such as `UpdateGlobalSettings`, `CreateChannel` or `DeleteChannel`, grants nothing in a Store, even when the Role holds it. See the `scopes` of a [`PermissionDefinition`](/reference/typescript-api/auth/permission-definition).
 
 - `CachedSessionUser` stores the permissions per scope: `globalPermissions`, `storePermissions` (one entry per Store) and `sellerPermissions` (one entry per Seller), with a `shapeVersion`. `channelPermissions` is removed. A cached session without the current `shapeVersion` is loaded from the database again. A custom `SessionCacheStrategy` which stores selected fields must store all of them.
-- `RequestContext.userHasPermissions(permissions, target?)` and `userHasAllPermissions()` take a `PermissionTarget`: `'global'`, `{ storeId }` or `{ sellerId }`. The `'global'` target is covered by global assignments only; a Store or Seller by global assignments and by those at that scope. The default is the context's `permissionTarget`: its Seller in a Seller context, else its Store, or `'global'` for a global context without a Store. A plain id is still accepted, and is taken as a Store id, which is the id of the Channel the Store mirrors.
+- `RequestContext.userHasPermissions(permissions, target?)` and `userHasAllPermissions()` take an [`EntityOwner`](/reference/typescript-api/data-access/entity-owner) as the target: `{ kind: 'global' }`, `{ kind: 'store', storeId }` or `{ kind: 'seller', sellerId }`. The global target is covered by global assignments only; a Store or Seller by global assignments and by those at that scope. The default is the context's `permissionTarget`: its Seller in a Seller context, else its Store, or the global target for a global context without a Store. The v3 Channel id becomes `{ kind: 'store', storeId }`, the id of the Store the Channel became. The codemod rewrites `ctx.channelId` targets.
 - An `@Allow()` list is checked the same way. A Store or Seller assignment counts only with the permissions of the list which apply at its scope, and an aggregate permission such as `UpdateSettings` listed together with specific permissions counts only where all of them apply. So `@Allow(Permission.UpdateSettings, Permission.UpdateGlobalSettings)` on `updateGlobalSettings` needs a global assignment, and the job queue queries, gated by `ReadSettings` together with the global-only `ReadSystem`, need `ReadSettings` held globally.
-- `RoleService.userHasPermissionOn()`, `userHasAnyPermissionsOn()` and `userHasAllPermissionsOn()` check a target the same way, from the role assignments rather than the cached session. The v3 `userHasPermissionOnChannel()`, `userHasAnyPermissionsOnChannel()` and `userHasAllPermissionsOnChannel()` are removed: pass `{ storeId }`, the id of the Channel the Store mirrors.
+- `RoleService.userHasPermissionsFresh(ctx, permissions, target?)` and `userHasAllPermissionsFresh()` check a target the same way, with the same argument order, but fresh: from the role assignments, read once per request, rather than from the cached session. They replace the v3 `userHasPermissionOnChannel(ctx, channelId, permission)`, `userHasAnyPermissionsOnChannel()` and `userHasAllPermissionsOnChannel()`: the permissions come second, as a list, and the target last, `{ kind: 'store', storeId }` with the id of the Channel the Store mirrors. The codemod rewrites these calls.
 - Creating or editing the base data of a global entity, or of an entity owned by another Store, needs the permission through a global assignment, in any context. A Store assignment covers only what its Store owns.
 - An Admin API request which names no Store is global when the user holds a global assignment. In an installation with a single Store, such a context also has that Store, so an assignment in that Store works there. It grants the permissions which apply in a Store, but not the operations that apply only globally, and not creating or editing global entities: in a global context a new Product, Facet or Collection is global, so creating one needs a global assignment too. On a single-Store shop every catalog entity is global, so its catalog Administrators need global assignments, which the migration gives them by default.
 - A job queued before the upgrade keeps the per-Channel permissions in its serialized `RequestContext`. `RequestContext.deserialize()` reads those of the default Channel as global permissions, as `migrateRoleAssignmentData` migrates them by default, and those of any other Channel as the permissions of the Store with the Channel's id. So such a job runs with the permissions its creator held on the default Channel in v3 as global permissions, also if you migrate with `defaultChannelAssignments: 'store'`. To avoid that, let the job queue run empty before the upgrade.
@@ -362,20 +362,11 @@ enum OwnerKind { GLOBAL STORE SELLER }
 - An Administrator who holds no role assignments, for example one suspended by removing all their Roles, belongs to no Store. Only an actor holding `ReadAdministrator` globally can see them, and `UpdateAdministrator` (or `DeleteAdministrator`) globally to change them, assign them Roles or delete them. Otherwise an Administrator of one Store could take over a suspended Administrator of another.
 - `createRole` and `updateRole` refuse the codes of the system Roles (`__super_admin_role__`, `__role_editor_role__`) and of the v3 Customer role.
 
-#### `roleIds` applies to the active Store only
+#### `roleIds` and `assignRoleToAdministrator` are removed
 
-The `roleIds` input on `createAdministrator`, `updateAdministrator`, `createApiKey` and `updateApiKey`, and the `assignRoleToAdministrator` mutation, still work but are deprecated.
+The `roleIds` input of `createAdministrator`, `updateAdministrator`, `createApiKey` and `updateApiKey`, and the `assignRoleToAdministrator` mutation, are removed. In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. In v4 each Role is assigned at a scope: global, a Store or a Seller.
 
-**They apply to the active Store only**, the one named by the request's Store header or SalesChannel token:
-
-- In a request in a Store they assign the Roles in that Store, and an update replaces the User's assignments in that Store.
-- In a global context they assign the Roles globally, and an update replaces the User's global assignments.
-- The SuperAdmin Role can only be assigned globally, so it is always assigned globally, as it applied everywhere in v3. In a Store, `roleIds` can add it but not remove it.
-- A Role owned by a Store can only be assigned in that Store, so in a global context `roleIds` can't assign it. Use `roleAssignments` or `assignRolesToUser` with `scope: { kind: STORE, storeId }` for it.
-
-In v3 `roleIds` replaced an Administrator's Roles everywhere, and the Channels came from each Role. If you migrated with `defaultChannelAssignments: 'store'`, set the Roles of the default Store with an explicit `scope`: `roleIds` in a global context assigns globally whichever option the migration ran with.
-
-Clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
+To grant Roles when you create an Administrator or API key, pass `roleAssignments`, with a scope for each Role. To change the Roles of an existing User, use `assignRolesToUser` and `removeRolesFromUser`, which take the id of the Administrator's User (`administrator.user.id`):
 
 ```diff
 - updateAdministrator(input: { id: "1", roleIds: ["2", "3"] }) { id }
@@ -387,12 +378,6 @@ Clients should move to `assignRolesToUser` and `removeRolesFromUser`, which take
 +     ]
 + }) { id }
 ```
-
-Other changes to these inputs:
-
-- `CreateAdministratorInput.roleIds` is now optional.
-- Passing both `roleIds` and `roleAssignments` to a create mutation is an error.
-- On update, `roleIds` fails as a whole if it would revoke a pair the active user may not revoke.
 
 #### Administrators and Stores
 
@@ -407,7 +392,7 @@ If you are upgrading from 3.7.3 or later, these already apply:
 An Admin API request names its scope with two new headers, each by the id of the entity:
 
 - `vendure-store` (`apiOptions.storeHeaderKey`) names the Store. The Administrator must hold a role assignment which covers the Store: a global assignment, or one in that Store. A Store which the Administrator does not cover fails with a `ForbiddenError`, so a Store Administrator can't tell whether it exists. For a global Administrator, an id which names no Store fails with an `EntityNotFoundError`. A global Administrator who sends no Store header gets a global context, as before.
-- `vendure-seller` (`apiOptions.sellerHeaderKey`) names a Seller, and makes the request a Seller context: `ctx.seller` is set, `ctx.isSellerContext` is true, and the permissions are checked for the Seller, so the Seller's role assignments count and a Store assignment does not. The Administrator must hold a global assignment or one for that Seller. An Administrator whose only role assignments are for one Seller is in that Seller's context without the header; one with assignments for several Sellers sends the header to choose. A Seller context may also name a Store with the Store header, but only a Store in which the Seller has an approved Listing, for a global Administrator too. Any other Store fails with a `ForbiddenError`. It is never global, and has no Store unless it names one, also when the installation has a single Store. Reading `ctx.storeId` there fails with `error.request-context-seller-without-store`, which names the Store header. A Seller context creates no entity of a type which a Seller cannot own, such as a Collection or a FacetValue: that fails with `error.owner-input-seller-not-supported`.
+- `vendure-seller` (`apiOptions.sellerHeaderKey`) names a Seller, and makes the request a Seller context: `ctx.seller` is set, `ctx.isSellerContext` is true, and the permissions are checked for the Seller, so the Seller's role assignments count and a Store assignment does not. The Administrator must hold a global assignment or one for that Seller. An Administrator whose only role assignments are for one Seller is in that Seller's context without the header; one with assignments for several Sellers sends the header to choose. A Seller context may also name a Store with the Store header, but only a Store in which the Seller has a LISTED Listing, for a global Administrator too. Any other Store fails with a `ForbiddenError`. It is never global, and has no Store unless it names one, also when the installation has a single Store. Reading `ctx.storeId` there fails with `error.request-context-seller-without-store`, which names the Store header. A Seller context creates no entity of a type which a Seller cannot own, such as a Collection or a FacetValue: that fails with `error.owner-input-seller-not-supported`.
 
 A Seller context reads only the Seller's own rows, also for a global Administrator who sends the Seller header:
 
@@ -415,7 +400,7 @@ A Seller context reads only the Seller's own rows, also for a global Administrat
 - Orders are read only when they are the Seller's seller orders, and Listings only when they are the Seller's. With a Store header, only those in that Store are read. The aggregate order of a seller order is not returned.
 - Entity types which a Seller cannot own, such as Collections, Zones and Customers, are not read at all.
 - Facets are the exception: a Seller owns none, but reads the global Facets and FacetValues, and assigns those values to its own Products and ProductVariants, also in an import. It reads no Store's Facets or values, and can't create, update or delete a Facet or FacetValue: `ReadFacet` applies to a Seller assignment, and `CreateFacet`, `UpdateFacet` and `DeleteFacet` don't.
-- `markets` lists the Markets of the Seller's own price lists: with `sellerId` set to the context's Seller, it returns the Markets of every Store in which the Seller has an `APPROVED` Listing, and needs `ReadPriceList`. Any other `sellerId`, or none, fails with a `ForbiddenError`. A Seller context reads a Market's identity, currency and countries, but not its Store's Zones, stock locations or excluded Products and ProductVariants: those fields fail with a `ForbiddenError`, also on the Markets of a price list.
+- `markets` lists the Markets of the Seller's own price lists: with `sellerId` set to the context's Seller, it returns the Markets of every Store in which the Seller has a `LISTED` Listing, and needs `ReadPriceList`. Any other `sellerId`, or none, fails with a `ForbiddenError`. A Seller context reads a Market's identity, currency and countries, but not its Store's Zones, stock locations or excluded Products and ProductVariants: those fields fail with a `ForbiddenError`, also on the Markets of a price list.
 - Permissions count only where they apply to a Seller. A global assignment gives a Seller context only those of its permissions which a Seller assignment could hold, so a global Administrator in a Seller context can't, for example, create a Collection.
 - Products which a Seller context creates, and their variants, are in no Store. They reach a Store through a Listing. Without a Store header a variant has no catalog price; its `prices` are those of the Seller's base lists.
 - The Store-scoped helpers of the `TransactionalConnection` (`findOneInStore()` and `findInStore()`) read the Seller's own rows in a Seller context, whatever Store id they get, and accept none there.
@@ -424,9 +409,9 @@ A Seller context reads only the Seller's own rows, also for a global Administrat
 
 A request without an active user, such as the login mutation, ignores both headers. Both may also be sent as query parameters of the same name, like the token.
 
-The deprecated `vendure-token` header (`apiOptions.channelTokenKey`) is read as a SalesChannel token when a request sends no `vendure-sales-channel-token`. On the Admin API it names the Store of that SalesChannel when no Store header is sent. With a Store header it is not read, and a SalesChannel token must name a SalesChannel of that Store, or the request fails with `error.sales-channel-not-in-store`.
+The `vendure-token` header (`apiOptions.channelTokenKey`) of v3 is not read. The SalesChannel token header (`apiOptions.salesChannelTokenKey`) names the Store of that SalesChannel on the Admin API when no Store header is sent. With a Store header it is not read, and a SalesChannel token must name a SalesChannel of that Store, or the request fails with `error.sales-channel-not-in-store`.
 
-`RequestContext` has a `seller`, a `sellerId` accessor which throws outside a Seller context, as `storeId` does without a Store, and `isSellerContext`. `serialize()`, `copy()` and `RequestContextService.forStore()` keep the Seller, and `RequestContextService.create()` takes a `seller`. In a Seller context, `roleIds` assigns Roles for the Seller, and new entities whose owner is not given are owned by the Seller.
+`RequestContext` has a `seller`, a `sellerId` accessor which throws outside a Seller context, as `storeId` does without a Store, and `isSellerContext`. `serialize()`, `copy()` and `RequestContextService.forStore()` keep the Seller, and `RequestContextService.create()` takes a `seller`. In a Seller context, new entities whose owner is not given are owned by the Seller.
 
 ### Testing
 
@@ -441,7 +426,7 @@ Code written against a v4 pre-release, where Roles and assignments belonged to C
 - GraphQL: `Role.channel` is replaced by `Role.owner`, `RoleAssignment.channel` and `RoleAssignment.channelId` by `RoleAssignment.scope`, and `RoleAssignmentInput.channelId` by `scope`.
 - Entities: `Role.channel` and `Role.channelId` are replaced by `ownerStoreId` and `ownerSellerId`, and `RoleAssignment.channel` and `channelId` by `storeId` and `sellerId`.
 - `RoleService`: `isSharedRole()` becomes `isGlobalRole()`, `getGrantableChannelIdsByRole()` becomes `getGrantableScopesByRole()`, `roleIsAssignableOnChannel()` becomes `roleIsAssignableAt()`, `deleteRolesOwnedByChannel()` becomes `deleteRolesOwnedByStore()`, and `canGrant()` takes a scope instead of a Channel id.
-- `RoleAssignmentService`: `replaceRolesOnChannel()` becomes `replaceRolesFromRoleIds()`, `removeAllAssignmentsOnChannel()` becomes `removeAllAssignmentsOnScope()`, and `assertActiveUserHasPermissionOnChannels()` becomes `assertActiveUserHasPermissionAtScopes()`. Every method takes `{ roleId, scope }` pairs, as `RoleAssignmentEvent.assignments` reports them.
+- `RoleAssignmentService`: `replaceRolesOnChannel()` is removed with the `roleIds` inputs (use `assign()` and `remove()`), `removeAllAssignmentsOnChannel()` becomes `removeAllAssignmentsOnScope()`, and `assertActiveUserHasPermissionOnChannels()` becomes `assertActiveUserHasPermissionAtScopes()`. Every method takes `{ roleId, scope }` pairs, as `RoleAssignmentEvent.input` reports them.
 - The error code `core.role-not-assignable-on-channel` is now `core.role-not-assignable-at-scope`.
 
 ## Storefront changes

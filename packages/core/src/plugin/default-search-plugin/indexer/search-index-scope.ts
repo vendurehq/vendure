@@ -149,13 +149,13 @@ const VARIANT_PRICE_FIELDS = [
     'taxCategoryId',
     'trackInventory',
     'outOfStockThreshold',
-    'useGlobalOutOfStockThreshold',
+    'useStoreOutOfStockThreshold',
     'stockOnHand',
     'stockLevels',
 ] as const;
 
 /**
- * The Market settings, other than its tax settings and exclusions, which change its price rows. The
+ * The Market settings, other than its tax settings and assortment list, which change its price rows. The
  * tax settings are handled by the MarketTaxSettingsEvent, which is fired only when a value changes.
  */
 const MARKET_PRICE_FIELDS = ['currencyCode', 'stockLocationIds'] as const;
@@ -317,7 +317,7 @@ export function mergeSearchIndexScopes(...scopes: SearchIndexScope[]): SearchInd
  *   entries' variants; a list change touches the list's variants, or every variant when the list
  *   has a percentage adjustment, which applies to the variants that have no entry.
  * - A `PriceListValidityEvent`: each started and ended list, by the same rule.
- * - A Market exclusion: the named Products and variants in that Market. A new Market, or a change of
+ * - A change to a Market's assortment list: the named Products and variants in that Market. A new Market, or a change of
  *   its currency or stock locations: all its price rows. A deleted Market: its price rows go.
  * - A `StockMovementEvent`: the moved variants, in the Markets the movement's location serves.
  * - Store stock settings, or a Market's tax settings: all price rows of the Store's or Market's
@@ -336,14 +336,11 @@ export class SearchIndexScopeMapper {
             return { ...emptySearchIndexScope(), deleted: selection };
         }
         const input = event.input as Record<string, unknown> | undefined;
-        const scope = await this.forCatalogChange(
+        return this.forCatalogChange(
             selection,
             product.ownerStoreId ?? null,
             event.type === 'created' || input?.enabled !== undefined,
         );
-        return input?.enabledInChannel !== undefined
-            ? mergeSearchIndexScopes(scope, await this.inActiveStore(event.ctx, selection))
-            : scope;
     }
 
     async forVariantEvent(event: ProductVariantEvent): Promise<SearchIndexScope> {
@@ -363,11 +360,6 @@ export class SearchIndexScopeMapper {
             byOwner.set(key, group);
         }
         const pricesChanged = event.type === 'created' || variantPricesChanged(event.input);
-        const enabledInChannelChanged =
-            Array.isArray(event.input) &&
-            event.input.some(
-                item => (item as { enabledInChannel?: unknown })?.enabledInChannel !== undefined,
-            );
         const scopes = await Promise.all(
             [...byOwner.values()].map(group =>
                 this.forCatalogChange(
@@ -377,9 +369,6 @@ export class SearchIndexScopeMapper {
                 ),
             ),
         );
-        if (enabledInChannelChanged) {
-            scopes.push(await this.inActiveStore(event.ctx, { productIds: [], variantIds }));
-        }
         return mergeSearchIndexScopes(...scopes);
     }
 
@@ -475,7 +464,7 @@ export class SearchIndexScopeMapper {
         }
         const input = (event.input ?? {}) as Record<string, unknown>;
         if ('marketId' in input) {
-            // addExclusions or removeExclusions
+            // addToAssortment or removeFromAssortment
             return toMarketScopes([market], {
                 productIds: (input.productIds as ID[] | undefined) ?? [],
                 variantIds: (input.productVariantIds as ID[] | undefined) ?? [],
@@ -604,16 +593,6 @@ export class SearchIndexScopeMapper {
             scope.memberPrices = selection;
         }
         return scope;
-    }
-
-    /**
-     * The price rows in the Markets of the context's Store, which `enabledInChannel` is set for
-     */
-    private async inActiveStore(
-        ctx: RequestContext,
-        selection: SearchVariantSelection,
-    ): Promise<SearchIndexScope> {
-        return ctx.store ? this.inStoreMarkets([ctx.store.id], selection) : emptySearchIndexScope();
     }
 
     private async inStoreMarkets(

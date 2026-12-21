@@ -6,6 +6,7 @@ import {
     SalesChannelAssortmentInput,
     UpdateSalesChannelInput,
 } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { In } from 'typeorm';
@@ -18,16 +19,17 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
-import { SalesChannel, SalesChannelAssortment } from '../../entity/sales-channel/sales-channel.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { findPaymentMethodsRestrictedTo } from '../helpers/payment-method-restrictions/find-payment-methods-restricted-to';
+import { ASSORTMENT_LINKS } from '../helpers/store-enabled-checker/catalog-gates';
 import {
     addCatalogLinks,
-    CatalogLinkPair,
     clearCatalogLinks,
     getCatalogLinkIds,
     removeCatalogLinks,
@@ -41,8 +43,6 @@ import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-i
 
 import { StockLocationService } from './stock-location.service';
 import { StoreService } from './store.service';
-
-const ASSORTMENT_LIST: CatalogLinkPair = ['assortmentProducts', 'assortmentVariants'];
 
 /**
  * @description
@@ -86,7 +86,7 @@ export class SalesChannelService {
             storeId,
             'error.sales-channel-store-required',
         );
-        return this.findAllOfStore(ctx, id, options, relations);
+        return this.findByStore(ctx, id, options, relations);
     }
 
     /**
@@ -97,7 +97,7 @@ export class SalesChannelService {
      *
      * @since 4.0.0
      */
-    findAllOfStore(
+    findByStore(
         ctx: RequestContext,
         storeId: ID,
         options?: ListQueryOptions<SalesChannel>,
@@ -179,7 +179,7 @@ export class SalesChannelService {
             storeId,
             code: input.code,
             token,
-            assortment: input.assortment ?? SalesChannelAssortment.ALL_EXCEPT,
+            assortment: input.assortment ?? AssortmentMode.ALL_EXCEPT,
             customFields: input.customFields,
         });
         await this.setMarkets(ctx, salesChannel, input, true);
@@ -189,9 +189,8 @@ export class SalesChannelService {
         );
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, saved);
         this.storeService.clearStoreCaches(ctx);
-        const result = await assertFound(this.findOne(ctx, saved.id));
-        await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'created', input));
-        return result;
+        await this.eventBus.publish(new SalesChannelEvent(ctx, saved, 'created', input));
+        return assertFound(this.findOne(ctx, saved.id));
     }
 
     /**
@@ -226,13 +225,12 @@ export class SalesChannelService {
         );
         if (assortmentChanged) {
             // The list's meaning is reversed: what was excluded would become the only products
-            await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+            await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
         }
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
         this.storeService.clearStoreCaches(ctx);
-        const result = await assertFound(this.findOne(ctx, salesChannel.id));
-        await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'updated', input));
-        return result;
+        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
+        return assertFound(this.findOne(ctx, salesChannel.id));
     }
 
     /**
@@ -246,7 +244,7 @@ export class SalesChannelService {
         ctx: RequestContext,
         salesChannel: SalesChannel,
     ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
-        return getCatalogLinkIds(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+        return getCatalogLinkIds(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LINKS);
     }
 
     /**
@@ -259,9 +257,10 @@ export class SalesChannelService {
      */
     async addToAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput): Promise<SalesChannel> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
-        await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LIST, input);
-        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
-        return salesChannel;
+        await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LINKS, input);
+        const updated = await assertFound(this.findOne(ctx, salesChannel.id));
+        await this.eventBus.publish(new SalesChannelEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
@@ -276,9 +275,17 @@ export class SalesChannelService {
         input: SalesChannelAssortmentInput,
     ): Promise<SalesChannel> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
-        await removeCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST, input);
-        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
-        return salesChannel;
+        await removeCatalogLinks(
+            this.connection,
+            ctx,
+            SalesChannel,
+            salesChannel.id,
+            ASSORTMENT_LINKS,
+            input,
+        );
+        const updated = await assertFound(this.findOne(ctx, salesChannel.id));
+        await this.eventBus.publish(new SalesChannelEvent(ctx, updated, 'updated', input));
+        return updated;
     }
 
     /**
@@ -295,7 +302,7 @@ export class SalesChannelService {
     /**
      * @description
      * Deletes a SalesChannel. A Store's default SalesChannel can't be deleted: it is deleted with
-     * its Store.
+     * its Store. A SalesChannel which payment methods are restricted to can't be deleted either.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, id);
@@ -304,6 +311,20 @@ export class SalesChannelService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-default-sales-channel', {
                     code: salesChannel.code,
+                }),
+            };
+        }
+        // Deleting it would drop the join rows and widen each such method to every SalesChannel
+        const paymentMethods =
+            (await findPaymentMethodsRestrictedTo(this.connection, ctx, 'salesChannels', [id])).get(
+                String(id),
+            ) ?? [];
+        if (paymentMethods.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-sales-channel-of-payment-methods', {
+                    code: salesChannel.code,
+                    paymentMethodCodes: paymentMethods.map(m => m.code).join(', '),
                 }),
             };
         }

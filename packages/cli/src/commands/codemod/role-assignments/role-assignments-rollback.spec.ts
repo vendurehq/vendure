@@ -1,12 +1,12 @@
-import { log } from '@clack/prompts';
 import { Project, SourceFile } from 'ts-morph';
 import { describe, expect, it, vi } from 'vitest';
 
+import { report } from '../shared/report.js';
+
 import { roleAssignmentsMigration } from './role-assignments-migration.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), success: vi.fn(), step: vi.fn(), message: vi.fn() },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 const project = new Project({ useInMemoryFileSystem: true });
@@ -40,7 +40,7 @@ describe('roleAssignmentsMigration()', () => {
         const save = vi.spyOn(project, 'save');
         await roleAssignmentsMigration('/src');
         expect(file.getFullText()).toBe(ORIGINAL);
-        expect(vi.mocked(log.warn)).toHaveBeenCalledWith(
+        expect(vi.mocked(report.warn)).toHaveBeenCalledWith(
             'Error processing /src/broken.ts: boom. The file was left unchanged.',
         );
         expect(save).not.toHaveBeenCalled();

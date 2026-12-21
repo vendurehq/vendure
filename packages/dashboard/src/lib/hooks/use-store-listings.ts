@@ -37,7 +37,6 @@ export type { ListingStatus, StoreListingAction, StoreListingStatus };
 
 const SEARCH_DEBOUNCE_MS = 250;
 const PENDING_APPROVAL_PAGE_SIZE = 50;
-const STORE_SCOPE_SCAN_PAGE_SIZE = 50;
 const MAX_PENDING_APPROVAL_PAGES = 200;
 
 /**
@@ -131,28 +130,6 @@ function useStoreListingPermissions(updatePermissions: readonly string[]) {
     return { canUpdateInStore, canApproveListingInStore, canUpdateListingInStore };
 }
 
-/**
- * Fetches all pages of `storeCode`-filtered rows until the exact `activeStoreId` row is found,
- * avoiding substring-match truncation when the default Store is still global on the server.
- */
-async function fetchExactStoreRow<TRow extends { storeId: string }>(
-    fetchPage: (skip: number, take: number) => Promise<{ items: TRow[]; totalItems: number }>,
-    activeStoreId: string,
-): Promise<{ items: TRow[]; totalItems: number }> {
-    let skip = 0;
-    while (true) {
-        const res = await fetchPage(skip, STORE_SCOPE_SCAN_PAGE_SIZE);
-        const match = res.items.find(item => item.storeId === activeStoreId);
-        if (match) {
-            return { items: [match], totalItems: 1 };
-        }
-        skip += res.items.length;
-        if (res.items.length < STORE_SCOPE_SCAN_PAGE_SIZE || skip >= res.totalItems) {
-            return { items: [], totalItems: 0 };
-        }
-    }
-}
-
 const PRODUCT_UPDATE_PERMISSIONS = ['UpdateCatalog', 'UpdateProduct'] as const;
 const VARIANT_UPDATE_PERMISSIONS = ['UpdateCatalog'] as const;
 
@@ -213,20 +190,19 @@ export function useProductStoreListings(
         queryKey,
         queryFn: async () => {
             if (isStoreScoped && activeStoreId) {
-                return fetchExactStoreRow(async (skip, take) => {
-                    const res = await scopedApi.query(productStoreListingsDocument, {
-                        productId,
-                        options: { skip, take, storeCode: storeCodeFilter },
-                    });
-                    return res.productStoreListings;
-                }, activeStoreId);
+                // The id finds the row even when the server reads the request as global
+                const res = await scopedApi.query(productStoreListingsDocument, {
+                    productId,
+                    options: { filter: { id: { eq: activeStoreId } } },
+                });
+                return res.productStoreListings;
             }
             const res = await scopedApi.query(productStoreListingsDocument, {
                 productId,
                 options: {
                     skip: page * pageSize,
                     take: pageSize,
-                    storeCode: storeCodeFilter,
+                    filter: storeCodeFilter ? { code: { contains: storeCodeFilter } } : undefined,
                 },
             });
             return res.productStoreListings;
@@ -320,7 +296,7 @@ export function useProductStoreListings(
                         break;
                     }
                     for (const item of pendingItems) {
-                        await scopedApi.mutate(setListingStatusDocument, { id: item.id, status: 'APPROVED' });
+                        await scopedApi.mutate(setListingStatusDocument, { id: item.id, status: 'LISTED' });
                         approvedCount++;
                     }
                     if (pendingItems.length < PENDING_APPROVAL_PAGE_SIZE) {
@@ -463,20 +439,19 @@ export function useProductVariantStoreListings(
         queryKey,
         queryFn: async () => {
             if (isStoreScoped && activeStoreId) {
-                return fetchExactStoreRow(async (skip, take) => {
-                    const res = await scopedApi.query(productVariantStoreListingsDocument, {
-                        productVariantId,
-                        options: { skip, take, storeCode: storeCodeFilter },
-                    });
-                    return res.productVariantStoreListings;
-                }, activeStoreId);
+                // The id finds the row even when the server reads the request as global
+                const res = await scopedApi.query(productVariantStoreListingsDocument, {
+                    productVariantId,
+                    options: { filter: { id: { eq: activeStoreId } } },
+                });
+                return res.productVariantStoreListings;
             }
             const res = await scopedApi.query(productVariantStoreListingsDocument, {
                 productVariantId,
                 options: {
                     skip: page * pageSize,
                     take: pageSize,
-                    storeCode: storeCodeFilter,
+                    filter: storeCodeFilter ? { code: { contains: storeCodeFilter } } : undefined,
                 },
             });
             return res.productVariantStoreListings;

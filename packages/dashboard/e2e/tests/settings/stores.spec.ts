@@ -148,7 +148,7 @@ test.describe('Store settings', () => {
         const { store } = await fixtures.gql(`query ($id: ID!) { store(id: $id) { globalCatalog } }`, {
             id: storeId,
         });
-        expect(store.globalCatalog).toBe('ALL');
+        expect(store.globalCatalog).toBe('ALL_EXCEPT');
     });
 
     // #2908 — the inventory tracking default is set per Store

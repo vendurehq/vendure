@@ -1,4 +1,4 @@
-import { useNotPurchasableReasonLabels } from '@/vdb/components/shared/purchasable-status.js';
+import { useNotPurchasableCauseLabels } from '@/vdb/components/shared/purchasable-status.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { TablePagination } from '@/vdb/components/ui/data-table-components.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -382,7 +382,7 @@ function PreviewBadge({
 }>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
-    const reasons = useNotPurchasableReasonLabels();
+    const reasons = useNotPurchasableCauseLabels();
     if (preview.unavailable || preview.noChannel || preview.failed || preview.isPending) {
         return null;
     }

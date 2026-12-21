@@ -501,7 +501,7 @@ function pickKeys<T extends Record<string, any>>(values: T, keys: ReadonlySet<st
 
 /**
  * @description
- * Removes the Store-scoped custom fields (`scope: 'store'`) from the `customFields` of form values.
+ * Removes the Store-scoped custom fields (`scope: 'STORE'`) from the `customFields` of form values.
  * Their values are kept per Store, so the server refuses any value for them, also `null`, in a
  * request without a Store. A relation is removed under its input name too (`<name>Id` or
  * `<name>Ids`), which for another type can be the name of a field of its own.
@@ -515,7 +515,7 @@ export function removeStoreScopedCustomFields<T extends Record<string, any>>(
     }
     const storeScopedNames = new Set(
         customFieldConfig
-            .filter(field => field.scope === 'store')
+            .filter(field => field.scope === 'STORE')
             .flatMap(({ name, type }) => (type === 'relation' ? [name, `${name}Id`, `${name}Ids`] : [name])),
     );
     const customFields = Object.fromEntries(

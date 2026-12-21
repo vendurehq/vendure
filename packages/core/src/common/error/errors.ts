@@ -1,4 +1,4 @@
-import { NotPurchasableReason as AdminNotPurchasableReason } from '@vendure/common/lib/generated-types';
+import { NotPurchasableCause as GqlNotPurchasableCause } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { LogLevel } from '../../config/logger/vendure-logger';
@@ -59,14 +59,14 @@ export class IllegalOperationError extends I18nError {
 
 /**
  * @description
- * The reason why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableReason` enum
+ * The reason why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableCause` enum
  * gives it. The Shop API gives fewer reasons.
  *
  * @docsCategory errors
  * @docsPage Error Types
  * @since 4.0.0
  */
-export type NotPurchasableReason = `${AdminNotPurchasableReason}`;
+export type NotPurchasableCause = `${GqlNotPurchasableCause}`;
 
 /**
  * @description
@@ -79,7 +79,7 @@ export type NotPurchasableReason = `${AdminNotPurchasableReason}`;
  */
 export interface PurchasableStatus {
     isPurchasable: boolean;
-    reason?: NotPurchasableReason;
+    reason?: NotPurchasableCause;
     detail?: string;
 }
 
@@ -87,7 +87,7 @@ export interface PurchasableStatus {
  * @description
  * This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
  * when it has no price in the Store (`PRICE_MISSING`), or when the {@link ProductVariantBuyerPriceStrategy}
- * gives no price for the buyer of an OrderLine (`NO_BUYER_PRICE`), see
+ * gives no price for the buyer of an OrderLine (`PRICE_ON_REQUEST`), see
  * `ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price is not added.
  * An OrderLine that is already in the Order keeps its current price.
  *
@@ -103,7 +103,7 @@ export interface PurchasableStatus {
 export class UnpurchasableVariantError extends IllegalOperationError {
     constructor(
         public readonly productVariantId: ID,
-        public readonly reason: NotPurchasableReason,
+        public readonly reason: NotPurchasableCause,
     ) {
         super('error.variant-not-purchasable', { productVariantId, reason });
     }
@@ -182,8 +182,8 @@ export class UnverifiedExternalEmailError extends I18nError {
  * @since 4.0.0
  */
 export class SalesChannelNotFoundError extends I18nError {
-    constructor(token: string) {
-        super('error.sales-channel-not-found', { token }, 'SALES_CHANNEL_NOT_FOUND', LogLevel.Info);
+    constructor(token: string, header: string) {
+        super('error.sales-channel-not-found', { token, header }, 'SALES_CHANNEL_NOT_FOUND', LogLevel.Info);
     }
 }
 

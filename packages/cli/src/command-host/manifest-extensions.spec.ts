@@ -102,7 +102,7 @@ describe('mergeProjectManifests with extensions', () => {
         });
     });
 
-    // Each extension wraps those enabled before it, as `extendCommands` wrappers do.
+    // Each extension wraps those enabled before it.
     it('lets a package extend a command of a package enabled after it, the last enabled outermost', () => {
         const { commands, refused } = mergeProjectManifests(core, [
             plugin('@acme/first', [], [extension(['tools', 'sync'], { region: { type: 'string' } })]),
@@ -209,6 +209,21 @@ describe('mergeProjectManifests with extensions', () => {
             ],
         ]);
         expect(commands.every(command => command.extendedBy === undefined)).toBe(true);
+    });
+
+    it('refuses an extension of a command the CLI reserves, such as plugins', () => {
+        const withPlugins = manifest('@vendure/cli', [
+            manifestCommand(['plugins']),
+            manifestCommand(['plugins', 'remove'], { packageName: { type: 'string' } }),
+        ]);
+        const { refused } = mergeProjectManifests(withPlugins, [
+            plugin('@acme/cloud', [], [extension(['plugins', 'remove'], { force: { type: 'boolean' } })]),
+        ]);
+
+        expect(refused[0]?.error).toMatchObject({
+            code: 'plugin.extension-clash',
+            message: expect.stringContaining('reserved by the CLI, because it is how a plugin is disabled'),
+        });
     });
 
     it('refuses a second extension of a command from the same package', () => {

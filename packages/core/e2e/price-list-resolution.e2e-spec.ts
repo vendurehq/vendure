@@ -10,7 +10,7 @@ import {
     PRICE_LIST_RESOLUTION_CHUNK,
     PriceList,
     PriceListEntry,
-    PriceListResolver,
+    PriceResolver,
     PriceListTarget,
     Product,
     ProductVariant,
@@ -32,12 +32,12 @@ import {
     WORLD_VARIANTS,
     WorldMarket,
     WorldVariant,
-} from '../src/service/helpers/price-list-resolver/price-list-resolver.cases';
+} from '../src/service/helpers/price-resolver/price-resolver.cases';
 import {
     ReferenceData,
     ReferenceList,
     resolveReferencePrice,
-} from '../src/service/helpers/price-list-resolver/price-list-resolver.reference';
+} from '../src/service/helpers/price-resolver/price-resolver.reference';
 
 import { createProductDocument, createProductVariantsDocument } from './graphql/shared-definitions';
 import {
@@ -59,7 +59,7 @@ const plain = (id: string) => id.replace(/^T_/, '');
 describe('Price-list resolution', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
     let dataSource: DataSource;
-    let resolver: PriceListResolver;
+    let resolver: PriceResolver;
     let ctx: RequestContext;
     const storeIds: Record<'store' | 'other', string> = { store: '', other: '' };
     const marketIds: Record<WorldMarket, string> = { de: '', at: '', other: '' };
@@ -177,13 +177,11 @@ describe('Price-list resolution', () => {
         const globalProducts = await dataSource
             .getRepository(ProductVariant)
             .find({ where: { id: In(globals.map(v => variantIds[v])) }, relations: { product: true } });
-        await dataSource
-            .getRepository(Product)
-            .update(
-                globalProducts.map(v => v.product.id),
-                { ownerStoreId: null, ownerSellerId: null },
-            );
-        resolver = server.app.get(PriceListResolver);
+        await dataSource.getRepository(Product).update(
+            globalProducts.map(v => v.product.id),
+            { ownerStoreId: null, ownerSellerId: null },
+        );
+        resolver = server.app.get(PriceResolver);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         // The Store's one Market has the Store's id; AT is a second one.
         marketIds.at = await addPriceTestMarket(adminClient, dataSource, storeIds.store, 'resolution-at');
@@ -515,37 +513,37 @@ describe('Price-list resolution', () => {
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller1.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller2.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v1,
                     sellerId: seller3.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller1.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller2.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
                 new Listing({
                     storeId: storeIds.store,
                     productVariantId: v2,
                     sellerId: seller3.id,
-                    status: ListingStatus.APPROVED,
+                    status: ListingStatus.LISTED,
                 }),
             ]);
 

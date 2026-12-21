@@ -21,7 +21,7 @@ export async function run(input: { config?: string }, ctx: CommandContext) {
     let migrationsRan: string[];
     try {
         migrationsRan = await withCoreRunningInCli(() =>
-            requireProjectCore().runMigrations(config, {
+            requireProjectCore(ctx.cwd).runMigrations(config, {
                 onDiagnostic: diagnostic => diagnostics.push(diagnostic),
             }),
         );

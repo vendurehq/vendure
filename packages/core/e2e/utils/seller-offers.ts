@@ -17,8 +17,8 @@ import {
     createListingDocument,
     createPriceListDocument,
     setListingStatusDocument,
-    upsertEntriesDocument,
 } from './marketplace-fixture';
+import { upsertPriceListEntries } from './price-list-entries';
 
 /** The default Store, in which the multivendor tests sell */
 const DEFAULT_STORE_ID = 'T_1';
@@ -66,7 +66,7 @@ export async function listSellerOffers(
         });
         await adminClient.query(setListingStatusDocument, {
             id: createListing.id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
     }
     return sellerId;
@@ -105,7 +105,7 @@ async function copyShopPricesToSellerBaseList(
     const currencyCode = ctx.requireCurrencyCode();
     const shopPrices = [];
     for (const variant of variants) {
-        const priced = await productVariantService.applyChannelPriceAndTax(variant, ctx);
+        const priced = await productVariantService.applyStorePriceAndTax(variant, ctx);
         if (priced.listPrice != null) {
             shopPrices.push({
                 variantId: variant.id,
@@ -140,12 +140,13 @@ async function copyShopPricesToSellerBaseList(
     if (shopPrices.some(p => p.includesTax !== listIncludesTax)) {
         throw new Error("The Seller's base list holds its prices on another tax basis than the shop's");
     }
-    await adminClient.query(upsertEntriesDocument, {
+    await upsertPriceListEntries(
+        adminClient,
         priceListId,
-        entries: shopPrices.map(p => ({
+        shopPrices.map(p => ({
             productVariantId: `T_${String(p.variantId)}`,
             type: PriceListEntryType.FIXED_PRICE,
             price: p.price,
         })),
-    });
+    );
 }

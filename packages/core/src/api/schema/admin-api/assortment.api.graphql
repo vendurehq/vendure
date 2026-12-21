@@ -1,0 +1,12 @@
+"""
+Which items of the level above a scope offers: a Store's global Products and Collections
+(`Store.globalCatalog`), or the Store's catalog for a Market or a SalesChannel (`assortment`).
+
+@since 4.0.0
+"""
+enum AssortmentMode {
+    "Everything the level above offers, except the items on the scope's list. New items appear at once"
+    ALL_EXCEPT
+    "Only the items on the scope's list. A new item waits until it is added"
+    ONLY
+}

@@ -21,8 +21,13 @@ import { Ctx } from '../../decorators/request-context.decorator';
  * A SalesChannel carries its token, so reading one through a Store or the scope of a request
  * needs a SalesChannel permission in the Store which owns it, as the salesChannels query does.
  */
-function assertCanReadSalesChannelsOfStore(ctx: RequestContext, storeId: ID): void {
-    if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], { storeId })) {
+export function assertCanReadSalesChannelsOfStore(ctx: RequestContext, storeId: ID): void {
+    if (
+        !ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], {
+            kind: 'store',
+            storeId,
+        })
+    ) {
         throw new ForbiddenError();
     }
 }
@@ -73,7 +78,7 @@ export class StoreAdminEntityResolver {
         @Info() info: GraphQLResolveInfo,
     ): Promise<PaginatedList<Market>> {
         const { options } = this.idArgumentDecoder.decode(info, args);
-        return this.marketService.findAllOfStore(ctx, store.id, options || undefined);
+        return this.marketService.findByStore(ctx, store.id, options || undefined);
     }
 
     /**
@@ -89,7 +94,7 @@ export class StoreAdminEntityResolver {
     ): Promise<PaginatedList<SalesChannel>> {
         assertCanReadSalesChannelsOfStore(ctx, store.id);
         const { options } = this.idArgumentDecoder.decode(info, args);
-        return this.salesChannelService.findAllOfStore(ctx, store.id, options || undefined);
+        return this.salesChannelService.findByStore(ctx, store.id, options || undefined);
     }
 }
 

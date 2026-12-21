@@ -2,7 +2,6 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
     DEFAULT_AUTH_TOKEN_HEADER_KEY,
-    DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     DEFAULT_SELLER_HEADER_KEY,
@@ -19,6 +18,7 @@ import { NoopSchedulerStrategy } from '../scheduler/noop-scheduler-strategy';
 import { cleanSessionsTask } from '../scheduler/tasks/clean-sessions-task';
 import { cleanStockReservationsTask } from '../scheduler/tasks/clean-stock-reservations-task';
 import { priceListValidityTask } from '../scheduler/tasks/price-list-validity-task';
+import { defaultStoreReadinessChecks } from '../service/helpers/store-readiness/default-store-readiness-checks';
 
 import { RandomBytesApiKeyStrategy } from './api-key-strategy/random-bytes-api-key-strategy';
 import { DefaultAssetImportStrategy } from './asset-import-strategy/default-asset-import-strategy';
@@ -40,7 +40,7 @@ import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-produ
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
 import { DefaultStockDisplayStrategy } from './catalog/default-stock-display-strategy';
 import { DefaultVariantComponentStrategy } from './catalog/default-variant-component-strategy';
-import { MultiChannelStockLocationStrategy } from './catalog/multi-channel-stock-location-strategy';
+import { MultiStoreStockLocationStrategy } from './catalog/multi-store-stock-location-strategy';
 import { AutoIncrementIdStrategy } from './entity/auto-increment-id-strategy';
 import { DefaultMoneyStrategy } from './entity/default-money-strategy';
 import { DefaultSlugStrategy } from './entity/default-slug-strategy';
@@ -102,7 +102,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         shopListQueryLimit: 100,
         shopApiValidationRules: [],
         salesChannelTokenKey: DEFAULT_SALES_CHANNEL_TOKEN_KEY,
-        channelTokenKey: DEFAULT_CHANNEL_TOKEN_KEY,
         marketCodeKey: DEFAULT_MARKET_CODE_KEY,
         storeHeaderKey: DEFAULT_STORE_HEADER_KEY,
         sellerHeaderKey: DEFAULT_SELLER_HEADER_KEY,
@@ -163,7 +162,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         listingApprovalStrategy: new DefaultListingApprovalStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
         variantComponentStrategy: new DefaultVariantComponentStrategy(),
-        stockLocationStrategy: new MultiChannelStockLocationStrategy(),
+        stockLocationStrategy: new MultiStoreStockLocationStrategy(),
     },
     assetOptions: {
         assetNamingStrategy: new DefaultAssetNamingStrategy(),
@@ -204,7 +203,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         orderLineItemsLimit: 999,
         orderItemPriceCalculationStrategy: new DefaultOrderItemPriceCalculationStrategy(),
         orderPricingStrategy: new DefaultOrderPricingStrategy(),
-        roundingPartLimit: (ctx, order, defaultLimit) => defaultLimit,
         mergeStrategy: new MergeOrdersStrategy(),
         checkoutMergeStrategy: new UseGuestStrategy(),
         process: [defaultOrderProcess],
@@ -215,7 +213,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         changedPriceHandlingStrategy: new DefaultChangedPriceHandlingStrategy(),
         orderLineDiscountDistributionStrategy: new DefaultOrderLineDiscountDistributionStrategy(),
         orderPlacedStrategy: new DefaultOrderPlacedStrategy(),
-        activeOrderStrategy: new DefaultActiveOrderStrategy(),
+        activeOrderStrategy: [new DefaultActiveOrderStrategy()],
         orderSellerStrategy: new DefaultOrderSellerStrategy(),
         guestCheckoutStrategy: new DefaultGuestCheckoutStrategy(),
         orderInterceptors: [],
@@ -306,5 +304,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         instrumentationStrategy: new NoopInstrumentationStrategy(),
         encryptionStrategy: new DefaultEncryptionStrategy(),
         secretAccessStrategy: new PermissionSecretAccessStrategy(),
+        storeReadinessChecks: defaultStoreReadinessChecks(),
     },
 };

@@ -19,7 +19,7 @@ const storeCode = `e2e-sales-channels-${suffix}`;
 test.beforeAll(async ({ browser }) => {
     fixtures = await ScopeFixtures.open(browser);
     crudStoreId = await fixtures.createStore(`e2e-sales-channels-crud-${suffix}`);
-    storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL' });
+    storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL_EXCEPT' });
 });
 
 test.afterAll(async () => {

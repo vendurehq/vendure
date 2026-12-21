@@ -217,7 +217,7 @@ describe('ShippingMethod eligibility', () => {
             check2Spy.mockClear();
 
             await shopClient.query(setShippingMethodDocument, {
-                id: [singleLineShippingMethod.id],
+                shippingMethods: [{ shippingMethodId: singleLineShippingMethod.id }],
             });
 
             // A check is done when assigning the method to ensure it
@@ -244,7 +244,7 @@ describe('ShippingMethod eligibility', () => {
 
         it('Prevents ineligible method from being assigned', async () => {
             const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                id: [multiLineShippingMethod.id],
+                shippingMethods: [{ shippingMethodId: multiLineShippingMethod.id }],
             });
 
             testOrderGuard.assertErrorResult(setOrderShippingMethod);
@@ -342,7 +342,7 @@ describe('ShippingMethod eligibility', () => {
         it('does not re-run check on setting shipping method', async () => {
             check3Spy.mockClear();
             await shopClient.query(setShippingMethodDocument, {
-                id: [optimizedShippingMethod.id],
+                shippingMethods: [{ shippingMethodId: optimizedShippingMethod.id }],
             });
             expect(check3Spy).toHaveBeenCalledTimes(0);
         });

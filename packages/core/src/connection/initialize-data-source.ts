@@ -1,7 +1,7 @@
 import { DataSource, DataSourceOptions, EntityMetadata } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentEntities } from '../entity/store-assignment/store-assignment-registry';
 import { isV3ChannelSchema } from '../migration-utils/v4_0_channels';
 import { assertNoCustomersWithoutPoolToSynchronize } from '../migration-utils/v4_0_customer_pools';
 import { V4_UPGRADE_HINT } from '../migration-utils/v4_0_data_migration_checks';

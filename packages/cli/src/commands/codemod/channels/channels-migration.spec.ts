@@ -1,24 +1,14 @@
-import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
-import { ApiMessages } from './api-breaks.js';
+import { ApiMessages, renameOutOfStockField } from './api-breaks.js';
 import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: {
-        warn: vi.fn(),
-        info: vi.fn(),
-        error: vi.fn(),
-        success: vi.fn(),
-        step: vi.fn(),
-        message: vi.fn(),
-    },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-    intro: vi.fn(),
-    outro: vi.fn(),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /** The parts of `@vendure/core` (v3 shape: the RequestContext has a Channel) the rules look at. */
@@ -64,10 +54,6 @@ export declare class TransactionalConnection {
 export declare class ListQueryBuilder {
     build<T>(entity: new (...args: any[]) => T, options?: any, extra?: { ctx?: RequestContext; channelId?: ID }): any;
 }
-export declare class ChannelAssignmentService {
-    restrictToChannel(qb: any, entityType: new (...args: any[]) => any, alias: string, channelId: ID): void;
-    getChannelsOfMembers(ctx: RequestContext, entityType: new (...args: any[]) => any, ids: ID[]): Promise<Map<string, Channel[]>>;
-}
 export declare class RequestContextService {
     create(config: { apiType: 'admin' | 'shop'; channelOrToken?: Channel | string; salesChannelToken?: string }): Promise<RequestContext>;
 }
@@ -81,6 +67,11 @@ export declare class RoleService {
     userHasAnyPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
     userHasAllPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
 }
+export declare class ProductPriceApplicator { applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext): Promise<ProductVariant> }
+export declare class ProductVariantService { applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext): Promise<ProductVariant> }
+export declare class OrderService { applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order): Promise<Order> }
+export declare function gql(strings: TemplateStringsArray, ...values: any[]): any;
+export declare class MultiChannelStockLocationStrategy {}
 export declare class ConfigService { defaultLanguageCode: string }
 export declare class VendureEvent {}
 export declare class ProductChannelEvent extends VendureEvent { channelId: ID }
@@ -132,15 +123,14 @@ const COPIED =
     'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
 
 beforeEach(() => {
-    vi.mocked(log.warn).mockClear();
+    vi.mocked(report.warn).mockClear();
 });
 
 // ─── ctx.channel.<field> ─────────────────────────────────────────────
 
-describe('RequestContextService.create() and ChannelAssignmentService', () => {
-    const DECLARE = `import { Channel, ChannelAssignmentService, RequestContextService } from '@vendure/core';
+describe('RequestContextService.create()', () => {
+    const DECLARE = `import { Channel, RequestContextService } from '@vendure/core';
 declare const requestContextService: RequestContextService;
-declare const channelAssignmentService: ChannelAssignmentService;
 declare const token: string;
 declare const channel: Channel;
 declare const anyChannel: Channel | string;
@@ -178,23 +168,161 @@ requestContextService.create({ apiType: 'admin', channelOrToken: anyChannel });
         expect(text.split(todo(ApiMessages.channelOrToken)).length).toBe(3);
         expect(text).toContain('channelOrToken: channel });');
     });
+});
 
-    it('renames restrictToChannel whatever its id argument is', () => {
+describe('the price API renames', () => {
+    const DECLARE = `import { gql, Order, OrderService, ProductPriceApplicator, ProductVariantService } from '@vendure/core';
+declare const productPriceApplicator: ProductPriceApplicator;
+declare const productVariantService: ProductVariantService;
+declare const orderService: OrderService;
+declare const order: Order;
+`;
+
+    it('renames applyChannelPriceAndTax on both services', () => {
         const { text } = transform(`${DECLARE}
-declare const qb: any;
-declare const storeId: string;
-channelAssignmentService.restrictToChannel(qb, Product, 'p', storeId);
+productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+productVariantService.applyChannelPriceAndTax(variant, ctx);
 `);
-        expect(text).toContain("channelAssignmentService.restrictToStoreMembers(qb, Product, 'p', storeId);");
+        expect(text).toContain('productPriceApplicator.applyStorePriceAndTax(variant, ctx);');
+        expect(text).toContain('productVariantService.applyStorePriceAndTax(variant, ctx);');
+        expect(text).not.toContain('applyChannelPriceAndTax');
     });
 
-    it('flags getChannelsOfMembers', () => {
+    it('renames applyPriceAdjustmentsIfStale on the OrderService', () => {
         const { text } = transform(`${DECLARE}
-channelAssignmentService.getChannelsOfMembers(ctx, Product, [1]);
+orderService.applyPriceAdjustmentsIfStale(ctx, order);
+`);
+        expect(text).toContain('orderService.repriceOrderIfStale(ctx, order);');
+    });
+
+    it('leaves a method of the same name on another class alone', () => {
+        const { text } = transform(`${DECLARE}
+const own = { applyPriceAdjustmentsIfStale(a: number) { return a; } };
+own.applyPriceAdjustmentsIfStale(1);
+`);
+        expect(text).toContain('own.applyPriceAdjustmentsIfStale(1);');
+    });
+
+    it('leaves a same-named method of a locally declared class alone', () => {
+        const { text } = transform(`${DECLARE}
+class Local { applyChannelPriceAndTax() {} applyPriceAdjustmentsIfStale() {} }
+const local = new Local();
+local.applyChannelPriceAndTax();
+local.applyPriceAdjustmentsIfStale();
+`);
+        expect(text).toContain('local.applyChannelPriceAndTax();');
+        expect(text).toContain('local.applyPriceAdjustmentsIfStale();');
+    });
+
+    it('renames a shorthand useGlobalOutOfStockThreshold and keeps the variable', () => {
+        const { text } = transform(`${DECLARE}
+const useGlobalOutOfStockThreshold = true;
+const input = { id: '1', useGlobalOutOfStockThreshold };
+`);
+        expect(text).toContain("{ id: '1', useStoreOutOfStockThreshold: useGlobalOutOfStockThreshold }");
+    });
+
+    it('matches useGlobalOutOfStockThreshold by name only, on any object', () => {
+        const { text } = transform(`${DECLARE}
+const unrelated = { useGlobalOutOfStockThreshold: 1 };
+`);
+        expect(text).toContain('{ useStoreOutOfStockThreshold: 1 }');
+    });
+
+    it('renames the field in the text of a .graphql file', () => {
+        const source =
+            'query { variants { id useGlobalOutOfStockThreshold } }\n# useGlobalOutOfStockThresholdX stays';
+        expect(renameOutOfStockField(source)).toBe(
+            'query { variants { id useStoreOutOfStockThreshold } }\n# useGlobalOutOfStockThresholdX stays',
+        );
+    });
+
+    it('renames useGlobalOutOfStockThreshold in objects, reads and gql templates', () => {
+        const { text } = transform(`${DECLARE}
+const input = { id: '1', useGlobalOutOfStockThreshold: false };
+const used = (input as any).useGlobalOutOfStockThreshold;
+const doc = gql\`query { product(id: 1) { variants { useGlobalOutOfStockThreshold } } }\`;
+`);
+        expect(text).toContain('useStoreOutOfStockThreshold: false };');
+        expect(text).toContain('(input as any).useStoreOutOfStockThreshold;');
+        expect(text).toContain('variants { useStoreOutOfStockThreshold }');
+        expect(text).not.toContain('useGlobalOutOfStockThreshold');
+    });
+});
+
+describe('the channelTokenKey rename', () => {
+    it('renames channelTokenKey in apiOptions to salesChannelTokenKey', () => {
+        const { text } = transform(`export const config = {
+    apiOptions: { port: 3000, channelTokenKey: 'x-shop-token' },
+};
+`);
+        expect(text).toContain("apiOptions: { port: 3000, salesChannelTokenKey: 'x-shop-token' }");
+    });
+
+    it('leaves a config which sets salesChannelTokenKey, and other objects, alone', () => {
+        const { text } =
+            transform(`export const both = { apiOptions: { channelTokenKey: 'a', salesChannelTokenKey: 'b' } };
+export const other = { channelTokenKey: 'c' };
+`);
+        expect(text).toContain("channelTokenKey: 'a'");
+        expect(text).toContain("{ channelTokenKey: 'c' }");
+    });
+});
+
+describe('imports renamed by v4', () => {
+    it('renames DEFAULT_CHANNEL_TOKEN_KEY from @vendure/common', () => {
+        const { text } =
+            transform(`import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+export const header = DEFAULT_CHANNEL_TOKEN_KEY;
 `);
         expect(text).toContain(
-            todo(ApiMessages.getChannelsOfMembers) + '\nchannelAssignmentService.getChannelsOfMembers(',
+            "import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';",
         );
+        expect(text).toContain('header = DEFAULT_SALES_CHANNEL_TOKEN_KEY;');
+    });
+
+    it('keeps the alias of an aliased import and renames only the imported name', () => {
+        const { text } =
+            transform(`import { MultiChannelStockLocationStrategy as Multi } from '@vendure/core';
+export const strategy = new Multi();
+`);
+        expect(text).toContain("import { MultiStoreStockLocationStrategy as Multi } from '@vendure/core';");
+        expect(text).toContain('new Multi()');
+    });
+});
+
+describe('report output of the renames', () => {
+    it('logs a file whose useGlobalOutOfStockThreshold was renamed by name only', () => {
+        const info = vi.mocked(report.info);
+        info.mockClear();
+        transform(`const input = { useGlobalOutOfStockThreshold: true };\n`);
+        expect(info).toHaveBeenCalledWith(expect.stringContaining('renamed useGlobalOutOfStockThreshold'));
+    });
+
+    it('warns when channelTokenKey is left because salesChannelTokenKey is set', () => {
+        vi.mocked(report.warn).mockClear();
+        transform(`export const c = { apiOptions: { channelTokenKey: 'a', salesChannelTokenKey: 'b' } };\n`);
+        expect(report.warn).toHaveBeenCalledWith(expect.stringContaining('channelTokenKey is left'));
+    });
+});
+
+describe('the stock location strategy rename', () => {
+    it('renames the import, the uses and the type references of MultiChannelStockLocationStrategy', () => {
+        const { text } = transform(`import { MultiChannelStockLocationStrategy } from '@vendure/core';
+export const strategy: MultiChannelStockLocationStrategy = new MultiChannelStockLocationStrategy();
+`);
+        expect(text).toContain("import { MultiStoreStockLocationStrategy } from '@vendure/core';");
+        expect(text).toContain(
+            'strategy: MultiStoreStockLocationStrategy = new MultiStoreStockLocationStrategy()',
+        );
+        expect(text).not.toContain('MultiChannel');
+    });
+
+    it('leaves a class of the same name from another package alone', () => {
+        const { text } = transform(`import { MultiChannelStockLocationStrategy } from './mine';
+export const strategy = new MultiChannelStockLocationStrategy();
+`);
+        expect(text).toContain('new MultiChannelStockLocationStrategy()');
     });
 });
 
@@ -486,20 +614,15 @@ async function load() {
 
     it('adds no owner note to catalog reads which apply the Store catalog rule', () => {
         const { text, rewritten, reads } = transform(`
-import { ChannelAssignmentService } from '@vendure/core';
-declare const channelAssignmentService: ChannelAssignmentService;
-declare const qb: any;
 async function load() {
     await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
     listQueryBuilder.build(Product, {}, { ctx, channelId: ctx.channelId });
-    channelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId);
 }
 `);
-        expect(rewritten).toBe(3);
+        expect(rewritten).toBe(2);
         expect(text).toContain('listQueryBuilder.build(Product, {}, { ctx, storeId: ctx.storeId });');
-        expect(text).toContain("restrictToStoreMembers(qb, ProductVariant, 'variant', ctx.storeId);");
         expect(text).not.toContain('owner filters');
-        expect(reads.map(r => r.notes)).toEqual([[], [], []]);
+        expect(reads.map(r => r.notes)).toEqual([[], []]);
     });
 
     it('rewrites a non-null channel id as a direct filter', () => {
@@ -728,13 +851,13 @@ roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog'])
         expect(flagged).toBe(0);
         expect(rewritten).toBe(3);
         expect(text).toContain(
-            "roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');",
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasAnyPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+            "roleService.userHasPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
         expect(text).toContain(
-            "roleService.userHasAllPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+            "roleService.userHasAllPermissionsFresh(ctx, ['ReadCatalog'], { kind: 'store', storeId: ctx.storeId });",
         );
     });
 
@@ -744,7 +867,7 @@ declare const roleService: RoleService;
 roleService.userHasAnyPermissionsOnChannel(ctx, ctx.channel?.id, ['ReadCatalog']);
 `);
         expect(flagged).toBe(1);
-        expect(text).not.toContain('userHasAnyPermissionsOn(');
+        expect(text).not.toContain('userHasPermissionsFresh(');
     });
 
     it('flags entities that are not core entities', () => {
@@ -841,8 +964,8 @@ function handle(event: ChannelTaxCountryEvent) {}
         expect(flagged).toBe(2);
         expect(text).toContain(
             todo(
-                'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, listed: { before, after }). ' +
-                    'Likely ProductStoreEvent.',
+                'ProductChannelEvent is replaced by ProductStoreEvent(ctx, product, store, status: { before, after }), ' +
+                    'whose statuses are LISTED, PAUSED or NOT_LISTED. Likely ProductStoreEvent.',
             ) + '\neventBus.ofType',
         );
         expect(text).toContain('Likely MarketTaxSettingsEvent.\nfunction handle');

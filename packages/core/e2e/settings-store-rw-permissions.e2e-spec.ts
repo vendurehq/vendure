@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
 import { DefaultLogger, LogLevel, mergeConfig, Permission } from '@vendure/core';
 import { createStore, createTestEnvironment, type SimpleGraphQLClient } from '@vendure/testing';
 import { graphql } from 'gql.tada';
@@ -467,7 +467,7 @@ async function createAdminWithPermissions(input: {
             firstName: name,
             lastName: 'LastName',
             emailAddress: `${name}@test.com`,
-            roleIds: [createRole.id],
+            roleAssignments: [{ roleId: createRole.id, scope: { kind: OwnerKind.GLOBAL } }],
             password: 'test',
         },
     });

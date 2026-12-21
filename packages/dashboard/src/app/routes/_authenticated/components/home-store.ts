@@ -55,22 +55,22 @@ export function resolveHomeScope(input: {
  * Store. Otherwise the finding has no button, as the page would open in another Store.
  */
 export function getFindingLink(input: {
-    /** The page the server names for the finding. */
-    dashboardUrl: string;
+    /** The page where the finding is fixed. */
+    route: string;
     /** The Store the checklist checks. */
     homeStoreId: string | undefined;
     /** The Dashboard's scope, outside Home's. */
     dashboardScope: DashboardScope | undefined;
 }): { to: string; search?: { storeId: string } } | undefined {
-    const { dashboardUrl, homeStoreId, dashboardScope } = input;
-    if (dashboardUrl === '/markets' && homeStoreId) {
-        return { to: dashboardUrl, search: { storeId: homeStoreId } };
+    const { route, homeStoreId, dashboardScope } = input;
+    if (route === '/markets' && homeStoreId) {
+        return { to: route, search: { storeId: homeStoreId } };
     }
     const coversHomeStore =
         dashboardScope?.kind === 'GLOBAL' ||
         (dashboardScope?.kind === 'STORE' && dashboardScope.storeId === homeStoreId);
     if (!homeStoreId || coversHomeStore) {
-        return { to: dashboardUrl };
+        return { to: route };
     }
     return undefined;
 }

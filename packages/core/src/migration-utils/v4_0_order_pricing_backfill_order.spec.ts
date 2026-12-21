@@ -606,8 +606,8 @@ type Era = '3.7' | '3.8' | '3.9';
  * One v3 order line through its history, stored as v3 stored it at each step, with v3's own
  * expressions. It is placed, or added by a modification, and repriced by modifications, which
  * recompute its item promotions for the new quantity. A 3.7 cancellation leaves the item
- * promotions as they were. A 3.8 cancellation rescales them as `setQuantityRescalingAdjustments`
- * does, except at 0. A 3.9 cancellation does the same and records a CancellationLine with the
+ * promotions as they were. A 3.8 cancellation rescales them in proportion to the new quantity,
+ * except at 0. A 3.9 cancellation does the same and records a CancellationLine with the
  * value the 3.9 getters say it took off the line. `migrate()` is the v3.8 migration
  * `rescaleOrderLinePromotionAdjustments`, with the basis of its `getStoredQuantityBasis`.
  */

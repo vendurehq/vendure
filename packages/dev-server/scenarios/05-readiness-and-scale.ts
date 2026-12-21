@@ -4,7 +4,7 @@ import {
     ListingStatus,
     OwnerKind,
     PriceListEntryType,
-    StoreGlobalCatalog,
+    AssortmentMode,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -105,7 +105,7 @@ export const readinessAndScaleScenario: DevScenario = {
             taxCountryCode: 'CH',
             defaultTaxZoneId: europeZone.id,
             defaultShippingZoneId: europeZone.id,
-            globalCatalog: StoreGlobalCatalog.ALL,
+            globalCatalog: AssortmentMode.ALL_EXCEPT,
         });
         const brokenCtx = await scenario.createAdminCtx({ storeId: brokenStore.id });
 
@@ -178,7 +178,7 @@ export const readinessAndScaleScenario: DevScenario = {
             storeId: brokenStore.id,
             sellerId: clashSeller.id,
         });
-        await listingService.setStatus(brokenCtx, clashListing.id, ListingStatus.APPROVED);
+        await listingService.setStatus(brokenCtx, clashListing.id, ListingStatus.LISTED);
 
         // 2b. Create warning-only-store (ready: true, WARNINGs only, zero ERRORs)
         const warningStore = await storeService.create(scenario.globalCtx, {
@@ -191,7 +191,7 @@ export const readinessAndScaleScenario: DevScenario = {
             taxCountryCode: 'US',
             defaultTaxZoneId: europeZone.id,
             defaultShippingZoneId: europeZone.id,
-            globalCatalog: StoreGlobalCatalog.SELECTED,
+            globalCatalog: AssortmentMode.ONLY,
         });
         const warningCtx = await scenario.createAdminCtx({ storeId: warningStore.id });
         const warningLoc = await createOwnedStockLocation(scenario, {
@@ -275,7 +275,7 @@ export const readinessAndScaleScenario: DevScenario = {
             storeId: warningStore.id,
             sellerId: clashSeller.id,
         });
-        await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.APPROVED);
+        await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.LISTED);
 
         // 3. Scale: 2 extra CustomerPools, 18 additional healthy Stores (21 total) with 2 Markets + 2 SalesChannels each
         const emeaPool = await customerPoolService.create(scenario.globalCtx, { code: 'emea-pool' });
@@ -300,7 +300,7 @@ export const readinessAndScaleScenario: DevScenario = {
                 taxCountryCode: taxCountries[idx],
                 defaultTaxZoneId: zones[idx],
                 defaultShippingZoneId: zones[idx],
-                globalCatalog: i % 2 === 0 ? StoreGlobalCatalog.ALL : StoreGlobalCatalog.SELECTED,
+                globalCatalog: i % 2 === 0 ? AssortmentMode.ALL_EXCEPT : AssortmentMode.ONLY,
             });
             regionalStoreIds.push(s.id);
             const sCtx = await scenario.createAdminCtx({ storeId: s.id });

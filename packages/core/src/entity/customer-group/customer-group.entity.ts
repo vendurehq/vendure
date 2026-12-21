@@ -7,7 +7,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomCustomerGroupFields } from '../custom-entity-fields';
 import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 import { Customer } from '../customer/customer.entity';
-import { PoolScopedColumn } from '../pool/pool-scoped-column.decorator';
+import { PoolScopedColumns } from '../pool/pool-scoped-columns.decorator';
 import { TaxRate } from '../tax-rate/tax-rate.entity';
 
 /**
@@ -19,7 +19,7 @@ import { TaxRate } from '../tax-rate/tax-rate.entity';
  *
  * @docsCategory entities
  */
-@PoolScopedColumn()
+@PoolScopedColumns()
 @Entity()
 export class CustomerGroup extends VendureEntity implements PoolScoped, HasCustomFields {
     constructor(input?: DeepPartial<CustomerGroup>) {

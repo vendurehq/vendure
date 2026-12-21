@@ -38,7 +38,7 @@ export interface ManifestCommand {
     description: string;
     keywords: string[];
     behavior: CommandBehavior;
-    requires: { project?: boolean; auth?: 'cloud' };
+    requires: { project?: boolean; projectInput?: boolean; auth?: 'cloud' };
     consents: Record<string, string>;
     /** JSON Schema of the input, with one string property for each consent. */
     input: JsonSchema;

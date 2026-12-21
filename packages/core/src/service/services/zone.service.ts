@@ -31,7 +31,7 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import { isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 /**
@@ -83,7 +83,7 @@ export class ZoneService {
 
     async findAll(ctx: RequestContext, options?: ListQueryOptions<Zone>): Promise<PaginatedList<Zone>> {
         return this.listQueryBuilder
-            .build(Zone, options, { relations: ['members'], ctx, owners: getReadableOwners(ctx) })
+            .build(Zone, options, { relations: ['members'], ctx })
             .getManyAndCount()
             .then(([items, totalItems]) => {
                 const translated = items.map((zone, i) => {

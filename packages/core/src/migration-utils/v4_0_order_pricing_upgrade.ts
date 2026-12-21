@@ -126,7 +126,7 @@ const BACKFILL_HELP =
  *
  * @example
  * ```ts
- * import { finishOrderPricingSnapshotColumns, revertOrderPricingSnapshotColumns } from '\@vendure/core';
+ * import { finishOrderPricingSnapshotColumns, revertOrderPricingSnapshotColumns } from '\@vendure/core/upgrade';
  * import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * export class OrderPricingConstraints1700000000002 implements MigrationInterface {

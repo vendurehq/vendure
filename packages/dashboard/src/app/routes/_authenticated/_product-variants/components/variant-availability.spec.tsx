@@ -133,14 +133,14 @@ describe('VariantAvailability', () => {
             }
             if (selections[0].storeId !== 'eu') {
                 return {
-                    previewBuyerPrices: [preview('se', { status: 'PRICED', isPurchasable: true })],
+                    previewBuyerPrices: [preview('se', { status: 'PRICED' })],
                 };
             }
             return {
                 previewBuyerPrices: [
-                    preview('fr', { status: 'PRICED', isPurchasable: true }),
-                    preview('ch', { status: 'MISSING', isPurchasable: false, reason: 'PRICE_MISSING' }),
-                    preview('at', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'MARKET_EXCLUDED' }),
+                    preview('fr', { status: 'PRICED' }),
+                    preview('ch', { status: 'MISSING', reason: 'PRICE_MISSING' }),
+                    preview('at', { status: 'UNAVAILABLE', reason: 'NOT_IN_MARKET' }),
                 ],
             };
         });
@@ -217,10 +217,10 @@ describe('VariantAvailability', () => {
     it('links an excluding Market to its page, which returns to the variant', async () => {
         await render();
         await waitFor(() => expect(row('availability-row-europe-austria')).toBeTruthy());
-        expect(row('availability-row-europe-austria').dataset.outcome).toBe('MARKET_EXCLUDED');
+        expect(row('availability-row-europe-austria').dataset.outcome).toBe('NOT_IN_MARKET');
         // The same sentence as the purchasable status of the variant list.
         expect(row('availability-row-europe-austria').textContent).toContain(
-            'This Market excludes the variant or its product.',
+            'The assortment of this Market does not offer the variant.',
         );
         expect(link('availability-row-europe-austria', 'Open the Market').getAttribute('href')).toBe(
             '/markets/at?variantId=v1',
@@ -261,13 +261,12 @@ describe('VariantAvailability', () => {
             ) {
                 return {
                     previewBuyerPrices: [
-                        preview('fr', { status: 'PRICED', isPurchasable: true }),
+                        preview('fr', { status: 'PRICED' }),
                         {
                             marketId: 'fr',
                             salesChannelId: 'app',
                             current: {
-                                status: 'PRICED',
-                                isPurchasable: false,
+                                status: 'UNAVAILABLE',
                                 reason: 'NOT_IN_SALES_CHANNEL',
                             },
                         },
@@ -445,8 +444,8 @@ describe('VariantAvailability', () => {
             }
             return {
                 previewBuyerPrices: [
-                    preview('fr', { status: 'UNKNOWN', isPurchasable: null }),
-                    preview('ch', { status: 'PRICED', isPurchasable: null }),
+                    preview('fr', { status: 'UNKNOWN' }),
+                    preview('ch', { status: 'UNAVAILABLE' }),
                 ],
             };
         });
@@ -494,24 +493,22 @@ describe('VariantAvailability', () => {
                 });
             }
             return Promise.resolve({
-                previewBuyerPrices: [
-                    preview('fr', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'MARKET_EXCLUDED' }),
-                ],
+                previewBuyerPrices: [preview('fr', { status: 'UNAVAILABLE', reason: 'NOT_IN_MARKET' })],
             });
         });
         await render();
         await waitFor(() => expect(previews).toBe(1));
         await render({ revision: 1 });
         await waitFor(() =>
-            expect(row('availability-row-europe-france').dataset.outcome).toBe('MARKET_EXCLUDED'),
+            expect(row('availability-row-europe-france').dataset.outcome).toBe('NOT_IN_MARKET'),
         );
         await act(async () => {
             answerFromBeforeTheSave({
-                previewBuyerPrices: [preview('fr', { status: 'PRICED', isPurchasable: true })],
+                previewBuyerPrices: [preview('fr', { status: 'PRICED' })],
             });
         });
         expect(previews).toBe(2);
-        expect(row('availability-row-europe-france').dataset.outcome).toBe('MARKET_EXCLUDED');
+        expect(row('availability-row-europe-france').dataset.outcome).toBe('NOT_IN_MARKET');
     });
 
     // A sales channel past the loaded page may sell into the Market

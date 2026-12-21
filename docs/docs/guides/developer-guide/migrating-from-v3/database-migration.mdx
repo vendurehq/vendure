@@ -40,7 +40,7 @@ Every command takes these flags:
 | `--decisions <path>` | The decisions file. Default: `vendure-v4-upgrade.json`. See [The decisions file](#the-decisions-file). |
 | `--json` | Writes one JSON document, as every command of the CLI does. See [JSON Output for Scripts and Agents](/developer-guide/cli#json-output-for-scripts-and-agents). |
 
-`generate`, `run`, `finish` and `rehearse` also take `--output-dir <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
+`generate`, `run`, `finish` and `rehearse` also take `--out <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
 
 ## Running the migration
 
@@ -105,7 +105,7 @@ The preview only reads the database. It predicts what the upgrade writes, and li
 Save the preview, so that `verify` can compare the result with it later:
 
 ```bash
-npx vendure migrate upgrade preview --output preview.json
+npx vendure migrate upgrade preview --out preview.json
 ```
 
 **Done when:** the preview reports no blocker and no open decision, and you have read each warning.
@@ -194,8 +194,8 @@ npx vendure migrate upgrade finish
 | Flag | Meaning |
 | --- | --- |
 | `--only <section...>` | Run only these sections. |
-| `--output <file>` | Also write the preview as JSON to this file. It is the only file the command writes. |
-| `--compare <file>` | Compare the counts of this run with a preview saved with `--output`, or with the `--json` output of the command. The command exits with 1 when a count of a section that both previews ran differs. |
+| `--out <file>` | Also write the preview as JSON to this file. It is the only file the command writes. |
+| `--compare <file>` | Compare the counts of this run with a preview saved with `--out`, or with the `--json` output of the command. The command exits with 1 when a count of a section that both previews ran differs. |
 | `--default-channel-assignments <value>` | Where the role grants on the default Channel go: `global` or `store`. Overrides the decisions file. |
 | `--seller <code...>`, `--seller-and-store <code...>`, `--store <code...>` | The kind of a Channel by its code, whatever detection finds. The flags replace `sellerChannels` of the decisions file. See [Seller channels](#seller-channels). |
 
@@ -328,7 +328,7 @@ A digest covers the database (without credentials), and the migrations the comma
 
 ## The migrations the command writes
 
-`generate`, and `run` when the folder has none that have not run, write the files below, with the timestamp and the name `v4-upgrade` in their file names. Each file is only written when the database needs it. They run in this order:
+`generate`, and `run` when the folder has none that have not run, write the files below, with the timestamp and the name `v4-upgrade` in their file names. Each file is only written when the database needs it. They import the helpers from `@vendure/core/upgrade`, which is removed in Vendure 5.0 (see [Data-migration helpers](#data-migration-helpers)). They run in this order:
 
 | File | Written | What it does |
 | --- | --- | --- |
@@ -350,7 +350,7 @@ The `3-data` migration looks like this:
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { customerPoolPreset, migrateChannelsFromV3 } from '@vendure/core';
+import { customerPoolPreset, migrateChannelsFromV3 } from '@vendure/core/upgrade';
 
 export class V4Upgrade3Data1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -374,7 +374,7 @@ export class V4Upgrade3Data1234567890 implements MigrationInterface {
 }
 ```
 
-`migrateChannelsFromV3` also takes `onCustomerSplit` and `allStores`, which it passes to the helpers that take them. Edit the call to set them.
+`migrateChannelsFromV3` also takes `onCustomerSplit` and `allExceptStores`, which it passes to the helpers that take them. Edit the call to set them.
 
 Each data migration skips the work that is done. If one stops, running the migrations again continues it.
 
@@ -401,7 +401,7 @@ On MySQL and MariaDB, by migration:
 
 The order pricing backfill runs outside a transaction on every database. It keeps the Orders it converted, and a rerun continues with the Orders that are left.
 
-If the migrations the upgrade needs are not in the folder, for example after a restore, the error is `migrate.upgrade-files-missing`. Restore them from where they were generated, or pass their folder with `--output-dir`. A migration of the upgrade is never generated again for a database on which the upgrade has started. If the `migrations` patterns of the config do not load the files, for example because they point at compiled output, the error is `migrate.upgrade-run-not-loaded`: build the project, then run again.
+If the migrations the upgrade needs are not in the folder, for example after a restore, the error is `migrate.upgrade-files-missing`. Restore them from where they were generated, or pass their folder with `--out`. A migration of the upgrade is never generated again for a database on which the upgrade has started. If the `migrations` patterns of the config do not load the files, for example because they point at compiled output, the error is `migrate.upgrade-run-not-loaded`: build the project, then run again.
 
 Restore the backup when you cannot fix the cause.
 
@@ -493,7 +493,7 @@ For a skipped entity, `migrateChannelsFromV3` migrates nothing, and logs the ent
 npx vendure migrate upgrade rehearse --db-url postgres://user:password@localhost:5432/shop_copy
 ```
 
-`--db-url` is required. It must not be the database of the config. When it is, the command stops with the error `migrate.upgrade-rehearse-same-database` before it asks for a consent, and it never opens the database of the config. The config is still loaded, and its `entityPrefix`, `migrations` and Postgres `schema` apply to the copy. `rehearse` also takes `--config`, `--decisions`, `--output-dir` and `--rolling`, as `run` does, and `--sample-orders <n>`, the number of Orders that the estimate of the backfill writes and rolls back. The default is 20000, or all the Orders when there are fewer.
+`--db-url` is required. It must not be the database of the config. When it is, the command stops with the error `migrate.upgrade-rehearse-same-database` before it asks for a consent, and it never opens the database of the config. The config is still loaded, and its `entityPrefix`, `migrations` and Postgres `schema` apply to the copy. `rehearse` also takes `--config`, `--decisions`, `--out` and `--rolling`, as `run` does, and `--sample-orders <n>`, the number of Orders that the estimate of the backfill writes and rolls back. The default is 20000, or all the Orders when there are fewer.
 
 `rehearse` asks for the `rehearseCopy` consent, which says that the database of `--db-url` is a copy. It asks for no `backup` consent. Without a terminal, it returns `incomplete` with the digest, and you run it again with `--rehearse-copy <digest>`. A copy with nothing left to run needs no consent.
 
@@ -537,7 +537,7 @@ The error codes of the upgrade:
 | `migrate.upgrade-preview-not-v3` | The database is not on v3, so there is nothing to preview. |
 | `migrate.upgrade-preview-failed` | The preview failed. The message gives the cause. |
 | `migrate.upgrade-preview-compare-invalid` | The file of `--compare` cannot be read, or holds no counts. |
-| `migrate.upgrade-preview-output-unwritable` | The file of `--output` cannot be written. |
+| `migrate.upgrade-preview-output-unwritable` | The file of `--out` cannot be written. |
 | `migrate.upgrade-database-empty` | The database has no Vendure tables. |
 | `migrate.upgrade-files-missing` | Part of the upgrade has run, and the migrations that have not run are not in the folder. |
 | `migrate.upgrade-rehearse-same-database` | `rehearse` was given the database of the config as `--db-url`. Restore a backup into another database or file, and pass its URL. |
@@ -592,10 +592,10 @@ The preview is the merge itself, run in a transaction that is rolled back, so it
 - the role assignments which widen: those of a source Store whose user had no assignment of the role in the target Store. They now see the Orders and data of every merged Store;
 - which Markets move, or merge into a Market of the target;
 - which tokens move: each SalesChannel moves with its token, so every old token opens the target Store. With `--as markets`, each SalesChannel, also those of the target, is limited to the Markets of its old Store;
-- the catalog rows which move and are written, and the exclusion rows which keep each Market (or SalesChannel) to the products its old Store listed. Collections have no Market gate, so a Collection which only some Stores listed is listed in every Market of the merged Store;
+- the catalog rows which move and are written, and the assortment rows which keep each Market (or SalesChannel) to the products its old Store listed. Collections have no Market gate, so a Collection which only some Stores listed is listed in every Market of the merged Store;
 - the price lists: with `--as markets`, a source's base list becomes the target's base list for a currency it lacks, and otherwise a list limited to the source's Markets with priority 1. A list which applied in every Market of its Store is limited to those Markets. With `--as sales-channels`, the target's base list takes the prices it lacks, and the source's is removed. A price list can't be limited to SalesChannels, so with `--as sales-channels` every other list is reported as widened: it now applies in each SalesChannel of the merged Store. Review those, or limit them to Customer groups;
 - the Promotions with the same configuration in several Stores, which become one, and those limited by a `sales_channel` condition to the SalesChannels of the Stores which had them. The Orders which used a removed duplicate count as usages of the kept Promotion, so its usage limits still count them, and a used single-use coupon stays used;
-- the shipping and payment methods which move, or which are removed as duplicates of the target's (a shipping method with the same code and another configuration is renamed). With `--as markets`, the kept payment method is limited to the Markets where a method of its code was offered. A shipping method can't be limited to Markets or SalesChannels, and a payment method can't be limited to SalesChannels, so a method which not every merged Store had is reported as widened: it is now offered wherever the merged Store sells. Limit it with its eligibility checker if need be. A Payment records its method by code, which the kept method shares, and the rows of other tables, such as a plugin's, which reference a removed payment method by id now reference the kept one. Settings which hold a method's id in a column without a foreign key are not updated;
+- the shipping and payment methods which move, or which are removed as duplicates of the target's (a shipping method with the same code and another configuration is renamed). The kept payment method is limited to the Markets (with `--as markets`) or the SalesChannels (with `--as sales-channels`) where a method of its code was offered. With `--as markets`, a SalesChannels limit of a method of its code is kept the same way. A shipping method can't be limited to Markets or SalesChannels, so a shipping method which not every merged Store had is reported as widened: it is now offered wherever the merged Store sells. Limit it with its eligibility checker if need be. A Payment records its method by code, which the kept method shares, and the rows of other tables, such as a plugin's, which reference a removed payment method by id now reference the kept one. Settings which hold a method's id in a column without a foreign key are not updated;
 - the stock locations, customers, Orders and settings which move, and the Store settings where a source differs from the target. The target's settings apply.
 
 `--apply` asks for consent to the preview, then merges in one transaction, and only if the merge still equals the preview. The source Stores and their Channels are removed. Back up the database first: reverting a migration does not undo a merge. Then restart the servers and workers, and rebuild the search index.
@@ -631,11 +631,15 @@ The commands above write and run the migrations for you. Read this part to revie
 
 ### Data-migration helpers
 
+The helpers, their previews and the checks of the upgrade are exported from `@vendure/core/upgrade`, not from `@vendure/core`. The migrations that `vendure migrate upgrade` writes import them from there.
+
+`@vendure/core/upgrade` is kept for all of Vendure 4.x and removed in 5.0. A migration that imports it no longer compiles on 5.0, so remove the migrations of the upgrade from your project before you upgrade to 5.0, once every database you deploy to has run them. The migration helpers of v3, such as `migrateAssetTranslationData`, and the Store merge (`mergeStores`) stay in `@vendure/core`.
+
 | Helper | Change | Preview | Second step | Written by the command into |
 |---|---|---|---|---|
 | [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) (PostgreSQL) | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#converting-the-columns) | [`previewTimestamptzMigration`](/developer-guide/migrating-from-v3/date-time-columns#checking-which-timezones-your-data-was-written-in) | None | `timestamptz` |
-| [`migrateTrackInventoryToChannels`](/reference/typescript-api/migration/migrate-track-inventory-to-channels) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | `3-data` |
-| [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | `3-data` |
+| [`migrateTrackInventoryToStores`](/reference/typescript-api/migration/migrate-track-inventory-to-stores) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | `3-data` |
+| [`migrateOutOfStockThresholdToStores`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-stores) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | `3-data` |
 | [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **after** the helpers above) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | `3-data` |
 | [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) (runs **after** `migrateChannelsToStores` and the statements that add the `session` columns) | [Session active scope](#session-active-scope) | None | None | `3-data` |
 | [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) (runs **after** `migrateChannelsToStores`) | [Customer pools](#customer-pools) | None | None | `3-data` |
@@ -667,7 +671,7 @@ Running `npx vendure migrate` without flags opens an interactive menu with the s
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core';
+import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core/upgrade';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -709,7 +713,7 @@ import {
     removeLegacyCustomerChannelTable,
     removeLegacyProductVariantPriceTable,
     removeLegacyRoleData,
-} from '@vendure/core';
+} from '@vendure/core/upgrade';
 
 export class RemoveLegacyTables1234567891 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -740,7 +744,7 @@ Vendure v4 refuses to synchronize a v3 database, but a 4.0 preview release did n
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateChannelsFromV3, prepareEntityIdForeignKeys } from '@vendure/core';
+import { migrateChannelsFromV3, prepareEntityIdForeignKeys } from '@vendure/core/upgrade';
 
 export class V4DataMigration1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -790,7 +794,7 @@ A v3 marketplace gave each Seller a Channel. In v4 a Seller is not a Store: it s
 The conversion:
 
 - gives the Seller the Products, Facets, FacetValues, Assets and option groups that its Channel's Store owned, and the stock locations and shipping methods that served only its Channel;
-- turns the shop Listings of the Seller's ProductVariants in the other Stores into `APPROVED` Listings of the Seller;
+- turns the shop Listings of the Seller's ProductVariants in the other Stores into `LISTED` Listings of the Seller;
 - moves the base price lists of a pure Seller's Store to the Seller, and copies those of a "Seller + Store". Where a Store showed another price for a Seller's ProductVariant than the Seller's own Channel, the Seller gets a price list for that Store's Markets, so that the Store keeps showing it;
 - converts the role grants on the Seller's Channel, see [Role assignments](/developer-guide/migrating-from-v3/role-assignments);
 - for a pure Seller, moves its SalesChannel, with its token, to the Store where its Listings are, and limits it to the Seller's Products (an `ONLY` assortment). The Seller's Store and Markets are then removed. If the Store or its Markets still have rows that a Seller can't own, such as payment methods or Collections, the Store is kept, and the migration logs a warning that lists them. The migration finds these rows from the database's foreign keys and from the entities, before it deletes anything, so a table which only a foreign key links to the Store keeps it too.
@@ -850,7 +854,7 @@ The helper can be run again with the same options: it only handles rows without 
 
 In v4, Products and Collections are assigned to Stores. Their assignments move from the v3 `product_channels_channel` and `collection_channels_channel` tables to the `product_store` and `collection_store` tables, whose `storeId` column refers to the Store. Each Store has the id of its Channel, so the ids stay the same. `Product.channels` and `Collection.channels` are gone: in the Admin API, `Product.storeIds` lists the Stores a Product is in. The `ProductStore` and `CollectionStore` entities map the new tables.
 
-`collection_store` has an `enabled` column, as `product_store` has, so a row can hide a Collection in a Store. Stores created by the migration helper have `globalCatalog: SELECTED`, so they sell what their Channel did, until [`migrateStoreCatalog`](#the-store-catalog) sets the Stores whose Channel had every global product to `ALL`. If you set another Store to `ALL`, with the `globalCatalog` field of the `updateStore` mutation, it also lists the global Products its Channel didn't have, but without their variants until you assign them to the Store with prices. See [A Store's global catalog](/developer-guide/migrating-from-v3/breaking-api-changes#a-stores-global-catalog).
+`collection_store` has an `enabled` column, as `product_store` has, so a row can hide a Collection in a Store. Stores created by the migration helper have `globalCatalog: ONLY`, so they sell what their Channel did, until [`migrateStoreCatalog`](#the-store-catalog) sets the Stores whose Channel had every global product to `ALL_EXCEPT`. If you set another Store to `ALL_EXCEPT`, with the `globalCatalog` field of the `updateStore` mutation, it also lists the global Products its Channel didn't have, but without their variants until you assign them to the Store with prices. See [A Store's global catalog](/developer-guide/migrating-from-v3/breaking-api-changes#a-stores-global-catalog).
 
 `migrateChannelsToStores` copies the rows of each Channel whose Store it creates. On a normal upgrade no Channel has a Store yet, so it copies every row, and returns the counts as `catalogAssignmentsCopied`.
 
@@ -891,23 +895,23 @@ The generated migration also adds the nullable `appliedPriceList` column to `ord
 
 ## ProductVariant Listings
 
-In v4, a `Listing` row offers a ProductVariant in a Store. The `listing` table replaces the v3 `product_variant_channels_channel` table. It has the columns `productVariantId`, `storeId`, `sellerId` (`null` for the shop's own Listing) and `status` (`PENDING`, `APPROVED` or `PAUSED`), and the values of the variant's Store-scoped custom fields.
+In v4, a `Listing` row offers a ProductVariant in a Store. The `listing` table replaces the v3 `product_variant_channels_channel` table. It has the columns `productVariantId`, `storeId`, `sellerId` (`null` for the shop's own Listing) and `status` (`PENDING`, `LISTED` or `PAUSED`), and the values of the variant's Store-scoped custom fields.
 
 [`migrateStoreCatalog`](#the-store-catalog) writes the Listings of the v3 rows. A Store lists some variants without a row, so not every v3 row gets one. Code that reads or writes `product_variant_channels_channel` by name, such as raw SQL in a plugin or a script, must use the `listing` table and its `storeId` column, and only the rows whose `sellerId` is `null`. It must also count the variants that a Store lists without a row: see [The Store catalog](#the-store-catalog).
 
 ## The Store catalog
 
-In v3, a Channel lists the Products, Collections and ProductVariants assigned to it, and the default Channel has every one. In v4, each catalog row has an owner: a Store, or nobody (global). A Store always lists what it owns. It lists the global products and collections, and the variants of global products, either all of them (`globalCatalog: ALL`) or only those it has a row for (`SELECTED`). A row in an `ALL` Store is an exception: it takes a product or variant off sale, hides a collection, or holds per-Store custom field values.
+In v3, a Channel lists the Products, Collections and ProductVariants assigned to it, and the default Channel has every one. In v4, each catalog row has an owner: a Store, or nobody (global). A Store always lists what it owns. It lists the global products and collections, and the variants of global products, either all of them (`globalCatalog: ALL_EXCEPT`) or only those it has a row for (`ONLY`). A row in an `ALL_EXCEPT` Store is an exception: it takes a product or variant off sale, hides a collection, or holds per-Store custom field values.
 
 [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) carries each Channel's catalog across, so that each Store lists what its Channel did:
 
 - **Owners.** A Product, Collection, Facet, FacetValue, Asset or ProductOptionGroup that was in exactly one Channel other than the default Channel becomes owned by that Channel's Store. Every other row stays global, and so does the root Collection. ProductVariants and ProductOptions follow their Product and ProductOptionGroup. A Store-owned row becomes global again if it is used outside its Store, so that every Store still sees the assets, facet values and options of what it lists: a Collection with a child of another owner; a ProductOptionGroup used by a Product, an Asset used by a Product, ProductVariant or Collection, or a FacetValue used by a Product or ProductVariant or selected by a Collection's filters, which is in another Store; and a Facet with a value of another owner. In v3 the default Channel had every row, so its assignment of a row which another Store owns does not count, unless that Store's Channel has its own Seller (see Rows). The owner decides who may edit a row, and a Store sees only global rows and its own.
-- **`ALL` or `SELECTED`.** The default Channel's Store becomes `ALL`. The `allStores` option decides which other Stores do. With `'detect'`, the default, so does every Store whose Channel had every global Product that is in some Channel; a single-channel installation is this case. With `'defaultOnly'`, no other Store does: every other Store is `SELECTED`, and keeps its rows and Listings. A `SELECTED` Store stays an allow-list, and a new global product waits until someone lists it there, as in v3. If there is no global Product in any Channel, only the default Channel's Store becomes `ALL` either way.
-- **New global products in `ALL` Stores.** An `ALL` Store lists every global product created after the upgrade, without a row. In v3 a new product was only in the Channel it was created in. If your other Stores should not pick up new global products, call `migrateStoreCatalog(queryRunner, { allStores: 'defaultOnly' })`. An `ALL` Store has no rows for the global products it lists, so if you later set it to `SELECTED`, it hides every global product it has no row for: assign the products it should keep to it first.
-- **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless the row holds a value of its own: `enabled: false`, or Store-scoped custom field values. A custom field which holds its `defaultValue` counts as no value, since the Store reads the `defaultValue` when there is no row. An `ALL` Store gets a row with `enabled: false` for each global Product and Collection that its Channel did not have, for example a product that was in no Channel. The default Channel's rows of Products and Collections that another Store owns are removed, and their variants get no Listing there: **a Store-owned product is no longer listed in the default Channel's Store.** The default Channel's storefront no longer shows it either: with a Channel per tenant, where each product was in its tenant's Channel only, the default Channel's storefront goes from every product to none. A storefront that should show a Store's products uses the token of that Store's Channel. Administrators see such a product in the global admin context, which replaces the v3 default Channel's view of everything. The exception is a Channel with its own Seller, as in a marketplace built with the multivendor plugin, where the default Channel is the shop that offers every Seller's products: the default Channel's Store keeps its rows and Listings of the products that a Seller Channel's Store owns, so the marketplace still lists them.
-- **Listings.** Each row of `product_variant_channels_channel` becomes an `APPROVED` shop Listing, unless the Store lists the variant without one. A variant that the Store lists without a row, but that was not in the Channel, gets a `PAUSED` Listing, unless its product is hidden in that Store. So a single-channel installation writes no Listings.
+- **`ALL_EXCEPT` or `ONLY`.** The default Channel's Store becomes `ALL_EXCEPT`. The `allExceptStores` option decides which other Stores do. With `'detect'`, the default, so does every Store whose Channel had every global Product that is in some Channel; a single-channel installation is this case. With `'defaultOnly'`, no other Store does: every other Store is `ONLY`, and keeps its rows and Listings. An `ONLY` Store stays an allow-list, and a new global product waits until someone lists it there, as in v3. If there is no global Product in any Channel, only the default Channel's Store becomes `ALL_EXCEPT` either way.
+- **New global products in `ALL_EXCEPT` Stores.** An `ALL_EXCEPT` Store lists every global product created after the upgrade, without a row. In v3 a new product was only in the Channel it was created in. If your other Stores should not pick up new global products, call `migrateStoreCatalog(queryRunner, { allExceptStores: 'defaultOnly' })`. An `ALL_EXCEPT` Store has no rows for the global products it lists, so if you later set it to `ONLY`, it hides every global product it has no row for: assign the products it should keep to it first.
+- **Rows.** A Product or Collection that a Store lists without a row loses its row there, unless the row holds a value of its own: `enabled: false`, or Store-scoped custom field values. A custom field which holds its `defaultValue` counts as no value, since the Store reads the `defaultValue` when there is no row. An `ALL_EXCEPT` Store gets a row with `enabled: false` for each global Product and Collection that its Channel did not have, for example a product that was in no Channel. The default Channel's rows of Products and Collections that another Store owns are removed, and their variants get no Listing there: **a Store-owned product is no longer listed in the default Channel's Store.** The default Channel's storefront no longer shows it either: with a Channel per tenant, where each product was in its tenant's Channel only, the default Channel's storefront goes from every product to none. A storefront that should show a Store's products uses the token of that Store's Channel. Administrators see such a product in the global admin context, which replaces the v3 default Channel's view of everything. The exception is a Channel with its own Seller, as in a marketplace built with the multivendor plugin, where the default Channel is the shop that offers every Seller's products: the default Channel's Store keeps its rows and Listings of the products that a Seller Channel's Store owns, so the marketplace still lists them.
+- **Listings.** Each row of `product_variant_channels_channel` becomes a `LISTED` shop Listing, unless the Store lists the variant without one. A variant that the Store lists without a row, but that was not in the Channel, gets a `PAUSED` Listing, unless its product is hidden in that Store. So a single-channel installation writes no Listings.
 
-Call it after `migrateCatalogAssignmentsToStores`. It copies any Product and Collection assignments that are still missing first. It logs and returns the counts: the `ALL` and `SELECTED` Stores, the rows made Store-owned and those kept global, the rows removed and the hidden rows written, and the Listings by status. It runs once: it records that it ran in a `store_catalog_migration` table, and does nothing once that record exists, or if the database has no `product_variant_channels_channel` table. It creates the table before it writes any data, because on MySQL and MariaDB a `CREATE TABLE` commits the open transaction, and then starts a new transaction. The record is written last. If a run stops part-way, for example a migration that runs outside a transaction, the next run starts again from the v3 tables, which the helper never changes, and gives the same result as a clean run. On startup, Vendure refuses to start while `product_variant_channels_channel` exists and the record does not, because the helper has not run.
+Call it after `migrateCatalogAssignmentsToStores`. It copies any Product and Collection assignments that are still missing first. It logs and returns the counts: the `ALL_EXCEPT` and `ONLY` Stores, the rows made Store-owned and those kept global, the rows removed and the hidden rows written, and the Listings by status. It runs once: it records that it ran in a `store_catalog_migration` table, and does nothing once that record exists, or if the database has no `product_variant_channels_channel` table. It creates the table before it writes any data, because on MySQL and MariaDB a `CREATE TABLE` commits the open transaction, and then starts a new transaction. The record is written last. If a run stops part-way, for example a migration that runs outside a transaction, the next run starts again from the v3 tables, which the helper never changes, and gives the same result as a clean run. On startup, Vendure refuses to start while `product_variant_channels_channel` exists and the record does not, because the helper has not run.
 
 The helper leaves `product_variant_channels_channel` in place for v3 servers. [`removeLegacyCatalogAssignmentTables`](#removing-the-legacy-tables) drops it with the other v3 catalog tables and the `store_catalog_migration` record.
 
@@ -916,7 +920,7 @@ Seller Channels become Stores here like any other Channel, and the products that
 In v4, a SKU is unique among the variants of the products of one owner. Before v4 SKUs did not have to be unique. After the helper has run, [`findSkuConflicts`](/reference/typescript-api/migration/find-sku-conflicts) lists the SKUs that more than one variant of the same owner uses. It only reads, and throws if the owners have not been set yet. Duplicates keep their SKU until it is changed, but no other variant of that owner can take it. Log them from your migration:
 
 ```ts
-import { findSkuConflicts, formatSkuConflicts } from '@vendure/core';
+import { findSkuConflicts, formatSkuConflicts } from '@vendure/core/upgrade';
 
 console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 ```
@@ -928,7 +932,7 @@ console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 A session records the Store, Market and SalesChannel it is active in, in the new `activeStoreId`, `activeMarketId` and `activeSalesChannelId` columns of `session`. They replace `activeChannelId`, which nothing writes in v4. [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) fills them for the sessions of v3: the Store of a session's active Channel, which has the Channel's id, with the Store's default Market and SalesChannel. Call it after `migrateChannelsToStores` and after the statements which add the columns:
 
 ```ts
-import { migrateSessionActiveScope } from '@vendure/core';
+import { migrateSessionActiveScope } from '@vendure/core/upgrade';
 
 const { updated } = await migrateSessionActiveScope(queryRunner);
 console.log(`Set the active Store of ${updated} sessions`);

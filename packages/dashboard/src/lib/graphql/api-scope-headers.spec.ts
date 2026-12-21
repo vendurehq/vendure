@@ -40,7 +40,7 @@ describe('api request headers', () => {
         expect(headers.get(storeHeaderKey)).toBe('2');
         expect(headers.get(marketCodeKey)).toBe('ch');
         expect(headers.get(sellerHeaderKey)).toBeNull();
-        expect(headers.get(uiConfig.api.channelTokenKey)).toBeNull();
+        expect(headers.get('vendure-token')).toBeNull();
     });
 
     it('sends no scope header, and not the marker, with WITHOUT_SCOPE_HEADERS', async () => {

@@ -44,7 +44,7 @@ test('should save a phone-only edit of a customer registered without a name', as
     const emailAddress = `registered-no-name-${Date.now()}@example.com`;
     const registration = await page.request.post(`http://localhost:${VENDURE_PORT}/shop-api`, {
         // Other tests add Stores, so the request names the default SalesChannel
-        headers: { 'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN },
+        headers: { 'vendure-sales-channel-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN },
         data: {
             query: `mutation ($input: RegisterCustomerInput!) {
                 registerCustomerAccount(input: $input) {

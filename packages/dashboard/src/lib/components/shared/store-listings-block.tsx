@@ -42,8 +42,8 @@ function StoreListingStatusBadge({
 
 function SellerListingStatusBadge({ status }: Readonly<{ status: ListingStatus }>) {
     const { t } = useLingui();
-    const tone = status === 'APPROVED' ? 'success' : status === 'PENDING' ? 'warning' : 'neutral';
-    const label = status === 'APPROVED' ? t`Approved` : status === 'PENDING' ? t`Pending` : t`Paused`;
+    const tone = status === 'LISTED' ? 'success' : status === 'PENDING' ? 'warning' : 'neutral';
+    const label = status === 'LISTED' ? t`Listed` : status === 'PENDING' ? t`Pending` : t`Paused`;
     return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 
@@ -402,14 +402,14 @@ export function ProductVariantStoreListingsBlock({
                                                                 onClick={() =>
                                                                     state.setSellerListingStatus(
                                                                         listing.id,
-                                                                        'APPROVED',
+                                                                        'LISTED',
                                                                     )
                                                                 }
                                                             >
                                                                 <Trans>Approve</Trans>
                                                             </Button>
                                                         )}
-                                                    {listing.status === 'APPROVED' &&
+                                                    {listing.status === 'LISTED' &&
                                                         state.canUpdateListingInStore(row.storeId) && (
                                                             <Button
                                                                 type="button"
@@ -436,7 +436,7 @@ export function ProductVariantStoreListingsBlock({
                                                                 onClick={() =>
                                                                     state.setSellerListingStatus(
                                                                         listing.id,
-                                                                        'APPROVED',
+                                                                        'LISTED',
                                                                     )
                                                                 }
                                                             >

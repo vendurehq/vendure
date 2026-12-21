@@ -28,7 +28,7 @@ import { couponCodesMatch } from '../../service/helpers/utils/coupon-codes-match
 import { CustomPromotionFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { Store } from '../store/store.entity';
@@ -75,7 +75,7 @@ export type PromotionTestResult = boolean | PromotionState;
  *
  * @docsCategory entities
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 export class Promotion
     extends AdjustmentSource
@@ -203,7 +203,7 @@ export class Promotion
                         state,
                         this,
                     );
-                    // OrderLine.getAdjustmentAmount() rounds a quoted line's discount once, on the line
+                    // quotedLineAdjustmentAmount() rounds a quoted line's discount once, on the line
                     // total and after any tax basis conversion, as the quote is rounded.
                     amount += orderLine.isQuoted()
                         ? unitAmount * orderLine.quantity

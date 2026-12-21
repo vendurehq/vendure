@@ -31,7 +31,7 @@ export const compareInvalid = defineError<{ file: string; message: string }>({
     message: ({ file, message }) => `The preview to compare with, ${file}, cannot be used: ${message}`,
 });
 
-/** The file of `--output` cannot be written. */
+/** The file of `--out` cannot be written. */
 export const outputUnwritable = defineError<{ file: string; message: string }>({
     code: 'migrate.upgrade-preview-output-unwritable',
     exit: 1,

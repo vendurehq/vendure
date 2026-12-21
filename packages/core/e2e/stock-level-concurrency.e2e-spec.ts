@@ -374,7 +374,7 @@ describe('StockLevelService concurrency', () => {
                         trackInventory: GlobalFlag.TRUE,
                         stockOnHand: 1,
                         outOfStockThreshold: 0,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                 ],
             });
@@ -411,7 +411,7 @@ describe('StockLevelService concurrency', () => {
                 });
                 const { eligibleShippingMethods } = await client.query(getEligibleShippingMethodsDocument);
                 await client.query(setShippingMethodDocument, {
-                    id: [eligibleShippingMethods[0].id],
+                    shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
                 });
                 clients.push(client);
             }
@@ -479,7 +479,7 @@ describe('StockLevelService concurrency', () => {
                         trackInventory: GlobalFlag.TRUE,
                         stockOnHand: 3,
                         outOfStockThreshold: 0,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                     },
                 ],
             });
@@ -608,7 +608,7 @@ describe('StockLevelService concurrency', () => {
                     trackInventory,
                     stockOnHand,
                     outOfStockThreshold: 0,
-                    useGlobalOutOfStockThreshold: false,
+                    useStoreOutOfStockThreshold: false,
                 })),
             });
             for (const variantId of variantIds) {

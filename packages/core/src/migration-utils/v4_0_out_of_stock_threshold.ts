@@ -4,7 +4,7 @@ import { copyGlobalSettingToChannels, globalStockSettings } from './v4_0_global_
 
 /**
  * @description
- * The result of {@link migrateOutOfStockThresholdToChannels}.
+ * The result of {@link migrateOutOfStockThresholdToStores}.
  *
  * @docsCategory migration
  * @since 4.0.0
@@ -18,14 +18,15 @@ export interface OutOfStockThresholdMigrationResult {
 
 /**
  * @description
- * v4.0 data migration for the per-Channel out-of-stock threshold.
+ * v4.0 data migration for the out-of-stock threshold of each Store.
  *
  * Before v4, `GlobalSettings.outOfStockThreshold` was used by every ProductVariant with
  * `useGlobalOutOfStockThreshold`, and `Channel.outOfStockThreshold` existed but was never read.
- * From v4 the Channel value is used, and `GlobalSettings.outOfStockThreshold` is removed from the
- * API. This helper copies the global value to every Channel, so that every variant keeps its
- * current threshold, then sets the `global_settings.outOfStockThreshold` column to `NULL` to record
- * that the copy has been done. The column itself is kept (see
+ * From v4 the value of the Store is used, and `GlobalSettings.outOfStockThreshold` is removed from
+ * the API. This helper copies the global value to every v3 Channel, whose Store takes it over (see
+ * `migrateChannelsToStores`), so that every variant keeps its current threshold, then sets the
+ * `global_settings.outOfStockThreshold` column to `NULL` to record that the copy has been done.
+ * The column itself is kept (see
  * `GlobalSettings.legacyOutOfStockThreshold`), so neither `synchronize` nor a generated migration
  * drops the value before it is copied.
  *
@@ -42,7 +43,7 @@ export interface OutOfStockThresholdMigrationResult {
  * @docsCategory migration
  * @since 4.0.0
  */
-export async function migrateOutOfStockThresholdToChannels(
+export async function migrateOutOfStockThresholdToStores(
     queryRunner: QueryRunner,
 ): Promise<OutOfStockThresholdMigrationResult> {
     const { globalValue, overwrittenChannels } = await copyGlobalSettingToChannels(

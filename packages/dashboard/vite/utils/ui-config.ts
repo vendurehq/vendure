@@ -1,7 +1,6 @@
 import {
     ADMIN_API_PATH,
     DEFAULT_AUTH_TOKEN_HEADER_KEY,
-    DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SELLER_HEADER_KEY,
     DEFAULT_STORE_HEADER_KEY,
@@ -37,8 +36,6 @@ export function getUiConfig(
             pluginOptions.api?.authTokenHeaderKey ??
             authOptions.authTokenHeaderKey ??
             DEFAULT_AUTH_TOKEN_HEADER_KEY,
-        channelTokenKey:
-            pluginOptions.api?.channelTokenKey ?? apiOptions.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY,
         storeHeaderKey:
             pluginOptions.api?.storeHeaderKey ?? apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
         sellerHeaderKey:

@@ -60,8 +60,6 @@ const materials: FakeSapConfig['materials'] = {
 /** A rounding unit of 0.01, so there is no DIFF. The tests of DIFF set SAP's 0.05. */
 const baseConfig = () =>
     defaultFakeSapConfig({ materials, roundingUnit: 1, rejectedMaterials: ['REJECTED'] });
-/** The `roundingPartLimit` a test sets; the default otherwise. */
-const limits: { rounding?: number } = {};
 const DIFF_UNIT = 5;
 
 export const ORDER_FIELDS = `
@@ -137,8 +135,8 @@ const SHIPPING_METHODS = gql`
     }
 `;
 const SET_SHIPPING = gql`
-    mutation SapSetShipping($id: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $id) {
+    mutation SapSetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             ... on Order {
                 id
             }
@@ -526,8 +524,6 @@ describe('SAP-style ERP pricing', () => {
                     SapDocumentLayer,
                     new DefaultOrderPricingStrategy(),
                 ),
-                roundingPartLimit: (ctx: unknown, order: unknown, defaultLimit: number) =>
-                    limits.rounding ?? defaultLimit,
             },
             taxOptions: { taxLineCalculationStrategy: new SapTaxLineStrategy() },
         }),
@@ -564,9 +560,9 @@ describe('SAP-style ERP pricing', () => {
 
     beforeEach(async () => {
         sap.erp.config = baseConfig();
-        limits.rounding = undefined;
+        SapDocumentLayer.roundingLimit = undefined;
         sap.erp.calls = [];
-        SapLinePriceStrategy.lineCalls = [];
+        SapDocumentLayer.lineCalls = [];
         await shopClient.asAnonymousUser();
     });
 
@@ -611,7 +607,9 @@ describe('SAP-style ERP pricing', () => {
         });
         await setAddress();
         const { eligibleShippingMethods } = await shopClient.query(SHIPPING_METHODS);
-        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(SET_SHIPPING, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
         return transitionOrderToState;
     }
@@ -709,12 +707,12 @@ describe('SAP-style ERP pricing', () => {
         it('a change that is not to a line, such as the shipping address, asks SAP about every line', async () => {
             await add(NUT, 10);
             await add(SCREW, 10);
-            SapLinePriceStrategy.lineCalls = [];
+            SapDocumentLayer.lineCalls = [];
             await setAddress();
-            expect(SapLinePriceStrategy.lineCalls).toEqual([2]);
+            expect(SapDocumentLayer.lineCalls).toEqual([2]);
             // Reading the order does not price it again.
             await activeOrder();
-            expect(SapLinePriceStrategy.lineCalls).toEqual([2]);
+            expect(SapDocumentLayer.lineCalls).toEqual([2]);
         });
 
         it('asks SAP once per pricing run when no Vendure promotion applies', async () => {
@@ -953,7 +951,36 @@ describe('SAP-style ERP pricing', () => {
             expect(order.lines.length).toBe(1);
         });
 
-        // A modification requotes every line: the unchanged line keeps the deposit tax it was paid with.
+        // A modification prices only the lines it changes: an unchanged line keeps its charges,
+        // with the tax it was paid with, and a changed line takes the ERP's new ones.
+        it('keeps the ERP charges of an unchanged line through a modification, and replaces those of a changed one', async () => {
+            sap.erp.configure({ headerSurcharge: 500 });
+            await add(NUT, 10);
+            await add(SCREW, 20);
+            const placed = await placeOrder();
+            const paidNut = line(placed, 'NUT');
+            expect(paidNut.charges.map((c: any) => c.amount)).toEqual([145]);
+            const { transitionOrderToState } = await adminClient.query(ADMIN_TRANSITION, {
+                id: placed.id,
+                state: 'Modifying',
+            });
+            expect(transitionOrderToState.state).toBe('Modifying');
+            const { modifyOrder } = await adminClient.query(MODIFY, {
+                input: {
+                    orderId: placed.id,
+                    dryRun: true,
+                    adjustOrderLines: [{ orderLineId: line(placed, 'SCREW').id, quantity: 30 }],
+                },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            expect(line(modifyOrder, 'NUT').charges).toEqual(paidNut.charges);
+            expect(line(modifyOrder, 'NUT').taxLines).toEqual(paidNut.taxLines);
+            // SAP's new split of 5.00 by value: 3.93 on the 30 screws. The nut keeps its paid 1.45.
+            expect(line(modifyOrder, 'SCREW').charges.map((c: any) => c.amount)).toEqual([393]);
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'PaymentSettled' });
+        });
+
+        // A modification prices only the line it adds: the unchanged line keeps the deposit tax it was paid with.
         it('keeps the paid deposit tax of an unchanged line when a modification adds a line', async () => {
             await add(BOTTLE, 6);
             const placed = await placeOrder();
@@ -1110,7 +1137,7 @@ describe('SAP-style ERP pricing', () => {
         it('takes the new answer for a shipping line whose method changed', async () => {
             const { shippingMethods } = await adminClient.query(ADMIN_SHIPPING_METHODS);
             const express = shippingMethods.items.find((m: any) => m.name === 'Express Shipping');
-            const modified = await modify({ shippingMethodIds: [express.id] });
+            const modified = await modify({ shippingMethods: [{ shippingMethodId: express.id }] });
             expect(modified.shippingLines[0].shippingMethod.id).toBe(express.id);
             expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 200 }]);
             expect(handling(modified).taxLines).toEqual([{ taxRate: 19, amount: 190 }]);
@@ -1153,7 +1180,7 @@ describe('SAP-style ERP pricing', () => {
                 ],
             };
             await withShippingMethod(calculator, async id => {
-                const modified = await modify({ shippingMethodIds: [id] });
+                const modified = await modify({ shippingMethods: [{ shippingMethodId: id }] });
                 expect(modified.shippingLines[0].shippingMethod.id).toBe(id);
                 expect(modified.shippingLines[0].discountedPriceWithTax).toBe(600);
                 expect(modified.shippingLines[0].taxLines).toEqual([{ taxRate: 20, amount: 100 }]);
@@ -1174,7 +1201,7 @@ describe('SAP-style ERP pricing', () => {
                     },
                 });
                 await setAddress();
-                await shopClient.query(SET_SHIPPING, { id: [id] });
+                await shopClient.query(SET_SHIPPING, { shippingMethods: [{ shippingMethodId: id }] });
                 await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
                 const { addPaymentToOrder } = await shopClient.query(ADD_PAYMENT, {
                     input: { method: singleStageRefundablePaymentMethod.code, metadata: {} },
@@ -1359,7 +1386,7 @@ describe('SAP-style ERP pricing', () => {
 
         it('G12: a store with a rounding unit of 0.10 configures a larger limit', async () => {
             sap.erp.configure({ roundingUnit: 10 });
-            limits.rounding = 5;
+            SapDocumentLayer.roundingLimit = 5;
             const order = await add(JAN, 1);
             expect(order.pricingStatus).toBe('FINAL');
             expect(order.pricingProblems).toEqual([]);

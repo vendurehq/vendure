@@ -878,8 +878,11 @@ describe('secret custom fields', () => {
                 }
             `;
             const SET_DRAFT_ORDER_SHIPPING_METHOD = gql`
-                mutation SetDraftOrderShippingMethodSecret($orderId: ID!, $shippingMethodId: ID!) {
-                    setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $shippingMethodId) {
+                mutation SetDraftOrderShippingMethodSecret(
+                    $orderId: ID!
+                    $shippingMethods: [ShippingMethodSelectionInput!]!
+                ) {
+                    setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: $shippingMethods) {
                         ... on Order {
                             id
                         }
@@ -946,7 +949,7 @@ describe('secret custom fields', () => {
                 });
                 await adminClient.query(SET_DRAFT_ORDER_SHIPPING_METHOD, {
                     orderId,
-                    shippingMethodId: 'T_1',
+                    shippingMethods: [{ shippingMethodId: 'T_1' }],
                 });
                 await adminClient.query(TRANSITION_ORDER_TO_STATE, {
                     id: orderId,

@@ -3274,7 +3274,7 @@ async function createDraftOrderWithVariant(
         );
         await client.gql(
             `mutation ($orderId: ID!, $methodId: ID!) {
-                setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $methodId) {
+                setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: [{ shippingMethodId: $methodId }]) {
                     ... on Order { id } ... on ErrorResult { errorCode message }
                 }
             }`,
@@ -3434,7 +3434,7 @@ async function createNewOrder(client: VendureAdminClient) {
     await client.gql(
         `
         mutation ($orderId: ID!, $methodId: ID!) {
-            setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $methodId) {
+            setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: [{ shippingMethodId: $methodId }]) {
                 ... on Order { id } ... on ErrorResult { errorCode message }
             }
         }
@@ -3653,7 +3653,7 @@ async function createAuthorizedOrder(
             // Other tests add Stores, so the request names the default SalesChannel (the default
             // Channel token of the e2e config)
             headers: {
-                'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+                'vendure-sales-channel-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
                 ...(shopToken ? { Authorization: `Bearer ${shopToken}` } : {}),
             },
             data: { query, variables },
@@ -3696,12 +3696,12 @@ async function createAuthorizedOrder(
     );
     const { eligibleShippingMethods } = await shopGql(`query { eligibleShippingMethods { id } }`);
     await shopGql(
-        `mutation ($ids: [ID!]!) {
-            setOrderShippingMethod(shippingMethodId: $ids) {
+        `mutation ($shippingMethods: [ShippingMethodSelectionInput!]!) {
+            setOrderShippingMethod(shippingMethods: $shippingMethods) {
                 ... on Order { id } ... on ErrorResult { errorCode message }
             }
         }`,
-        { ids: [eligibleShippingMethods[0].id] },
+        { shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }] },
     );
     await shopGql(
         `mutation {

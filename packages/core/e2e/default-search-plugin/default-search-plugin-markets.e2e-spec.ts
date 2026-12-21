@@ -34,8 +34,8 @@ import {
     MarketplaceFixture,
     setListingStatusDocument,
     setUpMarketplace,
-    upsertEntriesDocument,
 } from '../utils/marketplace-fixture';
+import { upsertPriceListEntries } from '../utils/price-list-entries';
 
 // Internal, so not in the public exports. Required by Node, as @vendure/core is, so that they are
 // the same classes which the server registered.
@@ -56,16 +56,16 @@ const deletePriceListDocument = graphql(`
 `);
 
 const addExclusionsDocument = graphql(`
-    mutation MarketsSearchAddExclusions($input: MarketExclusionsInput!) {
-        addMarketExclusions(input: $input) {
+    mutation MarketsSearchAddExclusions($input: MarketAssortmentInput!) {
+        addToMarketAssortment(input: $input) {
             id
         }
     }
 `);
 
 const removeExclusionsDocument = graphql(`
-    mutation MarketsSearchRemoveExclusions($input: MarketExclusionsInput!) {
-        removeMarketExclusions(input: $input) {
+    mutation MarketsSearchRemoveExclusions($input: MarketAssortmentInput!) {
+        removeFromMarketAssortment(input: $input) {
             id
         }
     }
@@ -243,12 +243,9 @@ describe('Default search plugin: updates per Store and Market', () => {
                 priority: 5,
             },
         });
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: createPriceList.id,
-            entries: [
-                { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2000 },
-            ],
-        });
+        await upsertPriceListEntries(adminClient, createPriceList.id, [
+            { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2000 },
+        ]);
         await settled();
         const megaMartId = String(numericId(m.megaMart.id));
         expect(await rewrittenSince(before)).toEqual([megaMartId]);
@@ -279,12 +276,9 @@ describe('Default search plugin: updates per Store and Market', () => {
                 validFrom: validFrom.toISOString(),
             },
         });
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: createPriceList.id,
-            entries: [
-                { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2500 },
-            ],
-        });
+        await upsertPriceListEntries(adminClient, createPriceList.id, [
+            { productVariantId: m.kettle.variantId, type: PriceListEntryType.FIXED_PRICE, price: 2500 },
+        ]);
         await settled();
         // Not valid yet, so its entries change no catalog price
         expect(await rewrittenSince(before)).toEqual([]);
@@ -298,7 +292,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         await settled();
     });
 
-    it('a Market exclusion disables the row in that Market, and removing it enables the row again', async () => {
+    it("putting a variant on a Market's assortment list disables its row in that Market, and taking it off enables the row again", async () => {
         const megaMartId = String(numericId(m.megaMart.id));
         const marketId = (await kettlePrices()).get(megaMartId)?.marketId as number;
         adminClient.setSalesChannelToken(m.megaMart.token);
@@ -324,7 +318,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         expect((await kettlePrices()).get(megaMartId)?.sellerId).toBe(numericId(m.bolt.id));
         await adminClient.query(setListingStatusDocument, {
             id: m.acme.kettleListingId,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
         await settled();
         expect((await kettlePrices()).get(megaMartId)?.sellerId).toBe(numericId(m.acme.id));
@@ -340,7 +334,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         });
         await adminClient.query(setListingStatusDocument, {
             id: createListing.id,
-            status: ListingStatus.APPROVED,
+            status: ListingStatus.LISTED,
         });
         await settled();
         const row = (await kettlePrices()).get(outletId);

@@ -125,7 +125,7 @@ describe('RequestContext scope', () => {
         it('is global, with no Store, Market or SalesChannel', () => {
             const ctx = RequestContext.empty();
             expect(ctx.isGlobal).toBe(true);
-            expect(ctx.permissionTarget).toBe('global');
+            expect(ctx.permissionTarget).toEqual({ kind: 'global' });
             for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
                 expect(() => ctx[accessor]).toThrow('error.request-context-global-without-store');
             }
@@ -162,7 +162,7 @@ describe('RequestContext scope', () => {
             const ctx = createCtx({ ...mirror('1'), isGlobal: true });
             expect(ctx.isGlobal).toBe(true);
             expect(ctx.storeId).toBe('1');
-            expect(ctx.permissionTarget).toBe('global');
+            expect(ctx.permissionTarget).toEqual({ kind: 'global' });
         });
 
         it('is true when set, even with a Store', () => {
@@ -257,7 +257,7 @@ describe('RequestContext scope', () => {
                 it('serializes only the ids and scalar columns of the scope', () => {
                     const scope = mirror('1');
                     Object.assign(scope.store, {
-                        globalCatalog: 'ALL',
+                        globalCatalog: 'ALL_EXCEPT',
                         trackInventory: true,
                         outOfStockThreshold: 0,
                     });

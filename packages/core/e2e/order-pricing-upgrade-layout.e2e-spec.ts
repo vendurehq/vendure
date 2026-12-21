@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { testConfig } from '@tools/e2e/test-config';
-import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from '@vendure/core';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
 import { V3_MIGRATION_ROUNDING } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_backfill_order';
 import { V4_UPGRADE_LAYOUT_1_COLUMNS } from '@vendure/core/dist/migration-utils/v4_0_upgrade_layout';
+import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from '@vendure/core/upgrade';
 import fs from 'fs-extra';
 import path from 'path';
 import { EntityMetadata, QueryRunner, Table, TableColumn, TableIndex } from 'typeorm';

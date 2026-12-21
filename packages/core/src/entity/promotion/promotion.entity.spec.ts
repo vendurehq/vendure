@@ -6,6 +6,7 @@ import { freeShipping } from '../../config/promotion/actions/free-shipping-actio
 import { orderFixedDiscount } from '../../config/promotion/actions/order-fixed-discount-action';
 import { productsPercentageDiscount } from '../../config/promotion/actions/product-percentage-discount-action';
 import { minimumOrderAmount } from '../../config/promotion/conditions/min-order-amount-condition';
+import { quotedLineAdjustmentAmount } from '../../service/helpers/order-pricing/order-pricing-steps';
 import { createRequestContext } from '../../testing/order-test-utils';
 import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
@@ -56,7 +57,7 @@ describe('Promotion', () => {
         });
         const ctx = createRequestContext({ pricesIncludeTax: quote.pricesIncludeTax });
         const adjustment = await promotion.apply(ctx, { orderLine });
-        return orderLine.getAdjustmentAmount(adjustment?.amount ?? 0, quote.pricesIncludeTax);
+        return quotedLineAdjustmentAmount(orderLine, adjustment?.amount ?? 0, quote.pricesIncludeTax);
     }
 
     it('rounds an item discount on a quoted line on the line total', async () => {

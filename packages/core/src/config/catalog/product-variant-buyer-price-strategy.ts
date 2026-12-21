@@ -96,7 +96,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  *
  * The strategy returns `undefined` when there is no price for this buyer, for example for "price on
  * request" or "log in to see prices". The `buyerPrice` query then gives `null`, and the variant's
- * `purchasable` field gives the reason `NO_BUYER_PRICE` (`PRICE_ON_REQUEST` in the Shop API). In the cart,
+ * `purchasable` field gives the reason `PRICE_ON_REQUEST`. In the cart,
  * `ProductVariantService.calculateBuyerPriceForOrder()` throws an {@link UnpurchasableVariantError}. Then:
  *
  * * A new OrderLine is not added: the mutation returns a `VariantNotPurchasableError`.
@@ -139,6 +139,20 @@ export interface ProductVariantBuyerPriceStrategy extends InjectableStrategy {
         productVariant: ProductVariant,
         args: ProductVariantBuyerPriceArgs,
     ): PriceCalculationResult | undefined | Promise<PriceCalculationResult | undefined>;
+
+    /**
+     * @description
+     * Whether a price preview can show the effect of a changed {@link PriceList} or Market price on
+     * the prices of this strategy: the price comes only from the PriceLists and Market prices that
+     * apply. When it isn't `true` for both this strategy and the {@link
+     * ProductVariantPriceCalculationStrategy}, a preview of such a change returns no price.
+     *
+     * A layer over a strategy that sets it has it too, unless the layer sets its own value. A layer
+     * whose price reads other data sets it to `false`.
+     *
+     * @since 4.0.0
+     */
+    readonly previewsPriceListChanges?: boolean;
 }
 
 /**

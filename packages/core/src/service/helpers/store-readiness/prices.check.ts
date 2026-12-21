@@ -1,73 +1,30 @@
-import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
-import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, ListingStatus, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
+import { Injector } from '../../../common/injector';
+import {
+    StoreReadinessCheck,
+    StoreReadinessCheckInput,
+    StoreReadinessFinding,
+    StoreReadinessSeverity,
+} from '../../../config/store-readiness/store-readiness-check';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
-import { Market } from '../../../entity/market/market.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
-import { catalogGateFailsCondition } from '../channel-enabled-checker/catalog-gates';
-import { PriceListResolutionScope, PriceListResolver } from '../price-list-resolver/price-list-resolver';
 import { sellerPriceListCondition } from '../price-list/store-price-lists';
+import { PriceListResolutionScope, PriceResolver } from '../price-resolver/price-resolver';
+import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
 
-import {
-    StoreReadinessFinding,
-    StoreReadinessInput,
-    StoreReadinessSeverity,
-    toFinding,
-} from './store-readiness-types';
-import { storeListsInCurrency, variantsInStore } from './variant-queries';
-
-export const missingPrices = defineError<{
-    store: Store;
-    marketCode: string;
-    currencyCode: CurrencyCode;
-    missing: number;
-}>({
-    code: 'store.market.missing-prices',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store, marketCode, currencyCode, missing }) =>
-        `${missing} product variant(s) in store "${store.code}" have no price in ${currencyCode} ` +
-        `in market "${marketCode}", so they cannot be bought there.`,
-});
-
-export const sellerListingsMissingPrices = defineError<{
-    store: Store;
-    sellerName: string;
-    currencyCode: CurrencyCode;
-    missing: number;
-}>({
-    code: 'store.seller-listings-missing-prices',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store, sellerName, currencyCode, missing }) =>
-        `${missing} approved listing(s) of seller "${sellerName}" in store "${store.code}" have no ` +
-        `price in ${currencyCode} in the seller's price lists, so their offers may not be purchasable ` +
-        `in that currency.`,
-});
-
-export const noMarkets = defineError<{ store: Store }>({
-    code: 'store.no-market',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store }) =>
-        `Store "${store.code}" has no market, so none of its product variants have a price.`,
-});
-
-export const pricesRiseWithQuantity = defineError<{ store: Store; variants: number; atLeast: boolean }>({
-    code: 'store.price-rises-with-quantity',
-    exit: COMMAND_EXIT_CODES.failed,
-    message: ({ store, variants, atLeast }) =>
-        `${atLeast ? 'At least ' : ''}${variants} product variant(s) in store "${store.code}" have a ` +
-        `price which rises with quantity, so buying more costs more per unit. Check the quantity tiers ` +
-        `of their price lists.`,
-});
+import { finding } from './store-readiness-types';
+import { listedVariants, storeListsInCurrency, unpricedVariants } from './variant-queries';
 
 /**
  * How many variants with quantity tiers, per currency, have their public price resolved to find
@@ -78,7 +35,7 @@ export const RISING_PRICE_SAMPLE = 500;
 /**
  * Every variant which the Store lists has a catalog price in each of its Markets, in the Market's
  * currency, and no price rises with quantity: an error for a missing price, as the shop's own
- * offer can't be bought. And every `APPROVED` Listing of a Seller in the Store has a price in each
+ * offer can't be bought. And every `LISTED` Listing of a Seller in the Store has a price in each
  * currency of the Store's Markets in the Seller's lists: a warning for each Seller, as the shop's
  * offer, or another Seller's, may still sell the variant. The Markets, validity and buyer targets
  * of the Seller's lists are not checked.
@@ -91,41 +48,57 @@ export const RISING_PRICE_SAMPLE = 500;
  * On Postgres, with 100,000 variants, 3 currencies and 5 Markets, the whole check took about 3
  * seconds.
  */
-export async function checkPrices(
-    { ctx, store, storeId }: StoreReadinessInput,
-    connection: TransactionalConnection,
-    priceListResolver: PriceListResolver,
-): Promise<StoreReadinessFinding[]> {
-    const markets = await connection
-        .getRepository(ctx, Market)
-        .find({ where: { storeId }, order: { id: 'ASC' } });
-    const target = { storeId: store.id, dashboardUrl: '/products' };
-    if (markets.length === 0) {
-        return [toFinding(noMarkets, StoreReadinessSeverity.ERROR, { store }, { storeId: store.id })];
-    }
-    // A Market sells in its own currency only, so the Store's currencies are its Markets'
-    const currencies = new Set(markets.map(market => market.currencyCode));
-    const findings: StoreReadinessFinding[] = [];
-    const rising = new Set<string>();
-    let sampled = false;
+export class PricesCheck implements StoreReadinessCheck {
+    readonly name = 'prices';
+    private connection: TransactionalConnection;
+    private priceResolver: PriceResolver;
 
-    for (const currencyCode of currencies) {
-        const tiers = await findTierQuantities(ctx, connection, storeId, currencyCode);
-        sampled ||= tiers.truncated;
-        for (const id of await findRisingTiers(ctx, connection, storeId, currencyCode)) {
-            rising.add(String(id));
+    init(injector: Injector) {
+        this.connection = injector.get(TransactionalConnection);
+        this.priceResolver = injector.get(PriceResolver);
+    }
+
+    async check(ctx: RequestContext, input: StoreReadinessCheckInput): Promise<StoreReadinessFinding[]> {
+        if (!input.store) {
+            return [];
         }
-        for (const market of markets.filter(m => m.currencyCode === currencyCode)) {
-            const scope = { storeId, marketId: market.id, currencyCode };
-            const missing = await unpricedVariants(ctx, connection, scope).getCount();
-            if (missing > 0) {
-                findings.push(
-                    toFinding(
-                        missingPrices,
-                        StoreReadinessSeverity.ERROR,
-                        { store, marketCode: market.code, currencyCode, missing },
-                        {
-                            ...target,
+        const { connection } = this;
+        const { store } = input;
+        const storeId = store.id;
+        // The findings follow the order in which the Markets were created
+        const markets = [...input.markets].sort((a, b) =>
+            String(a.id).localeCompare(String(b.id), undefined, { numeric: true }),
+        );
+        // A Market sells in its own currency only, so the Store's currencies are its Markets'
+        const currencies = new Set(markets.map(market => market.currencyCode));
+        const findings: StoreReadinessFinding[] = [];
+        const rising = new Set<string>();
+        let sampled = false;
+
+        for (const currencyCode of currencies) {
+            const tiers = await findTierQuantities(ctx, connection, storeId, currencyCode);
+            sampled ||= tiers.truncated;
+            for (const id of await findRisingTiers(ctx, connection, storeId, currencyCode)) {
+                rising.add(String(id));
+            }
+            for (const market of markets.filter(m => m.currencyCode === currencyCode)) {
+                const scope = { storeId, marketId: market.id, currencyCode };
+                const missing = await unpricedVariants(ctx, connection, scope).getCount();
+                if (missing > 0) {
+                    findings.push(
+                        finding(ctx, {
+                            code: 'store.market.missing-prices',
+                            severity: StoreReadinessSeverity.ERROR,
+                            messageKey: 'missing-prices',
+                            variables: {
+                                store: store.code,
+                                market: market.code,
+                                currencyCode,
+                                missing: String(missing),
+                            },
+                            storeId: store.id,
+                            entityType: 'Market',
+                            entityId: market.id,
                             missingPrices: {
                                 storeId: store.id,
                                 marketId: market.id,
@@ -133,36 +106,37 @@ export async function checkPrices(
                                 currencyCode,
                                 totalItems: missing,
                             },
-                        },
-                    ),
-                );
-            }
-            for (const id of await findRisingPrices(ctx, priceListResolver, scope, tiers.quantities)) {
-                rising.add(id);
+                        }),
+                    );
+                }
+                for (const id of await findRisingPrices(ctx, this.priceResolver, scope, tiers.quantities)) {
+                    rising.add(id);
+                }
             }
         }
+        if (rising.size) {
+            findings.push(
+                finding(ctx, {
+                    code: 'store.price-rises-with-quantity',
+                    severity: StoreReadinessSeverity.WARNING,
+                    messageKey: sampled ? 'price-rises-with-quantity-sampled' : 'price-rises-with-quantity',
+                    variables: { store: store.code, variants: String(rising.size) },
+                    storeId: store.id,
+                }),
+            );
+        }
+        findings.push(...(await checkSellerListingPrices(ctx, connection, store, currencies)));
+        return findings;
     }
-    if (rising.size) {
-        findings.push(
-            toFinding(
-                pricesRiseWithQuantity,
-                StoreReadinessSeverity.WARNING,
-                { store, variants: rising.size, atLeast: sampled },
-                target,
-            ),
-        );
-    }
-    findings.push(...(await checkSellerListingPrices(ctx, connection, store, storeId, currencies)));
-    return findings;
 }
 
 async function checkSellerListingPrices(
     ctx: RequestContext,
     connection: TransactionalConnection,
     store: Store,
-    storeId: ID,
     currencies: Set<CurrencyCode>,
 ): Promise<StoreReadinessFinding[]> {
+    const storeId = store.id;
     const findings: StoreReadinessFinding[] = [];
     for (const currencyCode of currencies) {
         // One query per currency, counting the Listings without a price per Seller
@@ -181,7 +155,7 @@ async function checkSellerListingPrices(
             .innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
             .innerJoin(Seller, 'seller', 'seller.id = listing.sellerId')
             .where('listing.storeId = :storeId', { storeId })
-            .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED })
+            .andWhere('listing.status = :listed', { listed: ListingStatus.LISTED })
             .andWhere('variant.deletedAt IS NULL')
             .andWhere(`NOT EXISTS ${priced}`, { priceCurrencyCode: currencyCode })
             .select('seller.id', 'sellerId')
@@ -191,84 +165,26 @@ async function checkSellerListingPrices(
             .addGroupBy('seller.name')
             .orderBy('seller.id', 'ASC')
             .getRawMany<{ sellerId: string | number; sellerName: string; missing: string | number }>();
-        for (const { sellerName, missing } of rows) {
+        for (const { sellerId, sellerName, missing } of rows) {
             findings.push(
-                toFinding(
-                    sellerListingsMissingPrices,
-                    StoreReadinessSeverity.WARNING,
-                    { store, sellerName, currencyCode, missing: Number(missing) },
-                    { storeId: store.id },
-                ),
+                finding(ctx, {
+                    code: 'store.seller-listings-missing-prices',
+                    severity: StoreReadinessSeverity.WARNING,
+                    messageKey: 'seller-listings-missing-prices',
+                    variables: {
+                        store: store.code,
+                        sellerName,
+                        currencyCode,
+                        missing: String(Number(missing)),
+                    },
+                    storeId: store.id,
+                    entityType: 'Seller',
+                    entityId: sellerId,
+                }),
             );
         }
     }
     return findings;
-}
-
-function listedVariants(ctx: RequestContext, connection: TransactionalConnection, storeId: ID) {
-    return variantsInStore(ctx, connection, storeId).andWhere('variant.deletedAt IS NULL');
-}
-
-/**
- * A query of the listed variants without a catalog price in the Market, at the alias `variant`,
- * which resolves no price. A variant has one exactly when it has a fixed entry at quantity 1 in a
- * public list which applies: a percentage only changes a price which such an entry gives. These are
- * the conditions of the `PriceListResolver`, which must change with them. A variant which the
- * Market excludes is left out, by the gate the purchasable status uses.
- *
- * The `store.market.missing-prices` finding counts this query, and `storeReadinessMissingPrices`
- * pages through it, so the count and the list cannot disagree.
- *
- * @internal
- */
-export function unpricedVariants(
-    ctx: RequestContext,
-    connection: TransactionalConnection,
-    { storeId, marketId, currencyCode }: PriceListResolutionScope,
-): SelectQueryBuilder<ProductVariant> {
-    const qb = listedVariants(ctx, connection, storeId).innerJoin('variant.product', 'pricedProduct');
-    const publicTarget = qb
-        .subQuery()
-        .select('1')
-        .from(PriceListTarget, 'target')
-        .where('target.priceListId = list.id')
-        .andWhere('target.type = :publicTarget')
-        .getQuery();
-    const price = qb
-        .subQuery()
-        .select('1')
-        .from(PriceListEntry, 'entry')
-        .innerJoin('entry.priceList', 'list')
-        .leftJoin('list.markets', 'listMarket')
-        .where('entry.productVariantId = variant.id')
-        .andWhere('entry.minQuantity = 1')
-        .andWhere('entry.type = :fixedPrice')
-        .andWhere('list.currencyCode = :currencyCode')
-        .andWhere('list.enabled = :listEnabled')
-        .andWhere('list.ownerSellerId IS NULL')
-        .andWhere(
-            '(list.ownerStoreId = :storeId OR (list.ownerStoreId IS NULL ' +
-                'AND pricedProduct.ownerStoreId IS NULL AND pricedProduct.ownerSellerId IS NULL))',
-        )
-        .andWhere('(list.validFrom IS NULL OR list.validFrom <= :now)')
-        .andWhere('(list.validUntil IS NULL OR list.validUntil > :now)')
-        .andWhere('(listMarket.id IS NULL OR listMarket.id = :marketId)')
-        .andWhere(`EXISTS ${publicTarget}`)
-        .getQuery();
-    // A variant the Market excludes cannot be bought there with a price either, so it is no gap
-    const excluded = catalogGateFailsCondition(qb, { marketId }, 'variant', 'MARKET_EXCLUDED');
-    if (excluded) {
-        qb.andWhere(`NOT ${excluded}`);
-    }
-    return qb.andWhere(`NOT EXISTS ${price}`).setParameters({
-        publicTarget: PUBLIC_BUYER_TARGET_TYPE,
-        fixedPrice: PriceListEntryType.FIXED_PRICE,
-        listEnabled: true,
-        currencyCode,
-        storeId,
-        marketId,
-        now: new Date(),
-    });
 }
 
 /**
@@ -356,7 +272,7 @@ async function findRisingTiers(
  */
 export async function findRisingPrices(
     ctx: RequestContext,
-    priceListResolver: PriceListResolver,
+    priceResolver: PriceResolver,
     scope: PriceListResolutionScope,
     tiers: Map<ID, number[]>,
 ): Promise<string[]> {
@@ -366,7 +282,7 @@ export async function findRisingPrices(
     if (items.length === 0) {
         return [];
     }
-    const prices = await priceListResolver.resolveBuyerPrices(ctx, items, { ...scope, targetKeys: [] });
+    const prices = await priceResolver.resolveBuyerPrices(ctx, items, { ...scope, targetKeys: [] });
     const previous = new Map<string, number>();
     const rising = new Set<string>();
     items.forEach(({ productVariantId }, i) => {

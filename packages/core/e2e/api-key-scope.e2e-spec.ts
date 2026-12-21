@@ -2,7 +2,6 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
-import { ApiKeyService, RequestContextService, TransactionalConnection, User } from '@vendure/core';
 import { CreatedStore, createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,7 +24,7 @@ describe('API-key scope', () => {
     const adminApiUrl = () =>
         `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
     const apiKeyHeader = String(config.authOptions.apiKeyHeaderKey);
-    const channelTokenHeader = String(config.apiOptions.channelTokenKey);
+    const channelTokenHeader = String(config.apiOptions.salesChannelTokenKey);
     const DEFAULT_TOKEN = 'e2e-default-channel';
 
     let storeB: CreatedStore;
@@ -171,23 +170,6 @@ describe('API-key scope', () => {
         expect(assignRolesToUser.roleAssignments.map(a => a.scope.kind).sort()).toEqual(['SELLER', 'STORE']);
     });
 
-    it('a key created in a Store with roleIds holds the roles in that Store', async () => {
-        await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(storeB.token);
-        const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
-            input: {
-                roleIds: [readerRoleId],
-                translations: [{ languageCode: LanguageCode.en, name: 'b key' }],
-            },
-        });
-        adminClient.setChannelToken(DEFAULT_TOKEN);
-        const apiKey = await getApiKeyUser(createApiKey.entityId);
-
-        expect(apiKey.user.roleAssignments.map(a => a.scope)).toEqual([
-            { kind: 'STORE', storeId: storeB.storeId, sellerId: null },
-        ]);
-    });
-
     describe('visibility', () => {
         beforeAll(async () => {
             adminClient.setChannelToken(storeB.token);
@@ -323,63 +305,6 @@ describe('API-key scope', () => {
             expect(rotateApiKey.apiKey).toBeTruthy();
             const { deleteApiKeys } = await adminClient.query(DELETE_API_KEYS, { ids: [keyId] });
             expect(deleteApiKeys[0].result).toBe('DELETED');
-        });
-
-        it('enforces UpdateApiKey at target scopes in deprecated updateApiKey(roleIds)', async () => {
-            adminClient.setChannelToken(null);
-            await adminClient.asSuperAdmin();
-            const { createRole: keyReaderRole } = await adminClient.query(CREATE_ROLE, {
-                input: {
-                    code: 'api-key-scope-check-reader',
-                    description: '',
-                    permissions: [Permission.ReadApiKey],
-                },
-            });
-            const { createApiKey: scopedStoreBKey } = await adminClient.query(CREATE_API_KEY, {
-                input: {
-                    ...keyInput('store-b-key'),
-                    roleAssignments: [{ roleId: keyReaderRole.id, scope: storeScope(storeB.storeId) }],
-                },
-            });
-
-            // Fetch superAdminRole while still SuperAdmin
-            const { roles } = await adminClient.query(GET_ROLES);
-            const superAdminRole = roles.items.find(r => r.code === SUPER_ADMIN_ROLE_CODE);
-            if (!superAdminRole) {
-                throw new Error('SuperAdmin role not found');
-            }
-
-            // partialAdmin holds ReadApiKey globally (so they can manage scopedStoreBKey and can grant
-            // keyReaderRole globally) and UpdateApiKey in storeB ONLY.
-            // 1) In storeB, trying to add SuperAdmin (global scope) via deprecated roleIds must fail
-            //    with ForbiddenError because partialAdmin lacks global UpdateApiKey.
-            adminClient.setChannelToken(storeB.token);
-            await adminClient.asUserWithCredentials(partialAdmin.emailAddress, partialAdmin.password);
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(UPDATE_API_KEY, {
-                    input: {
-                        id: scopedStoreBKey.entityId,
-                        roleIds: [keyReaderRole.id, superAdminRole.id],
-                    },
-                });
-            }, 'You are not currently authorized to perform this action')();
-
-            // 2) Even in a global context where partialAdmin CAN grant keyReaderRole globally,
-            //    replaceRolesFromRoleIds must reject because partialAdmin lacks global UpdateApiKey.
-            const connection = server.app.get(TransactionalConnection);
-            const partialUser = await connection.rawConnection
-                .getRepository(User)
-                .findOneOrFail({ where: { identifier: partialAdmin.emailAddress } });
-            const globalCtx = await server.app
-                .get(RequestContextService)
-                .create({ apiType: 'admin', user: partialUser, isGlobal: true });
-            const apiKeyService = server.app.get(ApiKeyService);
-            await assertThrowsWithMessage(async () => {
-                await apiKeyService.update(globalCtx, {
-                    id: scopedStoreBKey.entityId.replace('T_', ''),
-                    roleIds: [keyReaderRole.id.replace('T_', '')],
-                });
-            }, 'error.forbidden')();
         });
     });
 });

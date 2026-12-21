@@ -118,7 +118,6 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     discounts: Discount[]
     setEmptyCharges() => ;
     addAdjustment(adjustment: Adjustment) => ;
-    setQuantityRescalingAdjustments(newQuantity: number) => ;
     clearAdjustments(type?: AdjustmentType) => ;
     getUnitPriceForPromotion(withTax: boolean) => number;
 }
@@ -428,17 +427,6 @@ left to discount.
 <MemberInfo kind="method" type={`(adjustment: Adjustment) => `}   />
 
 
-### setQuantityRescalingAdjustments
-
-<MemberInfo kind="method" type={`(newQuantity: number) => `}   />
-
-Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
-the gross `amountWithTax`) to match: each stored adjustment is a total for the current
-quantity. Used where an order modification lowers a line's quantity, before the Order is
-priced again with its promotions frozen.
-
-A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
-record of the discount that had applied is kept for plugins and accounting exports.
 ### clearAdjustments
 
 <MemberInfo kind="method" type={`(type?: AdjustmentType) => `}   />

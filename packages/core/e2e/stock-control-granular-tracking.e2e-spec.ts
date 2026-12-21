@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
- * #2908: granular `trackInventory` controls, run with the MultiChannelStockLocationStrategy.
+ * #2908: granular `trackInventory` controls, run with the MultiStoreStockLocationStrategy.
  * The DefaultStockLocationStrategy is covered by stock-control-granular-tracking-default.e2e-spec.ts.
  *
  * Covers:
@@ -18,7 +18,7 @@ import {
     LanguageCode,
     manualFulfillmentHandler,
     mergeConfig,
-    MultiChannelStockLocationStrategy,
+    MultiStoreStockLocationStrategy,
     NoStockReservationStrategy,
     StockLevelService,
     StockShortfallEvent,
@@ -207,8 +207,8 @@ const ELIGIBLE_SHIPPING = graphqlShop(`
 `);
 
 const SET_SHIPPING = graphqlShop(`
-    mutation GranularSetShipping($id: [ID!]!) {
-        setOrderShippingMethod(shippingMethodId: $id) {
+    mutation GranularSetShipping($shippingMethods: [ShippingMethodSelectionInput!]!) {
+        setOrderShippingMethod(shippingMethods: $shippingMethods) {
             ... on Order {
                 id
             }
@@ -354,7 +354,7 @@ describe('Stock control: granular trackInventory', () => {
                 paymentMethodHandlers: [testSuccessfulPaymentMethod],
             },
             catalogOptions: {
-                stockLocationStrategy: new MultiChannelStockLocationStrategy(),
+                stockLocationStrategy: new MultiStoreStockLocationStrategy(),
             },
             // These tests check the stock behaviour without stock reservations
             orderOptions: {
@@ -437,7 +437,9 @@ describe('Stock control: granular trackInventory', () => {
         });
         await shopClient.query(SET_ADDRESS, { input: { streetLine1: '1 Test St', countryCode: 'GB' } });
         const { eligibleShippingMethods } = await shopClient.query(ELIGIBLE_SHIPPING);
-        await shopClient.query(SET_SHIPPING, { id: [eligibleShippingMethods[0].id] });
+        await shopClient.query(SET_SHIPPING, {
+            shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+        });
         const { transitionOrderToState } = await shopClient.query(TRANSITION, { state: 'ArrangingPayment' });
         if (!('state' in transitionOrderToState!) || transitionOrderToState.state !== 'ArrangingPayment') {
             throw new Error(`transition failed: ${JSON.stringify(transitionOrderToState)}`);
@@ -687,7 +689,7 @@ describe('Stock control: granular trackInventory', () => {
             expect((addItemToOrder as any).lines?.[0]?.quantity).toBe(500);
         });
 
-        // OSS-1299 — a variant with useGlobalOutOfStockThreshold uses the outOfStockThreshold of
+        // OSS-1299 — a variant with useStoreOutOfStockThreshold uses the outOfStockThreshold of
         // the Store it is sold in (before v4.0: the GlobalSettings value, in every Store)
         it('applies the outOfStockThreshold of the Store the variant is sold in', async () => {
             const quantityAvailable = async (channelToken: string) => {
@@ -701,7 +703,7 @@ describe('Stock control: granular trackInventory', () => {
                 return (addItemToOrder as any).quantityAvailable as number;
             };
             await adminClient.query(UPDATE_VARIANT, {
-                input: [{ id: 'T_3', useGlobalOutOfStockThreshold: true }],
+                input: [{ id: 'T_3', useStoreOutOfStockThreshold: true }],
             });
             await adminClient.query(UPDATE_STORE, { input: { id: channelBId, trackInventory: true } });
             try {
@@ -747,7 +749,7 @@ describe('Stock control: granular trackInventory', () => {
         // in which it is tracked applies, whichever Store the admin is in
         it('limits stockOnHand by the lowest threshold of the Stores which track the variant', async () => {
             await adminClient.query(UPDATE_VARIANT, {
-                input: [{ id: 'T_3', useGlobalOutOfStockThreshold: true, trackInventory: 'INHERIT' as any }],
+                input: [{ id: 'T_3', useStoreOutOfStockThreshold: true, trackInventory: 'INHERIT' as any }],
             });
             // The default Store does not track T_3, so its leftover threshold has no effect.
             await adminClient.query(UPDATE_STORE, {
@@ -911,7 +913,7 @@ describe('Stock control: granular trackInventory', () => {
                     {
                         id: 'T_2',
                         trackInventory: 'FALSE' as any,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         outOfStockThreshold: 5,
                         stockLevels: [{ stockLocationId: defaultLocationId, trackInventory: 'TRUE' }] as any,
                     },
@@ -927,7 +929,7 @@ describe('Stock control: granular trackInventory', () => {
                         {
                             id: 'T_2',
                             trackInventory: 'TRUE' as any,
-                            useGlobalOutOfStockThreshold: true,
+                            useStoreOutOfStockThreshold: true,
                             outOfStockThreshold: 0,
                             stockLevels: [
                                 { stockLocationId: defaultLocationId, trackInventory: 'INHERIT' },

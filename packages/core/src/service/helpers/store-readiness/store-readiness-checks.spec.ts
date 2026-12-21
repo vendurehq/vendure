@@ -1,65 +1,121 @@
-import { isValidErrorCode } from '@vendure/common/lib/command';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_PASSWORD } from '@vendure/common/lib/shared-constants';
+import i18next from 'i18next';
+import ICU from 'i18next-icu';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import { Injector } from '../../../common/injector';
+import { ConfigService } from '../../../config/config.service';
+import {
+    StoreReadinessCheck,
+    StoreReadinessCheckInput,
+    StoreReadinessSharedInput,
+    StoreReadinessStoreInput,
+} from '../../../config/store-readiness/store-readiness-check';
 import { AddressBasedTaxZoneStrategy } from '../../../config/tax/address-based-tax-zone-strategy';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
-import { checkFailed } from '../../services/store-readiness.service';
-import { catalogGateFailsCondition } from '../channel-enabled-checker/catalog-gates';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
+import en from '../../../i18n/messages/en.json';
+import { OrderTestingService } from '../../services/order-testing.service';
+import { PaymentMethodService } from '../../services/payment-method.service';
+import { ShippingMethodService } from '../../services/shipping-method.service';
+import { StockLocationService } from '../../services/stock-location.service';
+import { TaxRateService } from '../../services/tax-rate.service';
+import { PasswordCipher } from '../password-cipher/password-cipher';
+import { PriceResolver } from '../price-resolver/price-resolver';
+import { catalogGateFailsCondition } from '../store-enabled-checker/catalog-gates';
 
-import * as defaultZonesModule from './default-zones.check';
-import { checkDefaultZones } from './default-zones.check';
-import * as marketTaxCountryModule from './market-tax-country.check';
-import { checkMarketTaxCountry } from './market-tax-country.check';
-import * as paymentMethodsModule from './payment-methods.check';
-import { checkPaymentMethods } from './payment-methods.check';
-import * as pricesModule from './prices.check';
-import { checkPrices, findRisingPrices } from './prices.check';
-import * as searchIndexModule from './search-index.check';
-import { checkSearchIndex } from './search-index.check';
-import * as shippingZonesModule from './shipping-zones';
-import { findShippingZones, sampleCountryCode } from './shipping-zones';
-import * as shippingModule from './shipping.check';
-import { checkShipping } from './shipping.check';
-import * as stockLocationsModule from './stock-locations.check';
+import { DefaultZonesCheck } from './default-zones.check';
+import { MarketTaxCountryCheck } from './market-tax-country.check';
+import { PaymentMethodsCheck } from './payment-methods.check';
+import { findRisingPrices, PricesCheck } from './prices.check';
+import { SearchIndexCheck } from './search-index.check';
+import { ShippingZonesCheck } from './shipping-zones';
+import { ShippingCheck } from './shipping.check';
 import {
-    checkMarketStockLocations,
-    checkSalesChannelStockLocations,
-    checkStockLocations,
+    MarketStockLocationsCheck,
+    SalesChannelStockLocationsCheck,
+    StockLocationsCheck,
 } from './stock-locations.check';
-import { StoreReadinessInput } from './store-readiness-types';
-import * as superadminModule from './superadmin-credentials.check';
-import { checkSuperadminCredentials } from './superadmin-credentials.check';
-import * as taxInclusiveRatesModule from './tax-inclusive-rates.check';
-import { checkTaxInclusiveRates } from './tax-inclusive-rates.check';
-import * as taxRateOverlapsModule from './tax-rate-overlaps.check';
-import { checkTaxRateOverlaps } from './tax-rate-overlaps.check';
-import * as taxRatesModule from './tax-rates.check';
-import { checkTaxRates } from './tax-rates.check';
+import {
+    findShippingZones,
+    sampleCountryCode,
+    translate as translateReadiness,
+} from './store-readiness-types';
+import { SuperadminCredentialsCheck } from './superadmin-credentials.check';
+import { TaxInclusiveRatesCheck } from './tax-inclusive-rates.check';
+import { TaxRateOverlapsCheck } from './tax-rate-overlaps.check';
+import { TaxRatesCheck } from './tax-rates.check';
 
 // variantsInStore() and countIndexedVariants() limit the variant queries to the Store with SQL subqueries, which the query
 // builder stand-ins below do not build. The e2e tests cover that condition.
-vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
-    ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
+vi.mock('../store-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../store-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 // The Market exclusions too: they read the junction tables from the connection's metadata
-vi.mock('../channel-enabled-checker/catalog-gates', async importOriginal => ({
-    ...(await importOriginal<typeof import('../channel-enabled-checker/catalog-gates')>()),
+vi.mock('../store-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../store-enabled-checker/catalog-gates')>()),
     catalogGateFailsCondition: vi.fn(() => '1 = 0'),
 }));
 
-const ctx = {} as any;
+// The messages are the English texts of en.json, translated as a request does.
+const i18n = i18next.createInstance().use(ICU);
+// Synchronous, as the resources are given inline
+void i18n.init({
+    initAsync: false,
+    lng: 'en',
+    resources: { en: { translation: en } },
+    nsSeparator: false,
+    interpolation: { escapeValue: false },
+});
+const translate = (key: string, variables?: Record<string, unknown>) => i18n.t(key, variables as any);
+
 /** The context each sample order gets, so a cached tax zone does not carry over. */
 const freshCtx = { fresh: true } as any;
+
+/** A context in the default Market of the input, with every permission. */
+function ctxFor(readiness: StoreReadinessCheckInput): any {
+    const defaultMarket = readiness.store ? readiness.defaultMarket : undefined;
+    return { translate, requireMarket: () => defaultMarket, userHasPermissions: () => true };
+}
+
+/** A fake injector that gives the services of the check by their class. */
+function injector(...services: Array<[unknown, unknown]>): Injector {
+    const map = new Map(services);
+    return {
+        get: (token: unknown) => {
+            if (!map.has(token)) {
+                throw new Error(`No service for ${String((token as any)?.name ?? token)}`);
+            }
+            return map.get(token);
+        },
+    } as unknown as Injector;
+}
+
+/** The check, set up with its services, and `run()` to call it in the context of its input. */
+function setup<T extends StoreReadinessCheck>(check: T, ...services: Array<[unknown, unknown]>) {
+    void check.init?.(injector(...services));
+    return {
+        check,
+        run: (readiness: StoreReadinessSharedInput | StoreReadinessStoreInput) =>
+            check.check(ctxFor(readiness), readiness),
+    };
+}
+
+/** The input for the setup that no Store owns. */
+function shared(zones: any[] = [], shippingZones = zones): StoreReadinessSharedInput {
+    return { zones, shippingZones };
+}
 
 function country(code: string, enabled = true) {
     return { id: `country-${code}`, code, enabled, type: 'country' } as any;
 }
 
-function zone(id: string, members: any[]) {
-    return { id, name: `Zone ${id}`, members } as any;
+function zone(id: string, members: any[], ownerStoreId: number | null = null) {
+    return { id, name: `Zone ${id}`, members, ownerStoreId } as any;
 }
 
 function market(overrides: Record<string, unknown> = {}) {
@@ -82,12 +138,10 @@ function market(overrides: Record<string, unknown> = {}) {
     };
 }
 
-function input(overrides: Partial<StoreReadinessInput> = {}): StoreReadinessInput {
+function input(overrides: Partial<StoreReadinessStoreInput> = {}): StoreReadinessStoreInput {
     const zones = [zone('z1', [country('DE')])];
     const defaultMarket = overrides.defaultMarket ?? market();
-    const result: StoreReadinessInput = {
-        ctx,
-        callerStoreId: 1,
+    return {
         newContext: () => Promise.resolve(freshCtx),
         store: {
             id: 1,
@@ -95,15 +149,12 @@ function input(overrides: Partial<StoreReadinessInput> = {}): StoreReadinessInpu
             defaultMarketId: 'm-default',
             defaultLanguageCode: LanguageCode.en,
         } as any,
-        storeId: 1,
-        allZones: zones,
+        zones,
         shippingZones: zones,
         defaultMarket,
         markets: [defaultMarket],
         ...overrides,
     };
-    // The context of the check is in the default Market of the Store
-    return overrides.ctx ? result : { ...result, ctx: { ...ctx, requireMarket: () => result.defaultMarket } };
 }
 
 /** A TypeORM query builder stand-in: every chained call returns it, and the terminal calls resolve. */
@@ -129,78 +180,106 @@ function queryBuilder(results: {
     return builder;
 }
 
-describe('store readiness codes', () => {
-    it('are namespaced, lower-case and unique, in every module that defines them', () => {
-        // Every coded error exported by a check module, and the service's own, so a new one is covered.
-        const modules = [
-            marketTaxCountryModule,
-            defaultZonesModule,
-            paymentMethodsModule,
-            pricesModule,
-            searchIndexModule,
-            shippingModule,
-            shippingZonesModule,
-            stockLocationsModule,
-            superadminModule,
-            taxInclusiveRatesModule,
-            taxRateOverlapsModule,
-            taxRatesModule,
-            { checkFailed },
-        ];
-        const codes = modules.flatMap(module =>
-            Object.values(module)
-                .filter(
-                    value =>
-                        typeof value === 'object' && value !== null && 'code' in value && 'exit' in value,
-                )
-                .map(value => (value as { code: string }).code),
+describe('store readiness messages and codes', () => {
+    const dir = __dirname;
+    const sources = [
+        ...readdirSync(dir)
+            .filter(file => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+            .map(file => readFileSync(path.join(dir, file), 'utf8')),
+        readFileSync(path.join(dir, '../../services/store-readiness.service.ts'), 'utf8'),
+    ].join('\n');
+
+    it('every message of en.json is used by a check or by the service', () => {
+        const unused = Object.keys(en.message['store-readiness']).filter(
+            key => !sources.includes(`'${key}'`),
         );
-        expect(codes.length).toBe(25);
-        expect(codes.filter(code => !code.startsWith('store.') || !isValidErrorCode(code))).toEqual([]);
+        expect(unused).toEqual([]);
+    });
+
+    // A script's context has no translation function, and translates a key to the key itself
+    it('translates with the server messages when the context has no translation of its own', async () => {
+        await i18next.use(ICU).init({
+            initAsync: false,
+            lng: 'en',
+            fallbackLng: 'en',
+            resources: { en: { translation: en } },
+            nsSeparator: false,
+            interpolation: { escapeValue: false },
+        });
+        const scriptCtx = { translate: (key: string) => key, languageCode: 'en' } as any;
+        expect(translateReadiness(scriptCtx, 'no-market', { store: 'second' })).toBe(
+            'Store "second" has no market, so none of its product variants have a price.',
+        );
+    });
+
+    it('every finding code is namespaced, lower-case and unique', () => {
+        const codes = [...sources.matchAll(/code: '(store\.[^']+)'/g)].map(match => match[1]);
+        expect(codes.length).toBeGreaterThan(20);
+        expect(codes.filter(code => !/^store\.[a-z]+([.-][a-z]+)*$/.test(code))).toEqual([]);
         expect(new Set(codes).size).toBe(codes.length);
     });
 });
 
-describe('checkDefaultZones', () => {
-    it('reports both missing default zones of a Market', () => {
-        const findings = checkDefaultZones(
+const checkDefaultZones = (readiness: StoreReadinessStoreInput) =>
+    setup(new DefaultZonesCheck()).run(readiness);
+
+describe('DefaultZonesCheck', () => {
+    it('reports both missing default zones of a Market', async () => {
+        const findings = await checkDefaultZones(
             input({ defaultMarket: market({ defaultTaxZone: null, defaultShippingZone: null }) }),
         );
         expect(findings.map(f => f.code)).toEqual([
             'store.market.no-default-tax-zone',
             'store.market.no-default-shipping-zone',
         ]);
-        expect(findings[0]).toMatchObject({ severity: 'ERROR', storeId: 1, dashboardUrl: '/markets' });
+        expect(findings[0]).toMatchObject({
+            severity: 'ERROR',
+            storeId: 1,
+            entityType: 'Market',
+            entityId: 'm-default',
+        });
         expect(findings[0].message).toContain('Market "default" of store "default"');
         expect(findings[0].fixes).toEqual([]);
     });
 
-    it('checks every Market of the Store the same way, and reports nothing when both are set', () => {
+    it('checks every Market of the Store the same way, and reports nothing when both are set', async () => {
         const eu = market({ id: 'eu', code: 'eu', defaultTaxZone: null });
-        const findings = checkDefaultZones(input({ markets: [market(), eu] }));
+        const findings = await checkDefaultZones(input({ markets: [market(), eu] }));
         expect(findings.map(f => f.code)).toEqual(['store.market.no-default-tax-zone']);
         expect(findings[0].message).toContain('Market "eu"');
-        expect(checkDefaultZones(input())).toEqual([]);
+        expect(await checkDefaultZones(input())).toEqual([]);
+        expect(await checkDefaultZones(shared() as any)).toEqual([]);
     });
 });
 
-describe('findShippingZones', () => {
-    it('keeps zones with an enabled country and warns about the others', () => {
-        const { shippingZones, findings } = findShippingZones([
-            zone('z1', [country('DE'), country('AT', false)]),
-            zone('z2', [country('FR', false)]),
-            zone('z3', []),
+describe('findShippingZones and ShippingZonesCheck', () => {
+    const zones = [
+        zone('z1', [country('DE'), country('AT', false)]),
+        zone('z2', [country('FR', false)]),
+        zone('z3', []),
+    ];
+
+    it('keeps zones with an enabled country', () => {
+        expect(findShippingZones(zones).map(z => z.id)).toEqual(['z1']);
+    });
+
+    it('warns about the global zones with no enabled country, for the shared setup', async () => {
+        const findings = await setup(new ShippingZonesCheck()).run(shared(zones));
+        expect(findings.map(f => [f.code, f.severity, f.entityType, f.entityId, f.storeId])).toEqual([
+            ['store.zone.no-enabled-country', 'WARNING', 'Zone', 'z2', undefined],
+            ['store.zone.no-enabled-country', 'WARNING', 'Zone', 'z3', undefined],
         ]);
-        expect(shippingZones.map(z => z.id)).toEqual(['z1']);
-        expect(findings.map(f => [f.code, f.severity, f.zoneId])).toEqual([
-            ['store.zone.no-enabled-country', 'WARNING', 'z2'],
-            ['store.zone.no-enabled-country', 'WARNING', 'z3'],
-        ]);
-        expect(findings[0].fixes[0]).toMatchObject({
-            path: ['admin_enable_countries'],
-            input: { codes: ['FR'] },
-        });
-        expect(findings[1].fixes[0]).toMatchObject({ path: ['admin_update_zone'] });
+        expect(findings[0].fixes[0]).toMatchObject({ id: 'country.enable', input: { codes: ['FR'] } });
+        expect(findings[1].fixes[0]).toMatchObject({ id: 'zone.update-members', input: { id: 'z3' } });
+    });
+
+    it('warns about the zones a Store owns, for that Store, and about the global ones for no Store', async () => {
+        const mixed = [zone('global', [], null), zone('owned', [], 1)];
+        const check = setup(new ShippingZonesCheck());
+        const forStore = await check.run(input({ zones: mixed, shippingZones: [] }));
+        expect(forStore.map(f => [f.entityId, f.storeId])).toEqual([['owned', 1]]);
+        const forShared = await check.run(shared(mixed));
+        expect(forShared.map(f => [f.entityId, f.storeId])).toEqual([['global', undefined]]);
     });
 
     it('samples the first enabled country by code', () => {
@@ -219,7 +298,33 @@ const defaultStrategy = {
     determineTaxZone: (_ctx: unknown, _zones: unknown, ch: any) => ch.defaultTaxZone,
 } as any;
 
-describe('checkTaxRates', () => {
+/** The check, set up with the services it reads from the injector. */
+const checkTaxRates = (
+    readiness: StoreReadinessStoreInput,
+    deps: { connection: any; taxRateService: any; taxZoneStrategy: any },
+) =>
+    setup(
+        new TaxRatesCheck(),
+        [TransactionalConnection, deps.connection],
+        [TaxRateService, deps.taxRateService],
+        [ConfigService, { taxOptions: { taxZoneStrategy: deps.taxZoneStrategy } }],
+    ).run(readiness);
+
+const checkTaxInclusiveRates = (
+    readiness: StoreReadinessStoreInput,
+    deps: { connection: any; taxRateService: any; taxZoneStrategy: any },
+) =>
+    setup(
+        new TaxInclusiveRatesCheck(),
+        [TransactionalConnection, deps.connection],
+        [TaxRateService, deps.taxRateService],
+        [ConfigService, { taxOptions: { taxZoneStrategy: deps.taxZoneStrategy } }],
+    ).run(readiness);
+
+const checkMarketTaxCountry = (readiness: StoreReadinessStoreInput, connection: any) =>
+    setup(new MarketTaxCountryCheck(), [TransactionalConnection, connection]).run(readiness);
+
+describe('TaxRatesCheck', () => {
     const fr = country('FR');
     const de = country('DE');
     const be = country('BE');
@@ -258,7 +363,7 @@ describe('checkTaxRates', () => {
     function taxInput(defaultTaxZone: unknown, shippingZones: any[]) {
         return input({
             defaultMarket: market({ defaultTaxZone }),
-            allZones: [europe, shippingOnly],
+            zones: [europe, shippingOnly],
             shippingZones,
         });
     }
@@ -273,7 +378,8 @@ describe('checkTaxRates', () => {
         expect(findings).toHaveLength(1);
         expect(findings[0]).toMatchObject({
             code: 'store.tax.no-rate',
-            zoneId: 'eu',
+            entityType: 'Zone',
+            entityId: 'eu',
             taxCategoryId: 'tc1',
             storeId: 1,
         });
@@ -298,7 +404,7 @@ describe('checkTaxRates', () => {
             taxRateService: taxRateService(['eu']),
             taxZoneStrategy: byAddress,
         });
-        expect(findings.map(f => [f.zoneId, f.message.includes('orders to NZ')])).toEqual([
+        expect(findings.map(f => [f.entityId, f.message.includes('orders to NZ')])).toEqual([
             ['pacific', true],
         ]);
     });
@@ -307,7 +413,7 @@ describe('checkTaxRates', () => {
         const findings = await checkTaxRates(
             input({
                 defaultMarket: market({ pricesIncludeTax: true, defaultTaxZone: europe }),
-                allZones: [europe, shippingOnly],
+                zones: [europe, shippingOnly],
                 shippingZones: [europe, shippingOnly],
             }),
             {
@@ -316,7 +422,7 @@ describe('checkTaxRates', () => {
                 taxZoneStrategy: byAddress,
             },
         );
-        expect(findings.map(f => f.zoneId)).toEqual(['pacific']);
+        expect(findings.map(f => f.entityId)).toEqual(['pacific']);
     });
 
     it('looks the rate up for the tax country, as checkout does', async () => {
@@ -325,7 +431,7 @@ describe('checkTaxRates', () => {
         const findings = await checkTaxRates(
             input({
                 defaultMarket: market({ defaultTaxZone: europe, taxCountryCode: 'DE' }),
-                allZones: [europe],
+                zones: [europe],
                 shippingZones: [europe],
             }),
             { connection: connection(['tc1']), taxRateService: service, taxZoneStrategy: byAddress },
@@ -369,7 +475,7 @@ describe('checkTaxRates', () => {
                     defaultTaxZone: europe,
                     taxCountryCode: 'DE',
                 }),
-                allZones: [europe],
+                zones: [europe],
                 shippingZones: [europe],
             }),
             {
@@ -378,7 +484,7 @@ describe('checkTaxRates', () => {
                 taxZoneStrategy: byAddress,
             },
         );
-        expect(findings.map(f => f.zoneId)).toEqual(['eu']);
+        expect(findings.map(f => f.entityId)).toEqual(['eu']);
     });
 
     it('reports nothing when the store has no variants', async () => {
@@ -392,7 +498,7 @@ describe('checkTaxRates', () => {
     });
 });
 
-describe('checkTaxInclusiveRates', () => {
+describe('TaxInclusiveRatesCheck', () => {
     const europe = zone('eu', [country('DE'), country('FR'), country('BE'), country('NL', false)]);
     const pacific = zone('pacific', [country('NZ')]);
 
@@ -434,7 +540,7 @@ describe('checkTaxInclusiveRates', () => {
     function inclusiveInput(overrides: Record<string, unknown> = {}, shippingZones = [europe]) {
         return input({
             defaultMarket: market({ pricesIncludeTax: true, defaultTaxZone: { id: 'eu' }, ...overrides }),
-            allZones: [europe, pacific],
+            zones: [europe, pacific],
             shippingZones,
         });
     }
@@ -451,18 +557,16 @@ describe('checkTaxInclusiveRates', () => {
             code: 'store.tax.inclusive-rate-unknown',
             severity: 'ERROR',
             storeId: 1,
-            zoneId: 'eu',
+            entityType: 'Zone',
+            entityId: 'eu',
             taxCategoryId: 'tc2',
-            dashboardUrl: '/tax-rates',
             fixes: [
                 {
-                    path: ['admin_create_tax_rate'],
+                    id: 'tax-rate.create',
                     input: {
-                        input: {
-                            name: 'Category tc2 Zone eu',
-                            taxCategoryId: 'tc2',
-                            target: { zoneId: 'eu' },
-                        },
+                        name: 'Category tc2 Zone eu',
+                        taxCategoryId: 'tc2',
+                        target: { zoneId: 'eu' },
                     },
                 },
             ],
@@ -484,7 +588,7 @@ describe('checkTaxInclusiveRates', () => {
             taxRateService: taxRateService([], ['FR']),
             taxZoneStrategy: byAddress,
         });
-        expect(finding.fixes.map(f => f.path[0])).toEqual(['admin_create_tax_rate']);
+        expect(finding.fixes.map(f => f.id)).toEqual(['tax-rate.create']);
         expect(finding.message).toContain('Set the "taxCountryCode" of the market to FR');
     });
 
@@ -535,8 +639,8 @@ describe('checkTaxInclusiveRates', () => {
         });
         expect(finding.message).toContain('its tax country BE has no enabled country rate for it');
         expect(finding.fixes[0]).toMatchObject({
-            path: ['admin_create_tax_rate'],
-            input: { input: { taxCategoryId: 'tc1', target: { countryCode: 'BE' } } },
+            id: 'tax-rate.create',
+            input: { taxCategoryId: 'tc1', target: { countryCode: 'BE' } },
         });
         // Orders with no address get BE as tax country, which has no rate.
         expect(finding.message).toContain('orders with no address yet and orders to BE, FR are taxed at 0%');
@@ -618,7 +722,7 @@ describe('checkTaxInclusiveRates', () => {
     });
 });
 
-describe('checkMarketTaxCountry', () => {
+describe('MarketTaxCountryCheck', () => {
     const europe = zone('eu', [country('DE'), country('FR')]);
 
     function connection(countryCodes: string[]) {
@@ -633,7 +737,7 @@ describe('checkMarketTaxCountry', () => {
     function taxCountryInput(taxCountryCode: string | null) {
         return input({
             defaultMarket: market({ defaultTaxZone: { id: 'eu' }, taxCountryCode }),
-            allZones: [europe],
+            zones: [europe],
         });
     }
 
@@ -649,16 +753,16 @@ describe('checkMarketTaxCountry', () => {
             code: 'store.market.tax-country-outside-default-zone',
             severity: 'WARNING',
             storeId: 1,
-            zoneId: 'eu',
-            dashboardUrl: '/markets',
-            fixes: [{ path: ['admin_update_zone'], input: { id: 'eu' } }],
+            entityType: 'Market',
+            entityId: 'm-default',
+            fixes: [{ id: 'zone.update-members', input: { id: 'eu' } }],
         });
     });
 
     it('leaves a market whose default tax zone is missing to the default-zones check', async () => {
         const missingZone = input({
             defaultMarket: market({ defaultTaxZone: { id: 'gone' }, taxCountryCode: 'CH' }),
-            allZones: [europe],
+            zones: [europe],
         });
         expect(await checkMarketTaxCountry(missingZone, connection(['CH']))).toEqual([]);
     });
@@ -672,7 +776,7 @@ describe('checkMarketTaxCountry', () => {
                 taxCountryCode: 'CH',
                 pricesIncludeTax: true,
             }),
-            allZones: [europe],
+            zones: [europe],
         });
         const [gross] = await checkMarketTaxCountry(inclusive, connection(['CH']));
         expect(gross.message).toContain('the entered prices are split at the zone rate');
@@ -689,7 +793,18 @@ describe('checkMarketTaxCountry', () => {
     });
 });
 
-describe('checkTaxRateOverlaps', () => {
+const checkTaxRateOverlaps = (
+    taxRateService: any,
+    taxZoneStrategy: any,
+    readiness: StoreReadinessSharedInput | StoreReadinessStoreInput = shared(),
+) =>
+    setup(
+        new TaxRateOverlapsCheck(),
+        [TaxRateService, taxRateService],
+        [ConfigService, { taxOptions: { taxZoneStrategy } }],
+    ).run(readiness);
+
+describe('TaxRateOverlapsCheck', () => {
     const taxRateService = {
         findOverlappingZoneRates: () =>
             Promise.resolve([
@@ -698,18 +813,27 @@ describe('checkTaxRateOverlaps', () => {
     } as any;
 
     it('reports each overlap as a warning with a country-rate fix', async () => {
-        const [finding] = await checkTaxRateOverlaps(ctx, taxRateService, new AddressBasedTaxZoneStrategy());
+        const [finding] = await checkTaxRateOverlaps(taxRateService, new AddressBasedTaxZoneStrategy());
         expect(finding).toMatchObject({
             code: 'store.tax.ambiguous-zone-rates',
             severity: 'WARNING',
             countryCode: 'AT',
             taxCategoryId: 'tc1',
         });
-        expect(finding.fixes[0].input).toMatchObject({ input: { target: { countryCode: 'AT' } } });
+        expect(finding.fixes[0]).toMatchObject({
+            id: 'tax-rate.create',
+            input: { target: { countryCode: 'AT' } },
+        });
     });
 
     it('reports nothing with the default strategy, which never picks a zone by address', async () => {
-        expect(await checkTaxRateOverlaps(ctx, taxRateService, new DefaultTaxZoneStrategy())).toEqual([]);
+        expect(await checkTaxRateOverlaps(taxRateService, new DefaultTaxZoneStrategy())).toEqual([]);
+    });
+
+    // The check reads the capability, not the class, so a custom strategy can declare it
+    it('reports nothing with any strategy whose tax zone comes from the Market', async () => {
+        const custom = { taxZoneSource: 'market', determineTaxZone: () => undefined } as any;
+        expect(await checkTaxRateOverlaps(taxRateService, custom)).toEqual([]);
     });
 
     it('reports only the overlaps with a rate of the Store, for a Store', async () => {
@@ -724,18 +848,24 @@ describe('checkTaxRateOverlaps', () => {
         const service = {
             findOverlappingZoneRates: () => Promise.resolve([overlap('DE', null), overlap('AT', 2)]),
         } as any;
-        const findings = await checkTaxRateOverlaps(ctx, service, new AddressBasedTaxZoneStrategy(), {
-            storeId: 2,
-        });
+        const findings = await checkTaxRateOverlaps(
+            service,
+            new AddressBasedTaxZoneStrategy(),
+            input({ store: { id: 2, code: 'two' } as any }),
+        );
         expect(findings.map(f => [f.countryCode, f.storeId])).toEqual([['AT', 2]]);
     });
 });
 
-describe('checkPrices', () => {
+const checkPrices = (readiness: StoreReadinessStoreInput, connection: any, priceResolver: any) =>
+    setup(new PricesCheck(), [TransactionalConnection, connection], [PriceResolver, priceResolver]).run(
+        readiness,
+    );
+
+describe('PricesCheck', () => {
     // No variant has tiers, and every count of unpriced variants is the one for its currency. The
     // Seller Listing query reads the rows of its currency.
     function connection(
-        markets: Array<{ id: number; code: string; currencyCode: CurrencyCode }>,
         unpriced: Record<string, number>,
         sellerRows: Record<string, Array<{ sellerName: string; missing: string }>> = {},
     ) {
@@ -772,7 +902,6 @@ describe('checkPrices', () => {
         return {
             getRepository: () => ({
                 createQueryBuilder: () => builder,
-                find: () => Promise.resolve(markets),
             }),
         } as any;
     }
@@ -781,15 +910,12 @@ describe('checkPrices', () => {
     it('reports each Market whose currency some variants have no price in', async () => {
         const findings = await checkPrices(
             input({
-                defaultMarket: market({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }),
-            }),
-            connection(
-                [
-                    { id: 1, code: 'us', currencyCode: CurrencyCode.USD },
-                    { id: 2, code: 'main', currencyCode: CurrencyCode.EUR },
+                markets: [
+                    market({ id: 2, code: 'main', currencyCode: CurrencyCode.EUR }),
+                    market({ id: 1, code: 'us', currencyCode: CurrencyCode.USD }),
                 ],
-                { EUR: 2 },
-            ),
+            }),
+            connection({ EUR: 2 }),
             {} as any,
         );
         expect(findings).toEqual([
@@ -813,30 +939,19 @@ describe('checkPrices', () => {
             expect.anything(),
             { marketId: 2 },
             'variant',
-            'MARKET_EXCLUDED',
+            'NOT_IN_MARKET',
         );
     });
 
-    it('reports a store with no market', async () => {
-        const findings = await checkPrices(input(), connection([], {}), {} as any);
-        expect(findings).toEqual([
-            expect.objectContaining({ code: 'store.no-market', severity: 'ERROR', storeId: 1 }),
-        ]);
-    });
-
-    it("warns of each Seller's approved Listings without a price in a currency of the Store's Markets", async () => {
+    it("warns of each Seller's LISTED Listings without a price in a currency of the Store's Markets", async () => {
         const findings = await checkPrices(
             input({
-                defaultMarket: market({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }),
-            }),
-            connection(
-                [
-                    { id: 1, code: 'us', currencyCode: CurrencyCode.USD },
-                    { id: 2, code: 'main', currencyCode: CurrencyCode.EUR },
+                markets: [
+                    market({ id: 2, code: 'main', currencyCode: CurrencyCode.EUR }),
+                    market({ id: 1, code: 'us', currencyCode: CurrencyCode.USD }),
                 ],
-                {},
-                { EUR: [{ sellerName: 'Acme', missing: '2' }] },
-            ),
+            }),
+            connection({}, { EUR: [{ sellerName: 'Acme', missing: '2' }] }),
             {} as any,
         );
         expect(findings).toEqual([
@@ -896,7 +1011,7 @@ describe('findRisingPrices', () => {
     });
 });
 
-describe('checkSearchIndex', () => {
+describe('SearchIndexCheck', () => {
     const indexedAt = new Date('2026-12-01T10:00:00Z');
     const before = new Date('2026-11-30T10:00:00Z');
     const after = new Date('2026-12-02T10:00:00Z');
@@ -916,8 +1031,12 @@ describe('checkSearchIndex', () => {
 
     /** The default strategy: the Market's default tax Zone, as the indexer uses without an Order. */
     const strategy = new DefaultTaxZoneStrategy();
-    const check = (readiness: StoreReadinessInput, conn: any, taxZoneStrategy: any = strategy) =>
-        checkSearchIndex(readiness, conn, taxZoneStrategy);
+    const check = (readiness: StoreReadinessStoreInput, conn: any, taxZoneStrategy: any = strategy) =>
+        setup(
+            new SearchIndexCheck(),
+            [TransactionalConnection, conn],
+            [ConfigService, { taxOptions: { taxZoneStrategy } }],
+        ).run(readiness);
 
     /**
      * Each repository answers its own query: the variants of the Store, the rows of each Market
@@ -1047,7 +1166,18 @@ describe('checkSearchIndex', () => {
     });
 });
 
-describe('checkShipping', () => {
+const checkShipping = (
+    readiness: StoreReadinessStoreInput,
+    deps: { connection: any; shippingMethodService: any; orderTestingService: any },
+) =>
+    setup(
+        new ShippingCheck(),
+        [TransactionalConnection, deps.connection],
+        [ShippingMethodService, deps.shippingMethodService],
+        [OrderTestingService, deps.orderTestingService],
+    ).run(readiness);
+
+describe('ShippingCheck', () => {
     const services = (overrides: { methods?: number; variant?: unknown; quotes?: unknown[] }) => ({
         connection: {
             getRepository: () => ({ createQueryBuilder: () => queryBuilder({ getOne: overrides.variant }) }),
@@ -1077,18 +1207,9 @@ describe('checkShipping', () => {
         expect(findings.map(f => f.code)).toEqual(['store.no-shipping-method', 'store.no-sellable-variant']);
     });
 
-    it("starts the fixes by switching store when the finding is not about the caller's store", async () => {
-        const [other] = await checkShipping(
-            input({ callerStoreId: 2 }),
-            services({ methods: 0, variant: { id: 'v1' } }),
-        );
-        expect(other.fixes.map(fix => fix.path[0])).toEqual([
-            'admin_set_active_store',
-            'admin_list_shipping_options',
-        ]);
-        expect(other.fixes[0].input).toEqual({ id: 1 });
-        const [same] = await checkShipping(input(), services({ methods: 0, variant: { id: 'v1' } }));
-        expect(same.fixes.map(fix => fix.path[0])).toEqual(['admin_list_shipping_options']);
+    it('fixes a missing shipping method by listing the shipping options', async () => {
+        const [finding] = await checkShipping(input(), services({ methods: 0, variant: { id: 'v1' } }));
+        expect(finding.fixes.map(f => [f.id, f.input])).toEqual([['shipping-method.list-options', {}]]);
     });
 
     it('prices one sample order per zone and reports the zones with no eligible method', async () => {
@@ -1104,7 +1225,8 @@ describe('checkShipping', () => {
         expect(findings).toEqual([
             expect.objectContaining({
                 code: 'store.shipping.no-eligible-method',
-                zoneId: 'z1',
+                entityType: 'Zone',
+                entityId: 'z1',
                 countryCode: 'DE',
             }),
         ]);
@@ -1117,13 +1239,31 @@ describe('checkShipping', () => {
     });
 });
 
-describe('checkPaymentMethods and checkStockLocations', () => {
+const checkPaymentMethods = (
+    readiness: StoreReadinessStoreInput,
+    paymentMethodService: any,
+    configService: any,
+) =>
+    setup(
+        new PaymentMethodsCheck(),
+        [PaymentMethodService, paymentMethodService],
+        [ConfigService, configService],
+    ).run(readiness);
+
+const checkStockLocations = (readiness: StoreReadinessStoreInput, stockLocationService: any) =>
+    setup(new StockLocationsCheck(), [StockLocationService, stockLocationService]).run(readiness);
+
+describe('PaymentMethodsCheck and StockLocationsCheck', () => {
     it('suggest creating a method with the first configured handler', async () => {
         const paymentMethodService = { getEnabledStorePaymentMethods: () => Promise.resolve([]) } as any;
         const configService = { paymentOptions: { paymentMethodHandlers: [{ code: 'card' }] } } as any;
         const [finding] = await checkPaymentMethods(input(), paymentMethodService, configService);
         expect(finding.code).toBe('store.no-payment-method');
-        expect(finding.fixes[1].input).toMatchObject({ input: { handler: { code: 'card' } } });
+        expect(finding.fixes.map(f => f.id)).toEqual([
+            'payment-method.list-handlers',
+            'payment-method.create',
+        ]);
+        expect(finding.fixes[1].input).toMatchObject({ handler: { code: 'card' } });
     });
 
     it('give no fix when no payment handler is configured', async () => {
@@ -1146,7 +1286,7 @@ describe('checkPaymentMethods and checkStockLocations', () => {
     });
 });
 
-describe('checkSuperadminCredentials', () => {
+describe('SuperadminCredentialsCheck', () => {
     function deps(passwordHash: string | undefined, matches: boolean) {
         const check = vi.fn(() => Promise.resolve(matches));
         return {
@@ -1166,9 +1306,21 @@ describe('checkSuperadminCredentials', () => {
         };
     }
 
+    const checkSuperadminCredentials = (services: {
+        connection: any;
+        configService: any;
+        passwordCipher: any;
+    }) =>
+        setup(
+            new SuperadminCredentialsCheck(),
+            [TransactionalConnection, services.connection],
+            [ConfigService, services.configService],
+            [PasswordCipher, services.passwordCipher],
+        ).run(shared());
+
     it('warns while the superadmin still has the default password', async () => {
         const { check, services } = deps('hash', true);
-        const findings = await checkSuperadminCredentials(ctx, services);
+        const findings = await checkSuperadminCredentials(services);
         expect(check).toHaveBeenCalledWith(SUPER_ADMIN_USER_PASSWORD, 'hash');
         expect(findings).toEqual([
             expect.objectContaining({ code: 'store.auth.default-superadmin-password', severity: 'WARNING' }),
@@ -1176,10 +1328,23 @@ describe('checkSuperadminCredentials', () => {
     });
 
     it('reports nothing once the password is changed, or when there is no superadmin login', async () => {
-        expect(await checkSuperadminCredentials(ctx, deps('hash', false).services)).toEqual([]);
-        expect(await checkSuperadminCredentials(ctx, deps(undefined, true).services)).toEqual([]);
+        expect(await checkSuperadminCredentials(deps('hash', false).services)).toEqual([]);
+        expect(await checkSuperadminCredentials(deps(undefined, true).services)).toEqual([]);
     });
 });
+
+const checkMarketStockLocations = (readiness: StoreReadinessStoreInput, stockLocationService: any) =>
+    setup(new MarketStockLocationsCheck(), [StockLocationService, stockLocationService]).run(readiness);
+
+const checkSalesChannelStockLocations = (
+    readiness: StoreReadinessStoreInput,
+    deps: { connection: any; stockLocationService: any },
+) =>
+    setup(
+        new SalesChannelStockLocationsCheck(),
+        [TransactionalConnection, deps.connection],
+        [StockLocationService, deps.stockLocationService],
+    ).run(readiness);
 
 describe('Market checks', () => {
     function marketOf(id: string, overrides: Record<string, unknown> = {}) {
@@ -1197,7 +1362,7 @@ describe('Market checks', () => {
     it('check the default Market the same way as the others', async () => {
         const incomplete = { defaultTaxZoneId: null, pricesIncludeTax: true };
         const markets = [marketOf('m-default', incomplete), marketOf('eu', incomplete)];
-        expect(checkDefaultZones(input({ markets })).map(f => f.code)).toEqual([
+        expect((await checkDefaultZones(input({ markets }))).map(f => f.code)).toEqual([
             'store.market.no-default-tax-zone',
             'store.market.no-default-shipping-zone',
             'store.market.no-default-tax-zone',
@@ -1217,7 +1382,7 @@ describe('Market checks', () => {
             marketOf('one-country', { pricesIncludeTax: true, defaultTaxZoneId: 'z1' }),
             marketOf('two-countries', { pricesIncludeTax: true, defaultTaxZoneId: 'z2' }),
         ];
-        const findings = await checkMarketTaxCountry(input({ markets, allZones: zones }), {} as any);
+        const findings = await checkMarketTaxCountry(input({ markets, zones }), {} as any);
         expect(findings.map(f => f.code)).toEqual(['store.market.no-tax-country']);
         expect(findings[0].message).toContain('Market "two-countries"');
     });

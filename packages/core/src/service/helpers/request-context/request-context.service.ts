@@ -22,11 +22,7 @@ import {
     UserInputError,
 } from '../../../common/error/errors';
 import { parseAcceptLanguage } from '../../../common/parse-accept-language';
-import {
-    holdsAnyPermission,
-    holdsSomePermissionFor,
-    PermissionTarget,
-} from '../../../common/permission-coverage';
+import { holdsAnyPermission, holdsSomePermissionFor } from '../../../common/permission-coverage';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
@@ -37,6 +33,7 @@ import {
     CachedSessionUser,
 } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { EntityOwner } from '../../../connection/types';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
@@ -69,9 +66,13 @@ interface ResolvedScope {
  *
  * @docsCategory request
  */
+/** The header which named the SalesChannel token in v3. */
+const V3_TOKEN_KEY = 'vendure-token';
+
 @Injectable()
 export class RequestContextService {
     private loggedWithoutStore = false;
+    private warnedOfV3TokenHeader = false;
 
     /** @internal */
     constructor(
@@ -261,7 +262,7 @@ export class RequestContextService {
         if (store != null) {
             scope = await this.requireStoreScope(ctx, store instanceof Store ? store.id : store);
         } else if (salesChannelToken) {
-            const salesChannel = await this.findToken(ctx, salesChannelToken, false);
+            const salesChannel = await this.findToken(ctx, salesChannelToken);
             if (salesChannel?.storeId != null) {
                 const storeScope = await this.requireStoreScope(ctx, salesChannel.storeId);
                 scope = await this.scopeOfSalesChannel(ctx, storeScope, salesChannel);
@@ -325,9 +326,7 @@ export class RequestContextService {
      * to all resolvers & controllers.
      *
      * A request names its SalesChannel, and so its Store, by the token in the SalesChannel token
-     * header (`apiOptions.salesChannelTokenKey`), or in the deprecated `vendure-token` header
-     * (`apiOptions.channelTokenKey`). A token which names no SalesChannel fails, except in the
-     * deprecated header of an installation with a single Store, where it is ignored as before v4.0.
+     * header (`apiOptions.salesChannelTokenKey`). A token which names no SalesChannel fails.
      * A Shop API request without a token has the only SalesChannel of the installation, and fails
      * when there are several. A custom route (a REST controller) needs no token: it serves the
      * webhooks of payment and other providers, which cannot send one.
@@ -632,14 +631,11 @@ export class RequestContextService {
 
     /**
      * The SalesChannel which has the token, or undefined for an empty token. A token which names
-     * none throws, except in the deprecated `vendure-token` key (`strict` false) and in create() of
-     * an installation with a single Store, where it is ignored: the v3 fallback for a single
-     * Store, which existing clients rely on.
+     * none throws.
      */
     private async findToken(
         ctx: RequestContext | undefined,
         token: string,
-        strict: boolean,
     ): Promise<SalesChannel | undefined> {
         if (!token) {
             return undefined;
@@ -648,10 +644,10 @@ export class RequestContextService {
         if (salesChannel) {
             return salesChannel;
         }
-        if (strict || (await this.storeService.getOnlyStoreId(ctx)) == null) {
-            throw new SalesChannelNotFoundError(token);
-        }
-        return undefined;
+        throw new SalesChannelNotFoundError(
+            token,
+            String(this.configService.apiOptions.salesChannelTokenKey),
+        );
     }
 
     /**
@@ -958,14 +954,15 @@ export class RequestContextService {
         const mayBeGlobal =
             RequestContext.canBeGlobal(apiType, seller) &&
             (!sessionUser || this.userHasGlobalPermissionForRequest(sessionUser, requiredPermissions));
-        const { token, inSalesChannelKey } = this.getSalesChannelToken(req);
-        const salesChannel = await this.findToken(undefined, token, inSalesChannelKey);
+        const token = this.getQueryOrHeader(req, salesChannelTokenKey) ?? '';
+        this.warnOfV3TokenHeader(req, token, salesChannelTokenKey);
+        const salesChannel = await this.findToken(undefined, token);
         if (salesChannel?.storeId != null) {
             const storeScope = await this.requireStoreScope(undefined, salesChannel.storeId);
             if (user && seller) {
                 await this.assertSellerSellsIn(seller.id, salesChannel.storeId);
             } else if (user) {
-                this.assertCovers(user, { storeId: salesChannel.storeId });
+                this.assertCovers(user, { kind: 'store', storeId: salesChannel.storeId });
             }
             return {
                 scope: await this.scopeOfSalesChannel(undefined, storeScope, salesChannel),
@@ -989,7 +986,8 @@ export class RequestContextService {
         // actually covers that Store (e.g. a multi-Seller admin with no Store/global role stays
         // unscoped instead of inheriting a Store they do not cover).
         const attachOnlyStore =
-            onlyStoreId != null && (!user || holdsSomePermissionFor(user, { storeId: onlyStoreId }));
+            onlyStoreId != null &&
+            (!user || holdsSomePermissionFor(user, { kind: 'store', storeId: onlyStoreId }));
         return {
             scope: attachOnlyStore ? await this.requireStoreScope(undefined, onlyStoreId) : {},
             isGlobal: mayBeGlobal,
@@ -998,7 +996,7 @@ export class RequestContextService {
 
     /**
      * The Store which the request names in the Store header, once checked: a Store the user
-     * covers, or in a Seller context a Store in which the Seller has an `APPROVED` Listing. A
+     * covers, or in a Seller context a Store in which the Seller has a `LISTED` Listing. A
      * Store which fails the check fails with a `ForbiddenError`.
      */
     private async getStoreIdOfHeader(
@@ -1041,7 +1039,10 @@ export class RequestContextService {
     ): ID | undefined {
         const id = this.getIdOfHeader(req, key);
         if (id != null) {
-            this.assertCovers(user, kind === 'storeId' ? { storeId: id } : { sellerId: id });
+            this.assertCovers(
+                user,
+                kind === 'storeId' ? { kind: 'store', storeId: id } : { kind: 'seller', sellerId: id },
+            );
         }
         return id;
     }
@@ -1062,7 +1063,7 @@ export class RequestContextService {
         return id;
     }
 
-    private assertCovers(user: CachedSessionUser, target: PermissionTarget) {
+    private assertCovers(user: CachedSessionUser, target: EntityOwner) {
         if (!holdsSomePermissionFor(user, target)) {
             throw new ForbiddenError();
         }
@@ -1086,7 +1087,7 @@ export class RequestContextService {
         return holdsAnyPermission(
             user,
             requiredPermissions,
-            'global',
+            { kind: 'global' },
             this.configService.authOptions?.customPermissions ?? [],
         );
     }
@@ -1120,22 +1121,29 @@ export class RequestContextService {
     }
 
     /**
-     * The token of the request's SalesChannel: in the SalesChannel token header or query
-     * parameter, or else in the deprecated Store token one, whose tokens are those of the
-     * Stores' SalesChannels. Each is read from the query first, then from the header.
+     * Warns once per process when a request sends the `vendure-token` header of v3 and no
+     * SalesChannel token: the header is no longer read, so the request gets the wrong SalesChannel
+     * or fails, and the cause is not obvious from the error.
      */
-    private getSalesChannelToken(req: Request<any, any, any, { [key: string]: any }>): {
-        token: string;
-        inSalesChannelKey: boolean;
-    } {
-        const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
-        for (const key of [salesChannelTokenKey, channelTokenKey]) {
-            const value = this.getQueryOrHeader(req, key);
-            if (value) {
-                return { token: value, inSalesChannelKey: key === salesChannelTokenKey };
-            }
+    private warnOfV3TokenHeader(
+        req: Request<any, any, any, { [key: string]: any }>,
+        token: string,
+        salesChannelTokenKey: string | undefined,
+    ): void {
+        if (
+            token ||
+            this.warnedOfV3TokenHeader ||
+            salesChannelTokenKey === V3_TOKEN_KEY ||
+            !this.getQueryOrHeader(req, V3_TOKEN_KEY)
+        ) {
+            return;
         }
-        return { token: '', inSalesChannelKey: false };
+        this.warnedOfV3TokenHeader = true;
+        Logger.warn(
+            `A request sent the "${V3_TOKEN_KEY}" header, which is no longer read. Send the SalesChannel ` +
+                `token in the "${String(salesChannelTokenKey)}" header, or set apiOptions.salesChannelTokenKey ` +
+                `to '${V3_TOKEN_KEY}' for clients which cannot change yet.`,
+        );
     }
 
     private getMarketCode(req: Request<any, any, any, { [key: string]: any }>): string | undefined {

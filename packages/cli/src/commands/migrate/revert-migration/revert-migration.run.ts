@@ -23,7 +23,7 @@ export async function run(input: { config?: string }, ctx: CommandContext) {
     }
     ctx.progress('Reverting the last migration');
     try {
-        await withCoreRunningInCli(() => requireProjectCore().revertLastMigration(config));
+        await withCoreRunningInCli(() => requireProjectCore(ctx.cwd).revertLastMigration(config));
     } catch (e) {
         return fail(revertFailed, { message: e instanceof Error ? e.message : String(e) });
     }

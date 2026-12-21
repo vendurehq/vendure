@@ -7,7 +7,7 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomPriceListFields } from '../custom-entity-fields';
 import { Market } from '../market/market.entity';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
@@ -19,7 +19,7 @@ import { PriceListTarget } from './price-list-target.entity';
 /**
  * @description
  * A list of prices for {@link ProductVariant}s in one currency. A PriceList is owned globally, by a
- * {@link Store} or by a {@link Seller} (see {@link OwnerColumns}). It applies in the Markets of its
+ * {@link Store} or by a {@link Seller} (see {@link OwnedColumns}). It applies in the Markets of its
  * currency within its owner's reach, or only in the Markets it names.
  *
  * Each Store has a base list for each currency it sells in (`isBase`). It holds the Store's own
@@ -42,7 +42,7 @@ import { PriceListTarget } from './price-list-target.entity';
  * @docsCategory entities
  * @since 4.0.0
  */
-@OwnerColumns()
+@OwnedColumns()
 @Entity()
 @Index(['ownerScopeKey', 'code'], { unique: true })
 @Index(['ownerScopeKey', 'baseCurrencyCode'], { unique: true })

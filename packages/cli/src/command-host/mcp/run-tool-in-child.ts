@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import readline from 'node:readline';
 
 import { authEnvironment } from '../../auth/startup-environment.js';
-import { projectDirArgs } from '../../shared/project-dir-flag.js';
+import { projectArgs } from '../../shared/project-flag.js';
 import { hostErrors } from '../host-errors.js';
 import { errorResult } from '../host.js';
 
@@ -55,14 +55,7 @@ export function runToolInChild(
         const posix = process.platform !== 'win32';
         // A `dir` that selects whose plugins load must be on the command line, which the CLI reads
         // before plugins load. The input on stdin is read after.
-        const args = [
-            options.cliBin,
-            ...commandPath,
-            ...projectDirArgs(commandPath, input),
-            '--json',
-            '--input',
-            '-',
-        ];
+        const args = [options.cliBin, ...commandPath, ...projectArgs(input), '--json', '--input', '-'];
         const child = spawn(process.execPath, args, {
             cwd: options.cwd,
             detached: posix,

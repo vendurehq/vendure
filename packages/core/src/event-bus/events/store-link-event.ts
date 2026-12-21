@@ -6,9 +6,9 @@ import { VendureEvent } from '../vendure-event';
 
 /**
  * @description
- * This event is fired by the {@link StoreLinkService} whenever a root is linked to a
+ * This event is fired by the {@link StoreLinkService} whenever a root, such as a Customer, is linked to a
  * {@link Store}, or unlinked from it. `linkEntity` is the {@link StoreLink} subclass, which tells
- * the kinds of root apart. Customer links publish a {@link CustomerStoreEvent} instead.
+ * the kinds of root apart: a Customer's link is a {@link CustomerStore}.
  *
  * It can be published twice for one change, by two concurrent requests, so subscribers must
  * tolerate a repeat.

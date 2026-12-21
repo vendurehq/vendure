@@ -60,8 +60,8 @@ describe('vendure dev through the command host', () => {
     it.each([
         { input: {}, count: 3 },
         { input: { target: 'server' }, count: 1 },
-        { input: { dir: 'server' }, count: 3 },
-        { input: { target: 'server', dir: 'server' }, count: 1 },
+        { input: { project: 'server' }, count: 3 },
+        { input: { target: 'server', project: 'server' }, count: 1 },
     ])('starts the selected processes from the workspace member with $input', async ({ input, count }) => {
         const result = await runCommandInHarness(devDefinition, { ...input, reload: false });
 
@@ -72,12 +72,12 @@ describe('vendure dev through the command host', () => {
         }
     });
 
-    it('names --dir when the directory is not a Vendure project, and starts nothing', async () => {
-        const result = await runCommandInHarness(devDefinition, { dir: 'missing', reload: false });
+    it('names --project when the directory is not a Vendure project, and starts nothing', async () => {
+        const result = await runCommandInHarness(devDefinition, { project: 'missing', reload: false });
 
         expect(result.envelope.error).toMatchObject({
-            code: 'dev.start-failed',
-            message: expect.stringContaining(`Invalid --dir directory "${path.join(dir, 'missing')}"`),
+            code: 'project.invalid',
+            message: expect.stringContaining(`Invalid --project directory "${path.join(dir, 'missing')}"`),
         });
         expect(spawn).not.toHaveBeenCalled();
     });

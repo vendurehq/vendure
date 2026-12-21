@@ -6,7 +6,7 @@ import {
     CurrencyCode,
     CurrencyConversionBuyerPriceLayer,
     DefaultProductVariantBuyerPriceStrategy,
-    FixedExchangeRateProvider,
+    FixedExchangeRateStrategy,
     mergeConfig,
 } from '@vendure/core';
 import { createMarket, createTestEnvironment } from '@vendure/testing';
@@ -128,7 +128,7 @@ const setDraftShippingDocument = adminGraphql(`
         setDraftOrderShippingAddress(orderId: $orderId, input: { streetLine1: "1", countryCode: "AU" }) {
             id
         }
-        setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: "T_1") {
+        setDraftOrderShippingMethod(orderId: $orderId, shippingMethods: [{ shippingMethodId: "T_1" }]) {
             __typename
         }
     }
@@ -165,7 +165,7 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
                 productVariantBuyerPriceStrategy: composeStrategy(
                     CurrencyConversionBuyerPriceLayer.with({
                         sourceCurrencyCode: CurrencyCode.EUR,
-                        exchangeRateProvider: new FixedExchangeRateProvider({ EUR: { CHF: 0.9 } }),
+                        exchangeRateStrategy: new FixedExchangeRateStrategy({ EUR: { CHF: 0.9 } }),
                     }),
                     new DefaultProductVariantBuyerPriceStrategy(),
                 ),

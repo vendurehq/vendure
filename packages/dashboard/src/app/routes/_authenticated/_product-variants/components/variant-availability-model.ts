@@ -1,4 +1,4 @@
-import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
+import type { NotPurchasableCause } from '@/vdb/components/shared/purchasable-status.js';
 import type { StoreListingStatus } from '@/vdb/utils/store-listings.js';
 
 import { allowsMarket } from '../../_stores/utils/market-setup.js';
@@ -48,8 +48,7 @@ export interface PreviewResult {
     salesChannelId: string;
     current: {
         status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
-        isPurchasable?: boolean | null;
-        reason?: NotPurchasableReason | null;
+        reason?: NotPurchasableCause | null;
     };
 }
 
@@ -69,7 +68,7 @@ export type AvailabilityOutcome =
     | { kind: 'purchasable' }
     | { kind: 'unknown'; cause?: 'price-calculation' | 'sales-channels-not-loaded' }
     | { kind: 'paused' }
-    | { kind: 'reason'; reason: NotPurchasableReason }
+    | { kind: 'reason'; reason: NotPurchasableCause }
     | { kind: 'no-sales-channel' }
     | { kind: 'no-market' };
 
@@ -188,13 +187,10 @@ function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined):
     if (current?.status === 'UNKNOWN') {
         return { kind: 'unknown', cause: 'price-calculation' };
     }
-    if (!current || current.isPurchasable == null) {
-        return { kind: 'unknown' };
-    }
-    if (current.isPurchasable) {
+    if (current?.status === 'PRICED') {
         return { kind: 'purchasable' };
     }
-    if (!current.reason) {
+    if (!current?.reason) {
         return { kind: 'unknown' };
     }
     if (current.reason === 'NOT_LISTED' && store.status === 'PAUSED') {

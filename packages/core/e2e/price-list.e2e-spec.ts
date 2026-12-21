@@ -43,6 +43,11 @@ import {
     createRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import {
+    removePriceListEntries,
+    savePriceListEntryChangesDocument,
+    upsertPriceListEntries,
+} from './utils/price-list-entries';
 import { storeScope } from './utils/role-scope';
 
 /**
@@ -67,6 +72,9 @@ const priceListFragment = graphql(`
         code
         currencyCode
         marketIds
+        markets {
+            id
+        }
         pricesIncludeTax
         priority
         validFrom
@@ -161,19 +169,6 @@ const priceListEntriesDocument = graphql(`
     }
 `);
 
-const upsertPriceListEntriesDocument = graphql(`
-    mutation UpsertPriceListEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-            id
-            productVariantId
-            type
-            price
-            percentage
-            minQuantity
-        }
-    }
-`);
-
 const storeMarketsDocument = graphql(`
     query PriceListStoreMarkets($storeId: ID) {
         markets(storeId: $storeId) {
@@ -244,15 +239,6 @@ const updateVariantPricesDocument = graphql(`
     mutation PriceListUpdateVariantPrices($input: [UpdateProductVariantInput!]!) {
         updateProductVariants(input: $input) {
             id
-        }
-    }
-`);
-
-const deletePriceListEntriesDocument = graphql(`
-    mutation DeletePriceListEntries($priceListId: ID!, $ids: [ID!]!) {
-        deletePriceListEntries(priceListId: $priceListId, ids: $ids) {
-            result
-            message
         }
     }
 `);
@@ -504,16 +490,13 @@ describe('PriceList', () => {
             const [base] = await baseLists(STORE_A_TOKEN);
             await assertThrowsWithMessage(
                 () =>
-                    adminClient.query(upsertPriceListEntriesDocument, {
-                        priceListId: base.id,
-                        entries: [
-                            {
-                                productVariantId: storeAVariantId,
-                                type: 'PERCENTAGE_DISCOUNT',
-                                percentage: 10,
-                            },
-                        ],
-                    }),
+                    upsertPriceListEntries(adminClient, base.id, [
+                        {
+                            productVariantId: storeAVariantId,
+                            type: 'PERCENTAGE_DISCOUNT',
+                            percentage: 10,
+                        },
+                    ]),
                 'A base or global price list has no PERCENTAGE_DISCOUNT entries',
             )();
         });
@@ -524,10 +507,9 @@ describe('PriceList', () => {
             await asSuperAdminIn('keep-old-currency');
             const [gbpBaseBefore] = await baseLists('keep-old-currency');
             expect(gbpBaseBefore.code).toBe('base-gbp');
-            await adminClient.query(upsertPriceListEntriesDocument, {
-                priceListId: gbpBaseBefore.id,
-                entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 4200 }],
-            });
+            await upsertPriceListEntries(adminClient, gbpBaseBefore.id, [
+                { productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 4200 },
+            ]);
 
             // Add a EUR Market, keeping the GBP one
             await createMarket(adminClient, {
@@ -559,10 +541,9 @@ describe('PriceList', () => {
         it("moves a Store's base prices to the new currency of its default Market", async () => {
             const storeId = await createStoreWithMarkets('relabel', 'relabel', [CurrencyCode.GBP]);
             const [gbpBase] = await baseLists('relabel');
-            await adminClient.query(upsertPriceListEntriesDocument, {
-                priceListId: gbpBase.id,
-                entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 4200 }],
-            });
+            await upsertPriceListEntries(adminClient, gbpBase.id, [
+                { productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 4200 },
+            ]);
 
             await asSuperAdminIn(null);
             await adminClient.query(updateMarketDocument, {
@@ -727,6 +708,7 @@ describe('PriceList', () => {
             });
             expect(updatePriceList).toMatchObject({
                 marketIds: [storeAId],
+                markets: [{ id: storeAId }],
                 validFrom: null,
                 validUntil: null,
             });
@@ -738,6 +720,12 @@ describe('PriceList', () => {
                 input: { id: saleId, targets: [{ type: 'customer', targetId: storeACustomerId }] },
             });
             expect(again.targets).toEqual([{ type: 'customer', targetId: storeACustomerId }]);
+
+            // A list query loads the Markets of each list in one batch
+            const { priceLists } = await adminClient.query(priceListsDocument, {
+                options: { filter: { id: { eq: saleId } } },
+            });
+            expect(priceLists.items[0]).toMatchObject({ marketIds: [storeAId], markets: [{ id: storeAId }] });
         });
 
         it('rejects bad targets, Markets and validity', async () => {
@@ -800,48 +788,33 @@ describe('PriceList', () => {
 
             it('upserts fixed prices, tiers and discounts, by variant and minQuantity', async () => {
                 await asStoreAAdmin();
-                const { upsertPriceListEntries } = await adminClient.query(upsertPriceListEntriesDocument, {
-                    priceListId: saleId,
-                    entries: [
-                        { productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 900 },
-                        {
-                            productVariantId: storeAVariantId,
-                            type: 'FIXED_PRICE',
-                            price: 800,
-                            minQuantity: 10,
-                        },
-                        { productVariantId: globalVariantId, type: 'PERCENTAGE_DISCOUNT', percentage: 15 },
-                    ],
-                });
-                entryIds = upsertPriceListEntries.map(e => e.id);
+                const saved = await upsertPriceListEntries(adminClient, saleId, [
+                    { productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 900 },
+                    {
+                        productVariantId: storeAVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 800,
+                        minQuantity: 10,
+                    },
+                    { productVariantId: globalVariantId, type: 'PERCENTAGE_DISCOUNT', percentage: 15 },
+                ]);
+                entryIds = saved.map(e => e.id);
                 expect(
-                    upsertPriceListEntries.map(e => [
-                        e.productVariantId,
-                        e.type,
-                        e.price,
-                        e.percentage,
-                        e.minQuantity,
-                    ]),
+                    saved.map(e => [e.productVariantId, e.type, e.price, e.percentage, e.minQuantity]),
                 ).toEqual([
                     [storeAVariantId, 'FIXED_PRICE', 900, null, 1],
                     [storeAVariantId, 'FIXED_PRICE', 800, null, 10],
                     [globalVariantId, 'PERCENTAGE_DISCOUNT', null, 15, 1],
                 ]);
 
-                const { upsertPriceListEntries: updated } = await adminClient.query(
-                    upsertPriceListEntriesDocument,
+                const updated = await upsertPriceListEntries(adminClient, saleId, [
                     {
-                        priceListId: saleId,
-                        entries: [
-                            {
-                                productVariantId: storeAVariantId,
-                                type: 'FIXED_PRICE',
-                                price: 850,
-                                minQuantity: 10,
-                            },
-                        ],
+                        productVariantId: storeAVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 850,
+                        minQuantity: 10,
                     },
-                );
+                ]);
                 expect(updated[0].id).toBe(entryIds[1]);
                 expect(updated[0].price).toBe(850);
 
@@ -975,11 +948,7 @@ describe('PriceList', () => {
                     ],
                 ] as const) {
                     await assertThrowsWithMessage(
-                        () =>
-                            adminClient.query(upsertPriceListEntriesDocument, {
-                                priceListId: saleId,
-                                entries: entries as any,
-                            }),
+                        () => upsertPriceListEntries(adminClient, saleId, entries as any),
                         message,
                     )();
                 }
@@ -990,29 +959,40 @@ describe('PriceList', () => {
                 const [base] = await baseLists(STORE_B_TOKEN);
                 await assertThrowsWithMessage(
                     () =>
-                        adminClient.query(upsertPriceListEntriesDocument, {
-                            priceListId: base.id,
-                            entries: [{ productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 1 }],
-                        }),
+                        upsertPriceListEntries(adminClient, base.id, [
+                            { productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 1 },
+                        ]),
                     "cannot be priced by this price list's owner",
                 )();
             });
 
-            it('deletes entries', async () => {
+            it('removes entries, and removes none if one of them is missing', async () => {
                 await asStoreAAdmin();
-                const { deletePriceListEntries: none } = await adminClient.query(
-                    deletePriceListEntriesDocument,
-                    { priceListId: saleId, ids: ['T_9999'] },
+                const { savePriceListEntryChanges: missing } = await adminClient.query(
+                    savePriceListEntryChangesDocument,
+                    {
+                        input: {
+                            removals: [
+                                { priceListId: saleId, productVariantId: storeAVariantId },
+                                { priceListId: saleId, productVariantId: storeAVariantId, minQuantity: 99 },
+                            ],
+                        },
+                    },
                 );
-                expect(none).toEqual({
-                    result: DeletionResult.NOT_DELETED,
-                    message: 'None of the given entries belong to this price list',
+                expect(missing).toMatchObject({
+                    saved: false,
+                    failures: [
+                        {
+                            kind: 'REMOVAL',
+                            index: 1,
+                            code: 'ENTRY_MISSING',
+                            message: expect.stringMatching(
+                                /^The list has no entry for the variant .+ at minQuantity 99$/,
+                            ),
+                        },
+                    ],
                 });
-                const { deletePriceListEntries } = await adminClient.query(deletePriceListEntriesDocument, {
-                    priceListId: saleId,
-                    ids: [entryIds[0]],
-                });
-                expect(deletePriceListEntries.result).toBe(DeletionResult.DELETED);
+                await removePriceListEntries(adminClient, saleId, [{ productVariantId: storeAVariantId }]);
                 const { priceListEntries } = await adminClient.query(priceListEntriesDocument, {
                     priceListId: saleId,
                 });
@@ -1031,34 +1011,38 @@ describe('PriceList', () => {
         });
     });
 
-    describe('bulk upsert, custom fields and batching', () => {
+    describe('saves of many entries, and custom fields', () => {
         let bulkListId: string;
         let tagAId: string;
         let tagBId: string;
 
-        const upsertWithCustomFieldsDocument = parse(`
-            mutation UpsertPriceListEntriesWithCustomFields(
-                $priceListId: ID!
-                $entries: [CreatePriceListEntryInput!]!
-            ) {
-                upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-                    id
-                    productVariantId
-                    type
-                    price
-                    percentage
-                    minQuantity
-                    customFields {
-                        note
-                        erpCode
-                        tag {
-                            id
-                            value
+        const saveWithCustomFieldsDocument = parse(`
+            mutation SavePriceListEntriesWithCustomFields($input: PriceListEntryChangesInput!) {
+                savePriceListEntryChanges(input: $input) {
+                    saved
+                    entries {
+                        id
+                        customFields {
+                            note
+                            erpCode
+                            tag {
+                                id
+                                value
+                            }
                         }
                     }
                 }
             }
         `);
+
+        async function upsertWithCustomFields(entries: object[]): Promise<any[]> {
+            const { savePriceListEntryChanges } = await adminClient.query<any>(
+                saveWithCustomFieldsDocument as any,
+                { input: { upserts: entries.map(entry => ({ priceListId: bulkListId, entry })) } },
+            );
+            expect(savePriceListEntryChanges.saved).toBe(true);
+            return savePriceListEntryChanges.entries;
+        }
 
         const createTagDocument = parse(`
             mutation CreateTag($input: CreateTagInput!) {
@@ -1094,53 +1078,47 @@ describe('PriceList', () => {
 
         it('handles mixed inserts, updates, type switches and minQuantity tiers in input order', async () => {
             await asStoreAAdmin();
-            const initial = await adminClient.query(upsertPriceListEntriesDocument, {
-                priceListId: bulkListId,
-                entries: [
-                    { productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 1000, minQuantity: 1 },
-                    {
-                        productVariantId: globalVariantId,
-                        type: 'PERCENTAGE_DISCOUNT',
-                        percentage: 10,
-                        minQuantity: 1,
-                    },
-                ],
-            });
-            const [firstId, secondId] = initial.upsertPriceListEntries.map(e => e.id);
+            const initial = await upsertPriceListEntries(adminClient, bulkListId, [
+                { productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 1000, minQuantity: 1 },
+                {
+                    productVariantId: globalVariantId,
+                    type: 'PERCENTAGE_DISCOUNT',
+                    percentage: 10,
+                    minQuantity: 1,
+                },
+            ]);
+            const [firstId, secondId] = initial.map(e => e.id);
 
             // Mix: update existing FIXED -> PERCENTAGE, update existing PERCENTAGE -> FIXED, and insert a new tier
-            const mixed = await adminClient.query(upsertPriceListEntriesDocument, {
-                priceListId: bulkListId,
-                entries: [
-                    {
-                        productVariantId: storeAVariantId,
-                        type: 'FIXED_PRICE',
-                        price: 750,
-                        minQuantity: 5,
-                    },
-                    {
-                        productVariantId: storeAVariantId,
-                        type: 'PERCENTAGE_DISCOUNT',
-                        percentage: 20,
-                        minQuantity: 1,
-                    },
-                    {
-                        productVariantId: globalVariantId,
-                        type: 'FIXED_PRICE',
-                        price: 1200,
-                        minQuantity: 1,
-                    },
-                ],
-            });
-            expect(mixed.upsertPriceListEntries).toHaveLength(3);
-            expect(mixed.upsertPriceListEntries[0]).toMatchObject({
+            const mixed = await upsertPriceListEntries(adminClient, bulkListId, [
+                {
+                    productVariantId: storeAVariantId,
+                    type: 'FIXED_PRICE',
+                    price: 750,
+                    minQuantity: 5,
+                },
+                {
+                    productVariantId: storeAVariantId,
+                    type: 'PERCENTAGE_DISCOUNT',
+                    percentage: 20,
+                    minQuantity: 1,
+                },
+                {
+                    productVariantId: globalVariantId,
+                    type: 'FIXED_PRICE',
+                    price: 1200,
+                    minQuantity: 1,
+                },
+            ]);
+            expect(mixed).toHaveLength(3);
+            expect(mixed[0]).toMatchObject({
                 productVariantId: storeAVariantId,
                 type: 'FIXED_PRICE',
                 price: 750,
                 percentage: null,
                 minQuantity: 5,
             });
-            expect(mixed.upsertPriceListEntries[1]).toMatchObject({
+            expect(mixed[1]).toMatchObject({
                 id: firstId,
                 productVariantId: storeAVariantId,
                 type: 'PERCENTAGE_DISCOUNT',
@@ -1148,7 +1126,7 @@ describe('PriceList', () => {
                 percentage: 20,
                 minQuantity: 1,
             });
-            expect(mixed.upsertPriceListEntries[2]).toMatchObject({
+            expect(mixed[2]).toMatchObject({
                 id: secondId,
                 productVariantId: globalVariantId,
                 type: 'FIXED_PRICE',
@@ -1161,87 +1139,78 @@ describe('PriceList', () => {
         it('preserves and merges scalar and relation custom fields across partial and mixed-batch upserts', async () => {
             await asStoreAAdmin();
             // Create/update with both scalar and relation custom fields
-            const first: any = await adminClient.query(upsertWithCustomFieldsDocument as any, {
-                priceListId: bulkListId,
-                entries: [
-                    {
-                        productVariantId: storeAVariantId,
-                        type: 'FIXED_PRICE',
-                        price: 900,
-                        minQuantity: 1,
-                        customFields: { note: 'initial-note', erpCode: 'ERP-1', tagId: tagAId },
-                    },
-                    {
-                        productVariantId: globalVariantId,
-                        type: 'FIXED_PRICE',
-                        price: 1100,
-                        minQuantity: 1,
-                        customFields: { note: 'global-note', erpCode: 'ERP-2', tagId: tagBId },
-                    },
-                ],
-            });
-            expect(first.upsertPriceListEntries[0].customFields).toEqual({
+            const first = await upsertWithCustomFields([
+                {
+                    productVariantId: storeAVariantId,
+                    type: 'FIXED_PRICE',
+                    price: 900,
+                    minQuantity: 1,
+                    customFields: { note: 'initial-note', erpCode: 'ERP-1', tagId: tagAId },
+                },
+                {
+                    productVariantId: globalVariantId,
+                    type: 'FIXED_PRICE',
+                    price: 1100,
+                    minQuantity: 1,
+                    customFields: { note: 'global-note', erpCode: 'ERP-2', tagId: tagBId },
+                },
+            ]);
+            expect(first[0].customFields).toEqual({
                 note: 'initial-note',
                 erpCode: 'ERP-1',
                 tag: { id: tagAId, value: 'erp-tag-a' },
             });
-            expect(first.upsertPriceListEntries[1].customFields).toEqual({
+            expect(first[1].customFields).toEqual({
                 note: 'global-note',
                 erpCode: 'ERP-2',
                 tag: { id: tagBId, value: 'erp-tag-b' },
             });
 
             // Mixed batch: partial customFields on entry 1, NO customFields on entry 2
-            const second: any = await adminClient.query(upsertWithCustomFieldsDocument as any, {
-                priceListId: bulkListId,
-                entries: [
-                    {
-                        productVariantId: storeAVariantId,
-                        type: 'FIXED_PRICE',
-                        price: 950,
-                        minQuantity: 1,
-                        customFields: { erpCode: 'ERP-1-UPDATED' },
-                    },
-                    {
-                        productVariantId: globalVariantId,
-                        type: 'FIXED_PRICE',
-                        price: 1150,
-                        minQuantity: 1,
-                    },
-                ],
-            });
-            expect(second.upsertPriceListEntries[0].customFields).toEqual({
+            const second = await upsertWithCustomFields([
+                {
+                    productVariantId: storeAVariantId,
+                    type: 'FIXED_PRICE',
+                    price: 950,
+                    minQuantity: 1,
+                    customFields: { erpCode: 'ERP-1-UPDATED' },
+                },
+                {
+                    productVariantId: globalVariantId,
+                    type: 'FIXED_PRICE',
+                    price: 1150,
+                    minQuantity: 1,
+                },
+            ]);
+            expect(second[0].customFields).toEqual({
                 note: 'initial-note',
                 erpCode: 'ERP-1-UPDATED',
                 tag: { id: tagAId, value: 'erp-tag-a' },
             });
-            expect(second.upsertPriceListEntries[1].customFields).toEqual({
+            expect(second[1].customFields).toEqual({
                 note: 'global-note',
                 erpCode: 'ERP-2',
                 tag: { id: tagBId, value: 'erp-tag-b' },
             });
 
             // Explicit null clears scalar and relation custom fields
-            const cleared: any = await adminClient.query(upsertWithCustomFieldsDocument as any, {
-                priceListId: bulkListId,
-                entries: [
-                    {
-                        productVariantId: storeAVariantId,
-                        type: 'FIXED_PRICE',
-                        price: 960,
-                        minQuantity: 1,
-                        customFields: { note: null, tagId: null },
-                    },
-                ],
-            });
-            expect(cleared.upsertPriceListEntries[0].customFields).toEqual({
+            const cleared = await upsertWithCustomFields([
+                {
+                    productVariantId: storeAVariantId,
+                    type: 'FIXED_PRICE',
+                    price: 960,
+                    minQuantity: 1,
+                    customFields: { note: null, tagId: null },
+                },
+            ]);
+            expect(cleared[0].customFields).toEqual({
                 note: null,
                 erpCode: 'ERP-1-UPDATED',
                 tag: null,
             });
         });
 
-        it('executes a single bulk write query and emits one PriceListEntryEvent for multi-row upserts', async () => {
+        it('saves many entries in one save, keeps their ids on update, and publishes one event per save', async () => {
             await asStoreAAdmin();
             const entries = Array.from({ length: 20 }, (_, i) => ({
                 productVariantId: i % 2 === 0 ? storeAVariantId : globalVariantId,
@@ -1256,45 +1225,19 @@ describe('PriceList', () => {
                 .ofType(PriceListEntryEvent)
                 .subscribe(event => events.push(event));
 
-            const logQuery = vi.spyOn(
-                server.app.get(TransactionalConnection).rawConnection.logger,
-                'logQuery',
-            );
-            const countPriceListEntryWrites = () =>
-                logQuery.mock.calls.filter(([query]) => {
-                    const sql = String(query).trim().toUpperCase();
-                    return (
-                        sql.includes('PRICE_LIST_ENTRY') &&
-                        (sql.startsWith('INSERT') || sql.startsWith('UPDATE'))
-                    );
-                }).length;
-
             try {
-                // Bulk insert of 20 entries -> 1 write query
-                logQuery.mockClear();
-                const inserted = await adminClient.query(upsertPriceListEntriesDocument, {
-                    priceListId: bulkListId,
-                    entries,
-                });
-                expect(inserted.upsertPriceListEntries).toHaveLength(20);
-                expect(countPriceListEntryWrites()).toBe(1);
-
-                // Bulk update of the same 20 entries -> 1 write query (no N sequential UPDATEs)
-                logQuery.mockClear();
-                const updated = await adminClient.query(upsertPriceListEntriesDocument, {
-                    priceListId: bulkListId,
-                    entries: entries.map(e => ({ ...e, price: e.price + 5 })),
-                });
-                expect(updated.upsertPriceListEntries).toHaveLength(20);
-                expect(updated.upsertPriceListEntries.map(e => e.id)).toEqual(
-                    inserted.upsertPriceListEntries.map(e => e.id),
+                const inserted = await upsertPriceListEntries(adminClient, bulkListId, entries);
+                expect(inserted).toHaveLength(20);
+                const updated = await upsertPriceListEntries(
+                    adminClient,
+                    bulkListId,
+                    entries.map(e => ({ ...e, price: e.price + 5 })),
                 );
-                expect(countPriceListEntryWrites()).toBe(1);
+                expect(updated.map(e => [e.id, e.price])).toEqual(inserted.map(e => [e.id, e.price! + 5]));
 
                 // Post-transaction events flush asynchronously after the HTTP response resolves
                 await vi.waitFor(() => expect(events).toHaveLength(2));
             } finally {
-                logQuery.mockRestore();
                 subscription.unsubscribe();
             }
 
@@ -1418,32 +1361,27 @@ describe('PriceList', () => {
             }
             await assertThrowsWithMessage(
                 () =>
-                    adminClient.query(upsertPriceListEntriesDocument, {
-                        priceListId: globalListId,
-                        entries: [
-                            {
-                                productVariantId: globalVariantId,
-                                type: 'PERCENTAGE_DISCOUNT',
-                                percentage: 10,
-                            },
-                        ],
-                    }),
+                    upsertPriceListEntries(adminClient, globalListId, [
+                        {
+                            productVariantId: globalVariantId,
+                            type: 'PERCENTAGE_DISCOUNT',
+                            percentage: 10,
+                        },
+                    ]),
                 'A base or global price list has no PERCENTAGE_DISCOUNT entries',
             )();
         });
 
         it('prices global variants only', async () => {
-            const { upsertPriceListEntries } = await adminClient.query(upsertPriceListEntriesDocument, {
-                priceListId: globalListId,
-                entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 100 }],
-            });
-            expect(upsertPriceListEntries).toHaveLength(1);
+            const saved = await upsertPriceListEntries(adminClient, globalListId, [
+                { productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 100 },
+            ]);
+            expect(saved).toHaveLength(1);
             await assertThrowsWithMessage(
                 () =>
-                    adminClient.query(upsertPriceListEntriesDocument, {
-                        priceListId: globalListId,
-                        entries: [{ productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 100 }],
-                    }),
+                    upsertPriceListEntries(adminClient, globalListId, [
+                        { productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 100 },
+                    ]),
                 'cannot be priced by this price list',
             )();
         });
@@ -1459,10 +1397,9 @@ describe('PriceList', () => {
             )();
             await assertThrowsWithMessage(
                 () =>
-                    adminClient.query(upsertPriceListEntriesDocument, {
-                        priceListId: globalListId,
-                        entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 1 }],
-                    }),
+                    upsertPriceListEntries(adminClient, globalListId, [
+                        { productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 1 },
+                    ]),
                 'You are not currently authorized to perform this action',
             )();
             await assertThrowsWithMessage(

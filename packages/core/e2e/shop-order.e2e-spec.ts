@@ -711,7 +711,7 @@ describe('Shop orders', () => {
                         id: variantId,
                         stockOnHand: 10,
                         outOfStockThreshold: 0,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         trackInventory: GlobalFlag.TRUE,
                     },
                 ],
@@ -770,7 +770,7 @@ describe('Shop orders', () => {
                         id: variantId,
                         stockOnHand: 10,
                         outOfStockThreshold: 0,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         trackInventory: GlobalFlag.TRUE,
                     },
                 ],
@@ -841,7 +841,7 @@ describe('Shop orders', () => {
                         id: variantId,
                         stockOnHand: 10,
                         outOfStockThreshold: 0,
-                        useGlobalOutOfStockThreshold: false,
+                        useStoreOutOfStockThreshold: false,
                         trackInventory: GlobalFlag.TRUE,
                     },
                 ],
@@ -1196,7 +1196,7 @@ describe('Shop orders', () => {
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
 
             const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods[0].id],
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
             });
             testOrderGuard.assertSuccess(setOrderShippingMethod);
 
@@ -1542,7 +1542,7 @@ describe('Shop orders', () => {
 
             it('setOrderShippingMethod sets the shipping method', async () => {
                 await shopClient.query(setShippingMethodDocument, {
-                    id: [shippingMethods[1].id],
+                    shippingMethods: [{ shippingMethodId: shippingMethods[1].id }],
                 });
 
                 const activeOrderResult = await shopClient.query(getActiveOrderDocument);
@@ -1653,7 +1653,7 @@ describe('Shop orders', () => {
                 const shippingMethodsResult = await shopClient.query(getEligibleShippingMethodsDocument);
                 const shippingMethods = shippingMethodsResult.eligibleShippingMethods;
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                    id: [shippingMethods[0].id],
+                    shippingMethods: [{ shippingMethodId: shippingMethods[0].id }],
                 });
                 testOrderGuard.assertErrorResult(setOrderShippingMethod);
                 expect(setOrderShippingMethod.message).toBe(
@@ -1900,7 +1900,7 @@ describe('Shop orders', () => {
                     getEligibleShippingMethodsDocument,
                 );
                 await shopClient.query(setShippingMethodDocument, {
-                    id: [eligibleShippingMethods[1].id],
+                    shippingMethods: [{ shippingMethodId: eligibleShippingMethods[1].id }],
                 });
             }
 
@@ -2314,7 +2314,7 @@ describe('Shop orders', () => {
                 },
             });
             await shopClient.query(setShippingMethodDocument, {
-                id: [GBShippingMethodId],
+                shippingMethods: [{ shippingMethodId: GBShippingMethodId }],
             });
         });
 
@@ -2371,7 +2371,7 @@ describe('Shop orders', () => {
             const minPriceShippingMethodId = createShippingMethod.id;
 
             await shopClient.query(setShippingMethodDocument, {
-                id: [minPriceShippingMethodId],
+                shippingMethods: [{ shippingMethodId: minPriceShippingMethodId }],
             });
             const result1 = await shopClient.query(getActiveOrderDocument);
             expect(result1.activeOrder?.shippingLines[0].shippingMethod?.id).toBe(minPriceShippingMethodId);
@@ -2467,7 +2467,12 @@ describe('Shop orders', () => {
             // set the shipping method that uses the hydrating checker
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
             const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
-                id: [eligibleShippingMethods.find(m => m.code === 'hydrating-checker')!.id],
+                shippingMethods: [
+                    {
+                        shippingMethodId: eligibleShippingMethods.find(m => m.code === 'hydrating-checker')!
+                            .id,
+                    },
+                ],
             });
             orderResultGuard.assertSuccess(setOrderShippingMethod);
 
@@ -2593,7 +2598,9 @@ describe('Shop orders', () => {
                 input: { streetLine1: '1 Kiosk Street', countryCode: 'US' },
             });
             const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
-            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+            await shopClient.query(setShippingMethodDocument, {
+                shippingMethods: [{ shippingMethodId: eligibleShippingMethods[0].id }],
+            });
         });
 
         afterAll(() => {

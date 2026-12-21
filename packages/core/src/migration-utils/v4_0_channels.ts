@@ -1,5 +1,6 @@
 import { Type } from '@vendure/common/lib/shared-types';
 import {
+    DefaultChannelAssignments,
     defaultChannelJoinTable,
     isSkippedUpgradeEntity,
     UPGRADE_ENTITY_SHAPES,
@@ -10,7 +11,7 @@ import {
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import { getStoreAssignmentEntities } from '../entity/store-assignment/store-assignment-registry';
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
@@ -50,7 +51,7 @@ import {
     requireOrderStores,
 } from './v4_0_order_stores';
 import {
-    migrateOutOfStockThresholdToChannels,
+    migrateOutOfStockThresholdToStores,
     OutOfStockThresholdMigrationResult,
 } from './v4_0_out_of_stock_threshold';
 import { migratePaymentMethodOwners, PaymentMethodOwnersMigrationResult } from './v4_0_payment_method_owners';
@@ -66,11 +67,7 @@ import {
     migratePromotionAndShippingOwners,
     PromotionAndShippingOwnersMigrationResult,
 } from './v4_0_promotion_shipping_owners';
-import {
-    DefaultChannelAssignments,
-    migrateRoleAssignmentData,
-    removeLegacyRoleData,
-} from './v4_0_role_assignments';
+import { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 import {
     convertSellerChannels,
     SellerChannelConversionResult,
@@ -105,7 +102,7 @@ import {
     ProductVariantPricesMigrationResult,
     removeLegacyProductVariantPriceTable,
 } from './v4_0_stores_prices';
-import { migrateTrackInventoryToChannels, TrackInventoryMigrationResult } from './v4_0_track_inventory';
+import { migrateTrackInventoryToStores, TrackInventoryMigrationResult } from './v4_0_track_inventory';
 
 /**
  * @description
@@ -207,7 +204,7 @@ export interface ChannelsMigrationOptions {
      *
      * @default 'detect'
      */
-    allStores?: StoreCatalogMigrationOptions['allStores'];
+    allExceptStores?: StoreCatalogMigrationOptions['allExceptStores'];
     /**
      * @description
      * The v4 shape of each plugin entity which was `ChannelAware` in v3: the content of
@@ -390,8 +387,8 @@ function channelsMigrationSteps(
             : { defaultChannelIsStorefront: options.defaultChannelIsStorefront };
     const steps: { [K in keyof ChannelsMigrationStepResults]: Step<K>['run'] } = {
         // These two set Channel values which migrateChannelsToStores copies
-        trackInventory: () => migrateTrackInventoryToChannels(queryRunner),
-        outOfStockThreshold: () => migrateOutOfStockThresholdToChannels(queryRunner),
+        trackInventory: () => migrateTrackInventoryToStores(queryRunner),
+        outOfStockThreshold: () => migrateOutOfStockThresholdToStores(queryRunner),
         channelsToStores: () => migrateChannelsToStores(queryRunner, { log }),
         // Sets the poolId columns NOT NULL, which is DDL: on MySQL and MariaDB it commits. It is
         // skipped once the v3 memberships are gone: an earlier run gave every Customer its pool.
@@ -418,7 +415,8 @@ function channelsMigrationSteps(
                 ? narrowApiKeyRoleAssignments(queryRunner)
                 : undefined,
         catalogAssignments: () => migrateCatalogAssignmentsToStores(queryRunner, { log }),
-        storeCatalog: () => migrateStoreCatalog(queryRunner, { log, allStores: options.allStores }),
+        storeCatalog: () =>
+            migrateStoreCatalog(queryRunner, { log, allExceptStores: options.allExceptStores }),
         // Before sellerChannels, which deletes the rows of the Stores it removes
         storeCustomFieldValues: () => migrateStoreCustomFieldValues(queryRunner),
         orderLineSellers: () => migrateOrderLineSellers(queryRunner),
@@ -477,7 +475,7 @@ export async function prepareChannelsMigration(
  * v4.0 data migration of a v3 database with Channels, in one call. It runs every data-migration
  * helper of the Channel redesign, in order, after the generated statements of the v4 migration:
  *
- * 1. `migrateTrackInventoryToChannels` and `migrateOutOfStockThresholdToChannels`
+ * 1. `migrateTrackInventoryToStores` and `migrateOutOfStockThresholdToStores`
  * 2. `migrateChannelsToStores`: a Store, Markets and a SalesChannel for each Channel
  * 3. `migrateCustomersToPools` and `migrateCustomerStoreLinks`
  * 4. `migrateRoleAssignmentData` and `narrowApiKeyRoleAssignments`
@@ -508,7 +506,7 @@ export async function prepareChannelsMigration(
  *
  * @example
  * ```ts
- * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core';
+ * import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '\@vendure/core/upgrade';
  * import entities from '../vendure-v4-entities.json';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {
@@ -927,7 +925,7 @@ async function migratePluginEntities(
 
 /** The StoreLink subclass declared for a pool root, if any. */
 function findStoreLinkEntity(root: Type<any>): Type<any> | undefined {
-    for (const [linkEntity, options] of getChannelAssignmentEntities()) {
+    for (const [linkEntity, options] of getStoreAssignmentEntities()) {
         if (options.storage === 'entity' && options.entity() === root) {
             return linkEntity;
         }

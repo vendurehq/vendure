@@ -13,14 +13,7 @@ export const globalSettingsDocument = graphql(`
 export const updateGlobalSettingsDocument = graphql(`
     mutation UpdateGlobalSettings($input: UpdateGlobalSettingsInput!) {
         updateGlobalSettings(input: $input) {
-            __typename
-            ... on GlobalSettings {
-                id
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
+            id
         }
     }
 `);
