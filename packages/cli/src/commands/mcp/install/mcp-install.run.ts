@@ -2,13 +2,8 @@ import { CommandContext, ErrorResult, fail, isErrorResult } from '@vendure/commo
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {
-    findGitRoot,
-    findMcpProject,
-    McpProject,
-    resolveCliFrom,
-    ResolvedCli,
-} from '../../../command-host/mcp/project.js';
+import { resolveCliFrom, ResolvedCli } from '../../../command-host/mcp/project.js';
+import { findGitRoot, ProjectRootResult, resolveProjectRoot } from '../../../shared/project-root.js';
 import { cliNotInstalled, projectAmbiguous, projectNotFound } from '../mcp.errors.js';
 
 import {
@@ -31,7 +26,7 @@ interface Input {
     client: McpClient;
     scope?: 'project' | 'local';
     print?: boolean;
-    dir?: string;
+    project?: string;
 }
 
 type Result = { client: McpClient; scope: 'project' | 'local'; project: string };
@@ -65,11 +60,11 @@ export async function run(input: Input, ctx: CommandContext) {
     return writeProjectConfig(input, ctx, result, local, root ?? project);
 }
 
-/** The project to set up, from `--dir` or the current directory, and the CLI it installs. */
+/** The project to set up, from `--project` or the current directory, and the CLI it installs. */
 function findProject(input: Input, cwd: string): { project: string; local: ResolvedCli } | ErrorResult {
-    const start = path.resolve(cwd, input.dir ?? '.');
-    const found = findMcpProject(start);
-    if (found.kind === 'not-found') {
+    const start = path.resolve(cwd, input.project ?? '.');
+    const found = resolveProjectRoot(start, { stopAtGitRoot: true });
+    if (found.kind === 'not-found' || found.kind === 'invalid') {
         return fail(projectNotFound, { dir: start });
     }
     if (found.kind === 'ambiguous') {
@@ -96,7 +91,7 @@ function writeProjectConfig(
     root: string,
 ) {
     const { project } = result;
-    const fromRoot = findMcpProject(root);
+    const fromRoot = resolveProjectRoot(root, { stopAtGitRoot: true });
     if (fromRoot.kind !== 'found' || fromRoot.dir !== project) {
         return fail(rootCannotSelectProject, {
             root,
@@ -160,7 +155,7 @@ function writeProjectConfig(
 }
 
 /** What the project search finds at the root, for `mcp.root-cannot-select-project`. */
-function describeFromRoot(fromRoot: McpProject): string {
+function describeFromRoot(fromRoot: ProjectRootResult): string {
     if (fromRoot.kind === 'found') {
         return `finds the project in "${fromRoot.dir}"`;
     }
@@ -212,7 +207,7 @@ async function registerLocally(
         process.execPath,
         local.bin,
         'mcp',
-        '--dir',
+        '--project',
         result.project,
     ];
     // Local scope belongs to the folder `claude` is run in, so a printed command starts there.

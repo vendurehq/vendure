@@ -5,7 +5,7 @@ import { output as verifyOutput } from '../verify/upgrade-verify.schema.js';
 
 export const input = z.object({
     ...upgradeInputFields,
-    outputDir: z
+    out: z
         .string()
         .optional()
         .describe('The folder of the finish migration. Default: the folder of the migrations of the config'),

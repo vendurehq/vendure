@@ -8,7 +8,7 @@ export const input = z.object({
             'Use at least two letters, numbers, underscores or dashes, and start with a letter',
         )
         .describe('A name for the migration, for example add-reviews'),
-    outputDir: z
+    out: z
         .string()
         .optional()
         .describe(

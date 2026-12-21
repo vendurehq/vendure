@@ -40,12 +40,12 @@ describe('vendure dev on the command host', () => {
         runDev.mockReset();
     });
 
-    it('offers its options, with --dir for the project directory', async () => {
+    it('offers its options, with --project for the project directory', async () => {
         const { dev } = await commandLine();
         const flags = dev.options.map(option => option.flags);
         expect(flags).toEqual(
             expect.arrayContaining([
-                '--dir <dir>',
+                '--project <project>',
                 '--server-entry <server-entry>',
                 '--inspect [host:port]',
                 '--inspect-brk [host:port]',
@@ -54,7 +54,6 @@ describe('vendure dev on the command host', () => {
                 '--reload-ignored-paths <reload-ignored-paths...>',
             ]),
         );
-        expect(flags.some(flag => flag.includes('--project'))).toBe(false);
     });
 
     it('reads the target, --no-reload and an --inspect with or without a value', async () => {
@@ -63,9 +62,9 @@ describe('vendure dev on the command host', () => {
             reload: false,
             inspect: true,
         });
-        expect(await parse(['--inspect-brk', '0.0.0.0:9229', '--dir', 'apps/server'])).toEqual({
+        expect(await parse(['--inspect-brk', '0.0.0.0:9229', '--project', 'apps/server'])).toEqual({
             inspectBrk: '0.0.0.0:9229',
-            dir: 'apps/server',
+            project: 'apps/server',
         });
         expect(await parse(['--reload-ignored-paths', 'src/gql', 'generated'])).toEqual({
             reloadIgnoredPaths: ['src/gql', 'generated'],
@@ -84,7 +83,7 @@ describe('vendure dev on the command host', () => {
         const signal = new AbortController().signal;
         const result = await runCommandInHarness(
             devDefinition,
-            { target: 'server', dir: 'apps/server', reload: false },
+            { target: 'server', project: 'apps/server', reload: false },
             { signal },
         );
 

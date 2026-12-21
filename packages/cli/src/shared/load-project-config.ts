@@ -19,7 +19,7 @@ import {
     requireProjectModule,
 } from './load-vendure-config-file.js';
 import { openProject } from './open-project.js';
-import { findVendureProjectRoot } from './project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from './project-root.js';
 import {
     CliPluginLoadFailure,
     failureAffectsCommandManifest,
@@ -154,7 +154,10 @@ export function describeConfigError(e: unknown): string {
 /** The project's root directory for {@link LoadProjectConfigOptions}. */
 function projectDirOf(options: Pick<LoadProjectConfigOptions, 'cwd' | 'projectDir'>): string {
     const cwd = options.cwd ?? process.cwd();
-    return path.resolve(cwd, options.projectDir ?? findVendureProjectRoot(cwd) ?? cwd);
+    return path.resolve(
+        cwd,
+        options.projectDir ?? projectRootDir(resolveProjectRoot(cwd, INSIDE_VENDURE_PROJECT)) ?? cwd,
+    );
 }
 
 /**

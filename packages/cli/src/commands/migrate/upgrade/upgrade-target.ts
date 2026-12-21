@@ -9,7 +9,7 @@ import type { DataSourceOptions } from 'typeorm';
 
 import type { ProjectConfig } from '../../../shared/load-project-config.js';
 import { requireFromProject } from '../../../shared/project-core.js';
-import { findVendureProjectRoot } from '../../../shared/project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../../../shared/project-root.js';
 import { openMigrationProject } from '../migration-project.js';
 
 import { LoadedUpgradeDecisions, loadUpgradeDecisions } from './decisions-file.js';
@@ -91,7 +91,9 @@ export async function openUpgradeTarget(
     }
     let upgradeSteps: UpgradeStep[];
     try {
-        const declared = findUpgradeDeclarations(findVendureProjectRoot(ctx.cwd) ?? ctx.cwd);
+        const declared = findUpgradeDeclarations(
+            projectRootDir(resolveProjectRoot(ctx.cwd, INSIDE_VENDURE_PROJECT)) ?? ctx.cwd,
+        );
         upgradeSteps = declared.steps;
         decisions = { ...decisions, packageEntities: declared.entities };
     } catch (e) {

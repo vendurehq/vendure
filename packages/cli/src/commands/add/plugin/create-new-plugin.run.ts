@@ -39,12 +39,12 @@ import { defaultPluginDir, scaffoldPlugin } from './create-new-plugin.js';
  * terminal is asked.
  */
 export async function run(
-    input: { name: string; dir?: string; config?: string; extension?: string },
+    input: { name: string; out?: string; config?: string; extension?: string },
     ctx?: CommandContext,
 ) {
     const { project, vendureTsConfig } = await openProject();
     const vendureProjectDir = vendureTsConfig ? path.dirname(vendureTsConfig) : process.cwd();
-    const pluginDir = path.resolve(input.dir ?? defaultPluginDir(project, input.name, vendureProjectDir));
+    const pluginDir = path.resolve(input.out ?? defaultPluginDir(project, input.name, vendureProjectDir));
     if (fs.existsSync(pluginDir)) {
         return fail(fileExists, { path: pluginDir });
     }

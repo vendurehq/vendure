@@ -7,14 +7,14 @@ import { generateFailed } from './generate-migration.errors.js';
 
 /** Generates a migration from the difference between the entities and the database schema. */
 export async function run(
-    input: { name: string; outputDir?: string; fromEmpty?: boolean; config?: string },
+    input: { name: string; out?: string; fromEmpty?: boolean; config?: string },
     ctx: CommandContext,
 ) {
     const project = await openMigrationProject(input.config, ctx);
     if (isErrorResult(project)) {
         return project;
     }
-    const outputDir = input.outputDir ?? defaultMigrationDir(project);
+    const outputDir = input.out ?? defaultMigrationDir(project);
     ctx.progress(
         input.fromEmpty
             ? 'Generating a baseline migration from an empty shadow database'

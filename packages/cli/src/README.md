@@ -171,7 +171,7 @@ npx vendure migrate run
 npx vendure migrate revert
 
 # Generate migration with custom output directory
-npx vendure migrate generate my-migration --output-dir ./custom/migrations
+npx vendure migrate generate my-migration --out ./custom/migrations
 ```
 
 ## Adding Commands

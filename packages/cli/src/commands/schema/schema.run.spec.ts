@@ -156,7 +156,7 @@ describe('vendure schema', () => {
         projectCoreMode.useRealProject = true;
         vi.mocked(loadVendureConfigFile).mockResolvedValue({} as any);
 
-        const result = await generateSchema({ api: 'admin', dir: outputDir });
+        const result = await generateSchema({ api: 'admin', out: outputDir });
 
         expect(result.envelope.status).toBe('ok');
         expect(readFileSync(path.join(outputDir, 'schema.graphql'), 'utf-8')).toBe(
@@ -174,7 +174,7 @@ describe('vendure schema', () => {
             plugins: [{ module: ParentPlugin }],
         } as any);
 
-        const result = await generateSchema({ api: 'admin', dir: outputDir });
+        const result = await generateSchema({ api: 'admin', out: outputDir });
 
         expect(result.envelope.status).toBe('ok');
         const schema = readFileSync(path.join(outputDir, 'schema.graphql'), 'utf-8');
@@ -248,7 +248,7 @@ describe('vendure schema in a monorepo', () => {
         await generateSchema({
             api: 'admin',
             config: 'apps/server/src/vendure-config.ts',
-            dir: 'out',
+            out: 'out',
         });
 
         expect(seen.cwd).toBe(path.join(root, 'apps/server'));
@@ -322,7 +322,7 @@ describe('vendure schema with a config resolver', () => {
             "return { apiOptions: {}, authOptions: {}, dbConnectionOptions: { type: 'better-sqlite3' }, plugins: [] };",
         );
 
-        const result = await generateSchema({ api: 'admin', dir });
+        const result = await generateSchema({ api: 'admin', out: dir });
 
         expect(result.envelope.status).toBe('ok');
         expect(result.envelope.notices).toContainEqual({
@@ -335,7 +335,7 @@ describe('vendure schema with a config resolver', () => {
     it('reports a failed resolver with the config.resolver-failed code', async () => {
         enableResolver("throw new Error('no Cloud config handle');");
 
-        const result = await generateSchema({ api: 'admin', dir });
+        const result = await generateSchema({ api: 'admin', out: dir });
 
         expect(result.exitCode).toBe(1);
         expect(result.envelope.error).toMatchObject({

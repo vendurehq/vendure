@@ -283,7 +283,7 @@ afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const baseInput = () => ({ dbUrl: `sqlite:${copyFile}`, outputDir: migrationsDir });
+const baseInput = () => ({ dbUrl: `sqlite:${copyFile}`, out: migrationsDir });
 
 /** Runs rehearse with the consent its plan asks for, as a caller that agreed would. */
 async function rehearse(input: Record<string, unknown> = {}) {

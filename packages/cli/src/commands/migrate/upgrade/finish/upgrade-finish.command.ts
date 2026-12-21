@@ -43,10 +43,7 @@ export const upgradeFinishDefinition = defineCommand({
         finishMigrationNotLoaded,
         finishFailed,
     ],
-    examples: [
-        'vendure migrate upgrade finish',
-        'vendure migrate upgrade finish --output-dir src/migrations',
-    ],
+    examples: ['vendure migrate upgrade finish', 'vendure migrate upgrade finish --out src/migrations'],
     plan: () => import('./upgrade-finish.plan.js'),
     run: () => import('./upgrade-finish.run.js'),
     render: () => import('./upgrade-finish.render.js'),

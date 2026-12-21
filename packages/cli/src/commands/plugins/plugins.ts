@@ -9,7 +9,7 @@ import {
     readCliProjectPackageJson,
     removeCliPluginFromProjectConfig,
 } from '../../shared/cli-plugin-project-config.js';
-import { findVendureProjectRoot } from '../../shared/project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../../shared/project-root.js';
 import {
     CliPluginScopeKind,
     discoverCliPlugins,
@@ -71,13 +71,15 @@ export async function listPlugins(): Promise<ListedCliPlugin[]> {
  * Undefined when the project's package.json is gone.
  */
 export function resolveTargetScope(global: boolean): PluginScope | undefined {
-    // findVendureProjectRoot, not the plugin-config root: the latter falls back
+    // The project root the loose question finds, not the plugin-config root: the latter falls back
     // to the nearest package.json whatever it contains, so in an unrelated npm
     // package it would answer 'project' and write vendure.cli.plugins into a
     // manifest that has nothing to do with Vendure.
     // Check the discovered directory so workspace members use their own list.
     const kind: CliPluginScopeKind =
-        global || !findVendureProjectRoot(resolveCliProjectRoot()) ? 'global' : 'project';
+        global || !projectRootDir(resolveProjectRoot(resolveCliProjectRoot(), INSIDE_VENDURE_PROJECT))
+            ? 'global'
+            : 'project';
     return getCliPluginScope(kind);
 }
 

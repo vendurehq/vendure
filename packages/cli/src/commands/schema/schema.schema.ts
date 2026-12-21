@@ -6,7 +6,10 @@ export const input = z.object({
         .enum(['sdl', 'json'])
         .default('sdl')
         .describe('Write the schema as SDL, or as the JSON result of the introspection query'),
-    dir: z.string().optional().describe('Output directory. Defaults to the current directory'),
+    out: z
+        .string()
+        .optional()
+        .describe('The directory to write the schema file to. Defaults to the current directory'),
     fileName: z
         .string()
         .optional()
@@ -23,7 +26,7 @@ export const input = z.object({
         .string()
         .optional()
         .describe(
-            'The directory of the Vendure project, for a monorepo with several. Unlike in `vendure console`, it is not a Console Project. Defaults to the project of --config, or the project at the current directory',
+            'The directory of the Vendure project, for a monorepo with several. Defaults to the project of --config, or the project at the current directory',
         ),
 });
 

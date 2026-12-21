@@ -34,11 +34,10 @@ import {
     signalToExitCode,
     writePrefixedLines,
 } from '../../shared/cli-process-utils.js';
+import { projectRootOrThrow, resolveProjectRoot } from '../../shared/project-root.js';
 import { getTypeScriptApi } from '../../shared/typescript-api.js';
-import { resolveCoreProjectDirectory } from '../../utilities/monorepo-utils.js';
 
-import { DevChildMonitor, DevRun, DEVSERVER_DETACHED_ENV_VAR } from './dev-run.js';
-import { DEV_DIR_FLAG } from './dev.command.js';
+import { DevChildMonitor, DevRun, DEVSERVER_DETACHED_ENV_VAR } from './dev-runner.js';
 
 export type DevTarget = 'all' | 'server' | 'worker' | 'dashboard';
 
@@ -334,7 +333,7 @@ export function normalizeDevTarget(targetArg?: string): DevTarget {
 }
 
 export function resolveVendureProjectDirectory(cwd: string, project?: string): string {
-    return resolveCoreProjectDirectory(cwd, project, DEV_DIR_FLAG);
+    return projectRootOrThrow(resolveProjectRoot(cwd, { project }), cwd);
 }
 
 interface DevChildOptions {

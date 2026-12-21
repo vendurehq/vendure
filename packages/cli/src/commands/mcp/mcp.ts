@@ -5,8 +5,9 @@ import path from 'node:path';
 
 import { AdminProxy } from '../../command-host/mcp/admin-proxy.js';
 import { ProjectCommandWatcher } from '../../command-host/mcp/project-commands.js';
-import { checkProjectCli, findMcpProject } from '../../command-host/mcp/project.js';
+import { checkProjectCli } from '../../command-host/mcp/project.js';
 import { McpServer, McpToolMode } from '../../command-host/mcp/server.js';
+import { resolveProjectRoot } from '../../shared/project-root.js';
 
 import { cliNotInstalled, commandsListingFailed, notProjectCli, projectAmbiguous } from './mcp.errors.js';
 
@@ -15,11 +16,11 @@ import { cliNotInstalled, commandsListingFailed, notProjectCli, projectAmbiguous
  * The tool list comes from the manifests only. No command or plugin code is loaded here.
  *
  * MCP clients start the server in the folder they were opened in, so the project is found by
- * walking up from there, and `--dir` overrides that. Stdout carries the protocol, so anything that
+ * walking up from there, and `--project` overrides that. Stdout carries the protocol, so anything that
  * stops the server is written to stderr, with a code.
  */
-export async function runMcpCommand(options: { dir?: string; mode?: string }): Promise<number> {
-    const start = path.resolve(options.dir ?? process.cwd());
+export async function runMcpCommand(options: { project?: string; mode?: string }): Promise<number> {
+    const start = path.resolve(options.project ?? process.cwd());
     if (!fs.existsSync(start) || !fs.statSync(start).isDirectory()) {
         process.stderr.write(`The project directory "${start}" does not exist.\n`);
         return 1;
@@ -32,7 +33,7 @@ export async function runMcpCommand(options: { dir?: string; mode?: string }): P
     const packageRoot = path.join(import.meta.dirname, '..', '..', '..');
     const version = createRequire(import.meta.url)('../../../package.json').version as string;
 
-    const project = findMcpProject(start);
+    const project = resolveProjectRoot(start, { stopAtGitRoot: true });
     if (project.kind === 'ambiguous') {
         return stop(projectAmbiguous, { root: project.root, candidates: project.candidates });
     }
@@ -55,7 +56,7 @@ export async function runMcpCommand(options: { dir?: string; mode?: string }): P
     const cwd = project.kind === 'found' ? project.dir : start;
 
     // The commands come from the manifests of the project in the directory the tool calls run in,
-    // which `--dir` can name. No plugin code runs, so the listing does not hold up `initialize`.
+    // which `--project` can name. No plugin code runs, so the listing does not hold up `initialize`.
     const projectCommands = new ProjectCommandWatcher({
         cwd,
         onListingFailed: reason => writeNotice(commandsListingFailed, { project: cwd, reason }),

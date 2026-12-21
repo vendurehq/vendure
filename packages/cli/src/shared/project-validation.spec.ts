@@ -3,9 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { findVendureProjectRoot, vendureProjectRequiredMessage } from './project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from './project-root.js';
+import { vendureProjectRequiredMessage } from './project-validation.js';
 
-describe('findVendureProjectRoot()', () => {
+const findVendureProjectRoot = (cwd: string) =>
+    projectRootDir(resolveProjectRoot(cwd, INSIDE_VENDURE_PROJECT));
+
+describe('the project root of the loose question', () => {
     const tempDirs: string[] = [];
 
     afterEach(() => {

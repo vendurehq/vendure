@@ -138,7 +138,7 @@ export async function run(input: UpgradeRehearseInput, ctx: CommandContext) {
                 config: input.config,
                 dbUrl: input.dbUrl,
                 decisions: input.decisions,
-                outputDir: input.outputDir,
+                out: input.out,
             },
             ctx,
         );

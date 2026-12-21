@@ -31,7 +31,7 @@ describe('Workspace project plugin loading', () => {
 
     afterAll(() => project.cleanup());
 
-    it.each([['dev'], ['dev', '--dir', 'server'], ['dev', '--dir=server']])(
+    it.each([['dev'], ['dev', '--project', 'server'], ['dev', '--project=server']])(
         'loads the member plugin before parsing %j',
         async (...args) => {
             const result = await project.runCliCommand([...args, '--help']);
@@ -55,15 +55,15 @@ describe('Workspace project plugin loading', () => {
 
     it('rejects an invalid explicit project before loading plugins', async () => {
         // With --help, a loaded plugin's extension would list --cloud-project.
-        const result = await project.runCliCommand(['dev', '--dir', 'missing', '--help'], {
+        const result = await project.runCliCommand(['dev', '--project', 'missing', '--help'], {
             expectError: true,
         });
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain('Invalid --dir directory');
+        expect(result.stderr).toContain('Invalid --project directory');
         expect(result.stdout).not.toContain('--cloud-project');
     });
 
-    it('reports ambiguous members and lets --dir select one', async () => {
+    it('reports ambiguous members and lets --project select one', async () => {
         project.writeFile('other/package.json', JSON.stringify({ dependencies: { '@vendure/core': '*' } }));
         project.writeFile('package.json', JSON.stringify({ workspaces: ['server', 'other'] }));
         try {
@@ -72,7 +72,7 @@ describe('Workspace project plugin loading', () => {
             expect(result.stderr).toContain(
                 `Multiple Vendure projects found in "${project.projectDir}": other, server.`,
             );
-            expect(result.stderr).toContain('Use --dir <dir>');
+            expect(result.stderr).toContain('Use --project <dir>');
             // A loaded member's extension would list --cloud-project in the help.
             const devHelp = await project.runCliCommand(['dev', '--help']);
             expect(devHelp.stderr).toContain('Multiple Vendure projects found');
@@ -93,7 +93,7 @@ describe('Workspace project plugin loading', () => {
             expect(project.readFile('package.json')).toBe(rootPackage);
             expect(project.readFile('server/package.json')).toBe(serverPackage);
 
-            const selected = await project.runCliCommand(['dev', '--dir', 'server', '--help']);
+            const selected = await project.runCliCommand(['dev', '--project', 'server', '--help']);
             expect(selected.stdout).toContain('--cloud-project');
         } finally {
             project.writeFile('package.json', JSON.stringify({ workspaces: ['server'] }));

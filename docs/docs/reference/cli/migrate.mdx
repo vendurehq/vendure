@@ -58,7 +58,7 @@ vendure migrate generate [name] [options]
 | Option | Type | Description |
 | ------ | ---- | ----------- |
 | `[name]`, `--name <name>` | string | Required. A name for the migration, for example add-reviews. |
-| `--output-dir <output-dir>` | string | The directory to write the migration to. Defaults to the directory of the migrations the config names, then of an existing migration, then `migrations` next to the config directory. |
+| `--out <out>` | string | The directory to write the migration to. Defaults to the directory of the migrations the config names, then of an existing migration, then `migrations` next to the config directory. |
 | `--from-empty`, `--no-from-empty` | boolean | Compare against an empty shadow database, which gives a complete baseline migration even when the database already has tables. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
 
@@ -79,7 +79,7 @@ vendure migrate generate [name] [options]
 
 ```bash
 vendure migrate generate add-reviews
-vendure migrate generate baseline --from-empty --output-dir ./src/migrations
+vendure migrate generate baseline --from-empty --out ./src/migrations
 ```
 
 <a name="migrate-revert"></a>
@@ -190,7 +190,7 @@ vendure migrate upgrade finish [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
-| `--output-dir <output-dir>` | string | The folder of the finish migration. Default: the folder of the migrations of the config. |
+| `--out <out>` | string | The folder of the finish migration. Default: the folder of the migrations of the config. |
 
 ### Consents
 
@@ -230,7 +230,7 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 
 ```bash
 vendure migrate upgrade finish
-vendure migrate upgrade finish --output-dir src/migrations
+vendure migrate upgrade finish --out src/migrations
 ```
 
 <a name="migrate-upgrade-generate"></a>
@@ -253,7 +253,7 @@ vendure migrate upgrade generate [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
-| `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
+| `--out <out>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
 | `--rolling`, `--no-rolling` | boolean | Keep the v3 tables for a rolling deployment: until "vendure migrate upgrade finish", v3 servers serve anonymous catalog reads and search only, and writes by v3 servers are not supported. Stop every v3 worker before run. Rolling back means restoring the backup. Overrides "rolling" of the decisions file. |
 
 ### Output
@@ -291,7 +291,7 @@ vendure migrate upgrade generate [options]
 ```bash
 vendure migrate upgrade generate
 vendure migrate upgrade generate --rolling
-vendure migrate upgrade generate --output-dir src/migrations
+vendure migrate upgrade generate --out src/migrations
 ```
 
 <a name="migrate-upgrade-preview"></a>
@@ -382,7 +382,7 @@ vendure migrate upgrade rehearse [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | Required. The copy of the database to rehearse the upgrade on, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. The rehearsal upgrades it, so it must not be the database of the Vendure config: the command refuses that. The config is loaded, and its entityPrefix, migrations and Postgres schema are kept. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
-| `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
+| `--out <out>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
 | `--rolling`, `--no-rolling` | boolean | Keep the v3 tables for a rolling deployment: until "vendure migrate upgrade finish", v3 servers serve anonymous catalog reads and search only, and writes by v3 servers are not supported. Stop every v3 worker before run. Rolling back means restoring the backup. Overrides "rolling" of the decisions file. |
 | `--sample-orders <sample-orders>` | number | The orders that the estimate of the order pricing backfill writes and rolls back to measure its speed. Default: 20000, or all the orders when there are fewer. |
 
@@ -463,7 +463,7 @@ vendure migrate upgrade run [options]
 | `--config <config>` | string | The path to a custom Vendure config file. |
 | `--db-url <db-url>` | string | The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, mariadb:// or sqlite:\<file\>. status then does not load the config, and skips the checks that read it. preview, verify and finish still load the config, and keep its entityPrefix, migrations and Postgres schema. |
 | `--decisions <decisions>` | string | The path of the upgrade decisions file. Default: vendure-v4-upgrade.json in the project root. |
-| `--output-dir <output-dir>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
+| `--out <out>` | string | The folder of the upgrade migrations. Default: the folder of the migrations of the config. |
 | `--rolling`, `--no-rolling` | boolean | Keep the v3 tables for a rolling deployment: until "vendure migrate upgrade finish", v3 servers serve anonymous catalog reads and search only, and writes by v3 servers are not supported. Stop every v3 worker before run. Rolling back means restoring the backup. Overrides "rolling" of the decisions file. |
 
 ### Consents

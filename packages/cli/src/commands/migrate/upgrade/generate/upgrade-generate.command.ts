@@ -47,7 +47,7 @@ export const upgradeGenerateDefinition = defineCommand({
     examples: [
         'vendure migrate upgrade generate',
         'vendure migrate upgrade generate --rolling',
-        'vendure migrate upgrade generate --output-dir src/migrations',
+        'vendure migrate upgrade generate --out src/migrations',
     ],
     run: () => import('./upgrade-generate.run.js'),
     render: () => import('./upgrade-generate.render.js'),

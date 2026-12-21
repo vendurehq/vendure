@@ -13,7 +13,7 @@ export function registerMcpCommand(program: Command): void {
         .description('Run the Developer MCP server over stdio')
         .addOption(
             new Option(
-                '--dir <path>',
+                '--project <dir>',
                 'The Vendure project directory. By default it is found by walking up from the current directory',
             ),
         )
@@ -23,7 +23,7 @@ export function registerMcpCommand(program: Command): void {
                 'discovery (default) offers search and one executor per behavior, direct lists every command',
             ).default('discovery'),
         )
-        .action(async (options: { dir?: string; mode?: string }) => {
+        .action(async (options: { project?: string; mode?: string }) => {
             let exitCode: number;
             try {
                 exitCode = await runCliCommand(async () => {

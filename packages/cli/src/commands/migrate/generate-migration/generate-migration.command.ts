@@ -16,7 +16,7 @@ export const generateMigrationDefinition = defineCommand({
     errors: [configUnreadable, configResolverFailed, generateFailed],
     examples: [
         'vendure migrate generate add-reviews',
-        'vendure migrate generate baseline --from-empty --output-dir ./src/migrations',
+        'vendure migrate generate baseline --from-empty --out ./src/migrations',
     ],
     run: () => import('./generate-migration.run.js'),
     render: () => import('./generate-migration.render.js'),

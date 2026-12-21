@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { readDevServerLogs } from '../devserver/log-reader.js';
 
-import { DEVSERVER_DETACHED_ENV_VAR, DevRun } from './dev-run.js';
+import { DEVSERVER_DETACHED_ENV_VAR, DevRun } from './dev-runner.js';
 import { DevRunAlreadyRunningError, DevServerStateFile, readDevServerState } from './state-file.js';
 
 const directories: string[] = [];

@@ -40,7 +40,7 @@ Every command takes these flags:
 | `--decisions <path>` | The decisions file. Default: `vendure-v4-upgrade.json`. See [The decisions file](#the-decisions-file). |
 | `--json` | Writes one JSON document, as every command of the CLI does. See [JSON Output for Scripts and Agents](/developer-guide/cli#json-output-for-scripts-and-agents). |
 
-`generate`, `run`, `finish` and `rehearse` also take `--output-dir <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
+`generate`, `run`, `finish` and `rehearse` also take `--out <path>`, the folder of the migrations. The default is the folder of the `migrations` of your config. `generate`, `run` and `rehearse` take `--rolling`. The flags of each command are in the [CLI reference](/reference/cli/migrate#migrate-upgrade-status).
 
 ## Running the migration
 
@@ -401,7 +401,7 @@ On MySQL and MariaDB, by migration:
 
 The order pricing backfill runs outside a transaction on every database. It keeps the Orders it converted, and a rerun continues with the Orders that are left.
 
-If the migrations the upgrade needs are not in the folder, for example after a restore, the error is `migrate.upgrade-files-missing`. Restore them from where they were generated, or pass their folder with `--output-dir`. A migration of the upgrade is never generated again for a database on which the upgrade has started. If the `migrations` patterns of the config do not load the files, for example because they point at compiled output, the error is `migrate.upgrade-run-not-loaded`: build the project, then run again.
+If the migrations the upgrade needs are not in the folder, for example after a restore, the error is `migrate.upgrade-files-missing`. Restore them from where they were generated, or pass their folder with `--out`. A migration of the upgrade is never generated again for a database on which the upgrade has started. If the `migrations` patterns of the config do not load the files, for example because they point at compiled output, the error is `migrate.upgrade-run-not-loaded`: build the project, then run again.
 
 Restore the backup when you cannot fix the cause.
 
@@ -493,7 +493,7 @@ For a skipped entity, `migrateChannelsFromV3` migrates nothing, and logs the ent
 npx vendure migrate upgrade rehearse --db-url postgres://user:password@localhost:5432/shop_copy
 ```
 
-`--db-url` is required. It must not be the database of the config. When it is, the command stops with the error `migrate.upgrade-rehearse-same-database` before it asks for a consent, and it never opens the database of the config. The config is still loaded, and its `entityPrefix`, `migrations` and Postgres `schema` apply to the copy. `rehearse` also takes `--config`, `--decisions`, `--output-dir` and `--rolling`, as `run` does, and `--sample-orders <n>`, the number of Orders that the estimate of the backfill writes and rolls back. The default is 20000, or all the Orders when there are fewer.
+`--db-url` is required. It must not be the database of the config. When it is, the command stops with the error `migrate.upgrade-rehearse-same-database` before it asks for a consent, and it never opens the database of the config. The config is still loaded, and its `entityPrefix`, `migrations` and Postgres `schema` apply to the copy. `rehearse` also takes `--config`, `--decisions`, `--out` and `--rolling`, as `run` does, and `--sample-orders <n>`, the number of Orders that the estimate of the backfill writes and rolls back. The default is 20000, or all the Orders when there are fewer.
 
 `rehearse` asks for the `rehearseCopy` consent, which says that the database of `--db-url` is a copy. It asks for no `backup` consent. Without a terminal, it returns `incomplete` with the digest, and you run it again with `--rehearse-copy <digest>`. A copy with nothing left to run needs no consent.
 

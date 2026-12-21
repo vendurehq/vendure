@@ -134,7 +134,7 @@ const verify = (input: Record<string, unknown> = {}) =>
 
 /** Runs finish with the `backup` consent its plan asks for, as a caller that agreed would. */
 async function finish(input: Record<string, unknown> = {}) {
-    const withDir = { dbUrl: `sqlite:${dbFile}`, outputDir: path.join(dir, 'migrations'), ...input };
+    const withDir = { dbUrl: `sqlite:${dbFile}`, out: path.join(dir, 'migrations'), ...input };
     const first = await runCommandInHarness(upgradeFinishDefinition, withDir);
     const need = first.envelope.needs?.find(n => n.kind === 'consent');
     if (!need || need.kind !== 'consent') {
@@ -445,7 +445,7 @@ describe('vendure migrate upgrade finish', () => {
 
         const first = await runCommandInHarness(upgradeFinishDefinition, {
             dbUrl: `sqlite:${dbFile}`,
-            outputDir: path.join(dir, 'migrations'),
+            out: path.join(dir, 'migrations'),
         });
         expect(first.envelope.status).toBe('incomplete');
         expect(first.envelope.needs).toEqual([
