@@ -22,8 +22,8 @@ vendure console link [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| `--dir <dir>` | string | The Vendure project directory. Without it, the project is found from the working directory. |
-| `--project <id\|slug>` | string | The Console Project to link, by its id or slug. Without it, a person picks one, and a run without a person links the only Project of the account or asks for this field. |
+| `--project <project>` | string | The Vendure project directory, not a Console Project. Without it, the project is found from the working directory. |
+| `--console-project <id\|slug>` | string | The Console Project to link, by its id or slug. Without it, a person picks one, and a run without a person links the only Project of the account or asks for this field. |
 | `--organization <account>` | string | Link a project of this organization: its Account identifier (Vendure Console → Settings) or its name. Signs in again when the CLI login belongs to another organization. |
 
 ### Consents
@@ -45,7 +45,6 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 
 ### Errors
 
-- `console.project-is-directory` (exit code 1)
 - `console.project-not-found` (exit code 1)
 - `console.link-changed` (exit code 1)
 - `console.link-failed` (exit code 1)
@@ -55,8 +54,8 @@ Without the consent, the command returns `incomplete` with a preview and a diges
 
 ```bash
 vendure console link
-vendure console link --project storefront
-vendure console link --dir apps/server --project storefront --json
+vendure console link --console-project storefront
+vendure console link --project apps/server --console-project storefront --json
 ```
 
 <a name="console-status"></a>
@@ -76,7 +75,7 @@ vendure console status [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| `--dir <dir>` | string | The Vendure project directory. Without it, the project is found from the working directory. |
+| `--project <project>` | string | The Vendure project directory, not a Console Project. Without it, the project is found from the working directory. |
 
 ### Errors
 
@@ -88,7 +87,7 @@ vendure console status [options]
 
 ```bash
 vendure console status
-vendure console status --dir apps/server --json
+vendure console status --project apps/server --json
 ```
 
 <a name="console-unlink"></a>
@@ -109,7 +108,7 @@ vendure console unlink [options]
 
 | Option | Type | Description |
 | ------ | ---- | ----------- |
-| `--dir <dir>` | string | The Vendure project directory. Without it, the project is found from the working directory. |
+| `--project <project>` | string | The Vendure project directory, not a Console Project. Without it, the project is found from the working directory. |
 
 ### Consents
 

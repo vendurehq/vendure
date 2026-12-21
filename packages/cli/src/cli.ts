@@ -22,7 +22,7 @@ import {
     setPluginExtensionAccessor,
     setPluginProjectRoot,
 } from './shared/plugin-extensions.js';
-import { readProjectSelection } from './shared/project-dir-flag.js';
+import { readProjectSelection } from './shared/project-flag.js';
 import {
     CliPluginScopeError,
     CliPluginScopeKind,
@@ -85,19 +85,18 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
     // plugins are the ones loaded, such as a plugin that extends `dev`. Read it before loading
     // plugins, and parse the full command only after they have been registered.
     const pluginOptions: ResolveCliPluginsOptions = {};
-    // Only the flag selects the plugins' project. A `dir` inside `--input` is read once the
+    // Only the flag selects the plugins' project. A `project` inside `--input` is read once the
     // plugins are loaded, so a caller that passes the input that way passes the flag too, as
     // the Developer MCP does.
     const projectSelection = readProjectSelection(process.argv.slice(2));
     if (projectSelection) {
         pluginOptions.project = projectSelection.project;
-        pluginOptions.projectFlag = projectSelection.projectFlag;
     }
     const { loaded, manifests, failures, scopeErrors, projectRoot } = resolveCliPlugins(pluginOptions);
     // The project the plugins came from, so a command that works on another one can say so.
     setPluginProjectRoot(projectRoot);
     for (const scopeError of scopeErrors) {
-        writeScopeError(scopeError, pluginOptions.projectFlag);
+        writeScopeError(scopeError);
     }
     // A globally enabled package that is not installed is normal in a project
     // that does not use it, so it is reported only when an unknown command
@@ -224,12 +223,11 @@ function commanderPaths(program: Command): TakenCommandPath[] {
  * Reports a plugin scope the CLI could not use. An ambiguous project never
  * supplies a member allowlist.
  */
-function writeScopeError({ scope, origin, reason }: CliPluginScopeError, projectFlag?: string): void {
+function writeScopeError({ scope, origin, reason }: CliPluginScopeError): void {
     process.stderr.write(pc.red(`${reason}\n`));
     if (scope === 'project') {
         process.stderr.write(
-            'No project CLI plugins were loaded. Run from a project directory or use ' +
-                `${projectFlag ?? 'dev --dir'} <dir>.\n`,
+            'No project CLI plugins were loaded. Run from a project directory or use --project <dir>.\n',
         );
     } else {
         process.stderr.write(

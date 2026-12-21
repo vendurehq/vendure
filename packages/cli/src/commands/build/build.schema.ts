@@ -1,8 +1,11 @@
 import { z } from 'zod';
 
+import { projectField } from '../../shared/project-field.js';
+
 const target = z.enum(['all', 'server', 'worker', 'dashboard']);
 
 export const input = z.object({
+    project: projectField,
     target: target.default('all').describe('What to build: all, server, worker or dashboard'),
     tsconfig: z
         .string()

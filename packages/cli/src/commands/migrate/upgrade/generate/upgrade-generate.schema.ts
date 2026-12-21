@@ -6,7 +6,7 @@ import { upgradeInputFields } from '../upgrade-input.js';
 
 /** The input fields of generate, which run takes too. */
 export const generateInputFields = {
-    outputDir: z
+    out: z
         .string()
         .optional()
         .describe(

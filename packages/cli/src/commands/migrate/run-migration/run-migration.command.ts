@@ -10,7 +10,7 @@ export const runMigrationDefinition = defineCommand({
     description: 'Run the pending database migrations',
     keywords: ['database', 'apply', 'typeorm'],
     behavior: 'mutating',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./run-migration.schema.js'),
     errors: [configUnreadable, configResolverFailed, runFailed, noMigrationsMatched],
     examples: ['vendure migrate run', 'vendure migrate run --config ./src/vendure-config.ts'],

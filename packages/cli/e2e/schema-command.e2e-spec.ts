@@ -78,7 +78,7 @@ describe('vendure schema in a monorepo', { timeout: 120_000 }, () => {
             const out = path.join(workDir, 'out');
             fs.ensureDirSync(out);
 
-            const result = schema(['--api', 'shop', '--dir', out, '--project', 'apps/other']);
+            const result = schema(['--api', 'shop', '--out', out, '--project', 'apps/other']);
 
             expect(result.exitCode).toBe(0);
             expect(flagsIn(path.join(out, 'schema-shop.graphql'))).toEqual(['otherFlag']);
@@ -90,7 +90,7 @@ describe('vendure schema in a monorepo', { timeout: 120_000 }, () => {
             expect(result.exitCode).toBe(1);
             expect(result.output).toContain('Multiple Vendure projects found in');
             expect(result.output).toContain('Use --project <dir> to select one.');
-            expect(result.output).not.toContain('Use dev --dir');
+            expect(result.output).not.toContain('Use dev --project');
             expect(fs.existsSync(path.join(root, 'schema.graphql'))).toBe(false);
         });
 

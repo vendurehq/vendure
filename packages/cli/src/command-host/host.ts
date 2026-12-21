@@ -27,6 +27,10 @@ import {
     SpawnResult,
     StandardSchema,
 } from '@vendure/common/lib/command';
+import path from 'node:path';
+
+import { INVOCATION_PATH_FIELDS } from '../shared/project-field.js';
+import { projectRootOrThrow, resolveProjectRoot } from '../shared/project-root.js';
 
 import { consentDigest } from './digest.js';
 import { hostErrors } from './host-errors.js';
@@ -251,8 +255,8 @@ function answerProblem(
     if (result instanceof Promise || !result.issues) {
         return undefined;
     }
-    const issue = result.issues.find(({ path }) => {
-        const first = path?.[0];
+    const issue = result.issues.find(({ path: issuePath }) => {
+        const first = issuePath?.[0];
         return (typeof first === 'object' ? first.key : first) === field;
     });
     return issue?.message;
@@ -526,10 +530,12 @@ function declaredError(def: CommandDefinition, result: ErrorResult, notices: Com
  */
 export async function executeCommand(
     def: CommandDefinition,
-    rawInput: Record<string, unknown>,
-    env: HostEnvironment,
+    inputGiven: Record<string, unknown>,
+    hostEnv: HostEnvironment,
     attempt = 1,
 ): Promise<HostResult> {
+    let env = hostEnv;
+    let rawInput = inputGiven;
     // A repeated run adds its notices to those of the first, which hold the host's.
     const notices: CommandNotice[] = attempt === 1 ? [...(env.notices ?? [])] : [];
     if (attempt === 1) {
@@ -539,6 +545,31 @@ export async function executeCommand(
     }
     try {
         const commandName = def.path.join(' ');
+        // A command with `requires.projectInput` runs in the project its `project` input names, so a
+        // monorepo root can run it. Paths the caller gave stay relative to where the CLI started.
+        // The other commands, such as `dev`, `console` and `schema`, resolve their `project` themselves.
+        if (def.requires?.projectInput && typeof rawInput.project === 'string' && rawInput.project.trim()) {
+            rawInput = { ...rawInput };
+            for (const field of INVOCATION_PATH_FIELDS) {
+                const value = rawInput[field];
+                if (typeof value === 'string' && value.trim()) {
+                    rawInput[field] = path.resolve(env.cwd, value);
+                }
+            }
+            try {
+                const dir = projectRootOrThrow(
+                    resolveProjectRoot(env.cwd, { project: rawInput.project as string }),
+                    env.cwd,
+                );
+                env = { ...env, cwd: dir, findProjectRoot: () => dir };
+            } catch (error) {
+                return errorResult(
+                    hostErrors.projectInvalid,
+                    { message: error instanceof Error ? error.message : String(error) },
+                    notices,
+                );
+            }
+        }
         if (def.requires?.project && !env.findProjectRoot()) {
             return errorResult(hostErrors.projectRequired, { command: commandName }, notices);
         }
@@ -793,7 +824,7 @@ export async function executeCommand(
                 const retried = await executeCommand(
                     def,
                     { ...rawInput, ...input, ...answers, ...given },
-                    env,
+                    hostEnv,
                     attempt + 1,
                 );
                 retried.envelope.notices = [...notices, ...retried.envelope.notices];

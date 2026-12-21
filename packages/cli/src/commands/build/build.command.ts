@@ -8,7 +8,7 @@ export const buildDefinition = defineCommand({
     description: 'Build a Vendure project',
     keywords: ['compile', 'tsc', 'vite', 'dashboard', 'production'],
     behavior: 'mutating',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./build.schema.js'),
     errors: [buildErrors.startFailed, buildErrors.watchNotATool],
     cli: {

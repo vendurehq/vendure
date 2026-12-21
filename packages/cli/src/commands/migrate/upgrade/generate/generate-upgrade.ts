@@ -22,12 +22,12 @@ import { generateFailed, rollingMismatch } from './upgrade-generate.errors.js';
 
 /** The input fields of generate and run that say what to write. */
 export interface GenerateInput {
-    outputDir?: string;
+    out?: string;
     rolling?: boolean;
 }
 
 /**
- * The folder of the upgrade migrations: `--output-dir`, or else the folder of the migrations of
+ * The folder of the upgrade migrations: `--out`, or else the folder of the migrations of
  * the config.
  */
 export function upgradeOutputDir(
@@ -35,7 +35,7 @@ export function upgradeOutputDir(
     cwd: string,
     project: NonNullable<UpgradeTarget['project']>,
 ): string {
-    return path.resolve(cwd, input.outputDir ?? defaultMigrationDir(project.config));
+    return path.resolve(cwd, input.out ?? defaultMigrationDir(project.config));
 }
 
 /**

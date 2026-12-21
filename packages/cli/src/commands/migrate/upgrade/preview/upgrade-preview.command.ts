@@ -21,7 +21,7 @@ export const upgradePreviewDefinition = defineCommand({
         'answer makes the run incomplete, with a need for a person.',
     keywords: ['database', 'channels', 'stores', 'roles', 'upgrade', 'v3', 'v4', 'preview', 'dry run'],
     behavior: 'readonly',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./upgrade-preview.schema.js'),
     errors: [
         configUnreadable,

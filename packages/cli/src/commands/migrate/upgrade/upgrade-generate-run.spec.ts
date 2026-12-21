@@ -208,7 +208,7 @@ afterEach(() => {
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const baseInput = () => ({ dbUrl: `sqlite:${dbFile}`, outputDir: migrationsDir });
+const baseInput = () => ({ dbUrl: `sqlite:${dbFile}`, out: migrationsDir });
 
 const generate = (input: Record<string, unknown> = {}) =>
     runCommandInHarness(upgradeGenerateDefinition, { ...baseInput(), ...input });

@@ -32,7 +32,7 @@ import { PROJECT_LINK_KEEP_MANIFEST } from './project-link-gitignore.js';
 import {
     ProjectLinkManifest,
     getProjectLinkManifestPath,
-    resolveProjectRoot,
+    resolveConsoleProjectRoot,
 } from './project-link-manifest.js';
 
 /** Runs a `vendure console` action through the engine, for its exit code. */
@@ -319,7 +319,7 @@ describe('console command', () => {
         const fetchMock = sequenceFetch(jsonResponse(projectList()), jsonResponse(manifest));
 
         expect(
-            await runExitCode('link', { dir: project }, testDependencies(workspace, fetchMock).dependencies),
+            await runExitCode('link', { project }, testDependencies(workspace, fetchMock).dependencies),
         ).toBe(0);
 
         expect(fs.existsSync(path.join(project, '.vendure', '.installation-id'))).toBe(false);
@@ -522,17 +522,17 @@ describe('console command', () => {
         expect(select).not.toHaveBeenCalled();
         expect(fetchMock).toHaveBeenCalledOnce();
         // CLO-1166: the refusal names the flag that chooses one, and the slugs it takes.
-        expect(test.messages.join('\n')).toContain('vendure console link --project <id|slug>');
+        expect(test.messages.join('\n')).toContain('vendure console link --console-project <id|slug>');
         expect(test.messages.join('\n')).toContain(`Wholesale (wholesale, ${OTHER_PROJECT_ID})`);
         expect(fs.existsSync(getProjectLinkManifestPath(root))).toBe(false);
     });
 
     // CLO-1166 — --console-project chooses the Project, so a coding agent can link in a shared account
     it.each([
-        { project: 'wholesale', by: 'slug' },
-        { project: 'WHOLESALE', by: 'slug, ignoring case' },
-        { project: OTHER_PROJECT_ID.toUpperCase(), by: 'id, ignoring case' },
-    ])('links the project that --project names by $by without asking', async ({ project }) => {
+        { consoleProject: 'wholesale', by: 'slug' },
+        { consoleProject: 'WHOLESALE', by: 'slug, ignoring case' },
+        { consoleProject: OTHER_PROJECT_ID.toUpperCase(), by: 'id, ignoring case' },
+    ])('links the project that --console-project names by $by without asking', async ({ consoleProject }) => {
         const root = vendureProject();
         const other = { ...manifest, project: { id: OTHER_PROJECT_ID, name: 'Wholesale' } };
         const fetchMock = sequenceFetch(
@@ -547,13 +547,13 @@ describe('console command', () => {
         const select = vi.fn();
         const test = testDependencies(root, fetchMock, { isNonInteractive: () => false, select });
 
-        expect(await runExitCode('link', { project }, test.dependencies)).toBe(0);
+        expect(await runExitCode('link', { consoleProject }, test.dependencies)).toBe(0);
         expect(select).not.toHaveBeenCalled();
         expect(fetchMock.mock.calls[1][0]).toBe(`http://localhost:3001/v1/projects/${OTHER_PROJECT_ID}/link`);
         expect(fs.readJsonSync(getProjectLinkManifestPath(root)).project.name).toBe('Wholesale');
     });
 
-    it('links the Project --project names with the replaceLink consent, using the stored login', async () => {
+    it('links the Project --console-project names with the replaceLink consent, using the stored login', async () => {
         const root = vendureProject();
         fs.outputJsonSync(getProjectLinkManifestPath(root), localManifest);
         const other = { ...manifest, project: { id: OTHER_PROJECT_ID, name: 'Wholesale' } };
@@ -571,7 +571,9 @@ describe('console command', () => {
         const select = vi.fn();
         const test = testDependencies(root, fetchMock, { openUrl, prompt, select });
 
-        expect(await runExitCode('link', { force: true, project: 'wholesale' }, test.dependencies)).toBe(0);
+        expect(
+            await runExitCode('link', { force: true, consoleProject: 'wholesale' }, test.dependencies),
+        ).toBe(0);
         for (const fn of [openUrl, prompt, select]) expect(fn).not.toHaveBeenCalled();
         expect((fetchMock.mock.calls[0][1]?.headers as Record<string, string>).Authorization).toBe(
             `Bearer ${STORED_ACCESS_TOKEN}`,
@@ -579,7 +581,7 @@ describe('console command', () => {
         expect(fs.readJsonSync(getProjectLinkManifestPath(root)).project.id).toBe(OTHER_PROJECT_ID);
     });
 
-    it('refuses a --project that is not a project of the account, and names --organization', async () => {
+    it('refuses a --console-project that is not a project of the account, and names --organization', async () => {
         const root = vendureProject();
         const fetchMock = sequenceFetch(
             jsonResponse(
@@ -591,16 +593,16 @@ describe('console command', () => {
         );
         const test = testDependencies(root, fetchMock);
 
-        expect(await runExitCode('link', { project: 'parts-counter' }, test.dependencies)).toBe(1);
+        expect(await runExitCode('link', { consoleProject: 'parts-counter' }, test.dependencies)).toBe(1);
         expect(fetchMock).toHaveBeenCalledOnce();
         const output = test.messages.join('\n');
-        expect(output).toContain('--project parts-counter is not an active project of Acme');
+        expect(output).toContain('--console-project parts-counter is not an active project of Acme');
         expect(output).toContain(`Storefront (storefront, ${PROJECT_ID})`);
         expect(output).toContain('--organization <Account identifier>');
         expect(fs.existsSync(getProjectLinkManifestPath(root))).toBe(false);
     });
 
-    it('does not let --project replace an existing link without the replaceLink consent', async () => {
+    it('does not let --console-project replace an existing link without the replaceLink consent', async () => {
         const root = vendureProject();
         fs.outputJsonSync(getProjectLinkManifestPath(root), localManifest);
         const fetchMock = sequenceFetch(
@@ -613,7 +615,7 @@ describe('console command', () => {
         );
         const test = testDependencies(root, fetchMock);
 
-        expect(await runExitCode('link', { project: 'wholesale' }, test.dependencies)).toBe(1);
+        expect(await runExitCode('link', { consoleProject: 'wholesale' }, test.dependencies)).toBe(1);
         // Only the project list, to read the linked Project's slug. No link request.
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(test.messages.join('\n')).toContain(
@@ -628,7 +630,7 @@ describe('console command', () => {
         const fetchMock = sequenceFetch(new Response('{}', { status: 503 }));
         const test = testDependencies(root, fetchMock);
 
-        expect(await runExitCode('link', { project: 'storefront' }, test.dependencies)).toBe(1);
+        expect(await runExitCode('link', { consoleProject: 'storefront' }, test.dependencies)).toBe(1);
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(test.messages.join('\n')).toContain('HTTP 503');
         expect(test.messages.join('\n')).not.toContain('--force');
@@ -644,32 +646,32 @@ describe('console command', () => {
         );
         const test = testDependencies(root, fetchMock);
 
-        expect(await runExitCode('link', { project: 'storefront' }, test.dependencies)).toBe(1);
+        expect(await runExitCode('link', { consoleProject: 'storefront' }, test.dependencies)).toBe(1);
         const output = test.messages.join('\n');
-        expect(output).toContain('could not check whether --project storefront names that Project');
+        expect(output).toContain('could not check whether --console-project storefront names that Project');
         expect(output).toContain(
-            `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as project.`,
+            `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as consoleProject.`,
         );
         expect(output).not.toContain('--force');
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(localManifest);
     });
 
-    it('names the projects, not the replaceLink consent, when --project names no project of a linked account', async () => {
+    it('names the projects, not the replaceLink consent, when --console-project names no project of a linked account', async () => {
         const root = vendureProject();
         fs.outputJsonSync(getProjectLinkManifestPath(root), localManifest);
         const fetchMock = sequenceFetch(jsonResponse(projectList()));
         const test = testDependencies(root, fetchMock);
 
-        expect(await runExitCode('link', { project: 'storefrnt' }, test.dependencies)).toBe(1);
+        expect(await runExitCode('link', { consoleProject: 'storefrnt' }, test.dependencies)).toBe(1);
         const output = test.messages.join('\n');
-        expect(output).toContain('--project storefrnt is not an active project of Acme');
+        expect(output).toContain('--console-project storefrnt is not an active project of Acme');
         expect(output).toContain(`Storefront (storefront, ${PROJECT_ID})`);
         expect(output).not.toContain('--force');
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(localManifest);
     });
 
     // CLO-1166 — a coding agent using --json learns the valid slugs and the flags from the result
-    describe('--project refusals without a person', () => {
+    describe('--console-project refusals without a person', () => {
         const twoProjects = () =>
             jsonResponse(
                 projectList([
@@ -688,23 +690,23 @@ describe('console command', () => {
             };
         }
 
-        it('detaches nothing when the replaceLink consent without --project cannot choose a Project', async () => {
+        it('detaches nothing when the replaceLink consent without --console-project cannot choose a Project', async () => {
             const root = previouslyLinkedWithAttribution();
             const fetchMock = sequenceFetch(twoProjects());
 
             const run = await runJson(root, fetchMock, { force: true });
 
             expect(run.exitCode).toBe(1);
-            expect(run.result.needs).toEqual([expect.objectContaining({ field: 'project' })]);
+            expect(run.result.needs).toEqual([expect.objectContaining({ field: 'consoleProject' })]);
             expect(fetchMock).toHaveBeenCalledOnce();
             expect(fetchMock.mock.calls[0][1]?.method).not.toBe('DELETE');
             expect(fs.existsSync(path.join(root, '.vendure', 'telemetry-attribution.json'))).toBe(true);
         });
 
-        it('lists the projects and names --organization when --project names none of them', async () => {
+        it('lists the projects and names --organization when --console-project names none of them', async () => {
             const root = vendureProject();
             const run = await runJson(root, sequenceFetch(twoProjects()), {
-                project: 'parts-counter',
+                consoleProject: 'parts-counter',
             });
 
             expect(run.exitCode).toBe(1);
@@ -712,7 +714,7 @@ describe('console command', () => {
             expect(run.result.needs).toEqual([
                 expect.objectContaining({
                     kind: 'input',
-                    field: 'project',
+                    field: 'consoleProject',
                     choices: ['storefront', 'wholesale'],
                 }),
             ]);
@@ -722,12 +724,12 @@ describe('console command', () => {
             expect(nextSteps).toContain('--organization <Account identifier>');
             // The result holds no option values, so the mistyped value is only on stderr.
             expect(nextSteps).not.toContain('parts-counter');
-            expect(run.stderr).toContain('--project parts-counter is not an active project of Acme');
+            expect(run.stderr).toContain('--console-project parts-counter is not an active project of Acme');
             expect(run.stderr).not.toContain('The Console command failed.');
             expect(fs.existsSync(getProjectLinkManifestPath(root))).toBe(false);
         });
 
-        it('lists the projects and names --project when the account has several', async () => {
+        it('lists the projects and names --console-project when the account has several', async () => {
             const root = vendureProject();
             const fetchMock = sequenceFetch(twoProjects());
             const test = testDependencies(root, fetchMock, { outputMode: 'json' });
@@ -739,20 +741,20 @@ describe('console command', () => {
             expect(result.needs).toEqual([
                 expect.objectContaining({
                     kind: 'input',
-                    field: 'project',
+                    field: 'consoleProject',
                     choices: ['storefront', 'wholesale'],
                 }),
             ]);
             const nextSteps = result.nextSteps.join('\n');
-            expect(nextSteps).toContain('vendure console link --project <id|slug>');
+            expect(nextSteps).toContain('vendure console link --console-project <id|slug>');
             expect(nextSteps).toContain(`Storefront (storefront, ${PROJECT_ID})`);
             expect(nextSteps).toContain(`Wholesale (wholesale, ${OTHER_PROJECT_ID})`);
         });
 
-        it('refuses, naming the replaceLink consent, when --project names another project than the linked one', async () => {
+        it('refuses, naming the replaceLink consent, when --console-project names another project than the linked one', async () => {
             const root = vendureProject();
             fs.outputJsonSync(getProjectLinkManifestPath(root), localManifest);
-            const run = await runJson(root, sequenceFetch(twoProjects()), { project: 'wholesale' });
+            const run = await runJson(root, sequenceFetch(twoProjects()), { consoleProject: 'wholesale' });
 
             expect(run.exitCode).toBe(1);
             // The command asks for the consent before the run, so the engine only refuses, and says why
@@ -763,7 +765,7 @@ describe('console command', () => {
                 'Replacing the link needs the replaceLink consent, which the command asks for.',
             );
             expect(run.stderr).toContain(
-                `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as project.`,
+                `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as consoleProject.`,
             );
             expect(run.stderr).toContain(
                 `This project is already linked to Storefront (${PROJECT_ID}) in Acme.`,
@@ -778,7 +780,7 @@ describe('console command', () => {
             const fetchMock = sequenceFetch(
                 jsonResponse([{ id: PROJECT_ID, name: 'Storefront', state: 'active' }]),
             );
-            const run = await runJson(root, fetchMock, { project: 'storefront' });
+            const run = await runJson(root, fetchMock, { consoleProject: 'storefront' });
 
             expect(run.exitCode).toBe(1);
             // The command asks for the consent before the run, so the engine only refuses, and says why
@@ -789,16 +791,18 @@ describe('console command', () => {
                 'Replacing the link needs the replaceLink consent, which the command asks for.',
             );
             expect(run.stderr).toContain(
-                `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as project.`,
+                `To keep the link, pass the linked Project's id, ${PROJECT_ID}, as consoleProject.`,
             );
-            expect(run.stderr).toContain('could not check whether --project storefront names that Project');
+            expect(run.stderr).toContain(
+                'could not check whether --console-project storefront names that Project',
+            );
         });
 
         it('reports the real reason of a failed Console request', async () => {
             const root = vendureProject();
             fs.outputJsonSync(getProjectLinkManifestPath(root), localManifest);
             const run = await runJson(root, sequenceFetch(new Response('{}', { status: 503 })), {
-                project: 'storefront',
+                consoleProject: 'storefront',
             });
 
             expect(run.exitCode).toBe(1);
@@ -816,7 +820,11 @@ describe('console command', () => {
         const test = testDependencies(root, fetchMock);
 
         expect(
-            await runExitCode('link', { organization: 'Other', project: 'storefront' }, test.dependencies),
+            await runExitCode(
+                'link',
+                { organization: 'Other', consoleProject: 'storefront' },
+                test.dependencies,
+            ),
         ).toBe(1);
         expect(fetchMock).not.toHaveBeenCalled();
         expect(test.messages.join('\n')).toContain(
@@ -832,31 +840,35 @@ describe('console command', () => {
         const test = testDependencies(root, fetchMock);
 
         expect(
-            await runExitCode('link', { organization: 'acme', project: 'storefront' }, test.dependencies),
+            await runExitCode(
+                'link',
+                { organization: 'acme', consoleProject: 'storefront' },
+                test.dependencies,
+            ),
         ).toBe(0);
         expect(test.messages.join('\n')).toContain('Already linked to Storefront in Acme.');
     });
 
-    it('repairs the link when --project names the linked project by slug', async () => {
+    it('repairs the link when --console-project names the linked project by slug', async () => {
         const root = vendureProject();
         fs.outputJsonSync(getProjectLinkManifestPath(root), localManifest);
         const fetchMock = sequenceFetch(jsonResponse(projectList()));
         const test = testDependencies(root, fetchMock);
 
-        expect(await runExitCode('link', { project: 'Storefront' }, test.dependencies)).toBe(0);
+        expect(await runExitCode('link', { consoleProject: 'Storefront' }, test.dependencies)).toBe(0);
         expect(fetchMock).toHaveBeenCalledOnce();
         expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:3001/v1/projects');
         expect(test.messages.join('\n')).toContain('Already linked to Storefront in Acme.');
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(localManifest);
     });
 
-    it('repairs the link when --project names the linked project by id', async () => {
+    it('repairs the link when --console-project names the linked project by id', async () => {
         const root = vendureProject();
         fs.outputJsonSync(getProjectLinkManifestPath(root), localManifest);
         const fetchMock = vi.fn();
         const test = testDependencies(root, fetchMock);
 
-        expect(await runExitCode('link', { project: PROJECT_ID }, test.dependencies)).toBe(0);
+        expect(await runExitCode('link', { consoleProject: PROJECT_ID }, test.dependencies)).toBe(0);
         expect(fetchMock).not.toHaveBeenCalled();
         expect(test.messages.join('\n')).toContain('Already linked to Storefront in Acme.');
     });
@@ -1053,7 +1065,7 @@ describe('console command', () => {
         const fetchMock = vi.fn() as unknown as typeof fetch;
         const test = testDependencies(workspace, fetchMock);
 
-        expect(await runExitCode('link', { dir: project, force: true }, test.dependencies)).toBe(1);
+        expect(await runExitCode('link', { project, force: true }, test.dependencies)).toBe(1);
         expect(fetchMock).not.toHaveBeenCalled();
         expect(test.messages.join('\n')).toContain('outside the selected Vendure project');
     });
@@ -1268,7 +1280,7 @@ describe('console command', () => {
 
     // Repeating a link is how a project that is already linked gets its setup
     // run again. Minting a second Project Link would abandon the first.
-    it('repeats a link without asking Console for another one, and names --project', async () => {
+    it('repeats a link without asking Console for another one, and names --console-project', async () => {
         const root = vendureProject();
         fs.ensureDirSync(path.dirname(getProjectLinkManifestPath(root)));
         fs.writeJsonSync(getProjectLinkManifestPath(root), manifest);
@@ -1287,7 +1299,7 @@ describe('console command', () => {
         });
         const output = test.messages.join('\n');
         expect(output).toContain('Already linked to');
-        expect(output).toContain('vendure console link --project <id|slug>');
+        expect(output).toContain('vendure console link --console-project <id|slug>');
         expect(output).toContain('https://docs.vendure.io/mcp');
     });
 
@@ -1692,7 +1704,7 @@ describe('console command', () => {
 /** Runs `vendure console status`, and records what it shows a person among the messages. */
 async function statusOf(test: ReturnType<typeof testDependencies>): Promise<number> {
     const status = readConsoleStatus(
-        resolveProjectRoot(test.dependencies.cwd ?? process.cwd()),
+        resolveConsoleProjectRoot(test.dependencies.cwd ?? process.cwd()),
         test.dependencies.env ?? {},
     );
     if (status.kind === 'invalid') {

@@ -16,7 +16,7 @@ export const upgradeStatusDefinition = defineCommand({
         'It runs the preflight checks too. It only reads, and works on a project that still has its v3 packages.',
     keywords: ['database', 'upgrade', 'v3', 'v4', 'migration', 'preflight', 'phase'],
     behavior: 'readonly',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./upgrade-status.schema.js'),
     errors: [
         configUnreadable,

@@ -83,7 +83,7 @@ describe('vendure console unlink', () => {
     it('asks for the removeLink consent, and removes the manifest once it is given', async () => {
         const root = project();
 
-        const asked = await testCommand(consoleUnlinkDefinition, { dir: root });
+        const asked = await testCommand(consoleUnlinkDefinition, { project: root });
         expect(asked.envelope.status).toBe('incomplete');
         const need = consentNeed(asked.envelope.needs);
         expect(need).toMatchObject({
@@ -96,7 +96,10 @@ describe('vendure console unlink', () => {
         });
         expect(fs.existsSync(getProjectLinkManifestPath(root))).toBe(true);
 
-        const removed = await testCommand(consoleUnlinkDefinition, { dir: root, removeLink: need.digest });
+        const removed = await testCommand(consoleUnlinkDefinition, {
+            project: root,
+            removeLink: need.digest,
+        });
         expect(removed.envelope).toMatchObject({
             status: 'ok',
             output: { removed: true, manifestPath: getProjectLinkManifestPath(root) },
@@ -107,7 +110,7 @@ describe('vendure console unlink', () => {
     it('needs no consent for a project that is not linked', async () => {
         const root = project('none');
 
-        const result = await testCommand(consoleUnlinkDefinition, { dir: root });
+        const result = await testCommand(consoleUnlinkDefinition, { project: root });
 
         expect(result.envelope).toMatchObject({
             status: 'ok',
@@ -120,7 +123,7 @@ describe('vendure console link', () => {
     it('repairs a valid link without a consent', async () => {
         const root = project();
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope).toMatchObject({
             status: 'ok',
@@ -137,7 +140,7 @@ describe('vendure console link', () => {
     it('asks for the replaceLink consent for a manifest it cannot read, and goes on once it is given', async () => {
         const root = project('invalid');
 
-        const asked = await testCommand(consoleLinkDefinition, { dir: root });
+        const asked = await testCommand(consoleLinkDefinition, { project: root });
         const need = consentNeed(asked.envelope.needs);
         expect(need).toMatchObject({
             consent: 'replaceLink',
@@ -145,18 +148,24 @@ describe('vendure console link', () => {
         });
 
         // With the consent, the link goes on to look for a login, which nobody stored.
-        const replaced = await testCommand(consoleLinkDefinition, { dir: root, replaceLink: need.digest });
+        const replaced = await testCommand(consoleLinkDefinition, {
+            project: root,
+            replaceLink: need.digest,
+        });
         expect(replaced.envelope.status).toBe('incomplete');
         expect(replaced.envelope.needs).toEqual([expect.objectContaining({ kind: 'input', field: 'token' })]);
         expect(fs.readFileSync(getProjectLinkManifestPath(root), 'utf-8')).toBe('{invalid');
     });
 
-    it('asks for the replaceLink consent when --project may name another Project, with no login to check', async () => {
+    it('asks for the replaceLink consent when --console-project may name another Project, with no login to check', async () => {
         const root = project();
         const fetch = vi.fn();
         vi.stubGlobal('fetch', fetch);
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root, project: 'storefront' });
+        const result = await testCommand(consoleLinkDefinition, {
+            project: root,
+            consoleProject: 'storefront',
+        });
 
         expect(fetch).not.toHaveBeenCalled();
         expect(result.envelope.status).toBe('incomplete');
@@ -168,7 +177,7 @@ describe('vendure console link', () => {
                 preview: expect.objectContaining({
                     manifestPath: getProjectLinkManifestPath(root),
                     current: { project: manifest.project, account: manifest.account },
-                    requested: { project: 'storefront' },
+                    requested: { consoleProject: 'storefront' },
                 }),
             }),
         ]);
@@ -181,7 +190,7 @@ describe('vendure console link', () => {
         storeLogin(process.env, 'https://api.vendure.io');
         vi.stubGlobal('fetch', fakeConsole({ projects: projectList([]) }).fetch);
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope.status).toBe('incomplete');
         expect(result.envelope.needs).toEqual([
@@ -198,7 +207,7 @@ describe('vendure console link', () => {
         const askInput = vi.fn(async () => 'answer');
         const withPerson = await testCommand(
             consoleLinkDefinition,
-            { dir: root },
+            { project: root },
             {
                 prompter: {
                     askInput,
@@ -233,17 +242,20 @@ describe('vendure console link', () => {
         });
         vi.stubGlobal('fetch', console.fetch);
 
-        const asked = await testCommand(consoleLinkDefinition, { dir: root, project: 'wholesale' });
+        const asked = await testCommand(consoleLinkDefinition, {
+            project: root,
+            consoleProject: 'wholesale',
+        });
         const need = consentNeed(asked.envelope.needs);
         expect(need).toMatchObject({
             consent: 'replaceLink',
-            preview: { requested: { project: 'wholesale' }, current: { project: manifest.project } },
+            preview: { requested: { consoleProject: 'wholesale' }, current: { project: manifest.project } },
         });
         expect(fs.readJsonSync(getProjectLinkManifestPath(root)).project.id).toBe(PROJECT_ID);
 
         const replaced = await testCommand(consoleLinkDefinition, {
-            dir: root,
-            project: 'wholesale',
+            project: root,
+            consoleProject: 'wholesale',
             replaceLink: need.digest,
         });
 
@@ -263,9 +275,12 @@ describe('vendure console link', () => {
     it('returns a coded error with the projects found when there is no Vendure project', async () => {
         const workspace = createVendureProject(directories, 'console-command-');
         fs.writeJsonSync(path.join(workspace, 'package.json'), { private: true });
-        const server = path.join(workspace, 'server');
-        fs.ensureDirSync(server);
-        fs.writeJsonSync(path.join(server, 'package.json'), { dependencies: { '@vendure/core': '*' } });
+        for (const name of ['server', 'shop']) {
+            fs.ensureDirSync(path.join(workspace, name));
+            fs.writeJsonSync(path.join(workspace, name, 'package.json'), {
+                dependencies: { '@vendure/core': '*' },
+            });
+        }
 
         for (const definition of [consoleLinkDefinition, consoleUnlinkDefinition, consoleStatusDefinition]) {
             const result = await testCommand(definition, {}, { cwd: workspace });
@@ -273,7 +288,10 @@ describe('vendure console link', () => {
                 status: 'error',
                 error: {
                     code: 'console.project-not-found',
-                    fixes: [expect.objectContaining({ path: definition.path, input: { dir: 'server' } })],
+                    fixes: [
+                        expect.objectContaining({ path: definition.path, input: { project: 'server' } }),
+                        expect.objectContaining({ path: definition.path, input: { project: 'shop' } }),
+                    ],
                 },
             });
         }
@@ -281,12 +299,15 @@ describe('vendure console link', () => {
         // A fix keeps the rest of the caller's input.
         const link = await testCommand(
             consoleLinkDefinition,
-            { project: 'storefront', organization: 'Acme' },
+            { consoleProject: 'storefront', organization: 'Acme' },
             { cwd: workspace },
         );
         expect(link.envelope.error?.fixes).toEqual([
             expect.objectContaining({
-                input: { project: 'storefront', organization: 'Acme', dir: 'server' },
+                input: { consoleProject: 'storefront', organization: 'Acme', project: 'server' },
+            }),
+            expect.objectContaining({
+                input: { consoleProject: 'storefront', organization: 'Acme', project: 'shop' },
             }),
         ]);
     });
@@ -312,7 +333,7 @@ describe('vendure console link', () => {
             text: vi.fn(async () => undefined),
         };
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root }, { prompter });
+        const result = await testCommand(consoleLinkDefinition, { project: root }, { prompter });
 
         expect(hook).toHaveBeenCalledOnce();
         expect(askInput).not.toHaveBeenCalled();
@@ -342,7 +363,7 @@ describe('vendure console link', () => {
         };
         withHookNeeds([need]);
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope.status).toBe('incomplete');
         expect(result.envelope.needs).toEqual([need]);
@@ -356,7 +377,7 @@ describe('vendure console link', () => {
         const root = project();
         withHookNeeds([{ kind: 'input', field: 'storeToken', description: 'The store token' }]);
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope.status).toBe('failed');
         expect(result.envelope.needs).toBeUndefined();
@@ -368,41 +389,17 @@ describe('vendure console link', () => {
         expect(result.envelope.notices).toContainEqual({ level: 'warning', message: 'The store token' });
     });
 
-    it('refuses a --project that is a directory, and points to --dir', async () => {
-        const root = project();
-        const server = path.join(root, 'apps', 'server');
-        fs.outputJsonSync(path.join(server, 'package.json'), { dependencies: { '@vendure/core': '4.0.0' } });
-
-        const result = await testCommand(
-            consoleLinkDefinition,
-            { project: 'apps/server', organization: 'Acme' },
-            { cwd: root },
-        );
-
-        expect(result.envelope).toMatchObject({
-            status: 'error',
-            error: {
-                code: 'console.project-is-directory',
-                fixes: [
-                    expect.objectContaining({
-                        path: ['console', 'link'],
-                        input: { dir: 'apps/server', organization: 'Acme' },
-                    }),
-                ],
-            },
-        });
-        expect(result.envelope.error?.message).toContain('as dir');
-        expect(result.envelope.error?.message).not.toContain('--');
-        expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(manifest);
-    });
-
-    it('takes a --project that matches a directory of another kind as a slug', async () => {
+    it('takes a --console-project that matches a directory of another kind as a slug', async () => {
         const root = project();
         fs.outputJsonSync(path.join(root, 'storefront', 'package.json'), {
             dependencies: { next: '15.0.0' },
         });
 
-        const result = await testCommand(consoleLinkDefinition, { project: 'storefront' }, { cwd: root });
+        const result = await testCommand(
+            consoleLinkDefinition,
+            { consoleProject: 'storefront' },
+            { cwd: root },
+        );
 
         // No login can read the linked Project's slug, so the CLI cannot tell whether it is the one.
         expect(result.envelope.status).toBe('incomplete');
@@ -410,12 +407,12 @@ describe('vendure console link', () => {
             expect.objectContaining({
                 kind: 'consent',
                 consent: 'replaceLink',
-                preview: expect.objectContaining({ requested: { project: 'storefront' } }),
+                preview: expect.objectContaining({ requested: { consoleProject: 'storefront' } }),
             }),
         ]);
     });
 
-    it('takes --project as the Console Project when --dir selects the directory', async () => {
+    it('takes --console-project as the Console Project, whatever it is named, and --project as the directory', async () => {
         const workspace = createVendureProject(directories, 'console-command-');
         const server = path.join(workspace, 'parts-counter');
         fs.outputJsonSync(path.join(server, 'package.json'), { dependencies: { '@vendure/core': '4.0.0' } });
@@ -423,15 +420,14 @@ describe('vendure console link', () => {
 
         const result = await testCommand(
             consoleLinkDefinition,
-            { dir: 'parts-counter', project: 'parts-counter' },
+            { project: 'parts-counter', consoleProject: 'parts-counter' },
             { cwd: workspace },
         );
 
-        expect(result.envelope.error?.code).not.toBe('console.project-is-directory');
         expect(result.envelope.needs).toEqual([
             expect.objectContaining({
                 consent: 'replaceLink',
-                preview: expect.objectContaining({ requested: { project: 'parts-counter' } }),
+                preview: expect.objectContaining({ requested: { consoleProject: 'parts-counter' } }),
             }),
         ]);
     });
@@ -453,14 +449,17 @@ describe('vendure console link', () => {
             return console.fetch(input, init);
         });
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root, project: 'wholesale' });
+        const result = await testCommand(consoleLinkDefinition, {
+            project: root,
+            consoleProject: 'wholesale',
+        });
 
         expect(result.envelope.status).toBe('incomplete');
         expect(result.envelope.needs).toEqual([
             expect.objectContaining({
                 kind: 'consent',
                 consent: 'replaceLink',
-                preview: expect.objectContaining({ requested: { project: 'wholesale' } }),
+                preview: expect.objectContaining({ requested: { consoleProject: 'wholesale' } }),
             }),
         ]);
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(manifest);
@@ -473,7 +472,7 @@ describe('vendure console link', () => {
         const root = project();
         vi.stubEnv('VENDURE_CONSOLE_APP_URL', 'https://console.vendure.io');
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope).toMatchObject({ status: 'error', error: { code: 'console.link-failed' } });
         expect(result.envelope.error?.message).toContain(
@@ -495,7 +494,7 @@ describe('vendure console link', () => {
                 : console.fetch(input, init),
         );
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope.status).toBe('error');
         expect(result.envelope.error?.message).toContain('HTTP 500');
@@ -516,13 +515,16 @@ describe('vendure console link', () => {
             }).fetch,
         );
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root, project: 'storefrnt' });
+        const result = await testCommand(consoleLinkDefinition, {
+            project: root,
+            consoleProject: 'storefrnt',
+        });
 
         expect(result.envelope.status).toBe('incomplete');
         expect(result.envelope.needs).toEqual([
             expect.objectContaining({
                 kind: 'input',
-                field: 'project',
+                field: 'consoleProject',
                 choices: ['storefront', 'wholesale'],
             }),
         ]);
@@ -534,12 +536,12 @@ describe('vendure console link', () => {
         const other = createVendureProject(directories, 'console-command-other-');
         setPluginProjectRoot(other);
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope.status).toBe('ok');
         expect(result.envelope.notices).toContainEqual({
             level: 'warning',
-            message: expect.stringContaining(`pass --dir ${root} on the command line`),
+            message: expect.stringContaining(`pass --project ${root} on the command line`),
         });
     });
 
@@ -547,10 +549,10 @@ describe('vendure console link', () => {
         const root = project();
         setPluginProjectRoot(undefined);
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope.status).toBe('ok');
-        expect(result.envelope.notices.map(notice => notice.message).join('\n')).not.toContain('--dir');
+        expect(result.envelope.notices.map(notice => notice.message).join('\n')).not.toContain('--project');
     });
 
     it('does not warn about the plugins without a dir, as from a workspace root', async () => {
@@ -564,7 +566,7 @@ describe('vendure console link', () => {
         const result = await testCommand(consoleLinkDefinition, {}, { cwd: workspace });
 
         expect(result.envelope).toMatchObject({ status: 'ok', output: { outcome: 'repaired' } });
-        expect(result.envelope.notices.map(notice => notice.message).join('\n')).not.toContain('--dir');
+        expect(result.envelope.notices.map(notice => notice.message).join('\n')).not.toContain('--project');
     });
 
     it('returns the link as failed when a hook fails after it, without what the hook threw', async () => {
@@ -577,7 +579,7 @@ describe('vendure console link', () => {
             point === 'afterConsoleLink' ? [{ pluginId: '@example/setup', extension: hook as T }] : [],
         );
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root });
+        const result = await testCommand(consoleLinkDefinition, { project: root });
 
         expect(result.envelope).toMatchObject({
             status: 'failed',
@@ -618,7 +620,7 @@ describe('vendure console link', () => {
             text: vi.fn(async () => undefined),
         };
 
-        const result = await testCommand(consoleLinkDefinition, { dir: root }, { prompter });
+        const result = await testCommand(consoleLinkDefinition, { project: root }, { prompter });
 
         expect(result.envelope.status).toBe('failed');
         expect(result.envelope.notices).toContainEqual({
@@ -642,13 +644,15 @@ describe('vendure console link', () => {
 
         const result = await testCommand(
             consoleLinkDefinition,
-            { dir: root, project: 'parts-counter' },
+            { project: root, consoleProject: 'parts-counter' },
             { prompter },
         );
 
         expect(result.envelope).toMatchObject({ status: 'error', error: { code: 'console.link-failed' } });
         const message = result.envelope.error?.message ?? '';
-        expect(message.startsWith('--project parts-counter is not an active project of Acme')).toBe(true);
+        expect(message.startsWith('--console-project parts-counter is not an active project of Acme')).toBe(
+            true,
+        );
         expect(message).toContain('The Console Project to link');
     });
 
@@ -667,7 +671,7 @@ describe('vendure console link', () => {
             spawn: () => Promise.reject(new Error('no processes in tests')),
         };
 
-        const result = await runLink({ dir: root, project: 'storefront' }, ctx);
+        const result = await runLink({ project: root, consoleProject: 'storefront' }, ctx);
 
         expect(result).toMatchObject({ vendureResult: 'error', code: 'console.link-failed' });
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(manifest);
@@ -678,10 +682,10 @@ describe('vendure console link', () => {
         const root = project('invalid');
         const ctx = contextFor(root);
 
-        const planned = await planLink({ dir: root }, ctx);
+        const planned = await planLink({ project: root }, ctx);
         expect(planned).toMatchObject({ requiredConsents: ['replaceLink'] });
         fs.outputFileSync(getProjectLinkManifestPath(root), '{another invalid manifest');
-        const result = await runLink({ dir: root }, ctx);
+        const result = await runLink({ project: root }, ctx);
 
         expect(result).toMatchObject({ vendureResult: 'error', code: 'console.link-changed' });
         expect(fs.readFileSync(getProjectLinkManifestPath(root), 'utf-8')).toBe('{another invalid manifest');
@@ -693,11 +697,11 @@ describe('vendure console unlink, when the manifest changes before the run', () 
         const root = project();
         const ctx = contextFor(root);
 
-        const planned = await planUnlink({ dir: root }, ctx);
+        const planned = await planUnlink({ project: root }, ctx);
         expect(planned).toMatchObject({ requiredConsents: ['removeLink'] });
         const other = { ...manifest, link: { ...manifest.link, id: '99999999-9999-4999-8999-999999999999' } };
         fs.outputJsonSync(getProjectLinkManifestPath(root), other);
-        const result = await runUnlink({ dir: root }, ctx);
+        const result = await runUnlink({ project: root }, ctx);
 
         expect(result).toMatchObject({ vendureResult: 'error', code: 'console.link-changed' });
         expect(fs.readJsonSync(getProjectLinkManifestPath(root))).toEqual(other);
@@ -709,7 +713,7 @@ describe('vendure console status', () => {
         const root = project();
         const fetch = vi.spyOn(globalThis, 'fetch');
 
-        const result = await testCommand(consoleStatusDefinition, { dir: root });
+        const result = await testCommand(consoleStatusDefinition, { project: root });
 
         expect(fetch).not.toHaveBeenCalled();
         expect(result.envelope).toMatchObject({
@@ -729,7 +733,7 @@ describe('vendure console status', () => {
     it('reports a project that is not linked', async () => {
         const root = project('none');
 
-        const result = await testCommand(consoleStatusDefinition, { dir: root });
+        const result = await testCommand(consoleStatusDefinition, { project: root });
 
         expect(result.envelope).toMatchObject({
             status: 'ok',
@@ -740,13 +744,13 @@ describe('vendure console status', () => {
     it('returns a coded error for a manifest it cannot read, with a fix for the same project', async () => {
         const root = project('invalid');
 
-        const result = await testCommand(consoleStatusDefinition, { dir: root });
+        const result = await testCommand(consoleStatusDefinition, { project: root });
 
         expect(result.envelope).toMatchObject({
             status: 'error',
             error: {
                 code: 'console.manifest-invalid',
-                fixes: [expect.objectContaining({ path: ['console', 'unlink'], input: { dir: root } })],
+                fixes: [expect.objectContaining({ path: ['console', 'unlink'], input: { project: root } })],
             },
         });
     });

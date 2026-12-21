@@ -11,7 +11,7 @@ export const startDefinition = defineCommand({
     description: 'Start a built Vendure project',
     keywords: ['server', 'worker', 'production', 'run'],
     behavior: 'service',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     schemas: () => import('./start.schema.js'),
     errors: [startErrors.startFailed],
     cli: { positional: ['target'] },

@@ -11,7 +11,7 @@ export const migrateDefinition = defineCommand({
     description: 'Generate, run or revert a database migration',
     keywords: ['database', 'schema', 'typeorm'],
     behavior: 'mutating',
-    requires: { project: true },
+    requires: { project: true, projectInput: true },
     expose: { mcp: false },
     schemas: () => import('./migrate.schema.js'),
     errors: [migrateMenuErrors.noCommand],

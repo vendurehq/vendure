@@ -10,7 +10,7 @@ import { Command, Option } from 'commander';
 import fs from 'node:fs';
 
 import { describeAccount, renewCredential, requireCredential } from '../auth/credential.js';
-import { findVendureProjectRoot } from '../shared/project-validation.js';
+import { INSIDE_VENDURE_PROJECT, projectRootDir, resolveProjectRoot } from '../shared/project-root.js';
 import { isNonInteractiveEnvironment } from '../utilities/utils.js';
 
 import { pluginCommandsHeading } from './help-headings.js';
@@ -536,7 +536,7 @@ export function createHostEnvironment(controller: AbortController, out?: JsonOut
         spawn: createSpawn(process.cwd(), controller.signal, text => process.stdout.write(text), {
             wholeLines: !!out,
         }),
-        findProjectRoot: () => findVendureProjectRoot(),
+        findProjectRoot: () => projectRootDir(resolveProjectRoot(process.cwd(), INSIDE_VENDURE_PROJECT)),
         writeSecret: (command, field, value) => writeSecretFile(command, field, value),
         requireCredential: async (_kind, ctx) => {
             const result = await requireCredential({

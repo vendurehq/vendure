@@ -109,13 +109,13 @@ const workerTsConfigCandidates = ['./tsconfig.worker.json', './tsconfig.build.js
 export async function runBuild(
     target: BuildTarget,
     options: BuildOptions,
-    { io, signal }: { io: BuildIo; signal: AbortSignal },
+    { io, signal, cwd }: { io: BuildIo; signal: AbortSignal; cwd: string },
 ): Promise<BuildRunResult> {
     let processGroups: BuildProcessDefinition[][];
     let projectDir: string;
     let useProgress: boolean;
     try {
-        projectDir = resolveVendureProjectDirectory(process.cwd());
+        projectDir = resolveVendureProjectDirectory(cwd);
         const tsconfigs = resolveBuildTsConfigs(projectDir, options);
 
         const typescriptVersion = getBuildTypeScriptVersion(projectDir);
@@ -189,8 +189,8 @@ export async function runBuild(
 }
 
 export function getBuildProcessDefinitions(
-    options: BuildOptions = {},
-    tsconfigs: BuildTsConfigPaths = resolveBuildTsConfigs(process.cwd(), options),
+    options: BuildOptions,
+    tsconfigs: BuildTsConfigPaths,
 ): Record<Exclude<BuildTarget, 'all'>, BuildProcessDefinition> {
     const compilerPackageName = 'typescript';
     const compilerBinName = 'tsc';

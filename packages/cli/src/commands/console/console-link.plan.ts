@@ -1,6 +1,6 @@
 import { CommandContext, CommandPlan, ErrorResult } from '@vendure/common/lib/command';
 
-import { planConsoleChange, projectIsDirectory } from './console-context.js';
+import { planConsoleChange } from './console-context.js';
 import { LinkInput } from './console.schema.js';
 
 /**
@@ -10,9 +10,5 @@ import { LinkInput } from './console.schema.js';
  * for one replacement never applies to another.
  */
 export async function plan(input: LinkInput, ctx: CommandContext): Promise<CommandPlan | ErrorResult> {
-    const refused = projectIsDirectory(input, ctx.cwd);
-    if (refused) {
-        return refused;
-    }
     return planConsoleChange('link', input, ctx);
 }

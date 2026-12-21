@@ -24,7 +24,7 @@ export const schemaDefinition = defineCommand({
     cli: {
         flags: {
             api: { short: '-a' },
-            dir: { short: '-d', placeholder: 'dir' },
+            out: { short: '-o', placeholder: 'dir' },
             fileName: { short: '-n', placeholder: 'name' },
             config: { placeholder: 'path' },
             project: { placeholder: 'dir' },
