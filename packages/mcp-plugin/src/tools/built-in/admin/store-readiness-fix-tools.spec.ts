@@ -1,10 +1,12 @@
 import { RequestContext, StoreReadinessFinding, StoreReadinessSeverity } from '@vendure/core';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { metadataFor } from '../spec-helpers';
 
 import { adminToolProviders } from './index';
 import { SET_ACTIVE_STORE_TOOL, STORE_READINESS_FIX_TOOLS, toToolFixes } from './store-readiness-fix-tools';
+import { UpdateZoneTool } from './update-zone.tool';
 
 function finding(overrides: Partial<StoreReadinessFinding>): StoreReadinessFinding {
     return {
@@ -59,6 +61,25 @@ describe('store readiness fix tools', () => {
                 description: 'Create a payment method.',
             },
         ]);
+    });
+
+    // The tool replaces the members with a list under `input`, so the agent needs that object
+    it('gives update_zone the Zone and an empty input, which its schema accepts', () => {
+        const report = toToolFixes(ctxInStore(2), {
+            ready: false,
+            findings: [
+                finding({
+                    code: 'store.zone.no-enabled-country',
+                    fixes: [
+                        { id: 'zone.update-members', input: { id: 'z1' }, description: 'Add countries.' },
+                    ],
+                }),
+            ],
+        });
+        const [zoneFix] = report.findings[0].fixes;
+        expect(zoneFix).toMatchObject({ path: ['admin_update_zone'], input: { id: 'z1', input: {} } });
+        const schema = metadataFor(UpdateZoneTool).inputSchema as unknown as z.ZodType;
+        expect(schema.safeParse(zoneFix.input).success).toBe(true);
     });
 
     it("starts the fixes for another Store's finding by switching to it", () => {

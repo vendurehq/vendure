@@ -18,6 +18,11 @@ interface FixTool {
 
 const asIs = (input: Record<string, unknown>) => input;
 const asMutationInput = (input: Record<string, unknown>) => ({ input });
+/**
+ * The fix names the Zone only: the agent adds the member countries, which the description names,
+ * to the tool's `input`. An empty `input` changes nothing if the tool is called as it is.
+ */
+const asZoneUpdate = ({ id }: Record<string, unknown>) => ({ id, input: {} });
 
 /**
  * The admin tools that make the changes of the core store readiness checks, by the id of the fix.
@@ -39,7 +44,7 @@ export const STORE_READINESS_FIX_TOOLS: Readonly<Record<string, FixTool>> = {
     },
     'tax-rate.create': { tool: 'create_tax_rate', toInput: asMutationInput },
     'country.enable': { tool: 'enable_countries', toInput: asIs },
-    'zone.update-members': { tool: 'update_zone', toInput: asIs },
+    'zone.update-members': { tool: 'update_zone', toInput: asZoneUpdate },
 };
 
 /** The tool that switches the active Store, which a fix in another Store calls first. */
