@@ -22,7 +22,7 @@ import {
     PricedAdjustment,
     PricedCharge,
     PricedPartSource,
-    SnapshotTaxLine,
+    PricedTaxLine,
 } from './order-price-snapshot-types';
 import { isPromotionAdjustment } from './promotion-adjustments';
 
@@ -44,7 +44,7 @@ interface Part {
 interface AmountPart extends Part {
     amount: number;
     amountWithTax?: number;
-    lineTaxLines?: SnapshotTaxLine[];
+    lineTaxLines?: PricedTaxLine[];
 }
 
 interface ChargePart extends AmountPart {
@@ -128,12 +128,12 @@ export function strategyPartViolations(result: {
         orderLineId: unknown;
         adjustments: PricedAdjustment[];
         charges: PricedCharge[];
-        taxLines: SnapshotTaxLine[];
+        taxLines: PricedTaxLine[];
     }>;
     shippingLines: Array<{
         shippingLineId: unknown;
         discounts: PricedAdjustment[];
-        taxLines: SnapshotTaxLine[];
+        taxLines: PricedTaxLine[];
     }>;
 }): Array<{ part: string; message: string }> {
     const violations: Array<{ part: string; message: string }> = [];
@@ -141,7 +141,7 @@ export function strategyPartViolations(result: {
         part: string,
         adjustments: PricedAdjustment[],
         charges: PricedCharge[],
-        taxLines: SnapshotTaxLine[],
+        taxLines: PricedTaxLine[],
     ) => {
         const twice = (keys: string[]) => keys.filter((key, i) => keys.indexOf(key) !== i);
         for (const source of new Set(twice(charges.map(c => c.adjustmentSource)))) {

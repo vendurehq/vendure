@@ -11,7 +11,6 @@ import {
     SortOrder,
 } from '@vendure/common/lib/generated-types';
 import {
-    BasePriceService,
     Buyer,
     ConfigService,
     DefaultOfferSelectionStrategy,
@@ -52,6 +51,7 @@ import { MultivendorSellerStrategy } from 'dev-server/example-plugins/multivendo
 import { multivendorShippingEligibilityChecker } from 'dev-server/example-plugins/multivendor-plugin/config/mv-shipping-eligibility-checker';
 import { MULTIVENDOR_PLUGIN_OPTIONS } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import gql from 'graphql-tag';
+import { createRequire } from 'node:module';
 import path from 'path';
 import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -79,6 +79,11 @@ import {
     setUpMarketplace,
 } from './utils/marketplace-fixture';
 import { storeScope } from './utils/role-scope';
+
+// Internal, so not in the public exports. Required by Node, as @vendure/core is, so that it is
+// the same class which the server registered.
+const requireCore = createRequire(import.meta.url);
+const { BasePriceService } = requireCore('@vendure/core/dist/service/helpers/price-list/base-price.service');
 
 /** Runs the operation, and fails unless it throws an error containing the message */
 async function expectThrows(operation: () => Promise<unknown>, message: string): Promise<void> {

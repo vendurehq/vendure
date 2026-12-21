@@ -7,7 +7,7 @@ import { composeStrategy } from '../strategy-layer/compose-strategy';
 import { StrategyLayer } from '../strategy-layer/strategy-layer';
 import { TaxOptions } from '../vendure-config';
 
-import { assertNoOrderTaxCalculationStrategy } from './assert-no-order-tax-calculation-strategy';
+import { checkRemovedOrderTaxOption } from './check-removed-order-tax-option';
 
 /** The v3 strategy classes, as a config that still sets the removed option holds them. */
 class OrderLevelTaxCalculationStrategy {
@@ -42,10 +42,10 @@ function thrownBy(fn: () => unknown): VendureStartupError | undefined {
 const fixes = (error: VendureStartupError | undefined) => error?.fix.map(f => f.description).join('\n');
 
 // OSS-1824, OSS-1839
-describe('assertNoOrderTaxCalculationStrategy()', () => {
+describe('checkRemovedOrderTaxOption()', () => {
     it('refuses a config that sets orderTaxCalculationStrategy, and names the rounding to set', () => {
         const error = thrownBy(() =>
-            assertNoOrderTaxCalculationStrategy(withStrategy(new OrderLevelTaxCalculationStrategy())),
+            checkRemovedOrderTaxOption(withStrategy(new OrderLevelTaxCalculationStrategy())),
         );
 
         expect(error).toBeInstanceOf(VendureStartupError);
@@ -58,7 +58,7 @@ describe('assertNoOrderTaxCalculationStrategy()', () => {
 
     it('names the class that has a removed method when a layer wraps it', () => {
         const strategy = composeStrategy(PassThroughTaxLayer, new V3TaxStrategy() as any);
-        const error = thrownBy(() => assertNoOrderTaxCalculationStrategy(withStrategy(strategy)));
+        const error = thrownBy(() => checkRemovedOrderTaxOption(withStrategy(strategy)));
 
         expect(fixes(error)).toContain('V3TaxStrategy has a calculateOrderTotals() method');
         expect(fixes(error)).toContain('V3TaxStrategy has a calculateTaxSummary() method');
@@ -66,7 +66,7 @@ describe('assertNoOrderTaxCalculationStrategy()', () => {
 
     it('names an object literal as the strategy', () => {
         const error = thrownBy(() =>
-            assertNoOrderTaxCalculationStrategy(withStrategy({ calculateTaxSummary: () => [] })),
+            checkRemovedOrderTaxOption(withStrategy({ calculateTaxSummary: () => [] })),
         );
 
         expect(error?.message).toContain('is set to an object.');
@@ -74,7 +74,7 @@ describe('assertNoOrderTaxCalculationStrategy()', () => {
     });
 
     it('names the replacements of calculateOrderTotals() and calculateTaxSummary()', () => {
-        const error = thrownBy(() => assertNoOrderTaxCalculationStrategy(withStrategy(new V3TaxStrategy())));
+        const error = thrownBy(() => checkRemovedOrderTaxOption(withStrategy(new V3TaxStrategy())));
 
         expect(fixes(error)).toContain("Set taxOptions.taxRounding: 'line'");
         expect(fixes(error)).toContain('V3TaxStrategy has a calculateOrderTotals() method');
@@ -84,8 +84,8 @@ describe('assertNoOrderTaxCalculationStrategy()', () => {
     });
 
     it('accepts a config without the option', () => {
-        expect(() => assertNoOrderTaxCalculationStrategy({ taxRounding: 'rate-group' })).not.toThrow();
-        expect(() => assertNoOrderTaxCalculationStrategy({})).not.toThrow();
+        expect(() => checkRemovedOrderTaxOption({ taxRounding: 'rate-group' })).not.toThrow();
+        expect(() => checkRemovedOrderTaxOption({})).not.toThrow();
     });
 
     it('stops the application bootstrap', async () => {

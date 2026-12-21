@@ -21,8 +21,12 @@ export interface TaxRateLine {
  * @description
  * A tax line as stored in the price snapshot of an Order. `amount` is required and
  * authoritative. `taxRate` is the nominal rate, for display.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
-export interface SnapshotTaxLine extends TaxRateLine {
+export interface PricedTaxLine extends TaxRateLine {
     amount: number;
     taxBase?: number;
 }
@@ -31,6 +35,10 @@ export interface SnapshotTaxLine extends TaxRateLine {
  * @description
  * Money off a part of the order, as a line total. `amount` and `amountWithTax` are zero or
  * negative.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface PricedAdjustment {
     adjustmentSource: string;
@@ -64,7 +72,7 @@ export interface PricedAdjustment {
      * line, adding up to `amountWithTax - amount`. Required when that isn't 0. See
      * {@link PricedPartSource}.
      */
-    lineTaxLines?: SnapshotTaxLine[];
+    lineTaxLines?: PricedTaxLine[];
 }
 
 /**
@@ -89,7 +97,7 @@ export interface PricedAdjustment {
  * without it. {@link DefaultOrderPricingStrategy} marks the parts of `OrderPricingInput.linePrices`
  * so, and replaces them when it prices the line again.
  *
- * @docsCategory Orders
+ * @docsCategory orders
  * @docsPage OrderPricingStrategy
  * @since 4.0.0
  */
@@ -99,6 +107,10 @@ export type PricedPartSource = 'PRICING';
  * @description
  * A positive amount on a line that isn't part of its price, such as a deposit or an eco fee.
  * Stored alongside `linePrice`, not inside it.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export interface PricedCharge {
     adjustmentSource: string;
@@ -109,7 +121,7 @@ export interface PricedCharge {
      * The charge's own tax lines. Missing: the charge is taxed like its line, and its tax is in the
      * line's tax lines. An empty array: the charge has no tax of its own.
      */
-    taxLines?: SnapshotTaxLine[];
+    taxLines?: PricedTaxLine[];
     /** `PRICING` for a charge that the strategy added to its result. See {@link PricedPartSource}. */
     source?: PricedPartSource;
     /**
@@ -126,7 +138,17 @@ export interface PricedCharge {
      * tax lines, by tax line, adding up to `amountWithTax - amount`. Required when that isn't 0.
      * See {@link PricedPartSource}.
      */
-    lineTaxLines?: SnapshotTaxLine[];
+    lineTaxLines?: PricedTaxLine[];
+}
+
+/**
+ * Whether a charge is taxed like its line: it has no tax lines of its own, so its tax is in the
+ * line's tax lines. An empty array means the charge has no tax.
+ *
+ * @internal
+ */
+export function isTaxedLikeLine(charge: { taxLines?: readonly unknown[] | null }): boolean {
+    return charge.taxLines == null;
 }
 
 /**
@@ -138,30 +160,42 @@ export interface PricedCharge {
  * @docsPage TaxLineCalculationStrategy
  * @since 4.0.0
  */
-/**
- * Whether a charge is taxed like its line: it has no tax lines of its own, so its tax is in the
- * line's tax lines. An empty array means the charge has no tax.
- *
- * @internal
- */
-export function isTaxedLikeLine(charge: { taxLines?: readonly unknown[] | null }): boolean {
-    return charge.taxLines == null;
-}
-
 export interface ChargeTaxLines {
     adjustmentSource: string;
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
 }
 
+/**
+ * @description
+ * Whether the stored prices of an Order are a preview (`estimate`) or the result that the
+ * customer pays (`final`).
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
 export type OrderPricingStatus = 'estimate' | 'final';
 
 /**
  * @description
  * `surcharge` is the default. A plugin can add its own types.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
  */
 export type SurchargeType = 'surcharge' | 'rounding' | 'fee' | (string & {});
 
-export interface SnapshotTaxSummaryEntry {
+/**
+ * @description
+ * One row of the tax summary of an Order: the tax of one rate and tax code, with the base it
+ * applies to.
+ *
+ * @docsCategory orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
+export interface PricedTaxSummaryEntry {
     description: string;
     taxRate: number;
     taxBase: number;

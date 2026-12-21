@@ -455,29 +455,6 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Converts a promotion amount in the tax basis of the Store to the tax basis of the line's quote,
-     * rounded once on the line total. Lines without a quote return the amount unchanged.
-     *
-     * @internal
-     */
-    getAdjustmentAmount(amount: number, includesTax: boolean): number {
-        // A line without a quote stores the promotion amount as the action returned it, without
-        // converting its tax basis, as before 3.9.
-        if (!this.isQuoted()) {
-            return amount;
-        }
-        if (includesTax === this.listPriceIncludesTax) {
-            return roundMoney(amount);
-        }
-        // Promotions run while absolute tax amounts are detached (see DefaultOrderPricingStrategy),
-        // so the conversion always uses the rate.
-        return roundMoney(
-            includesTax ? netPriceOf(amount, this.taxRate) : grossPriceOf(amount, this.taxRate),
-        );
-    }
-
-    /**
-     * @description
      * The prorated line total in the tax basis of `listPrice`: the net total when `listPrice`
      * excludes tax, and the gross total when it includes tax. This is the value that the `amount`
      * of a {@link TaxLine} is a share of.
@@ -486,20 +463,6 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     getTaxableLineTotal(): number {
         return orderLineTaxableTotal(this);
-    }
-
-    addAdjustment(adjustment: Adjustment) {
-        // We should not allow adding adjustments which would
-        // result in a negative unit price
-        const maxDiscount =
-            (this.listPriceIncludesTax ? this.proratedLinePriceWithTax : this.proratedLinePrice) * -1;
-        const limitedAdjustment: Adjustment = {
-            ...adjustment,
-            amount: Math.max(maxDiscount, adjustment.amount),
-        };
-        if (limitedAdjustment.amount !== 0) {
-            this.adjustments = this.adjustments.concat(limitedAdjustment);
-        }
     }
 
     /**

@@ -19,7 +19,7 @@ import {
     isTaxedLikeLine,
     PricedAdjustment,
     PricedCharge,
-    SnapshotTaxLine,
+    PricedTaxLine,
     TaxRateLine,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { cachedPriceValues } from '../../common/order-pricing/part-price-cache';
@@ -776,12 +776,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     priceShippingLine(
         shippingLine: ShippingLine,
-        providedTaxLines?: SnapshotTaxLine[],
+        providedTaxLines?: PricedTaxLine[],
     ): ShippingLinePriceResult {
         return priceShippingLineFromRates(shippingLine, providedTaxLines);
     }
 
-    priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]): SurchargePriceResult {
+    priceSurcharge(surcharge: Surcharge, providedTaxLines?: PricedTaxLine[]): SurchargePriceResult {
         return priceSurchargeFromRates(surcharge, providedTaxLines);
     }
 }
@@ -806,7 +806,7 @@ function withKeptParts(result: OrderLinePriceResult): OrderLinePriceResult {
  * @internal
  */
 export interface LineTax {
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
     charges?: ChargeTaxLines[];
 }
 
@@ -819,14 +819,14 @@ export interface LineTax {
 function matchOrderTaxLines(
     order: Order,
     result: OrderTaxLinesResult,
-): { taxLines: Map<PricedPart, SnapshotTaxLine[]>; charges: Map<OrderLine, ChargeTaxLines[]> } {
-    const matched = new Map<PricedPart, SnapshotTaxLine[]>();
+): { taxLines: Map<PricedPart, PricedTaxLine[]>; charges: Map<OrderLine, ChargeTaxLines[]> } {
+    const matched = new Map<PricedPart, PricedTaxLine[]>();
     const charges = new Map<OrderLine, ChargeTaxLines[]>();
     const problems: string[] = [];
     const match = <T extends PricedPart>(
         kind: string,
         parts: T[],
-        entries: Array<{ id: ID; taxLines: SnapshotTaxLine[] }>,
+        entries: Array<{ id: ID; taxLines: PricedTaxLine[] }>,
     ) => {
         for (const entry of entries) {
             const part = parts.find(p => idsAreEqual(p.id, entry.id));
@@ -998,7 +998,7 @@ function perUnit(total: number, quantity: number): number {
  */
 export function priceShippingLineFromRates(
     shippingLine: ShippingLine,
-    providedTaxLines?: SnapshotTaxLine[],
+    providedTaxLines?: PricedTaxLine[],
 ): ShippingLinePriceResult {
     const v = shippingLinePriceValues(shippingLine);
     const adjustments = shippingLine.adjustments ?? [];
@@ -1044,7 +1044,7 @@ export function priceShippingLineFromRates(
  */
 export function priceSurchargeFromRates(
     surcharge: Surcharge,
-    providedTaxLines?: SnapshotTaxLine[],
+    providedTaxLines?: PricedTaxLine[],
 ): SurchargePriceResult {
     const v = surchargePriceValues(surcharge);
     // A gross-priced surcharge keeps its gross and its net moves, as a line does.
@@ -1090,7 +1090,7 @@ function warnIfAmountsIgnored(strategy: object, taxLines: readonly StoredTaxLine
 }
 
 /** The stored tax lines with their amounts. The caller has checked that each has one. */
-function paidAmounts(taxLines: StoredTaxLine[]): SnapshotTaxLine[] {
+function paidAmounts(taxLines: StoredTaxLine[]): PricedTaxLine[] {
     return taxLines.map(taxLine => ({
         ...withoutTaxAmounts([taxLine])[0],
         amount: taxLine.amount as number,
@@ -1110,7 +1110,7 @@ function sellerTargetChanged(sellerTargets: SellerTaxTargets, line: OrderLine): 
 
 /** The tax that a line of a placed order was paid with, and the priced state it was paid for. */
 interface PaidTax {
-    taxLines: SnapshotTaxLine[];
+    taxLines: PricedTaxLine[];
     charges: ChargeTaxLines[];
     key: string;
 }
@@ -1181,7 +1181,7 @@ interface PaidPartTax {
     /** The rates it was paid with. */
     rates: TaxRateLine[];
     /** The amounts it was paid with; missing when a stored tax line has no amount. */
-    taxLines?: SnapshotTaxLine[];
+    taxLines?: PricedTaxLine[];
     key: string;
     /** For a shipping line: its ShippingMethod and option, which keep the paid rates. */
     selection?: string;

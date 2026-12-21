@@ -9,8 +9,6 @@ import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
-import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
-import { getStockSettings } from '../../config/catalog/stock-settings';
 import { ConfigService } from '../../config/config.service';
 import { NoStockReservationStrategy } from '../../config/order/no-stock-reservation-strategy';
 import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
@@ -20,6 +18,8 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockReservation } from '../../entity/stock-reservation/stock-reservation.entity';
+import { resolveOutOfStockThreshold } from '../../service/helpers/utils/out-of-stock-threshold';
+import { getStockSettings } from '../../service/helpers/utils/stock-settings';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 
@@ -441,6 +441,10 @@ export class StockReservationService {
      * To turn a hold into an Order, release the hold with {@link StockReservationService.releaseHold}
      * before the lines are added to the Order, in the same transaction. Otherwise the new Order
      * competes with the hold for the same units.
+     *
+     * A reservation is short-lived bookkeeping that changes with every cart change and that expires
+     * on its own, so no event is published for it: a hold, a release and an expiry are not
+     * observable. {@link StockMovementEvent} reports the stock that is allocated and sold.
      */
     async holdStock(ctx: RequestContext, input: HoldStockInput): Promise<HeldStock[]> {
         return this.connection.withTransaction(ctx, async txCtx => {

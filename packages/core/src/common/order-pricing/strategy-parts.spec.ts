@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../../config/config-helpers';
 
-import { PricedAdjustment, PricedCharge, SnapshotTaxLine } from './order-price-snapshot-types';
+import { PricedAdjustment, PricedCharge, PricedTaxLine } from './order-price-snapshot-types';
 import {
     addStrategyPartsToUnitPrices,
     markStrategyDiscounts,
@@ -15,7 +15,7 @@ import {
     withoutStrategyParts,
 } from './strategy-parts';
 
-const vat = (description: string, amount: number): SnapshotTaxLine => ({ description, taxRate: 10, amount });
+const vat = (description: string, amount: number): PricedTaxLine => ({ description, taxRate: 10, amount });
 const deposit: PricedCharge = {
     adjustmentSource: 'DEPOSIT',
     description: 'Deposit',

@@ -1,7 +1,7 @@
 import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { PricedAdjustment, SnapshotTaxLine } from '../common/order-pricing/order-price-snapshot-types';
+import { PricedAdjustment, PricedTaxLine } from '../common/order-pricing/order-price-snapshot-types';
 import { countTaxLines } from '../common/order-pricing/rounding-part-limit';
 import { roundMoney } from '../common/round-money';
 import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
@@ -293,7 +293,7 @@ export const V3_BACKFILL_SURCHARGE_SKUS: readonly string[] = Object.values(DIFFE
  * The tax lines of a part whose tax is `tax`. v3.9's stored amounts are kept when they add up to
  * it, which they do on the prorated value; otherwise the tax is split over the rates.
  */
-function snapshotTaxLines(taxLines: StoredTaxLine[], tax: number): SnapshotTaxLine[] {
+function snapshotTaxLines(taxLines: StoredTaxLine[], tax: number): PricedTaxLine[] {
     if (hasTaxAmounts(taxLines) && sumTaxAmounts(taxLines) === tax) {
         return taxLines.map(t => ({ description: t.description, taxRate: t.taxRate, amount: t.amount ?? 0 }));
     }
