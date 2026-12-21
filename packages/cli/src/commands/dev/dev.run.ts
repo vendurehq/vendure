@@ -5,7 +5,6 @@ import type { DevIo } from './dev.js';
 
 type DevInput = {
     target: 'all' | 'server' | 'worker' | 'dashboard';
-    project?: string;
     serverEntry?: string;
     workerEntry?: string;
     viteConfig?: string;
@@ -28,7 +27,11 @@ export async function run(input: DevInput, ctx: CommandContext) {
         warn: message => ctx.notice('warning', message),
         error: message => ctx.notice('warning', message),
     };
-    const { startError, ...result } = await runDev(input.target, input, { io, signal: ctx.signal });
+    const { startError, ...result } = await runDev(input.target, input, {
+        io,
+        signal: ctx.signal,
+        cwd: ctx.cwd,
+    });
     if (startError !== undefined) {
         return fail(devErrors.startFailed, { message: startError });
     }

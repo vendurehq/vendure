@@ -7,6 +7,7 @@
  */
 import type { CommandDefinition } from '@vendure/common/lib/command';
 import * as fs from 'fs-extra';
+import * as os from 'os';
 import * as path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +21,11 @@ const MIGRATIONS_DIR = path.join(TEST_PROJECT_DIR, 'migrations');
 
 /** Runs a command through the host. `inProject: false` runs it where no project is found. */
 function runIn(def: CommandDefinition, input: Record<string, unknown>, { inProject = true } = {}) {
-    return runCommandInHarness(def, input, { projectRoot: inProject ? TEST_PROJECT_DIR : undefined });
+    return runCommandInHarness(def, input, {
+        projectRoot: inProject ? TEST_PROJECT_DIR : undefined,
+        // The CLI package is itself a project, so the working directory is one with no project above it.
+        cwd: inProject ? undefined : os.tmpdir(),
+    });
 }
 
 const generate = (input: Record<string, unknown>) => runIn(generateMigrationDefinition, input);

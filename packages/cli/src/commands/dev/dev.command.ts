@@ -11,6 +11,7 @@ export const devDefinition = defineCommand({
     description: 'Run Vendure in development mode',
     keywords: ['server', 'worker', 'dashboard', 'watch', 'reload'],
     behavior: 'service',
+    requires: { projectInput: true },
     schemas: () => import('./dev.schema.js'),
     errors: [devErrors.startFailed],
     cli: {

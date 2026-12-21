@@ -231,14 +231,14 @@ describe('vendure schema in a monorepo', () => {
         return seen;
     }
 
-    it('runs in the project that --project selects, and writes the schema where it was run', async () => {
+    it('runs in the project that --project selects, and writes the schema to its directory by default', async () => {
         const seen = recordWorkingDirectory();
 
         await generateSchema({ api: 'admin', project: 'apps/other' });
 
         expect(seen.cwd).toBe(path.join(root, 'apps/other'));
         expect(process.cwd()).toBe(root);
-        expect(readFileSync(path.join(root, 'schema.graphql'), 'utf-8')).toContain('type Query');
+        expect(readFileSync(path.join(root, 'apps/other/schema.graphql'), 'utf-8')).toContain('type Query');
     });
 
     it('runs in the project of --config, and finds the config file from where the command was run', async () => {
@@ -276,7 +276,7 @@ describe('vendure schema in a monorepo', () => {
 
         expect(result.exitCode).toBe(1);
         expect(result.envelope.error).toMatchObject({
-            code: 'schema.project-invalid',
+            code: 'project.invalid',
             message: expect.stringMatching(
                 /Multiple Vendure projects found .*Use --project <dir> to select one/,
             ),
@@ -289,7 +289,7 @@ describe('vendure schema in a monorepo', () => {
         const result = await generateSchema({ api: 'admin', project: 'apps' });
 
         expect(result.envelope.error).toMatchObject({
-            code: 'schema.project-invalid',
+            code: 'project.invalid',
             message: expect.stringContaining('Invalid --project directory'),
         });
     });

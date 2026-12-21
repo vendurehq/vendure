@@ -268,7 +268,7 @@ const AFTER = 'channels.after.';
 
 /**
  * The counts of the migrated database, named as the preview names its prediction of them
- * (`previewCounts()`), so that they compare with a preview saved with `--output`.
+ * (`previewCounts()`), so that they compare with a preview saved with `--out`.
  */
 export function verifyCounts(counts: NonNullable<V4UpgradeVerification['counts']>): Record<string, number> {
     const named: Record<string, number> = {

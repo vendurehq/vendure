@@ -493,6 +493,42 @@ describe('executeCommand', () => {
             }
         });
 
+        it('runs in the project of `config`, in its directory, and restores the working directory', async () => {
+            const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-host-project-')));
+            const before = process.cwd();
+            try {
+                fs.mkdirSync(path.join(root, 'apps/server/src'), { recursive: true });
+                fs.writeFileSync(
+                    path.join(root, 'apps/server/package.json'),
+                    JSON.stringify({ dependencies: { '@vendure/core': '4.0.0' } }),
+                );
+                fs.writeFileSync(path.join(root, 'apps/server/src/vendure-config.ts'), '');
+                const seen: string[] = [];
+                const cmd = makeCommand(
+                    async (_input, ctx) => {
+                        seen.push(ctx.cwd, fs.realpathSync(process.cwd()));
+                        return {};
+                    },
+                    {
+                        requires: { project: true, projectInput: true },
+                        schemas: async () => ({
+                            input: withProject.extend({ config: z.string().optional() }),
+                        }),
+                    },
+                );
+                const result = await runCommandInHarness(
+                    cmd,
+                    { config: 'apps/server/src/vendure-config.ts' },
+                    { cwd: root, projectRoot: undefined },
+                );
+                expect(result.envelope.status).toBe('ok');
+                expect(seen).toEqual([path.join(root, 'apps/server'), path.join(root, 'apps/server')]);
+                expect(process.cwd()).toBe(before);
+            } finally {
+                fs.rmSync(root, { recursive: true, force: true });
+            }
+        });
+
         it('refuses a `project` that is not a Vendure project', async () => {
             const seen: string[] = [];
             const result = await runCommandInHarness(command(seen), { project: os.tmpdir() });

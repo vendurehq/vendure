@@ -249,7 +249,7 @@ describe('vendure migrate upgrade verify', () => {
         expect(envelope.error?.code).toBe('migrate.upgrade-needs-v4-packages');
     });
 
-    /** Saves the counts of a preview, as `preview --output` does. */
+    /** Saves the counts of a preview, as `preview --out` does. */
     function savePreview(counts: Record<string, number>) {
         const saved = path.join(dir, 'preview.json');
         fs.writeFileSync(saved, JSON.stringify({ counts }));

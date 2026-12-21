@@ -180,9 +180,13 @@ describe('resolveProjectRoot() options', () => {
     it('rejects a `project` that is not a Vendure project, and names the directory', () => {
         const root = monorepo();
 
-        expect(resolveProjectRoot(root, { project: 'apps/web' })).toEqual({
+        expect(resolveProjectRoot(root, { project: 'apps/web' })).toMatchObject({
             kind: 'invalid',
             dir: path.join(root, 'apps/web'),
+            expected: expect.stringContaining('@vendure/core'),
+        });
+        expect(resolveProjectRoot(root, { project: 'apps/web', accept: 'vendure' })).toMatchObject({
+            expected: expect.stringContaining('@vendure scope'),
         });
         expect(resolveProjectRoot(root, { project: 'missing' })).toMatchObject({ kind: 'invalid' });
         expect(() => projectRootOrThrow(resolveProjectRoot(root, { project: 'apps/web' }), root)).toThrow(

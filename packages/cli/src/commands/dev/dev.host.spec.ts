@@ -76,7 +76,7 @@ describe('vendure dev through the command host', () => {
         const result = await runCommandInHarness(devDefinition, { project: 'missing', reload: false });
 
         expect(result.envelope.error).toMatchObject({
-            code: 'dev.start-failed',
+            code: 'project.invalid',
             message: expect.stringContaining(`Invalid --project directory "${path.join(dir, 'missing')}"`),
         });
         expect(spawn).not.toHaveBeenCalled();

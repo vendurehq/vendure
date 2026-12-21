@@ -69,8 +69,8 @@ describe('vendure schema in a monorepo', { timeout: 120_000 }, () => {
             const result = schema(['--api', 'admin', '--config', 'apps/server/src/vendure-config.ts']);
 
             expect(result.exitCode).toBe(0);
-            // Written where the command was run.
-            expect(flagsIn(path.join(root, 'schema.graphql'))).toEqual(['serverFlag']);
+            // Written to the directory of the project.
+            expect(flagsIn(path.join(root, 'apps/server/schema.graphql'))).toEqual(['serverFlag']);
             expect(result.output).not.toContain('Multiple Vendure projects');
         });
 
@@ -131,7 +131,7 @@ describe('vendure schema in a monorepo', { timeout: 120_000 }, () => {
             const result = schema(['--api', 'admin', '--config', 'apps/solution/src/vendure-config.ts']);
 
             expect(result.exitCode).toBe(0);
-            expect(flagsIn(path.join(root, 'schema.graphql'))).toEqual(['solutionFlag']);
+            expect(flagsIn(path.join(root, 'apps/solution/schema.graphql'))).toEqual(['solutionFlag']);
         });
     });
 });

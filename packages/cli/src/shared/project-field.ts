@@ -16,4 +16,4 @@ export const projectField = z
  * The path inputs of a command with `requires.projectInput` that the caller gives relative to the
  * directory the CLI was started in, not to the project the command runs in.
  */
-export const INVOCATION_PATH_FIELDS = ['config', 'out', 'decisions'] as const;
+export const INVOCATION_PATH_FIELDS = ['config', 'out', 'decisions', 'compare'] as const;

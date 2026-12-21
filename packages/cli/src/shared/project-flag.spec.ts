@@ -1,26 +1,18 @@
 import fs from 'fs-extra';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { projectArgs, readProjectSelection, selectsPluginProject } from './project-flag.js';
+import { projectArgs, readProjectSelection } from './project-flag.js';
 
 describe('projectArgs', () => {
-    it('passes the project of a command that loads the plugins of its project', () => {
-        expect(projectArgs(['console', 'link'], { project: 'apps/server' })).toEqual([
-            '--project',
-            'apps/server',
-        ]);
-        expect(projectArgs(['dev'], { project: 'apps/server' })).toEqual(['--project', 'apps/server']);
-        expect(projectArgs(['schema'], { project: 'apps/server' })).toEqual(['--project', 'apps/server']);
+    it('passes the project of an input', () => {
+        expect(projectArgs({ project: 'apps/server' })).toEqual(['--project', 'apps/server']);
     });
 
-    it('passes nothing without a project, or for a command that loads the plugins of the working directory', () => {
-        expect(projectArgs(['console', 'link'], {})).toEqual([]);
-        expect(projectArgs(['console', 'link'], { project: ' ' })).toEqual([]);
-        expect(projectArgs(['add', 'plugin'], { project: 'apps/server' })).toEqual([]);
-        expect(selectsPluginProject(['migrate', 'generate'])).toBe(true);
-        expect(selectsPluginProject(['add', 'plugin'])).toBe(false);
+    it('passes nothing without a project', () => {
+        expect(projectArgs({})).toEqual([]);
+        expect(projectArgs({ project: ' ' })).toEqual([]);
     });
 });
 
@@ -54,7 +46,7 @@ describe('readProjectSelection()', () => {
         ).toEqual({ project: 'apps/server' });
     });
 
-    it('takes the project of --config for schema', () => {
+    it('takes the project of --config when --project is not given', () => {
         expect(
             readProjectSelection(
                 ['schema', '-a', 'admin', '--config', 'apps/other/src/vendure-config.ts'],
@@ -63,13 +55,23 @@ describe('readProjectSelection()', () => {
         ).toEqual({ project: path.join(root, 'apps/other') });
     });
 
-    it('selects no project for schema when several are found and none is selected', () => {
+    it('selects no project when none is named', () => {
         expect(readProjectSelection(['schema', '--api', 'admin'], root)).toEqual({ project: undefined });
+        expect(readProjectSelection(['--version'], root)).toEqual({ project: undefined });
     });
 
-    it('selects nothing for other commands', () => {
+    it('reads --project of any command, including mcp', () => {
+        expect(readProjectSelection(['mcp', '--project', 'x'], root)).toEqual({ project: 'x' });
         expect(readProjectSelection(['migrate', 'run', '--project', 'x'], root)).toEqual({ project: 'x' });
-        expect(readProjectSelection(['doctor', '--project', 'x'], root)).toBeUndefined();
-        expect(readProjectSelection(['--version'], root)).toBeUndefined();
+    });
+
+    it('leaves a --project with no value to the full parse, and prints nothing', () => {
+        const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        try {
+            expect(readProjectSelection(['schema', '--project'], root)).toEqual({});
+            expect(write).not.toHaveBeenCalled();
+        } finally {
+            write.mockRestore();
+        }
     });
 });

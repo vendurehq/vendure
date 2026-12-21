@@ -44,9 +44,13 @@ describe('vendure schema', () => {
         const dir = mkdtempSync(path.join(tmpdir(), 'vendure-schema-no-project-'));
         vi.spyOn(process, 'cwd').mockReturnValue(dir);
         try {
-            const result = await runCommandInHarness(schemaDefinition, { api: 'admin' });
+            const result = await runCommandInHarness(
+                schemaDefinition,
+                { api: 'admin' },
+                { projectRoot: undefined },
+            );
 
-            expect(result.envelope.error).toMatchObject({ code: 'schema.no-project' });
+            expect(result.envelope.error).toMatchObject({ code: 'project.required' });
         } finally {
             vi.restoreAllMocks();
             rmSync(dir, { recursive: true, force: true });
