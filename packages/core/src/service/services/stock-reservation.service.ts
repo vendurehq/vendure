@@ -8,7 +8,7 @@ import { In, LessThanOrEqual, MoreThan } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Instrument } from '../../common/instrument-decorator';
-import { idsAreEqual } from '../../common/utils';
+import { idsAreEqual, uniqueIds } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { NoStockReservationStrategy } from '../../config/order/no-stock-reservation-strategy';
 import { readsSellerRowsOnly } from '../../connection/scope/seller-read-scope';
@@ -281,7 +281,7 @@ export class StockReservationService {
                     async ids => {
                         const rows = await this.connection.getRepository(ctx, StockReservation).find({
                             where: {
-                                orderLineId: In(this.uniqueIds(ids as ID[])),
+                                orderLineId: In(uniqueIds(ids as ID[])),
                                 expiresAt: MoreThan(new Date()),
                             },
                         });
@@ -715,7 +715,7 @@ export class StockReservationService {
             .createQueryBuilder('reservation')
             .select('reservation.productVariantId', 'productVariantId')
             .addSelect('SUM(reservation.quantity)', 'quantity')
-            .where('reservation.productVariantId IN (:...ids)', { ids: this.uniqueIds(ids) })
+            .where('reservation.productVariantId IN (:...ids)', { ids: uniqueIds(ids) })
             .andWhere('reservation.expiresAt > :now', { now: new Date() })
             .groupBy('reservation.productVariantId');
         if (options.sellerId === null) {
@@ -744,9 +744,5 @@ export class StockReservationService {
 
     private offerKey(productVariantId: ID, sellerId: ID | null): string {
         return `${String(productVariantId)}:${String(sellerId ?? '')}`;
-    }
-
-    private uniqueIds(ids: ID[]): ID[] {
-        return [...new Map(ids.map(id => [String(id), id])).values()];
     }
 }

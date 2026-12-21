@@ -8,6 +8,7 @@ import type { QueryRunner } from 'typeorm';
 import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
 import type { PermissionDefinition } from '../common/permission-definition';
 import { permissionAppliesAt } from '../common/permission-scopes';
+import { compareIds } from '../common/utils';
 
 import { qualifiedTableName } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
@@ -834,12 +835,6 @@ function formatCount(count: number): string {
 
 function toIdLiteral(id: string | number): string {
     return typeof id === 'number' ? String(id) : `'${id.replace(/'/g, "''")}'`;
-}
-
-function compareIds(a: string, b: string): number {
-    const aNumber = Number(a);
-    const bNumber = Number(b);
-    return Number.isNaN(aNumber) || Number.isNaN(bNumber) ? a.localeCompare(b) : aNumber - bNumber;
 }
 
 interface CountRow {

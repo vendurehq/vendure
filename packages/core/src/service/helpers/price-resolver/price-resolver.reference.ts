@@ -3,6 +3,8 @@
  * to 6, written without the SQL's shape, which the resolver's results are checked against. It is
  * ported from the price-list spike's reference resolver.
  */
+
+import { compareIds } from '../../../common/utils';
 export interface ReferenceList {
     id: string;
     code: string;
@@ -164,13 +166,4 @@ function compare(
         listA.createdAt.getTime() - listB.createdAt.getTime() ||
         compareIds(listA.id, listB.id)
     );
-}
-
-function compareIds(a: string, b: string): number {
-    const na = Number(a);
-    const nb = Number(b);
-    if (Number.isInteger(na) && Number.isInteger(nb)) {
-        return na - nb;
-    }
-    return a < b ? -1 : a > b ? 1 : 0;
 }

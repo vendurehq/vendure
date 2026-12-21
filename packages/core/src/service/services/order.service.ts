@@ -102,7 +102,7 @@ import {
 import { Instrument } from '../../common/instrument-decorator';
 import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
-import { assertFound, idsAreEqual } from '../../common/utils';
+import { assertFound, idsAreEqual, uniqueIds } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -3736,9 +3736,8 @@ export class OrderService implements OnApplicationBootstrap {
         orderIds: ID[],
         options: LockRowOptions = READ_COMMITTED_LOCK,
     ): Promise<void> {
-        const uniqueIds = [...new Map(orderIds.map(id => [String(id), id])).values()];
-        uniqueIds.sort(compareIdsForLockOrder);
-        for (const id of uniqueIds) {
+        const ids = uniqueIds(orderIds).sort(compareIdsForLockOrder);
+        for (const id of ids) {
             await this.connection.lockRow(ctx, Order, id, options);
         }
     }

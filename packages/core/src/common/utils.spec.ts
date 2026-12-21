@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { convertRelationPaths, isEmailAddressLike, normalizeEmailAddress } from './utils';
+import {
+    compareIds,
+    convertRelationPaths,
+    idKey,
+    isEmailAddressLike,
+    normalizeEmailAddress,
+    uniqueIds,
+} from './utils';
 
 describe('convertRelationPaths()', () => {
     it('undefined', () => {
@@ -123,5 +130,37 @@ describe('isEmailAddressLike()', () => {
         expect(isEmailAddressLike('823@ee28qje')).toBe(false);
         expect(isEmailAddressLike('Abc.example.com')).toBe(false);
         expect(isEmailAddressLike('A@b@')).toBe(false);
+    });
+});
+
+describe('idKey() and uniqueIds()', () => {
+    it('names a numeric and a string id the same', () => {
+        expect(idKey(1)).toBe(idKey('1'));
+    });
+
+    it('keeps the first of each id, in order', () => {
+        expect(uniqueIds([3, '3', 1, '2', 2, 1])).toEqual([3, 1, '2']);
+    });
+
+    it('accepts any iterable', () => {
+        expect(uniqueIds(new Set(['a', 'b']))).toEqual(['a', 'b']);
+    });
+});
+
+describe('compareIds()', () => {
+    it('orders numeric ids by value, as numbers or strings', () => {
+        expect([10, '9', 100, 1].sort(compareIds)).toEqual([1, '9', 10, 100]);
+    });
+
+    it('keeps the order of numeric ids beyond the safe integer range', () => {
+        expect(compareIds('9007199254740993', '9007199254740992')).toBeGreaterThan(0);
+    });
+
+    it('orders other ids by their code points', () => {
+        expect(['b3', 'B3', 'a1'].sort(compareIds)).toEqual(['B3', 'a1', 'b3']);
+    });
+
+    it('treats equal ids of mixed types as equal', () => {
+        expect(compareIds(5, '5')).toBe(0);
     });
 });

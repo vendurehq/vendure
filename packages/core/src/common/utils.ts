@@ -43,6 +43,49 @@ export function idsAreEqual(id1?: ID | null, id2?: ID | null): boolean {
 }
 
 /**
+ * The key to use for an ID in a `Set` or `Map`: ids may arrive as strings or numbers, and
+ * `"1"` and `1` name the same row.
+ */
+export function idKey(id: ID): string {
+    return String(id);
+}
+
+/**
+ * Returns the ids without duplicates, keeping the first of each and the order given. Ids are
+ * compared as {@link idsAreEqual} does, so `"1"` and `1` are the same id.
+ */
+export function uniqueIds<T extends ID>(ids: Iterable<T>): T[] {
+    const seen = new Set<string>();
+    const result: T[] = [];
+    for (const id of ids) {
+        const key = idKey(id);
+        if (!seen.has(key)) {
+            seen.add(key);
+            result.push(id);
+        }
+    }
+    return result;
+}
+
+const NUMERIC_ID = /^\d+$/;
+
+/**
+ * Orders ids for a deterministic sort: ids made of digits by their numeric value (`9` before `10`),
+ * without converting to a number so ids beyond `Number.MAX_SAFE_INTEGER` keep their order, and any
+ * other id (e.g. a UUID) by its code points. A database uses one id strategy, so the two kinds are
+ * not mixed. Use `compareIdsForLockOrder` instead where the order decides which row lock is taken
+ * first, as its order must never change.
+ */
+export function compareIds(a: ID, b: ID): number {
+    const idA = idKey(a);
+    const idB = idKey(b);
+    if (NUMERIC_ID.test(idA) && NUMERIC_ID.test(idB) && idA.length !== idB.length) {
+        return idA.length - idB.length;
+    }
+    return idA < idB ? -1 : idA > idB ? 1 : 0;
+}
+
+/**
  * Returns the AssetType based on the mime type.
  */
 export function getAssetType(mimeType: string): AssetType {

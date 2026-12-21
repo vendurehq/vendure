@@ -9,7 +9,7 @@ import { EntityMetadata, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
 import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
-import { idsAreEqual } from '../../../common/utils';
+import { compareIds, idsAreEqual, uniqueIds } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/scope/seller-read-scope';
@@ -638,20 +638,4 @@ export class SlugValidator {
 
 function isGlobalOwner(owner: Partial<OwnerColumnValues>): boolean {
     return owner.ownerStoreId == null && owner.ownerSellerId == null;
-}
-
-function uniqueIds(ids: ID[]): ID[] {
-    return [...new Map(ids.map(id => [String(id), id])).values()];
-}
-
-/**
- * Orders numeric ids numerically and other ids (e.g. UUIDs) as strings.
- */
-function compareIds(a: ID, b: ID): number {
-    const na = Number(a);
-    const nb = Number(b);
-    if (!Number.isNaN(na) && !Number.isNaN(nb)) {
-        return na - nb;
-    }
-    return String(a).localeCompare(String(b));
 }

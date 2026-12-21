@@ -4,6 +4,7 @@ import { DataSource, EntityMetadata, QueryRunner, TableColumn } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
+import { compareIds } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
 import { IN_LIST_CHUNK_SIZE } from '../connection/in-list-chunk-size';
 import { getScopedEntities } from '../entity/scoped-entity-registry';
@@ -597,11 +598,6 @@ function storesJunction(queryRunner: QueryRunner, metadata: EntityMetadata, help
         entityId: esc(junction.ownerColumns[0].databaseName),
         storeId: esc(junction.inverseColumns[0].databaseName),
     };
-}
-
-/** Numeric ids in numeric order, uuids in text order. */
-function compareIds(a: string, b: string): number {
-    return a.localeCompare(b, undefined, { numeric: true });
 }
 
 function conflict(id: RawId, reason: PluginEntityConflictReason, channelIds: RawId[]): PluginEntityConflict {

@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { StoredTaxLine } from '../common/tax-utils';
+import { compareIds } from '../common/utils';
 import { isPostgresDatabase } from '../connection/database-type';
 
 import {
@@ -333,8 +334,6 @@ const newest = <T extends { id: ID }>(rows: T[], key: (row: T) => number): T | u
     );
 
 /** IDs in a stable order: integers by value, UUIDs as strings. */
-const compareIds = (a: ID, b: ID) => String(a).localeCompare(String(b), undefined, { numeric: true });
-
 const increment = (record: Record<string, number>, key: string) => (record[key] = (record[key] ?? 0) + 1);
 
 /**

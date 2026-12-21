@@ -25,7 +25,7 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
-import { assertFound, idsAreEqual } from '../../common/utils';
+import { assertFound, compareIds, idsAreEqual, uniqueIds } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { IN_LIST_CHUNK_SIZE } from '../../connection/in-list-chunk-size';
 import { applyOwnerFilter } from '../../connection/scope/owner-filter';
@@ -745,7 +745,7 @@ export class PriceListService {
         const changes = toEntryChanges(input);
         const lists = new Map<string, PriceList>();
         // Every list is authorized before any of its entries is read
-        for (const id of deduplicateIds(changes.map(change => change.priceListId)).sort(compareIds)) {
+        for (const id of uniqueIds(changes.map(change => change.priceListId)).sort(compareIds)) {
             lists.set(String(id), await this.getEditableOrThrow(ctx, id));
         }
 
@@ -767,7 +767,7 @@ export class PriceListService {
                 .filter(change => change.entry && idsAreEqual(change.priceListId, list.id))
                 .map(change => change.productVariantId);
             const notAllowed = new Set(
-                (await this.getVariantsNotAllowed(ctx, list, deduplicateIds(variantIds))).map(String),
+                (await this.getVariantsNotAllowed(ctx, list, uniqueIds(variantIds))).map(String),
             );
             if (!notAllowed.size) {
                 continue;
@@ -885,7 +885,7 @@ export class PriceListService {
 
     /** Loads the ProductVariants of the entries in batched queries, as `ProductVariantService.findByIds()` does. */
     private async withVariants(ctx: RequestContext, entries: PriceListEntry[]): Promise<PriceListEntry[]> {
-        const ids = deduplicateIds(entries.map(e => e.productVariantId));
+        const ids = uniqueIds(entries.map(e => e.productVariantId));
         if (!ids.length) {
             return entries;
         }
@@ -1177,12 +1177,6 @@ function cellKey(cell: { priceListId: ID; productVariantId: ID; minQuantity: num
     return JSON.stringify([String(cell.priceListId), String(cell.productVariantId), cell.minQuantity]);
 }
 
-/** Orders numeric ids numerically, and other ids by their text. */
-function compareIds(a: ID, b: ID): number {
-    const [x, y] = [String(a), String(b)];
-    return x.length - y.length || x.localeCompare(y);
-}
-
 /**
  * A change may state no expectation. An addition expects no entry and gives none of its fields. An
  * edit or a removal expects an entry and gives its id, updatedAt and type, and the price or the
@@ -1278,19 +1272,6 @@ function toFailure(
  */
 function laterThan(previous: Date, now: Date): Date {
     return now.getTime() > previous.getTime() ? now : new Date(previous.getTime() + 1);
-}
-
-function deduplicateIds(ids: ID[]): ID[] {
-    const seen = new Set<string>();
-    const result: ID[] = [];
-    for (const id of ids) {
-        const key = String(id);
-        if (!seen.has(key)) {
-            seen.add(key);
-            result.push(id);
-        }
-    }
-    return result;
 }
 
 /**
