@@ -18,6 +18,7 @@ import {
     V3OrderLineRow,
     V3OrderRows,
     v4ColumnValues,
+    v4DetachedShippingLineValues,
     V4OrderBackfill,
 } from './v4_0_order_pricing_backfill_order';
 import { BackfillTables, json, num } from './v4_0_order_pricing_backfill_tables';
@@ -1585,6 +1586,7 @@ export async function backfillOrderPricingSnapshot(
     const state = await readUpgradeState(queryRunner, t);
     const changed = state ? await markChangedOrders(queryRunner, t, state) : 0;
     const result = await runWorkers(queryRunner, options, v38);
+    const detached = await backfillDetachedShippingLines(queryRunner, t);
     result.ordersChangedSinceMark = changed;
     const since = v38.since;
     result.v38UpgradedAt = since ?? null;
@@ -1600,9 +1602,43 @@ export async function backfillOrderPricingSnapshot(
             `${result.estimatedCancellations} estimated, ${result.unvaluedCancellations} unvalued), ` +
             `${result.estimatedMigrationLines} line(s) with an estimated v3.8 migration, ` +
             `${result.violationOrders.length} order(s) with an invariant violation. ` +
-            `v3.8 taken as from ${since ? since.toISOString() : v38.ran ? 'now: no order priced on 3.8' : 'never'}.`,
+            `v3.8 taken as from ${since ? since.toISOString() : v38.ran ? 'now: no order priced on 3.8' : 'never'}.` +
+            (detached ? ` Priced ${detached} shipping line(s) that belong to no order.` : ''),
     );
     return result;
+}
+
+/**
+ * Fills the snapshot columns of the shipping lines that belong to no order, which the backfill of
+ * the orders does not read, so that `finishOrderPricingSnapshotColumns()` can make them NOT
+ * NULL. See `v4DetachedShippingLineValues()`. Only lines without a `price` are read, so a run
+ * after an interrupted one continues. Returns the number of lines filled.
+ */
+async function backfillDetachedShippingLines(queryRunner: QueryRunner, t: BackfillTables): Promise<number> {
+    const s = t.shipping;
+    const properties = ['id', 'listPrice', 'listPriceIncludesTax', 'adjustments', 'taxLines'];
+    const rows: any[] = await queryRunner.query(
+        `SELECT ${properties.map(p => `${t.col(s, p)} AS ${t.esc(p)}`).join(', ')} FROM ${t.table(s)}
+         WHERE ${t.col(s, 'order')} IS NULL AND ${t.col(s, 'price')} IS NULL`,
+    );
+    if (!rows.length) {
+        return 0;
+    }
+    const values = rows.map(row =>
+        v4DetachedShippingLineValues({
+            id: row.id,
+            listPrice: Number(row.listPrice),
+            listPriceIncludesTax: !!row.listPriceIncludesTax,
+            adjustments: json<Adjustment[]>(row.adjustments),
+            taxLines: json<StoredTaxLine[]>(row.taxLines),
+        }),
+    );
+    await t.update(
+        s,
+        Object.keys(values[0]).filter(k => k !== 'id'),
+        values.map(({ id, ...rest }) => ({ id, values: rest })),
+    );
+    return values.length;
 }
 
 /**

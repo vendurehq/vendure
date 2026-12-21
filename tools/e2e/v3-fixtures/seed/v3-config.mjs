@@ -15,10 +15,21 @@ export const PAYMENT_HANDLER_CODE = 'v3fx-payment';
 export const SELLER_SHIPPING_CHECKER_CODE = 'v3fx-seller-shipping';
 
 /**
+ * Compares two entity ids: integer ids by their number, the ids of the `uuid` variant as strings.
+ */
+export function compareIds(a, b) {
+    const [x, y] = [Number(a), Number(b)];
+    return Number.isNaN(x) || Number.isNaN(y) ? String(a).localeCompare(String(b), 'en') : x - y;
+}
+
+/**
  * @param {object} v3 the modules of the installed release: `core` (@vendure/core) and `typeorm`
  * @param {object} dbConnectionOptions
+ * @param {object} [options]
+ * @param {'uuid'} [options.entityIdStrategy] the id strategy of a fixture variant. Without it, the
+ *   ids are auto-increment integers, as by default.
  */
-export function createV3Config(v3, dbConnectionOptions) {
+export function createV3Config(v3, dbConnectionOptions, { entityIdStrategy } = {}) {
     const { core, typeorm } = v3;
     const {
         DefaultJobQueuePlugin,
@@ -128,7 +139,7 @@ export function createV3Config(v3, dbConnectionOptions) {
             }
             // In the order of the Seller Channels, so that the seller Orders get the same ids on
             // every database
-            return [...partial.values()].sort((a, b) => Number(a.channelId) - Number(b.channelId));
+            return [...partial.values()].sort((a, b) => compareIds(a.channelId, b.channelId));
         }
 
         async afterSellerOrdersCreated(ctx, aggregateOrder, sellerOrders) {
@@ -197,6 +208,9 @@ export function createV3Config(v3, dbConnectionOptions) {
         },
         defaultChannelToken: 'v3fx-default',
         dbConnectionOptions,
+        ...(entityIdStrategy === 'uuid'
+            ? { entityOptions: { entityIdStrategy: new core.UuidIdStrategy() } }
+            : {}),
         paymentOptions: { paymentMethodHandlers: [paymentHandler] },
         shippingOptions: {
             shippingEligibilityCheckers: [core.defaultShippingEligibilityChecker, sellerShippingChecker],

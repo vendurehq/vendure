@@ -387,6 +387,25 @@ export function v3ShippingLinePrice(row: V3ShippingLineRow): ShippingLinePriceRe
 }
 
 /**
+ * The v4 columns of a shipping line that belongs to no order. v3 can leave such a line behind
+ * when it replaces the shipping lines of an order with several (TypeORM sets the `orderId` of the
+ * replaced line to NULL). No order sums it, so it gets the prices v3 showed for it, and the
+ * constraints of the snapshot columns can be set.
+ */
+export function v4DetachedShippingLineValues(row: V3ShippingLineRow): Record<string, unknown> & { id: ID } {
+    const priced = v3ShippingLinePrice(row);
+    return {
+        id: row.id,
+        price: priced.price,
+        priceWithTax: priced.priceWithTax,
+        discountedPrice: priced.price + sumOf(priced.discounts.map(d => d.amount)),
+        discountedPriceWithTax: priced.priceWithTax + sumOf(priced.discounts.map(d => d.amountWithTax)),
+        adjustments: priced.discounts,
+        taxLines: priced.taxLines,
+    };
+}
+
+/**
  * A surcharge, as v3 showed it. A v3 surcharge was added by an admin or plugin, so it has no
  * `source`, and a pricing run keeps it.
  */

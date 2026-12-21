@@ -18,6 +18,16 @@ The ids, order codes and Channel tokens are the same on every build. The manifes
 
 Not covered yet: lines that the 3.8 migration rescaled (that needs a 3.7 database upgraded to 3.8), and the layout of `@vendure/v4-upgrade-plugin`, which is not on npm.
 
+## Variants
+
+A variant is the same shop, written by a v3 server with another setup that the upgrade must handle (`VARIANTS` in `v3-fixtures.js`):
+
+- `uuid`: UUID primary keys (`UuidIdStrategy`), on every database. Its ids differ on each build, and so may details that depend on their order: on MySQL, v3 can leave a shipping line with no order behind.
+- `schema`: the tables in the Postgres schema `v3shop`, not `public` (`dbConnectionOptions.schema`).
+- `prefix`: the `entityPrefix` `v3fx_` on every table, on every database.
+
+`loadV3Fixture(minor, db, { variant })` loads one, and its returned connection options include the `schema` or `entityPrefix` of the variant. A v4 config that upgrades the `uuid` variant uses `UuidIdStrategy` too. Each variant is a dump of its own (`v3-<release>-<db>-<variant>-<hash>`).
+
 ## Building
 
 ```bash
@@ -26,7 +36,7 @@ node tools/e2e/v3-fixtures/v3-fixtures.js --versions 3.7,3.8,3.9 --db sqlite,pos
 
 A spec builds the fixtures it needs when they are missing, so this command is only needed to build them ahead of a run. It installs each release into `~/.cache/vendure-v3-fixtures` (`V3_FIXTURES_INSTALL_DIR`), writes the database on the e2e database server (the ports come from `E2E_POSTGRES_PORT`, `E2E_MYSQL_PORT` and `E2E_MARIADB_PORT`), and puts the dump and its manifest into `__cache__` (`V3_FIXTURES_CACHE_DIR`), which git ignores. Postgres is dumped with `pg_dump` from the `PATH`, or from the `postgres:16` image in Docker. MySQL and MariaDB need no client tools.
 
-The file names contain a hash of `versions.json`, the `seed` folder and `v3-fixtures.js`, so a change to the seed, the releases or the dump code builds new files and never loads a stale dump. `--force` builds them again. CI caches `__cache__` with a key that hashes the same files (`build_and_test.yml`).
+The file names contain a hash of `versions.json`, the `seed` folder and `v3-fixtures.js`, so a change to the seed, the releases or the dump code builds new files and never loads a stale dump. `--force` builds them again. `--variants all` (or `--variants uuid,prefix`) builds the variants of each database type instead of the base fixture. CI caches `__cache__` with a key that hashes the same files (`build_and_test.yml`).
 
 The database drivers are pinned in `versions.json`. npm installs every other package as the registry stood at `registryDate` (`npm install --before`), so a later release of a dependency, such as TypeORM, does not change the fixtures. When you add a release, set `registryDate` to a time after it was published. A build takes a lock file next to its dump, and an install one next to its folder, so that parallel specs and Nx tasks build each one once. A lock whose process has exited is taken over.
 
@@ -48,7 +58,7 @@ The specs that upgrade a fixture are `UPGRADE_SPECS` in `.github/workflows/scrip
 DB=mariadb bash .github/workflows/scripts/upgrade-e2e.sh @vendure/cli
 ```
 
-The CLI spec `upgrade-generate-run.e2e-spec.ts` upgrades each release (3.8 and 3.9 on MySQL and MariaDB, whose runs take longest), checks that a second run changes nothing, reverts the constraints of the order pricing columns with `migrate revert` (the backfill is not undone: its `down()` only removes its record), refuses to revert the Channels, and resumes runs that the fault hook (`VENDURE_UPGRADE_FAULT`) killed inside and between the migrations of a 3.8 database.
+The CLI spec `upgrade-generate-run.e2e-spec.ts` upgrades each release (3.8 and 3.9 on MySQL and MariaDB, whose runs take longest), checks that a second run changes nothing, reverts the constraints of the order pricing columns with `migrate revert` (the backfill is not undone: its `down()` only removes its record), refuses to revert the Channels, and resumes runs that the fault hook (`VENDURE_UPGRADE_FAULT`) killed inside and between the migrations of a 3.8 database. With `UPGRADE_E2E_VARIANTS=true`, which the `v3 upgrade e2e` workflow sets, it also runs the full upgrade of each variant of the database type on 3.8: generate and run, verify and `verify --compare`, and a second run that changes nothing.
 
 ## Adding a release
 

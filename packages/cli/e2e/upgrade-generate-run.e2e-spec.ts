@@ -5,7 +5,9 @@
  * process of its own, in a v4 project whose `@vendure/core` is the repository's, as a user runs
  * it. The full upgrade runs on each release of `FULL_UPGRADE_MINORS`. The resume tests kill that
  * process inside and between the upgrade migrations of a 3.8 database with the fault hook of
- * `runMigrations()` (`VENDURE_UPGRADE_FAULT`), and run it again.
+ * `runMigrations()` (`VENDURE_UPGRADE_FAULT`), and run it again. With `UPGRADE_E2E_VARIANTS=true`
+ * (the v3 upgrade e2e workflow), the full upgrade also runs on the variants of the fixture shop:
+ * UUID ids, a Postgres schema other than `public`, and an `entityPrefix`.
  */
 import {
     dropV3Fixture,
@@ -15,6 +17,9 @@ import {
     startV3Server,
     V3_FIXTURE_BUILD_TIMEOUT_MS,
     V3_FIXTURE_CUSTOM_FIELDS,
+    V3_FIXTURE_VARIANTS,
+    V3FixtureVariant,
+    v3FixtureVariantsOf,
 } from '@tools/e2e/v3-fixtures';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,7 +29,7 @@ import path from 'node:path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { tableSnapshot, TableSnapshot } from './upgrade-test-utils.js';
+import { tablePath, tableSnapshot, TableSnapshot } from './upgrade-test-utils.js';
 
 const CLI_DIR = path.join(__dirname, '..');
 const PACKAGES_DIR = path.join(CLI_DIR, '..');
@@ -39,6 +44,12 @@ const MINOR = '3.8';
 const FULL_UPGRADE_MINORS = DB === 'sqlite' || DB === 'postgres' ? ['3.7', '3.8', '3.9'] : ['3.8', '3.9'];
 /** A full upgrade of the fixture takes a few seconds on SQLite, and up to a minute on a server. */
 const RUN_TIMEOUT_MS = 5 * 60_000;
+/**
+ * The variants of the fixture shop whose full upgrade runs: only in the v3 upgrade e2e workflow
+ * (`UPGRADE_E2E_VARIANTS=true`), which runs every database, so that a pull request's SQLite run
+ * stays short.
+ */
+const VARIANTS = process.env.UPGRADE_E2E_VARIANTS === 'true' ? v3FixtureVariantsOf(DB) : [];
 
 /** The folder of an installed package, whose `exports` may not include its package.json. */
 function packageDir(name: string): string {
@@ -76,12 +87,13 @@ class UpgradeProject {
         readonly fixture: LoadedV3Fixture,
     ) {}
 
-    static async create(name: string, minor = MINOR): Promise<UpgradeProject> {
+    static async create(name: string, minor = MINOR, variant?: V3FixtureVariant): Promise<UpgradeProject> {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), `vendure-upgrade-${name}-`));
         const fixture = await loadV3Fixture(minor, DB, {
             name: `upgrade_run_${name}`.replace(/[-.]/g, '_'),
             sqliteDir: dir,
             sqliteDriver: 'better-sqlite3',
+            variant,
         });
         const project = new UpgradeProject(dir, fixture);
         project.writeFiles();
@@ -90,7 +102,10 @@ class UpgradeProject {
         await project.query(async dataSource => {
             const queryRunner = dataSource.createQueryRunner();
             try {
-                await queryRunner.dropTable('supplier_channels_channel');
+                const { schema, entityPrefix } = fixture.manifest.connection ?? {};
+                await queryRunner.dropTable(
+                    [schema, `${entityPrefix ?? ''}supplier_channels_channel`].filter(Boolean).join('.'),
+                );
             } finally {
                 await queryRunner.release();
             }
@@ -122,7 +137,7 @@ class UpgradeProject {
         fs.mkdirSync(path.join(this.dir, 'src'));
         fs.writeFileSync(
             path.join(this.dir, 'src/vendure-config.ts'),
-            `import { NoopLogger, VendureConfig } from '@vendure/core';
+            `import { NoopLogger, UuidIdStrategy, VendureConfig } from '@vendure/core';
 import path from 'node:path';
 
 const upgrade = JSON.parse(process.env.UPGRADE_E2E_CONFIG ?? '{}');
@@ -137,6 +152,7 @@ export const config: VendureConfig = {
         logging: false,
         migrations: [path.join(__dirname, '../migrations/*.ts')],
     },
+    entityOptions: upgrade.entityIdStrategy === 'uuid' ? { entityIdStrategy: new UuidIdStrategy() } : {},
     paymentOptions: { paymentMethodHandlers: [] },
     customFields: upgrade.customFields,
     plugins: [],
@@ -173,6 +189,10 @@ export const config: VendureConfig = {
                 UPGRADE_E2E_CONFIG: JSON.stringify({
                     dbConnectionOptions: this.fixture.dbConnectionOptions,
                     customFields: V3_FIXTURE_CUSTOM_FIELDS,
+                    // The v4 config keeps the id strategy of the v3 server
+                    entityIdStrategy: this.fixture.manifest.variant
+                        ? V3_FIXTURE_VARIANTS[this.fixture.manifest.variant].entityIdStrategy
+                        : undefined,
                 }),
                 ...env,
             },
@@ -235,7 +255,7 @@ export const config: VendureConfig = {
      */
     async deleteOrders(): Promise<number> {
         return this.query(async dataSource => {
-            const table = dataSource.driver.escape('order');
+            const table = tablePath(dataSource, 'order');
             const [{ n }] = await dataSource.query(
                 `SELECT COUNT(*) AS ${dataSource.driver.escape('n')} FROM ${table}`,
             );
@@ -266,7 +286,7 @@ export const config: VendureConfig = {
     async executedMigrations(): Promise<string[]> {
         return this.query(async dataSource => {
             const rows: Array<{ name: string }> = await dataSource.query(
-                `SELECT ${dataSource.driver.escape('name')} AS ${dataSource.driver.escape('name')} FROM ${dataSource.driver.escape('migrations')}`,
+                `SELECT ${dataSource.driver.escape('name')} AS ${dataSource.driver.escape('name')} FROM ${tablePath(dataSource, 'migrations', { prefixed: false })}`,
             );
             return rows.map(row => row.name);
         });
@@ -525,6 +545,73 @@ describe(`vendure migrate upgrade generate and run (${DB})`, () => {
                 expect(finding.message).toMatch(
                     /channels\.after\.ordersByStore\.\S+ \d+ in the preview, none now/,
                 );
+            },
+            RUN_TIMEOUT_MS,
+        );
+    });
+
+    /**
+     * A v3 shop with UUID ids, its tables in a Postgres schema other than `public`, or with an
+     * `entityPrefix`: the upgrade must find and change its tables as it does those of the base
+     * fixture.
+     */
+    describe.each(VARIANTS)('a full upgrade of the %s variant', variant => {
+        let project: UpgradeProject;
+
+        beforeAll(async () => {
+            project = await UpgradeProject.create(`variant-${variant}`, MINOR, variant);
+        }, V3_FIXTURE_BUILD_TIMEOUT_MS);
+
+        afterAll(async () => {
+            await project?.close();
+        });
+
+        it(
+            'generate and run take the database to v4',
+            () => {
+                const previewed = project.cli(['migrate', 'upgrade', 'preview', '--output', 'preview.json']);
+                expect(previewed.exitCode, previewed.envelope.error?.message).toBe(0);
+
+                const generated = project.cli(['migrate', 'upgrade', 'generate']);
+                expect(generated.exitCode, generated.envelope.error?.message).toBe(0);
+                // Each id column that the upgrade converts is matched, none is dropped and added again
+                expect(generated.envelope.output.findings.map((f: { code: string }) => f.code)).not.toContain(
+                    'id-column-recreated',
+                );
+
+                const ran = project.cliWithConsents(['migrate', 'upgrade', 'run']);
+                expect(ran.exitCode, ran.envelope.error?.message).toBe(0);
+                expect(ran.envelope.output.phase).toBe('migrated');
+                expect(partsOf(ran.envelope.output.migrationsRan)).toEqual(expectedParts);
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'verify finds the upgrade complete, with the counts of the preview',
+            () => {
+                expectVerified(project, 'migrated');
+                const compared = project.cli(['migrate', 'upgrade', 'verify', '--compare', 'preview.json']);
+                expect(compared.exitCode, JSON.stringify(compared.envelope.output?.findings)).toBe(0);
+                expect(compared.envelope.output.comparison).toMatchObject({ matches: true, differences: [] });
+            },
+            RUN_TIMEOUT_MS,
+        );
+
+        it(
+            'run and generate do nothing on the upgraded database',
+            async () => {
+                const files = project.files();
+                const upgraded = await project.snapshot();
+
+                const ran = project.cli(['migrate', 'upgrade', 'run']);
+                expect(ran.exitCode, ran.envelope.error?.message).toBe(0);
+                expect(ran.envelope.output).toMatchObject({ nothingToDo: true, migrationsRan: [] });
+
+                const generated = project.cli(['migrate', 'upgrade', 'generate']);
+                expect(generated.envelope.output).toMatchObject({ nothingToDo: true, files: [] });
+                expect(project.files()).toEqual(files);
+                expect(await project.snapshot()).toEqual(upgraded);
             },
             RUN_TIMEOUT_MS,
         );
