@@ -327,7 +327,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-20T18:58:27+01:00"
+              "lastModified": "2026-12-21T09:27:30+01:00"
             },
             {
               "title": "Breaking API Changes",
@@ -363,7 +363,7 @@
               "title": "Upgrade Steps for Plugin Authors",
               "slug": "plugin-upgrade-steps",
               "file": "docs/guides/developer-guide/migrating-from-v3/plugin-upgrade-steps.mdx",
-              "lastModified": "2026-12-20T17:13:00+01:00"
+              "lastModified": "2026-12-21T09:27:30+01:00"
             }
           ],
           "lastModified": "2026-12-20T18:58:27+01:00"
