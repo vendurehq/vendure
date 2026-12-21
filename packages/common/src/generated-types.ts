@@ -1805,8 +1805,8 @@ export type CustomFieldConfig = BooleanCustomFieldConfig | DateTimeCustomFieldCo
 
 /** Where the value of a custom field lives: one value for the entity, or a separate value per Store. */
 export enum CustomFieldScope {
-  global = 'global',
-  store = 'store'
+  GLOBAL = 'GLOBAL',
+  STORE = 'STORE'
 }
 
 /**

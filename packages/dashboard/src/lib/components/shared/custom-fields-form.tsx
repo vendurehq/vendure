@@ -91,7 +91,7 @@ export function CustomFieldsForm({
 
     const withoutStore = isWithoutStore(useScope());
     const renderField = (fieldDef: CustomFieldConfig) => {
-        const isStoreScoped = fieldDef.scope === 'store';
+        const isStoreScoped = fieldDef.scope === 'STORE';
         const needsStore = isStoreScoped && withoutStore;
         return (
             <CustomFieldItem
@@ -484,7 +484,7 @@ function CustomFieldFormItem({
     // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
     // the value of the active Store. Only worth saying when there is more than one Store.
     const showStoreScopedHint =
-        'scope' in fieldDef && fieldDef.scope === 'store' && !!store && storeCount > 1;
+        'scope' in fieldDef && fieldDef.scope === 'STORE' && !!store && storeCount > 1;
     return (
         <Field data-invalid={fieldState?.invalid || undefined}>
             <FieldLabel htmlFor={fieldId}>{getTranslation(fieldDef.label) ?? fieldDef.name}</FieldLabel>
