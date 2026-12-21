@@ -106,7 +106,7 @@ export async function setStoreBasePrices(
     const priceListService = scenario.app.get(PriceListService);
     const storeCtx = await scenario.createAdminCtx({ storeId });
 
-    const baseList = await connection.rawConnection.getRepository(PriceList).findOneOrFail({
+    const baseList = await connection.getRepository(scenario.globalCtx, PriceList).findOneOrFail({
         where: { ownerStoreId: storeId, isBase: true, currencyCode },
     });
 
