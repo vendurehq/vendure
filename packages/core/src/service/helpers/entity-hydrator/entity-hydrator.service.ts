@@ -164,7 +164,7 @@ export class EntityHydrator {
                         // unbounded in size, and applyStorePriceAndTax() is applied per variant
                         // the same way in ProductVariantService.assignProductVariantsToChannel()
                         const variants = this.getProductVariantsToPrice(relationWithEntities.entity);
-                        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+                        await this.productPriceApplicator.preloadStorePrices(ctx, variants);
                         for (const variant of variants) {
                             await this.productPriceApplicator.applyStorePriceAndTax(variant, ctx);
                         }

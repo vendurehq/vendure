@@ -773,7 +773,7 @@ export class IndexerController {
         if (!variants.length) {
             return [];
         }
-        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+        await this.productPriceApplicator.preloadStorePrices(ctx, variants);
         const excluded = await this.getExcludedInMarket(ctx, variants);
         const { offerSelectionStrategy } = this.configService.catalogOptions;
         return Promise.all(

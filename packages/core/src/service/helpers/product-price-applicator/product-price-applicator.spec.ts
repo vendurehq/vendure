@@ -218,7 +218,7 @@ describe('ProductPriceApplicator', () => {
             expect(queries).toEqual([{ variantIds: ['v1', 'v2'], storeId: 'store-a' }]);
         });
 
-        it('preloadChannelPrices() resolves a list in one query', async () => {
+        it('preloadStorePrices() resolves a list in one query', async () => {
             const { resolver, queries } = createResolver(stored);
             const applicator = createApplicator(resolver);
             const ctx = createCtx();
@@ -226,7 +226,7 @@ describe('ProductPriceApplicator', () => {
                 id => new ProductVariant({ id, taxCategory: taxCategoryStandard }),
             );
 
-            await applicator.preloadChannelPrices(ctx, variants);
+            await applicator.preloadStorePrices(ctx, variants);
             for (const variant of variants) {
                 await applicator.applyStorePriceAndTax(variant, ctx);
             }

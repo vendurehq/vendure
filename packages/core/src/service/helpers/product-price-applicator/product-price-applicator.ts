@@ -204,7 +204,7 @@ export class ProductPriceApplicator {
      *
      * @since 4.0.0
      */
-    async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
+    async preloadStorePrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
         await Promise.all(variants.map(variant => this.getCatalogOffers(ctx, variant)));
     }
 

@@ -1760,12 +1760,12 @@ export class ProductVariantService {
      * @description
      * Loads the Store prices of the given ProductVariants in one query. Call it before pricing
      * variants one after another with `applyStorePriceAndTax()`, e.g. in a loop which awaits each
-     * one. See {@link ProductPriceApplicator.preloadChannelPrices}.
+     * one. See {@link ProductPriceApplicator.preloadStorePrices}.
      *
      * @since 4.0.0
      */
-    preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
-        return this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+    preloadStorePrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
+        return this.productPriceApplicator.preloadStorePrices(ctx, variants);
     }
 
     /**
@@ -1920,7 +1920,7 @@ export class ProductVariantService {
     }
 
     private async preparePriceCopy(ctx: RequestContext, store: Store, variants: ProductVariant[]) {
-        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+        await this.productPriceApplicator.preloadStorePrices(ctx, variants);
         // The target Store sells in the currencies of its Markets, each with its tax basis
         const targetMarkets = await this.marketPerCurrency(ctx, store);
         // A Store's product has no price in a global context, so its owner's base price is copied

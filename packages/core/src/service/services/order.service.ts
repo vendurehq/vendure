@@ -539,7 +539,7 @@ export class OrderService implements OnApplicationBootstrap {
                 }
                 // The variants of the lines show the prices of their offers in the Order's Market
                 const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
-                await this.productVariantService.preloadChannelPrices(
+                await this.productVariantService.preloadStorePrices(
                     orderCtx,
                     order.lines.map(line => line.productVariant),
                 );
@@ -1333,7 +1333,7 @@ export class OrderService implements OnApplicationBootstrap {
             if (existingOrderLine?.productVariant) {
                 shareCarriedCatalogPrices(existingOrderLine.productVariant, variant);
             }
-            await this.productVariantService.preloadChannelPrices(ctx, [variant]);
+            await this.productVariantService.preloadStorePrices(ctx, [variant]);
             if (!(await this.isOfferListed(ctx, variant, sellerId))) {
                 errorResults.push(
                     this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_LISTED' }),

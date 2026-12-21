@@ -230,7 +230,7 @@ Removed:
 
 `ProductVariantPriceCalculationStrategy.calculate()` gets the resolved price as `inputPrice`, whether it includes tax as `inputPriceIncludesTax`, and the list it comes from as `priceList`, in place of the `productVariantPrice` argument.
 
-A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadChannelPrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyStorePriceAndTax()` or `ProductVariantService.applyStorePriceAndTax()` needs no change.
+A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadStorePrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyStorePriceAndTax()` or `ProductVariantService.applyStorePriceAndTax()` needs no change.
 
 **Constructor:** `ProductPriceApplicator` takes a `PriceListResolver` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
 
