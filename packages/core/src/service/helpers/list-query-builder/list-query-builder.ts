@@ -29,7 +29,7 @@ import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-
 import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
-import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { applyOwnerFilter, isOwnedEntity } from '../../../connection/owner-filter';
 import {
     getSellerReadShape,
     readsSellerRowsOnly,
@@ -45,6 +45,7 @@ import {
     StoreCatalogCondition,
 } from '../store-assignment/store-assignment.service';
 import { getStoreCatalogAssignment } from '../store-assignment/store-catalog-membership';
+import { getReadScope } from '../utils/owner-scope';
 import { isPoolScoped, restrictToPool, restrictToReadPool } from '../utils/pool-scope';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
@@ -124,13 +125,17 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
     storeId?: ID;
     /**
      * @description
-     * Limits the list to {@link Owned} entities with any of the given owners, e.g.
-     * `[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
-     * it with entities declared with {@link OwnedColumns}.
+     * Which owners a list of {@link Owned} entities is limited to. By default, with a `ctx`, they
+     * are the owners which the context reads: every owner in a global context outside the Shop
+     * API, the Seller in a Seller context, and otherwise the global entities and those of the
+     * context's Store. Pass a list such as `[{ kind: 'global' }, { kind: 'store', storeId }]` to
+     * list other owners, or `null` to list every owner, for example where the Store's catalog
+     * already decides which entities are listed. An empty array matches nothing. Only use it with
+     * entities declared with {@link OwnedColumns}.
      *
      * @since 4.0.0
      */
-    owners?: readonly EntityOwner[];
+    owners?: readonly EntityOwner[] | null;
     /**
      * @description
      * Which {@link CustomerPool} a list of {@link PoolScoped} entities is limited to. By default,
@@ -379,6 +384,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         options: ListQueryOptions<T> = {},
         extendedOptions: ExtendedListQueryOptions<T> = {},
     ): SelectQueryBuilder<T> {
+        extendedOptions = this.resolveOwners(entity, extendedOptions);
         const sellerScope = this.resolveSellerScope(entity, extendedOptions);
         extendedOptions = sellerScope.extendedOptions;
         const storeOption = this.resolveStoreOption(entity, extendedOptions);
@@ -874,6 +880,26 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     }
 
     /**
+     * Resolves the `owners` option: a list of an {@link Owned} entity with a `ctx` is limited by
+     * default to the owners which the context reads, as a list of a PoolScoped entity is to its
+     * pool. The same owners decide `isReadableOwned()`, so a list and a single read agree.
+     */
+    private resolveOwners<T extends VendureEntity>(
+        entity: Type<T>,
+        extendedOptions: ExtendedListQueryOptions<T>,
+    ): ExtendedListQueryOptions<T> {
+        const { owners, ctx } = extendedOptions;
+        if (
+            owners !== undefined ||
+            !ctx ||
+            !isOwnedEntity(this.connection.rawConnection.getMetadata(entity))
+        ) {
+            return extendedOptions;
+        }
+        return { ...extendedOptions, owners: getReadScope(ctx).owners };
+    }
+
+    /**
      * In a Seller context, a list reads only the Seller's rows (see {@link restrictToSellerRows}),
      * which replaces the Store, owner and pool scoping the caller asks for: a Seller's own
      * rows are in no Store, and a Store it names narrows only its records. An entity type with no
@@ -889,7 +915,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             return { extendedOptions };
         }
         const metadata = this.connection.rawConnection.getMetadata(entity);
-        // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
+        // A Seller context may pass no Store (see `ReadScope.storeId`): the key alone scopes its read
         const scoped =
             'storeId' in extendedOptions ||
             extendedOptions.owners != null ||

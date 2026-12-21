@@ -31,7 +31,7 @@ import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
-import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import { isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 import { FacetValueService } from './facet-value.service';
@@ -68,7 +68,6 @@ export class FacetService {
             .build(Facet, options, {
                 relations: relations ?? ['values', 'values.facet'],
                 ctx,
-                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([facets, totalItems]) => {

@@ -19,8 +19,8 @@ import { getRelationTargetScope } from '../custom-field-relation/relation-target
 import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { assertOrderIsVisible } from '../utils/order-utils';
-import { getCatalogStoreIdOfRead, getReadableOwners } from '../utils/owner-scope';
-import { getReadStoreId, getStoreScope } from '../utils/store-scope';
+import { getReadScope } from '../utils/owner-scope';
+import { getStoreScope } from '../utils/store-scope';
 import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 /**
@@ -151,7 +151,7 @@ export class EntityDuplicatorService {
             }
         } else if (scope.stockLocation) {
             // A global admin context reads every Store's locations
-            const storeId = getReadStoreId(ctx);
+            const storeId = getReadScope(ctx).filterStoreId;
             if (storeId == null) {
                 return;
             }
@@ -159,14 +159,14 @@ export class EntityDuplicatorService {
         } else if (scope.owned) {
             // The global entities and those of the Store the context reads; every owner in a global
             // context without a Store
-            const owners = getReadableOwners(ctx);
+            const owners = getReadScope(ctx).owners;
             if (!owners) {
                 return;
             }
             applyOwnerFilter(qb, owners, 'entity');
         } else {
             // A global context without a Store reads every Store's entities
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId == null) {
                 return;
             }
@@ -183,7 +183,7 @@ export class EntityDuplicatorService {
         entityName: string,
         id: ID,
     ) {
-        const storeId = getReadStoreId(ctx);
+        const storeId = getReadScope(ctx).filterStoreId;
         // A Seller context has no Store unless it names one, and reads only its own rows
         if (storeId == null && !readsSellerRowsOnly(ctx)) {
             return;

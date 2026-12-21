@@ -67,12 +67,7 @@ import { StoreAssignmentService } from '../helpers/store-assignment/store-assign
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
-import {
-    getFacetValuesHiddenFromContext,
-    getCatalogStoreIdOfRead,
-    getStoreIdOfRead,
-    isReadableOwned,
-} from '../helpers/utils/owner-scope';
+import { getReadScope, getFacetValuesHiddenFromContext, isReadableOwned } from '../helpers/utils/owner-scope';
 import { samplesEach } from '../helpers/utils/samples-each';
 
 import { AssetService } from './asset.service';
@@ -231,7 +226,7 @@ export class ProductVariantService {
         return this.listQueryBuilder
             .build(ProductVariant, options, {
                 relations,
-                storeId: getCatalogStoreIdOfRead(ctx),
+                storeId: getReadScope(ctx).catalogStoreId,
                 where: { deletedAt: IsNull() },
                 ctx,
                 customPropertyMap,
@@ -448,7 +443,7 @@ export class ProductVariantService {
             restrictToSellerRows(qb, ctx);
         } else {
             // A global context without a Store reads the variants of every Store
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId != null) {
                 this.storeAssignmentService.restrictToStoreMembers(
                     qb,
@@ -477,7 +472,7 @@ export class ProductVariantService {
                 relations: unique([...relations, 'taxCategory']),
                 // In the Shop API, the per-Store enabled check below restricts the query to the
                 // active Store, so the ListQueryBuilder does not need to join it as well
-                storeId: isShop ? undefined : getCatalogStoreIdOfRead(ctx),
+                storeId: isShop ? undefined : getReadScope(ctx).catalogStoreId,
                 ctx,
                 customPropertyMap: this.addProductOwnerFilterMap(options),
                 // After any sort of the options: without one, the database may return the variants
@@ -523,7 +518,7 @@ export class ProductVariantService {
 
     /** One loader per request, so that the prices of a list of variants are read in one query. */
     private getBasePriceLoader(ctx: RequestContext): DataLoader<ID, BasePrice[]> {
-        const scope = ctx.isGlobal ? 'global' : String(getStoreIdOfRead(ctx));
+        const scope = ctx.isGlobal ? 'global' : String(getReadScope(ctx).storeId);
         return this.requestCache.get(
             ctx,
             `ProductVariantService.basePrices.${scope}`,
@@ -882,7 +877,7 @@ export class ProductVariantService {
 
     private async updateSingle(ctx: RequestContext, input: UpdateProductVariantInput): Promise<ID> {
         const existingVariant = await this.connection.getEntityOrThrow(ctx, ProductVariant, input.id, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: ['facetValues', 'assets', 'options'],
         });
         // An update replaces only the FacetValues the context sees, and keeps the others
@@ -2263,7 +2258,7 @@ export class ProductVariantService {
         // https://github.com/vendurehq/vendure/issues/328
         const optionGroups = (
             await this.connection.getEntityOrThrow(ctx, Product, productId, {
-                storeId: getCatalogStoreIdOfRead(ctx),
+                storeId: getReadScope(ctx).catalogStoreId,
                 relations: ['optionGroups', 'optionGroups.options'],
                 loadEagerRelations: false,
             })
@@ -2293,7 +2288,7 @@ export class ProductVariantService {
         if (optionIds.length === 0) return;
 
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: ['variants', 'variants.options'],
             loadEagerRelations: true,
         });

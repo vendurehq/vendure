@@ -21,7 +21,7 @@ import { restrictToVisibleCustomers } from '../customer-store-link/customer-visi
 import { getStoreCatalogAssignment } from '../store-assignment/store-catalog-membership';
 import { isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { applyReadableOptionGroupFilter } from '../utils/option-group-readability';
-import { getReadableOwners } from '../utils/owner-scope';
+import { getReadScope } from '../utils/owner-scope';
 import { isPoolScoped } from '../utils/pool-scope';
 import { getStoreScope, StoreScope } from '../utils/store-scope';
 
@@ -61,7 +61,7 @@ export interface RelationTargetScope {
     /**
      * The target is a StoreAware entity or a Store record. Only entities in the Store of the
      * context can be linked, and only those are returned, except in a global admin context (see
-     * `getReadStoreId()`). Product and Collection are `channelAware` instead.
+     * `ReadScope.filterStoreId`). Product and Collection are `channelAware` instead.
      */
     storeScope?: Exclude<StoreScope, 'storeAssignment'>;
     /**
@@ -72,7 +72,7 @@ export interface RelationTargetScope {
     /**
      * The target is {@link Owned} and neither `channelAware` nor `storeScope`d, such as a PriceList.
      * Only the global entities and those of the Store of the context can be linked, and only those
-     * are returned, except in a global admin context (see `getReadableOwners()`).
+     * are returned, except in a global admin context (see `ReadScope.owners`).
      */
     owned: boolean;
     /**
@@ -188,8 +188,8 @@ export function restrictToReadableOwnersAndCustomers(
     storeId?: ID,
 ): void {
     if (scope.owned) {
-        const owners: EntityOwner[] | undefined =
-            storeId != null ? [{ kind: 'global' }, { kind: 'store', storeId }] : getReadableOwners(ctx);
+        const owners: readonly EntityOwner[] | undefined =
+            storeId != null ? [{ kind: 'global' }, { kind: 'store', storeId }] : getReadScope(ctx).owners;
         if (owners) {
             applyOwnerFilter(qb, owners, alias);
         }

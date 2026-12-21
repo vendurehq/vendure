@@ -38,7 +38,7 @@ import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
-import { getCatalogStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getReadScope } from '../helpers/utils/owner-scope';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ProductOptionService } from './product-option.service';
@@ -76,6 +76,9 @@ export class ProductOptionGroupService {
         const qb = this.listQueryBuilder.build(ProductOptionGroup, options, {
             relations: relations ?? ['options'],
             ctx,
+            // applyReadableOptionGroupFilter() limits the owners, and also reads the groups of the
+            // Products in the Store
+            owners: null,
             where: {
                 deletedAt: IsNull(),
             },
@@ -210,7 +213,7 @@ export class ProductOptionGroupService {
             return restrictToSellerRows(qb, ctx) ? qb.getCount() : Promise.resolve(0);
         }
         // A global context without a Store counts the Products of every Store
-        const storeId = getCatalogStoreIdOfRead(ctx);
+        const storeId = getReadScope(ctx).catalogStoreId;
         if (storeId == null) {
             return qb.getCount();
         }

@@ -146,6 +146,8 @@ export class RoleService {
             .build(Role, options, {
                 relations: relations ?? [],
                 ctx,
+                // The Roles the active user may read or grant, of any owner (see getVisibleRoleIds())
+                owners: null,
             })
             .andWhere({ id: In(visibleRoleIds) })
             .getManyAndCount();

@@ -21,10 +21,7 @@ import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checke
 import { BasePriceService } from '../../../service/helpers/price-list/base-price.service';
 import { StoreAssignmentService } from '../../../service/helpers/store-assignment/store-assignment.service';
 import { StoreCustomFieldService } from '../../../service/helpers/store-custom-field/store-custom-field.service';
-import {
-    getCatalogStoreIdOfRead,
-    isOwnedBySameOwnerOrGlobal,
-} from '../../../service/helpers/utils/owner-scope';
+import { getReadScope, isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -111,7 +108,7 @@ export const productDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: {
                 featuredAsset: true,
                 assets: true,

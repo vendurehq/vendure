@@ -22,9 +22,9 @@ import { requireAssignmentScopeId } from '../../../entity/store-assignment/assig
 import { StoreAssignmentService } from '../store-assignment/store-assignment.service';
 import { StoreCustomFieldService } from '../store-custom-field/store-custom-field.service';
 import { restrictOrdersToReadStore } from '../utils/order-utils';
-import { getCatalogStoreIdOfRead } from '../utils/owner-scope';
+import { getReadScope } from '../utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
-import { getReadStoreId, restrictToStore } from '../utils/store-scope';
+import { restrictToStore } from '../utils/store-scope';
 import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 import {
@@ -222,7 +222,7 @@ export class CustomFieldRelationService {
      * Loads the target entities with the given ids. A target with a Store assignment entity is limited to the given
      * Store, by default the active one. A StoreAware target or a Store record is limited to the
      * given Store, or without one to the Store a read in the context sees (see
-     * `getReadStoreId()`). A PoolScoped target is limited to the pool a read in the context sees
+     * `ReadScope.filterStoreId`). A PoolScoped target is limited to the pool a read in the context sees
      * (see `getReadPoolId()`). It throws an
      * {@link EntityNotFoundError} for the first id which matches none. One query either way, so
      * checking the ids costs nothing extra where the entities are needed anyway.
@@ -254,7 +254,7 @@ export class CustomFieldRelationService {
             }
         } else if (scope.channelAware) {
             // A global context without a Store links to the entities of every Store
-            const storeId = channelId ?? getCatalogStoreIdOfRead(ctx);
+            const storeId = channelId ?? getReadScope(ctx).catalogStoreId;
             if (storeId != null) {
                 this.storeAssignmentService.restrictToStoreMembers(qb, field.entity, 'target', storeId);
             }
@@ -265,12 +265,12 @@ export class CustomFieldRelationService {
                 restrictOrdersToReadStore(qb, ctx, 'target');
             }
         } else if (scope.stockLocation) {
-            const storeId = channelId ?? getReadStoreId(ctx);
+            const storeId = channelId ?? getReadScope(ctx).filterStoreId;
             if (storeId != null) {
                 restrictToStoreStockLocations(qb, 'target', storeId);
             }
         } else if (scope.storeScope) {
-            const storeId = channelId ?? getReadStoreId(ctx);
+            const storeId = channelId ?? getReadScope(ctx).filterStoreId;
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, 'target', storeId);
             }

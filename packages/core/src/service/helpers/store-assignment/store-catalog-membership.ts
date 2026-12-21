@@ -328,7 +328,7 @@ function restrictToReadByOwner(
 export function readableOptionGroupCondition(
     qb: SelectQueryBuilder<any>,
     groupAlias: string,
-    owners: EntityOwner[],
+    owners: readonly EntityOwner[],
     storeId: ID | undefined,
     options: { includeSoftDeletedProducts?: boolean } = {},
 ): Brackets {

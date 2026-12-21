@@ -48,8 +48,8 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 import {
+    getReadScope,
     getFacetValuesHiddenFromContext,
-    getCatalogStoreIdOfRead,
     isOwnedBySameOwnerOrGlobal,
 } from '../helpers/utils/owner-scope';
 
@@ -124,7 +124,9 @@ export class ProductService {
 
         const qb = this.listQueryBuilder.build(Product, options, {
             relations: effectiveRelations,
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
+            // The Store's catalog decides which Products are listed: it has Seller-owned ones too
+            owners: null,
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,
@@ -215,7 +217,7 @@ export class ProductService {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
         qb.andWhere('product.deletedAt IS NULL').andWhere('product.id IN (:...ids)', { ids: productIds });
-        const storeId = getCatalogStoreIdOfRead(ctx);
+        const storeId = getReadScope(ctx).catalogStoreId;
         if (readsSellerRowsOnly(ctx)) {
             restrictToSellerRows(qb, ctx);
         } else if (storeId != null) {
@@ -314,7 +316,7 @@ export class ProductService {
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
         const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: ['facetValues', 'assets'],
         });
         // An update replaces only the FacetValues the context sees, and keeps the others
@@ -363,7 +365,7 @@ export class ProductService {
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: ['variants', 'optionGroups'],
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, product, [
@@ -643,7 +645,7 @@ export class ProductService {
         return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { deletedAt: IsNull() },
             relations: ['optionGroups', 'variants', 'variants.options'],
         });

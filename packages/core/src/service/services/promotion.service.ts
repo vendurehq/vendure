@@ -57,7 +57,7 @@ import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { changeOwner } from '../helpers/utils/owner-assignment';
-import { getReadableOwners, isReadableOwned, OwnerColumnValues } from '../helpers/utils/owner-scope';
+import { getReadScope, isReadableOwned, OwnerColumnValues } from '../helpers/utils/owner-scope';
 
 import { RoleService } from './role.service';
 
@@ -98,7 +98,6 @@ export class PromotionService {
         return this.listQueryBuilder
             .build(Promotion, options, {
                 where: { deletedAt: IsNull() },
-                owners: getReadableOwners(ctx),
                 orderBy: options?.sort ? undefined : { createdAt: 'ASC' },
                 relations,
                 ctx,
@@ -185,7 +184,7 @@ export class PromotionService {
         input: UpdatePromotionInput,
     ): Promise<ErrorResultUnion<UpdatePromotionResult, Promotion>> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, input.id, {
-            owners: getReadableOwners(ctx),
+            owners: getReadScope(ctx).owners,
         });
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: promotion,
@@ -278,7 +277,7 @@ export class PromotionService {
 
     async softDeletePromotion(ctx: RequestContext, promotionId: ID): Promise<DeletionResponse> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, promotionId, {
-            owners: getReadableOwners(ctx),
+            owners: getReadScope(ctx).owners,
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, promotion, [Permission.DeletePromotion]);
         await this.connection

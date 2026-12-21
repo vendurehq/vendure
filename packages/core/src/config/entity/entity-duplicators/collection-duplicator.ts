@@ -9,7 +9,7 @@ import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { StoreCustomFieldService } from '../../../service/helpers/store-custom-field/store-custom-field.service';
-import { getCatalogStoreIdOfRead } from '../../../service/helpers/utils/owner-scope';
+import { getReadScope } from '../../../service/helpers/utils/owner-scope';
 import { CollectionService } from '../../../service/services/collection.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
@@ -39,7 +39,7 @@ export const collectionDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id }) {
         const collection = await connection.getEntityOrThrow(ctx, Collection, id, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: {
                 featuredAsset: true,
                 assets: true,

@@ -11,7 +11,7 @@ import { VendureEntity } from '../../../entity/base/base.entity';
 import { OwnerAccessChecker, STORE_OR_SELLER_OWNED } from '../owner-access-checker/owner-access-checker';
 
 import {
-    getCatalogStoreIdOfRead,
+    getReadScope,
     getOwnerOf,
     isSameOwner,
     isReadableOwned,
@@ -107,7 +107,7 @@ export async function findReadableOwnedByIds<T extends Owned & VendureEntity>(
 /**
  * @description
  * The Products, ProductVariants or Collections with the ids which are in the catalog the context
- * reads (see {@link getCatalogStoreIdOfRead}): the members of the context's Store, the Seller's
+ * reads (see `ReadScope.catalogStoreId`): the members of the context's Store, the Seller's
  * own rows in a Seller context, and every row in a global context without a Store.
  *
  * @internal
@@ -126,7 +126,7 @@ export async function findInCatalogOfRead<T extends VendureEntity>(
         ...options,
         where: { ...(options.where ?? {}), id: In(ids) },
     } as VendureFindManyOptions<T>;
-    const storeId = getCatalogStoreIdOfRead(ctx);
+    const storeId = getReadScope(ctx).catalogStoreId;
     if (storeId == null && !ctx.isSellerContext) {
         return connection.getRepository(ctx, entityType).find(toTypeOrmFindOptions(findOptions));
     }

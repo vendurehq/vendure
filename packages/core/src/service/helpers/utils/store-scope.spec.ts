@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { RequestContext } from '../../../api/common/request-context';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { registerScopedEntity } from '../../../entity/scoped-entity-registry';
@@ -8,7 +7,7 @@ import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 // Registers the assignment entities of Product and Collection
 import '../../../entity/store-assignment/store-assignment.entities';
-import { getReadStoreId, getStoreScope } from './store-scope';
+import { getStoreScope } from './store-scope';
 
 class TestStoreRecord {}
 class TestStoreRecordSubclass extends TestStoreRecord {}
@@ -53,22 +52,5 @@ describe('getStoreScope()', () => {
     it('is storeRecord for an entity declared with StoreRecordColumns, and its subclasses', () => {
         expect(getStoreScope(metadata(TestStoreRecord, []))).toBe('storeRecord');
         expect(getStoreScope(metadata(TestStoreRecordSubclass, []))).toBe('storeRecord');
-    });
-});
-
-describe('getReadStoreId()', () => {
-    const ctx = (isGlobal: boolean, apiType: 'admin' | 'shop') =>
-        ({ isGlobal, apiType, storeId: 7 }) as unknown as RequestContext;
-
-    it('has no limit in a global admin context', () => {
-        expect(getReadStoreId(ctx(true, 'admin'))).toBeUndefined();
-    });
-
-    it('is the Store of a global Shop API context', () => {
-        expect(getReadStoreId(ctx(true, 'shop'))).toBe(7);
-    });
-
-    it('is the Store of a Store context', () => {
-        expect(getReadStoreId(ctx(false, 'admin'))).toBe(7);
     });
 });

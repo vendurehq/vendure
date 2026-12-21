@@ -112,6 +112,8 @@ export class McpCatalogQueryService {
             relations: ['featuredAsset'],
             storeId: ctx.storeId,
             storeCatalogCondition: 'offered',
+            // The Store's catalog decides which Products are listed: it has Seller-owned ones too
+            owners: null,
             where,
             ctx,
         });

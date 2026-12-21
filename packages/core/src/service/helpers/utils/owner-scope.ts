@@ -104,25 +104,73 @@ export function fromOwnerKind(kind: OwnerKind): EntityOwner['kind'] {
 }
 
 /**
- * True if the context reads the entities of every owner: a global context on the Admin API. A Shop
- * API request is always in a Store, so it does not.
+ * @description
+ * What a read in a context sees, on the owner and Store axes. The pool axis is read with
+ * `getReadPoolId()`, as it can need a query.
+ *
+ * @internal
  */
-export function readsEveryOwner(ctx: RequestContext): boolean {
-    return ctx.isGlobal && ctx.apiType !== 'shop';
+export interface ReadScope {
+    /**
+     * True if the read sees the rows of every Store, owner and pool: a global context on the Admin
+     * API. A Shop API request is always in a Store, so it does not.
+     */
+    readonly readsEverything: boolean;
+    /**
+     * The owners whose {@link Owned} entities the read sees, or `undefined` for every owner (when
+     * `readsEverything`). A Seller context sees only its Seller's, also one with a Store. Any other
+     * context sees the global entities and those of its Store, if it has one.
+     */
+    readonly owners: readonly EntityOwner[] | undefined;
+    /**
+     * The Store the read is in: the context's Store, or in a Seller context the Store it names, if
+     * any. Reading it throws, as `ctx.storeId` does, in any other context without a Store. A Seller
+     * context gets no other Store, as the Store-scoped helpers of the {@link TransactionalConnection}
+     * and the {@link ListQueryBuilder} read only the Seller's own rows whatever id they get.
+     */
+    readonly storeId: ID | undefined;
+    /**
+     * The Store whose StoreAware entities, Store records and stock locations the read is limited
+     * to: `storeId`, or `undefined` for no limit when `readsEverything`.
+     */
+    readonly filterStoreId: ID | undefined;
+    /**
+     * The Store whose catalog a read of Products, ProductVariants or Collections is limited to:
+     * `storeId`, or `undefined` when `readsEverything` and the context has no Store, as with several
+     * Stores. A global context which has a Store, as under the single-Store rule, keeps it, so a
+     * list can show the assignment row of that Store for each entry (`enabledInChannel`). Pass it only
+     * to helpers which take a missing id as no Store filter: `getEntityOrThrow()`, the
+     * ListQueryBuilder, and `findInCatalogOfRead()`.
+     */
+    readonly catalogStoreId: ID | undefined;
 }
 
 /**
  * @description
- * The owners whose entities can be read in the context: every owner in a global Admin API context
- * (`undefined`, so no owner filter is applied), only the Seller in a Seller context, also one with
- * a Store, and otherwise the global entities and those of the context's Store, if it has one.
+ * The {@link ReadScope} of a context. The SQL filters and the in-memory checks of a read both
+ * take their rule from it.
  *
  * @internal
  */
-export function getReadableOwners(ctx: RequestContext): EntityOwner[] | undefined {
-    if (readsEveryOwner(ctx)) {
-        return undefined;
-    }
+export function getReadScope(ctx: RequestContext): ReadScope {
+    const readsEverything = ctx.isGlobal && ctx.apiType !== 'shop';
+    const storeOfRead = () => (ctx.isSellerContext ? ctx.store?.id : ctx.storeId);
+    return {
+        readsEverything,
+        owners: readsEverything ? undefined : getOwnersOfRead(ctx),
+        get storeId() {
+            return storeOfRead();
+        },
+        get filterStoreId() {
+            return readsEverything ? undefined : storeOfRead();
+        },
+        get catalogStoreId() {
+            return readsEverything && ctx.store == null ? undefined : storeOfRead();
+        },
+    };
+}
+
+function getOwnersOfRead(ctx: RequestContext): EntityOwner[] {
     // The kind of context decides: a Seller context reads its own rows, and a Store it names
     // does not add that Store's
     if (ctx.isSellerContext) {
@@ -153,22 +201,22 @@ export function getDefaultCreateOwner(ctx: RequestContext): OwnerColumnValues {
 
 /**
  * @description
- * True if the entity can be read in the context, as {@link getReadableOwners} defines it. A Seller
- * context also reads the global Facets and FacetValues (see `restrictToSellerRows()`).
+ * True if the entity can be read in the context: it has one of the owners of its
+ * {@link ReadScope}. A Seller context also reads the global Facets and FacetValues, as
+ * `restrictToSellerRows()` does in SQL.
  *
  * @internal
  */
 export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
-    if (readsEveryOwner(ctx)) {
+    const { owners } = getReadScope(ctx);
+    if (!owners) {
         return true;
     }
-    if (ctx.isSellerContext) {
-        if (entity.ownerSellerId != null) {
-            return idsAreEqual(entity.ownerSellerId, ctx.sellerId);
-        }
-        return entity.ownerStoreId == null && sellerReadsGlobalRows(entity);
+    const owner = getOwnerOf(entity);
+    if (owners.some(readable => isSameOwner(readable, owner))) {
+        return true;
     }
-    return isVisibleInStore(entity, ctx.store?.id);
+    return ctx.isSellerContext && owner.kind === 'global' && sellerReadsGlobalRows(entity);
 }
 
 /**
@@ -225,33 +273,4 @@ export function getFacetValuesHiddenFromContext<T extends Owned>(ctx: RequestCon
 export function isOwnedBySameOwnerOrGlobal(entity: Owned, other: Owned): boolean {
     const owner = getOwnerOf(entity);
     return owner.kind === 'global' || isSameOwner(owner, getOwnerOf(other));
-}
-
-/**
- * @description
- * The Store id which a read in the context passes to the Store-scoped helpers of the
- * {@link TransactionalConnection} and the {@link ListQueryBuilder}: `ctx.storeId`, which throws
- * without a Store. A Seller context gets its Store, or none when it names no Store: those helpers
- * read only the Seller's own rows whatever id they get. Outside a Seller context this function
- * itself throws, as `ctx.storeId` does, so a missing id never reaches those helpers. So no read in
- * a Seller context falls back to another Store.
- *
- * @internal
- */
-export function getStoreIdOfRead(ctx: RequestContext): ID | undefined {
-    return ctx.isSellerContext ? ctx.store?.id : ctx.storeId;
-}
-
-/**
- * @description
- * The Store whose catalog a read of Products, ProductVariants or Collections is limited to: the
- * context's Store, as {@link getStoreIdOfRead} gives it. A global Admin API context without a
- * Store, as with several Stores, gets none, and reads the catalog of every Store and Seller. So
- * pass it only to helpers which take a missing id as no Store filter: `getEntityOrThrow()`, the
- * ListQueryBuilder, and {@link findInCatalogOfRead}.
- *
- * @internal
- */
-export function getCatalogStoreIdOfRead(ctx: RequestContext): ID | undefined {
-    return readsEveryOwner(ctx) && ctx.store == null ? undefined : getStoreIdOfRead(ctx);
 }

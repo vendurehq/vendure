@@ -28,9 +28,9 @@ import { ProductPriceApplicator } from '../../service/helpers/product-price-appl
 import { StoreAssignmentService } from '../../service/helpers/store-assignment/store-assignment.service';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
-import { getCatalogStoreIdOfRead } from '../../service/helpers/utils/owner-scope';
+import { getReadScope } from '../../service/helpers/utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
-import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
+import { restrictToStore } from '../../service/helpers/utils/store-scope';
 import { restrictToStoreStockLocations } from '../../service/helpers/utils/store-stock-locations';
 import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
 
@@ -288,19 +288,19 @@ export class CustomFieldRelationResolverService {
             }
         } else if (scope.channelAware) {
             // A global context without a Store reads the entities of every Store
-            const storeId = getCatalogStoreIdOfRead(ctx);
+            const storeId = getReadScope(ctx).catalogStoreId;
             if (storeId != null) {
                 this.storeAssignmentService.restrictToStoreMembers(qb, fieldDef.entity, qb.alias, storeId);
             }
         } else if (scope.order) {
             restrictOrdersToReadStore(qb, ctx, qb.alias);
         } else if (scope.stockLocation) {
-            const storeId = getReadStoreId(ctx);
+            const storeId = getReadScope(ctx).filterStoreId;
             if (storeId != null) {
                 restrictToStoreStockLocations(qb, qb.alias, storeId);
             }
         } else if (scope.storeScope) {
-            const storeId = getReadStoreId(ctx);
+            const storeId = getReadScope(ctx).filterStoreId;
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, qb.alias, storeId);
             }
