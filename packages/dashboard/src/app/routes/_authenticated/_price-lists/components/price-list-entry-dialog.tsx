@@ -10,10 +10,10 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Field, FieldGroup, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
 
+import { EnumSelect } from '../../../../common/enum-select.js';
 import { PriceListEntryFormValue, PriceListEntryType } from '../utils/price-list-input.js';
 
 export interface PriceListEntryDialogProps {
@@ -58,6 +58,13 @@ export function PriceListEntryDialog({
     const { t } = useLingui();
     const [value, setValue] = useState<PriceListEntryFormValue>(entry ?? emptyEntry);
     const [variantName, setVariantName] = useState(entry?.productVariantName ?? '');
+    const hasAmount = (value.type === 'FIXED_PRICE' ? value.price : value.percentage) != null;
+    const entryTypeOptions: Record<PriceListEntryType, string> = {
+        FIXED_PRICE: t`Fixed price`,
+        ...(allowPercentage || value.type === 'PERCENTAGE_DISCOUNT'
+            ? { PERCENTAGE_DISCOUNT: t`Percentage off the base price` }
+            : {}),
+    } as Record<PriceListEntryType, string>;
     useEffect(() => {
         if (open) {
             setValue(entry ?? emptyEntry);
@@ -91,34 +98,28 @@ export function PriceListEntryDialog({
                         </span>
                     </Field>
                     <Field>
-                        <FieldLabel htmlFor="price-list-entry-type">
+                        <FieldLabel>
                             <Trans>Type</Trans>
                         </FieldLabel>
-                        <NativeSelect
-                            id="price-list-entry-type"
+                        <EnumSelect
+                            ariaLabel={t`Type`}
                             value={value.type}
                             disabled={!allowPercentage && value.type === 'FIXED_PRICE'}
-                            onChange={event =>
-                                setValue(v => ({ ...v, type: event.target.value as PriceListEntryType }))
-                            }
-                        >
-                            <NativeSelectOption value="FIXED_PRICE">{t`Fixed price`}</NativeSelectOption>
-                            {(allowPercentage || value.type === 'PERCENTAGE_DISCOUNT') && (
-                                <NativeSelectOption value="PERCENTAGE_DISCOUNT">
-                                    {t`Percentage off the base price`}
-                                </NativeSelectOption>
-                            )}
-                        </NativeSelect>
+                            options={entryTypeOptions}
+                            onChange={type => setValue(v => ({ ...v, type }))}
+                        />
                     </Field>
                     {value.type === 'FIXED_PRICE' ? (
                         <Field>
-                            <FieldLabel>
+                            <FieldLabel htmlFor="price-list-entry-price">
                                 <Trans>Price</Trans>
                             </FieldLabel>
                             <MoneyInput
+                                id="price-list-entry-price"
                                 name="price"
-                                value={value.price ?? 0}
-                                onChange={price => setValue(v => ({ ...v, price }))}
+                                allowEmpty
+                                value={value.price ?? undefined}
+                                onChange={price => setValue(v => ({ ...v, price: price ?? null }))}
                                 onBlur={() => undefined}
                                 ref={() => undefined}
                                 currency={currencyCode}
@@ -129,20 +130,17 @@ export function PriceListEntryDialog({
                             <FieldLabel htmlFor="price-list-entry-percentage">
                                 <Trans>Percentage off</Trans>
                             </FieldLabel>
-                            <Input
+                            <MoneyInput
                                 id="price-list-entry-percentage"
-                                type="number"
-                                min={0}
-                                max={100}
-                                step={0.01}
-                                value={value.percentage ?? ''}
-                                onChange={event =>
-                                    setValue(v => ({
-                                        ...v,
-                                        percentage:
-                                            event.target.value === '' ? null : Number(event.target.value),
-                                    }))
+                                name="percentage"
+                                type="percentage"
+                                allowEmpty
+                                value={value.percentage ?? undefined}
+                                onChange={percentage =>
+                                    setValue(v => ({ ...v, percentage: percentage ?? null }))
                                 }
+                                onBlur={() => undefined}
+                                ref={() => undefined}
                             />
                         </Field>
                     )}
@@ -171,7 +169,7 @@ export function PriceListEntryDialog({
                 <DialogFooter>
                     <Button
                         type="button"
-                        disabled={!value.productVariantId || isSaving}
+                        disabled={!value.productVariantId || !hasAmount || isSaving}
                         onClick={async () => {
                             if (await onSave(value)) {
                                 onOpenChange(false);

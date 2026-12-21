@@ -4,7 +4,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
-import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
+import { isStoreInScope } from '../../../../common/store-settings-page/settings-page-store.js';
 
 import { ReturnToVariant } from './store-market-setup.js';
 
@@ -30,7 +30,7 @@ export function StoreDefaultMarket({ market, storeId, variantId }: Readonly<Stor
                             <Link
                                 to="/markets/$id"
                                 params={{ id: market.id }}
-                                search={{ variantId, storeId }}
+                                search={{ variantId, store: storeId }}
                             />
                         }
                     >
@@ -42,7 +42,7 @@ export function StoreDefaultMarket({ market, storeId, variantId }: Readonly<Stor
                 ({market.currencyCode})
             </p>
             <p className="text-muted-foreground">
-                <Trans>A sales channel can have a different default Market.</Trans>
+                <Trans>A Sales Channel can have a different default Market.</Trans>
             </p>
             <ReturnToVariant variantId={variantId} />
         </div>

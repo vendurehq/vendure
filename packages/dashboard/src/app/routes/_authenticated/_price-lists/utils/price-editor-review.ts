@@ -24,7 +24,7 @@ export type PreviewRow = ResultOf<typeof priceEditorPreviewDocument>['previewBuy
 export type PreviewResult = PreviewRow['current'];
 
 /** A sales channel, as far as the review picks one. */
-export interface ReviewChannel {
+export interface ReviewSalesChannel {
     id: string;
     code: string;
     defaultMarket?: { id: string } | null;
@@ -32,8 +32,8 @@ export interface ReviewChannel {
 }
 
 /** What the review knows about the sales channels of a Store. */
-export type StoreChannels =
-    | { kind: 'loaded'; channels: ReviewChannel[] }
+export type StoreSalesChannels =
+    | { kind: 'loaded'; channels: ReviewSalesChannel[] }
     | { kind: 'loading' }
     | { kind: 'forbidden' }
     | { kind: 'error' };
@@ -51,7 +51,7 @@ export interface ReviewRow {
     /** The drafts of the variant in lists that reach the Market. Only these change its price there. */
     drafts: Draft[];
     /** The sales channel to preview in. None when no channel sells in the Market, or while they load. */
-    channel?: ReviewChannel;
+    channel?: ReviewSalesChannel;
 }
 
 /** One preview request: selections of one Store, with the changes of their variants that reach them. */
@@ -91,7 +91,7 @@ export function rowKey(row: { variantId: string; storeId: string; marketId: stri
 export function reviewPlan(
     drafts: Draft[],
     stores: EditorStores | undefined,
-    channels: ReadonlyMap<string, StoreChannels>,
+    channels: ReadonlyMap<string, StoreSalesChannels>,
     global: boolean,
 ): ReviewPlan {
     const storeOfMarket = new Map(
@@ -176,7 +176,7 @@ export function rowsByVariant<R extends { variant: { id: string }; quantity: num
 }
 
 /** Why a row can't be checked before any request runs, if so. */
-export function rowBlocker(row: ReviewRow, channels: StoreChannels | undefined): NotChecked | undefined {
+export function rowBlocker(row: ReviewRow, channels: StoreSalesChannels | undefined): NotChecked | undefined {
     if (!channels || channels.kind === 'loading') {
         return 'loading';
     }

@@ -52,7 +52,7 @@ export function StoreMarketsTable({
                                 <Trans>Tax</Trans>
                             </TableHead>
                             <TableHead>
-                                <Trans>Sales channels</Trans>
+                                <Trans>Sales Channels</Trans>
                             </TableHead>
                         </TableRow>
                     </TableHeader>
@@ -70,7 +70,7 @@ export function StoreMarketsTable({
                                                     to="/markets/$id"
                                                     params={{ id: market.id }}
                                                     // The Market page reads the Market in its Store
-                                                    search={{ variantId, storeId }}
+                                                    search={{ variantId, store: storeId }}
                                                     preload={false}
                                                 />
                                             }
@@ -161,16 +161,16 @@ export function StoreMarketsTable({
                                     <Link
                                         to="/markets/$id"
                                         params={{ id: 'new' }}
-                                        search={{ storeId, variantId }}
+                                        search={{ store: storeId, variantId }}
                                     />
                                 }
                             >
                                 <PlusIcon />
-                                <Trans>Add market</Trans>
+                                <Trans>Add Market</Trans>
                             </Button>
                         )}
-                        <TextLink render={<Link to="/markets" search={{ storeId }} />}>
-                            <Trans>All markets</Trans>
+                        <TextLink render={<Link to="/markets" search={{ store: storeId }} />}>
+                            <Trans>All Markets</Trans>
                         </TextLink>
                     </div>
                     <StorePriceCoverage storeId={storeId} dashboardScope={dashboardScope} />

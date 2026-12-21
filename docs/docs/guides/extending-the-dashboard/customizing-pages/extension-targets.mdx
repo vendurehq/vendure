@@ -34,6 +34,10 @@ Standard data table list pages use `blockId: 'list-table'` for their main table 
 | Markets          | `market-list`          | `list-table`    |
 | Sales channels   | `sales-channel-list`   | `list-table`    |
 | Customer pools   | `customer-pool-list`   | `list-table`    |
+| Price lists      | `price-list-list`      | `list-table`    |
+| Listings         | `listing-list`         | `list-table`    |
+| Option groups    | `option-group-list`    | `list-table`    |
+| Customer impersonation sessions | `customer-impersonation-session-list` | `list-table` |
 | Sellers          | `seller-list`          | `list-table`    |
 | Stock locations  | `stock-location-list`  | `list-table`    |
 | Shipping methods | `shipping-method-list` | `list-table`    |
@@ -72,6 +76,13 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 | Role detail                | `role-detail`                |
 | Store detail               | `store-detail`               |
 | Sales channel detail       | `sales-channel-detail`       |
+| Market detail              | `market-detail`              |
+| Customer pool detail       | `customer-pool-detail`       |
+| Price list detail          | `price-list-detail`          |
+| Price editor               | `price-editor`               |
+| Market missing prices      | `market-missing-prices`      |
+| Facet values table         | `facet-values-table`         |
+| Order modification preview | `order-modification-preview` |
 | Seller detail              | `seller-detail`              |
 | Option group detail        | `option-group-detail`        |
 | Option group option detail | `option-group-option-detail` |
@@ -94,9 +105,9 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 | Standard data table list pages | `list-table`                                                                                                                                         |
 | Insights                       | `widgets`                                                                                                                                            |
 | Asset list                     | `asset-gallery`                                                                                                                                      |
-| Product detail                 | `main-form`, `custom-fields`, `product-variants-table`, `generate-variants`, `option-groups`, `facet-values`, `product-stores`, `assets` |
+| Product detail                 | `main-form`, `custom-fields`, `product-variants-table`, `generate-variants`, `option-groups`, `facet-values`, `stores`, `assets` |
 | Manage product variants        | `option-groups`, `product-variants`                                                                                                                  |
-| Product variant detail         | `enabled`, `options`, `main-form`, `custom-fields`, `price-and-tax`, `stock`, `facet-values`, `parent-product`, `assets`                             |
+| Product variant detail         | `enabled`, `options`, `main-form`, `custom-fields`, `price-and-tax`, `price-lists`, `stock`, `stores`, `availability`, `facet-values`, `parent-product`, `assets`                             |
 | Collection detail              | `privacy`, `main-form`, `custom-fields`, `filters`, `assets`, `contents`                                                                             |
 | Facet detail                   | `privacy`, `main-form`, `custom-fields`, `facet-values`                                                                                              |
 | Facet value detail             | `facet-info`, `main-form`, `custom-fields`                                                                                                           |
@@ -109,7 +120,13 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 | Order modification             | `order-lines`, `add-surcharge`, `modification-summary`, `customer`, `addresses`                                                                      |
 | Asset detail                   | `asset-name`, `asset-preview`, `custom-fields`, `asset-properties`, `asset-size`, `asset-tags`                                                       |
 | Promotion detail               | `enabled`, `main-form`, `custom-fields`, `conditions`, `actions`                                                                                     |
-| Store detail                   | `main-form`, `store-default-market-settings`, `store-stock`, `store-markets`, `store-sales-channels`, `custom-fields`                                                                                                     |
+| Store detail                   | `main-form`, `default-market-settings`, `stock`, `markets`, `sales-channels`, `default-market`, `appearance`, `custom-fields`                       |
+| Market detail                  | `main-form`, `tax`, `reach`, `assortment`, `store`, `custom-fields`                                                                                  |
+| Sales channel detail           | `main-form`, `custom-fields`, `assortment`, `store`                                                                                                  |
+| Customer pool detail           | `main-form`, `stores`                                                                                                                                |
+| Price list detail              | `enabled`, `owner`, `duplicate`, `main-form`, `targets`, `entries`                                                                                   |
+| Price editor                   | `price-editor`                                                                                                                                       |
+| Market missing prices          | `missing-price-list`                                                                                                                                 |
 | Administrator detail           | `main-form`, `custom-fields`, `roles`                                                                                                                |
 | Role detail                    | `main-form`, `permissions`                                                                                                                           |
 | Zone detail                    | `main-form`, `custom-fields`, `countries`                                                                                                            |

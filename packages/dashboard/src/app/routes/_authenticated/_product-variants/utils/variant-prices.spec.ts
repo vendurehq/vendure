@@ -12,7 +12,7 @@ import {
     marketReach,
     MAX_QUANTITY,
     needsBasePrice,
-    parsePrice,
+    rowAmount,
     priceKey,
     priceTarget,
     readableList,
@@ -175,8 +175,7 @@ describe('variant price identity', () => {
     });
 
     it('keeps zero, invalid input and a percentage separate, respecting server precision', () => {
-        const parse = (value: string, type = row.type) =>
-            parsePrice({ ...row, type, value }, 2, n => Math.round(n * 100));
+        const parse = (value: string, type = row.type) => rowAmount({ ...row, type, value }, 2);
         expect(parse('0')).toBe(0);
         expect(parse('12,50')).toBe(1250);
         for (const invalid of ['', '.', '1.2.3', '-1', '1.001', '5e2']) {

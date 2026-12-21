@@ -68,7 +68,7 @@ describe('RolePermissionsDisplay', () => {
     it('shows a message and no list when the Roles grant nothing', async () => {
         const { container, text } = await renderGranted(['Authenticated']);
 
-        expect(text).toContain('The assigned roles grant no permissions on this channel.');
+        expect(text).toContain('The assigned roles grant no permissions on this Store.');
         expect(container.querySelector('[role="list"]')).toBeNull();
     });
 

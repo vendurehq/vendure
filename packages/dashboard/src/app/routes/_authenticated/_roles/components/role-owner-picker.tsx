@@ -1,8 +1,8 @@
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
+import { EnumSelect } from '../../../../common/enum-select.js';
 import { ScopeEntityCombobox } from '../../_administrators/components/scope-entity-combobox.js';
 import { useScopeEntityPages } from '../../_administrators/hooks/use-scope-entity-pages.js';
 import { scopeKey } from '../../_administrators/utils/role-assignment-scopes.js';
@@ -27,9 +27,6 @@ const ALL_OWNER_KINDS: readonly RoleOwnerKind[] = ['GLOBAL', 'STORE', 'SELLER'];
 /**
  * Picks the owner of a new Role, or of another new record: shared, a Store or a Seller. A select
  * picks the kind and a searchable, paged list picks the Store or Seller.
- *
- * Placeholder UI: the caller owns the state, as `useNewRoleOwner` or `useNewEntityOwner`, so a
- * redesign only replaces this file.
  */
 export function RoleOwnerPicker({
     owner,
@@ -55,20 +52,20 @@ export function RoleOwnerPicker({
     return (
         <div className="flex flex-col gap-2" data-testid="role-owner-picker">
             {kinds.length > 1 && (
-                <NativeSelect
-                    aria-label={t`Owner`}
+                <EnumSelect
+                    ariaLabel={t`Owner`}
                     value={kind}
-                    onChange={event => {
+                    options={
+                        Object.fromEntries(kinds.map(option => [option, kindLabels[option]])) as Record<
+                            RoleOwnerKind,
+                            string
+                        >
+                    }
+                    onChange={next => {
                         setSearch('');
-                        onKindChange(event.target.value as RoleOwnerKind);
+                        onKindChange(next);
                     }}
-                >
-                    {kinds.map(option => (
-                        <NativeSelectOption key={option} value={option}>
-                            {kindLabels[option]}
-                        </NativeSelectOption>
-                    ))}
-                </NativeSelect>
+                />
             )}
             {entityKind && (
                 <div className="flex items-center gap-2">

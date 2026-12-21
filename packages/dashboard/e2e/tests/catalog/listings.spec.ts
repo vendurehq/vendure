@@ -222,7 +222,7 @@ test.describe('Listings', () => {
                 await saveScreenshot(page, 'oss-2005-7b-listings-default-store');
 
                 await picker.click();
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(picker).toContainText(storeCode);
@@ -295,7 +295,7 @@ test.describe('Listings', () => {
                 await picker.click();
                 // Without a global role assignment there is no "All Stores"
                 await expect(page.getByRole('option', { name: 'All Stores', exact: true })).toHaveCount(0);
-                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByPlaceholder('Search Stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(rows).toHaveCount(1, { timeout: 15_000 });

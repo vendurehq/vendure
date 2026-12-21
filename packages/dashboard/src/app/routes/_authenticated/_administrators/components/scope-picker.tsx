@@ -1,5 +1,5 @@
 import { Chip } from '@/vdb/components/ui/chip.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
@@ -28,8 +28,6 @@ export interface ScopePickerProps {
  * Picks where a Role is granted: for all Stores (globally), in some Stores, or for some Sellers.
  * A select picks the kind, and a searchable, paged list picks the Stores or Sellers. Kinds and
  * entries the active user cannot grant the Role at are disabled with the reason.
- *
- * Placeholder UI: the data comes from `useScopeOptions`, so a redesign only replaces this file.
  */
 export function ScopePicker({
     roleId,
@@ -63,23 +61,28 @@ export function ScopePicker({
 
     return (
         <div className="flex flex-col gap-2" data-testid="scope-picker">
-            <NativeSelect
-                aria-label={t`Scope`}
+            <Select
+                items={kindLabels}
                 value={kind}
                 disabled={!roleId}
-                onChange={event => changeKind(event.target.value as ScopeKind)}
+                onValueChange={next => next && changeKind(next as ScopeKind)}
             >
-                {(kinds.length ? kinds : [{ kind: 'STORE' as const }]).map(option => (
-                    <NativeSelectOption
-                        key={option.kind}
-                        value={option.kind}
-                        disabled={'refusal' in option && !!option.refusal}
-                        title={'refusal' in option ? refusalMessage(option.refusal) : undefined}
-                    >
-                        {kindLabels[option.kind]}
-                    </NativeSelectOption>
-                ))}
-            </NativeSelect>
+                <SelectTrigger aria-label={t`Scope`}>
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {(kinds.length ? kinds : [{ kind: 'STORE' as const }]).map(option => (
+                        <SelectItem
+                            key={option.kind}
+                            value={option.kind}
+                            disabled={'refusal' in option && !!option.refusal}
+                            title={'refusal' in option ? refusalMessage(option.refusal) : undefined}
+                        >
+                            {kindLabels[option.kind]}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
             {roleId && kind === 'GLOBAL' && (
                 <p className="text-xs text-muted-foreground">
                     <Trans>Every Store and every Seller, including those created later.</Trans>

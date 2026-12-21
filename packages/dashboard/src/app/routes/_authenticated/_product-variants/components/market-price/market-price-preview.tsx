@@ -147,17 +147,17 @@ export function MarketPricePreview({ price }: Readonly<{ price: MarketPrice }>) 
                 {channel && validCount ? (
                     buyer ? (
                         <Trans>
-                            Estimate for {buyer.name}, quantity {quantity}, through the {channel.code} sales
-                            channel.
+                            Estimate for {buyer.name}, quantity {quantity}, through the {channel.code} Sales
+                            Channel.
                         </Trans>
                     ) : (
                         <Trans>
-                            Estimate for a guest buyer, quantity {quantity}, through the {channel.code} sales
-                            channel.
+                            Estimate for a guest buyer, quantity {quantity}, through the {channel.code} Sales
+                            Channel.
                         </Trans>
                     )
                 ) : (
-                    <Trans>Choose a sales channel and a quantity to estimate the buyer price.</Trans>
+                    <Trans>Choose a Sales Channel and a quantity to estimate the buyer price.</Trans>
                 )}{' '}
                 <Trans>
                     Tax uses each destination’s rate. It does not check which Market a storefront sends buyers

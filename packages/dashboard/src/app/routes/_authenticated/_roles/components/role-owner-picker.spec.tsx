@@ -1,5 +1,7 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import { screen } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,6 +24,7 @@ function render(props: Partial<Parameters<typeof RoleOwnerPicker>[0]>) {
     const i18n = setupI18n();
     i18n.loadAndActivate({ locale: 'en', messages: {} });
     const container = document.createElement('div');
+    document.body.appendChild(container);
     const root = createRoot(container);
     act(() =>
         root.render(
@@ -30,21 +33,34 @@ function render(props: Partial<Parameters<typeof RoleOwnerPicker>[0]>) {
             </I18nProvider>,
         ),
     );
-    return { container, unmount: () => act(() => root.unmount()) };
+    return {
+        container,
+        unmount: () => {
+            act(() => root.unmount());
+            container.remove();
+        },
+    };
+}
+
+// The kinds are the options of the Owner select, which opens in a popup outside the container
+async function offeredKinds(container: HTMLElement) {
+    const trigger = container.querySelector('[aria-label="Owner"]') as HTMLElement;
+    await act(async () => {
+        await userEvent.setup().click(trigger);
+    });
+    return (await screen.findAllByRole('option')).map(option => option.textContent);
 }
 
 describe('RoleOwnerPicker', () => {
-    it('offers shared, a Store and a Seller by default', () => {
+    it('offers shared, a Store and a Seller by default', async () => {
         const { container, unmount } = render({});
-        const options = [...container.querySelectorAll('option')].map(option => option.value);
-        expect(options).toEqual(['GLOBAL', 'STORE', 'SELLER']);
+        expect(await offeredKinds(container)).toEqual(['Shared', 'A Store', 'A Seller']);
         unmount();
     });
 
-    it('offers only the kinds given, and starts with the first', () => {
+    it('offers only the kinds given, and starts with the first', async () => {
         const { container, unmount } = render({ kinds: ['STORE', 'SELLER'] });
-        const options = [...container.querySelectorAll('option')].map(option => option.value);
-        expect(options).toEqual(['STORE', 'SELLER']);
+        expect(await offeredKinds(container)).toEqual(['A Store', 'A Seller']);
         expect(container.querySelector('[data-testid="entity-combobox"]')?.textContent).toBe('STORE');
         unmount();
     });
@@ -83,7 +99,7 @@ describe('RoleOwnerPicker', () => {
 
     it('shows no kind select for one kind', () => {
         const { container, unmount } = render({ kinds: ['STORE'] });
-        expect(container.querySelector('select')).toBeNull();
+        expect(container.querySelector('[aria-label="Owner"]')).toBeNull();
         expect(container.querySelector('[data-testid="entity-combobox"]')?.textContent).toBe('STORE');
         unmount();
     });

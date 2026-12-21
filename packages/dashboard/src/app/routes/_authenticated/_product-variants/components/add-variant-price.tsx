@@ -18,13 +18,13 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useDebounce } from '@uidotdev/usehooks';
 import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { EnumSelect } from '../../../../common/enum-select.js';
 import { usePriceOptions, type VariantPriceList } from '../../_price-lists/hooks/use-variant-price-lists.js';
 import { allowsPercentage, canPriceProduct, MAX_QUANTITY, type PriceRow } from '../utils/variant-prices.js';
 
@@ -177,14 +177,15 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                         <FieldLabel htmlFor="variant-price-type">
                             <Trans>Type</Trans>
                         </FieldLabel>
-                        <NativeSelect
+                        <EnumSelect
                             id="variant-price-type"
                             value={type}
-                            onChange={event => setType(event.target.value as PriceRow['type'])}
-                        >
-                            <NativeSelectOption value="FIXED_PRICE">{t`Fixed price`}</NativeSelectOption>
-                            <NativeSelectOption value="PERCENTAGE_DISCOUNT">{t`Percentage off`}</NativeSelectOption>
-                        </NativeSelect>
+                            onChange={setType}
+                            options={{
+                                FIXED_PRICE: t`Fixed price`,
+                                PERCENTAGE_DISCOUNT: t`Percentage off`,
+                            }}
+                        />
                     </Field>
                 )}
                 <DialogFooter>

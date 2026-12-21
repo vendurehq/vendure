@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-21T20:19:03+01:00"
+              "lastModified": "2026-12-21T17:25:38Z"
             },
             {
               "title": "Storefront Migration",
@@ -600,7 +600,7 @@
           "title": "Public API & Imports",
           "slug": "public-api",
           "file": "docs/guides/extending-the-dashboard/public-api/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-21T12:10:11Z"
         },
         {
           "title": "Creating Pages",
@@ -673,7 +673,7 @@
               "title": "Extension Targets",
               "slug": "extension-targets",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/extension-targets.mdx",
-              "lastModified": "2026-12-21T17:27:50+01:00"
+              "lastModified": "2026-12-21T17:25:38Z"
             },
             {
               "title": "Insights Widgets",
@@ -715,12 +715,6 @@
           "slug": "navigation",
           "file": "docs/guides/extending-the-dashboard/navigation/index.mdx",
           "lastModified": "2026-12-12T23:46:50+01:00"
-        },
-        {
-          "title": "Alerts",
-          "slug": "alerts",
-          "file": "docs/guides/extending-the-dashboard/alerts/index.mdx",
-          "lastModified": "2026-11-30T20:54:06+01:00"
         },
         {
           "title": "Hotspot Editor",

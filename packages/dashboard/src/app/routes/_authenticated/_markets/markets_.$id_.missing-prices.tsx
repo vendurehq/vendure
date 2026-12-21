@@ -190,7 +190,7 @@ function ReturnLink({ from, storeId }: Readonly<{ from?: 'setup' | 'store'; stor
         return (
             // Home shows the checklist of the Market's Store
             <Button variant="outline" render={<Link to="/" search={{ setup: true, store: storeId }} />}>
-                <Trans>Back to store setup</Trans>
+                <Trans>Back to Store setup</Trans>
             </Button>
         );
     }
@@ -338,7 +338,7 @@ function PreviewNote({ preview }: Readonly<{ preview: ReturnType<typeof useBuyer
     if (preview.noChannel) {
         return (
             <p>
-                <Trans>No sales channel sells in this Market, so there are no buyer prices to check.</Trans>
+                <Trans>No Sales Channel sells in this Market, so there are no buyer prices to check.</Trans>
             </p>
         );
     }
@@ -359,7 +359,7 @@ function PreviewNote({ preview }: Readonly<{ preview: ReturnType<typeof useBuyer
     return (
         <p>
             <Trans>
-                Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the
+                Checked for a guest in Sales Channel {channelCode}. A row shows a buyer price only when the
                 price strategy still gives one, such as a converted price. It is not a catalog price.
             </Trans>
         </p>

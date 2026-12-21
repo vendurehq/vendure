@@ -115,21 +115,21 @@ describe('Store Market and channel settings', () => {
         expect(markets.getByText('Germany, Austria')).toBeTruthy();
         expect(markets.getByText('Europe')).toBeTruthy();
         expect(markets.getByText('Web')).toBeTruthy();
-        const add = markets.getByRole<HTMLAnchorElement>('link', { name: 'Add market' });
+        const add = markets.getByRole<HTMLAnchorElement>('link', { name: 'Add Market' });
         expect(add.pathname).toBe('/markets/new');
-        expect(defaultParseSearch(add.search)).toEqual({ storeId: '7', variantId: '42' });
+        expect(defaultParseSearch(add.search)).toEqual({ store: '7', variantId: '42' });
         const open = markets.getByRole<HTMLAnchorElement>('link', { name: 'DE' });
         expect(open.pathname).toBe('/markets/1');
         // OSS-2005 — the Market page works in the Store's scope, whatever the Dashboard's
-        expect(defaultParseSearch(open.search)).toEqual({ variantId: '42', storeId: '7' });
+        expect(defaultParseSearch(open.search)).toEqual({ variantId: '42', store: '7' });
         expect(screen.getByRole('link', { name: 'Return to variant' }).getAttribute('href')).toBe(
             '/product-variants/42',
         );
         const channels = within(screen.getByTestId('store-sales-channels'));
         const openChannel = channels.getByRole<HTMLAnchorElement>('link', { name: 'Web' });
         expect(openChannel.pathname).toBe('/sales-channels/3');
-        expect(defaultParseSearch(openChannel.search)).toEqual({ variantId: '42', storeId: '7' });
-        expect(channels.getByText('All markets')).toBeTruthy();
+        expect(defaultParseSearch(openChannel.search)).toEqual({ variantId: '42', store: '7' });
+        expect(channels.getByText('All Markets')).toBeTruthy();
         expect(channels.getByText('DE')).toBeTruthy();
         expect(channels.getByText('Storefront unverified')).toBeTruthy();
         expect(query).toHaveBeenCalledTimes(2);
@@ -197,7 +197,7 @@ describe('Store Market and channel settings', () => {
         const markets = within(screen.getByTestId('store-markets'));
         expect(markets.getByText('Connections unavailable')).toBeTruthy();
         expect(markets.queryByText('No channel allows this Market')).toBeNull();
-        expect(screen.getByText('Could not load sales channels')).toBeTruthy();
+        expect(screen.getByText('Could not load Sales Channels')).toBeTruthy();
         offline = false;
         await act(async () => screen.getByRole('button', { name: 'Try again' }).click());
         await flush();
@@ -213,7 +213,7 @@ describe('Store Market and channel settings', () => {
         expect(screen.getByText('All countries')).toBeTruthy();
         expect(screen.getByText('Connections unavailable')).toBeTruthy();
         expect(screen.getByText(/Ask a Store administrator to create a separate Market/)).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'Add market' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Add Market' })).toBeNull();
         expect(screen.queryByRole('link', { name: 'Return to variant' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Check for missing prices' })).toBeNull();
         expect(query).toHaveBeenCalledTimes(1);

@@ -14,7 +14,7 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { ChevronDown, Globe, LockKeyhole, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
+import { isStoreInScope } from '../../../../common/store-settings-page/settings-page-store.js';
 import { missingPricesLink } from '../../_markets/utils/missing-prices.js';
 import { storeReadinessDocument } from '../../components/setup-checklist.js';
 import type { useStoreMarkets, useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
@@ -85,7 +85,7 @@ export function StorefrontCheck() {
             <CollapsibleContent>
                 <p className="pt-1">
                     <Trans>
-                        Visit the storefront as a buyer and choose the destination. Check the sales channel,
+                        Visit the storefront as a buyer and choose the destination. Check the Sales Channel,
                         active Market and displayed price. Forcing a Market code skips this test.
                     </Trans>
                 </p>

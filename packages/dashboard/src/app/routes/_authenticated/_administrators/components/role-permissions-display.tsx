@@ -140,7 +140,7 @@ export function RolePermissionsDisplay({ value = [], appliesTo }: Readonly<RoleP
         <div className="flex flex-col items-start gap-2 w-full">
             {!showAll && !hasGranted ? (
                 <p className="py-2 text-sm text-muted-foreground">
-                    <Trans>The assigned roles grant no permissions on this channel.</Trans>
+                    <Trans>The assigned roles grant no permissions on this Store.</Trans>
                 </p>
             ) : (
                 // The page block is the card, so the rows run to its edges.

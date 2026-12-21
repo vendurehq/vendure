@@ -26,11 +26,11 @@ export function StoreSalesChannelsTable({
         <div className="flex flex-col gap-3 text-sm" data-testid="store-sales-channels">
             <StoreSettingsList
                 list={channels}
-                empty={<Trans>No sales channels in this Store</Trans>}
+                empty={<Trans>No Sales Channels in this Store</Trans>}
                 restricted={
                     <Trans>Ask a Store administrator to check the allowed and default Markets.</Trans>
                 }
-                failed={<Trans>Could not load sales channels</Trans>}
+                failed={<Trans>Could not load Sales Channels</Trans>}
             >
                 <Table>
                     <TableHeader>
@@ -39,10 +39,10 @@ export function StoreSalesChannelsTable({
                                 <Trans>Channel</Trans>
                             </TableHead>
                             <TableHead>
-                                <Trans>Default market</Trans>
+                                <Trans>Default Market</Trans>
                             </TableHead>
                             <TableHead>
-                                <Trans>Allowed markets</Trans>
+                                <Trans>Allowed Markets</Trans>
                             </TableHead>
                             <TableHead>
                                 <Trans>Assortment</Trans>
@@ -59,7 +59,7 @@ export function StoreSalesChannelsTable({
                                                 to="/sales-channels/$id"
                                                 params={{ id: channel.id }}
                                                 // The sales channel page reads the channel in its Store
-                                                search={{ variantId, storeId }}
+                                                search={{ variantId, store: storeId }}
                                                 preload={false}
                                             />
                                         }
@@ -81,7 +81,7 @@ export function StoreSalesChannelsTable({
                                     {channel.allowedMarkets.length ? (
                                         channel.allowedMarkets.map(market => market.code).join(', ')
                                     ) : (
-                                        <Trans>All markets</Trans>
+                                        <Trans>All Markets</Trans>
                                     )}
                                 </TableCell>
                                 <TableCell className="whitespace-normal">
@@ -110,16 +110,16 @@ export function StoreSalesChannelsTable({
                                     <Link
                                         to="/sales-channels/$id"
                                         params={{ id: 'new' }}
-                                        search={{ storeId, variantId }}
+                                        search={{ store: storeId, variantId }}
                                     />
                                 }
                             >
                                 <PlusIcon />
-                                <Trans>Add sales channel</Trans>
+                                <Trans>Add Sales Channel</Trans>
                             </Button>
                         )}
-                        <TextLink render={<Link to="/sales-channels" search={{ storeId }} />}>
-                            <Trans>All sales channels</Trans>
+                        <TextLink render={<Link to="/sales-channels" search={{ store: storeId }} />}>
+                            <Trans>All Sales Channels</Trans>
                         </TextLink>
                     </div>
                 </>

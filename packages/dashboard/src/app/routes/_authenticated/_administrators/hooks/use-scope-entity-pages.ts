@@ -1,18 +1,13 @@
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { api } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
+import { labelMatches, storeSearchFilter } from '@/vdb/utils/store-listings.js';
 import { useLingui } from '@lingui/react/macro';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { useMemo } from 'react';
 
-import {
-    AssignmentScope,
-    labelMatches,
-    sellerScope,
-    storeScope,
-    storeSearchFilter,
-} from '../utils/role-assignment-scopes.js';
+import { AssignmentScope, sellerScope, storeScope } from '../utils/role-assignment-scopes.js';
 
 export const SCOPE_OPTIONS_PAGE_SIZE = 25;
 
@@ -41,7 +36,7 @@ export interface UseScopeEntityPagesInput {
 export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesInput) {
     const { t } = useLingui();
     const debouncedSearch = useDebounce(search, 250);
-    const defaultStoreLabel = t`Default store`;
+    const storeCodeLabel = useStoreCodeLabel();
     const pageAll = ids === 'ALL';
     const enabled = !!kind && (pageAll || ids.length > 0);
 
@@ -70,7 +65,7 @@ export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesIn
                     sort: { code: 'ASC' },
                     filter: {
                         ...idFilter,
-                        ...storeSearchFilter(term, defaultStoreLabel, V3_DEFAULT_CHANNEL_CODE),
+                        ...storeSearchFilter(term, storeCodeLabel),
                     },
                 },
             });
@@ -78,7 +73,7 @@ export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesIn
                 totalItems: stores.totalItems,
                 items: stores.items.map(s => ({
                     scope: storeScope(s.id),
-                    label: s.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : s.code,
+                    label: storeCodeLabel(s.code),
                 })),
             };
         },

@@ -70,7 +70,7 @@ describe('useScopeLabels', () => {
 
         await renderLabels([storeScope('30'), storeScope('1')]);
 
-        expect(renders[0]).toEqual(['berlin', 'Default store']);
+        expect(renders[0]).toEqual(['berlin', 'Default Store']);
         expect(mocks.query).not.toHaveBeenCalled();
     });
 

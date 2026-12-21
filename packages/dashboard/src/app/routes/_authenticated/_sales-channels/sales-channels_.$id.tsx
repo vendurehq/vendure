@@ -24,14 +24,14 @@ import { TriangleAlert } from 'lucide-react';
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
-import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
-import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import { validateSettingsPageSearch } from '../../../common/store-search.js';
+import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
+import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
+import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,
-    SettingsStore,
-    validateStoreIdSearch,
-} from '../../../common/settings-store/settings-store.js';
-import { StorePicker } from '../../../common/settings-store/store-picker.js';
+    SettingsPageStore,
+} from '../../../common/store-settings-page/settings-page-store.js';
 import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
 import { validateSetupSearch } from '../_stores/utils/market-setup.js';
 
@@ -58,29 +58,29 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
                 },
                 {
                     column: 'main',
-                    blockId: 'sales-channel-assortment',
+                    blockId: 'assortment',
                     content: 'list',
                     rows: 2,
                     title: true,
                 },
-                { column: 'side', blockId: 'sales-channel-store', content: 'list', rows: 1, title: true },
+                { column: 'side', blockId: 'store', content: 'list', rows: 1, title: true },
             ],
         },
     },
     loader: detailPageRouteLoader({
         pageId,
-        // The scope of the page's SettingsStoreScope
+        // The scope of the page's SettingsPageStoreScope
         localScope: (location, scopes) =>
             getSettingsPageScope({
                 scopes,
                 record: 'SalesChannel',
-                storeId: validateStoreIdSearch(location.search).storeId,
+                storeId: validateSettingsPageSearch(location.search).store,
             }),
         queryDocument: salesChannelDetailDocument,
         breadcrumb(isNew, entity) {
             return [
-                { path: '/sales-channels', label: <Trans>Sales channels</Trans> },
-                isNew ? <Trans>New sales channel</Trans> : entity?.code,
+                { path: '/sales-channels', label: <Trans>Sales Channels</Trans> },
+                isNew ? <Trans>New Sales Channel</Trans> : entity?.code,
             ];
         },
     }),
@@ -90,16 +90,15 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
 function SalesChannelDetailPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope record="SalesChannel" pickedStoreId={search.storeId}>
-            {settingsStore => <SalesChannelDetail settingsStore={settingsStore} />}
-        </SettingsStoreScope>
+        <SettingsPageStoreScope record="SalesChannel" pickedStoreId={search.store}>
+            {settingsPageStore => <SalesChannelDetail settingsPageStore={settingsPageStore} />}
+        </SettingsPageStoreScope>
     );
 }
 
-function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
+function SalesChannelDetail({ settingsPageStore }: Readonly<{ settingsPageStore: SettingsPageStore }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
-    const navigate = Route.useNavigate();
     const { variantId } = search;
     const { t } = useLingui();
     const {
@@ -113,12 +112,12 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
         marketOptions,
         canUpdate,
         assortmentLists,
-    } = useSalesChannelDetail(params.id, settingsStore.storeId, variantId);
+    } = useSalesChannelDetail(params.id, settingsPageStore.storeId, variantId);
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>
-                {creatingNewEntity ? <Trans>New sales channel</Trans> : (entity?.code ?? '')}
+                {creatingNewEntity ? <Trans>New Sales Channel</Trans> : (entity?.code ?? '')}
             </PageTitle>
             <PageActionBar>
                 <ActionBarItem
@@ -149,7 +148,7 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
                             label={<Trans>Token</Trans>}
                             description={
                                 <Trans>
-                                    Shop API requests send it to name the sales channel. A random token is
+                                    Shop API requests send it to name the Sales Channel. A random token is
                                     generated when it is left empty.
                                 </Trans>
                             }
@@ -158,7 +157,7 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
                         <FormFieldWrapper
                             control={form.control}
                             name="allowedMarketIds"
-                            label={<Trans>Allowed markets</Trans>}
+                            label={<Trans>Allowed Markets</Trans>}
                             description={
                                 <Trans>
                                     Leave empty to allow all current and future Markets of this Store.
@@ -177,7 +176,7 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
                         <FormFieldWrapper
                             control={form.control}
                             name="defaultMarketId"
-                            label={<Trans>Default market</Trans>}
+                            label={<Trans>Default Market</Trans>}
                             description={
                                 <Trans>
                                     Choose an allowed Market for visits without a Market code. Leave blank to
@@ -236,57 +235,50 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
                         />
                     </DetailFormGrid>
                     {markets.loading || markets.fetching ? (
-                        <LoadingState variant="spinner" label={<Trans>Loading markets…</Trans>} />
+                        <LoadingState variant="spinner" label={<Trans>Loading Markets…</Trans>} />
                     ) : markets.hasMore && !markets.error ? (
                         <Button type="button" variant="outline" size="sm" onClick={markets.loadMore}>
                             <Trans>
-                                Load more markets to edit ({markets.items.length} of {markets.total})
+                                Load more Markets to edit ({markets.items.length} of {markets.total})
                             </Trans>
                         </Button>
                     ) : !markets.complete ? (
                         <ErrorState
                             size="sm"
                             icon={<TriangleAlert />}
-                            title={<Trans>Could not load market choices</Trans>}
+                            title={<Trans>Could not load Market choices</Trans>}
                             onRetry={markets.canRead ? markets.retry : undefined}
                         />
                     ) : null}
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="SalesChannel" control={form.control} />
                 {entity ? (
-                    <PageBlock
-                        column="main"
-                        blockId="sales-channel-assortment"
-                        title={<Trans>Assortment list</Trans>}
-                    >
+                    <PageBlock column="main" blockId="assortment" title={<Trans>Assortment list</Trans>}>
                         <CatalogItemLists
                             {...assortmentLists}
                             canUpdate={canUpdate}
                             description={
                                 entity.assortment === 'ONLY' ? (
-                                    <Trans>The sales channel offers only these products and variants.</Trans>
+                                    <Trans>The Sales Channel offers only these products and variants.</Trans>
                                 ) : (
                                     <Trans>
-                                        The sales channel offers everything the Store sells except these.
+                                        The Sales Channel offers everything the Store sells except these.
                                     </Trans>
                                 )
                             }
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity && settingsStore.needsStore ? (
-                    <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
-                        <StorePicker
-                            value={settingsStore.storeId}
-                            onChange={id => navigate({ to: '.', search: { storeId: id, variantId } })}
-                        />
+                {creatingNewEntity && settingsPageStore.needsStore ? (
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
+                        <SettingsPageStorePicker value={settingsPageStore.storeId} />
                         <ReturnToVariant variantId={variantId} />
                     </PageBlock>
                 ) : storeId ? (
-                    <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
-                            {settingsStore.storeId && !settingsStore.needsStore ? (
-                                <SettingsStoreLabel storeId={settingsStore.storeId} />
+                            {settingsPageStore.storeId && !settingsPageStore.needsStore ? (
+                                <SettingsPageStoreLabel storeId={settingsPageStore.storeId} />
                             ) : null}
                             <PermissionGuard requires={['ReadStore']}>
                                 <TextLink

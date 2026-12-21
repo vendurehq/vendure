@@ -53,7 +53,7 @@ export function PriceListAudience({
         public: t`Public`,
         customerGroup: t`Customer group`,
         customer: t`Customer`,
-        salesChannel: t`Sales channel`,
+        salesChannel: t`Sales Channel`,
     };
     return list.targets.map(({ type, targetId }, index) => {
         const id = targetId ?? '';
