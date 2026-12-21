@@ -11,6 +11,7 @@ import { transformFiles } from '../shared/transform-files.js';
 
 import {
     planApiBreaks,
+    planApiOptionsRenames,
     planPriceApiRenames,
     planRestrictToChannelRenames,
     renameOutOfStockField,
@@ -379,7 +380,11 @@ export function transformSourceFile(
         });
     }
 
-    edits.push(...planRestrictToChannelRenames(sourceFile), ...planPriceApiRenames(sourceFile));
+    edits.push(
+        ...planRestrictToChannelRenames(sourceFile),
+        ...planPriceApiRenames(sourceFile),
+        ...planApiOptionsRenames(sourceFile),
+    );
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }

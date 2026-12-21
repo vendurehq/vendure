@@ -65,16 +65,6 @@ export interface ApiConfig {
     authTokenHeaderKey?: string;
     /**
      * @description
-     * The name of the header which contains the channel token. Should match the
-     * setting of the server's `apiOptions.channelTokenKey` config option.
-     *
-     * @default 'vendure-token'
-     * @deprecated Since 4.0.0 the Dashboard sends the Store, Seller and Market headers instead of a
-     * Channel token. Not read.
-     */
-    channelTokenKey?: string;
-    /**
-     * @description
      * The name of the header which names the active Store. Should match the setting of the
      * server's `apiOptions.storeHeaderKey` config option, which is read by default.
      *

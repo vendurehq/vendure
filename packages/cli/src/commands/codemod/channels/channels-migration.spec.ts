@@ -283,6 +283,25 @@ const doc = gql\`query { product(id: 1) { variants { useGlobalOutOfStockThreshol
     });
 });
 
+describe('the channelTokenKey rename', () => {
+    it('renames channelTokenKey in apiOptions to salesChannelTokenKey', () => {
+        const { text } = transform(`export const config = {
+    apiOptions: { port: 3000, channelTokenKey: 'x-shop-token' },
+};
+`);
+        expect(text).toContain("apiOptions: { port: 3000, salesChannelTokenKey: 'x-shop-token' }");
+    });
+
+    it('leaves a config which sets salesChannelTokenKey, and other objects, alone', () => {
+        const { text } =
+            transform(`export const both = { apiOptions: { channelTokenKey: 'a', salesChannelTokenKey: 'b' } };
+export const other = { channelTokenKey: 'c' };
+`);
+        expect(text).toContain("channelTokenKey: 'a'");
+        expect(text).toContain("{ channelTokenKey: 'c' }");
+    });
+});
+
 describe('the stock location strategy rename', () => {
     it('renames the import, the uses and the type references of MultiChannelStockLocationStrategy', () => {
         const { text } = transform(`import { MultiChannelStockLocationStrategy } from '@vendure/core';

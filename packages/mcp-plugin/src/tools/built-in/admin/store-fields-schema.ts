@@ -16,7 +16,7 @@ export const createStoreFieldsSchema = z.strictObject({
         'Unique store code, e.g. "uk-store". Also used for its default market and sales channel.',
     ),
     token: shortText.describe(
-        'Unique sales channel token for the store default sales channel. Clients send it in the vendure-token or vendure-sales-channel-token header.',
+        'Unique sales channel token for the store default sales channel. Clients send it in the vendure-sales-channel-token header.',
     ),
     defaultLanguageCode: languageCodeSchema.describe(
         'Default language of the store and its default market. Must be one of the languages available on the server.',

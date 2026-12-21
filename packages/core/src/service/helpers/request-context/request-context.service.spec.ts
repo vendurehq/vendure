@@ -107,7 +107,6 @@ function createService(
         defaultLanguageCode: LanguageCode.fr,
         apiOptions: {
             salesChannelTokenKey: 'vsc',
-            channelTokenKey: 'vt',
             marketCodeKey: 'vm',
             storeHeaderKey: 'vs',
             sellerHeaderKey: 'vsl',

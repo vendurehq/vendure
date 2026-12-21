@@ -352,6 +352,30 @@ function planStockLocationStrategyRename(sourceFile: SourceFile): TextEdit[] {
         }));
 }
 
+/**
+ * Renames the `channelTokenKey` of the `apiOptions` of a config to `salesChannelTokenKey`, which
+ * takes the same value. A config which already sets `salesChannelTokenKey` is left alone, since the
+ * two cannot both be set.
+ */
+export function planApiOptionsRenames(sourceFile: SourceFile): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const assignment of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAssignment)) {
+        const options = assignment.getParent();
+        const owner = options.getParent();
+        if (
+            assignment.getName() === 'channelTokenKey' &&
+            Node.isObjectLiteralExpression(options) &&
+            Node.isPropertyAssignment(owner) &&
+            owner.getName() === 'apiOptions' &&
+            !options.getProperty('salesChannelTokenKey')
+        ) {
+            const node = assignment.getNameNode();
+            edits.push({ start: node.getStart(), end: node.getEnd(), text: 'salesChannelTokenKey' });
+        }
+    }
+    return edits;
+}
+
 function flagExternalAuthRoles(call: CallExpression, plan: ApiBreakPlan) {
     const callee = call.getExpression();
     if (

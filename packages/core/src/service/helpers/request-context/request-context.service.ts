@@ -261,7 +261,7 @@ export class RequestContextService {
         if (store != null) {
             scope = await this.requireStoreScope(ctx, store instanceof Store ? store.id : store);
         } else if (salesChannelToken) {
-            const salesChannel = await this.findToken(ctx, salesChannelToken, false);
+            const salesChannel = await this.findToken(ctx, salesChannelToken);
             if (salesChannel?.storeId != null) {
                 const storeScope = await this.requireStoreScope(ctx, salesChannel.storeId);
                 scope = await this.scopeOfSalesChannel(ctx, storeScope, salesChannel);
@@ -325,9 +325,7 @@ export class RequestContextService {
      * to all resolvers & controllers.
      *
      * A request names its SalesChannel, and so its Store, by the token in the SalesChannel token
-     * header (`apiOptions.salesChannelTokenKey`), or in the deprecated `vendure-token` header
-     * (`apiOptions.channelTokenKey`). A token which names no SalesChannel fails, except in the
-     * deprecated header of an installation with a single Store, where it is ignored as before v4.0.
+     * header (`apiOptions.salesChannelTokenKey`). A token which names no SalesChannel fails.
      * A Shop API request without a token has the only SalesChannel of the installation, and fails
      * when there are several. A custom route (a REST controller) needs no token: it serves the
      * webhooks of payment and other providers, which cannot send one.
@@ -632,14 +630,11 @@ export class RequestContextService {
 
     /**
      * The SalesChannel which has the token, or undefined for an empty token. A token which names
-     * none throws, except in the deprecated `vendure-token` key (`strict` false) and in create() of
-     * an installation with a single Store, where it is ignored: the v3 fallback for a single
-     * Store, which existing clients rely on.
+     * none throws.
      */
     private async findToken(
         ctx: RequestContext | undefined,
-        token: string,
-        strict: boolean,
+        token: string | undefined,
     ): Promise<SalesChannel | undefined> {
         if (!token) {
             return undefined;
@@ -648,10 +643,7 @@ export class RequestContextService {
         if (salesChannel) {
             return salesChannel;
         }
-        if (strict || (await this.storeService.getOnlyStoreId(ctx)) == null) {
-            throw new SalesChannelNotFoundError(token);
-        }
-        return undefined;
+        throw new SalesChannelNotFoundError(token);
     }
 
     /**
@@ -958,8 +950,8 @@ export class RequestContextService {
         const mayBeGlobal =
             RequestContext.canBeGlobal(apiType, seller) &&
             (!sessionUser || this.userHasGlobalPermissionForRequest(sessionUser, requiredPermissions));
-        const { token, inSalesChannelKey } = this.getSalesChannelToken(req);
-        const salesChannel = await this.findToken(undefined, token, inSalesChannelKey);
+        const token = this.getQueryOrHeader(req, salesChannelTokenKey);
+        const salesChannel = await this.findToken(undefined, token);
         if (salesChannel?.storeId != null) {
             const storeScope = await this.requireStoreScope(undefined, salesChannel.storeId);
             if (user && seller) {
@@ -1117,25 +1109,6 @@ export class RequestContextService {
         return [req?.query?.[key], req?.headers?.[key]].find(
             (candidate): candidate is string => typeof candidate === 'string' && !!candidate,
         );
-    }
-
-    /**
-     * The token of the request's SalesChannel: in the SalesChannel token header or query
-     * parameter, or else in the deprecated Store token one, whose tokens are those of the
-     * Stores' SalesChannels. Each is read from the query first, then from the header.
-     */
-    private getSalesChannelToken(req: Request<any, any, any, { [key: string]: any }>): {
-        token: string;
-        inSalesChannelKey: boolean;
-    } {
-        const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
-        for (const key of [salesChannelTokenKey, channelTokenKey]) {
-            const value = this.getQueryOrHeader(req, key);
-            if (value) {
-                return { token: value, inSalesChannelKey: key === salesChannelTokenKey };
-            }
-        }
-        return { token: '', inSalesChannelKey: false };
     }
 
     private getMarketCode(req: Request<any, any, any, { [key: string]: any }>): string | undefined {
