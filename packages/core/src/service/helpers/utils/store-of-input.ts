@@ -50,7 +50,8 @@ export async function resolveStoreOfInput(
  * The Stores with the given ids, once each. Throws a {@link ForbiddenError} unless the active user
  * has one of the permissions in every Store, and an {@link EntityNotFoundError} for an id with no
  * Store. A write to several Stores calls it before it writes anything, so it writes to all of them
- * or to none.
+ * or to none. The caller passes its RoleService, which this helper must not import, as the
+ * services import it.
  *
  * @internal
  */
