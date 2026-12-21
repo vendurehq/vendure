@@ -1,24 +1,14 @@
-import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { report } from '../shared/report.js';
 import { transformFiles } from '../shared/transform-files.js';
 
 import { ApiMessages } from './api-breaks.js';
 import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: {
-        warn: vi.fn(),
-        info: vi.fn(),
-        error: vi.fn(),
-        success: vi.fn(),
-        step: vi.fn(),
-        message: vi.fn(),
-    },
-    spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
-    intro: vi.fn(),
-    outro: vi.fn(),
+vi.mock('../shared/report.js', () => ({
+    report: { info: vi.fn(), warn: vi.fn(), progress: vi.fn() },
 }));
 
 /** The parts of `@vendure/core` (v3 shape: the RequestContext has a Channel) the rules look at. */
@@ -132,7 +122,7 @@ const COPIED =
     'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
 
 beforeEach(() => {
-    vi.mocked(log.warn).mockClear();
+    vi.mocked(report.warn).mockClear();
 });
 
 // ─── ctx.channel.<field> ─────────────────────────────────────────────

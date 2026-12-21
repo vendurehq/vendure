@@ -9,6 +9,7 @@ import { addPluginDefinition } from '../commands/add/plugin/create-new-plugin.co
 import { addServiceDefinition } from '../commands/add/service/add-service.command.js';
 import { apiDefinition } from '../commands/api/api.command.js';
 import { authDefinitions } from '../commands/auth/auth.command.js';
+import { codemodDefinition } from '../commands/codemod/codemod.command.js';
 import { commandsDefinition } from '../commands/commands/commands.command.js';
 import { consoleDefinitions } from '../commands/console/console.command.js';
 import { devDefinition } from '../commands/dev/dev.command.js';
@@ -42,6 +43,7 @@ export const coreCommandDefinitions: CommandDefinition[] = [
     addServiceDefinition,
     apiDefinition,
     ...authDefinitions,
+    codemodDefinition,
     commandsDefinition,
     ...consoleDefinitions,
     devDefinition,

@@ -32,7 +32,7 @@ describe('vendure schema', () => {
         expect(fields.schemaFormat.enum).toEqual(['sdl', 'json']);
     });
 
-    it('needs the API', async () => {
+    it('needs the API, and names its choices', async () => {
         const result = await runCommandInHarness(schemaDefinition, {});
 
         expect(result.envelope.status).toBe('incomplete');

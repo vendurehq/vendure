@@ -51,7 +51,7 @@ describe('builtinCommandDefs project gate', () => {
             .map(command => command.name)
             .sort();
 
-        expect(ungated).toEqual(['codemod', 'mcp', 'plugins']);
+        expect(ungated).toEqual(['mcp', 'plugins']);
     });
 
     /**

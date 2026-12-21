@@ -29,6 +29,7 @@ export const schemaDefinition = defineCommand({
             config: { placeholder: 'path' },
             project: { placeholder: 'dir' },
         },
+        fields: { api: { choices: async () => ['admin', 'shop'] } },
     },
     examples: [
         'vendure schema --api admin',
