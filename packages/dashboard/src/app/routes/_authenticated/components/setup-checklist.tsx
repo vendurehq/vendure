@@ -29,6 +29,8 @@ export const storeReadinessDocument = graphql(`
                 code
                 severity
                 message
+                entityType
+                entityId
                 missingPrices {
                     marketId
                 }
@@ -183,8 +185,9 @@ const FALLBACK_COPY: FindingCopy = { title: msg`Store setup issue`, action: msg`
 
 /**
  * @description
- * The page where a person fixes a finding, by its code. The server names no pages, so a finding
- * without an entry, such as one a plugin adds, has no button.
+ * The page where a person fixes a finding, by its code. The server names no pages: a finding
+ * without an entry, such as one a plugin adds, falls back to its entity's page (see
+ * {@link getFindingRoute}).
  */
 export const FINDING_ROUTES: Readonly<Record<string, string>> = {
     'store.auth.default-superadmin-password': '/administrators',
@@ -209,6 +212,56 @@ export const FINDING_ROUTES: Readonly<Record<string, string>> = {
     'store.tax.no-rate': '/tax-rates',
     'store.zone.no-enabled-country': '/zones',
 };
+
+/**
+ * @description
+ * The list page of each entity type that has a detail page at `<list>/<id>`. A finding with a code
+ * this Dashboard does not know, such as one a plugin adds, opens the page of the entity it is about.
+ */
+const ENTITY_ROUTES: Readonly<Record<string, string>> = {
+    Administrator: '/administrators',
+    ApiKey: '/api-keys',
+    Asset: '/assets',
+    Collection: '/collections',
+    Country: '/countries',
+    Customer: '/customers',
+    CustomerGroup: '/customer-groups',
+    CustomerPool: '/customer-pools',
+    Facet: '/facets',
+    Market: '/markets',
+    Order: '/orders',
+    PaymentMethod: '/payment-methods',
+    PriceList: '/price-lists',
+    Product: '/products',
+    ProductOptionGroup: '/option-groups',
+    ProductVariant: '/product-variants',
+    Promotion: '/promotions',
+    Role: '/roles',
+    SalesChannel: '/sales-channels',
+    Seller: '/sellers',
+    ShippingMethod: '/shipping-methods',
+    StockLocation: '/stock-locations',
+    Store: '/stores',
+    TaxCategory: '/tax-categories',
+    TaxRate: '/tax-rates',
+    Zone: '/zones',
+};
+
+/**
+ * @description
+ * The page where a person fixes a finding: the page for its code, or else the detail page of the
+ * entity it is about. A finding with neither has no button.
+ */
+export function getFindingRoute(
+    finding: Readonly<{ code: string; entityType?: string | null; entityId?: string | null }>,
+): string | undefined {
+    const route = FINDING_ROUTES[finding.code];
+    if (route) {
+        return route;
+    }
+    const list = finding.entityType ? ENTITY_ROUTES[finding.entityType] : undefined;
+    return list && finding.entityId ? `${list}/${encodeURIComponent(finding.entityId)}` : undefined;
+}
 
 /**
  * @description
@@ -256,7 +309,7 @@ function FindingButton({
 /**
  * @description
  * Lists what needs the administrator on the active Store, with a button to the page that fixes
- * each finding, from {@link FINDING_ROUTES}. The fixes of a finding are written for an agent, so
+ * each finding, from {@link getFindingRoute}. The fixes of a finding are written for an agent, so
  * the card leaves them out. The home page renders it when {@link useSetupChecklist} says that it is visible.
  */
 export function SetupChecklist({
@@ -281,7 +334,7 @@ export function SetupChecklist({
     const items = findings
         .map((finding, index): ActionNeededItem => {
             const copy = FINDING_COPY[finding.code] ?? FALLBACK_COPY;
-            const route = FINDING_ROUTES[finding.code];
+            const route = getFindingRoute(finding);
             return {
                 key: keys[index],
                 tone: finding.severity === 'ERROR' ? 'critical' : 'warning',

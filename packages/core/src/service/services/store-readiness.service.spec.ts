@@ -1,6 +1,8 @@
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import i18next from 'i18next';
 import ICU from 'i18next-icu';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -163,6 +165,18 @@ const storeCtx = { storeId: 1, translate, requireMarket: () => defaultMarket } a
 const superadminCtx = { store: { id: 1 }, userHasPermissions: () => true, translate } as any;
 
 describe('StoreReadinessService', () => {
+    // Plugins remove a core check by its name, so the docs list every name in the order they run
+    it('runs the core checks that the StoreReadinessCheck docs list', () => {
+        const docs = readFileSync(
+            path.join(__dirname, '../../config/store-readiness/store-readiness-check.ts'),
+            'utf8',
+        );
+        const list = docs.slice(docs.indexOf('The core checks, by `name`'));
+        const documented = [...list.matchAll(/^ \* - `([a-z-]+)`: /gm)].map(match => match[1]);
+        expect(documented.length).toBeGreaterThan(0);
+        expect(defaultConfig.systemOptions.storeReadinessChecks.map(check => check.name)).toEqual(documented);
+    });
+
     it('reports a store with no gaps as ready', async () => {
         const { service, deps } = build();
         expect(await service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
@@ -187,7 +201,13 @@ describe('StoreReadinessService', () => {
                 'store.no-stock-location',
             ]);
             expect(report.findings[0].message).toContain('payment-methods');
-            expect(report.findings[0].message).toContain('database is down');
+            // The error can hold database details, so only the server log has it
+            expect(report.findings[0].message).not.toContain('database is down');
+            expect(errorSpy).toHaveBeenCalledWith(
+                expect.stringContaining('database is down'),
+                undefined,
+                expect.any(String),
+            );
         } finally {
             errorSpy.mockRestore();
         }
@@ -354,9 +374,16 @@ describe('StoreReadinessService', () => {
                 ['store.check.failed', undefined],
                 ['store.check.failed', 1],
             ]);
-            expect(report.findings[0].message).toBe('The "acme-broken" check failed: boom');
+            expect(report.findings[0].message).toBe(
+                'The "acme-broken" check failed. The server log has the details.',
+            );
             expect(report.findings[1].message).toBe(
-                'The "acme-broken" check failed for store "default": boom',
+                'The "acme-broken" check failed for store "default". The server log has the details.',
+            );
+            expect(errorSpy).toHaveBeenCalledWith(
+                'Store readiness check "acme-broken" failed for store "default": boom',
+                undefined,
+                expect.any(String),
             );
         } finally {
             errorSpy.mockRestore();

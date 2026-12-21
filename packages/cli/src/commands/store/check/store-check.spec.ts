@@ -126,6 +126,7 @@ describe('vendure store check', () => {
         const { envelope, exitCode } = await runCommandInHarness(storeCheckDefinition, {});
         expect(envelope.status).toBe('error');
         expect(envelope.error?.code).toBe('store.check.not-supported');
+        expect(envelope.error?.message).toContain('Unknown MCP tool: check_store');
         expect(exitCode).toBe(storeCheckErrors.notSupported.exit);
     });
 
@@ -139,11 +140,12 @@ describe('vendure store check', () => {
         ]);
     });
 
-    it('reports a failed tool call with its message, and a fix that reads the logs', async () => {
-        send.mockResolvedValue(toolError('Something broke'));
+    // The MCP SDK gives a refused tool call no code, so the text is not matched
+    it('reports any refused or failed tool call with its message, and a fix that reads the logs', async () => {
+        send.mockResolvedValue(toolError('MCP tool is disabled: check_store'));
         const { envelope } = await runCommandInHarness(storeCheckDefinition, {});
-        expect(envelope.error?.code).toBe('store.check.query-failed');
-        expect(envelope.error?.message).toContain('Something broke');
+        expect(envelope.error?.code).toBe('store.check.not-supported');
+        expect(envelope.error?.message).toContain('MCP tool is disabled: check_store');
         expect(envelope.error?.fixes).toEqual([expect.objectContaining({ path: ['devserver', 'logs'] })]);
     });
 

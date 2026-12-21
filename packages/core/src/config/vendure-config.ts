@@ -1630,7 +1630,9 @@ export interface SystemOptions {
      * @description
      * The checks of the store readiness report, which the `storeReadiness` Admin API query returns.
      * They run in the order of the array. A plugin adds a {@link StoreReadinessCheck} by appending
-     * to the array, and removes one by filtering on its `name`.
+     * to the array, and removes one by filtering on its `name`. An array set in your VendureConfig
+     * replaces the core checks: spread `defaultConfig.systemOptions.storeReadinessChecks` into it to
+     * keep them.
      *
      * @since 4.0.0
      * @default the core checks
