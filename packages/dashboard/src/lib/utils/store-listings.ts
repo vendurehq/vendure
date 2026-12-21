@@ -1,24 +1,25 @@
 import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import type { introspection } from '@/vdb/graphql/graphql-env.d.ts';
 
 /**
  * @description
- * Status of a Product or ProductVariant in a Store, matching the Admin API `StoreListingStatus` enum.
+ * Status of a Product or ProductVariant in a Store: the Admin API `StoreListingStatus` enum.
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export type StoreListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED';
+export type StoreListingStatus = introspection['types']['StoreListingStatus']['enumValues'];
 
 /**
  * @description
- * Status of a Seller's Listing in a Store, matching the Admin API `ListingStatus` enum.
+ * Status of a Seller's Listing in a Store: the Admin API `ListingStatus` enum.
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export type SellerListingStatus = 'PENDING' | 'LISTED' | 'PAUSED';
+export type SellerListingStatus = introspection['types']['ListingStatus']['enumValues'];
 
 /**
  * @description
