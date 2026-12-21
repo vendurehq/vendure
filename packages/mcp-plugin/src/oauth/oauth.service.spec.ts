@@ -1,5 +1,5 @@
 import { SortOrder } from '@vendure/common/lib/generated-types';
-import { RequestContext, Session } from '@vendure/core';
+import { EntityOwner, RequestContext, Session } from '@vendure/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveMcpPluginOptions } from '../resolve-options';
@@ -334,7 +334,7 @@ describe('McpOauthService approveAdminRequest scope enforcement', () => {
             store: undefined,
             isGlobal: true,
             isSellerContext: false,
-            userHasPermissions: vi.fn((_perms: any, target?: any) => target !== 'global'),
+            userHasPermissions: vi.fn((_perms: any, target?: EntityOwner) => target?.kind !== 'global'),
             req: { headers: {} },
         } as any;
 

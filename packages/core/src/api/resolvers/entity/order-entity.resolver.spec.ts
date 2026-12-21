@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { EntityOwner } from '../../../connection/types';
 import { Order } from '../../../entity/order/order.entity';
 import { RequestContext } from '../../common/request-context';
 
@@ -28,7 +29,7 @@ describe('OrderAdminEntityResolver', () => {
             );
 
             expect(result).toEqual([ownSellerOrder]);
-            expect(userHasPermissions).toHaveBeenCalledWith(['ReadOrder'], { sellerId: 10 });
+            expect(userHasPermissions).toHaveBeenCalledWith(['ReadOrder'], { kind: 'seller', sellerId: 10 });
         });
 
         it('returns nothing to a Seller context without ReadOrder for the Seller', async () => {
@@ -44,7 +45,8 @@ describe('OrderAdminEntityResolver', () => {
             const ctx = {
                 isSellerContext: false,
                 userHasPermissions: vi.fn(
-                    (_permissions: string[], target: { storeId: number }) => target.storeId === 3,
+                    (_permissions: string[], target: EntityOwner) =>
+                        target.kind === 'store' && target.storeId === 3,
                 ),
             } as unknown as RequestContext;
             const result = await resolverWith([ownSellerOrder, otherSellerOrder]).sellerOrders(ctx, order);
