@@ -1,6 +1,5 @@
+import { UPGRADE_DECISIONS_FILE } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
-
-import { DECISIONS_FILE_NAME } from './decisions-file.js';
 
 /**
  * The input fields that every phase of `vendure migrate upgrade` takes. Each phase's schema
@@ -21,7 +20,7 @@ export const upgradeInputFields = {
         .string()
         .optional()
         .describe(
-            `The path of the upgrade decisions file. Default: ${DECISIONS_FILE_NAME} in the project root`,
+            `The path of the upgrade decisions file. Default: ${UPGRADE_DECISIONS_FILE} in the project root`,
         ),
 };
 

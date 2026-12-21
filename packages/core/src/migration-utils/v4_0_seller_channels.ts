@@ -773,6 +773,5 @@ export {
     resolveSellerChannelKind,
     type SellerChannelClassification,
     type SellerChannelDetectionOptions,
-    type SellerChannelKind,
     type SellerChannelSignals,
 } from './v4_0_seller_channels_detect';

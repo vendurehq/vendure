@@ -2,12 +2,12 @@ import {
     defaultChannelJoinTable,
     MergedUpgradeEntityMapping,
     UPGRADE_ENTITY_SKIP,
+    UPGRADE_DECISIONS_FILE,
+    UPGRADE_ENTITY_MAPPING_FILE,
 } from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
 
-import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
-
-import { DECISIONS_FILE_NAME, LoadedUpgradeDecisions, upgradeEntityMapping } from './decisions-file.js';
+import { LoadedUpgradeDecisions, upgradeEntityMapping } from './decisions-file.js';
 import { isBeforeSchema, UpgradePhase } from './phase.js';
 import type { DatabaseIdentity, SchemaReader } from './upgrade-database.js';
 import { isUpgradeMigrationClass } from './upgrade-files.js';
@@ -198,8 +198,8 @@ export async function runPreflight(input: PreflightInput): Promise<PreflightResu
                     'leave their rows behind.',
                 fix: {
                     description:
-                        `Run "vendure codemod channels", which writes ${MAPPING_FILE_NAME}, or give each entity its ` +
-                        `shape under "entities" in ${DECISIONS_FILE_NAME}. A plugin package can declare the shapes ` +
+                        `Run "vendure codemod channels", which writes ${UPGRADE_ENTITY_MAPPING_FILE}, or give each entity its ` +
+                        `shape under "entities" in ${UPGRADE_DECISIONS_FILE}. A plugin package can declare the shapes ` +
                         'of its entities in "vendure.upgrade.entities" of its package.json',
                 },
                 docs: DOCS_DATABASE_MIGRATION,
@@ -329,7 +329,7 @@ function packageEntityFindings(mapping: MergedUpgradeEntityMapping): Finding[] {
             `${conflict.entities.join(', ')} (${conflict.channelJoinTables.join(', ')}) differently in ` +
             '"vendure.upgrade.entities" of their package.json.',
         fix: {
-            description: `Give ${conflict.entities.join(', ')} the v4 shape under "entities" in ${DECISIONS_FILE_NAME}`,
+            description: `Give ${conflict.entities.join(', ')} the v4 shape under "entities" in ${UPGRADE_DECISIONS_FILE}`,
         },
         docs: DOCS_PLUGIN_UPGRADE_STEPS,
     }));

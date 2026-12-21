@@ -1,10 +1,10 @@
-import { UPGRADE_ENTITY_SHAPES, UPGRADE_ENTITY_SKIP } from '@vendure/common/lib/upgrade-steps';
+import {
+    UPGRADE_ENTITY_SHAPES,
+    UPGRADE_ENTITY_SKIP,
+    UPGRADE_DECISIONS_FILE,
+    UPGRADE_ENTITY_MAPPING_FILE,
+} from '@vendure/common/lib/upgrade-steps';
 import { z } from 'zod';
-
-import { MAPPING_FILE_NAME } from '../../codemod/channels/mapping-file.js';
-
-import { DECISIONS_FILE_NAME } from './decisions-file.js';
-
 /** The entities of the entity mapping of the upgrade, in the output of `status` and `preview`. */
 export const pluginEntitiesSchema = z
     .array(
@@ -22,7 +22,7 @@ export const pluginEntitiesSchema = z
             source: z
                 .enum(['project', 'package'])
                 .describe(
-                    `project: the entity mapping of the project (${DECISIONS_FILE_NAME} or ${MAPPING_FILE_NAME}). ` +
+                    `project: the entity mapping of the project (${UPGRADE_DECISIONS_FILE} or ${UPGRADE_ENTITY_MAPPING_FILE}). ` +
                         'package: "vendure.upgrade.entities" in the package.json of a dependency',
                 ),
             package: z

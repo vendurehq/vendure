@@ -1,5 +1,5 @@
 import { CommandContext, CommandNeed, ErrorResult, fail, isErrorResult } from '@vendure/common/lib/command';
-import type { V4UpgradeDecisions } from '@vendure/core';
+import type { V4UpgradeDecisions } from '@vendure/common/lib/upgrade-steps';
 import path from 'node:path';
 
 import { withCoreRunningInCli } from '../../../../shared/project-core.js';

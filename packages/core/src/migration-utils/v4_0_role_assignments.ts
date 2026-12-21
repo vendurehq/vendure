@@ -10,6 +10,7 @@ import {
     ROLE_EDITOR_ROLE_DESCRIPTION,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
+import type { DefaultChannelAssignments } from '@vendure/common/lib/upgrade-steps';
 import { QueryRunner, Table } from 'typeorm';
 
 import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
@@ -24,27 +25,6 @@ export { escTable, qualifiedTableName };
 
 const MIGRATION_GUIDE_URL =
     'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/role-assignments';
-
-/**
- * @description
- * Where {@link migrateRoleAssignmentData} puts the v3 grants on the default Channel:
- *
- * - `'global'`: as global assignments, which hold in every Store, including Stores created
- *   later, and for the operations which apply only globally, such as editing global entities.
- *   In v3 the default Channel saw the data of every Channel, so this is the closest match. It
- *   widens those Administrators to the Stores their Roles were not granted in. This is the
- *   default.
- * - `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
- *   Administrator keeps exactly the Stores they had, but loses the operations which apply only
- *   globally.
- *
- * {@link previewRoleAssignmentMigration} lists the Administrators this applies to.
- *
- * @docsCategory migration
- * @docsPage migrateRoleAssignmentData
- * @since 4.0.0
- */
-export type DefaultChannelAssignments = 'store' | 'global';
 
 /**
  * @description

@@ -1,16 +1,21 @@
 /* eslint-disable no-console */
 import {
+    assertUpgradeDecisions,
     BEFORE_SCHEMA_MIGRATION_PART,
     findUpgradeDeclarations,
     findUpgradeSteps,
     isSkippedUpgradeEntity,
     mergeUpgradeEntityMapping,
+    readProjectUpgradeEntityMapping,
+    readUpgradeDecisionsFile,
+    UPGRADE_DECISIONS_FILE,
+    UPGRADE_ENTITY_MAPPING_FILE,
     UPGRADE_ENTITY_SKIP,
     UpgradeEntity,
     UpgradeStep,
-    upgradeStepDecisionsProblems,
     upgradeStepOptions,
     upgradeStepsOfPhase,
+    V4UpgradeDecisions,
 } from '@vendure/common/lib/upgrade-steps';
 import { randomBytes } from 'crypto';
 import fs from 'fs-extra';
@@ -79,7 +84,6 @@ import {
     withUnconvertedTimestampColumns,
 } from './migration-utils/v4_0_timestamptz';
 import { TimestampColumnToMigrate } from './migration-utils/v4_0_timestamptz_preview';
-import { CUSTOMER_POOL_PRESETS, V4UpgradeDecisions } from './migration-utils/v4_0_upgrade_decisions';
 import { detectV4UpgradeLayout, withV4UpgradeLayoutNames } from './migration-utils/v4_0_upgrade_layout';
 
 /**
@@ -728,9 +732,7 @@ async function logPendingUpgradeChanges(
     decisions: V4UpgradeDecisions;
     entityMapping: EntityMappingOfUpgrade | undefined;
 }> {
-    const decisions = v4Upgrade
-        ? validateUpgradeDecisions(v4Upgrade, 'the v4Upgrade option')
-        : (readUpgradeDecisions() ?? {});
+    const decisions = upgradeDecisionsOf({ v4Upgrade });
     const entityMapping = readChannelsEntityMapping(decisions, v4UpgradeEntities);
     const pricingUpgrade = await getOrderPricingUpgrade(connection);
     const { sqlInMemory, timestampColumns } = await logUpgradeSchemaChanges(connection, pricingUpgrade);
@@ -945,9 +947,7 @@ export async function getV4UpgradeSchemaMigration(
         throw new Error(`${options.file} is not named as a generated migration, <timestamp>-<name>.ts`);
     }
     const [timestamp, name] = [Number(match[1]), match[2]];
-    const decisions = options.v4Upgrade
-        ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
-        : (readUpgradeDecisions() ?? {});
+    const decisions = upgradeDecisionsOf(options);
     const entityMapping = readChannelsEntityMapping(decisions, options.v4UpgradeEntities);
     const pricingUpgrade =
         (await getOrderPricingUpgrade(connection)) ?? (await getPendingOrderPricingUpgrade(connection));
@@ -1303,11 +1303,14 @@ export async function writeMigrationFiles(
     return outputPath(schemaFile ?? files[0].file);
 }
 
-/** The decisions of the upgrade: the `v4Upgrade` option, or else `vendure-v4-upgrade.json`. */
-function upgradeDecisionsOf(options: Pick<MigrationOptions, 'v4Upgrade'>): V4UpgradeDecisions | undefined {
+/**
+ * The decisions of the upgrade, checked: the `v4Upgrade` option, or else `vendure-v4-upgrade.json`
+ * in the current directory. A typo throws, rather than generating the defaults.
+ */
+function upgradeDecisionsOf(options: Pick<MigrationOptions, 'v4Upgrade'>): V4UpgradeDecisions {
     return options.v4Upgrade
-        ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
-        : readUpgradeDecisions();
+        ? assertUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
+        : readUpgradeDecisionsFile(process.cwd()).decisions;
 }
 
 /**
@@ -1968,12 +1971,6 @@ export function splitChannelsMigrationStatements(
     };
 }
 
-/** The file which maps the plugin entities to their v4 shape, written by `vendure codemod channels`. */
-const ENTITY_MAPPING_FILE = 'vendure-v4-entities.json';
-
-/** The file of the decisions of an upgrade from v3. See {@link V4UpgradeDecisions}. */
-const UPGRADE_DECISIONS_FILE = 'vendure-v4-upgrade.json';
-
 /**
  * The `down()` of the migrations of the v3 Channels: their data can't be migrated back.
  */
@@ -1982,116 +1979,6 @@ const RESTORE_BACKUP_DOWN =
     `        throw new Error(${JSON.stringify(
         'The upgrade of the v3 Channels cannot be reverted. Restore the backup of the database taken before the upgrade.',
     )});`;
-
-/** A JSON object of the project root, if the project has the file. */
-function readProjectJsonObject(fileName: string, description: string): Record<string, unknown> | undefined {
-    const file = path.join(process.cwd(), fileName);
-    if (!fs.existsSync(file)) {
-        return;
-    }
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
-    } catch (e: unknown) {
-        throw new Error(`${file} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error(`${file} must be a JSON object of ${description}`);
-    }
-    return parsed as Record<string, unknown>;
-}
-
-/**
- * The entity mapping of the project root, if it has the file. The generated migration gets the
- * mapping as an object literal, so that it needs no JSON import (and no `resolveJsonModule`), and
- * still runs from the compiled migrations, where the file is not copied.
- */
-function readEntityMapping(): Record<string, unknown> | undefined {
-    // The shapes are checked by migrateChannelsFromV3(), before it writes anything
-    return readProjectJsonObject(ENTITY_MAPPING_FILE, 'entity names and their v4 shapes');
-}
-
-/** The values of `sellerChannels`: the kinds of {@link detectSellerChannels}. */
-const SELLER_CHANNEL_KINDS = ['store', 'seller', 'seller-and-store'];
-
-/** The keys of {@link V4UpgradeDecisions}, and `$schema`, which an editor reads. */
-const UPGRADE_DECISION_KEYS = [
-    '$schema',
-    'customerPools',
-    'defaultChannelAssignments',
-    'defaultChannelIsStorefront',
-    'sellerChannels',
-    'entities',
-    'importedOrders',
-    'v38RescaleRan',
-    'rolling',
-    'pluginSteps',
-];
-
-/**
- * The decisions of `vendure-v4-upgrade.json` in the project root, if it has the file, checked by
- * {@link validateUpgradeDecisions}.
- *
- * @internal
- */
-export function readUpgradeDecisions(): V4UpgradeDecisions | undefined {
-    const decisions = readProjectJsonObject(UPGRADE_DECISIONS_FILE, 'upgrade decisions');
-    return decisions && validateUpgradeDecisions(decisions, UPGRADE_DECISIONS_FILE);
-}
-
-/**
- * Checks the decisions of an upgrade before any file is written, so that a typo does not generate
- * the defaults: an unknown key, and a value of the wrong type, fail. The values of `entities` and
- * `sellerChannels` are checked by the helpers. `source` names where the decisions came from.
- *
- * @internal
- */
-export function validateUpgradeDecisions(decisions: object, source: string): V4UpgradeDecisions {
-    const values = decisions as Record<string, unknown>;
-    const unknownKeys = Object.keys(values).filter(key => !UPGRADE_DECISION_KEYS.includes(key));
-    if (unknownKeys.length) {
-        throw new Error(
-            `${source} has unknown keys: ${unknownKeys.map(key => JSON.stringify(key)).join(', ')}. ` +
-                `The known keys are ${UPGRADE_DECISION_KEYS.filter(key => key !== '$schema').join(', ')}.`,
-        );
-    }
-    const fail = (key: string, expected: string) =>
-        new Error(`"${key}" in ${source} must be ${expected}, but is ${JSON.stringify(values[key])}`);
-    const oneOf = (key: string, allowed: readonly string[]) => {
-        if (values[key] !== undefined && !allowed.includes(values[key] as string)) {
-            throw fail(key, `one of ${allowed.map(v => JSON.stringify(v)).join(', ')}`);
-        }
-    };
-    oneOf('customerPools', CUSTOMER_POOL_PRESETS);
-    oneOf('defaultChannelAssignments', ['global', 'store']);
-    oneOf('importedOrders', ['none']);
-    for (const key of ['defaultChannelIsStorefront', 'v38RescaleRan', 'rolling']) {
-        if (values[key] !== undefined && typeof values[key] !== 'boolean') {
-            throw fail(key, 'true or false');
-        }
-    }
-    for (const key of ['sellerChannels', 'entities']) {
-        const value = values[key];
-        if (value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value))) {
-            throw fail(key, 'an object');
-        }
-    }
-    if (values.pluginSteps !== undefined) {
-        const problems = upgradeStepDecisionsProblems(values.pluginSteps);
-        if (problems.length) {
-            throw new Error(`"pluginSteps" in ${source}: ${problems.join('; ')}`);
-        }
-    }
-    for (const [code, kind] of Object.entries((values.sellerChannels ?? {}) as Record<string, unknown>)) {
-        if (!SELLER_CHANNEL_KINDS.includes(kind as string)) {
-            throw new Error(
-                `The kind of Channel "${code}" in "sellerChannels" of ${source} must be one of ` +
-                    `${SELLER_CHANNEL_KINDS.map(k => JSON.stringify(k)).join(', ')}, but is ${JSON.stringify(kind)}`,
-            );
-        }
-    }
-    return values;
-}
 
 /**
  * The entity mapping of the upgrade, and where it came from.
@@ -2123,14 +2010,11 @@ export function readChannelsEntityMapping(
     decisions?: V4UpgradeDecisions,
     packageEntities: UpgradeEntity[] = findUpgradeDeclarations(process.cwd()).entities,
 ): EntityMappingOfUpgrade | undefined {
-    // An empty mapping in the decisions says nothing, so the file is used
-    const project =
-        decisions?.entities && Object.keys(decisions.entities).length
-            ? { mapping: decisions.entities as Record<string, unknown>, source: UPGRADE_DECISIONS_FILE }
-            : (() => {
-                  const mapping = readEntityMapping();
-                  return mapping && { mapping, source: ENTITY_MAPPING_FILE };
-              })();
+    const own = readProjectUpgradeEntityMapping(process.cwd(), decisions ?? {});
+    const project = own && {
+        mapping: own.mapping as Record<string, unknown>,
+        source: own.source === 'decisions' ? UPGRADE_DECISIONS_FILE : UPGRADE_ENTITY_MAPPING_FILE,
+    };
     if (!packageEntities.length) {
         if (!project) {
             return;

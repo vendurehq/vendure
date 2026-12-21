@@ -125,7 +125,6 @@ export {
     migratePromotionAndShippingOwners,
 } from './v4_0_promotion_shipping_owners';
 export {
-    DefaultChannelAssignments,
     RoleAssignmentMigrationOptions,
     migrateRoleAssignmentData,
     removeLegacyRoleData,
@@ -140,7 +139,6 @@ export {
     SellerChannelClassification,
     SellerChannelConversionResult,
     SellerChannelDetectionOptions,
-    SellerChannelKind,
     SellerChannelSignals,
     detectSellerChannels,
 } from './v4_0_seller_channels';
@@ -199,7 +197,13 @@ export {
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
-export { CustomerPoolPreset, V4UpgradeDecisions, customerPoolPreset } from './v4_0_upgrade_decisions';
+export { customerPoolPreset } from './v4_0_upgrade_decisions';
+export type {
+    CustomerPoolPreset,
+    DefaultChannelAssignments,
+    SellerChannelKind,
+    V4UpgradeDecisions,
+} from '@vendure/common/lib/upgrade-steps';
 export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';
 export { GlobalStockSettingPreview, previewGlobalStockSettings } from './v4_0_global_stock_settings_preview';
 export {

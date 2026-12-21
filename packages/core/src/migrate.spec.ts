@@ -44,9 +44,7 @@ import {
     logSchemaChanges,
     makeMetadataQueryPortable,
     readChannelsEntityMapping,
-    readUpgradeDecisions,
     splitChannelsMigrationStatements,
-    validateUpgradeDecisions,
     withDatabase,
     withoutStaleSqliteUniqueConstraints,
 } from './migrate';
@@ -932,7 +930,7 @@ describe('the migration of a v3 database with Channels', () => {
                     outputDir,
                     v4Upgrade: { customerPools: 'per-brand' as any },
                 }),
-            ).rejects.toThrow('"customerPools" in the v4Upgrade option must be one of');
+            ).rejects.toThrow('the v4Upgrade option is not valid: "customerPools" must be one of');
             expect(fs.existsSync(outputDir)).toBe(false);
         } finally {
             fs.removeSync(tmpDir);
@@ -1455,65 +1453,16 @@ describe('getOrderPricingBackfillTemplate()', () => {
     });
 });
 
-describe('readUpgradeDecisions()', () => {
+describe('readChannelsEntityMapping()', () => {
     let dir: string;
     beforeAll(() => {
-        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-upgrade-decisions-'));
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-upgrade-entities-'));
         vi.spyOn(process, 'cwd').mockReturnValue(dir);
     });
     afterAll(() => {
         vi.restoreAllMocks();
         fs.removeSync(dir);
     });
-    const write = (decisions: unknown) =>
-        fs.writeFileSync(path.join(dir, 'vendure-v4-upgrade.json'), JSON.stringify(decisions));
-
-    it('reads the decisions of the project root', () => {
-        write({ customerPools: 'per-channel', v38RescaleRan: false, rolling: true });
-        expect(readUpgradeDecisions()).toEqual({
-            customerPools: 'per-channel',
-            v38RescaleRan: false,
-            rolling: true,
-        });
-    });
-
-    it('refuses an unknown preset before any file is written', () => {
-        write({ customerPools: 'per-brand' });
-        expect(() => readUpgradeDecisions()).toThrow(
-            '"customerPools" in vendure-v4-upgrade.json must be one of "shared", "per-channel", "per-seller", but is "per-brand"',
-        );
-    });
-
-    it('refuses an unknown key, such as a typo, which would generate the defaults', () => {
-        write({ $schema: './schema.json', customerPool: 'per-seller', rollling: true });
-        expect(() => readUpgradeDecisions()).toThrow(
-            'vendure-v4-upgrade.json has unknown keys: "customerPool", "rollling".',
-        );
-    });
-
-    it('checks the options of the plugin upgrade steps', () => {
-        expect(
-            validateUpgradeDecisions(
-                { pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { batchSize: 10 } } } },
-                'the v4Upgrade option',
-            ),
-        ).toEqual({ pluginSteps: { '@acme/quotes-plugin': { moveQuotes: { batchSize: 10 } } } });
-        expect(() =>
-            validateUpgradeDecisions(
-                { pluginSteps: { '@acme/quotes-plugin': { moveQuotes: 10 } } },
-                'the v4Upgrade option',
-            ),
-        ).toThrow(
-            '"pluginSteps" in the v4Upgrade option: "@acme/quotes-plugin"."moveQuotes" must be an object',
-        );
-    });
-
-    it('checks the decisions of the option, and names it', () => {
-        expect(() => validateUpgradeDecisions({ rolling: 'yes' }, 'the v4Upgrade option')).toThrow(
-            '"rolling" in the v4Upgrade option must be true or false, but is "yes"',
-        );
-    });
-
     it('takes vendure-v4-entities.json when the decisions have an empty entities mapping', () => {
         fs.writeFileSync(
             path.join(dir, 'vendure-v4-entities.json'),
@@ -1646,21 +1595,15 @@ describe('readUpgradeDecisions()', () => {
         });
     });
 
-    it('refuses an unknown kind of a seller Channel', () => {
-        write({ sellerChannels: { brand: 'seller-and-stor' } });
-        expect(() => readUpgradeDecisions()).toThrow(
-            'The kind of Channel "brand" in "sellerChannels" of vendure-v4-upgrade.json must be one of "store", "seller", "seller-and-store", but is "seller-and-stor"',
-        );
-    });
-
-    it('refuses a decision of the wrong type', () => {
-        write({ v38RescaleRan: 'yes' });
-        expect(() => readUpgradeDecisions()).toThrow('must be true or false');
-    });
-
-    it('reads nothing when the project has no file', () => {
-        fs.removeSync(path.join(dir, 'vendure-v4-upgrade.json'));
-        expect(readUpgradeDecisions()).toBeUndefined();
+    it('checks vendure-v4-entities.json before any file is written', () => {
+        fs.writeFileSync(path.join(dir, 'vendure-v4-entities.json'), JSON.stringify({ Review: 'Pool' }));
+        try {
+            expect(() => readChannelsEntityMapping({}, [])).toThrow(
+                `${path.join(dir, 'vendure-v4-entities.json')} is not valid: the entity "Review" must have one of`,
+            );
+        } finally {
+            fs.removeSync(path.join(dir, 'vendure-v4-entities.json'));
+        }
     });
 });
 

@@ -1,5 +1,6 @@
 import { Type } from '@vendure/common/lib/shared-types';
 import {
+    DefaultChannelAssignments,
     defaultChannelJoinTable,
     isSkippedUpgradeEntity,
     UPGRADE_ENTITY_SHAPES,
@@ -66,11 +67,7 @@ import {
     migratePromotionAndShippingOwners,
     PromotionAndShippingOwnersMigrationResult,
 } from './v4_0_promotion_shipping_owners';
-import {
-    DefaultChannelAssignments,
-    migrateRoleAssignmentData,
-    removeLegacyRoleData,
-} from './v4_0_role_assignments';
+import { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 import {
     convertSellerChannels,
     SellerChannelConversionResult,
