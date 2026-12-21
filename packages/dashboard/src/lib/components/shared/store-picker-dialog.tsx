@@ -1,3 +1,4 @@
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
 import {
@@ -11,8 +12,8 @@ import {
 import { Input } from '@/vdb/components/ui/input.js';
 import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
 import { EmptyState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { useStorePickerOptions } from '@/vdb/hooks/use-store-listings.js';
-import { formatStoreLabel } from '@/vdb/utils/store-listings.js';
+import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
+import { useCanSelectStore } from '@/vdb/hooks/use-store-listings.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useDebounce } from '@uidotdev/usehooks';
 import { Store } from 'lucide-react';
@@ -69,11 +70,12 @@ export function StorePickerDialog({
     onConfirm,
 }: Readonly<StorePickerDialogProps>) {
     const { t } = useLingui();
-    const defaultStoreLabel = t`Default store`;
+    const storeCodeLabel = useStoreCodeLabel();
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([]);
     const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);
-    const stores = useStorePickerOptions(open, debouncedSearch, defaultStoreLabel, requiredPermissions);
+    const stores = useScopeStoreList(open, debouncedSearch);
+    const canSelectStore = useCanSelectStore(requiredPermissions);
 
     useEffect(() => {
         if (!open) {
@@ -94,8 +96,8 @@ export function StorePickerDialog({
             : 'flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground cursor-not-allowed';
 
     const storeRows = stores.items.map(store => {
-        const allowed = stores.canSelectStore(store.id);
-        const label = formatStoreLabel(store.code, defaultStoreLabel);
+        const allowed = canSelectStore(store.id);
+        const label = storeCodeLabel(store.code);
         return (
             <label
                 key={store.id}
@@ -138,7 +140,7 @@ export function StorePickerDialog({
                     <Input
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
-                        placeholder={t`Search stores...`}
+                        placeholder={t`Search Stores...`}
                         data-testid="store-picker-search"
                     />
                     <div
@@ -146,9 +148,9 @@ export function StorePickerDialog({
                         data-testid="store-picker-list"
                     >
                         {stores.isLoading && stores.items.length === 0 ? (
-                            <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />
+                            <LoadingState variant="spinner" label={<Trans>Loading Stores...</Trans>} />
                         ) : stores.items.length === 0 ? (
-                            <EmptyState size="sm" icon={<Store />} title={<Trans>No stores found.</Trans>} />
+                            <EmptyState size="sm" icon={<Store />} title={<Trans>No Stores found.</Trans>} />
                         ) : multiple ? (
                             storeRows
                         ) : (

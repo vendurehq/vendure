@@ -632,14 +632,14 @@ describe('SetMarketPrice', () => {
         );
         await waitFor(() =>
             expect(screen.getByTestId('market-price-channels-truncated').textContent).toBe(
-                'Only the first 1 of 120 sales channels of this Store are listed.',
+                'Only the first 1 of 120 Sales Channels of this Store are listed.',
             ),
         );
     });
 
     it('lists every Market and sales channel without a note when all fit', async () => {
         await open();
-        await waitFor(() => expect(screen.getByLabelText('Sales channel')).toBeTruthy());
+        await waitFor(() => expect(screen.getByLabelText('Sales Channel')).toBeTruthy());
         expect(screen.queryByTestId('market-price-markets-truncated')).toBeNull();
         expect(screen.queryByTestId('market-price-channels-truncated')).toBeNull();
     });

@@ -14,7 +14,7 @@ const listPage = (page: Page) =>
     new BaseListPage(page, { path: '/stores', title: 'Stores', newButtonLabel: 'New Store' });
 
 const detailPage = (page: Page) =>
-    new BaseDetailPage(page, { newPath: '/stores/new', pathPrefix: '/stores/', newTitle: 'New store' });
+    new BaseDetailPage(page, { newPath: '/stores/new', pathPrefix: '/stores/', newTitle: 'New Store' });
 
 test.describe('Stores', () => {
     test.describe.configure({ mode: 'serial' });
@@ -28,7 +28,7 @@ test.describe('Stores', () => {
         listUrl: '/stores?list=true',
         listTitle: 'Stores',
         newButtonLabel: 'New Store',
-        newPageTitle: 'New store',
+        newPageTitle: 'New Store',
         createFields: [
             { label: 'Code', value: 'e2e-test-store' },
             { label: 'Token', value: 'e2e-test-store-token' },
@@ -141,7 +141,7 @@ test.describe('Store settings', () => {
 
         await dp.selectOption('Global catalog', 'All global items');
         await dp.clickUpdate();
-        await dp.expectSuccessToast(/Successfully updated store/);
+        await dp.expectSuccessToast(/Successfully updated Store/);
 
         await page.reload();
         await expect(globalCatalog()).toContainText('All global items', { timeout: 10_000 });
@@ -159,7 +159,7 @@ test.describe('Store settings', () => {
 
         await trackSwitch().click();
         await dp.clickUpdate();
-        await dp.expectSuccessToast(/Successfully updated store/);
+        await dp.expectSuccessToast(/Successfully updated Store/);
         await page.reload();
         await expect(trackSwitch()).not.toBeChecked({ timeout: 10_000 });
     });
@@ -178,7 +178,7 @@ test.describe('Store settings', () => {
 
         await thresholdInput().fill('-5');
         await dp.clickUpdate();
-        await dp.expectSuccessToast(/Successfully updated store/);
+        await dp.expectSuccessToast(/Successfully updated Store/);
         await page.reload();
         await expect(thresholdInput()).toHaveValue('-5', { timeout: 10_000 });
     });
@@ -324,7 +324,7 @@ test.describe('Markets and sales channels of the Store page', () => {
 
             // A new Market is created in the Store of the page, which the page names
             await page.goBack();
-            await markets.getByRole('link', { name: 'Add market' }).click();
+            await markets.getByRole('link', { name: 'Add Market' }).click();
             await expect(page).toHaveURL(new RegExp(`/markets/new\\?.*storeId=${storeId}`));
             await expect(page.getByTestId('settings-store-label')).toContainText(storeCode, {
                 timeout: 10_000,

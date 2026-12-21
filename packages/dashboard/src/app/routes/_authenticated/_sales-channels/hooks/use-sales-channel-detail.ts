@@ -67,8 +67,8 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
         onSuccess: async data => {
             toast.success(
                 creatingNewEntity
-                    ? t`Successfully created sales channel`
-                    : t`Successfully updated sales channel`,
+                    ? t`Successfully created Sales Channel`
+                    : t`Successfully updated Sales Channel`,
             );
             detail.resetForm();
             if (creatingNewEntity) {
@@ -82,7 +82,7 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
         },
         onError: err => {
             toast.error(
-                creatingNewEntity ? t`Failed to create sales channel` : t`Failed to update sales channel`,
+                creatingNewEntity ? t`Failed to create Sales Channel` : t`Failed to update Sales Channel`,
                 {
                     description: err instanceof Error ? err.message : undefined,
                 },

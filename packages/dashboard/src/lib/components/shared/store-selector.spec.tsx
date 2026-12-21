@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { StorePicker } from './store-picker.js';
+import { StoreSelector } from './store-selector.js';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,9 +60,9 @@ async function open() {
 const options = () => Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
 
 // OSS-2005 — the order list offers "All Stores" to administrators who can work globally
-describe('StorePicker', () => {
+describe('StoreSelector', () => {
     it('offers Stores only without allStores', async () => {
-        render(<StorePicker value="2" onChange={vi.fn()} />);
+        render(<StoreSelector value="2" onChange={vi.fn()} />);
         expect(trigger().textContent).toContain('Store 2');
         await open();
         expect(options().map(option => option.textContent)).toEqual(['brand-alpha', 'brand-beta']);
@@ -70,7 +70,7 @@ describe('StorePicker', () => {
 
     it('offers "All Stores" first with allStores, and shows it while it is selected', async () => {
         render(
-            <StorePicker
+            <StoreSelector
                 value={undefined}
                 onChange={vi.fn()}
                 allStores={{ selected: true, onSelect: vi.fn() }}
@@ -87,7 +87,7 @@ describe('StorePicker', () => {
 
     it('names neither a Store nor "All Stores" while neither is picked', () => {
         render(
-            <StorePicker
+            <StoreSelector
                 value={undefined}
                 onChange={vi.fn()}
                 allStores={{ selected: false, onSelect: vi.fn() }}
@@ -99,7 +99,7 @@ describe('StorePicker', () => {
     it('calls allStores.onSelect for "All Stores" and onChange for a Store', async () => {
         const onChange = vi.fn();
         const onSelect = vi.fn();
-        render(<StorePicker value="2" onChange={onChange} allStores={{ selected: false, onSelect }} />);
+        render(<StoreSelector value="2" onChange={onChange} allStores={{ selected: false, onSelect }} />);
         await open();
         await act(async () => options()[0].click());
         expect(onSelect).toHaveBeenCalledTimes(1);

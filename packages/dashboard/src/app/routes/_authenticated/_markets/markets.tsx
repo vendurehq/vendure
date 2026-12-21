@@ -1,4 +1,5 @@
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
@@ -10,7 +11,6 @@ import { PlusIcon } from 'lucide-react';
 import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
 import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
 import { SettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
-import { StorePicker } from '../../../common/settings-store/store-picker.js';
 
 import { DeleteMarketsBulkAction } from './components/market-bulk-actions.js';
 import { marketListQuery } from './markets.graphql.js';
@@ -61,7 +61,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
                 defaultShippingZone: false,
                 storeId: false,
             }}
-            searchPlaceholder={t`Search markets...`}
+            searchPlaceholder={t`Search Markets...`}
             onSearchTermChange={searchTerm => ({ code: { contains: searchTerm } })}
             customizeColumns={{
                 code: {
@@ -84,7 +84,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
         >
             {settingsStore.needsStore ? (
                 <ActionBarItem itemId="store-picker">
-                    <StorePicker
+                    <StoreSelector
                         value={storeId}
                         onChange={id =>
                             navigate({

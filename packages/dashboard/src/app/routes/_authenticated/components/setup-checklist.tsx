@@ -293,15 +293,15 @@ export function SetupChecklist({
 
     const title = <Trans>Store setup</Trans>;
     const description = isError ? (
-        <Trans>This server cannot check the store setup.</Trans>
+        <Trans>This server cannot check the Store setup.</Trans>
     ) : isPending || !report ? (
-        <Trans>Checking the store setup…</Trans>
+        <Trans>Checking the Store setup…</Trans>
     ) : hasErrors ? (
-        <Trans>Fix these before this channel can take orders.</Trans>
+        <Trans>Fix these before this Store can take orders.</Trans>
     ) : findings.length > 0 ? (
-        <Trans>This channel can take orders. These items are worth a look.</Trans>
+        <Trans>This Store can take orders. These items are worth a look.</Trans>
     ) : (
-        <Trans>This channel is ready to take orders.</Trans>
+        <Trans>This Store is ready to take orders.</Trans>
     );
 
     // With findings, the card header is the fold row of the list.
@@ -510,8 +510,8 @@ export function useLateFindingsToast(state: SetupChecklistState) {
             description: (
                 <span ref={liftOverFocus}>
                     {severity === 'error'
-                        ? t`Fix these before this channel can take orders.`
-                        : t`This channel can take orders. These items are worth a look.`}
+                        ? t`Fix these before this Store can take orders.`
+                        : t`This Store can take orders. These items are worth a look.`}
                 </span>
             ),
             duration: LATE_FINDINGS_TOAST_MS,

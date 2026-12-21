@@ -13,7 +13,7 @@ import {
     previewDestinations,
     saveChanges,
     type MarketPriceEntry,
-    type PriceChannel,
+    type PriceSalesChannel,
     type PriceMarket,
 } from './market-price.js';
 
@@ -41,14 +41,14 @@ function country(code: string, enabled = true) {
     return { id: code, code, name: code, enabled };
 }
 
-function channel(id: string, allowed: string[], isDefault = false): PriceChannel {
+function channel(id: string, allowed: string[], isDefault = false): PriceSalesChannel {
     return {
         id,
         code: `c${id}`,
         isDefault,
         defaultMarket: null,
         allowedMarkets: allowed.map(marketId => ({ id: marketId })),
-    } as PriceChannel;
+    } as PriceSalesChannel;
 }
 
 function list(id: string, overrides: Partial<VariantPriceList> = {}): VariantPriceList {

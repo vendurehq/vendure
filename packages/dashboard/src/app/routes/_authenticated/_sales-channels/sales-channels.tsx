@@ -1,4 +1,5 @@
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
@@ -9,7 +10,6 @@ import { PlusIcon } from 'lucide-react';
 import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
 import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
 import { SettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
-import { StorePicker } from '../../../common/settings-store/store-picker.js';
 
 import { AssortmentLabel } from './components/assortment-label.js';
 import { DeleteSalesChannelsBulkAction } from './components/sales-channel-bulk-actions.js';
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
     component: SalesChannelListPage,
     // The Store whose items an administrator of all Stores lists
     validateSearch: validateStoreIdSearch,
-    loader: () => ({ breadcrumb: () => <Trans>Sales channels</Trans> }),
+    loader: () => ({ breadcrumb: () => <Trans>Sales Channels</Trans> }),
 });
 
 function SalesChannelListPage() {
@@ -43,7 +43,7 @@ function SalesChannelList({ settingsStore }: Readonly<{ settingsStore: SettingsS
     return (
         <ListPage
             pageId="sales-channel-list"
-            title={<Trans>Sales channels</Trans>}
+            title={<Trans>Sales Channels</Trans>}
             listQuery={salesChannelListQuery}
             route={Route}
             transformVariables={variables => ({ ...variables, storeId })}
@@ -56,7 +56,7 @@ function SalesChannelList({ settingsStore }: Readonly<{ settingsStore: SettingsS
                 defaultMarket: true,
                 storeId: false,
             }}
-            searchPlaceholder={t`Search sales channels...`}
+            searchPlaceholder={t`Search Sales Channels...`}
             onSearchTermChange={searchTerm => ({ code: { contains: searchTerm } })}
             customizeColumns={{
                 code: {
@@ -76,7 +76,7 @@ function SalesChannelList({ settingsStore }: Readonly<{ settingsStore: SettingsS
         >
             {settingsStore.needsStore ? (
                 <ActionBarItem itemId="store-picker">
-                    <StorePicker
+                    <StoreSelector
                         value={storeId}
                         onChange={id =>
                             navigate({

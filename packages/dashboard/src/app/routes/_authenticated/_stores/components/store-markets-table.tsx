@@ -52,7 +52,7 @@ export function StoreMarketsTable({
                                 <Trans>Tax</Trans>
                             </TableHead>
                             <TableHead>
-                                <Trans>Sales channels</Trans>
+                                <Trans>Sales Channels</Trans>
                             </TableHead>
                         </TableRow>
                     </TableHeader>
@@ -166,11 +166,11 @@ export function StoreMarketsTable({
                                 }
                             >
                                 <PlusIcon />
-                                <Trans>Add market</Trans>
+                                <Trans>Add Market</Trans>
                             </Button>
                         )}
                         <TextLink render={<Link to="/markets" search={{ storeId }} />}>
-                            <Trans>All markets</Trans>
+                            <Trans>All Markets</Trans>
                         </TextLink>
                     </div>
                     <StorePriceCoverage storeId={storeId} dashboardScope={dashboardScope} />

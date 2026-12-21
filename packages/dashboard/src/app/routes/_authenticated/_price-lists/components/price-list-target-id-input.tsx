@@ -64,11 +64,11 @@ export function PriceListTargetIdInput({
         case 'salesChannel':
             return (
                 <NativeSelect
-                    aria-label={t`Sales channel`}
+                    aria-label={t`Sales Channel`}
                     value={value ?? ''}
                     onChange={event => onChange(event.target.value || undefined)}
                 >
-                    <NativeSelectOption value="">{t`Pick a sales channel`}</NativeSelectOption>
+                    <NativeSelectOption value="">{t`Pick a Sales Channel`}</NativeSelectOption>
                     {salesChannels.map(channel => (
                         <NativeSelectOption key={channel.id} value={channel.id}>
                             {channel.code}

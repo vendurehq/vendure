@@ -85,7 +85,7 @@ export function StorefrontCheck() {
             <CollapsibleContent>
                 <p className="pt-1">
                     <Trans>
-                        Visit the storefront as a buyer and choose the destination. Check the sales channel,
+                        Visit the storefront as a buyer and choose the destination. Check the Sales Channel,
                         active Market and displayed price. Forcing a Market code skips this test.
                     </Trans>
                 </p>

@@ -5,7 +5,11 @@ import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
-import { channelMarketOptionsQuery, storeMarketsQuery, storeSalesChannelsQuery } from '../stores.graphql.js';
+import {
+    salesChannelMarketOptionsQuery,
+    storeMarketsQuery,
+    storeSalesChannelsQuery,
+} from '../stores.graphql.js';
 
 type ApiClient = ReturnType<typeof useScopedApi>;
 
@@ -69,7 +73,7 @@ export function useChannelMarketOptions(storeId: string) {
         storeId,
         [],
         async (client, options) => {
-            const { store } = await client.query(channelMarketOptionsQuery, { id: storeId, options });
+            const { store } = await client.query(salesChannelMarketOptionsQuery, { id: storeId, options });
             if (!store) {
                 throw new Error('Store not found');
             }

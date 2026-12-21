@@ -105,7 +105,7 @@ function Stores() {
                 trackInventory: false,
                 outOfStockThreshold: false,
             }}
-            searchPlaceholder={t`Search stores...`}
+            searchPlaceholder={t`Search Stores...`}
             onSearchTermChange={searchTerm => ({ code: { contains: searchTerm } })}
             customizeColumns={{
                 code: {

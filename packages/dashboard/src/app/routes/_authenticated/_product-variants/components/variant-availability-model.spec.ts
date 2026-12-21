@@ -7,13 +7,13 @@ import {
     MAX_INITIAL_STORE_CHECKS,
     previewSelections,
     storesToCheck,
-    type AvailabilityChannel,
+    type AvailabilitySalesChannel,
     type AvailabilityStore,
     type PreviewResult,
 } from './variant-availability-model.js';
 
 const market = (id: string, currencyCode = 'EUR') => ({ id, code: id, currencyCode });
-const channel = (id: string, allowed: string[] = [], isDefault = false): AvailabilityChannel => ({
+const channel = (id: string, allowed: string[] = [], isDefault = false): AvailabilitySalesChannel => ({
     id,
     code: id,
     isDefault,

@@ -19,9 +19,9 @@ const productDetailConfig = {
 
 async function pickStore(page: Page, picker: Locator, storeCode: string) {
     await picker.click();
-    await page.getByPlaceholder('Search stores...').fill(storeCode);
+    await page.getByPlaceholder('Search Stores...').fill(storeCode);
     await page.getByRole('option', { name: storeCode, exact: true }).click();
-    await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+    await expect(page.getByPlaceholder('Search Stores...')).toBeHidden();
 }
 
 async function pickAllStores(page: Page, picker: Locator) {

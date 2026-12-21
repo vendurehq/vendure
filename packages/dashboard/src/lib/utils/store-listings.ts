@@ -18,7 +18,7 @@ export type StoreListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED';
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export type SellerListingStatus = 'PENDING' | 'APPROVED' | 'PAUSED';
+export type ListingStatus = 'PENDING' | 'APPROVED' | 'PAUSED';
 
 /**
  * @description
@@ -65,10 +65,26 @@ export function getTargetStatusForAction(action: StoreListingAction): StoreListi
 }
 
 /**
- * Formats a Store code for display, substituting `defaultStoreLabel` for the default channel code.
+ * True if the label contains the search term, ignoring case. An empty term matches everything.
  */
-export function formatStoreLabel(storeCode: string, defaultStoreLabel: string): string {
-    return storeCode === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : storeCode;
+export function labelMatches(label: string, term: string): boolean {
+    return label.toLowerCase().includes(term.trim().toLowerCase());
+}
+
+/**
+ * The list filter for searching Stores. Stores are searched by code, but the default Store is
+ * shown by `storeCodeLabel` (see `useStoreCodeLabel`), so a term that matches its label finds it
+ * too. An empty term has no filter.
+ */
+export function storeSearchFilter(term: string, storeCodeLabel: (code: string) => string) {
+    const needle = term.trim();
+    if (!needle) {
+        return undefined;
+    }
+    const byCode = { code: { contains: needle } };
+    return labelMatches(storeCodeLabel(V3_DEFAULT_CHANNEL_CODE), needle)
+        ? { _or: [byCode, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }] }
+        : byCode;
 }
 
 /**

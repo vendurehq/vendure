@@ -78,7 +78,7 @@ export interface SettingsStore {
 /**
  * Resolves the Store of a settings page. An administrator with a global role assignment picks the
  * Store on the page, whatever the Dashboard's scope: the picked Store (such as the Store whose page
- * links to "Add market"), else the Store of the Dashboard's scope, else the first Store. Anyone else
+ * links to "Add Market"), else the Store of the Dashboard's scope, else the first Store. Anyone else
  * works in the Store picked in the URL when their role assignments cover it, as from the page of
  * that Store: the page names it, without a picker. Otherwise they work in the active Store, which
  * the server uses, and a Store picked in the URL is ignored: the page must not list another Store's

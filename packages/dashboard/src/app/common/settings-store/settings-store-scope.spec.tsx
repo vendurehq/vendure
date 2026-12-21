@@ -61,7 +61,7 @@ function render(pickedStoreId?: string) {
     return settingsStore;
 }
 
-// OSS-2005 — Markets and Sales channels pick their Store on the page, whatever the Dashboard's scope
+// OSS-2005 — Markets and Sales Channels pick their Store on the page, whatever the Dashboard's scope
 describe('SettingsStoreScope', () => {
     beforeEach(() => {
         mocks.canUseGlobal = true;

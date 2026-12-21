@@ -1,3 +1,4 @@
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { StatusBadge, orderStateDictionary, type Tone } from '@/vdb/components/ui/status-badge.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import {
@@ -99,6 +100,28 @@ function EntityLabel({
     );
 }
 
+function StoreEntityLabel({ item, texts }: Readonly<{ item: any; texts: EntityTexts }>) {
+    const storeCodeLabel = useStoreCodeLabel();
+    const currencyCode = item.defaultMarket?.currencyCode;
+    const taxLabel =
+        item.defaultMarket != null
+            ? item.defaultMarket.pricesIncludeTax
+                ? texts.pricesIncludeTax
+                : texts.pricesExcludeTax
+            : undefined;
+    const subtitle = [item.defaultLanguageCode, currencyCode, taxLabel].filter(Boolean).join(' • ');
+    const tooltipDetails = [item.defaultLanguageCode, currencyCode].filter(Boolean).join(', ');
+    return (
+        <EntityLabel
+            title={storeCodeLabel(item.code)}
+            subtitle={subtitle}
+            placeholderLetter="ST"
+            rounded
+            tooltipText={tooltipDetails ? `${item.code} (${tooltipDetails})` : item.code}
+        />
+    );
+}
+
 function createBaseEntityConfig(
     placeholder: string,
     labelKey: 'name' | 'code' | 'emailAddress' = 'name',
@@ -133,7 +156,7 @@ function useEntityTexts() {
                 Order: t`Search orders...`,
                 ShippingMethod: t`Search shipping methods...`,
                 PaymentMethod: t`Search payment methods...`,
-                Store: t`Search stores...`,
+                Store: t`Search Stores...`,
                 CustomerGroup: t`Search customer groups...`,
                 Promotion: t`Search promotions...`,
                 Administrator: t`Search administrators...`,
@@ -151,7 +174,7 @@ function useEntityTexts() {
                 Order: { single: t`Select order`, multiple: t`Select orders` },
                 ShippingMethod: { single: t`Select shipping method`, multiple: t`Select shipping methods` },
                 PaymentMethod: { single: t`Select payment method`, multiple: t`Select payment methods` },
-                Store: { single: t`Select store`, multiple: t`Select stores` },
+                Store: { single: t`Select Store`, multiple: t`Select Stores` },
                 CustomerGroup: { single: t`Select customer group`, multiple: t`Select customer groups` },
                 Promotion: { single: t`Select promotion`, multiple: t`Select promotions` },
                 Administrator: { single: t`Select administrator`, multiple: t`Select administrators` },
@@ -559,26 +582,7 @@ const createEntityConfigs = (
                 }
             }
         `),
-        label: (item: any) => {
-            const currencyCode = item.defaultMarket?.currencyCode;
-            const taxLabel =
-                item.defaultMarket != null
-                    ? item.defaultMarket.pricesIncludeTax
-                        ? texts.pricesIncludeTax
-                        : texts.pricesExcludeTax
-                    : undefined;
-            const subtitle = [item.defaultLanguageCode, currencyCode, taxLabel].filter(Boolean).join(' • ');
-            const tooltipDetails = [item.defaultLanguageCode, currencyCode].filter(Boolean).join(', ');
-            return (
-                <EntityLabel
-                    title={item.code}
-                    subtitle={subtitle}
-                    placeholderLetter="ST"
-                    rounded
-                    tooltipText={tooltipDetails ? `${item.code} (${tooltipDetails})` : item.code}
-                />
-            );
-        },
+        label: (item: any) => <StoreEntityLabel item={item} texts={texts} />,
     }),
 
     CustomerGroup: createRelationSelectorConfig({

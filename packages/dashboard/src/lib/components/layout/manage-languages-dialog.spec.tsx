@@ -420,7 +420,7 @@ describe('ManageLanguagesDialog field labels', () => {
         async function releaseGlobalLanguages() {
             await act(async () => release());
             // Shown only once the answer is in the form: the global field and its languages
-            await waitForText('Select from globally available languages for this market');
+            await waitForText('Select from globally available languages for this Market');
             expect(text()).not.toContain('Loading global settings...');
         }
 
