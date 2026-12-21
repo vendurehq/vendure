@@ -192,7 +192,7 @@ In 3.9, an OrderItemPriceCalculationStrategy could implement `calculateLinePrice
 | A result per line, in the order of `lines`, or `undefined` | An [`ExternalLinePrice`](/reference/typescript-api/orders/external-line-price/) per line that the system prices, with the `orderLineId` of the line. A line without one is priced by `calculateUnitPrice()`. |
 | `LinePriceResult` with `adjustments` and `charges` | The same fields on `ExternalLinePrice` |
 
-The default strategy decides which lines it prices: every line of an Order that isn't placed, every line of a placed Order whenever a line changes, and only the changed lines in an order modification. A layer can pass the prices of every line. Pass `linePrices` on every run, an empty array when the system has no prices. The discounts and charges of an entry stay on the line until the line is priced again, also through a modification that doesn't change the line.
+The default strategy decides which lines it prices: every line of an Order that isn't placed, every line of a placed Order whenever a line changes, and only the changed lines in an order modification. A layer can pass the prices of every line. The discounts and charges of an entry stay on the line until the line is priced again, also through a modification that doesn't change the line. A line priced again without an entry, for example while the system is unavailable, loses them.
 
 The orders that 3.9 priced keep their line prices. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system) for an example.
 

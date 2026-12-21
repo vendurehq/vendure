@@ -48,7 +48,7 @@ export interface SetOrderLinePricesOptions {
     /**
      * The prices of whole lines from an outer layer, by OrderLine ID (`OrderPricingInput.linePrices`).
      * When given, each priced line takes the discounts and charges of its entry, and a line priced
-     * without an entry has none.
+     * without an entry has none. When missing, a priced line loses the parts of its earlier entry.
      */
     linePrices?: ReadonlyMap<string, ExternalLinePrice>;
 }
@@ -65,7 +65,9 @@ export interface SetOrderLinePricesOptions {
  *
  * With `options.linePrices`, a priced line's own discounts and charges are those of its quote,
  * replacing the previous ones. A line priced without a quote, or whose quote a changed price
- * replaced, has none. The adjustments of Vendure's promotions stay for the promotions step.
+ * replaced, has none. Without `options.linePrices`, a priced line loses the parts that an earlier
+ * quote gave it, which are marked `keep`, and keeps its others. The adjustments of Vendure's
+ * promotions stay for the promotions step.
  */
 export async function setOrderLinePrices(
     ctx: RequestContext,
@@ -212,6 +214,8 @@ function spreadKitPrice(kitLine: OrderLine, entries: OrderLinePriceEntry[], quot
         line.quotedQuantity = line.quantity;
         if (quoting) {
             setLineParts(line, undefined);
+        } else {
+            dropKeptParts(line);
         }
     });
 }
@@ -280,6 +284,8 @@ async function applyCalculatedPrice(
     line.quotedQuantity = keepQuote ? line.quantity : null;
     if (quoting) {
         setLineParts(line, keepQuote ? quote : undefined);
+    } else {
+        dropKeptParts(line);
     }
 }
 
@@ -299,6 +305,15 @@ function appliedPriceListOf(result: PriceCalculationResult): AppliedPriceList | 
         );
     }
     return { id, code };
+}
+
+/**
+ * Removes the discounts and charges that a line price gave the line, marked `keep`: they belong to
+ * that price, and the line has a new one.
+ */
+function dropKeptParts(line: OrderLine) {
+    line.adjustments = (line.adjustments ?? []).filter(a => !(a as { keep?: true }).keep);
+    line.charges = (line.charges ?? []).filter(c => !c.keep);
 }
 
 /**

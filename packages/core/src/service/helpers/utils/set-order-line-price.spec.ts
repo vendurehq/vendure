@@ -126,6 +126,20 @@ describe('setOrderLinePrices()', () => {
             expect(e.line.charges).toEqual([]);
         });
 
+        it('removes only the parts of an earlier quote when a line is priced without line prices', async () => {
+            const e = entry(3);
+            e.line.adjustments = [promotionAdjustment, { ...erpDiscount, data: {}, keep: true } as any];
+            e.line.charges = [
+                { ...erpCharge, amountWithTax: 60, keep: true },
+                { adjustmentSource: 'gift-wrap', description: 'Gift wrap', amount: 100, amountWithTax: 100 },
+            ];
+
+            await setOrderLinePrices(ctx(), unitPrice, new Order(), [e]);
+
+            expect(e.line.adjustments).toEqual([promotionAdjustment]);
+            expect(e.line.charges.map(c => c.adjustmentSource)).toEqual(['gift-wrap']);
+        });
+
         it('leaves the parts alone when there are no line prices', async () => {
             const e = entry(3);
             e.line.charges = [{ ...erpCharge, amountWithTax: 60 }];

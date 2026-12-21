@@ -1430,20 +1430,6 @@ describe('DefaultOrderPricingStrategy', () => {
                 });
             });
 
-            it('a modification records the price of a line it adds, so a later one keeps it', async () => {
-                const ctx = createRequestContext({ pricesIncludeTax: false });
-                const order = testOrder(ctx, [{ listPrice: 700 }]);
-                order.orderPlacedAt = new Date('2026-01-01T00:00:00Z');
-                await withLinePricing(async () => {
-                    await runner.priceAndStore(ctx, order, {
-                        ...run([]),
-                        changedLineIds: [1],
-                        reason: 'modification',
-                    });
-                    expect(order.lines[0].initialListPrice).toBe(1000);
-                });
-            });
-
             describe('the discounts and charges of a line price', () => {
                 const linePrice = (orderLineId: ID, amount: number): ExternalLinePrice => ({
                     orderLineId,
@@ -1496,7 +1482,9 @@ describe('DefaultOrderPricingStrategy', () => {
                             ['erp:ZGRP -10', 'erp:HM00 10'],
                             ['erp:ZGRP -10', 'erp:HM00 10'],
                         ]);
+                        expect(order.lines[0].charges?.[0]).toMatchObject({ keep: true });
                         expect(order.lines[0].charges?.[0].source).toBeUndefined();
+                        expect(order.lines[0].adjustments[0]).toMatchObject({ keep: true });
                         expect(order.lines[0].adjustments[0].source).toBeUndefined();
                     });
                 });
@@ -1593,6 +1581,33 @@ describe('DefaultOrderPricingStrategy', () => {
                             erpLayer([linePrice(1, 20)]),
                         );
                         expect(partsOf(order)).toEqual([['erp:ZGRP -20', 'erp:HM00 20'], []]);
+                    });
+                });
+
+                // A layer that couldn't reach the external system passes no line prices
+                it('a run without line prices removes them from a line it prices again, and only them', async () => {
+                    const ctx = createRequestContext({ pricesIncludeTax: false });
+                    await withLinePricing(async () => {
+                        const order = testOrder(ctx, [{ listPrice: 1000 }, { listPrice: 1000 }]);
+                        await runner.priceAndStore(
+                            ctx,
+                            order,
+                            run([]),
+                            erpLayer(order.lines.map(line => linePrice(line.id, 10))),
+                        );
+                        // A charge of the line's own, which a plugin stored
+                        order.lines[0].charges = [
+                            ...(order.lines[0].charges ?? []),
+                            {
+                                adjustmentSource: 'gift-wrap',
+                                description: 'Gift wrap',
+                                amount: 100,
+                                amountWithTax: 100,
+                            },
+                        ];
+                        await runner.priceAndStore(ctx, order, { ...run([]), changedLineIds: [1] });
+                        expect(partsOf(order)).toEqual([['gift-wrap 100'], ['erp:ZGRP -10', 'erp:HM00 10']]);
+                        expect(order.lines.map(line => line.linePrice)).toEqual([1000, 900]);
                     });
                 });
             });

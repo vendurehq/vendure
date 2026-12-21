@@ -4,7 +4,7 @@
  *
  * - Before a run, {@link ownedParts} records the parts each line and shipping line has. After the
  *   run, {@link markStrategyParts} marks every other part `PRICING`, except a part that the strategy
- *   marked `keep`: that one is stored as the line's own, without the flag.
+ *   marked `keep`: that one is stored as the line's own, with the flag.
  * - {@link strategyPartViolations} rejects a result with a part twice on one line, and a `PRICING`
  *   part whose tax is in its line's tax lines without its share in `lineTaxLines`.
  * - The prorated unit prices of a line include its `PRICING` parts: Vendure adds their per-unit
@@ -73,10 +73,13 @@ export function ownedParts(line: { charges?: Part[]; adjustments?: Part[] } | un
     };
 }
 
-/** A part that the strategy marked `keep` is the line's own, and so is one the line had before. */
+/**
+ * A part that the strategy marked `keep` is the line's own, and keeps the flag, and so is one the
+ * line had before.
+ */
 function mark<P extends Part>(part: P, own: boolean): P {
-    const { source: _source, keep, ...rest } = part;
-    return own || keep ? (rest as P) : ({ ...rest, source: PRICING } as P);
+    const { source: _source, ...rest } = part;
+    return own || part.keep ? (rest as P) : ({ ...rest, source: PRICING } as P);
 }
 
 /**

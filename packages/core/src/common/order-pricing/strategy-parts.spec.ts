@@ -63,7 +63,7 @@ describe('markStrategyParts()', () => {
             ['DEPOSIT', 'PRICING'],
             ['erp:DEPO', undefined],
         ]);
-        expect(line.charges.some(c => 'keep' in c)).toBe(false);
+        expect(line.charges.map(c => c.keep)).toEqual([undefined, true]);
     });
 
     it('marks the discounts that a shipping line did not own', () => {
