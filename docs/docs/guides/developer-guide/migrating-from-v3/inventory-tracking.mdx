@@ -40,7 +40,7 @@ The migration copies the v3 `GlobalSettings.trackInventory` and `GlobalSettings.
 `npx vendure migrate upgrade run` runs both helpers in the generated `3-data` migration, through `migrateChannelsFromV3`, and `preview` reports the Channels whose values they overwrite (`stock-settings-overwritten`). Call the helpers yourself only in a migration you write by hand, **after** the generated statements:
 
 ```ts
-import { migrateOutOfStockThresholdToChannels, migrateTrackInventoryToChannels } from '@vendure/core';
+import { migrateOutOfStockThresholdToStores, migrateTrackInventoryToStores } from '@vendure/core';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -48,13 +48,13 @@ export class V4Upgrade1234567890 implements MigrationInterface {
         // ...
 
         // --- Data-migration helpers ---
-        await migrateTrackInventoryToChannels(queryRunner);
-        await migrateOutOfStockThresholdToChannels(queryRunner);
+        await migrateTrackInventoryToStores(queryRunner);
+        await migrateOutOfStockThresholdToStores(queryRunner);
     }
 }
 ```
 
-[`migrateTrackInventoryToChannels`](/reference/typescript-api/migration/migrate-track-inventory-to-channels) copies the tracking setting and fills `StockMovement.tracked` in one call. [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) copies the threshold. Both throw if they are called before the generated statements, or if they cannot find the `global_settings` table. They honour the `entityPrefix` of your connection options and, on PostgreSQL, the `schema` option, and they are safe to run again.
+[`migrateTrackInventoryToStores`](/reference/typescript-api/migration/migrate-track-inventory-to-stores) copies the tracking setting and fills `StockMovement.tracked` in one call. [`migrateOutOfStockThresholdToStores`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-stores) copies the threshold. Both throw if they are called before the generated statements, or if they cannot find the `global_settings` table. They honour the `entityPrefix` of your connection options and, on PostgreSQL, the `schema` option, and they are safe to run again.
 
 ### With `synchronize: true`
 
@@ -74,7 +74,7 @@ With `vendure migrate upgrade --rolling`, v3 servers serve anonymous catalog rea
 Stop every v3 server and worker before the migration runs, if your shop depends on either setting. Once the helpers have copied a setting, they clear its v3 column, and the v3 servers which are still running read it as empty: `trackInventory` as `false`, and `outOfStockThreshold` as `0`. Until the last v3 server stops, those servers stop tracking inventory for variants set to `INHERIT`, sell a variant's reserve, or refuse backorders allowed by a negative threshold. The Global Settings page of v3 also fails to load, because v3 requires both fields.
 </Callout>
 
-If you run v3 and v4 side by side anyway, the stock decisions of the v3 servers follow the empty values above until they stop. v3 servers also keep recording stock movements without the `tracked` state, and a v3 server which saves the Global Settings writes the v3 columns again, after which the next v4 server refuses to start. Once the last v3 server and worker have stopped, run both helpers again from a later migration. `migrateTrackInventoryToChannels` fills the movements recorded in between, and each helper copies its setting again if a v3 server saved it.
+If you run v3 and v4 side by side anyway, the stock decisions of the v3 servers follow the empty values above until they stop. v3 servers also keep recording stock movements without the `tracked` state, and a v3 server which saves the Global Settings writes the v3 columns again, after which the next v4 server refuses to start. Once the last v3 server and worker have stopped, run both helpers again from a later migration. `migrateTrackInventoryToStores` fills the movements recorded in between, and each helper copies its setting again if a v3 server saved it.
 
 ## After migrating
 

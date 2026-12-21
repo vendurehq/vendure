@@ -98,7 +98,7 @@ export { OrderPricingUpgradePreview, previewOrderPricingUpgrade } from './v4_0_o
 export { OrderStoresMigrationResult, OrdersWithoutMarket, migrateOrdersToStores } from './v4_0_order_stores';
 export {
     OutOfStockThresholdMigrationResult,
-    migrateOutOfStockThresholdToChannels,
+    migrateOutOfStockThresholdToStores,
 } from './v4_0_out_of_stock_threshold';
 export {
     PaymentMethodCopy,
@@ -196,7 +196,7 @@ export {
     previewTimestamptzMigrationFromSchema,
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
-export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
+export { TrackInventoryMigrationResult, migrateTrackInventoryToStores } from './v4_0_track_inventory';
 export { customerPoolPreset } from './v4_0_upgrade_decisions';
 export type {
     CustomerPoolPreset,
