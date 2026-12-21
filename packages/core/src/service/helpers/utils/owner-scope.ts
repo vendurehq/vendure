@@ -65,28 +65,6 @@ export function getDefaultCreateOwner(ctx: RequestContext): OwnerColumnValues {
 
 /**
  * @description
- * True if the entity's base data may be edited in the context without a global permission: in a
- * global context, or when the context's Store owns the entity. A Seller context edits only its
- * Seller's own entities.
- *
- * @internal
- */
-export function canEditOwned(ctx: RequestContext, entity: Owned): boolean {
-    if (ctx.isSellerContext) {
-        return entity.ownerSellerId != null && idsAreEqual(entity.ownerSellerId, ctx.sellerId);
-    }
-    if (ctx.isGlobal) {
-        return true;
-    }
-    return (
-        entity.ownerSellerId == null &&
-        entity.ownerStoreId != null &&
-        idsAreEqual(entity.ownerStoreId, ctx.storeId)
-    );
-}
-
-/**
- * @description
  * The owner of an entity as the Admin API `Owner` type returns it.
  *
  * @internal
