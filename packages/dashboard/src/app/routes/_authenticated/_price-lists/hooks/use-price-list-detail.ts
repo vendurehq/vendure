@@ -58,6 +58,7 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
             enabled: true,
             percentageAdjustment: null,
             targets: [{ type: 'public', targetId: null }],
+            customFields: {},
         }),
         setValuesForUpdate: entity => ({
             id: entity.id,
@@ -71,6 +72,7 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
             enabled: entity.enabled,
             percentageAdjustment: entity.percentageAdjustment,
             targets: entity.targets,
+            customFields: entity.customFields,
         }),
         transformCreateInput: input => ({
             ...input,

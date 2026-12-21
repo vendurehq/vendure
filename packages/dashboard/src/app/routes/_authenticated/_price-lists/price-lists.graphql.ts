@@ -25,6 +25,7 @@ export const priceListFragment = graphql(`
             type
             targetId
         }
+        customFields
     }
 `);
 
