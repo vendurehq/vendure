@@ -300,8 +300,10 @@ async function dumpMysql(connection, database, file) {
         dateStrings: true,
         supportBigNumbers: true,
         bigNumberStrings: true,
-        // JSON columns as their text, which an INSERT takes back
-        typeCast: (field, next) => (field.type === 'JSON' ? field.string('utf8') : next()),
+        // JSON columns as their text, which an INSERT takes back. MariaDB stores JSON as LONGTEXT,
+        // and newer mysql2 releases parse it too (its extended type is json): a parsed JSON
+        // string was written back without its quotes and failed MariaDB's json_valid() check.
+        jsonStrings: true,
     });
     try {
         const out = [
