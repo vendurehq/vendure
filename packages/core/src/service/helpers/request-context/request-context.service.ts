@@ -634,7 +634,7 @@ export class RequestContextService {
      */
     private async findToken(
         ctx: RequestContext | undefined,
-        token: string | undefined,
+        token: string,
     ): Promise<SalesChannel | undefined> {
         if (!token) {
             return undefined;
@@ -950,7 +950,7 @@ export class RequestContextService {
         const mayBeGlobal =
             RequestContext.canBeGlobal(apiType, seller) &&
             (!sessionUser || this.userHasGlobalPermissionForRequest(sessionUser, requiredPermissions));
-        const token = this.getQueryOrHeader(req, salesChannelTokenKey);
+        const token = this.getQueryOrHeader(req, salesChannelTokenKey) ?? '';
         const salesChannel = await this.findToken(undefined, token);
         if (salesChannel?.storeId != null) {
             const storeScope = await this.requireStoreScope(undefined, salesChannel.storeId);
