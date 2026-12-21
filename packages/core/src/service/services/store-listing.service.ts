@@ -5,7 +5,6 @@ import {
     SetCollectionsStoreListingInput,
     SetProductsStoreListingInput,
     SetProductVariantsStoreListingInput,
-    StockLocationsToStoresInput,
     StoreListingListOptions,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
@@ -23,7 +22,6 @@ import { Collection } from '../../entity/collection/collection.entity';
 import { Listing } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
-import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { ProductStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
 import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
@@ -33,7 +31,6 @@ import { CollectionService } from './collection.service';
 import { ProductVariantService } from './product-variant.service';
 import { ProductService } from './product.service';
 import { RoleService } from './role.service';
-import { StockLocationService } from './stock-location.service';
 
 /**
  * @description
@@ -73,8 +70,7 @@ export interface ProductVariantStoreListing {
 
 /**
  * @description
- * Reads and sets where Products, ProductVariants, Collections and StockLocations are listed, by
- * Store id. It lists the Stores the active administrator reads the catalog of. It checks the
+ * Reads and sets where Products, ProductVariants and Collections are listed, by Store id. It lists the Stores the active administrator reads the catalog of. It checks the
  * permissions in each Store, then writes through the Store methods of the services, such as
  * `ProductService.assignProductsToStore()`, which publish the same events. Any Store can be unlisted
  * from, the default one too.
@@ -94,7 +90,6 @@ export class StoreListingService {
         private productService: ProductService,
         private productVariantService: ProductVariantService,
         private collectionService: CollectionService,
-        private stockLocationService: StockLocationService,
     ) {}
 
     /**
@@ -297,48 +292,6 @@ export class StoreListingService {
             }
         }
         return this.collectionService.findByIds(ctx, input.collectionIds);
-    }
-
-    /**
-     * @description
-     * Assigns the StockLocations to each of the Stores, with
-     * `StockLocationService.assignStockLocationsToStore()`.
-     */
-    async assignStockLocationsToStores(
-        ctx: RequestContext,
-        input: StockLocationsToStoresInput,
-    ): Promise<StockLocation[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [Permission.UpdateStockLocation]);
-        let result: StockLocation[] = [];
-        for (const store of stores) {
-            result = await this.stockLocationService.assignStockLocationsToStore(
-                ctx,
-                input.stockLocationIds,
-                store.id,
-            );
-        }
-        return result;
-    }
-
-    /**
-     * @description
-     * Removes the StockLocations from each of the Stores, with
-     * `StockLocationService.removeStockLocationsFromStore()`.
-     */
-    async removeStockLocationsFromStores(
-        ctx: RequestContext,
-        input: StockLocationsToStoresInput,
-    ): Promise<StockLocation[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [Permission.DeleteStockLocation]);
-        let result: StockLocation[] = [];
-        for (const store of stores) {
-            result = await this.stockLocationService.removeStockLocationsFromStore(
-                ctx,
-                input.stockLocationIds,
-                store.id,
-            );
-        }
-        return result;
     }
 
     private async getProductListingsIn(

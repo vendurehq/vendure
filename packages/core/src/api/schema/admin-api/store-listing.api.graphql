@@ -39,13 +39,6 @@ type Mutation {
     Since 4.0.0
     """
     setCollectionsStoreListing(input: SetCollectionsStoreListingInput!): [Collection!]!
-    "Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0"
-    assignStockLocationsToStores(input: StockLocationsToStoresInput!): [StockLocation!]!
-    """
-    Removes StockLocations from Stores, named by id. Needs DeleteStockLocation in each Store. A
-    location can't be removed from the Store which owns it: that is an error. Since 4.0.0
-    """
-    removeStockLocationsFromStores(input: StockLocationsToStoresInput!): [StockLocation!]!
 }
 
 """
@@ -146,7 +139,3 @@ input SetCollectionsStoreListingInput {
     status: StoreListingStatus!
 }
 
-input StockLocationsToStoresInput {
-    stockLocationIds: [ID!]!
-    storeIds: [ID!]!
-}

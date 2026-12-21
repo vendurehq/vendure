@@ -8,6 +8,13 @@ type Mutation {
     updateStockLocation(input: UpdateStockLocationInput!): StockLocation!
     deleteStockLocation(input: DeleteStockLocationInput!): DeletionResponse!
     deleteStockLocations(input: [DeleteStockLocationInput!]!): [DeletionResponse!]!
+    "Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0"
+    assignStockLocationsToStores(input: StockLocationsToStoresInput!): [StockLocation!]!
+    """
+    Removes StockLocations from Stores, named by id. Needs DeleteStockLocation in each Store. A
+    location can't be removed from the Store which owns it: that is an error. Since 4.0.0
+    """
+    removeStockLocationsFromStores(input: StockLocationsToStoresInput!): [StockLocation!]!
 }
 
 # Generated at runtime
@@ -43,4 +50,9 @@ input DeleteStockLocationInput {
 extend type StockLocation {
     "The Store which owns the location and edits it and its stock"
     owner: Owner
+}
+
+input StockLocationsToStoresInput {
+    stockLocationIds: [ID!]!
+    storeIds: [ID!]!
 }

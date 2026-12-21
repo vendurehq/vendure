@@ -5,6 +5,7 @@ import {
     DeletionResponse,
     DeletionResult,
     Permission,
+    StockLocationsToStoresInput,
     UpdateStockLocationInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -433,6 +434,82 @@ export class StockLocationService {
         return {
             result: DeletionResult.DELETED,
         };
+    }
+
+    /**
+     * @description
+     * Assigns the StockLocations to each of the Stores, with
+     * {@link StockLocationService.assignStockLocationsToStore}. Requires the `UpdateStockLocation`
+     * permission in each Store, checked before anything is written.
+     *
+     * @since 4.0.0
+     */
+    async assignStockLocationsToStores(
+        ctx: RequestContext,
+        input: StockLocationsToStoresInput,
+    ): Promise<StockLocation[]> {
+        let result: StockLocation[] = [];
+        for (const storeId of await this.getStoreIdsOrThrow(
+            ctx,
+            input.storeIds,
+            Permission.UpdateStockLocation,
+        )) {
+            result = await this.assignStockLocationsToStore(ctx, input.stockLocationIds, storeId);
+        }
+        return result;
+    }
+
+    /**
+     * @description
+     * Removes the StockLocations from each of the Stores, with
+     * {@link StockLocationService.removeStockLocationsFromStore}. Requires the
+     * `DeleteStockLocation` permission in each Store, checked before anything is written.
+     *
+     * @since 4.0.0
+     */
+    async removeStockLocationsFromStores(
+        ctx: RequestContext,
+        input: StockLocationsToStoresInput,
+    ): Promise<StockLocation[]> {
+        let result: StockLocation[] = [];
+        for (const storeId of await this.getStoreIdsOrThrow(
+            ctx,
+            input.storeIds,
+            Permission.DeleteStockLocation,
+        )) {
+            result = await this.removeStockLocationsFromStore(ctx, input.stockLocationIds, storeId);
+        }
+        return result;
+    }
+
+    /**
+     * The ids of the Stores, once each, after checking that each exists and that the user has the
+     * permission in it.
+     */
+    private async getStoreIdsOrThrow(
+        ctx: RequestContext,
+        storeIds: ID[],
+        permission: Permission,
+    ): Promise<ID[]> {
+        const ids = unique(storeIds);
+        for (const storeId of ids) {
+            if (
+                !(await this.roleService.userHasPermissionsFresh(ctx, [permission], {
+                    kind: 'store',
+                    storeId,
+                }))
+            ) {
+                throw new ForbiddenError();
+            }
+        }
+        const stores = await this.connection
+            .getRepository(ctx, Store)
+            .find({ where: { id: In(ids) }, select: { id: true } });
+        const missing = ids.find(id => !stores.some(store => idsAreEqual(store.id, id)));
+        if (missing != null) {
+            throw new EntityNotFoundError('Store', missing);
+        }
+        return ids;
     }
 
     /**
