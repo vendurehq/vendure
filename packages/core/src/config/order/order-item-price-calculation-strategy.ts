@@ -35,7 +35,10 @@ import { Buyer } from '../catalog/product-variant-buyer-price-strategy';
  *   setCustomerForDraftOrder, or a login that gives the guest Order to a Customer (on all order lines)
  *
  * When the strategy throws an {@link UnpurchasableVariantError} for an order line that is already in the Order, the
- * line keeps its current price, except on a currency change of the Order. This also applies to `modifyOrder`. For a
+ * line keeps its current price, except on a currency change of the Order. A result whose `price` is `null` or
+ * `undefined` counts as such an error, with the reason `PRICE_MISSING` when the variant has no price in the
+ * Store, and `NO_BUYER_PRICE` otherwise. A strategy that returns `productVariant.listPrice` gives this result
+ * for a variant without a price in the Store. This also applies to `modifyOrder`. For a
  * new order line, the line is not added: `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder` and `modifyOrder`
  * return a `VariantNotPurchasableError` with the reason of the error.
  *

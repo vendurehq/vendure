@@ -756,6 +756,36 @@ describe('Order modification', () => {
             }
         });
 
+        // A variant without any price in the Store has no buyer price either: its line keeps the
+        // price it was bought at, as a line without a buyer price does
+        it('adjustOrderLines keeps the price of a line whose variant has no price left', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const line = order!.lines[0];
+            const entries = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceListEntry);
+            const prices = await entries.find({
+                where: { productVariantId: line.productVariant.id.replace('T_', '') as any },
+            });
+            expect(prices.length).toBeGreaterThan(0);
+            await entries.remove(prices.map(price => entries.create({ ...price })));
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        adjustOrderLines: [{ orderLineId: line.id, quantity: line.quantity + 1 }],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                const modified = modifyOrder.lines.find(l => l.id === line.id);
+                expect(modified?.quantity).toBe(line.quantity + 1);
+                expect(modified?.unitPriceWithTax).toBe(line.unitPriceWithTax);
+            } finally {
+                await entries.save(prices);
+            }
+        });
+
         it('adjustOrderLines insufficient stock', async () => {
             const { order } = await adminClient.query(getOrderDocument, {
                 id: orderId,
