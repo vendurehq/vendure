@@ -317,8 +317,15 @@ export class StockMovementService {
             ctx,
             orderLines.map(line => line.productVariantId),
         );
-        for (const lineRow of lines) {
-            const orderLine = orderLines.find(line => idsAreEqual(line.id, lineRow.orderLineId));
+        // Locations are selected from persisted movements. Sales in this batch
+        // are saved together, so select once per line to avoid reusing stock.
+        const quantities = new Map<string, number>();
+        for (const line of lines) {
+            const id = line.orderLineId.toString();
+            quantities.set(id, (quantities.get(id) ?? 0) + line.quantity);
+        }
+        for (const [orderLineId, quantity] of quantities) {
+            const orderLine = orderLines.find(line => idsAreEqual(line.id, orderLineId));
             if (!orderLine) {
                 continue;
             }
@@ -328,11 +335,7 @@ export class StockMovementService {
                 orderLine.productVariantId,
                 { includeSoftDeleted: true },
             );
-            const saleLocations = await this.stockLocationService.getSaleLocations(
-                ctx,
-                orderLine,
-                lineRow.quantity,
-            );
+            const saleLocations = await this.stockLocationService.getSaleLocations(ctx, orderLine, quantity);
             for (const saleLocation of saleLocations) {
                 const sale = new Sale({
                     productVariant,

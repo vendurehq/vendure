@@ -2042,6 +2042,23 @@ describe('Stock control', () => {
             expect(releases[0].quantity).toBe(4 - sold);
         });
 
+        it('consumes each allocation once when a sale repeats the same order line', async () => {
+            const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
+            const orderLineId = lineId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const connection = server.app.get(TransactionalConnection);
+            const movements = server.app.get(StockMovementService);
+
+            const sales = await connection.withTransaction(ctx, txCtx =>
+                movements.createSalesForOrder(txCtx, [
+                    { orderLineId, quantity: 1 },
+                    { orderLineId, quantity: 2 },
+                ]),
+            );
+            await expectAllocatedDelta(0, 0);
+            expect(sales.map(sale => sale.quantity)).toEqual([-1, -2]);
+        });
+
         it('a second sale uses the remaining allocation and cancellation restores each location', async () => {
             const { lineId } = await placeOrderAllocatedAtTwoLocations(3);
             const orderLineId = lineId.replace(/^T_/, '');
