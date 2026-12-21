@@ -38,8 +38,12 @@ import { VendureEntity } from '../../entity/base/base.entity';
  *   `getCount`, `getExists`, `getRawMany`, `getRawOne`, `getRawAndEntities`, and `stream`.
  *
  * This covers all standard data access paths including `ListQueryBuilder.build()`,
- * `findOneInChannel()`, and `findByIdsInChannel()`, which all use `getRepository(ctx, ...)`
+ * `findOneInStore()`, and `findByIdsInStore()`, which all use `getRepository(ctx, ...)`
  * internally.
+ *
+ * The row-level constraints are added to Vendure's own Store, owner, pool and Seller filters,
+ * which apply whatever the strategy does. A strategy can narrow what a read returns, but not
+ * widen it.
  *
  * @example
  * ```ts
