@@ -20,7 +20,7 @@ test.beforeAll(async ({ browser }) => {
     fixtures = await ScopeFixtures.open(browser);
     crudStoreId = await fixtures.createStore(`e2e-markets-crud-${suffix}`);
     // A Store which sells the global catalog, so that its Markets can exclude global products
-    storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL' });
+    storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL_EXCEPT' });
 });
 
 test.afterAll(async () => {

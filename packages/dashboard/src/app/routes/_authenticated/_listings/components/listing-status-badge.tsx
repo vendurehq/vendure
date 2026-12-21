@@ -18,7 +18,7 @@ export function ListingStatusBadge({ status }: Readonly<ListingStatusBadgeProps>
             {status === 'PENDING' ? (
                 <Trans>Pending</Trans>
             ) : status === 'LISTED' ? (
-                <Trans>Approved</Trans>
+                <Trans>Listed</Trans>
             ) : status === 'PAUSED' ? (
                 <Trans>Paused</Trans>
             ) : (

@@ -43,7 +43,7 @@ function StoreListingStatusBadge({
 function SellerListingStatusBadge({ status }: Readonly<{ status: SellerListingStatus }>) {
     const { t } = useLingui();
     const tone = status === 'LISTED' ? 'success' : status === 'PENDING' ? 'warning' : 'neutral';
-    const label = status === 'LISTED' ? t`Approved` : status === 'PENDING' ? t`Pending` : t`Paused`;
+    const label = status === 'LISTED' ? t`Listed` : status === 'PENDING' ? t`Pending` : t`Paused`;
     return <StatusBadge tone={tone}>{label}</StatusBadge>;
 }
 

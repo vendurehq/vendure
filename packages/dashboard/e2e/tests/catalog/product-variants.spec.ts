@@ -2234,7 +2234,7 @@ test.describe('purchasable status of variants', () => {
 
                 const secondStoreCode = `e2e-purch-store-b-${stamp}`;
                 const secondStoreId = await fixtures.createStore(secondStoreCode, {
-                    globalCatalog: 'SELECTED',
+                    globalCatalog: 'ONLY',
                 });
                 await fixtures.gql(
                     `mutation ($input: SetProductVariantsStoreListingInput!) {

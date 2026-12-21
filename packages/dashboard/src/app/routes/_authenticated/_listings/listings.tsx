@@ -194,7 +194,7 @@ function ListingList() {
                     title: t`Status`,
                     options: [
                         { label: t`Pending`, value: 'PENDING' },
-                        { label: t`Approved`, value: 'LISTED' },
+                        { label: t`Listed`, value: 'LISTED' },
                         { label: t`Paused`, value: 'PAUSED' },
                     ],
                 },
@@ -217,7 +217,7 @@ function ListingList() {
                 </ActionBarItem>
             ) : null}
             {canCreateListing && sellerId ? (
-                <ActionBarItem itemId="create-listing-button" requiresPermission={['UpdateListing']}>
+                <ActionBarItem itemId="create-listing-button" requiresPermission={['CreateListing']}>
                     <NewListingDialog
                         open={newDialogOpen}
                         onOpenChange={setNewDialogOpen}

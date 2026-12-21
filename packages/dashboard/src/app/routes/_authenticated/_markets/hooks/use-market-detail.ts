@@ -116,7 +116,7 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
         ...detail,
         creatingNewEntity,
         canUpdate: hasPermissions(['UpdateSettings', 'UpdateMarket']),
-        exclusions: {
+        assortment: {
             storeId: detail.entity?.storeId ?? '',
             productIds: detail.entity?.assortmentProductIds ?? [],
             variantIds: detail.entity?.assortmentVariantIds ?? [],

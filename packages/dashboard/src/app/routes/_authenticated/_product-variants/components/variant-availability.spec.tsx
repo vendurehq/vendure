@@ -220,7 +220,7 @@ describe('VariantAvailability', () => {
         expect(row('availability-row-europe-austria').dataset.outcome).toBe('NOT_IN_MARKET');
         // The same sentence as the purchasable status of the variant list.
         expect(row('availability-row-europe-austria').textContent).toContain(
-            'This Market excludes the variant or its product.',
+            'The assortment of this Market does not offer the variant.',
         );
         expect(link('availability-row-europe-austria', 'Open the Market').getAttribute('href')).toBe(
             '/markets/at?variantId=v1',
