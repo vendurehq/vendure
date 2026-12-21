@@ -2,7 +2,7 @@
 /**
  * The cost of a pricing run of the `OrderPricingRunner` with `DefaultOrderPricingStrategy`
  * (working copy, six steps, snapshot and invariant checks), on its own (`priceOrder`) and with the
- * snapshot written to the order (`priceAndStore`). The baseline for OSS-1838.
+ * snapshot written to the order (`priceAndStore`).
  *
  * Each order has an item and an order promotion, 2 shipping lines and a surcharge, with mocked
  * services. It runs under core's `bench` target, not `test`:
@@ -133,7 +133,6 @@ describe('order pricing run', () => {
         const promotions = createPromotions();
         const results: Record<string, unknown> = {};
         for (const size of SIZES) {
-            // No request, so the runner's request cache is off and every run prices.
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const order = createBenchOrder(ctx, size);
             const run = { changedLineIds: [], reason: 'cart' as const, options: {}, promotions };

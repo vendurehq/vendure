@@ -30,7 +30,7 @@ To price an Order from your own code and save it, call [`OrderService.repriceOrd
 const priced = await this.orderService.repriceOrder(ctx, order, { reason: 'cart' });
 ```
 
-Within one request, an Order is priced at most once for the same inputs: a second run with the same lines, codes, addresses, shipping, surcharges, reason and options returns the result of the first.
+Each call runs the strategy, also when the Order and the inputs are the same as in an earlier run of the request. `input.fingerprint` is a hash of those inputs, which a strategy can use as the key of its own cache.
 
 ### The pricing status
 
@@ -210,7 +210,7 @@ As a guide, a pricing run of the default strategy takes these times at the media
 
 A large Order is priced faster than in v3, and a small one takes a fraction of a millisecond more. With `taxRounding: 'rate-group'`, the tax of every line is calculated again after each change, and a run of 200 lines takes about 20 ms.
 
-An external system is usually the larger cost. A layer that passes `linePrices` asks the external system once per run, the default strategy calls `calculateOrderTaxLines()` once per run, and Vendure prices an Order at most once per request for the same inputs. Across requests, cache the external system's answers in your strategy, for example by order and contents. Vendure doesn't skip a run when nothing changed, because catalog prices can change without the Order changing.
+An external system is usually the larger cost. A layer that passes `linePrices` asks the external system once per run, the default strategy calls `calculateOrderTaxLines()` once per run, and Vendure runs the strategy again when a request prices the same Order twice. Within a request, cache the answers by `input.fingerprint`, for example in the `RequestContextCacheService`. It keeps a failed call too, so later runs of the request get the same error: to ask again instead, catch the error and remove the entry with `delete()`. Across requests, cache the external system's answers in your strategy, for example by order and contents. Vendure doesn't skip a run when nothing changed, because catalog prices can change without the Order changing.
 
 ## Replacing the strategy
 

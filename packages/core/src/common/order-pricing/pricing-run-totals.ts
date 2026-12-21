@@ -1,9 +1,8 @@
 import { OrderTaxRounding } from '../../config/tax/order-tax-rounding';
 import { Order, OrderLine } from '../../entity';
+import { TaxRateLine } from '../tax-utils';
 
-import { priceReadState, readWithFrozenPriceInputs } from './frozen-price-reads';
 import { lineRateTaxLines, PricedPart, pricingRunTotals, rateTaxAmounts } from './group-rounded-tax';
-import { TaxRateLine } from './order-price-snapshot-types';
 import { cachedPriceValues } from './part-price-cache';
 import { orderLinePriceValues, RateBasedOrderTotals } from './price-arithmetic';
 
@@ -35,14 +34,9 @@ export function recalculatePricingRunTotals(
             part.taxLines = taxLines.map(taxLine => ({ ...taxLine, amount: 0 }));
         }
     }
-    const { totals, amounts, shares } = readWithFrozenPriceInputs(order, () => {
-        const runTotals = pricingRunTotals(order, taxRounding);
-        return {
-            totals: runTotals,
-            amounts: rateTaxAmounts(order, taxRounding),
-            shares: taxRounding === 'line' ? lineSharesOf(order, runTotals) : undefined,
-        };
-    });
+    const totals = pricingRunTotals(order, taxRounding);
+    const amounts = rateTaxAmounts(order, taxRounding);
+    const shares = taxRounding === 'line' ? lineSharesOf(order, totals) : undefined;
     for (const [part, taxLines] of amounts) {
         part.taxLines = taxLines;
     }
@@ -67,10 +61,8 @@ export function recalculatePricingRunLine(order: Order, line: OrderLine, taxRoun
     if (!shares || !previous) {
         return recalculatePricingRunTotals(order, taxRounding);
     }
-    const { share, taxLines } = readWithFrozenPriceInputs(order, () => ({
-        share: lineShareOf(order, line),
-        taxLines: lineRateTaxLines(order, line),
-    }));
+    const share = lineShareOf(line);
+    const taxLines = lineRateTaxLines(order, line);
     if (!share) {
         return recalculatePricingRunTotals(order, taxRounding);
     }
@@ -88,8 +80,8 @@ function setTotals(order: Order, totals: RateBasedOrderTotals) {
     order.shippingWithTax = totals.shippingWithTax;
 }
 
-function lineShareOf(order: Order, line: OrderLine): { net: number; gross: number } | undefined {
-    const values = cachedPriceValues(line, orderLinePriceValues, priceReadState(order).epoch);
+function lineShareOf(line: OrderLine): { net: number; gross: number } | undefined {
+    const values = cachedPriceValues(line, orderLinePriceValues);
     const share = { net: values.proratedLinePrice, gross: values.proratedLinePriceWithTax };
     return Number.isSafeInteger(share.net) && Number.isSafeInteger(share.gross) ? share : undefined;
 }
@@ -100,7 +92,7 @@ function lineSharesOf(order: Order, totals: RateBasedOrderTotals): LineShares | 
     }
     const lines = new Map<OrderLine, { net: number; gross: number }>();
     for (const line of order.lines ?? []) {
-        const share = lineShareOf(order, line);
+        const share = lineShareOf(line);
         if (!share) {
             return undefined;
         }

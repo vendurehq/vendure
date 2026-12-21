@@ -154,6 +154,38 @@ export interface PendingStrategyLineChanges {
     shortfalls: StrategyLineShortfall[];
 }
 
+type ModificationError = JustErrorResults<ModifyOrderResult>;
+
+/** The state that the phases of one `OrderModifier.modifyOrder()` call share. */
+interface ModificationRun {
+    /** The context in the Order's Market, in which the Order is priced. */
+    ctx: RequestContext;
+    /** The context in the Order's Store, in which saleable stock is judged. */
+    stockCtx: RequestContext;
+    /** The input, with a row for each line of an adjusted kit group. */
+    input: ModifyOrderInput;
+    order: Order;
+    modification: OrderModification;
+    /** The units of the Order so far, for the `orderItemsLimit`. */
+    itemsCount: number;
+    /** The lines that the pricing run prices again. */
+    updatedLineIds: ID[];
+    /** One per refund of the input. Each lowered line adds its cancelled units to every one. */
+    refunds: RefundOrderInput[];
+    /** The lowered lines, which keep the values that the cancellation stored. */
+    keptLines: OrderLinePriceResult[];
+}
+
+/** The lowered quantities of a modification, priced as a cancellation of the stored Order. */
+interface ModificationReductions {
+    /** The quantity of each line as stored, by line ID. */
+    storedQuantities: Map<string, number>;
+    /** The units that each lowered line loses. */
+    rows: OrderLineInput[];
+    /** The price of cancelling `rows`, when there are any. */
+    pricing?: OrderCancellationPricing;
+}
+
 /**
  * @description
  * This helper is responsible for modifying the contents of an Order.
@@ -1051,17 +1083,22 @@ export class OrderModifier {
         return orderLinesAreAllCancelled(fullOrder);
     }
 
+    /**
+     * Applies a modification to an Order in the `Modifying` state, in phases: the kit groups are
+     * expanded to their lines, the lowered quantities are priced as a cancellation, then the items
+     * are added, the lines adjusted, the Surcharges, addresses and coupon codes applied, and the
+     * Order priced. A dry run stops there; otherwise the refunds are made and the modification is
+     * saved.
+     */
     async modifyOrder(
         requestCtx: RequestContext,
         input: ModifyOrderInput,
         order: Order,
     ): Promise<
-        | JustErrorResults<ModifyOrderResult>
-        | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
+        ModificationError | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
     > {
         // The Order is priced in its own Market, whichever Market the request is in
         const ctx = await this.requestContextService.forOrderMarket(requestCtx, order);
-        const { dryRun } = input;
         const modification = new OrderModification({
             order,
             note: input.note || '',
@@ -1075,8 +1112,99 @@ export class OrderModifier {
         if (this.noChangesSpecified(input)) {
             return new NoChangesSpecifiedError();
         }
-        // The units of a kit change the quantity of each line of its group by the same number of
-        // kits. A line of a group is not adjusted by itself.
+        const { adjustedGroups, ...expanded } = await this.expandGroupAdjustments(ctx, order, input);
+        input = expanded.input;
+        const { promotionFreezeStrategy } = this.configService.orderOptions;
+        // Decided on the Order as it was paid for, before anything below changes it
+        const freezePromotions = await promotionFreezeStrategy.shouldFreezePromotions(ctx, order, input);
+        if (freezePromotions && changesCouponCodes(order, input)) {
+            // A coupon code only has an effect through its Promotion, which a freeze does not apply
+            throw new UserInputError('error.modify-order-freeze-promotions-coupon-codes-conflict');
+        }
+        // The pricing strategy treats a line without an initialListPrice as new, and refuses it
+        // when it has no buyer price. A line that an earlier modification added may have none, so
+        // every line the Order has before this one is marked as priced.
+        for (const line of order.lines) {
+            line.initialListPrice ??= line.listPrice;
+        }
+        const refundInputArray = Array.isArray(input.refunds)
+            ? input.refunds
+            : input.refund
+              ? [input.refund]
+              : [];
+        const run: ModificationRun = {
+            ctx,
+            // Saleable stock is judged in the Order's Store, not the Administrator's, and the lock
+            // is taken in the same Store so it covers the variants the check treats as tracked.
+            stockCtx: await this.requestContextService.forOrder(ctx, order.id),
+            input,
+            order,
+            modification,
+            itemsCount: summate(order.lines, 'quantity'),
+            updatedLineIds: [],
+            refunds: refundInputArray.map(refund => ({
+                lines: [],
+                paymentId: refund.paymentId,
+                amount: refund.amount,
+                reason: refund.reason || input.note,
+            })),
+            keptLines: [],
+        };
+        await this.lockStockLevelsForModification(run.stockCtx, order, input);
+
+        const reductions = await this.priceReductions(run);
+        const addError = await this.addModificationItems(run);
+        if (addError) {
+            return addError;
+        }
+        await this.cancelReductions(run, reductions);
+        const adjustError = await this.adjustModificationLines(run, reductions.pricing);
+        if (adjustError) {
+            return adjustError;
+        }
+        await this.applyGroupQuantities(ctx, adjustedGroups);
+        const newSurcharges = this.addModificationSurcharges(run);
+        await this.applyAddressChanges(run);
+        const couponError = await this.applyModificationCouponCodes(run);
+        if (couponError) {
+            return couponError;
+        }
+        const pricingError = await this.priceModification(run, freezePromotions, newSurcharges);
+        if (pricingError) {
+            return pricingError;
+        }
+        if (input.dryRun) {
+            return { order, modification, promotionsFrozen: freezePromotions };
+        }
+        return this.commitModification(run, initialTotalWithTax, freezePromotions);
+    }
+
+    /**
+     * Stores the new number of kits of each group whose lines the modification adjusted.
+     */
+    private async applyGroupQuantities(
+        ctx: RequestContext,
+        adjustedGroups: Array<{ group: OrderLineGroup; quantity: number }>,
+    ): Promise<void> {
+        for (const { group, quantity } of adjustedGroups) {
+            group.quantity = quantity;
+            await this.connection.getRepository(ctx, OrderLineGroup).update(group.id, { quantity });
+        }
+    }
+
+    /**
+     * The units of a kit change the quantity of each line of its group by the same number of
+     * kits. Returns the input with a row for each line of the adjusted groups. A line of a group is
+     * not adjusted by itself.
+     */
+    private async expandGroupAdjustments(
+        ctx: RequestContext,
+        order: Order,
+        input: ModifyOrderInput,
+    ): Promise<{
+        input: ModifyOrderInput;
+        adjustedGroups: Array<{ group: OrderLineGroup; quantity: number }>;
+    }> {
         for (const { orderLineId } of input.adjustOrderLines ?? []) {
             if (order.lines.find(line => idsAreEqual(line.id, orderLineId))?.groupId != null) {
                 throw new UserInputError('error.order-modification-cannot-adjust-group-line', {
@@ -1094,43 +1222,19 @@ export class OrderModifier {
                 groupRows.push({ orderLineId: line.id, quantity: Math.max(line.quantity + change, 0) });
             }
         }
-        if (groupRows.length) {
-            input = { ...input, adjustOrderLines: [...(input.adjustOrderLines ?? []), ...groupRows] };
-        }
-        const { orderItemsLimit, promotionFreezeStrategy } = this.configService.orderOptions;
-        // Decided on the Order as it was paid for, before anything below changes it
-        const freezePromotions = await promotionFreezeStrategy.shouldFreezePromotions(ctx, order, input);
-        if (freezePromotions && changesCouponCodes(order, input)) {
-            // A coupon code only has an effect through its Promotion, which a freeze does not apply
-            throw new UserInputError('error.modify-order-freeze-promotions-coupon-codes-conflict');
-        }
-        // The pricing strategy treats a line without an initialListPrice as new, and refuses it
-        // when it has no buyer price. A line that an earlier modification added may have none, so
-        // every line the Order has before this one is marked as priced.
-        for (const line of order.lines) {
-            line.initialListPrice ??= line.listPrice;
-        }
-        let currentItemsCount = summate(order.lines, 'quantity');
-        const updatedOrderLineIds: ID[] = [];
-        const refundInputArray = Array.isArray(input.refunds)
-            ? input.refunds
-            : input.refund
-              ? [input.refund]
-              : [];
-        const refundInputs: RefundOrderInput[] = refundInputArray.map(refund => ({
-            lines: [],
-            paymentId: refund.paymentId,
-            amount: refund.amount,
-            reason: refund.reason || input.note,
-        }));
+        return {
+            input: groupRows.length
+                ? { ...input, adjustOrderLines: [...(input.adjustOrderLines ?? []), ...groupRows] }
+                : input,
+            adjustedGroups,
+        };
+    }
 
-        // Saleable stock is judged in the Order's Store, not the Administrator's, and the lock is
-        // taken in the same Store so it covers the variants the check treats as tracked.
-        const stockCtx = await this.requestContextService.forOrder(ctx, order.id);
-        await this.lockStockLevelsForModification(stockCtx, order, input);
-
-        // The lowered quantities are priced together, against the Order as stored and before any
-        // line is added or raised, so a refused cancellation is known before anything is written
+    /**
+     * The lowered quantities are priced together, against the Order as stored and before any
+     * line is added or raised, so a refused cancellation is known before anything is written.
+     */
+    private async priceReductions({ ctx, input, order }: ModificationRun): Promise<ModificationReductions> {
         const storedQuantities = new Map(order.lines.map(line => [String(line.id), line.quantity]));
         // Each row is priced against the stored quantity, so a line can be adjusted only once
         const adjustedLineIds = new Set<string>();
@@ -1142,27 +1246,33 @@ export class OrderModifier {
             }
             adjustedLineIds.add(String(orderLineId));
         }
-        const reductions: OrderLineInput[] = [];
+        const rows: OrderLineInput[] = [];
         for (const { orderLineId, quantity } of input.adjustOrderLines ?? []) {
             const storedQuantity = storedQuantities.get(String(orderLineId));
             if (storedQuantity != null && 0 <= quantity && quantity < storedQuantity) {
-                reductions.push({ orderLineId, quantity: storedQuantity - quantity });
+                rows.push({ orderLineId, quantity: storedQuantity - quantity });
             }
         }
-        let reductionPricing: OrderCancellationPricing | undefined;
-        if (reductions.length) {
-            const storedOrder = await this.connection.getEntityOrThrow(ctx, Order, order.id, {
-                relations: CANCELLATION_ORDER_RELATIONS,
-            });
-            reductionPricing = await this.orderPricingRunner.priceCancellation(ctx, storedOrder, {
-                cancelled: reductions,
-                cancelShipping: false,
-            });
-            if ('increase' in reductionPricing) {
-                throw new UserInputError('errorResult.CANCELLATION_WOULD_INCREASE_TOTAL_ERROR');
-            }
+        if (!rows.length) {
+            return { storedQuantities, rows };
         }
+        const storedOrder = await this.connection.getEntityOrThrow(ctx, Order, order.id, {
+            relations: CANCELLATION_ORDER_RELATIONS,
+        });
+        const pricing = await this.orderPricingRunner.priceCancellation(ctx, storedOrder, {
+            cancelled: rows,
+            cancelShipping: false,
+        });
+        if ('increase' in pricing) {
+            throw new UserInputError('errorResult.CANCELLATION_WOULD_INCREASE_TOTAL_ERROR');
+        }
+        return { storedQuantities, rows, pricing };
+    }
 
+    /** Adds the `addItems` of the input, a kit as the lines of its group. */
+    private async addModificationItems(run: ModificationRun): Promise<ModificationError | undefined> {
+        const { ctx, stockCtx, input, order, modification } = run;
+        const { orderItemsLimit } = this.configService.orderOptions;
         for (const row of input.addItems ?? []) {
             const { productVariantId, quantity } = row;
             if (quantity < 0) {
@@ -1195,10 +1305,10 @@ export class OrderModifier {
                     { lockStockLevels: true },
                 );
                 const units = kitQuantity * summate(components, 'quantity');
-                if (orderItemsLimit < currentItemsCount + units) {
+                if (orderItemsLimit < run.itemsCount + units) {
                     return new OrderLimitError({ maxItems: orderItemsLimit });
                 } else {
-                    currentItemsCount += units;
+                    run.itemsCount += units;
                 }
                 if (kitQuantity < quantity) {
                     return new InsufficientStockError({ quantityAvailable: kitQuantity, order });
@@ -1213,7 +1323,7 @@ export class OrderModifier {
                     kitGroup,
                     kitGroup.quantity + quantity,
                 )) {
-                    updatedOrderLineIds.push(kitLine.id);
+                    run.updatedLineIds.push(kitLine.id);
                     const kitModificationLine = await this.connection
                         .getRepository(ctx, OrderModificationLine)
                         .save(
@@ -1234,7 +1344,7 @@ export class OrderModifier {
                 sellerId,
             );
             // The allocation in updateOrderLineQuantity runs in this transaction, so the check
-            // re-reads the rows locked by lockStockLevelsForModification() above.
+            // re-reads the rows locked by lockStockLevelsForModification().
             const correctedQuantity = await this.constrainQuantityToSaleable(
                 stockCtx,
                 orderLine.productVariant,
@@ -1243,15 +1353,15 @@ export class OrderModifier {
                 0,
                 { lockStockLevels: true, sellerId },
             );
-            if (orderItemsLimit < currentItemsCount + correctedQuantity) {
+            if (orderItemsLimit < run.itemsCount + correctedQuantity) {
                 return new OrderLimitError({ maxItems: orderItemsLimit });
             } else {
-                currentItemsCount += correctedQuantity;
+                run.itemsCount += correctedQuantity;
             }
             if (correctedQuantity < quantity) {
                 return new InsufficientStockError({ quantityAvailable: correctedQuantity, order });
             }
-            updatedOrderLineIds.push(orderLine.id);
+            run.updatedLineIds.push(orderLine.id);
             const initialQuantity = orderLine.quantity;
             await this.updateOrderLineQuantity(ctx, orderLine, initialQuantity + correctedQuantity, order);
 
@@ -1260,7 +1370,16 @@ export class OrderModifier {
                 .save(new OrderModificationLine({ orderLine, quantity: correctedQuantity }));
             modification.lines.push(orderModificationLine);
         }
+    }
 
+    /**
+     * Cancels the units of the lowered lines, as `priceReductions()` priced them. A line can't be
+     * both added to and adjusted.
+     */
+    private async cancelReductions(
+        { ctx, input, order }: ModificationRun,
+        { storedQuantities, rows, pricing }: ModificationReductions,
+    ) {
         for (const { orderLineId } of input.adjustOrderLines ?? []) {
             const line = order.lines.find(l => idsAreEqual(l.id, orderLineId));
             if (line && line.quantity !== storedQuantities.get(String(line.id))) {
@@ -1270,12 +1389,12 @@ export class OrderModifier {
                 });
             }
         }
-        if (reductions.length) {
+        if (rows.length) {
             const cancelResult = await this.cancelPricedOrderByOrderLines(
                 ctx,
                 { orderId: order.id },
-                reductions,
-                reductionPricing,
+                rows,
+                pricing,
             );
             if (isGraphQlErrorResult(cancelResult)) {
                 // The quantities were checked above, so this is a bug. A thrown error rolls the
@@ -1283,9 +1402,18 @@ export class OrderModifier {
                 throw new InternalServerError(cancelResult.message);
             }
         }
+    }
 
-        // The lowered lines, which keep the values that the cancellation stored
-        const keptLines: OrderLinePriceResult[] = [];
+    /**
+     * Applies the `adjustOrderLines` of the input. A lowered line keeps the values that the
+     * cancellation stored, and its units are added to each refund.
+     */
+    private async adjustModificationLines(
+        run: ModificationRun,
+        reductionPricing: ModificationReductions['pricing'],
+    ): Promise<ModificationError | undefined> {
+        const { ctx, stockCtx, input, order, modification, keptLines } = run;
+        const { orderItemsLimit } = this.configService.orderOptions;
         for (const row of input.adjustOrderLines ?? []) {
             const { orderLineId, quantity } = row;
             if (quantity < 0) {
@@ -1298,7 +1426,7 @@ export class OrderModifier {
             const initialLineQuantity = orderLine.quantity;
             let correctedQuantity = quantity;
             if (initialLineQuantity < quantity) {
-                // See the comment on the addItems loop above.
+                // See the comment on the stock check in addModificationItems().
                 const additionalQuantity = await this.constrainQuantityToSaleable(
                     stockCtx,
                     orderLine.productVariant,
@@ -1309,12 +1437,12 @@ export class OrderModifier {
                 );
                 correctedQuantity = initialLineQuantity + additionalQuantity;
             }
-            const resultingOrderTotalQuantity = currentItemsCount + correctedQuantity - orderLine.quantity;
+            // The count already holds the line's stored quantity, so only the difference is added
+            const resultingOrderTotalQuantity = run.itemsCount + correctedQuantity - initialLineQuantity;
             if (orderItemsLimit < resultingOrderTotalQuantity) {
                 return new OrderLimitError({ maxItems: orderItemsLimit });
-            } else {
-                currentItemsCount += correctedQuantity;
             }
+            run.itemsCount = resultingOrderTotalQuantity;
             if (correctedQuantity < quantity) {
                 return new InsufficientStockError({ quantityAvailable: correctedQuantity, order });
             } else {
@@ -1323,9 +1451,9 @@ export class OrderModifier {
                     patchEntity(orderLine, { customFields });
                 }
                 if (quantity < initialLineQuantity) {
-                    // The units were cancelled above, with the other lowered quantities.
-                    // cancelOrderByOrderLines() stores the reduced line on its own copy of the
-                    // line. This copy is saved below, so it takes the same stored values. The
+                    // The units were cancelled by cancelReductions(), with the other lowered
+                    // quantities. cancelOrderByOrderLines() stores the reduced line on its own copy
+                    // of the line. This copy is saved later, so it takes the same stored values. The
                     // strategy keeps them, unless the line's custom fields changed.
                     const kept =
                         reductionPricing && 'snapshot' in reductionPricing
@@ -1354,7 +1482,7 @@ export class OrderModifier {
                 if (correctedQuantity < initialLineQuantity) {
                     const qtyDelta = initialLineQuantity - correctedQuantity;
 
-                    refundInputs.forEach(ri => {
+                    run.refunds.forEach(ri => {
                         ri.lines?.push({
                             orderLineId: orderLine.id,
                             quantity: qtyDelta,
@@ -1363,14 +1491,16 @@ export class OrderModifier {
                 }
             }
             if (!keptLines.some(l => idsAreEqual(l.orderLineId, orderLine.id))) {
-                updatedOrderLineIds.push(orderLine.id);
+                run.updatedLineIds.push(orderLine.id);
             }
         }
-        for (const { group, quantity } of adjustedGroups) {
-            group.quantity = quantity;
-            await this.connection.getRepository(ctx, OrderLineGroup).update(group.id, { quantity });
-        }
+    }
 
+    /**
+     * Adds the `surcharges` of the input to the Order. They are saved once the Order is priced with
+     * them, so a Surcharge that would make the total negative is refused before it is written.
+     */
+    private addModificationSurcharges({ input, order }: ModificationRun): Surcharge[] {
         const newSurcharges: Surcharge[] = [];
         for (const surchargeInput of input.surcharges ?? []) {
             const taxLines =
@@ -1384,8 +1514,6 @@ export class OrderModifier {
                           ),
                       ]
                     : [];
-            // Saved once the Order is priced with it, so a Surcharge that would make the total
-            // negative is refused before it is written
             const surcharge = new Surcharge({
                 sku: surchargeInput.sku || '',
                 description: surchargeInput.description,
@@ -1397,7 +1525,10 @@ export class OrderModifier {
             order.surcharges.push(surcharge);
             newSurcharges.push(surcharge);
         }
+        return newSurcharges;
+    }
 
+    private async applyAddressChanges({ ctx, input, order, modification }: ModificationRun) {
         if (input.updateShippingAddress) {
             order.shippingAddress = {
                 ...order.shippingAddress,
@@ -1434,58 +1565,77 @@ export class OrderModifier {
             // The lines added above were priced with the tax Zone of the old addresses
             this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
         }
+    }
 
-        if (input.couponCodes) {
-            const canonicalCouponCodes: string[] = [];
-            for (const couponCode of input.couponCodes) {
-                const existingCouponCode = order.couponCodes.find(cc => couponCodesMatch(cc, couponCode));
-                if (existingCouponCode) {
-                    // The code is already on the Order, and clients send the Order's codes with every
-                    // modification. Validating it again would reject any modification once its
-                    // Promotion has been disabled or has ended. It would also count this Order
-                    // against the code's per-customer usage limit.
-                    if (!canonicalCouponCodes.some(cc => couponCodesMatch(cc, existingCouponCode))) {
-                        canonicalCouponCodes.push(existingCouponCode);
-                    }
-                    continue;
+    /** Sets the `couponCodes` of the input on the Order, validating the codes it doesn't have yet. */
+    private async applyModificationCouponCodes({
+        ctx,
+        input,
+        order,
+    }: ModificationRun): Promise<ModificationError | undefined> {
+        if (!input.couponCodes) {
+            return;
+        }
+        const canonicalCouponCodes: string[] = [];
+        for (const couponCode of input.couponCodes) {
+            const existingCouponCode = order.couponCodes.find(cc => couponCodesMatch(cc, couponCode));
+            if (existingCouponCode) {
+                // The code is already on the Order, and clients send the Order's codes with every
+                // modification. Validating it again would reject any modification once its
+                // Promotion has been disabled or has ended. It would also count this Order
+                // against the code's per-customer usage limit.
+                if (!canonicalCouponCodes.some(cc => couponCodesMatch(cc, existingCouponCode))) {
+                    canonicalCouponCodes.push(existingCouponCode);
                 }
-                const validationResult = await this.promotionService.validateCouponCode(
-                    ctx,
-                    couponCode,
-                    order.customer && order.customer.id,
-                );
-                if (isGraphQlErrorResult(validationResult)) {
-                    return validationResult as
-                        | CouponCodeExpiredError
-                        | CouponCodeInvalidError
-                        | CouponCodeLimitError;
-                }
-                const canonicalCode = validationResult.couponCode;
-                if (!canonicalCouponCodes.some(cc => couponCodesMatch(cc, canonicalCode))) {
-                    canonicalCouponCodes.push(canonicalCode);
-                }
+                continue;
+            }
+            const validationResult = await this.promotionService.validateCouponCode(
+                ctx,
+                couponCode,
+                order.customer && order.customer.id,
+            );
+            if (isGraphQlErrorResult(validationResult)) {
+                return validationResult as
+                    | CouponCodeExpiredError
+                    | CouponCodeInvalidError
+                    | CouponCodeLimitError;
+            }
+            const canonicalCode = validationResult.couponCode;
+            if (!canonicalCouponCodes.some(cc => couponCodesMatch(cc, canonicalCode))) {
+                canonicalCouponCodes.push(canonicalCode);
+            }
+            await this.historyService.createHistoryEntryForOrder({
+                ctx,
+                orderId: order.id,
+                type: HistoryEntryType.ORDER_COUPON_APPLIED,
+                data: { couponCode: canonicalCode, promotionId: validationResult.id },
+            });
+        }
+        for (const existingCouponCode of order.couponCodes) {
+            if (!canonicalCouponCodes.some(cc => couponCodesMatch(cc, existingCouponCode))) {
+                // An existing coupon code has been removed
                 await this.historyService.createHistoryEntryForOrder({
                     ctx,
                     orderId: order.id,
-                    type: HistoryEntryType.ORDER_COUPON_APPLIED,
-                    data: { couponCode: canonicalCode, promotionId: validationResult.id },
+                    type: HistoryEntryType.ORDER_COUPON_REMOVED,
+                    data: { couponCode: existingCouponCode },
                 });
             }
-            for (const existingCouponCode of order.couponCodes) {
-                if (!canonicalCouponCodes.some(cc => couponCodesMatch(cc, existingCouponCode))) {
-                    // An existing coupon code has been removed
-                    await this.historyService.createHistoryEntryForOrder({
-                        ctx,
-                        orderId: order.id,
-                        type: HistoryEntryType.ORDER_COUPON_REMOVED,
-                        data: { couponCode: existingCouponCode },
-                    });
-                }
-            }
-            order.couponCodes = canonicalCouponCodes;
         }
+        order.couponCodes = canonicalCouponCodes;
+    }
 
-        const updatedOrderLines = order.lines.filter(l => updatedOrderLineIds.includes(l.id));
+    /**
+     * Sets the chosen ShippingMethods, prices the Order with the changed lines and saves the new
+     * Surcharges and the lines. Returns an error when the result can't be kept; the resolver then
+     * rolls the modification back.
+     */
+    private async priceModification(
+        { ctx, input, order, modification, updatedLineIds, keptLines }: ModificationRun,
+        freezePromotions: boolean,
+        newSurcharges: Surcharge[],
+    ): Promise<ModificationError | undefined> {
+        const updatedOrderLines = order.lines.filter(l => updatedLineIds.includes(l.id));
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
         const promotions = await this.getPromotionCandidates(ctx, order, activePromotionsPre);
         const shippingMethodSelections = input.shippingMethods;
@@ -1531,11 +1681,10 @@ export class OrderModifier {
             ? await this.orderPricingRunner.priceAndStoreWithNewSurcharge(ctx, order, pricingRun)
             : await this.orderPricingRunner.priceAndStore(ctx, order, pricingRun);
         if (priced instanceof OrderTotalWouldBeNegativeError) {
-            // The resolver rolls the modification back
             return priced;
         }
         if (priced.snapshot.status === 'estimate') {
-            // A placed Order keeps final prices; the resolver rolls the modification back
+            // A placed Order keeps final prices
             return new OrderPricingEstimateError({ problems: priced.snapshot.problems ?? [] });
         }
         const pricingResult = priced.result;
@@ -1546,7 +1695,7 @@ export class OrderModifier {
         if (shippingMethodsSet) {
             // applyShipping() falls back to another option or method when the chosen option is not
             // offered, and the chosen options of an Order whose shipping is kept may no longer be
-            // offered. Both are refused here; the resolver then rolls the modification back.
+            // offered. Both are refused here.
             const refused = shippingRecalculated
                 ? !shippingMethodsSet.selectionKept(order.shippingLines)
                 : (pricingResult.problems ?? []).some(problem => problem.shippingLineId != null);
@@ -1560,23 +1709,29 @@ export class OrderModifier {
         if (orderCustomFields) {
             patchEntity(order, { customFields: orderCustomFields });
         }
+    }
 
-        if (dryRun) {
-            return { order, modification, promotionsFrozen: freezePromotions };
-        }
-
-        // Create the actual modification and commit all changes
+    /**
+     * Makes the refunds of a lowered total, and saves the modification and the Order.
+     */
+    private async commitModification(
+        { ctx, input, order, modification, refunds }: ModificationRun,
+        initialTotalWithTax: number,
+        freezePromotions: boolean,
+    ): Promise<
+        ModificationError | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
+    > {
         const newTotalWithTax = order.totalWithTax;
         const delta = newTotalWithTax - initialTotalWithTax;
         if (delta < 0) {
-            if (refundInputs.length === 0) {
+            if (refunds.length === 0) {
                 return new RefundPaymentIdMissingError();
             }
             // If there are multiple refunds, we select the largest one as the
             // "primary" refund to associate with the OrderModification.
-            const primaryRefund = refundInputs.slice().sort((a, b) => (b.amount || 0) - (a.amount || 0))[0];
+            const primaryRefund = refunds.slice().sort((a, b) => (b.amount || 0) - (a.amount || 0))[0];
 
-            for (const refundInput of refundInputs) {
+            for (const refundInput of refunds) {
                 const existingPayments = await this.getOrderPayments(ctx, order.id);
                 const payment = existingPayments.find(p => idsAreEqual(p.id, refundInput.paymentId));
                 if (payment) {
@@ -1604,8 +1759,7 @@ export class OrderModifier {
         const createdModification = await this.connection
             .getRepository(ctx, OrderModification)
             .save(modification);
-        // OSS-1836: the prices were recalculated, so stamp the order even when its totals didn't
-        // change.
+        // The prices were recalculated, so the Order is stamped even when its totals didn't change
         order.pricingUpdatedAt = new Date();
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });

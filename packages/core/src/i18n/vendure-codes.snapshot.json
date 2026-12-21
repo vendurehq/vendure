@@ -13,6 +13,7 @@
         "core.api-key-role-channel-not-assigned",
         "core.available-currency-codes-must-include-default",
         "core.buyer-price-preview-no-selections",
+        "core.buyer-price-preview-tax-unavailable",
         "core.buyer-price-preview-too-many-changes",
         "core.buyer-price-preview-too-many-contexts",
         "core.buyer-price-preview-too-many-quantities",

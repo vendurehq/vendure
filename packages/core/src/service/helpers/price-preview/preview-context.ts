@@ -6,6 +6,7 @@ import type { ID } from '@vendure/common/lib/shared-types';
 import type { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext, RequestContextScope } from '../../../api/common/request-context';
+import { InternalServerError } from '../../../common/error/errors';
 import type { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import type { Order } from '../../../entity/order/order.entity';
 import type { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -48,8 +49,17 @@ export interface ResolvedSource {
  */
 export type PreviewResolutionKind = 'catalog' | 'buyer';
 
-/** @internal The selected destination cannot be evaluated without a real Order. */
-export class PreviewTaxUnavailableError extends Error {}
+/**
+ * @internal
+ * The tax of the selected destination cannot be estimated without a real Order. The offer preview
+ * catches it and leaves the offer out. When a strategy lets it through elsewhere, it reaches the
+ * client as an internal server error with a message that says why.
+ */
+export class PreviewTaxUnavailableError extends InternalServerError {
+    constructor() {
+        super('error.buyer-price-preview-tax-unavailable');
+    }
+}
 
 /**
  * The only way pricing and gate code reads a buyer price preview. Each module that reads price

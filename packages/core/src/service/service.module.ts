@@ -21,6 +21,7 @@ import { FacetValueChecker } from './helpers/facet-value-checker/facet-value-che
 import { FulfillmentStateMachine } from './helpers/fulfillment-state-machine/fulfillment-state-machine';
 import { ListQueryBuilder } from './helpers/list-query-builder/list-query-builder';
 import { LocaleStringHydrator } from './helpers/locale-string-hydrator/locale-string-hydrator';
+import { OrderMarketFollower } from './helpers/order-market-follower/order-market-follower';
 import { OrderMerger } from './helpers/order-merger/order-merger';
 import { OrderModifier } from './helpers/order-modifier/order-modifier';
 import { OrderPricingRunner } from './helpers/order-pricing/order-pricing-runner';
@@ -167,6 +168,7 @@ const helpers = [
     OrderStateMachine,
     FulfillmentStateMachine,
     OrderMerger,
+    OrderMarketFollower,
     OrderModifier,
     OrderPurchasabilityChecker,
     OrderSplitter,

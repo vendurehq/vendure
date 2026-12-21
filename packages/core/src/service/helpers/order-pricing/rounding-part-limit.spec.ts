@@ -1,10 +1,10 @@
 import { CurrencyCode, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
-import type { RequestContext } from '../../api/common/request-context';
-import type { Order } from '../../entity/order/order.entity';
-import type { OrderPriceSnapshot } from '../../service/helpers/order-pricing/order-price-snapshot';
+import type { RequestContext } from '../../../api/common/request-context';
+import type { Order } from '../../../entity/order/order.entity';
 
+import type { OrderPriceSnapshot } from './order-price-snapshot';
 import { applyRoundingPartLimit, countTaxLines, smallestCurrencyUnit } from './rounding-part-limit';
 
 const taxLine = { description: 'VAT', taxRate: 19, amount: 0 };

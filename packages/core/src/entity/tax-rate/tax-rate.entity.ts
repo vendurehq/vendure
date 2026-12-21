@@ -1,8 +1,7 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
-import { TaxRateLine } from '../../common/order-pricing/order-price-snapshot-types';
-import { grossPriceOf, netPriceOf, taxComponentOf, taxPayableOn } from '../../common/tax-utils';
+import { grossPriceOf, netPriceOf, taxComponentOf, taxPayableOn, TaxRateLine } from '../../common/tax-utils';
 import { Owned } from '../../common/types/common-types';
 import { idsAreEqual } from '../../common/utils';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';

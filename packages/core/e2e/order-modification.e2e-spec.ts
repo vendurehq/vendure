@@ -848,6 +848,34 @@ describe('Order modification', () => {
             expect(modifyOrder.errorCode).toBe(ErrorCode.ORDER_LIMIT_ERROR);
             await assertOrderIsUnchanged(order!);
         });
+
+        it('adjustOrderLines counts only the added units of each line against the order limit', async () => {
+            const { order } = await adminClient.query(getOrderDocument, {
+                id: orderId,
+            });
+            const [first, second] = order!.lines;
+            const total = order!.lines.reduce((sum, line) => sum + line.quantity, 0);
+            const { orderOptions } = server.app.get(ConfigService);
+            const configuredLimit = orderOptions.orderItemsLimit;
+            orderOptions.orderItemsLimit = total + 2;
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: true,
+                        orderId,
+                        adjustOrderLines: [
+                            { orderLineId: first.id, quantity: first.quantity + 1 },
+                            { orderLineId: second.id, quantity: second.quantity + 1 },
+                        ],
+                    },
+                });
+                orderWithModificationsGuard.assertSuccess(modifyOrder);
+                expect(modifyOrder.lines.reduce((sum, line) => sum + line.quantity, 0)).toBe(total + 2);
+            } finally {
+                orderOptions.orderItemsLimit = configuredLimit;
+            }
+            await assertOrderIsUnchanged(order!);
+        });
     });
 
     describe('dry run', () => {

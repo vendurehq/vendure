@@ -417,14 +417,16 @@ function checkCancelledShares(
 
 /**
  * Finds a part by its ID. A part without an ID (one of a mock Order, or one not saved yet) is
- * matched by its position, and only to a part which has no ID either.
+ * matched by its position, and only to a part which has no ID either. The parts of a result are
+ * usually in the order of the Order's, so the part at the same position is tried first: a search
+ * for each part would make pricing quadratic in the number of lines.
  */
 function findPart<T extends { id: ID }>(items: T[] | undefined, id: ID | undefined, index: number) {
-    if (id != null) {
-        return (items ?? []).find(part => idsAreEqual(part.id, id));
-    }
     const item = items?.[index];
-    return item && item.id == null ? item : undefined;
+    if (id == null) {
+        return item && item.id == null ? item : undefined;
+    }
+    return item && idsAreEqual(item.id, id) ? item : (items ?? []).find(part => idsAreEqual(part.id, id));
 }
 
 /**
