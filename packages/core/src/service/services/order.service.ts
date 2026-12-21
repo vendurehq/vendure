@@ -106,7 +106,6 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
-import { marketSellsInto } from '../../config/market/market-resolution-strategy';
 import {
     OrderPricingOptions,
     OrderPricingPrevious,
@@ -122,7 +121,6 @@ import { withEagerRelationPaths } from '../../connection/with-eager-relation-pat
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
-import { Market } from '../../entity/market/market.entity';
 import { OrderLineGroup } from '../../entity/order-line-group/order-line-group.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
@@ -134,7 +132,6 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Refund } from '../../entity/refund/refund.entity';
-import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Session } from '../../entity/session/session.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
@@ -153,6 +150,7 @@ import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-even
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OrderMarketFollower } from '../helpers/order-market-follower/order-market-follower';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
 import { setDryRunLineGroups } from '../helpers/order-modifier/dry-run-line-groups';
 import { KitComponent, OrderModifier, StrategyLineShortfall } from '../helpers/order-modifier/order-modifier';
@@ -202,11 +200,9 @@ import { PaymentMethodService } from './payment-method.service';
 import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
-import { SalesChannelService } from './sales-channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
 import { StockReservationService } from './stock-reservation.service';
-import { StoreService } from './store.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -331,9 +327,8 @@ export class OrderService implements OnApplicationBootstrap {
         private stockLevelService: StockLevelService,
         private requestContextService: RequestContextService,
         private stockReservationService: StockReservationService,
-        private salesChannelService: SalesChannelService,
-        private storeService: StoreService,
         private orderPurchasabilityChecker: OrderPurchasabilityChecker,
+        private orderMarketFollower: OrderMarketFollower,
     ) {}
 
     /** @internal */
@@ -753,39 +748,6 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
-     * A Shop API Order without lines follows the Market of the request, as an Order created in
-     * this request would be in it. Once it has lines its Market is fixed, and only
-     * `setOrderMarket()` moves it.
-     */
-    private async followRequestMarketWhileEmpty(ctx: RequestContext, order: Order): Promise<void> {
-        const market = ctx.market;
-        if (
-            ctx.apiType !== 'shop' ||
-            !market ||
-            order.lines.length ||
-            idsAreEqual(order.marketId, market.id) ||
-            (order.storeId != null && !idsAreEqual(order.storeId, market.storeId))
-        ) {
-            return;
-        }
-        // An Order with a shipping address which the Market does not ship to stays in its Market
-        const countryCode = order.shippingAddress?.countryCode;
-        if (countryCode && !(await this.shipsToCountry(ctx, order, market, countryCode))) {
-            return;
-        }
-        // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
-        await this.connection.getRepository(ctx, Order).update(order.id, {
-            storeId: market.storeId,
-            marketId: market.id,
-            currencyCode: market.currencyCode,
-        });
-        order.storeId = market.storeId;
-        order.marketId = market.id;
-        order.market = market;
-        order.currencyCode = market.currencyCode;
-    }
-
-    /**
      * @description
      * Updates the custom fields of an Order.
      */
@@ -881,39 +843,9 @@ export class OrderService implements OnApplicationBootstrap {
         if (idsAreEqual(order.marketId, marketId)) {
             return order;
         }
-        const storeId = order.storeId ?? ctx.store?.id;
-        const market =
-            storeId != null &&
-            (await this.storeService.getStoreMarkets(ctx, storeId)).find(m => idsAreEqual(m.id, marketId));
-        if (!market) {
-            throw new EntityNotFoundError('Market', marketId);
-        }
-        await this.assertMarketAllowedInSalesChannel(ctx, order, market);
+        const market = await this.orderMarketFollower.getMarketToMoveTo(ctx, order, marketId);
         const previousCurrencyCode = order.currencyCode;
-        // The lines are checked as the Order would be in the new Market
-        const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
-        const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
-        // A line of a kit is checked as its kit
-        const groups = await this.orderPurchasabilityChecker.getGroupsOfLines(ctx, order.lines);
-        for (const line of order.lines.filter(l => l.quantity > 0)) {
-            const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
-            const error = await this.orderPurchasabilityChecker.findUnpurchasableLine(
-                ctx,
-                order,
-                [
-                    {
-                        variant: group?.productVariant ?? line.productVariant,
-                        quantity: group?.quantity ?? line.quantity,
-                        customFields: line.customFields,
-                        sellerId: line.sellerId ?? null,
-                    },
-                ],
-                target,
-            );
-            if (error) {
-                unpurchasable.push({ line, error });
-            }
-        }
+        const unpurchasable = await this.orderMarketFollower.findLinesUnpurchasableIn(ctx, order, market);
         if (unpurchasable.length && !options.removeUnpurchasable) {
             return new OrderLinesNotPurchasableError({
                 lines: unpurchasable.map(({ line, error }) => ({
@@ -924,7 +856,10 @@ export class OrderService implements OnApplicationBootstrap {
             });
         }
         const countryCode = order.shippingAddress?.countryCode;
-        if (countryCode && !(await this.shipsToCountry(ctx, order, market, countryCode))) {
+        if (
+            countryCode &&
+            !(await this.orderMarketFollower.shipsToCountry(ctx, order, market, countryCode))
+        ) {
             return new ShippingCountryNotInMarketError({ countryCode, marketCode: market.code });
         }
         const removedLines = unpurchasable.map(({ line }) => line);
@@ -932,16 +867,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (interceptorError) {
             return interceptorError;
         }
-        // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
-        await this.connection.getRepository(ctx, Order).update(order.id, {
-            storeId: market.storeId,
-            marketId: market.id,
-            currencyCode: market.currencyCode,
-        });
-        order.storeId = market.storeId;
-        order.marketId = market.id;
-        order.market = market;
-        order.currencyCode = market.currencyCode;
+        await this.orderMarketFollower.moveToMarket(ctx, order, market);
         const input: RepriceOrderInput = {
             reason: 'cart',
             changedLines: order.lines,
@@ -965,39 +891,6 @@ export class OrderService implements OnApplicationBootstrap {
         }
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
-    }
-
-    /**
-     * Checks that `market` is allowed by the SalesChannel of a non-Admin request (or the Order's
-     * SalesChannel when the context carries none). Admin contexts may move an Order to any Market
-     * of its Store.
-     */
-    private async assertMarketAllowedInSalesChannel(
-        ctx: RequestContext,
-        order: Order,
-        market: Market,
-    ): Promise<void> {
-        if (ctx.apiType === 'admin') {
-            return;
-        }
-        const salesChannel =
-            ctx.salesChannel ??
-            (order.salesChannelId != null
-                ? await this.connection.getRepository(ctx, SalesChannel).findOne({
-                      where: { id: order.salesChannelId },
-                      relations: { allowedMarkets: true },
-                  })
-                : undefined);
-        if (!salesChannel) {
-            return;
-        }
-        const allowedMarkets = await this.salesChannelService.getAllowedMarkets(ctx, salesChannel);
-        if (allowedMarkets.length && !allowedMarkets.some(m => idsAreEqual(m.id, market.id))) {
-            throw new UserInputError('error.market-not-allowed-in-sales-channel', {
-                marketCode: market.code,
-                salesChannelCode: salesChannel.code,
-            });
-        }
     }
 
     /**
@@ -1048,7 +941,7 @@ export class OrderService implements OnApplicationBootstrap {
      * @since 4.0.0
      */
     async followRequestSalesChannel(ctx: RequestContext, order: Order): Promise<Order> {
-        if (!this.isInAnotherSalesChannelOfItsStore(ctx, order)) {
+        if (!this.orderMarketFollower.isInAnotherSalesChannelOfItsStore(ctx, order)) {
             return order;
         }
         return this.connection.withTransaction(ctx, async txCtx => {
@@ -1056,24 +949,9 @@ export class OrderService implements OnApplicationBootstrap {
             // Order one after the other
             await this.lockOrders(txCtx, [order.id]);
             const lockedOrder = await this.getOrderOrThrow(txCtx, order.id);
-            const salesChannel = txCtx.salesChannel;
-            if (!salesChannel || !this.isInAnotherSalesChannelOfItsStore(txCtx, lockedOrder)) {
-                return lockedOrder;
+            if (await this.orderMarketFollower.moveToRequestSalesChannel(txCtx, lockedOrder)) {
+                await this.checkOrderLines(txCtx, lockedOrder);
             }
-            const previousSalesChannelId = lockedOrder.salesChannelId ?? null;
-            // The Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
-            await this.connection
-                .getRepository(txCtx, Order)
-                .update(lockedOrder.id, { salesChannelId: salesChannel.id });
-            lockedOrder.salesChannelId = salesChannel.id;
-            lockedOrder.salesChannel = salesChannel;
-            await this.historyService.createHistoryEntryForOrder({
-                ctx: txCtx,
-                orderId: lockedOrder.id,
-                type: HistoryEntryType.ORDER_SALES_CHANNEL_UPDATED,
-                data: { previousSalesChannelId, newSalesChannelId: salesChannel.id },
-            });
-            await this.checkOrderLines(txCtx, lockedOrder);
             return lockedOrder;
         });
     }
@@ -1087,19 +965,6 @@ export class OrderService implements OnApplicationBootstrap {
         if (linesWithReason.length) {
             await this.checkOrderLines(ctx, order, { lines: linesWithReason });
         }
-    }
-
-    private isInAnotherSalesChannelOfItsStore(ctx: RequestContext, order: Order): boolean {
-        const salesChannel = ctx.salesChannel;
-        return (
-            ctx.apiType === 'shop' &&
-            salesChannel != null &&
-            order.active &&
-            order.state === 'AddingItems' &&
-            !idsAreEqual(order.salesChannelId, salesChannel.id) &&
-            order.storeId != null &&
-            idsAreEqual(order.storeId, salesChannel.storeId)
-        );
     }
 
     /**
@@ -1194,7 +1059,7 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
     ): Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        await this.followRequestMarketWhileEmpty(ctx, order);
+        await this.orderMarketFollower.followRequestMarketWhileEmpty(ctx, order);
         const errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> = [];
         const updatedOrderLines: OrderLine[] = [];
         const stockCtx = await this.getStockContextForOrderEdit(ctx, order.id);
@@ -1579,7 +1444,7 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
     ): Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        await this.followRequestMarketWhileEmpty(ctx, order);
+        await this.orderMarketFollower.followRequestMarketWhileEmpty(ctx, order);
         const errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> = [];
         const updatedOrderLines: OrderLine[] = [];
         const stockCtx = await this.getStockContextForOrderEdit(ctx, order.id);
@@ -2100,7 +1965,7 @@ export class OrderService implements OnApplicationBootstrap {
             return frozenError;
         }
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
-        await this.assertShipsToCountry(ctx, order, input.countryCode);
+        await this.orderMarketFollower.assertShipsToCountry(ctx, order, input.countryCode);
         const shippingAddress = { ...input, countryCode: input.countryCode, country: country.name };
         await this.connection.getRepository(ctx, Order).update(order.id, { shippingAddress });
         order.shippingAddress = shippingAddress;
@@ -2109,41 +1974,6 @@ export class OrderService implements OnApplicationBootstrap {
         // as needed.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
-    }
-
-    /**
-     * An Order is shipped to a country of its Market, unless the MarketResolutionStrategy accepts
-     * others: see `MarketResolutionStrategy.acceptsShippingCountry()`.
-     */
-    private async assertShipsToCountry(
-        ctx: RequestContext,
-        order: Order,
-        countryCode: string,
-    ): Promise<void> {
-        const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
-        const market = orderCtx.market;
-        if (market && !(await this.shipsToCountry(orderCtx, order, market, countryCode))) {
-            throw new UserInputError('error.shipping-country-not-in-market', {
-                countryCode,
-                marketCode: market.code,
-            });
-        }
-    }
-
-    /**
-     * Whether the Market ships the Order to the country, which is the case for a country of the
-     * Market, or one which `MarketResolutionStrategy.acceptsShippingCountry()` accepts.
-     */
-    private async shipsToCountry(
-        ctx: RequestContext,
-        order: Order,
-        market: Market,
-        countryCode: string,
-    ): Promise<boolean> {
-        const { marketResolutionStrategy } = this.configService.apiOptions;
-        return marketResolutionStrategy.acceptsShippingCountry
-            ? marketResolutionStrategy.acceptsShippingCountry(ctx, market, countryCode, order)
-            : marketSellsInto(market, countryCode);
     }
 
     /**
