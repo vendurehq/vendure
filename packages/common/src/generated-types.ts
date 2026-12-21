@@ -4468,13 +4468,11 @@ export type MutationDeleteOrderNoteArgs = {
 
 
 export type MutationDeletePaymentMethodArgs = {
-  force?: InputMaybe<Scalars['Boolean']['input']>;
   id: Scalars['ID']['input'];
 };
 
 
 export type MutationDeletePaymentMethodsArgs = {
-  force?: InputMaybe<Scalars['Boolean']['input']>;
   ids: Array<Scalars['ID']['input']>;
 };
 

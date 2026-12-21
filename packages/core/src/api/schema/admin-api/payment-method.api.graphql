@@ -22,12 +22,9 @@ type Mutation {
     "Update an existing PaymentMethod"
     updatePaymentMethod(input: UpdatePaymentMethodInput!): PaymentMethod!
     "Delete a PaymentMethod"
-    deletePaymentMethod(id: ID!, force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")): DeletionResponse!
+    deletePaymentMethod(id: ID!): DeletionResponse!
     "Delete multiple PaymentMethods"
-    deletePaymentMethods(
-        ids: [ID!]!
-        force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")
-    ): [DeletionResponse!]!
+    deletePaymentMethods(ids: [ID!]!): [DeletionResponse!]!
 }
 
 type PaymentMethodList implements PaginatedList {
