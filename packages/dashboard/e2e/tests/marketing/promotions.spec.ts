@@ -3,6 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { chooseOption } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
@@ -377,7 +378,7 @@ test.describe('The owner of a new Promotion', () => {
         await startInAllStores(page);
         const dp = await fillPromotion(page, `E2E Seller-owned promotion ${stamp}`);
 
-        await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+        await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Seller');
         await expect(page.getByTestId('new-entity-owner-note')).toHaveText(
             'Pick a Seller to create this for.',
         );

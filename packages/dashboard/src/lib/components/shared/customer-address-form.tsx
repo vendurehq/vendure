@@ -196,7 +196,14 @@ export function CustomerAddressForm<T>({
                         name="phoneNumber"
                         label={<Trans>Phone Number</Trans>}
                         render={({ field }) => (
-                            <Input type="tel" dir="ltr" className="text-left rtl:text-right" placeholder={t`Phone (optional)`} {...field} value={field.value || ''} />
+                            <Input
+                                type="tel"
+                                dir="ltr"
+                                className="text-left rtl:text-right"
+                                placeholder={t`Phone (optional)`}
+                                {...field}
+                                value={field.value || ''}
+                            />
                         )}
                     />
                 </div>

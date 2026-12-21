@@ -29,8 +29,8 @@ import {
     StockLocationMultiSelector,
 } from '../../../common/relation-multi-selectors.js';
 import { validateSettingsPageSearch } from '../../../common/store-search.js';
-import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
 import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
+import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
 import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,
@@ -269,7 +269,8 @@ function MarketDetail({ settingsPageStore }: Readonly<{ settingsPageStore: Setti
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity && (settingsPageStore.needsStore || settingsPageStore.storeId || variantId) ? (
+                {creatingNewEntity &&
+                (settingsPageStore.needsStore || settingsPageStore.storeId || variantId) ? (
                     <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
                         {settingsPageStore.needsStore ? (
                             <SettingsPageStorePicker value={settingsPageStore.storeId} />

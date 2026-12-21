@@ -124,7 +124,10 @@ export function useSettingsPageStore(
         pickedStoreId,
         firstStoreId: stores.items[0]?.id,
     });
-    return { ...settingsPageStore, pageScope: getSettingsPageScope({ scopes, record, storeId: pickedStoreId }) };
+    return {
+        ...settingsPageStore,
+        pageScope: getSettingsPageScope({ scopes, record, storeId: pickedStoreId }),
+    };
 }
 
 /**

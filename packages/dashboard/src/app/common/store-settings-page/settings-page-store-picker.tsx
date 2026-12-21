@@ -8,10 +8,5 @@ import { useSetStoreSearch } from '../store-search-scope.js';
  */
 export function SettingsPageStorePicker({ value }: Readonly<{ value: string | undefined }>) {
     const setStoreSearch = useSetStoreSearch();
-    return (
-        <StoreSelector
-            value={value}
-            onChange={storeId => setStoreSearch({ kind: 'STORE', storeId })}
-        />
-    );
+    return <StoreSelector value={value} onChange={storeId => setStoreSearch({ kind: 'STORE', storeId })} />;
 }

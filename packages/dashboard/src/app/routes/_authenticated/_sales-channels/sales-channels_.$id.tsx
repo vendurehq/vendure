@@ -25,8 +25,8 @@ import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-ite
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { validateSettingsPageSearch } from '../../../common/store-search.js';
-import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
 import { SettingsPageStoreLabel } from '../../../common/store-settings-page/settings-page-store-label.js';
+import { SettingsPageStorePicker } from '../../../common/store-settings-page/settings-page-store-picker.js';
 import { SettingsPageStoreScope } from '../../../common/store-settings-page/settings-page-store-scope.js';
 import {
     getSettingsPageScope,

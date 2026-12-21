@@ -25,7 +25,10 @@ vi.mock('@/vdb/hooks/use-display-locale.js', () => ({
 
 const containers: HTMLElement[] = [];
 
-async function renderMoneyInput(value: number | undefined, props: { allowEmpty?: boolean; type?: 'money' | 'percentage'; onBlur?: () => void } = {}) {
+async function renderMoneyInput(
+    value: number | undefined,
+    props: { allowEmpty?: boolean; type?: 'money' | 'percentage'; onBlur?: () => void } = {},
+) {
     const onChange = vi.fn();
     const container = document.createElement('div');
     document.body.appendChild(container);

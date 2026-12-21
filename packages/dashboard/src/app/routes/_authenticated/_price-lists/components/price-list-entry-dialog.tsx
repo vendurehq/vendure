@@ -126,10 +126,11 @@ export function PriceListEntryDialog({
                         </Field>
                     ) : (
                         <Field>
-                            <FieldLabel>
+                            <FieldLabel htmlFor="price-list-entry-percentage">
                                 <Trans>Percentage off</Trans>
                             </FieldLabel>
                             <MoneyInput
+                                id="price-list-entry-percentage"
                                 name="percentage"
                                 type="percentage"
                                 allowEmpty

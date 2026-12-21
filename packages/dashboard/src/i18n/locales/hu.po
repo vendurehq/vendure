@@ -340,6 +340,7 @@ msgid "Enter custom reason..."
 msgstr "Adjon meg egyéni indokot..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Type"
@@ -931,8 +932,8 @@ msgid "Visibility"
 msgstr "Láthatóság"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-msgid "Choose a Market"
-msgstr "Válasszon piacot"
+#~ msgid "Choose a Market"
+#~ msgstr "Válasszon piacot"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -3767,7 +3768,6 @@ msgid "Listings"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
-#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
 msgstr "Válasszon áruházat"
 
@@ -7965,7 +7965,7 @@ msgid "No results found."
 msgstr "Nincs találat."
 
 #: src/app/common/page-store-label.tsx
-#: src/app/common/settings-store/settings-store-label.tsx
+#: src/app/common/store-settings-page/settings-page-store-label.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -8421,6 +8421,7 @@ msgctxt "date-range"
 msgid "This week"
 msgstr "Ez a hét"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Change"
 msgstr "Módosítás"
@@ -9336,7 +9337,6 @@ msgstr "Másik piac, nem változik"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -9421,8 +9421,8 @@ msgid "Failed to update role"
 msgstr "Szerepkör frissítése sikertelen"
 
 #: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
-msgid "Currency of the copy"
-msgstr ""
+#~ msgid "Currency of the copy"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
@@ -10275,8 +10275,8 @@ msgid "Shipping Methods"
 msgstr "Szállítási módok"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "% off"
-msgstr "% kedvezmény"
+#~ msgid "% off"
+#~ msgstr "% kedvezmény"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxRefundable} refundable)"

@@ -1,6 +1,7 @@
 import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
+import { chooseOption, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { serveSettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
@@ -640,8 +641,12 @@ test.describe('price editor', () => {
         const dialog = adjustDialog(page);
         await expect(dialog.getByRole('heading', { name: 'Adjust 4 prices' })).toBeVisible();
         await expect(dialog).toContainText('Only fixed prices change.');
-        await expect(dialog.getByRole('option', { name: 'Increase by an amount' })).toBeDisabled();
-        await expect(dialog.getByRole('option', { name: 'Decrease by an amount' })).toBeDisabled();
+        const change = dialog.getByLabel('Change');
+        await change.click();
+        await expect(page.getByRole('option', { name: 'Increase by an amount' })).toBeDisabled();
+        await expect(page.getByRole('option', { name: 'Decrease by an amount' })).toBeDisabled();
+        await page.getByRole('option', { name: 'Increase by a percentage' }).click();
+        await expectPopupClosed(change);
         await expect(dialog).toContainText(
             'An amount needs prices in one currency. These are in EUR and GBP.',
         );
@@ -679,7 +684,7 @@ test.describe('price editor', () => {
         await variants.first().getByRole('checkbox').click();
         await page.getByRole('button', { name: 'Adjust prices' }).click();
         await expect(dialog.getByRole('heading', { name: 'Adjust 1 price' })).toBeVisible();
-        await dialog.getByLabel('Change').selectOption('decreaseAmount');
+        await chooseOption(dialog.getByLabel('Change'), 'Decrease by an amount');
         await dialog.getByLabel('Amount').fill('2500');
         await expect(dialog).toContainText('1 price would fall below zero');
         await expect(dialog.getByRole('button', { name: 'Adjust 1 price' })).toBeDisabled();
@@ -767,7 +772,7 @@ test.describe('price editor', () => {
             await page.getByRole('button', { name: 'Adjust prices' }).click();
             const adjust = adjustDialog(page);
             await expect(adjust.getByRole('heading', { name: 'Adjust 3 prices' })).toBeVisible();
-            await adjust.getByLabel('Change').selectOption('decreasePercent');
+            await chooseOption(adjust.getByLabel('Change'), 'Decrease by a percentage');
             await adjust.getByLabel('Percentage').fill('10');
             await adjust.getByRole('button', { name: 'Adjust 3 prices' }).click();
             await expect(cell(page, 0, 0)).toContainText('1,800.00');
