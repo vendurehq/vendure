@@ -7,6 +7,7 @@ import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity'
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { EntityLoaderService } from '../helpers/entity-loader/entity-loader.service';
 
 import { PriceListService } from './price-list.service';
 
@@ -44,6 +45,7 @@ describe('PriceListService DataLoader batching', () => {
                 ),
             ),
         };
+        const requestContextCache = new RequestContextCacheService();
         const service = new PriceListService(
             {} as any,
             connection as any,
@@ -53,7 +55,8 @@ describe('PriceListService DataLoader batching', () => {
             {} as any,
             productVariantService as any,
             {} as any,
-            new RequestContextCacheService(),
+            requestContextCache,
+            new EntityLoaderService(connection as any, requestContextCache),
             {} as any,
         );
         const ctx = {
