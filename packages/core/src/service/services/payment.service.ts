@@ -143,7 +143,7 @@ export class PaymentService {
             method,
             order,
         );
-        if (!this.paymentMethodService.isAvailableInMarket(ctx, paymentMethod, order)) {
+        if (!this.paymentMethodService.isAvailableFor(ctx, paymentMethod, order)) {
             return new IneligiblePaymentMethodError({ eligibilityCheckerMessage: undefined });
         }
         if (paymentMethod.checker && checker) {

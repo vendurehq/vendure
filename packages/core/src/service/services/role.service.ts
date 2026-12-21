@@ -25,20 +25,14 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { getAllPermissionsMetadata } from '../../common/constants';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
-import {
-    holdsAllPermissions,
-    holdsAnyPermission,
-    PermissionTarget,
-    scopeAsTarget,
-    ScopedPermissions,
-} from '../../common/permission-coverage';
-import { PermissionScope } from '../../common/permission-definition';
+import { holdsAllPermissions, holdsAnyPermission, ScopedPermissions } from '../../common/permission-coverage';
 import { permissionAppliesAt } from '../../common/permission-scopes';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { EntityOwner } from '../../connection/types';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { Role } from '../../entity/role/role.entity';
 import { EventBus } from '../../event-bus';
@@ -49,16 +43,18 @@ import {
     ResolvedUserPermissions,
     RolePermissionResolver,
 } from '../helpers/role-permission-resolver/role-permission-resolver';
-import { getDefaultCreateOwner, isReadableOwned } from '../helpers/utils/owner-scope';
+import {
+    getDefaultCreateOwner,
+    getOwnerOf,
+    isReadableOwned,
+    isSameOwner,
+    toOwnerColumns,
+} from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import {
-    getRoleOwnerScope,
-    GLOBAL_SCOPE,
-    isGlobalScope,
     ownerAllowsScope,
     RoleAssignmentPair,
-    RoleAssignmentScope,
-    scopesAreEqual,
+    getAssignmentScope,
 } from '../helpers/utils/role-assignment-scope';
 import { withLockIfSupported } from '../helpers/utils/with-lock-if-supported';
 
@@ -150,6 +146,8 @@ export class RoleService {
             .build(Role, options, {
                 relations: relations ?? [],
                 ctx,
+                // The Roles the active user may read or grant, of any owner (see getVisibleRoleIds())
+                owners: null,
             })
             .andWhere({ id: In(visibleRoleIds) })
             .getManyAndCount();
@@ -237,35 +235,22 @@ export class RoleService {
 
     /**
      * @description
-     * Returns true if the active user holds the permission for the target. See
-     * {@link RoleService.userHasAnyPermissionsOn}.
-     *
-     * @since 4.0.0
-     */
-    async userHasPermissionOn(
-        ctx: RequestContext,
-        target: PermissionTarget,
-        permission: Permission,
-    ): Promise<boolean> {
-        return this.userHasAnyPermissionsOn(ctx, target, [permission]);
-    }
-
-    /**
-     * @description
      * Returns true if the active user holds any of the permissions for the target, by the same rules
-     * as `RequestContext.userHasPermissions()`: `'global'` is covered by global role assignments
-     * only, a Store or Seller by global assignments and by those at that scope.
+     * as {@link RequestContext}`.userHasPermissions()`: a global target is covered by global role
+     * assignments only, a Store or Seller target by global assignments and by those at that scope.
+     * The target defaults to the scope of the context (`ctx.permissionTarget`).
      *
-     * Unlike the context's check, this resolves the active user's permissions from their role
-     * assignments once per request, rather than reading the cached session. An assignment which
-     * the {@link RoleAssignmentService} changes earlier in the same request already counts.
+     * Unlike the context's check, which reads the permissions cached in the session, this one is
+     * fresh: it resolves the active user's permissions from their role assignments once per request.
+     * So an assignment which the {@link RoleAssignmentService} changes earlier in the same request
+     * already counts.
      *
      * @since 4.0.0
      */
-    async userHasAnyPermissionsOn(
+    async userHasPermissionsFresh(
         ctx: RequestContext,
-        target: PermissionTarget,
         permissions: Permission[],
+        target: EntityOwner = ctx.permissionTarget,
     ): Promise<boolean> {
         const resolved = await this.getActiveUserResolvedPermissions(ctx);
         return holdsAnyPermission(
@@ -279,15 +264,16 @@ export class RoleService {
 
     /**
      * @description
-     * Returns true if the active user holds all of the permissions for the target, see
-     * {@link RoleService.userHasAnyPermissionsOn}.
+     * Returns true if the active user holds all of the permissions for the target, as
+     * {@link RequestContext}`.userHasAllPermissions()` checks them, but fresh: see
+     * {@link RoleService.userHasPermissionsFresh}.
      *
      * @since 4.0.0
      */
-    async userHasAllPermissionsOn(
+    async userHasAllPermissionsFresh(
         ctx: RequestContext,
-        target: PermissionTarget,
         permissions: Permission[],
+        target: EntityOwner = ctx.permissionTarget,
     ): Promise<boolean> {
         const resolved = await this.getActiveUserResolvedPermissions(ctx);
         return holdsAllPermissions(
@@ -307,7 +293,7 @@ export class RoleService {
      * @since 4.0.0
      */
     isGlobalRole(role: Role): boolean {
-        return isGlobalScope(getRoleOwnerScope(role));
+        return getOwnerOf(role).kind === 'global';
     }
 
     /**
@@ -328,11 +314,11 @@ export class RoleService {
         if (this.isSystemRole(role)) {
             return true;
         }
-        const ownerScope = getRoleOwnerScope(role);
+        const ownerScope = getOwnerOf(role);
         if (await this.activeUserHasAllPermissionsAt(ctx, ownerScope, [Permission.ReadRole])) {
             return true;
         }
-        if (isGlobalScope(ownerScope)) {
+        if (ownerScope.kind === 'global') {
             return this.activeUserHoldsPermissionsAtAnyScope(ctx, role.permissions);
         }
         return this.roleIsGrantableAt(ctx, role, ownerScope);
@@ -355,14 +341,12 @@ export class RoleService {
      */
     private async activeUserHasAllPermissionsAt(
         ctx: RequestContext,
-        scope: RoleAssignmentScope,
+        scope: EntityOwner,
         permissions: Permission[],
     ): Promise<boolean> {
         const { customPermissions } = this.configService.authOptions;
-        const kind: PermissionScope =
-            scope.storeId != null ? 'store' : scope.sellerId != null ? 'seller' : 'global';
-        const applying = permissions.filter(p => permissionAppliesAt(p, kind, customPermissions));
-        return this.userHasAllPermissionsOn(ctx, scopeAsTarget(scope), applying);
+        const applying = permissions.filter(p => permissionAppliesAt(p, scope.kind, customPermissions));
+        return this.userHasAllPermissionsFresh(ctx, applying, scope);
     }
 
     /**
@@ -421,7 +405,7 @@ export class RoleService {
             holdsAnyPermission(
                 only({ globalPermissions: resolved.globalPermissions }),
                 permissions,
-                'global',
+                { kind: 'global' },
                 customPermissions,
             )
         ) {
@@ -434,7 +418,7 @@ export class RoleService {
                     holdsAnyPermission(
                         only({ storePermissions: [entry] }),
                         permissions,
-                        { storeId: entry.storeId },
+                        { kind: 'store', storeId: entry.storeId },
                         customPermissions,
                     ),
                 )
@@ -444,7 +428,7 @@ export class RoleService {
                     holdsAnyPermission(
                         only({ sellerPermissions: [entry] }),
                         permissions,
-                        { sellerId: entry.sellerId },
+                        { kind: 'seller', sellerId: entry.sellerId },
                         customPermissions,
                     ),
                 )
@@ -485,10 +469,10 @@ export class RoleService {
         permissions: Permission[],
     ): Promise<boolean> {
         const resolved = await this.getActiveUserResolvedPermissions(ctx);
-        const targets: PermissionTarget[] = [
-            'global',
-            ...resolved.storePermissions.map(({ storeId }) => ({ storeId })),
-            ...resolved.sellerPermissions.map(({ sellerId }) => ({ sellerId })),
+        const targets: EntityOwner[] = [
+            { kind: 'global' },
+            ...resolved.storePermissions.map(({ storeId }): EntityOwner => ({ kind: 'store', storeId })),
+            ...resolved.sellerPermissions.map(({ sellerId }): EntityOwner => ({ kind: 'seller', sellerId })),
         ];
         const { customPermissions } = this.configService.authOptions;
         return targets.some(target => holdsAllPermissions(resolved, permissions, target, customPermissions));
@@ -515,7 +499,7 @@ export class RoleService {
      *
      * @since 4.0.0
      */
-    async canGrant(ctx: RequestContext, roleId: ID, scope: RoleAssignmentScope): Promise<boolean> {
+    async canGrant(ctx: RequestContext, roleId: ID, scope: EntityOwner): Promise<boolean> {
         // Cached for the request: authority checks call this once per assignment of a User.
         const role = await this.requestContextCache.get(
             ctx,
@@ -583,17 +567,17 @@ export class RoleService {
         const resolved = await this.getActiveUserResolvedPermissions(ctx);
         const result: GrantableRoleScopes[] = [];
         for (const role of roles) {
-            const ownerScope = getRoleOwnerScope(role);
-            if (!isGlobalScope(ownerScope)) {
+            const ownerScope = getOwnerOf(role);
+            if (ownerScope.kind !== 'global') {
                 // Assignable at its owner scope only
                 if (await this.roleIsGrantableAt(ctx, role, ownerScope)) {
                     result.push({
                         roleId: role.id,
                         global: false,
                         allStores: false,
-                        storeIds: ownerScope.storeId != null ? [ownerScope.storeId] : [],
+                        storeIds: ownerScope.kind === 'store' ? [ownerScope.storeId] : [],
                         allSellers: false,
-                        sellerIds: ownerScope.sellerId != null ? [ownerScope.sellerId] : [],
+                        sellerIds: ownerScope.kind === 'seller' ? [ownerScope.sellerId] : [],
                         everywhere: true,
                     });
                 }
@@ -671,7 +655,7 @@ export class RoleService {
                     : { all: false, ids: entries.filter(e => e.permissions.length > 0).map(e => e.id) };
             }
             const remaining = needed.filter(
-                p => !holdsAnyPermission(globalOnly, [p], 'global', customPermissions),
+                p => !holdsAnyPermission(globalOnly, [p], { kind: 'global' }, customPermissions),
             );
             if (remaining.length === 0) {
                 return { all: true, ids: [] };
@@ -699,17 +683,17 @@ export class RoleService {
      */
     private async activeUserHasAllPermissionsAtScopes(
         ctx: RequestContext,
-        scopes: RoleAssignmentScope[],
+        scopes: EntityOwner[],
         permissions: Permission[],
     ): Promise<boolean> {
         const resolved = await this.getActiveUserResolvedPermissions(ctx);
         const coverage = this.getScopeCoverage(resolved, permissions);
         for (const scope of scopes) {
-            if (isGlobalScope(scope)) {
+            if (scope.kind === 'global') {
                 if (!(await this.activeUserHasAllPermissionsAt(ctx, scope, permissions))) {
                     return false;
                 }
-            } else if (scope.storeId != null) {
+            } else if (scope.kind === 'store') {
                 if (!coverage.stores.all && !coverage.stores.ids.some(id => idsAreEqual(id, scope.storeId))) {
                     return false;
                 }
@@ -731,18 +715,14 @@ export class RoleService {
      *
      * @since 4.0.0
      */
-    roleIsAssignableAt(role: Role, scope: RoleAssignmentScope): boolean {
-        if (role.permissions.includes(Permission.SuperAdmin) && !isGlobalScope(scope)) {
+    roleIsAssignableAt(role: Role, scope: EntityOwner): boolean {
+        if (role.permissions.includes(Permission.SuperAdmin) && scope.kind !== 'global') {
             return false;
         }
         return ownerAllowsScope(role, scope);
     }
 
-    private async roleIsGrantableAt(
-        ctx: RequestContext,
-        role: Role,
-        scope: RoleAssignmentScope,
-    ): Promise<boolean> {
+    private async roleIsGrantableAt(ctx: RequestContext, role: Role, scope: EntityOwner): Promise<boolean> {
         if (!this.roleIsAssignableAt(role, scope)) {
             return false;
         }
@@ -755,7 +735,7 @@ export class RoleService {
      * and API-Key soft-deletes remove them
      * ({@link RoleAssignmentService.removeAllAssignmentsForUser}).
      */
-    private async getScopesWithAssignments(ctx: RequestContext, roleId: ID): Promise<RoleAssignmentScope[]> {
+    private async getScopesWithAssignments(ctx: RequestContext, roleId: ID): Promise<EntityOwner[]> {
         // No DISTINCT: Postgres does not allow it together with a row lock.
         const rows = await withLockIfSupported(
             ctx,
@@ -767,11 +747,11 @@ export class RoleService {
                 .addSelect('assignment.sellerId', 'sellerId')
                 .where('assignment.roleId = :roleId', { roleId }),
             'pessimistic_read',
-            qb => qb.getRawMany<RoleAssignmentScope>(),
+            qb => qb.getRawMany<{ storeId: ID | null; sellerId: ID | null }>(),
         );
         return rows
-            .map(row => ({ storeId: row.storeId ?? null, sellerId: row.sellerId ?? null }))
-            .filter((scope, i, all) => all.findIndex(other => scopesAreEqual(other, scope)) === i);
+            .map(row => getAssignmentScope(row))
+            .filter((scope, i, all) => all.findIndex(other => isSameOwner(other, scope)) === i);
     }
 
     /**
@@ -788,7 +768,7 @@ export class RoleService {
         this.checkPermissionsAreValid(input.permissions);
         this.checkCodeIsNotReserved(input.code);
         const permissions = unique([Permission.Authenticated, ...input.permissions]);
-        const ownerScope = getRoleOwnerScope(getDefaultCreateOwner(ctx));
+        const ownerScope = getOwnerOf(getDefaultCreateOwner(ctx));
         this.assertPermissionsApplyAtOwner(ownerScope, permissions);
         if (
             !(await this.activeUserHasAllPermissionsAt(ctx, ownerScope, [
@@ -837,7 +817,7 @@ export class RoleService {
         if (!role) {
             throw new EntityNotFoundError('Role', input.id);
         }
-        const ownerScope = getRoleOwnerScope(role);
+        const ownerScope = getOwnerOf(role);
         if (!(await this.activeUserHasAllPermissionsAt(ctx, ownerScope, [Permission.UpdateRole]))) {
             throw new UserInputError('error.active-user-cannot-manage-role', { roleCode: role.code });
         }
@@ -852,7 +832,7 @@ export class RoleService {
             const holdsEverywhere =
                 coverage.stores.all &&
                 coverage.sellers.all &&
-                (await this.activeUserHasAllPermissionsAt(ctx, GLOBAL_SCOPE, permissions));
+                (await this.activeUserHasAllPermissionsAt(ctx, { kind: 'global' }, permissions));
             const scopes = holdsEverywhere
                 ? [ownerScope]
                 : [ownerScope, ...(await this.getScopesWithAssignments(ctx, role.id))];
@@ -887,9 +867,7 @@ export class RoleService {
         if (this.isSystemRole(role)) {
             throw new InternalServerError('error.cannot-delete-role', { roleCode: role.code });
         }
-        if (
-            !(await this.activeUserHasAllPermissionsAt(ctx, getRoleOwnerScope(role), [Permission.DeleteRole]))
-        ) {
+        if (!(await this.activeUserHasAllPermissionsAt(ctx, getOwnerOf(role), [Permission.DeleteRole]))) {
             throw new UserInputError('error.active-user-cannot-manage-role', { roleCode: role.code });
         }
         const deletedRole = new Role(role);
@@ -961,14 +939,14 @@ export class RoleService {
      * permissions (as the Dashboard does on every save) still succeeds.
      */
     private assertPermissionsApplyAtOwner(
-        ownerScope: RoleAssignmentScope,
+        ownerScope: EntityOwner,
         permissions: Permission[],
         alreadyHeld: Permission[] = [],
     ) {
-        if (isGlobalScope(ownerScope)) {
+        if (ownerScope.kind === 'global') {
             return;
         }
-        const kind: PermissionScope = ownerScope.storeId != null ? 'store' : 'seller';
+        const kind = ownerScope.kind;
         const { customPermissions } = this.configService.authOptions;
         const notApplying = permissions.filter(
             p => !alreadyHeld.includes(p) && !permissionAppliesAt(p, kind, customPermissions),
@@ -1042,7 +1020,7 @@ export class RoleService {
                     description: SUPER_ADMIN_ROLE_DESCRIPTION,
                     permissions: [Permission.SuperAdmin],
                 },
-                GLOBAL_SCOPE,
+                { kind: 'global' },
             );
         }
     }
@@ -1067,7 +1045,7 @@ export class RoleService {
                         Permission.DeleteRole,
                     ],
                 },
-                GLOBAL_SCOPE,
+                { kind: 'global' },
             );
         }
     }
@@ -1090,18 +1068,13 @@ export class RoleService {
         }
     }
 
-    private async createRoleEntity(
-        ctx: RequestContext,
-        input: CreateRoleInput,
-        ownerScope: Readonly<RoleAssignmentScope>,
-    ) {
+    private async createRoleEntity(ctx: RequestContext, input: CreateRoleInput, ownerScope: EntityOwner) {
         const role = new Role({
             code: input.code,
             description: input.description,
             permissions: unique([Permission.Authenticated, ...input.permissions]),
             customFields: input.customFields,
-            ownerStoreId: ownerScope.storeId,
-            ownerSellerId: ownerScope.sellerId,
+            ...toOwnerColumns(ownerScope),
         });
         const newRole = await this.connection.getRepository(ctx, Role).save(role);
         await this.customFieldRelationService.updateRelations(ctx, Role, input, newRole);

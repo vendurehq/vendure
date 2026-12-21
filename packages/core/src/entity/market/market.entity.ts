@@ -1,7 +1,8 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { AssortmentMode, CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, Unique } from 'typeorm';
 
+import { Calculated } from '../../common/calculated-decorator';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomMarketFields } from '../custom-entity-fields';
@@ -15,13 +16,18 @@ import { Zone } from '../zone/zone.entity';
 
 /**
  * @description
- * A Market is a region which a {@link Store} sells into, with exactly one currency. It holds the
- * languages, the tax settings and the default tax and shipping {@link Zone}s of that region.
- * Selling into one region in two currencies takes two Markets.
+ * A Market holds the commercial terms which a {@link Store} sells under: exactly one currency, the
+ * prices which apply, the languages, the tax settings, the countries it sells into, and the
+ * default tax and shipping {@link Zone}s. A Store usually has one Market per region and
+ * currency, so selling into one region in two currencies takes two Markets.
+ *
+ * Like a {@link SalesChannel}, a Market can narrow what the Store offers: its products (by
+ * excluding some), its stock locations and its payment methods. An empty list means everything
+ * the Store offers. Where a sale happens, such as a web shop, an app or a till, is a SalesChannel.
  *
  * Each Store has a default Market (see `Store.defaultMarket`), and further Markets are created
  * with the {@link MarketService}. Each request is in one Market of its Store, which the
- * {@link MarketResolutionStrategy} picks. Prices and taxes don't read the Market yet.
+ * {@link MarketResolutionStrategy} picks.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -103,25 +109,39 @@ export class Market extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The Products which are not sold in the Market, with all their variants. Not loaded with the
-     * Market: use `MarketService.getExclusions()`.
+     * The Products of the Market's assortment list, with all their variants: those which are not
+     * sold in the Market. A Market's assortment is always `ALL_EXCEPT`: it sells everything its
+     * Store sells except the items on the list. Not loaded with the Market: use
+     * `MarketService.getAssortment()`.
      *
      * @since 4.0.0
      */
     @ManyToMany(type => Product)
     @JoinTable()
-    excludedProducts: Product[];
+    assortmentProducts: Product[];
 
     /**
      * @description
-     * The ProductVariants which are not sold in the Market. Not loaded with the Market: use
-     * `MarketService.getExclusions()`.
+     * The ProductVariants of the Market's assortment list. See `assortmentProducts`.
      *
      * @since 4.0.0
      */
     @ManyToMany(type => ProductVariant)
     @JoinTable()
-    excludedVariants: ProductVariant[];
+    assortmentVariants: ProductVariant[];
+
+    /**
+     * @description
+     * Which of the Store's products the Market sells: always `ALL_EXCEPT`, everything the Store
+     * sells except the items on the assortment list. The SQL expression lets a Market list be
+     * filtered on it like on a column.
+     *
+     * @since 4.0.0
+     */
+    @Calculated({ expression: `'${AssortmentMode.ALL_EXCEPT}'` })
+    get assortment(): AssortmentMode {
+        return AssortmentMode.ALL_EXCEPT;
+    }
 
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;

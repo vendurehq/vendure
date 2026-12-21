@@ -1,5 +1,5 @@
 import { SortOrder } from '@vendure/common/lib/generated-types';
-import { RequestContext, Session } from '@vendure/core';
+import { EntityOwner, RequestContext, Session } from '@vendure/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveMcpPluginOptions } from '../resolve-options';
@@ -334,7 +334,7 @@ describe('McpOauthService approveAdminRequest scope enforcement', () => {
             store: undefined,
             isGlobal: true,
             isSellerContext: false,
-            userHasPermissions: vi.fn((_perms: any, target?: any) => target !== 'global'),
+            userHasPermissions: vi.fn((_perms: any, target?: EntityOwner) => target?.kind !== 'global'),
             req: { headers: {} },
         } as any;
 
@@ -385,7 +385,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
         });
         const createCtx = vi.fn().mockResolvedValue(baseCtx);
         const findOneStore = vi.fn().mockResolvedValue({ id: options.channelId, code: 's' });
-        const findCovered = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });
+        const findAllStores = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });
         const getDefaultSalesChannel = vi.fn().mockResolvedValue({ token: 'store-sales-channel-token' });
         const revokeGrant = vi.fn().mockResolvedValue(undefined);
         const service = createService(
@@ -405,7 +405,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
                         },
                     }),
                 },
-                storeService: { findOne: findOneStore, findCovered, getDefaultSalesChannel },
+                storeService: { findOne: findOneStore, findAll: findAllStores, getDefaultSalesChannel },
                 grantSessions: { revokeGrant },
             },
         );
@@ -495,7 +495,7 @@ describe('McpOauthService fallback shop store ordering', () => {
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
         } as never);
-        const findCovered = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });
+        const findAllStores = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });
         const getDefaultSalesChannel = vi.fn().mockResolvedValue({ token: 'default-token' });
         const createCtx = vi.fn().mockResolvedValue(baseCtx);
         const service = createService(
@@ -506,7 +506,7 @@ describe('McpOauthService fallback shop store ordering', () => {
                 sessionService: {
                     getSessionFromToken: vi.fn().mockResolvedValue({ id: 's1', token: 'tok' }),
                 },
-                storeService: { findCovered, getDefaultSalesChannel },
+                storeService: { findAll: findAllStores, getDefaultSalesChannel },
             },
         );
         const shopResource = (service as any).oauthMetadata.resourceForToolset('shop');
@@ -527,7 +527,7 @@ describe('McpOauthService fallback shop store ordering', () => {
 
         await service.authenticateBearerToken('raw-token', 'shop');
 
-        expect(findCovered).toHaveBeenCalledWith(expect.anything(), {
+        expect(findAllStores).toHaveBeenCalledWith(expect.anything(), {
             take: 1,
             sort: { id: SortOrder.ASC },
         });

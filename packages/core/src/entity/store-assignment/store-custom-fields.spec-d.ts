@@ -6,14 +6,14 @@ import { CustomFacetFields, CustomStockLocationFields } from '../custom-entity-f
 import { Facet } from '../facet/facet.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import { FacetStore } from './channel-assignment.entities';
+import { FacetStore } from './store-assignment.entities';
 
 // Augmentations apply to the whole type-check program, so a type which no other code constructs is
 // augmented, with optional fields.
 declare module '../custom-entity-fields' {
     interface CustomFacetFields {
-        channelNote?: string | null;
-        channelFeaturedAsset?: Asset | null;
+        storeNote?: string | null;
+        storeFeaturedAsset?: Asset | null;
     }
 }
 
@@ -25,24 +25,24 @@ declare const stockLocation: StockLocation;
 // with a RequestContext have the values of its Store on `customFields`.
 describe('Store-scoped custom fields of Facet (#490)', () => {
     it('are part of customFields, like other custom fields', () => {
-        expectTypeOf(facet.customFields.channelNote).toEqualTypeOf<string | null | undefined>();
+        expectTypeOf(facet.customFields.storeNote).toEqualTypeOf<string | null | undefined>();
     });
 
-    it('are read for another Channel with getChannelCustomFields(ctx)', async () => {
-        expectTypeOf(facet.getChannelCustomFields(ctx)).toEqualTypeOf<
+    it('are read for another Store with getStoreCustomFields(ctx)', async () => {
+        expectTypeOf(facet.getStoreCustomFields(ctx)).toEqualTypeOf<
             Promise<Partial<CustomFacetFields> | undefined>
         >();
-        const channelFields = await facet.getChannelCustomFields(ctx);
-        expectTypeOf(channelFields!.channelNote).toEqualTypeOf<string | null | undefined>();
-        expectTypeOf(channelFields!.channelFeaturedAsset).toEqualTypeOf<Asset | null | undefined>();
+        const storeFields = await facet.getStoreCustomFields(ctx);
+        expectTypeOf(storeFields!.storeNote).toEqualTypeOf<string | null | undefined>();
+        expectTypeOf(storeFields!.storeFeaturedAsset).toEqualTypeOf<Asset | null | undefined>();
     });
 
     it('only accepts the names of relation fields as relations', () => {
-        void facet.getChannelCustomFields(ctx, { relations: ['channelFeaturedAsset'] });
+        void facet.getStoreCustomFields(ctx, { relations: ['storeFeaturedAsset'] });
         // @ts-expect-error not a relation
-        void facet.getChannelCustomFields(ctx, { relations: ['channelNote'] });
+        void facet.getStoreCustomFields(ctx, { relations: ['storeNote'] });
         // @ts-expect-error not a custom field
-        void facet.getChannelCustomFields(ctx, { relations: ['featuredAsset'] });
+        void facet.getStoreCustomFields(ctx, { relations: ['featuredAsset'] });
     });
 
     it('are typed on the assignment row', () => {
@@ -50,7 +50,7 @@ describe('Store-scoped custom fields of Facet (#490)', () => {
     });
 
     it('are typed per entity on every entity with a Store assignment entity', () => {
-        expectTypeOf(stockLocation.getChannelCustomFields(ctx)).toEqualTypeOf<
+        expectTypeOf(stockLocation.getStoreCustomFields(ctx)).toEqualTypeOf<
             Promise<Partial<CustomStockLocationFields> | undefined>
         >();
     });

@@ -432,6 +432,10 @@ msgstr "{0, plural, one {{1} स्टक स्थान मेट्न सक
 msgid "Shared"
 msgstr ""
 
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select sales channels"
+msgstr ""
+
 #. placeholder {0}: store.code
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
@@ -1414,6 +1418,7 @@ msgstr ""
 msgid "{0} sells to {names}"
 msgstr "{0} को बिक्री क्षेत्र: {names}"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Assortment list"
 msgstr ""
@@ -1559,6 +1564,7 @@ msgstr "भुक्तानी योग्यता जाँचकर्त�
 msgid "Default tax zone"
 msgstr "पूर्वनिर्धारित कर क्षेत्र"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
@@ -1583,6 +1589,7 @@ msgstr "अर्डर ड्राफ्ट पूरा गर्न तय�
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -1871,8 +1878,8 @@ msgstr "पछि स्तम्भ थप्नुहोस्"
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/lib/components/shared/store-listings-block.tsx
-msgid "Approved"
-msgstr ""
+#~ msgid "Approved"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1917,6 +1924,10 @@ msgstr "मूल्यहरू मिलाउनुहोस्"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this Market"
 msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
@@ -2535,6 +2546,9 @@ msgstr "छविहरू"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr ""
@@ -4269,6 +4283,7 @@ msgid "Order delivered"
 msgstr "अर्डर वितरण गरियो"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search markets..."
 msgstr ""
 
@@ -5385,8 +5400,8 @@ msgid "Changed by someone else since you opened it"
 msgstr "तपाईंले खोलेपछि अरू कसैले परिवर्तन गर्नुभयो"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "Exclusions"
-msgstr ""
+#~ msgid "Exclusions"
+#~ msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied view \"{viewName}\""
@@ -6494,8 +6509,8 @@ msgid "Restore {0}"
 msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "Excluded in this Market"
-msgstr ""
+#~ msgid "Excluded in this Market"
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
@@ -6871,8 +6886,8 @@ msgid "Drag to reorder"
 msgstr "पुनः क्रम गर्न तान्नुहोस्"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr "भेरियन्ट वा यसको उत्पादन यो स्टोरमा सक्षम छैन, वा यहाँ यसको मूल्य छैन।"
+#~ msgid "The variant or its product is not enabled in this Store, or has no price here."
+#~ msgstr "भेरियन्ट वा यसको उत्पादन यो स्टोरमा सक्षम छैन, वा यहाँ यसको मूल्य छैन।"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -7501,6 +7516,7 @@ msgstr ""
 msgid "Assigned"
 msgstr "तोकिएको"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Availability"
 msgstr "उपलब्धता"
@@ -7743,6 +7759,10 @@ msgstr "{0} प्रकारहरू"
 msgid "Choose a sales channel and a quantity to estimate the buyer price."
 msgstr "खरिदकर्ता मूल्यको अनुमान गर्न बिक्री च्यानल र मात्रा छान्नुहोस्।"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this Market does not offer the variant."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
@@ -7764,6 +7784,7 @@ msgid "No billing address"
 msgstr "कुनै बिलिङ ठेगाना छैन"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
 msgid "Search sales channels..."
 msgstr ""
 
@@ -8030,6 +8051,10 @@ msgstr "त्यसपछि खरिदकर्ताले “हटाए�
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "भुक्तानी सफलतापूर्वक रद्द गरियो"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant or its product is not listed in this Store, or has no price here."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Select one or more Stores to list {count, plural, one {# selected product} other {# selected products}} in."
@@ -8951,6 +8976,10 @@ msgstr "यो च्यानल अर्डर लिन तयार छ।"
 msgid "Unit price"
 msgstr "एकाइ मूल्य"
 
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it in every Market of the Store."
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Try changing your search, asset type, or selected tags."
 msgstr ""
@@ -9260,6 +9289,10 @@ msgstr "प्रतिशतले बढाउनुहोस्"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
+msgstr ""
+
+#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+msgid "Leave empty to offer it through every sales channel of the Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -10283,8 +10316,8 @@ msgid "Search customer groups"
 msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "This Market excludes the variant or its product."
-msgstr "यो बजारले भेरियन्ट वा यसको उत्पादनलाई बाहेक गर्छ।"
+#~ msgid "This Market excludes the variant or its product."
+#~ msgstr "यो बजारले भेरियन्ट वा यसको उत्पादनलाई बाहेक गर्छ।"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -11597,6 +11630,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "Toggle columns"
 msgstr "स्तम्भहरू देखाउनुहोस् वा लुकाउनुहोस्"
+
+#: src/lib/components/data-input/market-sales-channel-inputs.tsx
+msgid "Select markets"
+msgstr ""
 
 #. placeholder {0}: roleLabel(group)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx

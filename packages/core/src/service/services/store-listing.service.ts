@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
+    ListingStatus,
     Permission,
     SetCollectionsStoreListingInput,
     SetProductsStoreListingInput,
     SetProductVariantsStoreListingInput,
-    StockLocationsToStoresInput,
     StoreListingListOptions,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
@@ -18,21 +18,23 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { ProductStore } from '../../entity/channel-assignment/channel-assignment.entities';
 import { Collection } from '../../entity/collection/collection.entity';
-import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Product } from '../../entity/product/product.entity';
-import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { ProductStore } from '../../entity/store-assignment/store-assignment.entities';
 import { Store } from '../../entity/store/store.entity';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import {
+    StoreAssignmentService,
+    storeListingStatusOf,
+} from '../helpers/store-assignment/store-assignment.service';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
+import { getStoresOrThrow } from '../helpers/utils/store-of-input';
 
 import { CollectionService } from './collection.service';
 import { ProductVariantService } from './product-variant.service';
 import { ProductService } from './product.service';
 import { RoleService } from './role.service';
-import { StockLocationService } from './stock-location.service';
 
 /**
  * @description
@@ -72,10 +74,9 @@ export interface ProductVariantStoreListing {
 
 /**
  * @description
- * Reads and sets where Products, ProductVariants, Collections and StockLocations are listed, by
- * Store id. It lists the Stores the active administrator reads the catalog of. It checks the
+ * Reads and sets where Products, ProductVariants and Collections are listed, by Store id. It lists the Stores the active administrator reads the catalog of. It checks the
  * permissions in each Store, then writes through the Store methods of the services, such as
- * `ProductService.addProductsToStore()`, which publish the same events. Any Store can be unlisted
+ * `ProductService.assignProductsToStore()`, which publish the same events. Any Store can be unlisted
  * from, the default one too.
  *
  * The reads take one query per kind of row for a page of Stores, whatever the number of Stores.
@@ -89,11 +90,10 @@ export class StoreListingService {
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private roleService: RoleService,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private productService: ProductService,
         private productVariantService: ProductVariantService,
         private collectionService: CollectionService,
-        private stockLocationService: StockLocationService,
     ) {}
 
     /**
@@ -193,7 +193,7 @@ export class StoreListingService {
     /**
      * @description
      * Lists, pauses or unlists the Products in each of the Stores. A Product which is not in a Store
-     * is added to it, with its variants, by `ProductService.addProductsToStore()`. One which is in
+     * is added to it, with its variants, by `ProductService.assignProductsToStore()`. One which is in
      * it is put on or off sale by its row there, which the Store gets if it lists it without one.
      * Unlisting removes it with `ProductService.removeProductsFromStore()`. Returns the
      * listings of the Products in the Stores afterwards.
@@ -202,7 +202,7 @@ export class StoreListingService {
         ctx: RequestContext,
         input: SetProductsStoreListingInput,
     ): Promise<ProductStoreListing[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [
+        const stores = await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
             Permission.UpdateCatalog,
             Permission.UpdateProduct,
         ]);
@@ -214,14 +214,12 @@ export class StoreListingService {
                 }
                 continue;
             }
-            const enabled = input.status === StoreListingStatus.LISTED;
+            const { status } = input;
             if (others.length) {
-                await this.productService.addProductsToStore(ctx, others, store, {
-                    enabledInChannel: enabled,
-                });
+                await this.productService.assignProductsToStore(ctx, others, store, { status });
             }
             if (members.length) {
-                await this.productService.setEnabledInStore(ctx, members, store.id, enabled);
+                await this.productService.setStoreListingStatus(ctx, members, store.id, status);
             }
         }
         const visibleIds = await this.getVisibleIds(ctx, Product, input.productIds);
@@ -238,7 +236,7 @@ export class StoreListingService {
         ctx: RequestContext,
         input: SetProductVariantsStoreListingInput,
     ): Promise<ProductVariantStoreListing[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [
+        const stores = await getStoresOrThrow(this.connection, this.roleService, ctx, input.storeIds, [
             Permission.UpdateCatalog,
             Permission.UpdateProduct,
         ]);
@@ -256,14 +254,12 @@ export class StoreListingService {
                 }
                 continue;
             }
-            const enabled = input.status === StoreListingStatus.LISTED;
+            const { status } = input;
             if (others.length) {
-                await this.productVariantService.addVariantsToStore(ctx, others, store, {
-                    enabledInChannel: enabled,
-                });
+                await this.productVariantService.assignVariantsToStore(ctx, others, store, { status });
             }
             if (members.length) {
-                await this.productVariantService.setEnabledInStore(ctx, members, store.id, enabled);
+                await this.productVariantService.setStoreListingStatus(ctx, members, store.id, status);
             }
         }
         const visibleIds = await this.getVisibleIds(ctx, ProductVariant, input.productVariantIds);
@@ -272,70 +268,36 @@ export class StoreListingService {
 
     /**
      * @description
-     * Lists the Collections in each of the Stores, with `CollectionService.addCollectionsToStore()`,
-     * or unlists them with `CollectionService.removeCollectionsFromStore()`.
+     * Lists, pauses or unlists the Collections in each of the Stores. Listing and pausing assign
+     * them with `CollectionService.assignCollectionsToStore()`: a paused Collection is in the Store
+     * but hidden there. Unlisting removes them with `CollectionService.removeCollectionsFromStore()`.
+     * Listing and pausing need `UpdateCatalog` or `UpdateCollection` in each Store, and unlisting
+     * `DeleteCatalog` or `DeleteCollection`.
      */
     async setCollectionsStoreListing(
         ctx: RequestContext,
         input: SetCollectionsStoreListingInput,
     ): Promise<Array<Translated<Collection>>> {
-        const stores = await this.getStores(
+        const { status } = input;
+        const stores = await getStoresOrThrow(
+            this.connection,
+            this.roleService,
             ctx,
             input.storeIds,
-            input.listed
-                ? [Permission.UpdateCatalog, Permission.UpdateCollection]
-                : [Permission.DeleteCatalog, Permission.DeleteCollection],
+            status === StoreListingStatus.NOT_LISTED
+                ? [Permission.DeleteCatalog, Permission.DeleteCollection]
+                : [Permission.UpdateCatalog, Permission.UpdateCollection],
         );
         for (const store of stores) {
-            if (input.listed) {
-                await this.collectionService.addCollectionsToStore(ctx, input.collectionIds, store);
-            } else {
+            if (status === StoreListingStatus.NOT_LISTED) {
                 await this.collectionService.removeCollectionsFromStore(ctx, input.collectionIds, store);
+            } else {
+                await this.collectionService.assignCollectionsToStore(ctx, input.collectionIds, store, {
+                    status,
+                });
             }
         }
         return this.collectionService.findByIds(ctx, input.collectionIds);
-    }
-
-    /**
-     * @description
-     * Assigns the StockLocations to each of the Stores, with
-     * `StockLocationService.assignStockLocationsToStore()`.
-     */
-    async assignStockLocationsToStores(
-        ctx: RequestContext,
-        input: StockLocationsToStoresInput,
-    ): Promise<StockLocation[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [Permission.UpdateStockLocation]);
-        let result: StockLocation[] = [];
-        for (const store of stores) {
-            result = await this.stockLocationService.assignStockLocationsToStore(
-                ctx,
-                input.stockLocationIds,
-                store.id,
-            );
-        }
-        return result;
-    }
-
-    /**
-     * @description
-     * Removes the StockLocations from each of the Stores, with
-     * `StockLocationService.removeStockLocationsFromStore()`.
-     */
-    async removeStockLocationsFromStores(
-        ctx: RequestContext,
-        input: StockLocationsToStoresInput,
-    ): Promise<StockLocation[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [Permission.DeleteStockLocation]);
-        let result: StockLocation[] = [];
-        for (const store of stores) {
-            result = await this.stockLocationService.removeStockLocationsFromStore(
-                ctx,
-                input.stockLocationIds,
-                store.id,
-            );
-        }
-        return result;
     }
 
     private async getProductListingsIn(
@@ -348,15 +310,9 @@ export class StoreListingService {
         }
         const storeIds = stores.map(s => s.id);
         const [implicitStoreIds, rows, variantCounts, shopCounts, pendingCounts] = await Promise.all([
-            this.channelAssignmentService.getStoreIdsWithImplicitMembership(
-                ctx,
-                Product,
-                productIds,
-                storeIds,
-            ),
+            this.storeAssignmentService.getStoreIdsWithImplicitMembership(ctx, Product, productIds, storeIds),
             this.connection.getRepository(ctx, ProductStore).find({
                 where: { productId: In(productIds), storeId: In(storeIds) },
-                select: { productId: true, storeId: true, enabled: true },
                 loadEagerRelations: false,
             }),
             this.connection
@@ -384,7 +340,7 @@ export class StoreListingService {
                 const row = rowOf.get(key(productId, store.id));
                 const countOf = (status: ListingStatus) =>
                     shopCountOf.get(key(productId, store.id, status)) ?? 0;
-                const approved = countOf(ListingStatus.APPROVED);
+                const approved = countOf(ListingStatus.LISTED);
                 // The shop's own Listing is not normally PENDING; one which is, is off sale
                 const paused = countOf(ListingStatus.PAUSED) + countOf(ListingStatus.PENDING);
                 const withoutRow = variantCount - approved - paused;
@@ -393,7 +349,7 @@ export class StoreListingService {
                     store,
                     storeId: store.id,
                     storeCode: store.code,
-                    status: listingStatus(row ? row.enabled : undefined, implicit),
+                    status: this.statusOf(Product, row, implicit),
                     implicit,
                     variants: {
                         listed: approved + (implicit ? withoutRow : 0),
@@ -418,7 +374,7 @@ export class StoreListingService {
         const storeIds = stores.map(s => s.id);
         const [implicitStoreIds, listings] = await Promise.all([
             // A variant follows the owner of its Product
-            this.channelAssignmentService.getStoreIdsWithImplicitMembership(
+            this.storeAssignmentService.getStoreIdsWithImplicitMembership(
                 ctx,
                 ProductVariant,
                 productVariantIds,
@@ -443,10 +399,7 @@ export class StoreListingService {
                     store,
                     storeId: store.id,
                     storeCode: store.code,
-                    status: listingStatus(
-                        shop ? shop.status === ListingStatus.APPROVED : undefined,
-                        implicit,
-                    ),
+                    status: this.statusOf(ProductVariant, shop, implicit),
                     implicit,
                     sellerListings: here.filter(l => l.sellerId != null),
                 });
@@ -501,7 +454,7 @@ export class StoreListingService {
         ids: ID[],
         store: Store,
     ): Promise<{ members: ID[]; others: ID[] }> {
-        const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
+        const storeIdsOf = await this.storeAssignmentService.getStoreIdsOfMembers(
             ctx,
             entityType,
             unique(ids),
@@ -515,31 +468,17 @@ export class StoreListingService {
     }
 
     /**
-     * The Stores with the given ids. Throws an {@link EntityNotFoundError} for an id with no Store,
-     * and a {@link ForbiddenError} unless the active user has one of the permissions in every Store,
-     * before anything is written. The writes check again, but a write is skipped for items which
-     * need no change, and the result must not show a Store the user may not act on.
+     * The status from the entity's row in the Store, if it has one, or else from whether the Store
+     * has the entity without a row, as `StoreAssignmentService.getStoreListingStatuses()` reads it.
      */
-    private async getStores(
-        ctx: RequestContext,
-        storeIds: ID[],
-        permissions: Permission[],
-    ): Promise<Store[]> {
-        const ids = unique(storeIds);
-        if (!ids.length) {
-            return [];
-        }
-        for (const storeId of ids) {
-            if (!(await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, permissions))) {
-                throw new ForbiddenError();
-            }
-        }
-        const stores = await this.connection.getRepository(ctx, Store).find({ where: { id: In(ids) } });
-        const missing = ids.find(id => !stores.some(s => idsAreEqual(s.id, id)));
-        if (missing != null) {
-            throw new EntityNotFoundError('Store', missing);
-        }
-        return ids.map(id => stores.find(s => idsAreEqual(s.id, id)) as Store);
+    private statusOf(
+        entityType: typeof Product | typeof ProductVariant,
+        row: object | undefined,
+        implicit: boolean,
+    ): StoreListingStatus {
+        const { property, listed } = this.storeAssignmentService.getMetadataOrThrow(entityType).listedWhen;
+        const value = row ? (row as Record<string, unknown>)[property] : implicit ? listed : undefined;
+        return storeListingStatusOf(value, listed);
     }
 
     private async getVisibleIds(
@@ -584,15 +523,4 @@ export class StoreListingService {
 
 function isIn(storeIdsById: Map<string, string[]>, id: ID, store: Store): boolean {
     return !!storeIdsById.get(String(id))?.some(storeId => idsAreEqual(storeId, store.id));
-}
-
-/**
- * The status from the row in the Store, if there is one (whether it lists the entity), or else
- * from whether the Store has the entity without a row.
- */
-function listingStatus(rowListed: boolean | undefined, implicit: boolean): StoreListingStatus {
-    if (rowListed !== undefined) {
-        return rowListed ? StoreListingStatus.LISTED : StoreListingStatus.PAUSED;
-    }
-    return implicit ? StoreListingStatus.LISTED : StoreListingStatus.NOT_LISTED;
 }

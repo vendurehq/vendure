@@ -7,7 +7,7 @@ import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { CustomerGroup } from '../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../entity/customer/customer.entity';
-import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
+import { getScopedEntities } from '../entity/scoped-entity-registry';
 
 import { escTable, qualifiedTableName } from './migration-sql';
 import { V3Channel } from './v3-channels';
@@ -167,7 +167,7 @@ export interface CustomerPoolsMigrationResult {
 /** The poolId column of each pool-scoped entity of the DataSource. */
 function poolColumns(dataSource: DataSource): Array<{ metadata: EntityMetadata; column: ColumnMetadata }> {
     const result: Array<{ metadata: EntityMetadata; column: ColumnMetadata }> = [];
-    for (const target of getPoolScopedEntities()) {
+    for (const target of getScopedEntities('poolScoped')) {
         if (!dataSource.hasMetadata(target)) {
             continue;
         }

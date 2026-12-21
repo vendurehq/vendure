@@ -7,8 +7,8 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { variantOfferedInStoreCondition } from '../channel-assignment/store-catalog-membership';
 import { storePriceListCondition } from '../price-list/store-price-lists';
+import { variantOfferedInStoreCondition } from '../store-assignment/store-catalog-membership';
 
 /**
  * A query of the variants which the Store lists, with or without a Listing, at the alias `variant`.

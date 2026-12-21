@@ -11,7 +11,7 @@ exports[`mergeStores > 'regions' > previews the merge without changing anything 
       "salesChannelProducts": 0,
       "salesChannelVariants": 0,
     },
-    "globalCatalog": "ALL",
+    "globalCatalog": "ALL_EXCEPT",
     "rows": {
       "changed": 0,
       "duplicates": 1,
@@ -131,7 +131,7 @@ exports[`mergeStores > 'regions' > previews the merge without changing anything 
     "customer_store": 1,
     "listing": 3,
     "market": 3,
-    "market_excluded_products_product": 4,
+    "market_assortment_products_product": 4,
     "market_stock_locations_stock_location": 4,
     "order": 1,
     "payment_method": 1,
@@ -268,7 +268,7 @@ exports[`mergeStores > 'touchpoints' > previews the merge without changing anyth
       "salesChannelProducts": 0,
       "salesChannelVariants": 0,
     },
-    "globalCatalog": "SELECTED",
+    "globalCatalog": "ONLY",
     "rows": {
       "changed": 0,
       "duplicates": 9,
@@ -292,7 +292,6 @@ exports[`mergeStores > 'touchpoints' > previews the merge without changing anyth
   "mode": "salesChannels",
   "notes": [
     "A shipping method cannot be limited to a Market or SalesChannel, so each widened shipping method is now offered wherever the merged Store sells. Limit it with its eligibility checker if need be.",
-    "A payment method can be limited to Markets but not to SalesChannels, so each widened payment method is now offered in every SalesChannel of the merged Store. Limit it with its eligibility checker if need be.",
     "Restart the servers and workers, which cache the Stores and their SalesChannels.",
   ],
   "orders": {
@@ -300,14 +299,20 @@ exports[`mergeStores > 'touchpoints' > previews the merge without changing anyth
   },
   "paymentMethods": [
     {
-      "action": "widened",
+      "action": "limited-to-sales-channels",
       "code": "web-payment",
       "from": "web",
+      "salesChannels": [
+        "web",
+      ],
     },
     {
-      "action": "widened",
+      "action": "limited-to-sales-channels",
       "code": "app-payment",
       "from": "app",
+      "salesChannels": [
+        "app",
+      ],
     },
   ],
   "priceLists": [
@@ -352,6 +357,7 @@ exports[`mergeStores > 'touchpoints' > previews the merge without changing anyth
     "market": 1,
     "order": 2,
     "payment_method": 1,
+    "payment_method_sales_channels_sales_channel": 2,
     "price_list": 1,
     "price_list_entry": 4,
     "price_list_target": 1,

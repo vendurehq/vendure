@@ -1,30 +1,19 @@
-import { Permission } from '@vendure/common/lib/generated-types';
+import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import type { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
-import { ListingStatus } from '../../../entity/listing/listing.entity';
+import type { EntityOwner } from '../../../connection/types';
 
 /**
- * Who a context acts as, for the rules about Sellers:
- *
- * - `global`: a global context, which acts for every Store and Seller.
- * - `store`: a context in a Store, which acts for that Store.
- * - `seller`: a context of a Seller, which acts for that Seller.
+ * Who a context acts as, for the rules about Sellers: a global context acts for every Store and
+ * Seller, a context in a Store for that Store, and a context of a Seller for that Seller. Unlike
+ * `ctx.permissionTarget`, a context with neither a Store nor a Seller throws, so it never acts as
+ * global.
  *
  * @internal
  */
-export type SellerActingScope =
-    | { kind: 'global' }
-    | { kind: 'store'; storeId: ID }
-    | { kind: 'seller'; sellerId: ID };
-
-/**
- * The scope the context acts as.
- *
- * @internal
- */
-export function getSellerActingScope(ctx: RequestContext): SellerActingScope {
+export function getSellerActingScope(ctx: RequestContext): EntityOwner {
     if (ctx.isSellerContext) {
         return { kind: 'seller', sellerId: ctx.sellerId };
     }
@@ -41,7 +30,7 @@ export function getSellerActingScope(ctx: RequestContext): SellerActingScope {
 export function canActForSeller(
     ctx: RequestContext,
     sellerId: ID,
-    scope: SellerActingScope = getSellerActingScope(ctx),
+    scope: EntityOwner = getSellerActingScope(ctx),
 ): boolean {
     if (ctx.activeUserId == null || scope.kind === 'global') {
         return true;
@@ -58,7 +47,7 @@ export function canActForSeller(
 export function canCreateSellerListing(
     ctx: RequestContext,
     listing: { storeId: ID; sellerId: ID },
-    scope: SellerActingScope = getSellerActingScope(ctx),
+    scope: EntityOwner = getSellerActingScope(ctx),
 ): boolean {
     if (scope.kind === 'store') {
         return idsAreEqual(scope.storeId, listing.storeId);
@@ -69,7 +58,7 @@ export function canCreateSellerListing(
 /**
  * The permission which a change of a seller Listing's status needs. A change to or from `PENDING`
  * approves the Listing or withdraws its approval, which is the Store's decision: `ApproveListing`.
- * Pausing an approved Listing and putting it back on sale needs `UpdateListing`. So a paused
+ * Pausing a LISTED Listing and putting it back on sale needs `UpdateListing`. So a paused
  * Listing has always been approved. No change needs no permission.
  *
  * @internal
@@ -105,7 +94,7 @@ export function canSetListingStatus(
     ctx: RequestContext,
     listing: { storeId: ID; sellerId: ID | null; status: ListingStatus },
     to: ListingStatus,
-    scope: SellerActingScope = getSellerActingScope(ctx),
+    scope: EntityOwner = getSellerActingScope(ctx),
 ): boolean {
     const permission = getListingStatusPermission(listing.status, to);
     if (!permission || ctx.activeUserId == null) {
@@ -113,7 +102,7 @@ export function canSetListingStatus(
     }
     switch (scope.kind) {
         case 'global':
-            return ctx.userHasPermissions([permission], 'global');
+            return ctx.userHasPermissions([permission], { kind: 'global' });
         case 'store':
             return idsAreEqual(scope.storeId, listing.storeId) && ctx.userHasPermissions([permission]);
         case 'seller':
@@ -127,6 +116,38 @@ export function canSetListingStatus(
 }
 
 /**
+ * True if the context may delete the seller Listing, with `DeleteListing`: a global context, a
+ * context of the Listing's Store, or a context of its Seller. A context with no active user is
+ * trusted server code, and may.
+ *
+ * @internal
+ */
+export function canDeleteListing(
+    ctx: RequestContext,
+    listing: { storeId: ID; sellerId: ID | null },
+    scope: EntityOwner = getSellerActingScope(ctx),
+): boolean {
+    if (ctx.activeUserId == null) {
+        return true;
+    }
+    switch (scope.kind) {
+        case 'global':
+            return ctx.userHasPermissions([Permission.DeleteListing], { kind: 'global' });
+        case 'store':
+            return (
+                idsAreEqual(scope.storeId, listing.storeId) &&
+                ctx.userHasPermissions([Permission.DeleteListing])
+            );
+        case 'seller':
+            return (
+                listing.sellerId != null &&
+                idsAreEqual(scope.sellerId, listing.sellerId) &&
+                ctx.userHasPermissions([Permission.DeleteListing])
+            );
+    }
+}
+
+/**
  * Which Listings the context reads: every Listing in a global context, those of its Store in a
  * Store context, and its own in a Seller context, in the Store it names, if any.
  *
@@ -134,7 +155,7 @@ export function canSetListingStatus(
  */
 export function getReadableListingFilter(
     ctx: RequestContext,
-    scope: SellerActingScope = getSellerActingScope(ctx),
+    scope: EntityOwner = getSellerActingScope(ctx),
 ): { storeId?: ID; sellerId?: ID } {
     switch (scope.kind) {
         case 'global':

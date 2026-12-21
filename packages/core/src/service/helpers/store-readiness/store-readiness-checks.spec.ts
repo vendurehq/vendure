@@ -40,8 +40,8 @@ import { checkTaxRates } from './tax-rates.check';
 
 // variantsInStore() and countIndexedVariants() limit the variant queries to the Store with SQL subqueries, which the query
 // builder stand-ins below do not build. The e2e tests cover that condition.
-vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
-    ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
+vi.mock('../store-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../store-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 // The Market exclusions too: they read the junction tables from the connection's metadata
@@ -813,7 +813,7 @@ describe('checkPrices', () => {
             expect.anything(),
             { marketId: 2 },
             'variant',
-            'MARKET_EXCLUDED',
+            'NOT_IN_MARKET',
         );
     });
 
@@ -824,7 +824,7 @@ describe('checkPrices', () => {
         ]);
     });
 
-    it("warns of each Seller's approved Listings without a price in a currency of the Store's Markets", async () => {
+    it("warns of each Seller's LISTED Listings without a price in a currency of the Store's Markets", async () => {
         const findings = await checkPrices(
             input({
                 defaultMarket: market({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }),

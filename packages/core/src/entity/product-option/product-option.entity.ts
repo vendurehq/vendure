@@ -6,14 +6,12 @@ import { SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { CustomProductOptionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
+import { OwnedVia } from '../owner/owned-via.decorator';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 
 import { ProductOptionTranslation } from './product-option-translation.entity';
 
@@ -23,6 +21,7 @@ import { ProductOptionTranslation } from './product-option-translation.entity';
  *
  * @docsCategory entities
  */
+@OwnedVia(() => ProductOptionGroup, 'group')
 @Entity()
 export class ProductOption extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductOption>) {
@@ -59,15 +58,15 @@ export class ProductOption extends VendureEntity implements Translatable, HasCus
      * @description
      * Returns the values of the ProductOption's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. A ProductOption loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomProductOptionFields>,
+        options?: StoreCustomFieldsOptions<CustomProductOptionFields>,
     ): Promise<Partial<CustomProductOptionFields> | undefined> {
-        return readChannelCustomFields(ctx, ProductOption, this, options);
+        return readStoreCustomFields(ctx, ProductOption, this, options);
     }
 }

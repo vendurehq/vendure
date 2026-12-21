@@ -10,11 +10,11 @@ import { EntityNotFoundError } from '../../../common/error/errors';
 import { DuplicateCouponCodeError } from '../../../common/error/generated-graphql-admin-errors';
 import { Injector } from '../../../common/injector';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
-import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { StoreCustomFieldService } from '../../../service/helpers/store-custom-field/store-custom-field.service';
 import { PromotionService } from '../../../service/services/promotion.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
-let channelAssignmentService: ChannelAssignmentService;
+let storeCustomFieldService: StoreCustomFieldService;
 let promotionService: PromotionService;
 /** How many suffixed coupon codes a copy tries before it gives up */
 const MAX_COUPON_CODE_ATTEMPTS = 20;
@@ -35,7 +35,7 @@ export const promotionDuplicator = new EntityDuplicator({
     forEntities: ['Promotion'],
     args: {},
     init(injector: Injector) {
-        channelAssignmentService = injector.get(ChannelAssignmentService);
+        storeCustomFieldService = injector.get(StoreCustomFieldService);
         promotionService = injector.get(PromotionService);
     },
     async duplicate({ ctx, id }) {
@@ -68,7 +68,7 @@ export const promotionDuplicator = new EntityDuplicator({
             })),
             enabled: false,
             translations,
-            customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Promotion, promotion),
+            customFields: await storeCustomFieldService.getCustomFieldsToCopy(ctx, Promotion, promotion),
         };
 
         // A coupon code is unique in a Store, so the copy takes the first free one of

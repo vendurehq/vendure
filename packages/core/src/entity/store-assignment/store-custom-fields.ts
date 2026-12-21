@@ -12,7 +12,7 @@ import type { VendureEntity } from '../base/base.entity';
  * @docsCategory entities
  * @since 4.0.0
  */
-export type ChannelCustomFieldRelations<Fields> = {
+export type StoreCustomFieldRelations<Fields> = {
     [K in keyof Fields]-?: NonNullable<Fields[K]> extends VendureEntity | VendureEntity[] ? K : never;
 }[keyof Fields] &
     string;
@@ -20,79 +20,83 @@ export type ChannelCustomFieldRelations<Fields> = {
 /**
  * @description
  * Options for reading the Store-scoped custom fields of an entity, e.g. with
- * `product.getChannelCustomFields(ctx, options)`.
+ * `product.getStoreCustomFields(ctx, options)`.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-export interface ChannelCustomFieldsOptions<Fields> {
+export interface StoreCustomFieldsOptions<Fields> {
     /**
      * @description
      * The relation fields to load. Other relation fields are not set.
      */
-    relations?: Array<ChannelCustomFieldRelations<Fields>>;
+    relations?: Array<StoreCustomFieldRelations<Fields>>;
     /**
      * @description
      * The Store to read the values of. Defaults to the active Store of the RequestContext.
      */
-    channelId?: ID;
+    storeId?: ID;
 }
 
 /**
  * Reads and writes the Store-scoped custom fields of entities. Implemented by the
- * ChannelAssignmentService, which registers itself on bootstrap, so that entity classes and the
+ * StoreCustomFieldService, which registers itself on bootstrap, so that entity classes and the
  * TransactionalConnection can use it without importing it.
  */
-interface ChannelCustomFieldsStore {
-    getChannelCustomFields(
+interface StoreCustomFieldHandler {
+    getStoreCustomFields(
         ctx: RequestContext,
         entityType: Type<any>,
         entity: { id: ID },
-        options?: ChannelCustomFieldsOptions<any>,
+        options?: StoreCustomFieldsOptions<any>,
     ): Promise<Record<string, unknown> | undefined>;
-    applyChannelCustomFields(ctx: RequestContext, result: unknown): Promise<void>;
-    persistChannelCustomFields(ctx: RequestContext, result: unknown, entityType?: unknown): Promise<void>;
-    assertChannelCustomFieldsWritable(ctx: RequestContext, input: unknown, entityType?: unknown): void;
+    applyStoreCustomFields(ctx: RequestContext, result: unknown): Promise<void>;
+    persistStoreCustomFields(ctx: RequestContext, result: unknown, entityType?: unknown): Promise<void>;
+    assertStoreCustomFieldsWritable(ctx: RequestContext, input: unknown, entityType?: unknown): void;
 }
 
 /**
- * The stores of the apps bootstrapped in this process, e.g. a server and a worker. Like
+ * The handlers of the apps bootstrapped in this process, e.g. a server and a worker. Like
  * `getConfig()`, reads are process-wide: the most recently bootstrapped app which is still running
  * serves them.
  */
-const stores: ChannelCustomFieldsStore[] = [];
+const handlerRegistry: StoreCustomFieldHandler[] = [];
 
 /**
  * @internal
- * Called by the ChannelAssignmentService on bootstrap.
+ * Called by the StoreCustomFieldService on bootstrap.
  */
-export function registerChannelCustomFieldsStore(value: ChannelCustomFieldsStore) {
-    stores.push(value);
+export function registerStoreCustomFieldHandler(value: StoreCustomFieldHandler) {
+    handlerRegistry.push(value);
 }
 
 /**
  * @internal
- * Called by the ChannelAssignmentService on shutdown, so that a closed app no longer serves reads.
+ * Called by the StoreCustomFieldService on shutdown, so that a closed app no longer serves reads.
  */
-export function unregisterChannelCustomFieldsStore(value: ChannelCustomFieldsStore) {
-    const index = stores.lastIndexOf(value);
+export function unregisterStoreCustomFieldHandler(value: StoreCustomFieldHandler) {
+    const index = handlerRegistry.lastIndexOf(value);
     if (index !== -1) {
-        stores.splice(index, 1);
+        handlerRegistry.splice(index, 1);
     }
 }
 
+function currentHandler(): StoreCustomFieldHandler | undefined {
+    return handlerRegistry[handlerRegistry.length - 1];
+}
+
 /**
  * @internal
- * The implementation of the `getChannelCustomFields()` method of the entities with a Store assignment entity.
+ * The implementation of the `getStoreCustomFields()` method of the entities with a Store assignment entity.
  */
-export async function readChannelCustomFields<Fields>(
+export async function readStoreCustomFields<Fields>(
     ctx: RequestContext,
     entityType: Type<any>,
     entity: { id: ID },
-    options?: ChannelCustomFieldsOptions<Fields>,
+    options?: StoreCustomFieldsOptions<Fields>,
 ): Promise<Fields | undefined> {
-    const store = stores[stores.length - 1];
-    if (!store) {
+    const handler = currentHandler();
+    if (!handler) {
         throw new InternalServerError(
             `Cannot read the Store-scoped custom fields of ${entityType.name} before the app has bootstrapped`,
         );
@@ -101,7 +105,7 @@ export async function readChannelCustomFields<Fields>(
         // Not saved yet, so not assigned to any Store
         return undefined;
     }
-    return (await store.getChannelCustomFields(ctx, entityType, entity, options)) as Fields | undefined;
+    return (await handler.getStoreCustomFields(ctx, entityType, entity, options)) as Fields | undefined;
 }
 
 /**
@@ -110,11 +114,8 @@ export async function readChannelCustomFields<Fields>(
  * of the entities in `result` (the result of a repository or QueryBuilder read, including the
  * entities of its loaded relations). Called by the TransactionalConnection after reads.
  */
-export async function applyChannelCustomFields(ctx: RequestContext, result: unknown): Promise<void> {
-    const store = stores[stores.length - 1];
-    if (store) {
-        await store.applyChannelCustomFields(ctx, result);
-    }
+export async function applyStoreCustomFields(ctx: RequestContext, result: unknown): Promise<void> {
+    await currentHandler()?.applyStoreCustomFields(ctx, result);
 }
 
 /**
@@ -122,15 +123,12 @@ export async function applyChannelCustomFields(ctx: RequestContext, result: unkn
  * Writes the Store-scoped custom field values which have changed on the `customFields` of the
  * saved entities to the Store of `ctx`. Called by the TransactionalConnection after `save()`.
  */
-export async function persistChannelCustomFields(
+export async function persistStoreCustomFields(
     ctx: RequestContext,
     result: unknown,
     entityType?: unknown,
 ): Promise<void> {
-    const store = stores[stores.length - 1];
-    if (store) {
-        await store.persistChannelCustomFields(ctx, result, entityType);
-    }
+    await currentHandler()?.persistStoreCustomFields(ctx, result, entityType);
 }
 
 /**
@@ -138,10 +136,10 @@ export async function persistChannelCustomFields(
  * Throws if a Store-scoped custom field value changed on the entities to save and `ctx` has no
  * Store. Called by the TransactionalConnection before `save()`, so that nothing is written then.
  */
-export function assertChannelCustomFieldsWritable(
+export function assertStoreCustomFieldsWritable(
     ctx: RequestContext,
     input: unknown,
     entityType?: unknown,
 ): void {
-    stores[stores.length - 1]?.assertChannelCustomFieldsWritable(ctx, input, entityType);
+    currentHandler()?.assertStoreCustomFieldsWritable(ctx, input, entityType);
 }

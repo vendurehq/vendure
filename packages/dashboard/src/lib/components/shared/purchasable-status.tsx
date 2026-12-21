@@ -11,7 +11,7 @@ import { useLingui } from '@lingui/react/macro';
  */
 export type NotPurchasableReason =
     | 'NOT_LISTED'
-    | 'MARKET_EXCLUDED'
+    | 'NOT_IN_MARKET'
     | 'NOT_IN_SALES_CHANNEL'
     | 'NOT_VISIBLE_TO_BUYER'
     | 'PRICE_MISSING'
@@ -45,7 +45,7 @@ export function useNotPurchasableReasonLabels(): Record<NotPurchasableReason, st
     const { t } = useLingui();
     return {
         NOT_LISTED: t`Not listed`,
-        MARKET_EXCLUDED: t`Excluded in this Market`,
+        NOT_IN_MARKET: t`Not in this Market`,
         NOT_IN_SALES_CHANNEL: t`Not in this sales channel`,
         NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
         PRICE_MISSING: t`Price missing`,
@@ -66,8 +66,8 @@ export function useNotPurchasableReasonLabels(): Record<NotPurchasableReason, st
 export function useNotPurchasableReasonHelp(): Record<NotPurchasableReason, string> {
     const { t } = useLingui();
     return {
-        NOT_LISTED: t`The variant or its product is not enabled in this Store, or has no price here.`,
-        MARKET_EXCLUDED: t`This Market excludes the variant or its product.`,
+        NOT_LISTED: t`The variant or its product is not listed in this Store, or has no price here.`,
+        NOT_IN_MARKET: t`The assortment of this Market does not offer the variant.`,
         NOT_IN_SALES_CHANNEL: t`The assortment of this sales channel does not offer the variant.`,
         NOT_VISIBLE_TO_BUYER: t`The buyer cannot see the variant or its product.`,
         PRICE_MISSING: t`The variant has a price in this Store, but not in the currency of this Market.`,

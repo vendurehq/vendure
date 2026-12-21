@@ -35,8 +35,12 @@ type Mutation {
 extend type Store {
     "The CustomerPool which the Store's customers come from"
     pool: CustomerPool!
-    "Which globally owned products and collections the Store sells"
-    globalCatalog: StoreGlobalCatalog!
+    """
+    Which global Products and Collections, those without an owner, the Store lists. Under ALL_EXCEPT
+    it lists every one, also those without a row in the Store, and a PAUSED row takes one off sale.
+    Under ONLY it lists those with a row. Products and Collections the Store owns are always listed
+    """
+    globalCatalog: AssortmentMode!
     "The SalesChannel of admin requests in the Store"
     defaultSalesChannel: SalesChannel!
     markets(options: MarketListOptions): MarketList!
@@ -88,8 +92,8 @@ input CreateStoreInput {
     taxCountryCode: String
     "Defaults to the default CustomerPool"
     poolId: ID
-    "Defaults to SELECTED"
-    globalCatalog: StoreGlobalCatalog
+    "Defaults to ONLY"
+    globalCatalog: AssortmentMode
     "Defaults to true"
     trackInventory: Boolean
     "Defaults to 0"
@@ -106,15 +110,8 @@ input UpdateStoreInput {
     defaultLanguageCode: LanguageCode
     "Only available in a global context"
     poolId: ID
-    globalCatalog: StoreGlobalCatalog
+    globalCatalog: AssortmentMode
     trackInventory: Boolean
     outOfStockThreshold: Int
 }
 
-"Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0"
-enum StoreGlobalCatalog {
-    "Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."
-    ALL
-    "Only those with a row in the Store."
-    SELECTED
-}

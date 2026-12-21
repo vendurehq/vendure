@@ -7,6 +7,7 @@ import {
     Permission,
     ProductFilterParameter,
     RemoveOptionGroupFromProductResult,
+    StoreListingStatus,
     StringOperators,
     UpdateProductInput,
 } from '@vendure/common/lib/generated-types';
@@ -37,19 +38,19 @@ import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductOptionGroupChangeEvent } from '../../event-bus/events/product-option-group-change-event';
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { StoreListingChange } from '../../event-bus/events/store-listing-change';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
 import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 import {
+    getReadScope,
     getFacetValuesHiddenFromContext,
-    getCatalogStoreIdOfRead,
     isOwnedBySameOwnerOrGlobal,
 } from '../helpers/utils/owner-scope';
 
@@ -87,7 +88,7 @@ export class ProductService {
         private storeEnabledChecker: StoreEnabledChecker,
         private buyerVisibilityService: BuyerVisibilityService,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
     ) {}
 
     async findAll(
@@ -124,12 +125,12 @@ export class ProductService {
 
         const qb = this.listQueryBuilder.build(Product, options, {
             relations: effectiveRelations,
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,
-            // For the Admin API `enabledInChannel` field of each item
-            loadChannelAssignment: ctx.apiType === 'admin',
+            // For the Admin API `storeListingStatus` field of each item
+            loadStoreAssignment: ctx.apiType === 'admin',
             // The Shop API leaves out a Product which is off sale in the Store, by a row with
             // `enabled: false`, unless a Seller sells one of its variants there.
             storeCatalogCondition: ctx.apiType === 'shop' ? 'offered' : 'member',
@@ -215,18 +216,18 @@ export class ProductService {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
         qb.andWhere('product.deletedAt IS NULL').andWhere('product.id IN (:...ids)', { ids: productIds });
-        const storeId = getCatalogStoreIdOfRead(ctx);
+        const storeId = getReadScope(ctx).catalogStoreId;
         if (readsSellerRowsOnly(ctx)) {
             restrictToSellerRows(qb, ctx);
         } else if (storeId != null) {
             qb.andWhere(
-                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
                     storeId,
                     'member',
-                    ctx,
                 ),
             );
         }
@@ -293,18 +294,18 @@ export class ProductService {
         });
         if (!heldInNoStore && ctx.store) {
             // The row in the Store of the context holds the Product's per-Store data, such as
-            // `enabledInChannel`. A Store-owned Product is listed in its own Store without a row.
-            await this.channelAssignmentService.insertRows(ctx, Product, product.id, [ctx.store.id]);
+            // whether the Store lists it. A Store-owned Product is listed in its own Store without a row.
+            await this.storeAssignmentService.insertRows(ctx, Product, product.id, [ctx.store.id]);
         }
         await this.customFieldRelationService.updateRelations(ctx, Product, input, product);
         await this.assetService.updateEntityAssets(ctx, product, input);
-        // A global context with several Stores has no Store to enable the Product in
-        if (!heldInNoStore && ctx.store) {
-            await this.storeEnabledChecker.updateEnabledInChannel(
+        // The shop never sells a Product a Seller owns, so it starts paused in the context's Store
+        if (!heldInNoStore && ctx.store && owner.ownerSellerId != null) {
+            await this.storeEnabledChecker.updateStoreListingStatus(
                 ctx,
                 Product,
                 product.id,
-                owner.ownerSellerId != null ? { enabledInChannel: input.enabledInChannel ?? false } : input,
+                StoreListingStatus.PAUSED,
             );
         }
         await this.eventBus.publish(new ProductEvent(ctx, product, 'created', input));
@@ -314,7 +315,7 @@ export class ProductService {
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
         const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: ['facetValues', 'assets'],
         });
         // An update replaces only the FacetValues the context sees, and keeps the others
@@ -325,7 +326,7 @@ export class ProductService {
             entityType: Product,
             entity: product,
             input,
-            storeFields: ['enabledInChannel'],
+            storeFields: [],
             currentValues: {
                 assetIds: [...product.assets].sort((a, b) => a.position - b.position).map(a => a.assetId),
                 facetValueIds: product.facetValues
@@ -353,7 +354,6 @@ export class ProductService {
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, Product, input, updatedProduct);
-        await this.storeEnabledChecker.updateEnabledInChannel(ctx, Product, updatedProduct.id, input);
         await this.eventBus.publish(new ProductEvent(ctx, updatedProduct, 'updated', input));
 
         return assertFound(this.findOne(ctx, updatedProduct.id));
@@ -363,7 +363,7 @@ export class ProductService {
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             relations: ['variants', 'optionGroups'],
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, product, [
@@ -396,19 +396,21 @@ export class ProductService {
     /**
      * @description
      * Adds the Products, with their variants, to the Store's catalog, and optionally uses a
-     * `priceFactor` to set their base prices there. `enabledInChannel` puts them on or off sale in
-     * the Store. A Product which the Store lists without a row and which was taken off sale there is
+     * `priceFactor` to set their base prices there. `status` lists or pauses them in the Store. A Product which the Store lists without a row and which was taken off sale there is
      * put back on sale. The Products must be readable in the context; those which are not are
      * ignored. It checks no permission: the caller must have checked the `UpdateCatalog` or
      * `UpdateProduct` permission in the Store.
      *
      * @internal
      */
-    async addProductsToStore(
+    async assignProductsToStore(
         ctx: RequestContext,
         productIds: ID[],
         store: Store,
-        options: { priceFactor?: number | null; enabledInChannel?: boolean | null } = {},
+        options: {
+            priceFactor?: number | null;
+            status?: StoreListingStatus.LISTED | StoreListingStatus.PAUSED | null;
+        } = {},
     ): Promise<Array<Translated<Product>>> {
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const productsWithVariants = await findInCatalogOfRead(ctx, this.connection, Product, productIds, {
@@ -422,21 +424,27 @@ export class ProductService {
         const ids = unique(productsWithVariants.map(p => p.id));
         await this.storeEnabledChecker.assertNotSellerOwned(ctx, Product, ids);
         await this.slugValidator.assertNoConflictsInStore(ctx, ProductTranslation, ids, store.id);
-        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+        const listingChanges = await this.storeAssignmentService.trackStoreListing(
             ctx,
             Product,
             ids,
             store.id,
         );
         await Promise.all(
-            ids.map(id => this.channelAssignmentService.assignToStores(ctx, Product, id, [store.id])),
+            ids.map(id => this.storeAssignmentService.assignRowsToStores(ctx, Product, id, [store.id])),
         );
         // Assigning a Product which was removed from a Store that lists it without a row puts it back
-        // on sale there (see ChannelAssignmentService.relistInStore). An explicit `enabledInChannel`
-        // in the input is applied after it, and wins. Assigning variants does not touch the Product's row.
-        await this.channelAssignmentService.relistInStore(ctx, Product, ids, store.id);
-        await this.storeEnabledChecker.updateEnabledInChannel(ctx, Product, ids, options, store.id);
-        await this.productVariantService.addVariantsToStore(
+        // on sale there (see StoreAssignmentService.relistInStore). An explicit `status`
+        // in the options is applied after it, and wins. Assigning variants does not touch the Product's row.
+        await this.storeAssignmentService.relistInStore(ctx, Product, ids, store.id);
+        await this.storeEnabledChecker.updateStoreListingStatus(
+            ctx,
+            Product,
+            ids,
+            options.status,
+            store.id,
+        );
+        await this.productVariantService.assignVariantsToStore(
             ctx,
             productsWithVariants.flatMap(p => p.variants.map(v => v.id)),
             store,
@@ -452,7 +460,7 @@ export class ProductService {
     /**
      * @description
      * Removes the Products, with their variants, from the Store's catalog. A Product which the Store
-     * lists without a row, as its owner Store or an `ALL` Store does, gets a row which takes it off
+     * lists without a row, as its owner Store or an `ALL_EXCEPT` Store does, gets a row which takes it off
      * sale. The Products must be readable in the context; those which are not are ignored. It
      * checks no permission: the caller must have checked the `UpdateCatalog` or `UpdateProduct`
      * permission in the Store.
@@ -476,7 +484,7 @@ export class ProductService {
         // Read before anything is removed: removing a Product's last variant from a Store which
         // lists the Product only through its row removes the Product from the Store too.
         const ids = unique(productsWithVariants.map(p => p.id));
-        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+        const listingChanges = await this.storeAssignmentService.trackStoreListing(
             ctx,
             Product,
             ids,
@@ -491,7 +499,7 @@ export class ProductService {
             store,
         );
         await Promise.all(
-            ids.map(id => this.channelAssignmentService.removeFromStores(ctx, Product, id, [store.id])),
+            ids.map(id => this.storeAssignmentService.removeRowsFromStores(ctx, Product, id, [store.id])),
         );
         await this.publishProductStoreEvents(ctx, store, ids, await listingChanges());
         return this.findByIds(
@@ -502,19 +510,25 @@ export class ProductService {
 
     /**
      * @description
-     * Puts Products which are in the Store on sale there, or takes them off sale, by their row in
-     * the Store (`ProductStore.enabled`). A Product the Store lists without a row gets one. It
+     * Lists or pauses Products which are in the Store, by their row in the Store
+     * (`ProductStore.enabled`). A Product the Store lists without a row gets one. It
      * publishes a {@link ProductStoreEvent} for each Product. Requires the `UpdateCatalog` or
      * `UpdateProduct` permission in the Store. The Products must be visible in the context; those
-     * which are not are ignored. Use `assignProductsToChannel()` for Products not yet in the Store.
+     * which are not are ignored. Use `assignProductsToStore()` for Products not yet in the Store.
      *
      * @since 4.0.0
      */
-    async setEnabledInStore(ctx: RequestContext, productIds: ID[], storeId: ID, enabled: boolean) {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
-            Permission.UpdateCatalog,
-            Permission.UpdateProduct,
-        ]);
+    async setStoreListingStatus(
+        ctx: RequestContext,
+        productIds: ID[],
+        storeId: ID,
+        status: StoreListingStatus.LISTED | StoreListingStatus.PAUSED,
+    ) {
+        const hasPermission = await this.roleService.userHasPermissionsFresh(
+            ctx,
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
+            { kind: 'store', storeId },
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -527,19 +541,13 @@ export class ProductService {
         }
         const ids = unique(products.map(p => p.id));
         const store = await this.connection.getEntityOrThrow(ctx, Store, storeId);
-        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+        const listingChanges = await this.storeAssignmentService.trackStoreListing(
             ctx,
             Product,
             ids,
             store.id,
         );
-        await this.storeEnabledChecker.updateEnabledInChannel(
-            ctx,
-            Product,
-            ids,
-            { enabledInChannel: enabled },
-            store.id,
-        );
+        await this.storeEnabledChecker.updateStoreListingStatus(ctx, Product, ids, status, store.id);
         await this.publishProductStoreEvents(ctx, store, ids, await listingChanges());
     }
 
@@ -642,7 +650,7 @@ export class ProductService {
         return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            storeId: getCatalogStoreIdOfRead(ctx),
+            storeId: getReadScope(ctx).catalogStoreId,
             where: { deletedAt: IsNull() },
             relations: ['optionGroups', 'variants', 'variants.options'],
         });

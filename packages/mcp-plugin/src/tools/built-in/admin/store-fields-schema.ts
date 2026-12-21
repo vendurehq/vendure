@@ -1,13 +1,13 @@
-import { StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
+import { AssortmentMode } from '@vendure/common/lib/generated-types';
 import { idSchema, int32Schema, shortText } from '@vendure/mcp-sdk';
 import { z } from 'zod';
 
 import { countryCodeSchema, currencyCodeSchema, languageCodeSchema } from './setup-schemas';
 
 export const storeGlobalCatalogSchema = z
-    .enum(StoreGlobalCatalog)
+    .enum(AssortmentMode)
     .describe(
-        'Which globally owned products and collections the store sells: "ALL" or "SELECTED" (explicitly listed only).',
+        'Which globally owned products and collections the store sells: "ALL_EXCEPT" (all but the paused ones) or "ONLY" (those listed in it).',
     );
 
 /** Fields for `create_store`, matching `CreateStoreInput`. */

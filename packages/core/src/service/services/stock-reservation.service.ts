@@ -21,7 +21,7 @@ import { StockReservation } from '../../entity/stock-reservation/stock-reservati
 import { resolveOutOfStockThreshold } from '../helpers/utils/out-of-stock-threshold';
 import { getStockSettings } from '../helpers/utils/stock-settings';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getReadScope } from '../helpers/utils/owner-scope';
 
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 
@@ -572,7 +572,7 @@ export class StockReservationService {
             ctx,
             ProductVariant,
             reservation.productVariantId,
-            getStoreIdOfRead(ctx),
+            getReadScope(ctx).storeId,
         );
         return variant ? reservation : undefined;
     }

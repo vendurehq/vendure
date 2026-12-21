@@ -54,7 +54,7 @@ export function useStoreDetail(id: string) {
             currencyCode: null as any,
             trackInventory: true,
             outOfStockThreshold: 0,
-            globalCatalog: 'SELECTED' as const,
+            globalCatalog: 'ONLY' as const,
         }),
         transformCreateInput: input => ({
             ...input,

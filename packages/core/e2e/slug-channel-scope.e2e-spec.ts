@@ -342,7 +342,7 @@ describe('Slug uniqueness is scoped per Store', () => {
             adminClient.setSalesChannelToken(null);
             await expect(
                 adminClient.query(listCollections, {
-                    input: { storeIds: [bStoreId], collectionIds: [cSummer?.id as string], listed: true },
+                    input: { storeIds: [bStoreId], collectionIds: [cSummer?.id as string], status: 'LISTED' },
                 }),
             ).rejects.toThrow(/summer/);
             adminClient.setSalesChannelToken(B_TOKEN);

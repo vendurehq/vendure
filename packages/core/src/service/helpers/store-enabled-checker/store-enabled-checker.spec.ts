@@ -24,16 +24,15 @@ describe('StoreEnabledChecker', () => {
 
     beforeEach(() => {
         vi.mocked(getIdsPricedInStore).mockClear();
-        const channelAssignmentService = {
-            getAssignment: () => Promise.resolve({ status: 'APPROVED' }),
-            getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'APPROVED' } }),
+        const storeAssignmentService = {
+            getAssignment: () => Promise.resolve({ status: 'LISTED' }),
+            getMetadataOrThrow: () => ({ listedWhen: { property: 'status', listed: 'LISTED' } }),
         };
         checker = new StoreEnabledChecker(
-            channelAssignmentService as any,
-            {} as any,
+            storeAssignmentService as any,
+            // A context without a Market or SalesChannel has no catalog gates to read
+            { getRepository: () => ({ manager: {} }) } as any,
             new RequestContextCacheService(),
-            // No Market exclusions and no assortment list
-            { hasCatalogLinks: () => Promise.resolve(false) } as any,
         );
     });
 

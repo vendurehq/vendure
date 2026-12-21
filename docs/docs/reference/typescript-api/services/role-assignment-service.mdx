@@ -2,7 +2,7 @@
 title: "RoleAssignmentService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/role-assignment.service.ts" sourceLine="67" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/role-assignment.service.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) entities — the `(user, role, scope)`
 triples which grant a User a Role's permissions globally, in a Store or for a Seller.
@@ -36,7 +36,7 @@ class RoleAssignmentService {
     assign(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<RoleAssignment[]>;
     remove(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<RoleAssignment[]>;
     assertManageableSubject(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
-    assertActiveUserHasPermissionAtScopes(ctx: RequestContext, permission: Permission, scopes: RoleAssignmentScope[]) => void;
+    assertActiveUserHasPermissionAtScopes(ctx: RequestContext, permission: Permission, scopes: EntityOwner[]) => void;
     assertValidApiKeyGrants(ctx: RequestContext, pairs: RoleAssignmentPair[]) => Promise<void>;
     getDeprecatedInputPairs(ctx: RequestContext, roleIds: ID[]) => Promise<RoleAssignmentPair[]>;
     getRequestedRoleAssignments(ctx: RequestContext, input: { roleIds?: ID[] | null; roleAssignments?: RoleAssignmentInput[] | null }) => Promise<RoleAssignmentPair[]>;
@@ -45,7 +45,7 @@ class RoleAssignmentService {
     createAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
     deleteAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
     removeAllAssignmentsForUser(ctx: RequestContext, userId: ID) => Promise<void>;
-    removeAllAssignmentsOnScope(ctx: RequestContext, scope: { storeId: ID; sellerId?: null } | { storeId?: null; sellerId: ID }) => Promise<void>;
+    removeAllAssignmentsOnScope(ctx: RequestContext, scope: Exclude<EntityOwner, { kind: 'global' }>) => Promise<void>;
     removeAllAssignmentsOfRole(ctx: RequestContext, roleId: ID) => Promise<void>;
 }
 ```
@@ -191,7 +191,7 @@ Administrators and ApiKeys assign Roles to a User whose entity they are still wr
 They check the pairs' scopes with `assertActiveUserHasPermissionAtScopes`.
 ### assertActiveUserHasPermissionAtScopes
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>, scopes: <a href='/reference/typescript-api/auth/role-assignment-scope#roleassignmentscope'>RoleAssignmentScope</a>[]) => void`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>, scopes: <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[]) => void`}   />
 
 Asserts that the active user holds the permission at every one of the given scopes,
 typically the scopes of the `(roleId, scope)` pairs an actor-made write names. The
@@ -282,7 +282,7 @@ User. Left in place, those rows would keep counting towards the scopes a Role is
 assigned at (see [RoleService](/reference/typescript-api/services/role-service#roleservice)) and so keep gating the Role for live administrators.
 ### removeAllAssignmentsOnScope
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, scope: { storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>; sellerId?: null } | { storeId?: null; sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> }) => Promise<void>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, scope: Exclude<<a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>, { kind: 'global' }>) => Promise<void>`}  since="4.0.0"  />
 
 Deletes every RoleAssignment in the given Store, or for the given Seller, and publishes
 one `removed` [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) per affected User. Call it before the Store or

@@ -27,18 +27,18 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus';
 import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-group-event';
-import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
-import { StoreEnabledChecker } from '../helpers/store-enabled-checker/store-enabled-checker';
+import { StoreAssignmentService } from '../helpers/store-assignment/store-assignment.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
-import { getCatalogStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getReadScope } from '../helpers/utils/owner-scope';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ProductOptionService } from './product-option.service';
@@ -63,7 +63,7 @@ export class ProductOptionGroupService {
         private listQueryBuilder: ListQueryBuilder,
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeAssignmentService: StoreAssignmentService,
         private storeEnabledChecker: StoreEnabledChecker,
         private buyerVisibilityService: BuyerVisibilityService,
     ) {}
@@ -76,6 +76,9 @@ export class ProductOptionGroupService {
         const qb = this.listQueryBuilder.build(ProductOptionGroup, options, {
             relations: relations ?? ['options'],
             ctx,
+            // applyReadableOptionGroupFilter() limits the owners, and also reads the groups of the
+            // Products in the Store
+            owners: null,
             where: {
                 deletedAt: IsNull(),
             },
@@ -210,19 +213,19 @@ export class ProductOptionGroupService {
             return restrictToSellerRows(qb, ctx) ? qb.getCount() : Promise.resolve(0);
         }
         // A global context without a Store counts the Products of every Store
-        const storeId = getCatalogStoreIdOfRead(ctx);
+        const storeId = getReadScope(ctx).catalogStoreId;
         if (storeId == null) {
             return qb.getCount();
         }
         return qb
             .andWhere(
-                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                this.storeAssignmentService.storeCatalogConditionOrThrow(
+                    ctx,
                     qb,
                     Product,
                     'product',
                     storeId,
                     'member',
-                    ctx,
                 ),
             )
             .getCount();

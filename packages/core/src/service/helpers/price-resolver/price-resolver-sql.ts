@@ -45,9 +45,9 @@ export interface PriceListResolutionSqlInput {
      */
     seller?: boolean;
     /**
-     * Also returns a row for each `APPROVED` Listing of a Seller of the variants in the Store, with
+     * Also returns a row for each `LISTED` Listing of a Seller of the variants in the Store, with
      * `qty` 0, no price, the Listing in `list_id` and the Seller in `seller_id`, so that the catalog query reports the
-     * Sellers' offers without another query. Needs the parameter `approved`.
+     * Sellers' offers without another query. Needs the parameter `listed`.
      */
     withSellerListings?: boolean;
     /** One flag per changed entry: true for an upsert, false for a removal. */
@@ -238,7 +238,7 @@ export interface MultiSellerPriceListResolutionSqlInput {
 }
 
 /**
- * Builds one set-based query that resolves the catalog prices of every Seller with an `APPROVED`
+ * Builds one set-based query that resolves the catalog prices of every Seller with a `LISTED`
  * Listing of `allVariantIds` in `storeId`, partitioned by `seller_id` (RFC 6.7 rules 1 to 5:
  * each Seller's offer is priced from that Seller's lists only, with no global base).
  *
@@ -276,7 +276,7 @@ WITH items AS ${mat}(
   WHERE ${ls('productVariantId')} IN (:...allVariantIds)
     AND ${ls('storeId')} = :storeId
     AND ${ls('sellerId')} IS NOT NULL
-    AND ${ls('status')} = :approved
+    AND ${ls('status')} = :listed
 ),
 pl AS ${mat}(
   SELECT ${l('id')} AS list_id, ${l('code')} AS list_code, ${l('priority')} AS priority,
@@ -370,7 +370,7 @@ function candidates(
 }
 
 /**
- * The rows of the Sellers' `APPROVED` Listings of the variants in the Store: `qty` 0, the Listing
+ * The rows of the Sellers' `LISTED` Listings of the variants in the Store: `qty` 0, the Listing
  * in `list_id` and the Seller in `seller_id`, after the price rows.
  */
 function sellerListingRows(
@@ -385,5 +385,5 @@ FROM ${t('listing')} ls
 WHERE ${ls('productVariantId')} IN (:...allVariantIds)
   AND ${ls('storeId')} = :storeId
   AND ${ls('sellerId')} IS NOT NULL
-  AND ${ls('status')} = :approved`;
+  AND ${ls('status')} = :listed`;
 }

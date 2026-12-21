@@ -5,14 +5,11 @@ import type { RequestContext } from '../../api/common/request-context';
 import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
 import { CustomStockLocationFields } from '../custom-entity-fields';
-import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { OwnedColumns } from '../owner/owned-columns.decorator';
 import { Seller } from '../seller/seller.entity';
 import { StockMovement } from '../stock-movement/stock-movement.entity';
+import { StoreCustomFieldsOptions, readStoreCustomFields } from '../store-assignment/store-custom-fields';
 import { Store } from '../store/store.entity';
 
 /**
@@ -27,7 +24,7 @@ import { Store } from '../store/store.entity';
  * @docsCategory entities
  */
 @Entity()
-@OwnerColumns()
+@OwnedColumns()
 export class StockLocation extends VendureEntity implements HasCustomFields, Owned {
     constructor(input: DeepPartial<StockLocation>) {
         super(input);
@@ -54,16 +51,16 @@ export class StockLocation extends VendureEntity implements HasCustomFields, Own
      * @description
      * Returns the values of the StockLocation's Store-scoped custom fields in a Store, or `undefined` if
      * it is not assigned to that Store. A StockLocation loaded with a RequestContext already has the
-     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * values of its Store on `customFields`: see {@link StoreCustomFieldService.getStoreCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
      */
-    getChannelCustomFields(
+    getStoreCustomFields(
         ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomStockLocationFields>,
+        options?: StoreCustomFieldsOptions<CustomStockLocationFields>,
     ): Promise<Partial<CustomStockLocationFields> | undefined> {
-        return readChannelCustomFields(ctx, StockLocation, this, options);
+        return readStoreCustomFields(ctx, StockLocation, this, options);
     }
 
     @OneToMany(type => StockMovement, movement => movement.stockLocation)

@@ -683,7 +683,7 @@ describe('Admin buyer price preview', () => {
         const [shop, denied] = await preview(selectors);
         expect(shop.current.amount).toBe(9999);
         expect(denied.current).toMatchObject({ reason: 'NOT_LISTED', priceListId: null, amount: null });
-        await adminClient.query(setListingStatusDocument, { id: listing.id, status: ListingStatus.APPROVED });
+        await adminClient.query(setListingStatusDocument, { id: listing.id, status: ListingStatus.LISTED });
         const [unchanged, approved] = await preview(selectors, {
             upserts: [{ priceListId: list.id, entry: amount('T_2', 6500) }],
         });
@@ -868,8 +868,8 @@ describe('Admin buyer price preview', () => {
         const pos = await createSalesChannel(adminClient, { storeId, code: 'limited', assortment: 'ONLY' });
         await adminClient.query(
             gql`
-                mutation ($input: MarketExclusionsInput!) {
-                    addMarketExclusions(input: $input) {
+                mutation ($input: MarketAssortmentInput!) {
+                    addToMarketAssortment(input: $input) {
                         id
                     }
                 }
@@ -899,7 +899,7 @@ describe('Admin buyer price preview', () => {
             { ...selection(at, 'T_4'), buyer },
             selection(at, 'T_4'),
         ]);
-        expect(market.current.reason).toBe('MARKET_EXCLUDED');
+        expect(market.current.reason).toBe('NOT_IN_MARKET');
         expect(channel.current.reason).toBe('NOT_IN_SALES_CHANNEL');
         expect(hidden.current).toMatchObject({
             reason: 'NOT_VISIBLE_TO_BUYER',
@@ -921,7 +921,7 @@ describe('Admin buyer price preview', () => {
         `);
         const other = await createStore(adminClient, {
             code: 'unrelated',
-            globalCatalog: 'ALL',
+            globalCatalog: 'ALL_EXCEPT',
             poolId: createCustomerPool.id,
         });
         const channel = await createSalesChannel(adminClient, {

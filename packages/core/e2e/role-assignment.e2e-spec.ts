@@ -337,14 +337,20 @@ describe('RoleAssignment', () => {
             const roleAssignmentService = server.app.get(RoleAssignmentService);
             const pair = {
                 roleId: createRole.id.replace('T_', ''),
-                scope: { storeId: null, sellerId: null },
+                scope: { kind: 'global' as const },
             };
 
-            expect(await roleService.userHasPermissionOn(ctx, 'global', Permission.ReadTag)).toBe(false);
+            expect(
+                await roleService.userHasPermissionsFresh(ctx, [Permission.ReadTag], { kind: 'global' }),
+            ).toBe(false);
             await roleAssignmentService.createAssignments(ctx, userId, [pair]);
-            expect(await roleService.userHasPermissionOn(ctx, 'global', Permission.ReadTag)).toBe(true);
+            expect(
+                await roleService.userHasPermissionsFresh(ctx, [Permission.ReadTag], { kind: 'global' }),
+            ).toBe(true);
             await roleAssignmentService.deleteAssignments(ctx, userId, [pair]);
-            expect(await roleService.userHasPermissionOn(ctx, 'global', Permission.ReadTag)).toBe(false);
+            expect(
+                await roleService.userHasPermissionsFresh(ctx, [Permission.ReadTag], { kind: 'global' }),
+            ).toBe(false);
 
             await adminClient.query(deleteAdministratorDocument, { id: createAdministrator.id });
             await adminClient.query(deleteRoleDocument, { id: createRole.id });
@@ -794,20 +800,20 @@ describe('RoleAssignment', () => {
 
             await expect(
                 roleAssignmentService.createAssignments(ctx, userId, [
-                    { roleId: superAdminRole, scope: { storeId: otherStore, sellerId: null } },
+                    { roleId: superAdminRole, scope: { kind: 'store', storeId: otherStore } },
                 ]),
             ).rejects.toThrow('error.role-not-assignable-at-scope');
             expect(await getUserRoleAssignments(secondSuperAdmin.id)).toEqual([]);
 
             await roleAssignmentService.createAssignments(ctx, userId, [
-                { roleId: superAdminRole, scope: { storeId: null, sellerId: null } },
+                { roleId: superAdminRole, scope: { kind: 'global' } },
             ]);
             expect(await getUserRoleAssignments(secondSuperAdmin.id)).toEqual([
                 { roleCode: SUPER_ADMIN_ROLE_CODE, scope: globalScope },
             ]);
 
             await roleAssignmentService.deleteAssignments(ctx, userId, [
-                { roleId: superAdminRole, scope: { storeId: null, sellerId: null } },
+                { roleId: superAdminRole, scope: { kind: 'global' } },
             ]);
             expect(await getUserRoleAssignments(secondSuperAdmin.id)).toEqual([]);
         });
@@ -825,8 +831,8 @@ describe('RoleAssignment', () => {
             const roleId = createRole.id.replace('T_', '');
 
             for (const scope of [
-                { storeId: null, sellerId: null },
-                { storeId: DEFAULT_STORE_ID.replace('T_', ''), sellerId: null },
+                { kind: 'global' as const },
+                { kind: 'store' as const, storeId: DEFAULT_STORE_ID.replace('T_', '') },
             ]) {
                 await expect(
                     roleAssignmentService.createAssignments(ctx, userId, [{ roleId, scope }]),
@@ -1076,7 +1082,7 @@ describe('RoleAssignment', () => {
             const roleAssignmentService = server.app.get(RoleAssignmentService);
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             await roleAssignmentService.createAssignments(ctx, sellerSubject.user.id.replace('T_', ''), [
-                { roleId: role.id, scope: { storeId: null, sellerId: sellerId.replace('T_', '') } },
+                { roleId: role.id, scope: { kind: 'seller', sellerId: sellerId.replace('T_', '') } },
             ]);
             expect(await getUserRoleAssignments(sellerSubject.id)).toHaveLength(2);
 
@@ -1494,7 +1500,7 @@ describe('RoleAssignment', () => {
     });
 
     // The role-change event contract of the assignment model. RoleAssignmentEvent
-    // (keyed on the User, listing each changed (roleId, scope) pair) is emitted by every actor-made assignment write and
+    // (keyed on the User, listing each created or deleted RoleAssignment row) is emitted by every actor-made assignment write and
     // is the only role-change event: the legacy RoleChangeEvent was removed in v4.0.0.
     // AdministratorEvent also fires for the administrator mutations. Store creation writes
     // no assignment rows and so reports nothing.
@@ -1504,6 +1510,7 @@ describe('RoleAssignment', () => {
             type: string;
             userId: string;
             assignments?: Array<{ roleId: string; scope: Scope }>;
+            input?: Array<{ roleId: string; scope: Scope }>;
         }
         const recorded: RecordedEvent[] = [];
         let subscription: Subscription;
@@ -1538,9 +1545,16 @@ describe('RoleAssignment', () => {
                             kind: 'RoleAssignmentEvent',
                             type: event.type,
                             userId: toApiId(event.user.id),
-                            assignments: event.assignments.map(a => ({
+                            assignments: event.entity.map(a => ({
                                 roleId: toApiId(a.roleId),
-                                scope: fromServiceScope(a.scope),
+                                scope: fromServiceScope(a),
+                            })),
+                            input: event.input?.map(pair => ({
+                                roleId: toApiId(pair.roleId),
+                                scope: fromServiceScope({
+                                    storeId: pair.scope.kind === 'store' ? pair.scope.storeId : null,
+                                    sellerId: pair.scope.kind === 'seller' ? pair.scope.sellerId : null,
+                                }),
                             })),
                         });
                     } else if (event instanceof AdministratorEvent) {
@@ -1595,7 +1609,7 @@ describe('RoleAssignment', () => {
             eventAdmin = createAdministrator;
 
             const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:assigned', 'AdministratorEvent:created']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:created', 'AdministratorEvent:created']);
             const [assigned] = events;
             expect(assigned.userId).toBe(eventAdmin.user.id);
             expect(assigned.assignments?.sort(byRoleAndScope)).toEqual(
@@ -1619,11 +1633,11 @@ describe('RoleAssignment', () => {
             legacyAdmin = createAdministrator;
 
             const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:assigned', 'AdministratorEvent:created']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:created', 'AdministratorEvent:created']);
             expect(events[0].assignments).toEqual([{ roleId: roleA.id, scope: globalScope }]);
         });
 
-        it('assignRolesToUser emits RoleAssignmentEvent assigned but no AdministratorEvent', async () => {
+        it('assignRolesToUser emits RoleAssignmentEvent created but no AdministratorEvent', async () => {
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: legacyAdmin.user.id,
@@ -1632,14 +1646,16 @@ describe('RoleAssignment', () => {
             });
 
             const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:assigned']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:created']);
             expect(events[0].userId).toBe(legacyAdmin.user.id);
             expect(events[0].assignments).toEqual([
                 { roleId: roleA.id, scope: storeScope(secondStore.storeId) },
             ]);
+            // The input is the pairs the write asked for
+            expect(events[0].input).toEqual([{ roleId: roleA.id, scope: storeScope(secondStore.storeId) }]);
         });
 
-        it('removeRolesFromUser emits RoleAssignmentEvent removed but no AdministratorEvent', async () => {
+        it('removeRolesFromUser emits RoleAssignmentEvent deleted but no AdministratorEvent', async () => {
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: legacyAdmin.user.id,
@@ -1648,13 +1664,14 @@ describe('RoleAssignment', () => {
             });
 
             const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:deleted']);
             expect(events[0].assignments).toEqual([{ roleId: roleA.id, scope: globalScope }]);
+            expect(events[0].input).toEqual([{ roleId: roleA.id, scope: globalScope }]);
         });
 
         // The role_assignment foreign key would cascade the rows away silently, so the delete
         // removes them first, reporting each holder's revocation like any other.
-        it('deleteRole emits RoleAssignmentEvent removed for each holder of the Role', async () => {
+        it('deleteRole emits RoleAssignmentEvent deleted for each holder of the Role', async () => {
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'event-role-deleted', description: '', permissions: [] },
             });
@@ -1678,7 +1695,7 @@ describe('RoleAssignment', () => {
             await adminClient.query(deleteRoleDocument, { id: createRole.id });
 
             const events = (await collectEvents()).filter(e => e.kind === 'RoleAssignmentEvent');
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed', 'RoleAssignmentEvent:removed']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:deleted', 'RoleAssignmentEvent:deleted']);
             const legacyEvent = events.find(e => e.userId === legacyAdmin.user.id);
             expect(legacyEvent?.assignments?.sort(byRoleAndScope)).toEqual(
                 [
@@ -1725,8 +1742,8 @@ describe('RoleAssignment', () => {
 
             const events = await collectEvents();
             expect(kindsOf(events)).toEqual([
-                'RoleAssignmentEvent:assigned',
-                'RoleAssignmentEvent:removed',
+                'RoleAssignmentEvent:created',
+                'RoleAssignmentEvent:deleted',
                 'AdministratorEvent:updated',
             ]);
             expect(events[0].assignments).toEqual([
@@ -1767,9 +1784,9 @@ describe('RoleAssignment', () => {
 
             const events = await collectEvents();
             expect(kindsOf(events)).toEqual([
-                'RoleAssignmentEvent:assigned',
+                'RoleAssignmentEvent:created',
                 'AdministratorEvent:updated',
-                'RoleAssignmentEvent:removed',
+                'RoleAssignmentEvent:deleted',
                 'AdministratorEvent:updated',
             ]);
             expect(events[0].assignments).toEqual([{ roleId: roleB.id, scope: globalScope }]);
@@ -1794,7 +1811,7 @@ describe('RoleAssignment', () => {
             eventApiKeyId = createApiKey.entityId;
 
             const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:assigned']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:created']);
             expect(events[0].userId).not.toBe(eventAdmin.user.id);
             expect(events[0].userId).not.toBe(legacyAdmin.user.id);
             expect(events[0].assignments).toEqual([
@@ -1803,7 +1820,7 @@ describe('RoleAssignment', () => {
             eventApiKeyUserId = events[0].userId;
         });
 
-        it('deleteApiKeys removes the API-key user assignments and emits RoleAssignmentEvent removed', async () => {
+        it('deleteApiKeys removes the API-key user assignments and emits RoleAssignmentEvent deleted', async () => {
             const { roleAssignments: before } = await adminClient.query(roleAssignmentsOfUserDocument, {
                 userId: eventApiKeyUserId,
             });
@@ -1815,7 +1832,7 @@ describe('RoleAssignment', () => {
             expect(deleteApiKeys[0].result).toBe(DeletionResult.DELETED);
 
             const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:deleted']);
             expect(events[0].userId).toBe(eventApiKeyUserId);
             expect(events[0].assignments).toEqual([
                 { roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) },
@@ -1855,7 +1872,7 @@ describe('RoleAssignment', () => {
             });
 
             const assigned = await collectEvents();
-            expect(kindsOf(assigned)).toEqual(['RoleAssignmentEvent:assigned']);
+            expect(kindsOf(assigned)).toEqual(['RoleAssignmentEvent:created']);
             expect(assigned[0].assignments).toEqual([{ roleId: superAdminRoleId, scope: globalScope }]);
 
             await adminClient.query(removeRolesFromUserDocument, {
@@ -1866,13 +1883,13 @@ describe('RoleAssignment', () => {
             });
 
             const removed = await collectEvents();
-            expect(kindsOf(removed)).toEqual(['RoleAssignmentEvent:removed']);
+            expect(kindsOf(removed)).toEqual(['RoleAssignmentEvent:deleted']);
             expect(removed[0].assignments).toEqual([{ roleId: superAdminRoleId, scope: globalScope }]);
         });
 
         // Deleting a Store removes the assignments in it with an event per holder, and
         // deletes the Roles it owns.
-        it('deleteStore emits RoleAssignmentEvent removed for the assignments in the Store', async () => {
+        it('deleteStore emits RoleAssignmentEvent deleted for the assignments in the Store', async () => {
             const createdStore = await createStore(adminClient, {
                 code: 'event-deleted-store',
                 token: 'event-deleted-store-token',
@@ -1904,7 +1921,7 @@ describe('RoleAssignment', () => {
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
 
             const events = (await collectEvents()).filter(e => e.kind === 'RoleAssignmentEvent');
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:deleted']);
             expect(events[0].userId).toBe(legacyAdmin.user.id);
             expect(events[0].assignments?.sort(byRoleAndScope)).toEqual(
                 [
@@ -1912,11 +1929,13 @@ describe('RoleAssignment', () => {
                     { roleId: storeRole.id, scope: storeScope(createdStore.storeId) },
                 ].sort(byRoleAndScope),
             );
+            // Removing every assignment in a Store names no pairs
+            expect(events[0].input).toBeUndefined();
             const { roles } = await adminClient.query(rolesDocument);
             expect(roles.items.map(r => r.code)).not.toContain('event-store-role');
         });
 
-        it('deleteAdministrator removes the assignments and emits RoleAssignmentEvent removed, then AdministratorEvent deleted', async () => {
+        it('deleteAdministrator removes the assignments and emits RoleAssignmentEvent deleted, then AdministratorEvent deleted', async () => {
             // drop role-b, so that eventAdmin holds role-a in the default Store only
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
@@ -1936,7 +1955,7 @@ describe('RoleAssignment', () => {
             expect(deleteAdministrator.result).toBe(DeletionResult.DELETED);
 
             const events = await collectEvents();
-            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed', 'AdministratorEvent:deleted']);
+            expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:deleted', 'AdministratorEvent:deleted']);
             expect(events[0].userId).toBe(eventAdmin.user.id);
             expect(events[0].assignments).toEqual([
                 { roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) },

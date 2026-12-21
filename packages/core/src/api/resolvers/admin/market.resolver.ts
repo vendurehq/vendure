@@ -2,10 +2,10 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     CurrencyCode,
     DeletionResponse,
-    MutationAddMarketExclusionsArgs,
+    MutationAddToMarketAssortmentArgs,
     MutationCreateMarketArgs,
     MutationDeleteMarketArgs,
-    MutationRemoveMarketExclusionsArgs,
+    MutationRemoveFromMarketAssortmentArgs,
     MutationUpdateMarketArgs,
     Permission,
     QueryMarketArgs,
@@ -44,7 +44,7 @@ export class MarketResolver {
             throw new ForbiddenError();
         }
         if (args.sellerId != null) {
-            return this.marketService.findAllOfSeller(
+            return this.marketService.findBySeller(
                 ctx,
                 args.sellerId,
                 args.storeId,
@@ -97,20 +97,20 @@ export class MarketResolver {
     @Transaction()
     @Mutation()
     @Allow(Permission.UpdateSettings, Permission.UpdateMarket)
-    async addMarketExclusions(
+    async addToMarketAssortment(
         @Ctx() ctx: RequestContext,
-        @Args() args: MutationAddMarketExclusionsArgs,
+        @Args() args: MutationAddToMarketAssortmentArgs,
     ): Promise<Market> {
-        return this.marketService.addExclusions(ctx, args.input);
+        return this.marketService.addToAssortment(ctx, args.input);
     }
 
     @Transaction()
     @Mutation()
     @Allow(Permission.UpdateSettings, Permission.UpdateMarket)
-    async removeMarketExclusions(
+    async removeFromMarketAssortment(
         @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveMarketExclusionsArgs,
+        @Args() args: MutationRemoveFromMarketAssortmentArgs,
     ): Promise<Market> {
-        return this.marketService.removeExclusions(ctx, args.input);
+        return this.marketService.removeFromAssortment(ctx, args.input);
     }
 }

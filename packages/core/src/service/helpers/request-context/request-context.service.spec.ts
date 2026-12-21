@@ -98,7 +98,7 @@ function createService(
                     : undefined,
             ),
         ),
-        // Seller 7 has an approved Listing in Store 2, and Seller 8 none
+        // Seller 7 has a LISTED Listing in Store 2, and Seller 8 none
         sellerSellsInStore: vi.fn((_ctx: unknown, sellerId: unknown, storeId: unknown) =>
             Promise.resolve(String(sellerId) === '7' && String(storeId) === '2'),
         ),
@@ -1189,7 +1189,7 @@ describe('RequestContextService', () => {
             const store1Ctx = await service.fromRequest(request({ vs: '1' }), adminInfo, [], globalAdmin());
             expect(store1Ctx.storeId).toBe('1');
             expect(store1Ctx.isGlobal).toBe(false);
-            expect(store1Ctx.permissionTarget).toEqual({ storeId: '1' });
+            expect(store1Ctx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
         });
 
         it('gives an admin without global permissions no Store without a header, with several Stores', async () => {
@@ -1229,7 +1229,7 @@ describe('RequestContextService', () => {
                 store1Admin,
             );
             expect(noHeader.isGlobal).toBe(false);
-            expect(noHeader.permissionTarget).toEqual({ storeId: '1' });
+            expect(noHeader.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(noHeader.userHasPermissions([Permission.ReadOrder])).toBe(true);
 
             const withDefaultToken = await service.fromRequest(
@@ -1239,7 +1239,7 @@ describe('RequestContextService', () => {
                 store1Admin,
             );
             expect(withDefaultToken.isGlobal).toBe(false);
-            expect(withDefaultToken.permissionTarget).toEqual({ storeId: '1' });
+            expect(withDefaultToken.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
         });
 
         it('gives a mixed admin isGlobal: false when the requested permission is held in Store 1 only', async () => {
@@ -1255,7 +1255,7 @@ describe('RequestContextService', () => {
                 mixedAdmin,
             );
             expect(orderCtx.isGlobal).toBe(true);
-            expect(orderCtx.permissionTarget).toBe('global');
+            expect(orderCtx.permissionTarget).toEqual({ kind: 'global' });
 
             const productCtx = await service.fromRequest(
                 request(),
@@ -1264,7 +1264,7 @@ describe('RequestContextService', () => {
                 mixedAdmin,
             );
             expect(productCtx.isGlobal).toBe(false);
-            expect(productCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(productCtx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(productCtx.userHasPermissions([Permission.UpdateProduct])).toBe(true);
         });
 
@@ -1274,7 +1274,7 @@ describe('RequestContextService', () => {
             const ctx = await service.fromRequest(request({ vsc: 'token-1' }), shopInfo, [], globalAdmin());
             expect(ctx.isGlobal).toBe(false);
             expect(ctx.storeId).toBe('1');
-            expect(ctx.permissionTarget).toEqual({ storeId: '1' });
+            expect(ctx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
         });
 
         it('refuses an Admin request with a Channel/SalesChannel token for a Store the user does not cover', async () => {
@@ -1363,7 +1363,7 @@ describe('RequestContextService', () => {
             expect(ctx.isGlobal).toBe(false);
             expect(ctx.store).toBeUndefined();
             expect(ctx.market).toBeUndefined();
-            expect(ctx.permissionTarget).toEqual({ sellerId: '7' });
+            expect(ctx.permissionTarget).toEqual({ kind: 'seller', sellerId: '7' });
             expect(ctx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
         });
 
@@ -1482,7 +1482,7 @@ describe('RequestContextService', () => {
             ).rejects.toThrow('error.forbidden');
         });
 
-        it('gives a Seller context a Store in which the Seller has an approved Listing', async () => {
+        it('gives a Seller context a Store in which the Seller has a LISTED Listing', async () => {
             const { service, storeService } = createService(fullMirror(), 2);
             const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('7'));
             expect(ctx.sellerId).toBe('7');
@@ -1590,7 +1590,7 @@ describe('RequestContextService', () => {
             );
             expect(customerCtx.apiType).toBe('custom');
             expect(customerCtx.isGlobal).toBe(false);
-            expect(customerCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(customerCtx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(customerCtx.userHasPermissions([Permission.Authenticated])).toBe(true);
             expect(customerCtx.serialize()._isAuthorized).toBe(true);
 
@@ -1603,7 +1603,7 @@ describe('RequestContextService', () => {
                 }),
             );
             expect(storeAdminCtx.isGlobal).toBe(false);
-            expect(storeAdminCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(storeAdminCtx.permissionTarget).toEqual({ kind: 'store', storeId: '1' });
             expect(storeAdminCtx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
             expect(storeAdminCtx.serialize()._isAuthorized).toBe(true);
 
@@ -1614,7 +1614,7 @@ describe('RequestContextService', () => {
                 session({ globalPermissions: [Permission.ReadCatalog] }),
             );
             expect(globalAdminCtx.isGlobal).toBe(true);
-            expect(globalAdminCtx.permissionTarget).toBe('global');
+            expect(globalAdminCtx.permissionTarget).toEqual({ kind: 'global' });
             expect(globalAdminCtx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
             expect(globalAdminCtx.serialize()._isAuthorized).toBe(true);
         });

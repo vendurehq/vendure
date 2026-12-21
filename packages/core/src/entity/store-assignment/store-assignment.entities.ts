@@ -20,7 +20,7 @@ import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './channel-assignment';
+import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './store-assignment';
 
 // One Store assignment entity per Store-scoped entity in core. Each maps the entity's table of Store
 // rows, and is where the Store-scoped columns of that entity are added.
@@ -72,7 +72,7 @@ export class CollectionStore extends StoreAssignment {
     /**
      * @description
      * Whether the Collection is listed in this Store. A row with `enabled: false` hides a global
-     * Collection in a Store whose `globalCatalog` is `ALL`, where it is listed without a row.
+     * Collection in a Store whose `globalCatalog` is `ALL_EXCEPT`, where it is listed without a row.
      *
      * @default true
      * @since 4.0.0
@@ -164,8 +164,8 @@ export class ProductStore extends StoreAssignment {
 
     /**
      * @description
-     * Whether the Product is enabled in this Store. It is available in the Store only if it is
-     * also enabled globally (`Product.enabled`): see {@link isEnabledInChannel}.
+     * Whether this Store lists the Product (`LISTED`) or has paused it. It is available in the Store only if it is
+     * also enabled globally (`Product.enabled`): see {@link isEnabledInStore}.
      *
      * @default true
      * @since 4.0.0
@@ -196,8 +196,6 @@ export class ProductStore extends StoreAssignment {
     entity: () => ProductOption,
     entityProperty: 'productOption',
     tableName: 'product_option_store',
-    // An option is read where its group is
-    ownerVia: { entity: () => ProductOptionGroup, idProperty: 'groupId' },
 })
 export class ProductOptionStore extends StoreAssignment {
     productOptionId: ID;

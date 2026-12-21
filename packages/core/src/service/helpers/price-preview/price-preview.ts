@@ -7,6 +7,7 @@ import {
     BuyerPricePreviewSource,
     BuyerPricePreviewStatus,
     BuyerPricePreviewTaxStatus,
+    ListingStatus,
     NotPurchasableReason,
     Permission,
     PriceListEntryType,
@@ -20,7 +21,7 @@ import { ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
+import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
@@ -185,7 +186,9 @@ export class PricePreview {
         }
         if (sellerId != null) {
             // A Store role alone cannot read a Seller's price lists.
-            requireAccess(ctx.isGlobal && ctx.userHasPermissions([Permission.ReadSeller], 'global'));
+            requireAccess(
+                ctx.isGlobal && ctx.userHasPermissions([Permission.ReadSeller], { kind: 'global' }),
+            );
         }
     }
 
@@ -258,7 +261,7 @@ export class PricePreview {
             });
             requireAccess(rows.length === ids.length);
             for (const row of rows) {
-                if (row.status === ListingStatus.APPROVED) {
+                if (row.status === ListingStatus.LISTED) {
                     listings.set(String(row.productVariantId), row.id);
                 }
             }
@@ -334,7 +337,7 @@ export class PricePreview {
             requireAccess(list);
             const isGlobal = list.ownerStoreId == null && list.ownerSellerId == null;
             if (isGlobal || list.ownerSellerId != null) {
-                requireAccess(ctx.isGlobal && ctx.userHasPermissions(updateLists, 'global'));
+                requireAccess(ctx.isGlobal && ctx.userHasPermissions(updateLists, { kind: 'global' }));
             }
             requireAccess(
                 groups.some(group => {
@@ -417,7 +420,7 @@ export class PricePreview {
                     break;
                 default:
                     // Plugin targets have no general Admin authorization contract.
-                    requireAccess(ctx.userHasPermissions([Permission.SuperAdmin], 'global'));
+                    requireAccess(ctx.userHasPermissions([Permission.SuperAdmin], { kind: 'global' }));
             }
         }
         return result;

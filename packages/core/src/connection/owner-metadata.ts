@@ -7,10 +7,10 @@ import { Logger } from '../config/logger/vendure-logger';
 import {
     AtMostOneCheckConfig,
     getAtMostOneChecks,
-    getOwnedEntities,
+    getOwnedVia,
+    getScopedEntities,
     getScopeKeyColumns,
-} from '../entity/owner/owner-registry';
-import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
+} from '../entity/scoped-entity-registry';
 
 import { getDatabaseType, VendureDatabaseType } from './database-type';
 import { isMysqlDatabase, isPostgresDatabase } from './timezone-utils';
@@ -68,7 +68,7 @@ function isSqliteFamily(dbType: VendureDatabaseType): boolean {
 
 /**
  * @description
- * The owner check ({@link OwnerColumns}) and scope key columns ({@link ScopeKeyColumn}) are raw
+ * The owner check ({@link OwnedColumns}) and scope key columns ({@link ScopeKeyColumn}) are raw
  * SQL, which needs the database names of their columns and the database's quoting and casts.
  * Neither is known when the decorators run, so they are declared with a placeholder, which this
  * replaces once the entity metadata is built and before migrations and schema synchronization run.
@@ -78,6 +78,10 @@ export function alignOwnerMetadata(dataSource: DataSource) {
     const escape: Escape = name => dataSource.driver.escape(name);
     const namingStrategy = dataSource.namingStrategy;
     for (const metadata of dataSource.entityMetadatas) {
+        const ownedViaError = findOwnedViaError(metadata);
+        if (ownedViaError) {
+            throw new Error(ownedViaError);
+        }
         for (const config of getAtMostOneChecksOf(metadata)) {
             const expression = buildAtMostOneExpression(escape, metadata, config);
             for (const check of metadata.checks) {
@@ -106,6 +110,42 @@ export function alignOwnerMetadata(dataSource: DataSource) {
             moveAfterSourceColumns(metadata, column);
         }
     }
+}
+
+/**
+ * @description
+ * Returns an error message when the {@link OwnedVia} declaration of an entity does not match its
+ * metadata: the relation must be a many-to-one relation to the declared parent entity, with a
+ * `<relation>Id` column. A wrong declaration would otherwise only show as a Seller reading no rows,
+ * or as an SQL error from the join on the missing column.
+ *
+ * Exported for testing.
+ */
+export function findOwnedViaError(
+    metadata: Pick<EntityMetadata, 'name' | 'target' | 'relations' | 'findColumnsWithPropertyPath'>,
+): string | undefined {
+    const config =
+        typeof metadata.target === 'function' ? getOwnedVia(metadata.target as Type<any>) : undefined;
+    if (!config) {
+        return undefined;
+    }
+    const parent = config.entity();
+    const declaration = `${metadata.name} is declared with @OwnedVia(() => ${parent.name}, '${config.relation}')`;
+    const relation = metadata.relations.find(r => r.propertyName === config.relation);
+    if (!relation) {
+        return `${declaration}, but it has no relation "${config.relation}".`;
+    }
+    if (relation.relationType !== 'many-to-one') {
+        return `${declaration}, but "${config.relation}" is a ${relation.relationType} relation, not many-to-one.`;
+    }
+    if (!relation.inverseEntityMetadata.inheritanceTree.includes(parent)) {
+        return `${declaration}, but "${config.relation}" relates to ${relation.inverseEntityMetadata.name}.`;
+    }
+    const foreignKey = `${config.relation}Id`;
+    if (!metadata.findColumnsWithPropertyPath(foreignKey).length) {
+        return `${declaration}, but it has no "${foreignKey}" column. Declare it with @EntityId().`;
+    }
+    return undefined;
 }
 
 /**
@@ -338,7 +378,9 @@ export async function findTablesWithStoreRecords(
     except: Array<Type<any>> = [],
 ): Promise<string[]> {
     const tables: string[] = [];
-    const entities = new Set(Array.from(getStoreRecordEntities()).filter(entity => !except.includes(entity)));
+    const entities = new Set(
+        Array.from(getScopedEntities('storeRecord')).filter(entity => !except.includes(entity)),
+    );
     for (const metadata of getTableMetadatas(manager.connection, entities)) {
         const exists = await manager
             .createQueryBuilder(metadata.target, 'record')
@@ -356,7 +398,7 @@ export async function findTablesWithStoreRecords(
  * which share their parent's table, are left out.
  */
 function getOwnedTableMetadatas(dataSource: DataSource): EntityMetadata[] {
-    return getTableMetadatas(dataSource, getOwnedEntities());
+    return getTableMetadatas(dataSource, getScopedEntities('owned'));
 }
 
 /**

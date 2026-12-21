@@ -1,7 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { ProductTranslation, Store, StoreGlobalCatalog, TransactionalConnection } from '@vendure/core';
+import { ProductTranslation, Store, AssortmentMode, TransactionalConnection } from '@vendure/core';
 import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
@@ -212,8 +212,8 @@ describe('findSlugConflicts()', () => {
         await expect(listInB([another.id])).rejects.toThrow(/dup/);
     });
 
-    // A Store with globalCatalog ALL holds every global entity, also without a row
-    it('reports a clash between an owned entity and a global one which an ALL Store lists', async () => {
+    // A Store with globalCatalog ALL_EXCEPT holds every global entity, also without a row
+    it('reports a clash between an owned entity and a global one which an ALL_EXCEPT Store lists', async () => {
         const ds = connection();
         adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await createGlobalProduct('listed-in-all');
@@ -231,15 +231,15 @@ describe('findSlugConflicts()', () => {
                 await queryRunner.release();
             }
         };
-        const setGlobalCatalog = (globalCatalog: StoreGlobalCatalog) =>
+        const setGlobalCatalog = (globalCatalog: AssortmentMode) =>
             ds.getRepository(Store).update(raw(channelIds['mig-c']), { globalCatalog });
 
         expect(await find()).toEqual([]);
-        await setGlobalCatalog(StoreGlobalCatalog.ALL);
+        await setGlobalCatalog(AssortmentMode.ALL_EXCEPT);
         try {
             expect(await find()).toEqual(['mig-c']);
         } finally {
-            await setGlobalCatalog(StoreGlobalCatalog.SELECTED);
+            await setGlobalCatalog(AssortmentMode.ONLY);
         }
     });
 
