@@ -48,7 +48,7 @@ function needLines(need: CommandNeed): string[] {
  * command's `render()` decides how its output looks. Without one, the output is printed as JSON.
  *
  * `runAgainAs` is the command line to run again after `incomplete`, when the person did not type
- * the command's own path, such as `vendure add -e Review` for `vendure add entity`. The missing
+ * the command's own path, such as `vendure add` with `entity` chosen from its menu. The missing
  * flags belong to that command line, not to the one the person typed.
  */
 export async function presentForPeople(

@@ -38,6 +38,7 @@ describe('loadMergedManifest', () => {
             plugins: [],
         });
         expect(merged.map(command => command.path.join(' ')).sort()).toEqual([
+            'add',
             'add api-extension',
             'add codegen',
             'add dashboard',
@@ -66,6 +67,7 @@ describe('loadMergedManifest', () => {
             'explain',
             'guide',
             'mcp install',
+            'migrate',
             'migrate generate',
             'migrate revert',
             'migrate run',

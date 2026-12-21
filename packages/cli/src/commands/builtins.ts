@@ -4,15 +4,13 @@ import {
     isRunnableCliCommand,
 } from '../shared/cli-command-definition.js';
 
-import { addCommandDef } from './add/command.js';
 import { mcpCommandDef } from './mcp/command.js';
-import { migrateCommandDef } from './migrate/command.js';
 
 /**
  * Built-in CLI commands in registration order.
  * Each command owns its definition next to its implementation (`commands/<name>/command.ts`).
  */
-export const builtinCommandDefs: CliCommandNode[] = [addCommandDef, migrateCommandDef, mcpCommandDef];
+export const builtinCommandDefs: CliCommandNode[] = [mcpCommandDef];
 
 /**
  * Built-in command definitions keyed by name, for reading a command's metadata.

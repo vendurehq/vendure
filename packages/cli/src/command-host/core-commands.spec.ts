@@ -18,6 +18,7 @@ describe('core command definitions', () => {
         const manifest = await buildCommandManifest('@vendure/cli', '0.0.0', coreCommandDefinitions);
         const merged = mergeManifests([manifest]);
         expect(merged.map(c => c.path.join(' ')).sort()).toEqual([
+            'add',
             'add api-extension',
             'add codegen',
             'add dashboard',
@@ -46,6 +47,7 @@ describe('core command definitions', () => {
             'explain',
             'guide',
             'mcp install',
+            'migrate',
             'migrate generate',
             'migrate revert',
             'migrate run',

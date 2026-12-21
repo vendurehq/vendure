@@ -1,5 +1,6 @@
 import type { CommandDefinition } from '@vendure/common/lib/command';
 
+import { addDefinition } from '../commands/add/add.command.js';
 import { addApiExtensionDefinition } from '../commands/add/api-extension/add-api-extension.command.js';
 import { addCodegenDefinition } from '../commands/add/codegen/add-codegen.command.js';
 import { addDashboardDefinition } from '../commands/add/dashboard/add-dashboard.command.js';
@@ -20,6 +21,7 @@ import { explainDefinition } from '../commands/explain/explain.command.js';
 import { guideDefinition } from '../commands/guide/guide.command.js';
 import { mcpInstallDefinition } from '../commands/mcp/install/mcp-install.command.js';
 import { generateMigrationDefinition } from '../commands/migrate/generate-migration/generate-migration.command.js';
+import { migrateDefinition } from '../commands/migrate/migrate.command.js';
 import { revertMigrationDefinition } from '../commands/migrate/revert-migration/revert-migration.command.js';
 import { runMigrationDefinition } from '../commands/migrate/run-migration/run-migration.command.js';
 import { migrateUpgradeDefinitions } from '../commands/migrate/upgrade/upgrade.commands.js';
@@ -36,6 +38,7 @@ import { superadminRestoreDefinition } from '../commands/superadmin/restore/supe
  * writes them to `dist/vendure-commands.json`. The host loads this list only when a command runs.
  */
 export const coreCommandDefinitions: CommandDefinition[] = [
+    addDefinition,
     addApiExtensionDefinition,
     addCodegenDefinition,
     addDashboardDefinition,
@@ -55,6 +58,7 @@ export const coreCommandDefinitions: CommandDefinition[] = [
     explainDefinition,
     guideDefinition,
     mcpInstallDefinition,
+    migrateDefinition,
     generateMigrationDefinition,
     revertMigrationDefinition,
     runMigrationDefinition,
