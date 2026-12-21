@@ -389,39 +389,40 @@ Error: Plugin "NonExistentPlugin" not found. Available plugins: MyActualPlugin, 
 
 Interactive prompts include timeout protection to prevent hanging in automated environments
 
-## Adding Built-in Commands
+## Adding Commands
 
-Each built-in command owns its definition next to its implementation:
+A new command is declared with `defineCommand`, in `packages/cli/src/commands/<path>/`, with one file for each job. A command that groups others, such as `vendure store check`, has the group in the folder and the command in a subfolder.
 
-1. Create `packages/cli/src/commands/<name>/command.ts` exporting a `CliCommandDefinition`
-2. Register it in the `builtinCommandDefs` array in `packages/cli/src/commands/builtins.ts`
+| File | Holds |
+| --- | --- |
+| `<name>.command.ts` | The `defineCommand` call: path, description, keywords, `behavior`, `cli` flags, examples, and lazy `schemas`, `run` and `render` imports. |
+| `<name>.schema.ts` | The zod `input` and `output` schemas. They produce the flags, the `--json` output and the MCP tool. |
+| `<name>.run.ts` | The implementation. It reports through `ctx`, never prints, never prompts (return `incomplete()`), and starts processes through `ctx.spawn`. |
+| `<name>.render.ts` | The terminal output for a result. Only this file formats with `picocolors` or `@clack/prompts`. |
+| `<name>.errors.ts` | The errors, declared with `defineError`: a namespaced `code`, an `exit` code, a message and the `fix` steps. |
+| `<name>.plan.ts` | Only for a command that previews its changes. |
 
 ```typescript
-// packages/cli/src/commands/hello/command.ts
-import { CliCommandDefinition } from '../../shared/cli-command-definition';
-import { runCliCommand } from '../../shared/cli-command-exit';
+// packages/cli/src/commands/hello/hello.command.ts
+import { defineCommand } from '@vendure/common/lib/command';
 
-export const helloCommandDef: CliCommandDefinition = {
-    name: 'hello',
-    description: 'Description of the new command',
-    options: [
-        {
-            short: '-o',
-            long: '--option <value>',
-            description: 'Description of the option',
-            required: false,
-        },
-    ],
-    action: async options => {
-        return runCliCommand(async () => {
-            const { helloCommand } = await import('./hello');
-            await helloCommand(options);
-        });
-    },
-};
+import { helloErrors } from './hello.errors.js';
+
+export const helloDefinition = defineCommand({
+    path: ['hello'],
+    description: 'Say hello',
+    keywords: ['greeting'],
+    schemas: () => import('./hello.schema.js'),
+    errors: [helloErrors.failed],
+    examples: ['vendure hello'],
+    run: () => import('./hello.run.js'),
+    render: () => import('./hello.render.js'),
+});
 ```
 
-Keep the lazy `import()` inside the action so heavy command modules are not loaded at CLI startup.
+Add the definition to `coreCommandDefinitions` in `packages/cli/src/command-host/core-commands.ts`. The `import()` calls are lazy so that a command's code does not load at CLI startup. `packages/cli/src/commands/store/check/` is a small complete example, and `commands/dev/` one with a long-running `service`.
+
+The older `CliCommandDefinition` shape (`builtinCommandDefs`) is not for new commands.
 
 ## Extending the CLI with Plugins
 
