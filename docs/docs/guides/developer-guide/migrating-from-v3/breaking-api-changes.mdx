@@ -11,6 +11,7 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 
 | Codemod | Change |
 | --- | --- |
+| `npx vendure codemod config-options [path]` | [`activeOrderStrategy` is an array](#activeorderstrategy-is-an-array): a single `orderOptions.activeOrderStrategy` is wrapped in an array, and an existing list inside a new array is spread. A value whose shape it cannot tell gets a TODO comment. |
 | `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
 | `npx vendure codemod channels [path]` | [Channels](/developer-guide/migrating-from-v3/channels#update-your-plugin-code): the `ctx.channel` and `ctx.channelId` reads whose target is clear, the permission checks that took a Channel id, the `channelId` option of the `ListQueryBuilder` for Products and Collections, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again, and the TODOs of the first run give way to the ones of the shape. A name imported from `@vendure/core` that no longer resolves, as in a project whose packages are already upgraded, is read as the core one. See [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
 
@@ -117,6 +118,8 @@ orderOptions: {
     activeOrderStrategy: [new TokenActiveOrderStrategy()],
 },
 ```
+
+`npx vendure codemod config-options` makes this change. Vendure refuses to start when the option is a single strategy or an array that contains another array, such as `[config.orderOptions.activeOrderStrategy, new MyStrategy()]`, and names the plugin that set it.
 
 Code that reads the option no longer needs to check whether it is an array. A plugin that adds a strategy assigns a new array that contains the existing entries. See [Adding to a configured option from a plugin](/developer-guide/strategies-configurable-operations/#adding-to-a-configured-option-from-a-plugin).
 
