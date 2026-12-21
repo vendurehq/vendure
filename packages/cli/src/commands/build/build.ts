@@ -189,8 +189,8 @@ export async function runBuild(
 }
 
 export function getBuildProcessDefinitions(
-    options: BuildOptions = {},
-    tsconfigs: BuildTsConfigPaths = resolveBuildTsConfigs(process.cwd(), options),
+    options: BuildOptions,
+    tsconfigs: BuildTsConfigPaths,
 ): Record<Exclude<BuildTarget, 'all'>, BuildProcessDefinition> {
     const compilerPackageName = 'typescript';
     const compilerBinName = 'tsc';

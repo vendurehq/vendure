@@ -9,6 +9,7 @@ import { getBuildTypeScriptVersion } from '../../shared/project-typescript.js';
 import { buildDefinition } from './build.command.js';
 import {
     getBuildCleanPathsForTarget,
+    type BuildOptions,
     getBuildProcessDefinitions,
     getBuildProcessGroupsForTarget,
     getBuildProcessesForTarget,
@@ -50,6 +51,15 @@ afterEach(() => {
 /** Runs `vendure build` through the command host, in the project at `dir`. */
 function build(dir: string, input: Record<string, unknown>) {
     return runCommandInHarness(buildDefinition, input, { projectRoot: dir });
+}
+
+const DEFAULT_TSCONFIGS = { serverTsconfig: './tsconfig.json', workerTsconfig: './tsconfig.json' };
+
+function definitionsFor(options: BuildOptions = {}) {
+    return getBuildProcessDefinitions(options, {
+        serverTsconfig: options.tsconfig ?? DEFAULT_TSCONFIGS.serverTsconfig,
+        workerTsconfig: options.workerTsconfig ?? options.tsconfig ?? DEFAULT_TSCONFIGS.workerTsconfig,
+    });
 }
 
 describe('build command', () => {
@@ -209,9 +219,9 @@ describe('build command', () => {
         });
     });
 
-    describe('getBuildProcessDefinitions()', () => {
+    describe('definitionsFor()', () => {
         it('uses tsc by default', () => {
-            const definitions = getBuildProcessDefinitions();
+            const definitions = definitionsFor();
 
             expect(definitions.server.packageName).toBe('typescript');
             expect(definitions.server.binName).toBe('tsc');
@@ -220,7 +230,7 @@ describe('build command', () => {
         });
 
         it('uses watch mode for server, worker and Dashboard builds', () => {
-            const definitions = getBuildProcessDefinitions({
+            const definitions = definitionsFor({
                 watch: true,
             });
 
@@ -232,7 +242,7 @@ describe('build command', () => {
         });
 
         it('passes emptyOutDir to Vite when cleaning Dashboard builds', () => {
-            const definitions = getBuildProcessDefinitions({
+            const definitions = definitionsFor({
                 clean: true,
             });
 
@@ -240,7 +250,7 @@ describe('build command', () => {
         });
 
         it('uses a custom worker TypeScript config for worker builds', () => {
-            const definitions = getBuildProcessDefinitions({
+            const definitions = definitionsFor({
                 tsconfig: './tsconfig.server.json',
                 workerTsconfig: './tsconfig.worker.json',
             });
@@ -250,7 +260,7 @@ describe('build command', () => {
         });
 
         it('passes a custom Vite config to the dashboard build', () => {
-            const definitions = getBuildProcessDefinitions({
+            const definitions = definitionsFor({
                 viteConfig: './config/vite.dashboard.mts',
             });
 
@@ -264,7 +274,7 @@ describe('build command', () => {
         });
 
         it('shows full Vite output in verbose mode', () => {
-            const definitions = getBuildProcessDefinitions({
+            const definitions = definitionsFor({
                 verbose: true,
             });
 
@@ -274,7 +284,7 @@ describe('build command', () => {
 
     describe('getBuildProcessesForTarget()', () => {
         it('builds server, worker and dashboard for all without duplicate TypeScript compiles', () => {
-            const definitions = getBuildProcessDefinitions();
+            const definitions = definitionsFor();
             const processes = getBuildProcessesForTarget('all', definitions);
 
             expect(processes).toHaveLength(2);
@@ -287,13 +297,13 @@ describe('build command', () => {
         });
 
         it('builds the worker target directly when requested', () => {
-            const definitions = getBuildProcessDefinitions();
+            const definitions = definitionsFor();
 
             expect(getBuildProcessesForTarget('worker', definitions)).toEqual([definitions.worker]);
         });
 
         it('runs separate server and worker builds for all when their tsconfigs differ', () => {
-            const definitions = getBuildProcessDefinitions({
+            const definitions = definitionsFor({
                 tsconfig: './tsconfig.server.json',
                 workerTsconfig: './tsconfig.worker.json',
             });
@@ -307,7 +317,7 @@ describe('build command', () => {
 
     describe('getBuildProcessGroupsForTarget()', () => {
         it('runs dashboard builds before server output can be emitted', () => {
-            const definitions = getBuildProcessDefinitions();
+            const definitions = definitionsFor();
             const groups = getBuildProcessGroupsForTarget('all', definitions);
 
             expect(groups.map(group => group.map(process => process.target))).toEqual([
@@ -506,14 +516,14 @@ describe('build command', () => {
 
     describe('shouldUseProgressRenderer()', () => {
         it('draws the progress of quiet builds', () => {
-            const definitions = getBuildProcessDefinitions();
+            const definitions = definitionsFor();
 
             expect(shouldUseProgressRenderer(getBuildProcessesForTarget('all', definitions))).toBe(true);
             expect(shouldUseProgressRenderer(getBuildProcessesForTarget('server', definitions))).toBe(true);
         });
 
         it('does not draw over the output of verbose builds', () => {
-            const definitions = getBuildProcessDefinitions({ verbose: true });
+            const definitions = definitionsFor({ verbose: true });
             const processes = getBuildProcessesForTarget('all', definitions);
 
             expect(shouldUseProgressRenderer(processes)).toBe(false);
