@@ -21,6 +21,7 @@ import { generateMigrationDefinition } from '../commands/migrate/generate-migrat
 import { revertMigrationDefinition } from '../commands/migrate/revert-migration/revert-migration.command.js';
 import { runMigrationDefinition } from '../commands/migrate/run-migration/run-migration.command.js';
 import { migrateUpgradeDefinitions } from '../commands/migrate/upgrade/upgrade.commands.js';
+import { schemaDefinition } from '../commands/schema/schema.command.js';
 import { seedDefinition } from '../commands/seed/seed.command.js';
 import { startDefinition } from '../commands/start/start.command.js';
 import { storeCheckDefinition } from '../commands/store/check/store-check.command.js';
@@ -53,6 +54,7 @@ export const coreCommandDefinitions: CommandDefinition[] = [
     revertMigrationDefinition,
     runMigrationDefinition,
     ...migrateUpgradeDefinitions,
+    schemaDefinition,
     seedDefinition,
     startDefinition,
     storeCheckDefinition,

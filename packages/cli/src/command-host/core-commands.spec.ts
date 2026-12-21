@@ -54,6 +54,7 @@ describe('core command definitions', () => {
             'migrate upgrade run',
             'migrate upgrade status',
             'migrate upgrade verify',
+            'schema',
             'seed',
             'start',
             'store check',

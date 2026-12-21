@@ -37,7 +37,7 @@ describe('builtinCommandDefs project gate', () => {
             .map(command => command.name)
             .sort();
 
-        expect(gated).toEqual(['add', 'build', 'migrate', 'schema']);
+        expect(gated).toEqual(['add', 'build', 'migrate']);
     });
 
     /**

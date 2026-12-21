@@ -1,34 +1,28 @@
-import { log } from '@clack/prompts';
 import { VendurePlugin } from '@vendure/core';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { configResolverPackage } from '../../../shared/__tests__/config-resolver-package.js';
-import {
-    createProjectTree,
-    packageFiles,
-    removeProjectTrees,
-} from '../../../shared/__tests__/project-tree.js';
-import { loadVendureConfigFile } from '../../../shared/load-vendure-config-file.js';
-import { resolveCommandManifests } from '../../../shared/resolve-cli-plugins.js';
-import { VendureConfigRef } from '../../../shared/vendure-config-ref.js';
+import { runCommandInHarness } from '../../command-host/__tests__/command-harness.js';
+import { configResolverPackage } from '../../shared/__tests__/config-resolver-package.js';
+import { createProjectTree, packageFiles, removeProjectTrees } from '../../shared/__tests__/project-tree.js';
+import { loadVendureConfigFile } from '../../shared/load-vendure-config-file.js';
+import { resolveCommandManifests } from '../../shared/resolve-cli-plugins.js';
+import { VendureConfigRef } from '../../shared/vendure-config-ref.js';
 
-import { generateSchema } from './generate-schema.js';
+import { schemaDefinition } from './schema.command.js';
 
-vi.mock('@clack/prompts', () => ({
-    log: {
-        error: vi.fn(),
-        info: vi.fn(),
-    },
+/** Runs `vendure schema` through the command host. */
+function generateSchema(input: Record<string, unknown>) {
+    return runCommandInHarness(schemaDefinition, input);
+}
+
+vi.mock('../../shared/open-project.js', () => ({
+    openProject: vi.fn(() => Promise.resolve({ project: {}, tsConfigPath: undefined })),
 }));
 
-vi.mock('../../../shared/shared-prompts.js', () => ({
-    openAnalyzedProject: vi.fn(() => () => Promise.resolve({ project: {}, tsConfigPath: undefined })),
-}));
-
-vi.mock('../../../shared/vendure-config-ref.js', () => ({
+vi.mock('../../shared/vendure-config-ref.js', () => ({
     // A `function` (not an arrow function) because the code under test calls it with `new`.
     VendureConfigRef: vi.fn(function () {
         return {
@@ -38,15 +32,15 @@ vi.mock('../../../shared/vendure-config-ref.js', () => ({
     }),
 }));
 
-vi.mock('../../../shared/load-vendure-config-file.js', async importOriginal => ({
-    ...(await importOriginal<typeof import('../../../shared/load-vendure-config-file.js')>()),
+vi.mock('../../shared/load-vendure-config-file.js', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../shared/load-vendure-config-file.js')>()),
     loadVendureConfigFile: vi.fn(),
     prepareToRequireProjectFiles: vi.fn(() => Promise.resolve()),
 }));
 
 // No enabled package has a config resolver, unless a test says otherwise.
-vi.mock('../../../shared/resolve-cli-plugins.js', async importOriginal => ({
-    ...(await importOriginal<typeof import('../../../shared/resolve-cli-plugins.js')>()),
+vi.mock('../../shared/resolve-cli-plugins.js', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../shared/resolve-cli-plugins.js')>()),
     resolveCommandManifests: vi.fn(() => ({
         manifests: [],
         failures: [],
@@ -60,9 +54,10 @@ const projectCoreMode = vi.hoisted(() => ({ useRealProject: false }));
 // Use the workspace packages as the "project" copies, so that the plugins below and the
 // schema generator share one `@vendure/core`. Tests that build a project on disk set
 // `useRealProject` to resolve from it instead.
-vi.mock('../../../shared/project-core.js', async importActual => {
-    const actual = await importActual<typeof import('../../../shared/project-core.js')>();
+vi.mock('../../shared/project-core.js', async importActual => {
+    const actual = await importActual<typeof import('../../shared/project-core.js')>();
     return {
+        withCoreRunningInCli: actual.withCoreRunningInCli,
         requireProjectCore: (cwd?: string) =>
             projectCoreMode.useRealProject ? actual.requireProjectCore(cwd) : require('@vendure/core'),
         requireFromProject: (packageName: string, cwd?: string) =>
@@ -109,7 +104,7 @@ class ChildPlugin {}
 })
 class ParentPlugin {}
 
-describe('generateSchema()', () => {
+describe('vendure schema', () => {
     let outputDir: string;
 
     beforeEach(() => {
@@ -161,9 +156,9 @@ describe('generateSchema()', () => {
         projectCoreMode.useRealProject = true;
         vi.mocked(loadVendureConfigFile).mockResolvedValue({} as any);
 
-        await generateSchema({ api: 'admin', outputDir });
+        const result = await generateSchema({ api: 'admin', dir: outputDir });
 
-        expect(log.error).not.toHaveBeenCalled();
+        expect(result.envelope.status).toBe('ok');
         expect(readFileSync(path.join(outputDir, 'schema.graphql'), 'utf-8')).toBe(
             'printed core-schema with the core copy of graphql',
         );
@@ -179,9 +174,9 @@ describe('generateSchema()', () => {
             plugins: [{ module: ParentPlugin }],
         } as any);
 
-        await generateSchema({ api: 'admin', outputDir });
+        const result = await generateSchema({ api: 'admin', dir: outputDir });
 
-        expect(log.error).not.toHaveBeenCalled();
+        expect(result.envelope.status).toBe('ok');
         const schema = readFileSync(path.join(outputDir, 'schema.graphql'), 'utf-8');
         expect(schema).toContain('composedChild: ComposedChildType');
         expect(schema).toMatch(/type ComposedChildType \{[^}]*parentField: String/);
@@ -189,7 +184,7 @@ describe('generateSchema()', () => {
     });
 });
 
-describe('generateSchema() in a monorepo', () => {
+describe('vendure schema in a monorepo', () => {
     const core = JSON.stringify({ dependencies: { '@vendure/core': '4.0.0' } });
     let originalCwd: string;
     let root: string;
@@ -253,7 +248,7 @@ describe('generateSchema() in a monorepo', () => {
         await generateSchema({
             api: 'admin',
             config: 'apps/server/src/vendure-config.ts',
-            outputDir: 'out',
+            dir: 'out',
         });
 
         expect(seen.cwd).toBe(path.join(root, 'apps/server'));
@@ -266,34 +261,41 @@ describe('generateSchema() in a monorepo', () => {
         process.chdir(path.join(root, 'apps/server'));
         const seen = recordWorkingDirectory();
 
-        await generateSchema({ api: 'admin' });
+        const result = await generateSchema({ api: 'admin' });
 
         expect(seen.cwd).toBe(path.join(root, 'apps/server'));
-        expect(log.info).not.toHaveBeenCalledWith(expect.stringContaining('Using the Vendure project'));
+        expect(result.envelope.notices).not.toContainEqual(
+            expect.objectContaining({ message: expect.stringContaining('Using the Vendure project') }),
+        );
     });
 
     it('names --project when several projects are found and none is selected', async () => {
         const seen = recordWorkingDirectory();
 
-        await expect(generateSchema({ api: 'admin' })).rejects.toMatchObject({ exitCode: 1 });
+        const result = await generateSchema({ api: 'admin' });
 
-        expect(log.error).toHaveBeenCalledWith(
-            expect.stringMatching(/Multiple Vendure projects found .*Use --project <dir> to select one/),
-        );
+        expect(result.exitCode).toBe(1);
+        expect(result.envelope.error).toMatchObject({
+            code: 'schema.project-invalid',
+            message: expect.stringMatching(
+                /Multiple Vendure projects found .*Use --project <dir> to select one/,
+            ),
+        });
         expect(seen.cwd).toBeUndefined();
         expect(process.cwd()).toBe(root);
     });
 
     it('reports a --project that is not a Vendure project', async () => {
-        await expect(generateSchema({ api: 'admin', project: 'apps' })).rejects.toMatchObject({
-            exitCode: 1,
-        });
+        const result = await generateSchema({ api: 'admin', project: 'apps' });
 
-        expect(log.error).toHaveBeenCalledWith(expect.stringContaining('Invalid --project directory'));
+        expect(result.envelope.error).toMatchObject({
+            code: 'schema.project-invalid',
+            message: expect.stringContaining('Invalid --project directory'),
+        });
     });
 });
 
-describe('generateSchema() with a config resolver', () => {
+describe('vendure schema with a config resolver', () => {
     let dir: string;
 
     beforeEach(() => {
@@ -320,22 +322,25 @@ describe('generateSchema() with a config resolver', () => {
             "return { apiOptions: {}, authOptions: {}, dbConnectionOptions: { type: 'better-sqlite3' }, plugins: [] };",
         );
 
-        await generateSchema({ api: 'admin', outputDir: dir });
+        const result = await generateSchema({ api: 'admin', dir });
 
-        expect(log.error).not.toHaveBeenCalled();
-        expect(log.info).toHaveBeenCalledWith(
-            'Using the VendureConfig from the config resolver of @acme/cloud',
-        );
+        expect(result.envelope.status).toBe('ok');
+        expect(result.envelope.notices).toContainEqual({
+            level: 'info',
+            message: 'Using the VendureConfig from the config resolver of @acme/cloud',
+        });
         expect(loadVendureConfigFile).not.toHaveBeenCalled();
     });
 
     it('reports a failed resolver with the config.resolver-failed code', async () => {
         enableResolver("throw new Error('no Cloud config handle');");
 
-        await expect(generateSchema({ api: 'admin', outputDir: dir })).rejects.toMatchObject({ exitCode: 1 });
+        const result = await generateSchema({ api: 'admin', dir });
 
-        expect(log.error).toHaveBeenCalledWith(
-            'Error (config.resolver-failed): The config resolver of @acme/cloud failed: no Cloud config handle',
-        );
+        expect(result.exitCode).toBe(1);
+        expect(result.envelope.error).toMatchObject({
+            code: 'config.resolver-failed',
+            message: 'The config resolver of @acme/cloud failed: no Cloud config handle',
+        });
     });
 });
