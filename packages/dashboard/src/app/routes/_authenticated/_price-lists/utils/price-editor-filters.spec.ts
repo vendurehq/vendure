@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import { sharedDefaultCode } from '../../../../common/prices/price-list-input.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 
 import {
     columnReach,
@@ -17,7 +18,6 @@ import {
     selectionSearch,
     storedMatch,
 } from './price-editor-filters.js';
-import { sharedDefaultCode } from './price-list-input.js';
 
 const eu = { kind: 'STORE', storeId: 'eu', sellerId: null } as const;
 const base: VariantPriceList = {

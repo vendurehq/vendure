@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 
 import {
     applyDrafts,
@@ -91,8 +91,8 @@ describe('parseValue', () => {
         expect(amount('1,23', 3)).toEqual({ ok: true, amount: 1230 });
         expect(amount('1,2345', 4)).toEqual({ ok: true, amount: 12345 });
         // Three digits after one comma, at a precision of three or more, could be either
-        expect(amount('1,234', 3)).toEqual({ ok: false, error: 'notANumber' });
-        expect(amount('1,234', 4)).toEqual({ ok: false, error: 'notANumber' });
+        expect(amount('1,234', 3)).toEqual({ ok: false, error: 'ambiguous' });
+        expect(amount('1,234', 4)).toEqual({ ok: false, error: 'ambiguous' });
         // One dot is the decimal point
         expect(amount('1.234', 3)).toEqual({ ok: true, amount: 1234 });
     });

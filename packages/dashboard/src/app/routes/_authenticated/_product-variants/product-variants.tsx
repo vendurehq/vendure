@@ -11,7 +11,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { isWithoutListStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
@@ -22,7 +22,6 @@ import { useState } from 'react';
 import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
-
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
@@ -31,7 +30,8 @@ import {
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
-} from './components/product-variant-bulk-actions.js';
+} from '../../../common/variants/product-variant-bulk-actions.js';
+
 import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
 import { productVariantListDocument } from './product-variants.graphql.js';
 

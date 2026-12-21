@@ -8,13 +8,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
-import { isStaleFailure } from '../../_product-variants/components/market-price/market-price.js';
+import { isStaleFailure } from '../../../../common/prices/market-price/market-price.js';
+import type { VariantPriceList } from '../../../../common/prices/use-variant-price-lists.js';
 import {
     PRICE_LIST_PERMISSIONS,
     priceTarget,
     readOf,
     type EntryRead,
-} from '../../_product-variants/utils/variant-prices.js';
+} from '../../../../common/prices/variant-prices.js';
 import {
     priceEditorVariantsDocument,
     validatePriceEditorChangesDocument,
@@ -35,7 +36,6 @@ import {
 import { failedCells, saveParts, type SaveFailure } from '../utils/price-editor-save.js';
 
 import { ENTRIES_PER_VARIANT } from './use-price-editor-data.js';
-import type { VariantPriceList } from './use-variant-price-lists.js';
 
 /** Why a cell was not saved. `stale`: someone else changed its entry since it was read. */
 export interface CellFailure {

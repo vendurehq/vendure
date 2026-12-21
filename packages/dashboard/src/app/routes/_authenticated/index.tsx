@@ -2,6 +2,7 @@ import { DateRangePicker } from '@/vdb/components/date-range-picker.js';
 import { RoutePending } from '@/vdb/components/layout/route-pending.js';
 import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { RefreshIcon } from '@/vdb/components/shared/refresh-icon.js';
+import { StoreSelector } from '@/vdb/components/shared/store-selector.js';
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -63,7 +64,6 @@ import { endOfDay, startOfMonth } from 'date-fns';
 import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { StorePicker } from '../../common/settings-store/store-picker.js';
 import { ALL_STORES_SEARCH, getStoreSearch, validateStoreSearch } from '../../common/store-search.js';
 
 import { canPickHomeStore, resolveHomeScope } from './components/home-store.js';
@@ -466,7 +466,7 @@ function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardS
         ...(canPickHomeStore({ coverage, storeCount })
             ? [
                   <ActionBarItem key="store-picker" itemId="store-picker">
-                      <StorePicker
+                      <StoreSelector
                           value={scope?.kind === 'STORE' ? scope.storeId : undefined}
                           onChange={storeId => setScope({ kind: 'STORE', storeId })}
                       />

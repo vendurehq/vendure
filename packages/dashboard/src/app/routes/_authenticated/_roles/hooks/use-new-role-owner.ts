@@ -1,7 +1,7 @@
 import { WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { RoleScope } from '@/vdb/utils/scope-permissions.js';
 import { getScopeHeaders } from '@/vdb/utils/scope.js';
 import { useCallback, useMemo, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
@@ -15,7 +15,7 @@ import {
     ownerForKind,
     RoleOwnerKind,
     roleOwnerKinds,
-} from '../utils/role-owner.js';
+} from '../../../../common/owner/role-owner.js';
 
 /**
  * The owner of a new Role, which is never taken from the Dashboard's scope. The owners offered are

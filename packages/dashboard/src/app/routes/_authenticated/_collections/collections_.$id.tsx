@@ -31,6 +31,7 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { AssetsBlockAnchor, MainFormAssetsField } from '../../../common/main-form-assets.js';
 import { PageStoreLabel } from '../../../common/page-store-label.js';
 import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import {
@@ -38,7 +39,6 @@ import {
     getLocationStoreSearch,
     storeSearchRouteOptions,
 } from '../../../common/store-search.js';
-import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import {
     collectionDetailDocument,

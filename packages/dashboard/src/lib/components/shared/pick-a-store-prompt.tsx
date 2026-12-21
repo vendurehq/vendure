@@ -1,3 +1,4 @@
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     DropdownMenu,
@@ -5,7 +6,6 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
-import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { ScopeStore } from '@/vdb/providers/scope-provider.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -40,10 +40,10 @@ export interface PickAStorePromptProps {
  */
 export function PickAStorePrompt({ variant = 'inline', message }: Readonly<PickAStorePromptProps>) {
     const { t } = useLingui();
+    const storeCodeLabel = useStoreCodeLabel();
     const { stores, setScope } = useScope();
     const text = message ?? <Trans>Pick a Store to see prices</Trans>;
-    const labelOf = (store: ScopeStore) =>
-        store.code === V3_DEFAULT_CHANNEL_CODE ? t`Default store` : store.code;
+    const labelOf = (store: ScopeStore) => storeCodeLabel(store.code);
     const pick = (store: ScopeStore) => setScope({ kind: 'STORE', storeId: store.id });
     const loadMore = stores.hasNextPage ? (
         <Button

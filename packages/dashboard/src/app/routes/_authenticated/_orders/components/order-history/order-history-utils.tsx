@@ -112,7 +112,7 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
             case 'ORDER_CUSTOMER_UPDATED':
                 return <Trans>Customer updated</Trans>;
             case 'ORDER_SALES_CHANNEL_UPDATED':
-                return <Trans>Sales channel changed</Trans>;
+                return <Trans>Sales Channel changed</Trans>;
             case 'ORDER_PLACED_ON_BEHALF': {
                 const { administratorName, customerName } = entry.data;
                 return (

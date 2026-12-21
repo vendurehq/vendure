@@ -1,32 +1,41 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="../core/typings.d.ts" />
+import { INestApplicationContext } from '@nestjs/common';
+import {
+    applyPreset,
+    bootstrap,
+    defaultConfig,
+    JobQueueService,
+    mergeConfig,
+    ScenarioPack,
+    seedScenario,
+    VendureConfig,
+} from '@vendure/core';
+import { clearAllTables } from '@vendure/testing';
 import { Command } from 'commander';
+import path from 'path';
 
-import { DEV_SCENARIOS, getScenarioById } from './scenarios';
-import { reindexAndSettleSearch } from './scenarios/helpers/search-settle';
-import { bootstrapBaseScenario } from './scenarios/helpers/seed-base';
-import type { DevScenario, ScenarioReport } from './scenarios/types';
+import { getDevConfig } from './dev-config';
+import { DEV_SCENARIO_PACKS, getScenarioPack, SCENARIO_DESCRIPTIONS } from './scenarios';
+import { DEV_SCENARIO_PRESET } from './scenarios/helpers/seed-base';
+import type { ScenarioReport } from './scenarios/types';
 
 /* eslint-disable no-console */
 
 function printScenarioList() {
-    console.log('\nAvailable dev-server scenarios:\n');
-    for (const scenario of DEV_SCENARIOS) {
-        console.log(`  ${scenario.id}`);
-        console.log(`    ${scenario.title}`);
-        console.log(`    ${scenario.description}`);
-        if (scenario.configNote) {
-            console.log(`    Note: ${scenario.configNote}`);
-        }
-        console.log('');
+    console.log('\nAvailable dev-server scenarios (see scenarios/README.md):\n');
+    for (const scenario of DEV_SCENARIO_PACKS) {
+        console.log(`  ${scenario.name}`);
+        console.log(`    ${SCENARIO_DESCRIPTIONS[scenario.name]}`);
     }
+    console.log('');
 }
 
-function printScenarioReport(scenario: DevScenario, report: ScenarioReport) {
+function printScenarioReport(scenario: ScenarioPack<ScenarioReport>, report: ScenarioReport) {
     const db = process.env.DB || 'mysql';
     const divider = '='.repeat(76);
     console.log(`\n${divider}`);
-    console.log(`Scenario ready: ${scenario.id} — ${scenario.title}`);
+    console.log(`Scenario ready: ${scenario.name}`);
     console.log(divider);
 
     console.log('\nStores / Markets / SalesChannels:');
@@ -65,7 +74,7 @@ function printScenarioReport(scenario: DevScenario, report: ScenarioReport) {
     }
 
     console.log('\nRun dev server for this scenario:');
-    console.log(`  DB=${db} VENDURE_SCENARIO=${scenario.id} bun run dev`);
+    console.log(`  DB=${db} VENDURE_SCENARIO=${scenario.name} bun run dev`);
     console.log(`${divider}\n`);
 }
 
@@ -95,25 +104,63 @@ async function main() {
         process.exit(0);
     }
 
-    const scenario = getScenarioById(requestedId);
+    const scenario = getScenarioPack(requestedId);
     if (!scenario) {
         console.error(`Unknown scenario "${requestedId}".`);
         printScenarioList();
         process.exit(1);
     }
 
-    console.log(`\nBootstrapping and seeding scenario "${scenario.id}"...`);
-    const ctx = await bootstrapBaseScenario({
-        scenarioId: scenario.id,
-    });
-
+    console.log(`\nBootstrapping and seeding scenario "${scenario.name}"...`);
+    const { app, report } = await seedDevScenario(scenario);
     try {
-        const report = await scenario.seed(ctx);
-        await reindexAndSettleSearch(ctx);
+        if (!report) {
+            throw new Error(`Scenario "${scenario.name}" was seeded, but its seed returned no report.`);
+        }
         printScenarioReport(scenario, report);
     } finally {
-        await ctx.app.close();
+        await app.close();
     }
+}
+
+function buildPopulateConfig(scenarioId: string): VendureConfig {
+    return mergeConfig(
+        defaultConfig,
+        mergeConfig(getDevConfig(scenarioId), {
+            apiOptions: {
+                port: 0,
+            },
+            authOptions: {
+                tokenMethod: ['bearer', 'cookie', 'api-key'] as const,
+                requireVerification: false,
+            },
+            importExportOptions: {
+                importAssetsDir: path.join(__dirname, '../core/mock-data/assets'),
+            },
+        }),
+    );
+}
+
+/**
+ * Empties the database, applies the preset the scenario builds on, and seeds the scenario, the way
+ * `vendure seed` does for a scenario package.
+ */
+async function seedDevScenario(
+    scenario: ScenarioPack<ScenarioReport>,
+): Promise<{ app: INestApplicationContext; report: ScenarioReport | undefined }> {
+    // The config has the scenario's plugins and custom fields, so the schema that is created
+    // matches what the dev server runs with.
+    const config = buildPopulateConfig(scenario.name);
+    await clearAllTables(config, true);
+    const app = await bootstrap(config);
+    await app.get(JobQueueService).start();
+    await applyPreset(app, scenario.preset, DEV_SCENARIO_PRESET.options);
+    const { result } = await seedScenario(
+        app,
+        { name: scenario.name, package: '@vendure/dev-server', version: '0.0.0' },
+        scenario,
+    );
+    return { app, report: result };
 }
 
 main()

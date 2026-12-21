@@ -16,9 +16,14 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { ArrowRight, Columns3, ListPlus, PackageSearch, SearchX, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
+import {
+    PRICE_EDITOR_PAGE_SIZE,
+    type PriceEditorFilter,
+    type PriceEditorSearch,
+} from '../../../../../common/prices/price-editor-search.js';
+import { usePriceAudiences } from '../../../../../common/prices/use-variant-price-lists.js';
 import type { PriceEditorData } from '../../hooks/use-price-editor-data.js';
 import type { PriceEditorSave } from '../../hooks/use-price-editor-save.js';
-import { usePriceAudiences } from '../../hooks/use-variant-price-lists.js';
 import {
     clampSelection,
     firstCell,
@@ -51,11 +56,6 @@ import {
     typedChange,
     type Draft,
 } from '../../utils/price-editor-drafts.js';
-import {
-    PRICE_EDITOR_PAGE_SIZE,
-    type PriceEditorFilter,
-    type PriceEditorSearch,
-} from '../../utils/price-editor-search.js';
 import { editorRows, rowKey } from '../../utils/price-editor-tiers.js';
 
 import { AddTierDialog } from './add-tier-dialog.js';

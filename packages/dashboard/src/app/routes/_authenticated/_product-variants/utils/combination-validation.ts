@@ -1,4 +1,4 @@
-import { optionIdSetKey } from '../../_products/utils/variant-combinations.js';
+import { optionIdSetKey } from '../../../../common/variants/variant-combinations.js';
 
 export interface SiblingVariant {
     id: string;

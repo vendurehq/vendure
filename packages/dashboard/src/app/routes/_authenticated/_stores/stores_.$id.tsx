@@ -1,4 +1,5 @@
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { CountrySelect } from '@/vdb/components/shared/country-select.js';
 import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
@@ -31,7 +32,7 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { EnumSelect } from '../../../common/enum-select.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
-import { TaxCountrySelect } from '../../../common/tax-country-select.js';
+import { validateSetupSearch } from '../../../common/market-setup/market-setup.js';
 
 import { CustomerPoolSelector } from './components/customer-pool-selector.js';
 import { StoreDefaultMarket } from './components/store-default-market.js';
@@ -40,7 +41,6 @@ import { StoreSalesChannelsTable } from './components/store-sales-channels-table
 import { StoreScope } from './components/store-scope.js';
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
 import { storeDetailDocument } from './stores.graphql.js';
-import { validateSetupSearch } from './utils/market-setup.js';
 
 // A literal, so the skeleton check can read it; the type keeps it equal to the hook's
 const pageId: typeof STORE_DETAIL_PAGE_ID = 'store-detail';
@@ -53,11 +53,11 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
             pageId,
             blocks: [
                 { column: 'main', blockId: 'main-form', rows: 3 },
-                { column: 'main', blockId: 'store-stock', title: true },
+                { column: 'main', blockId: 'stock', title: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Store' },
-                { column: 'main', blockId: 'store-markets', content: 'list', rows: 2, title: true },
-                { column: 'main', blockId: 'store-sales-channels', content: 'list', rows: 2, title: true },
-                { column: 'side', blockId: 'store-default-market', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'markets', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'sales-channels', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'default-market', content: 'list', rows: 2, title: true },
             ],
         },
     },
@@ -67,7 +67,7 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
         breadcrumb(isNew, entity) {
             return [
                 { path: '/stores', label: <Trans>Stores</Trans> },
-                isNew ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />,
+                isNew ? <Trans>New Store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />,
             ];
         },
     }),
@@ -101,7 +101,7 @@ function StoreDetailPage() {
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>
-                {creatingNewEntity ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />}
+                {creatingNewEntity ? <Trans>New Store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />}
             </PageTitle>
             <PageActionBar dropdownMenuItems={isMobile ? [{ component: StoreListMenuItem }] : undefined}>
                 <ActionBarItem itemId="store-list">
@@ -127,7 +127,7 @@ function StoreDetailPage() {
                         creatingNewEntity ? (
                             <Trans>
                                 Create a Store for separate orders and teams. For a new web shop, app or till
-                                that shares them, add a sales channel to the existing Store.
+                                that shares them, add a Sales Channel to the existing Store.
                             </Trans>
                         ) : undefined
                     }
@@ -145,9 +145,9 @@ function StoreDetailPage() {
                             label={<Trans>Token</Trans>}
                             description={
                                 creatingNewEntity ? (
-                                    <Trans>The token of the Store's default sales channel.</Trans>
+                                    <Trans>The token of the Store's default Sales Channel.</Trans>
                                 ) : (
-                                    <Trans>Leave blank to keep the default sales channel's token.</Trans>
+                                    <Trans>Leave blank to keep the default Sales Channel's token.</Trans>
                                 )
                             }
                             render={({ field }) => <Input {...field} />}
@@ -225,8 +225,8 @@ function StoreDetailPage() {
                 {creatingNewEntity ? (
                     <PageBlock
                         column="main"
-                        blockId="store-default-market-settings"
-                        title={<Trans>Default market</Trans>}
+                        blockId="default-market-settings"
+                        title={<Trans>Default Market</Trans>}
                         description={
                             <Trans>The settings of the Market which is created with the Store.</Trans>
                         }
@@ -286,7 +286,12 @@ function StoreDetailPage() {
                                 name="taxCountryCode"
                                 label={<Trans>Tax country</Trans>}
                                 render={({ field }) => (
-                                    <TaxCountrySelect value={field.value} onChange={field.onChange} />
+                                    <CountrySelect
+                                        clearable
+                                        aria-label={t`Tax country`}
+                                        value={field.value}
+                                        onChange={field.onChange}
+                                    />
                                 )}
                             />
                         </DetailFormGrid>
@@ -294,7 +299,7 @@ function StoreDetailPage() {
                 ) : null}
                 <PageBlock
                     column="main"
-                    blockId="store-stock"
+                    blockId="stock"
                     title={<Trans>Stock</Trans>}
                     description={
                         hasPermissions(['ReadStockLocation']) ? (
@@ -342,7 +347,7 @@ function StoreDetailPage() {
                 <CustomFieldsPageBlock column="main" entityType="Store" control={form.control} />
                 {entity ? (
                     <>
-                        <PageBlock column="main" blockId="store-markets" title={<Trans>Markets</Trans>}>
+                        <PageBlock column="main" blockId="markets" title={<Trans>Markets</Trans>}>
                             <StoreScope storeId={entity.id} record="Market">
                                 <StoreMarketsTable
                                     storeId={entity.id}
@@ -354,8 +359,8 @@ function StoreDetailPage() {
                         </PageBlock>
                         <PageBlock
                             column="main"
-                            blockId="store-sales-channels"
-                            title={<Trans>Sales channels</Trans>}
+                            blockId="sales-channels"
+                            title={<Trans>Sales Channels</Trans>}
                             description={
                                 <Trans>
                                     Connect a web shop, app or till that shares this Store's orders and team.
@@ -372,8 +377,8 @@ function StoreDetailPage() {
                         </PageBlock>
                         <PageBlock
                             column="side"
-                            blockId="store-default-market"
-                            title={<Trans>Default market</Trans>}
+                            blockId="default-market"
+                            title={<Trans>Default Market</Trans>}
                         >
                             <StoreScope storeId={entity.id} record="Market">
                                 <StoreDefaultMarket

@@ -2,16 +2,19 @@ import { type BrowserContextOptions, expect, type Locator, type Page, test } fro
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
+import { chooseOption, optionNames } from '../../utils/base-ui-popups.js';
 import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /** The currency codes a currency select offers. They load after the page, so poll them. */
-const currencyOptions = async (select: Locator) => {
-    const values = await select
-        .locator('option')
-        .evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
-    return values.filter(Boolean).sort();
-};
+const CURRENCY_NAMES: Record<string, string> = { EUR: 'Euro (€)', USD: 'US Dollar ($)' };
+
+/** The names of the currencies the picker offers, sorted. */
+const currencyOptions = async (picker: Locator) => (await optionNames(picker)).sort();
+
+/** The currency picker of the price list page. */
+const currencyPicker = (page: Page) =>
+    page.locator('[data-slot="field"]').filter({ hasText: 'Currency' }).getByRole('combobox').first();
 
 /**
  * The price list editor. Each run creates its own Store with a USD and an EUR Market, which owns the
@@ -109,7 +112,7 @@ test.describe('price lists', () => {
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
         // A list for a customer group belongs to a Store: a shared list is for every buyer
-        await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
+        await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'A Store');
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByRole('option', { name: storeCode, exact: true }).click();
         await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
@@ -117,12 +120,13 @@ test.describe('price lists', () => {
             page.locator('[data-slot="field"]').filter({ hasText: label }).first();
         await field('Name').getByRole('textbox').fill('E2E contract');
         await field('Code').getByRole('textbox').fill(`e2e-contract-${suffix}`);
-        await page.getByLabel('Currency', { exact: true }).selectOption('USD');
+        await chooseOption(field('Currency').getByRole('combobox'), 'US Dollar ($)');
+        await saveScreenshot(page, 'price-list-new', { fullPage: false });
         await field('Priority').getByRole('spinbutton').fill('10');
 
         // Who the list is for: the customer group instead of the public target
         const targets = page.getByTestId('price-list-targets');
-        await targets.getByLabel('Target type').selectOption('customerGroup');
+        await chooseOption(targets.getByLabel('Target type'), 'Customer group');
         await targets.getByRole('combobox', { name: 'Add customer groups' }).click();
         await page.getByRole('option', { name: groupName }).click();
         await page.keyboard.press('Escape');
@@ -182,9 +186,10 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Fixed price' })).toContainText('999');
 
         await addEntry(async () => {
-            await dialog.getByLabel('Type').selectOption('PERCENTAGE_DISCOUNT');
+            await chooseOption(dialog.getByLabel('Type'), 'Percentage off the base price');
             await dialog.getByLabel('Percentage off').fill('15');
             await dialog.getByLabel('Minimum quantity').fill('10');
+            await saveScreenshot(page, 'price-list-entry-percentage', { fullPage: false });
         });
         const percentageRow = table.getByRole('row').filter({ hasText: 'Percentage off' });
         await expect(percentageRow).toContainText('15% off');
@@ -200,6 +205,22 @@ test.describe('price lists', () => {
         await expect(dialog).toBeHidden();
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toContainText('20% off');
         await saveScreenshot(page, 'c2-price-list-detail');
+
+        // The price is read as the other price inputs read it: a decimal comma, and thousands
+        // separators in either style
+        for (const [typed, saved] of [
+            ['12,50', '$12.50'],
+            ['1,234.50', '$1,234.50'],
+            ['1.234,50', '$1,234.50'],
+        ]) {
+            const fixedRow = table.getByRole('row').filter({ hasText: 'Fixed price' });
+            await fixedRow.getByTestId('dt-row-actions-trigger').click();
+            await page.getByRole('menuitem', { name: 'Edit' }).click();
+            await dialog.locator('input[name="price"]').fill(typed);
+            await dialog.getByRole('button', { name: 'Save price' }).click();
+            await expect(dialog).toBeHidden();
+            await expect(fixedRow).toContainText(saved);
+        }
 
         // Delete the fixed entry
         await table
@@ -268,7 +289,7 @@ test.describe('price lists', () => {
     test('duplicates the list in another currency', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
         const duplicate = page.getByTestId('duplicate-price-list');
-        await expect(duplicate.getByLabel('Currency of the copy')).toHaveValue('EUR');
+        await expect(duplicate.getByRole('combobox')).toContainText('Euro (€)');
         await duplicate.getByRole('button', { name: 'Duplicate in another currency' }).click();
         await expect(page.getByText('Created a copy of the price list')).toBeVisible();
         await expect(page).not.toHaveURL(new RegExp(`/price-lists/${priceListId}$`));
@@ -311,9 +332,9 @@ test.describe('price lists', () => {
         await expect(page.getByTestId('price-list-public-only')).toBeVisible();
         await expect(page.getByText('Valid from')).toHaveCount(0);
         await page.getByTestId('price-list-entries').getByRole('button', { name: 'Add price' }).click();
-        await expect(
-            page.getByTestId('price-list-entry-dialog').getByLabel('Type').locator('option'),
-        ).toHaveText(['Fixed price']);
+        const entryType = page.getByTestId('price-list-entry-dialog').getByLabel('Type');
+        await expect(entryType).toBeDisabled();
+        await expect(entryType).toContainText('Fixed price');
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('duplicate-price-list')).toHaveCount(0);
 
@@ -360,6 +381,22 @@ test.describe('price lists', () => {
         await page.reload();
         await expect(price).toHaveValue('1300.00');
         await expect(discount).toHaveValue('30');
+
+        // The price is read as the other price inputs read it
+        for (const [typed, saved] of [
+            ['12,50', '12.50'],
+            ['1,234.75', '1234.75'],
+            ['2.345,60', '2345.60'],
+        ]) {
+            await price.fill(typed);
+            await page.getByRole('button', { name: 'Update' }).click();
+            await expect(page.getByText('Successfully updated product variant')).toBeVisible();
+            await page.reload();
+            await expect(price).toHaveValue(saved);
+        }
+        await price.fill('1300');
+        await page.getByRole('button', { name: 'Update' }).click();
+        await expect(page.getByText('Successfully updated product variant')).toBeVisible();
     });
 
     // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
@@ -368,11 +405,11 @@ test.describe('price lists', () => {
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
         const ownerKind = page.getByRole('combobox', { name: 'Owner' });
         // A list can be shared, so All Stores gives a shared list
-        await expect(ownerKind).toHaveValue('GLOBAL');
+        await expect(ownerKind).toContainText('Shared');
         // The picker names the owner, so the label below it is not repeated
         await expect(page.getByTestId('price-list-owner')).toHaveCount(0);
 
-        await ownerKind.selectOption('STORE');
+        await chooseOption(ownerKind, 'A Store');
         await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
         await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
@@ -381,8 +418,8 @@ test.describe('price lists', () => {
         await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeHidden();
         await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
         // The currencies are those of the Markets of the Store picked
-        const currency = page.getByLabel('Currency', { exact: true });
-        await expect.poll(() => currencyOptions(currency)).toEqual(['EUR', 'USD']);
+        const currency = currencyPicker(page);
+        await expect.poll(() => currencyOptions(currency)).toEqual(['Euro (€)', 'US Dollar ($)']);
         await saveScreenshot(page, 'oss-2005-3b-price-list-owner-store');
     });
 
@@ -390,11 +427,10 @@ test.describe('price lists', () => {
     test('offers a shared new list the currencies of every Store', async ({ page }) => {
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
-        await page.getByRole('combobox', { name: 'Owner' }).selectOption('GLOBAL');
+        await chooseOption(page.getByRole('combobox', { name: 'Owner' }), 'Shared');
         // EUR is the currency of this run's Store only
-        const currency = page.getByLabel('Currency', { exact: true });
-        await expect(currency.locator('option[value="EUR"]')).toHaveCount(1);
-        await expect(currency.locator('option[value="USD"]')).toHaveCount(1);
+        const currency = currencyPicker(page);
+        expect(await optionNames(currency)).toEqual(expect.arrayContaining(['Euro (€)', 'US Dollar ($)']));
     });
 });
 
@@ -457,11 +493,15 @@ test.describe('price lists of a Seller', () => {
             await expect(page.getByTestId('price-list-owner')).toHaveText(sellerName);
             // The currencies are those of the Seller's Markets, and the picker offers those of the
             // list's currency
-            const currency = page.getByLabel('Currency', { exact: true });
+            const currency = currencyPicker(page);
             await expect
                 .poll(() => currencyOptions(currency))
-                .toEqual([...new Set(storeMarkets.map(m => m.currencyCode))].sort());
-            await currency.selectOption('EUR');
+                .toEqual(
+                    [
+                        ...new Set(storeMarkets.map(m => CURRENCY_NAMES[m.currencyCode] ?? m.currencyCode)),
+                    ].sort(),
+                );
+            await chooseOption(currency, 'Euro (€)');
             // The form settles after the change of currency, which would close the picker
             await page.waitForLoadState('networkidle');
             await page.getByPlaceholder('Every Market').click();

@@ -12,8 +12,8 @@ if (!(window as any).PointerEvent) {
     (window as any).PointerEvent = class extends MouseEvent {};
 }
 
-vi.mock('@/vdb/hooks/use-store-listings.js', () => ({
-    useStorePickerOptions: () => ({
+vi.mock('@/vdb/hooks/use-scope-lists.js', () => ({
+    useScopeStoreList: () => ({
         items: [
             { id: '2', code: 'brand-alpha' },
             { id: '3', code: 'brand-beta' },
@@ -23,9 +23,12 @@ vi.mock('@/vdb/hooks/use-store-listings.js', () => ({
         fetchNextPage: vi.fn(),
         isLoading: false,
         isFetchingNextPage: false,
-        // The administrator may not create orders in brand-gamma
-        canSelectStore: (id: string) => id !== '4',
     }),
+}));
+
+vi.mock('@/vdb/hooks/use-store-listings.js', () => ({
+    // The administrator may not create orders in brand-gamma
+    useCanSelectStore: () => (id: string) => id !== '4',
 }));
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });

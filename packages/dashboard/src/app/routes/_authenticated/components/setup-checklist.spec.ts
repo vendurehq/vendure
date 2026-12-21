@@ -360,7 +360,7 @@ describe('SetupChecklist', () => {
 
     it("links a Market's price gap to its variants, and other findings to their page", async () => {
         expect(await renderedLinks()).toEqual([
-            '/markets?storeId=%221%22',
+            '/markets?store=%221%22',
             '/markets/5/missing-prices?from=setup',
         ]);
     });
@@ -368,7 +368,7 @@ describe('SetupChecklist', () => {
     // OSS-2005 — Home can show another Store than the Dashboard's, whose pages work in the Dashboard's scope
     it("opens the Markets of the Store Home shows, also when it is not the Dashboard's", async () => {
         expect(await renderedLinks([noMarket], { kind: 'STORE', storeId: '2' })).toEqual([
-            '/markets?storeId=%221%22',
+            '/markets?store=%221%22',
         ]);
     });
 
@@ -381,7 +381,7 @@ describe('SetupChecklist', () => {
     // The page needs catalog access too, as the Store view's link does
     it('shows no variants link to an administrator without catalog access', async () => {
         mocks.canRead = false;
-        expect(await renderedLinks()).toEqual(['/markets?storeId=%221%22']);
+        expect(await renderedLinks()).toEqual(['/markets?store=%221%22']);
     });
 });
 

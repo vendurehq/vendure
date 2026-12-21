@@ -31,13 +31,17 @@ import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import {
+    RoleAssignmentValue,
+    toRoleAssignmentInputs,
+} from '../../../common/role-assignment/role-assignment-scopes.js';
+import { RolesPageBlock } from '../../../common/role-assignment/roles-page-block.js';
+
+import {
     administratorDetailDocument,
     createAdministratorDocument,
     updateAdministratorDocument,
 } from './administrators.graphql.js';
 import { AdministratorInviteCard, useAdministratorSignInOptions } from './components/administrator-invite.js';
-import { RolesPageBlock } from './components/roles-page-block.js';
-import { RoleAssignmentValue, toRoleAssignmentInputs } from './utils/role-assignment-scopes.js';
 
 type SignInMethod = 'invite' | 'password';
 

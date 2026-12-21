@@ -2,16 +2,7 @@ import { INestApplicationContext } from '@nestjs/common';
 
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import {
-    Country,
-    PaymentMethod,
-    Product,
-    ShippingMethod,
-    Store,
-    TaxCategory,
-    TaxRate,
-    Zone,
-} from '../../entity';
+import { Country, Product, ShippingMethod, Store, TaxCategory, TaxRate, Zone } from '../../entity';
 import { SeedSentinelService } from '../../service/helpers/seed-sentinel/seed-sentinel.service';
 import { CountryService } from '../../service/services/country.service';
 import { MarketService } from '../../service/services/market.service';
@@ -38,8 +29,8 @@ import { presetDatabaseNotEmptyError } from './seed-errors';
  *
  * - `core.preset-unknown` or `core.preset-invalid-option` when the name or the options are wrong;
  * - `core.preset-database-not-empty` when the database is not empty: it has countries, zones,
- *   tax categories or rates, shipping or payment methods, products, more than one Store, or a
- *   preset sentinel.
+ *   tax categories or rates, shipping methods, products, more than one Store, or a preset sentinel.
+ *   Payment methods do not count, as a payment plugin can create its method when it starts.
  *
  * Errors are never swallowed: any failure rolls the transaction back and is thrown.
  *
@@ -87,7 +78,6 @@ export async function applyPreset(
         const stores = await connection.getRepository(txCtx, Store).count();
         const taxCategories = await connection.getRepository(txCtx, TaxCategory).count();
         const shippingMethods = await connection.getRepository(txCtx, ShippingMethod).count();
-        const paymentMethods = await connection.getRepository(txCtx, PaymentMethod).count();
         // Deleted products count too: changing the Market's currency rewrites their prices.
         const products = await connection.getRepository(txCtx, Product).count();
         const existing = {
@@ -96,7 +86,6 @@ export async function applyPreset(
             taxRates,
             taxCategories,
             shippingMethods,
-            paymentMethods,
             products,
         };
         if (appliedPreset || stores > 1 || Object.values(existing).some(count => count > 0)) {

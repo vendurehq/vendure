@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { largestRemainder, prorate } from './largest-remainder';
 
-/** A seeded generator, so that a failure can be reproduced. */
+/** A seeded generator, so that a failure can be reproduced. It is a 32-bit hash, so it needs bitwise operators. */
+/* eslint-disable no-bitwise */
 function random(seed: number) {
     return () => {
         seed = (seed + 0x6d2b79f5) | 0;
@@ -11,6 +12,7 @@ function random(seed: number) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
+/* eslint-enable no-bitwise */
 
 /**
  * The proportional split by largest error: each share rounded down, then one unit at a time to the

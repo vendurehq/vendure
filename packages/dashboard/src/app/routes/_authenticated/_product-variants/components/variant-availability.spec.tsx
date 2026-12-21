@@ -413,7 +413,7 @@ describe('VariantAvailability', () => {
         expect(screen.getByTestId('purchasable-status').dataset.reason).toBe('PRICE_MISSING');
         expect(
             screen.getByText(
-                'The check needs permission to read Stores, Markets, sales channels and price lists.',
+                'The check needs permission to read Stores, Markets, Sales Channels and price lists.',
             ),
         ).toBeTruthy();
         expect(screen.queryByText('Your role cannot check where this variant sells.')).toBeNull();
@@ -526,12 +526,12 @@ describe('VariantAvailability', () => {
         await render();
         await waitFor(() => expect(row('availability-row-europe-uk')).toBeTruthy());
         expect(row('availability-row-europe-uk').dataset.outcome).toBe('unknown');
-        expect(row('availability-row-europe-uk').textContent).not.toContain('No sales channel');
+        expect(row('availability-row-europe-uk').textContent).not.toContain('No Sales Channel');
         expect(link('availability-row-europe-uk', 'Open the Store').getAttribute('href')).toBe(
             '/stores/eu?variantId=v1',
         );
         expect(row('availability-more-europe').textContent).toBe(
-            'Checked 1 of 60 sales channels. Open the Store to see the rest.',
+            'Checked 1 of 60 Sales Channels. Open the Store to see the rest.',
         );
     });
 

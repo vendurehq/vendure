@@ -8,10 +8,12 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { PlusIcon } from 'lucide-react';
 
-import { useStoreMarkets, useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
-import { allowsMarket } from '../utils/market-setup.js';
-
-import { StorePriceCoverage, StoreSettingsList } from './store-market-setup.js';
+import { allowsMarket } from '../../../../common/market-setup/market-setup.js';
+import { StorePriceCoverage, StoreSettingsList } from '../../../../common/market-setup/store-market-setup.js';
+import {
+    useStoreMarkets,
+    useStoreSalesChannels,
+} from '../../../../common/market-setup/use-store-settings-lists.js';
 
 export function StoreMarketsTable({
     storeId,
@@ -52,7 +54,7 @@ export function StoreMarketsTable({
                                 <Trans>Tax</Trans>
                             </TableHead>
                             <TableHead>
-                                <Trans>Sales channels</Trans>
+                                <Trans>Sales Channels</Trans>
                             </TableHead>
                         </TableRow>
                     </TableHeader>
@@ -70,7 +72,7 @@ export function StoreMarketsTable({
                                                     to="/markets/$id"
                                                     params={{ id: market.id }}
                                                     // The Market page reads the Market in its Store
-                                                    search={{ variantId, storeId }}
+                                                    search={{ variantId, store: storeId }}
                                                     preload={false}
                                                 />
                                             }
@@ -161,16 +163,16 @@ export function StoreMarketsTable({
                                     <Link
                                         to="/markets/$id"
                                         params={{ id: 'new' }}
-                                        search={{ storeId, variantId }}
+                                        search={{ store: storeId, variantId }}
                                     />
                                 }
                             >
                                 <PlusIcon />
-                                <Trans>Add market</Trans>
+                                <Trans>Add Market</Trans>
                             </Button>
                         )}
-                        <TextLink render={<Link to="/markets" search={{ storeId }} />}>
-                            <Trans>All markets</Trans>
+                        <TextLink render={<Link to="/markets" search={{ store: storeId }} />}>
+                            <Trans>All Markets</Trans>
                         </TextLink>
                     </div>
                     <StorePriceCoverage storeId={storeId} dashboardScope={dashboardScope} />

@@ -10,8 +10,11 @@ import {
     PluginCommonModule,
     RequestContext,
     RequestContextService,
+    SalesChannel,
+    SalesChannelService,
     Store,
     StoreService,
+    TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
 import {
@@ -23,6 +26,7 @@ import {
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { In } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
@@ -290,6 +294,60 @@ describe('SalesChannels', () => {
                 ['app', false],
                 [DEFAULT_STORE_CODE, true],
             ]);
+        });
+
+        it('loads the default Markets of a list of SalesChannels with one query', async () => {
+            // Distinct Markets, so that a loader which dedupes equal ids cannot hide a query per SalesChannel
+            const marketIds: string[] = [];
+            for (const code of ['batch-a', 'batch-b', 'batch-c']) {
+                const { id } = await createMarket(adminClient, {
+                    code,
+                    currencyCode: CurrencyCode.USD,
+                    defaultTaxZoneId: 'T_1',
+                    defaultShippingZoneId: 'T_1',
+                });
+                marketIds.push(id);
+                await adminClient.query(createSalesChannelDocument, {
+                    input: { code: `batch-${code}`, defaultMarketId: id },
+                });
+            }
+            // The entities come without their Market loaded, as a plugin reads them
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            const channels = await server.app
+                .get(TransactionalConnection)
+                .getRepository(ctx, SalesChannel)
+                .find({
+                    where: { code: In(['batch-batch-a', 'batch-batch-b', 'batch-batch-c']) },
+                });
+            expect(channels).toHaveLength(3);
+            const dataSource = server.app.get(TransactionalConnection).rawConnection as any;
+            const originalLogger = dataSource.logger;
+            const marketQueries: string[] = [];
+            dataSource.logger = {
+                logQuery: (query: string) => {
+                    if (/FROM "?`?market"?`?/i.test(query)) {
+                        marketQueries.push(query);
+                    }
+                },
+                logQueryError: () => undefined,
+                logQuerySlow: () => undefined,
+                logSchemaBuild: () => undefined,
+                logMigration: () => undefined,
+                log: () => undefined,
+            };
+            let markets;
+            try {
+                markets = await Promise.all(
+                    channels.map(c => server.app.get(SalesChannelService).getDefaultMarket(ctx, c)),
+                );
+            } finally {
+                dataSource.logger = originalLogger;
+            }
+            expect(markets.map(m => String(m?.id)).sort()).toEqual(
+                marketIds.map(id => id.replace('T_', '')).sort(),
+            );
+            // One query for the three Markets, not one per SalesChannel
+            expect(marketQueries).toHaveLength(1);
         });
 
         it('gets a generated token when none is given', async () => {

@@ -1,3 +1,4 @@
+import { useStoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -11,10 +12,9 @@ import {
     useProductVariantStoreListings,
 } from '@/vdb/hooks/use-store-listings.js';
 import {
-    formatStoreLabel,
     getStoreListingActions,
     getTargetStatusForAction,
-    SellerListingStatus,
+    ListingStatus,
     StoreListingAction,
     StoreListingStatus,
 } from '@/vdb/utils/store-listings.js';
@@ -40,7 +40,7 @@ function StoreListingStatusBadge({
     );
 }
 
-function SellerListingStatusBadge({ status }: Readonly<{ status: SellerListingStatus }>) {
+function SellerListingStatusBadge({ status }: Readonly<{ status: ListingStatus }>) {
     const { t } = useLingui();
     const tone = status === 'LISTED' ? 'success' : status === 'PENDING' ? 'warning' : 'neutral';
     const label = status === 'LISTED' ? t`Listed` : status === 'PENDING' ? t`Pending` : t`Paused`;
@@ -109,7 +109,7 @@ function StoreListingsToolbar({
             <Input
                 value={searchTerm}
                 onChange={e => onSearchChange(e.target.value)}
-                placeholder={t`Filter stores...`}
+                placeholder={t`Filter Stores...`}
                 data-testid="store-listings-search"
             />
         </div>
@@ -121,7 +121,7 @@ function StoreListingsStateView({
     children,
 }: Readonly<{ state: { isLoading: boolean; isError: boolean; items: unknown[] }; children: ReactNode }>) {
     if (state.isLoading) {
-        return <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />;
+        return <LoadingState variant="spinner" label={<Trans>Loading Stores...</Trans>} />;
     }
     if (state.isError) {
         return (
@@ -133,7 +133,7 @@ function StoreListingsStateView({
         );
     }
     if (state.items.length === 0) {
-        return <EmptyState size="sm" title={<Trans>No stores found.</Trans>} />;
+        return <EmptyState size="sm" title={<Trans>No Stores found.</Trans>} />;
     }
     return children;
 }
@@ -159,7 +159,7 @@ function StoreListingsPagination({
             <span>
                 <Trans>
                     Page {page + 1} of {totalPages} (
-                    <Plural value={totalItems} one="# store" other="# stores" />)
+                    <Plural value={totalItems} one="# Store" other="# Stores" />)
                 </Trans>
             </span>
             <div className="flex items-center gap-2">
@@ -215,7 +215,7 @@ export function ProductStoreListingsBlock({
 }: Readonly<ProductStoreListingsBlockProps>) {
     const { t } = useLingui();
     const state = useProductStoreListings(productId);
-    const defaultStoreLabel = t`Default store`;
+    const storeCodeLabel = useStoreCodeLabel();
     const showSearch =
         !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
 
@@ -247,9 +247,7 @@ export function ProductStoreListingsBlock({
                     <TableBody>
                         {state.items.map((row: ProductStoreListingRow) => (
                             <TableRow key={row.storeId} data-testid={`store-listing-row-${row.storeCode}`}>
-                                <TableCell className="font-medium">
-                                    {formatStoreLabel(row.storeCode, defaultStoreLabel)}
-                                </TableCell>
+                                <TableCell className="font-medium">{storeCodeLabel(row.storeCode)}</TableCell>
                                 <TableCell>
                                     <StoreListingStatusBadge status={row.status} implicit={row.implicit} />
                                 </TableCell>
@@ -342,7 +340,7 @@ export function ProductVariantStoreListingsBlock({
 }: Readonly<ProductVariantStoreListingsBlockProps>) {
     const { t } = useLingui();
     const state = useProductVariantStoreListings(productVariantId);
-    const defaultStoreLabel = t`Default store`;
+    const storeCodeLabel = useStoreCodeLabel();
     const showSearch =
         !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
 
@@ -374,9 +372,7 @@ export function ProductVariantStoreListingsBlock({
                     <TableBody>
                         {state.items.map((row: ProductVariantStoreListingRow) => (
                             <TableRow key={row.storeId} data-testid={`store-listing-row-${row.storeCode}`}>
-                                <TableCell className="font-medium">
-                                    {formatStoreLabel(row.storeCode, defaultStoreLabel)}
-                                </TableCell>
+                                <TableCell className="font-medium">{storeCodeLabel(row.storeCode)}</TableCell>
                                 <TableCell>
                                     <StoreListingStatusBadge status={row.status} implicit={row.implicit} />
                                 </TableCell>

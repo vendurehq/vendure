@@ -2,7 +2,12 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
+import {
+    chooseOption,
+    expectDisabledOptions,
+    expectPopupClosed,
+    expectPopupOpen,
+} from '../../utils/base-ui-popups.js';
 import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
@@ -67,7 +72,7 @@ test.describe('Administrators', () => {
         await roleCombobox.click();
         await page.getByRole('option', { name: 'SuperAdmin', exact: true }).click();
         await expectPopupClosed(roleCombobox);
-        await expect(page.getByRole('combobox', { name: 'Scope' })).toHaveValue('GLOBAL');
+        await expect(page.getByRole('combobox', { name: 'Scope' })).toContainText('All Stores');
         await page.getByRole('button', { name: 'Assign role', exact: true }).click();
         await expect(page.getByTestId('role-assignment-row').filter({ hasText: 'SuperAdmin' })).toContainText(
             'All Stores',
@@ -393,7 +398,7 @@ test.describe('Administrator role assignments at scale', () => {
         await page.getByRole('button', { name: 'Add role', exact: true }).click();
         await pickRole(page, roleDescription);
         // A shared role starts on all Stores for a global admin
-        await page.getByRole('combobox', { name: 'Scope' }).selectOption('STORE');
+        await chooseOption(page.getByRole('combobox', { name: 'Scope' }), 'Stores');
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         // The search goes to the server, so a Store past the first page is found
         await page.getByPlaceholder('Search Stores...').fill(storeCodes[STORE_COUNT - 1]);
@@ -469,7 +474,7 @@ test.describe('Administrator role assignment scopes', () => {
 
     test('assigns a role for all Stores', async ({ page }) => {
         await openAddRow(page);
-        await scopeSelect(page).selectOption('GLOBAL');
+        await chooseOption(scopeSelect(page), 'All Stores');
         await expect(
             page.getByText('Every Store and every Seller, including those created later.'),
         ).toBeVisible();
@@ -479,8 +484,8 @@ test.describe('Administrator role assignment scopes', () => {
 
     test('assigns a role in a second Store', async ({ page }) => {
         await openAddRow(page);
-        await expect(scopeSelect(page)).toHaveValue('GLOBAL');
-        await scopeSelect(page).selectOption('STORE');
+        await expect(scopeSelect(page)).toContainText('All Stores');
+        await chooseOption(scopeSelect(page), 'Stores');
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByPlaceholder('Search Stores...').fill(storeCode);
         // The search is debounced, so wait for the unfiltered page of Stores to go
@@ -497,7 +502,7 @@ test.describe('Administrator role assignment scopes', () => {
 
     test('assigns a role for a Seller', async ({ page }) => {
         await openAddRow(page);
-        await scopeSelect(page).selectOption('SELLER');
+        await chooseOption(scopeSelect(page), 'Sellers');
         await page.getByRole('combobox', { name: 'Select Sellers' }).click();
         await page.getByPlaceholder('Search Sellers...').fill(sellerName);
         await expect(page.getByRole('option', { name: 'Default Seller' })).toHaveCount(0);
@@ -609,8 +614,8 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         await page.getByRole('button', { name: 'Add role', exact: true }).click();
         await pickRole(page, orderRole);
         const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
-        await expect(scopeSelect).toHaveValue('STORE');
-        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
+        await expect(scopeSelect).toHaveText(/^Stores/);
+        await expectDisabledOptions(scopeSelect, ['All Stores']);
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         const refused = page.getByRole('option', { name: new RegExp(storeA) });
         await expect(refused).toContainText('You do not hold every permission of the role here');
@@ -630,8 +635,8 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         await page.getByRole('button', { name: 'Add role', exact: true }).click();
         await pickRole(page, catalogRole);
         const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
-        await expect(scopeSelect).toHaveValue('STORE');
-        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
+        await expect(scopeSelect).toHaveText(/^Stores/);
+        await expectDisabledOptions(scopeSelect, ['All Stores']);
         // Nothing is picked, whichever Store the sidebar is on
         await expect(page.getByRole('button', { name: `Remove ${storeA}`, exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: `Remove ${storeB}`, exact: true })).toHaveCount(0);
